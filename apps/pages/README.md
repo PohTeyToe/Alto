@@ -46,7 +46,7 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   and says which it couldn't; a block pasted into another page has no bytes there, and says so.
 - **Comments** are beside the page, not in it (`src/comments.tsx`): about some
   words, which stay marked, or a whole block, in threads with replies and
-  reactions.
+  reactions. A comment's words may run over a line break and over several blocks.
 - **Sandbox.** A sandbox block is a small web app in files. It is code the app
   doesn't trust, so it is drawn in a sandboxed frame inside `frame.html`
   (which says why there are two), with no script until the person presses Run.
@@ -83,7 +83,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   through the words as they are drawn, and marks them where they stand.
   Find ignores case and keeps accents distinct. It finds `Café` whether
   `é` is stored as one character or as `e` with a separate accent. A
-  match can span changes in formatting but stops at a hard line break. In
+  match can span changes in formatting but stops at a hard line break. Part
+  of a word is found in any script: only after a Latin, Greek or Cyrillic
+  letter does a match not end just before a separate accent. In
   tables and HTML grids, Find searches each field separately and scrolls to
   the one that matches.
 - **Settings.** How a page is set (`Page.look`: its font, spacing, background,

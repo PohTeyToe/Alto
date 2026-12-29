@@ -10,7 +10,7 @@ import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, I
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COMMENTS, type Comment } from "../shared/doc";
 import { usePlaced } from "./placed";
-import { offsetOf, rangeOf, wordsOf } from "./words";
+import { offsetOf, rangeOf, wordsOf, type Part } from "./words";
 import "./comments.css";
 
 /** Who wrote a comment, as the page knows them: their id, their name and picture where Alto gives them, and whether they are this page's own person. */
@@ -56,15 +56,27 @@ export const Thread = ({ first, answers, who, me, canEdit, onReply, onResolve, o
 );
 
 /**
- * Where some words are in a block's element, as a range over its text: the place they are found nearest to `from`. A
- * quote has one space wherever the words had any white space, a line break too.
+ * Where some words are on the page, as a range over its text: in `rows`, the block they begin in and the ones after it,
+ * the place they are found nearest to `from` in the first. A quote has one space wherever the words had any white space,
+ * a line break and a block's end too.
  */
-function rangeIn(row: HTMLElement, quote: string, from = 0): Range | undefined {
-  const { text, parts } = wordsOf(row);
+function rangeIn(rows: HTMLElement[], quote: string, from = 0): Range | undefined {
   const words = quote.trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!words.length) return undefined;
+  if (!words.length || !rows.length) return undefined;
+  let text = "";
+  const parts: Part[] = [];
+  let first = 0;
+  for (const row of rows) {
+    // As many blocks on as the quote can reach into.
+    if (parts.length && text.length - first > quote.length) break;
+    const own = wordsOf(row);
+    for (const part of own.parts) parts.push({ ...part, from: part.from + text.length });
+    text += `${own.text}\n`;
+    first ||= text.length;
+  }
   let found: { index: number; long: number } | undefined;
-  for (const { 0: match, index } of text.matchAll(new RegExp(words.join("\\s+"), "g"))) if (!found || Math.abs(index - from) < Math.abs(found.index - from)) found = { index, long: match.length };
+  // It begins in the comment's own block.
+  for (const { 0: match, index } of text.matchAll(new RegExp(words.join("\\s+"), "g"))) if (index < first && (!found || Math.abs(index - from) < Math.abs(found.index - from))) found = { index, long: match.length };
   return found && rangeOf(parts, found.index, found.index + found.long);
 }
 /** How far into a block's words the selection begins. */
@@ -114,10 +126,13 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
     const all: Range[] = [];
     const on: Range[] = [];
     marked.current.clear();
+    /** A block's element and the ones after it on the page, none inside another. */
+    const rows = [...(root.current?.querySelectorAll<HTMLElement>(".blk[data-id]") ?? [])];
+    const onward = (row: HTMLElement) => (rows.includes(row) ? rows.slice(rows.indexOf(row)).filter((r, i, all) => !all.slice(0, i).some((before) => before.contains(r))) : [row]);
     const spot = (key: string, block: string | undefined, quote: string | undefined, from: number | undefined, strong: boolean) => {
       const row = block ? el(block) : undefined;
       if (!row) return;
-      const range = quote ? rangeIn(row, quote, from) : undefined;
+      const range = quote ? rangeIn(onward(row), quote, from) : undefined;
       const line = parseFloat(getComputedStyle(row).lineHeight) || 24;
       const box = range?.getClientRects()[0];
       const rest = row.getBoundingClientRect();

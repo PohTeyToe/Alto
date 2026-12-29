@@ -36,9 +36,13 @@ function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place;
     let offsets: number[] | undefined;
     for (const { 0: match, index } of nfc.matchAll(words)) {
       if (changed) offsets ??= sourceOffsets(text);
-      const from = offsets?.[index] ?? index;
-      const to = offsets?.[index + match.length] ?? index + match.length;
-      if (from < 0 || to < 0) continue;
+      // Inside a grapheme that NFC changed there is no place in the page's own text: the match is the whole of it.
+      let first = index;
+      let last = index + match.length;
+      while (offsets && offsets[first]! < 0) first--;
+      while (offsets && offsets[last]! < 0) last++;
+      const from = offsets?.[first] ?? first;
+      const to = offsets?.[last] ?? last;
       found.push({ place: place(from, to), before: text.slice(Math.max(0, from - AROUND), from), match: text.slice(from, to), after: text.slice(to, to + AROUND) });
     }
   };
@@ -71,8 +75,11 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
     places.current = [];
     if (asked) {
       const literal = asked.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-      // Some accents stay separate even in NFC. Don't end a match just before a combining diacritic.
-      const like = new RegExp(literal + "(?!(?=\\p{M})\\p{Diacritic})", "giu");
+      // Some accents stay separate even in NFC: after a Latin, Greek or Cyrillic letter a match doesn't end just before
+      // one. In other scripts such a mark is part of how a word is written (a virama, a tone mark, a vowel sign), and
+      // part of a word is found as anywhere.
+      const accented = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]$/u.test(asked);
+      const like = new RegExp(literal + (accented ? "(?!(?=\\p{M})\\p{Diacritic})" : ""), "giu");
       // Tables and grids keep their fields over the editor's empty rows. Only the fields belong to the page.
       const cells = new Map<string, HTMLElement>();
       for (const box of root.current?.parentElement?.querySelectorAll<HTMLElement>(':scope > .drawn > [data-for]:is([data-kind="table"], [data-kind="grid"])') ?? []) cells.set(box.dataset.for!, box);
