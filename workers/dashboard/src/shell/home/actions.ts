@@ -1,8 +1,8 @@
-import { done, META, req, transaction } from "../../lib/db";
+import { done, META, HOME_HIDDEN, req, transaction } from "../../lib/db";
 import { CHAT_ENTRY, SLOTS, TUCKED } from "../../lib/public-apps";
 import { STORE_ID } from "../tabs/tab-ids";
 import { notifyAppsChanged, listApps } from "../../apps/records/store";
-import { sortApps, iconNames, placed, renamed, ORDER_KEY, DOCK_KEY, HIDDEN_KEY, getHomeLayout, standInsOf, putHidden, type HomePin, PINS_KEY, pinKey, WELCOME_FILE, pinsOf, getHomePins } from "./layout";
+import { sortApps, iconNames, placed, renamed, ORDER_KEY, DOCK_KEY, getHomeLayout, standInsOf, putHidden, type HomePin, PINS_KEY, pinKey, WELCOME_FILE, pinsOf, getHomePins } from "./layout";
 
 /**
  * Hides icons, by their keys: each app is still the person's, on the device that has it, and Library puts it back.
@@ -73,6 +73,7 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   }
   await setHomeLayout({ order: order.slice(0, to), dock: [] });
 }
+
 const WELCOMED_KEY = "home-welcomed";
 
 /** Puts a file or a folder on Home, at the end of its icons. False when it is there already: then it is only back on Home, if it was taken off. */
@@ -81,10 +82,10 @@ export async function addHomePin(pin: Omit<HomePin, "key">): Promise<boolean> {
   const tx = await transaction(META, "readwrite");
   const meta = tx.objectStore(META);
   const pins = pinsOf(await req(meta.get(PINS_KEY)));
-  const hidden = await req(meta.get(HIDDEN_KEY));
+  const hidden = await req(meta.get(HOME_HIDDEN));
   const there = pins.some((p) => p.key === key);
   if (!there) meta.put([...pins, { ...pin, key }], PINS_KEY);
-  if (Array.isArray(hidden) && hidden.includes(key)) meta.put((hidden as string[]).filter((k) => k !== key), HIDDEN_KEY);
+  if (Array.isArray(hidden) && hidden.includes(key)) meta.put((hidden as string[]).filter((k) => k !== key), HOME_HIDDEN);
   await done(tx);
   notifyAppsChanged();
   return !there || (Array.isArray(hidden) && hidden.includes(key));

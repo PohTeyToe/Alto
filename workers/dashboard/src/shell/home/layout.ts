@@ -1,5 +1,5 @@
 import { copyOf } from "../../../app-moves";
-import { META, req, transaction } from "../../lib/db";
+import { META, HOME_HIDDEN, req, transaction } from "../../lib/db";
 import type { FolderLook } from "alto-ui/folder";
 import { DRAW_ENTRY, STARTER, STARTERS, slotKeys, standInKeys, starterKey } from "../../lib/public-apps";
 import { appIcon, type HomeApp } from "./home-records";
@@ -58,9 +58,8 @@ export const ORDER_KEY = "home-order";
 export const DOCK_KEY = "home-dock";
 /** Named for Draw, the one app a Home started with at first: `true` there, from then, is Draw removed. */
 const NO_STARTER_KEY = "home-no-draw";
-export const HIDDEN_KEY = "home-hidden";
 const AWAY_KEY = "home-away";
-/** Which of HIDDEN_KEY's a Remove took off, till home-sync.ts has noted it. An Alto from before Dec 26, 2026 doesn't know it. */
+/** Which of HOME_HIDDEN's a Remove took off, till home-sync.ts has noted it. An Alto from before Dec 26, 2026 doesn't know it. */
 const REMOVED_KEY = "home-removed";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
 /**
@@ -97,7 +96,7 @@ export async function getHomeLayout(): Promise<SavedHome> {
   return homeIn(meta);
 }
 export async function homeIn(meta: IDBObjectStore): Promise<SavedHome> {
-  const [order, dock, noStarter, hidden, removed, away] = await Promise.all([ORDER_KEY, DOCK_KEY, NO_STARTER_KEY, HIDDEN_KEY, REMOVED_KEY, AWAY_KEY].map((key) => req(meta.get(key))));
+  const [order, dock, noStarter, hidden, removed, away] = await Promise.all([ORDER_KEY, DOCK_KEY, NO_STARTER_KEY, HOME_HIDDEN, REMOVED_KEY, AWAY_KEY].map((key) => req(meta.get(key))));
   const off = hiddenKeys(hidden, noStarter);
   return {
     order: Array.isArray(order) ? (order as string[]) : [],
@@ -119,7 +118,7 @@ export function writeHome(tx: IDBTransaction, home: SavedHome & { pins: HomePin[
   meta.put(home.order, ORDER_KEY);
   if (home.dock) meta.put(home.dock, DOCK_KEY);
   else meta.delete(DOCK_KEY);
-  meta.put(home.hidden ?? [], HIDDEN_KEY);
+  meta.put(home.hidden ?? [], HOME_HIDDEN);
   meta.delete(NO_STARTER_KEY);
   if (home.removed?.length) meta.put(home.removed, REMOVED_KEY);
   else meta.delete(REMOVED_KEY);
@@ -135,7 +134,7 @@ export async function putHidden(meta: IDBObjectStore, keys: string[], as: "shown
   if (!keys.length) return;
   const { hidden = [], removed = [], away } = await homeIn(meta);
   const others = (of: string[]) => of.filter((k) => !keys.includes(k));
-  meta.put(as === "shown" ? others(hidden) : [...others(hidden), ...keys], HIDDEN_KEY);
+  meta.put(as === "shown" ? others(hidden) : [...others(hidden), ...keys], HOME_HIDDEN);
   meta.put(as === "removed" ? [...others(removed), ...keys] : others(removed), REMOVED_KEY);
   // `off` tells an Alto from before REMOVED_KEY, in a tab still open, that it is only hidden; and what that one hides since says so past a mark it left (home-records.ts changes).
   if (away?.some((a) => keys.includes(a.key))) meta.put(away.map((a) => (keys.includes(a.key) ? { ...a, off: as === "hidden" } : a)), AWAY_KEY);

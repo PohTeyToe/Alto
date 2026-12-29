@@ -8,6 +8,8 @@
 const DB_NAME = "alto";
 export const APPS = "apps";
 export const META = "meta";
+/** Home icons and hidden LiveWorkers share this list. Each writer preserves the other entries. */
+export const HOME_HIDDEN = "home-hidden";
 export const KEYS = "keys";
 export const LIVE_FILES = "liveFiles";
 /** The meta key prefix for an app's deleted live files not yet reported to it (live-files.ts). */

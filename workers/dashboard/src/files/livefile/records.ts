@@ -8,7 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { loadAccount } from "../../account/session";
-import { LIVE_FILES, META, committed, done, req, store } from "../../lib/db";
+import { LIVE_FILES, META, HOME_HIDDEN, committed, done, req, store } from "../../lib/db";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { onPersonHere, onlyPersonHere, personHere, personKnown } from "../../lib/person-here";
 import { signingIn } from "../../account/sign-in/sign-in";
@@ -65,8 +65,6 @@ export interface LiveFile {
   hash?: string;
 }
 
-/** The list Home's icons off it are in too (apps.ts HIDDEN_KEY): neither drops the other's. */
-export const HIDDEN = "home-hidden";
 const liveFilesMemo = tabMemo("live-files", async () => (await req((await store("readonly", LIVE_FILES)).getAll())) as LiveFile[]);
 
 export const invalidateLiveFilesCache = liveFilesMemo.invalidate;
@@ -251,11 +249,11 @@ export async function takeSpare(id: string, spare: number): Promise<boolean> {
 
 /** LiveWorkers removed from Files on this device (Remove from Files: shared files the user doesn't own). */
 export async function hiddenLiveWorkers(): Promise<Set<string>> {
-  return new Set(((await req((await store("readonly", META)).get(HIDDEN))) as string[] | undefined) ?? []);
+  return new Set(((await req((await store("readonly", META)).get(HOME_HIDDEN))) as string[] | undefined) ?? []);
 }
 
 export async function unhide(liveWorker: string) {
   const s = await store("readwrite", META);
-  const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
-  if (list.includes(liveWorker)) await committed(s.put(list.filter((a) => a !== liveWorker), HIDDEN));
+  const list = ((await req(s.get(HOME_HIDDEN))) as string[] | undefined) ?? [];
+  if (list.includes(liveWorker)) await committed(s.put(list.filter((a) => a !== liveWorker), HOME_HIDDEN));
 }

@@ -3,15 +3,13 @@ import { listApps } from "../../apps/records/store";
 import { replaced, sameInstall, type AppSummary } from "../../apps/records/model";
 import { ROLE_WORD, assistantNow } from "../../agents/assistant/assistant";
 import { accountNow } from "../../account/session";
-import { LIVE_FILES, META, committed, req, store } from "../../lib/db";
+import { LIVE_FILES, META, HOME_HIDDEN, committed, req, store } from "../../lib/db";
 import { setPinned } from "../../lib/pinned";
 import { CHAT_ENTRY, mayListFiles } from "../../lib/public-apps";
 import { canPublish } from "../../lib/publisher";
 import { publishing } from "../../developer/publishing";
-import { type LiveFile, HIDDEN, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, listLiveFiles, getLiveFile, liveFilesOf } from "./records";
+import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, listLiveFiles, getLiveFile, liveFilesOf } from "./records";
 import { noteRemoved } from "./removal-log";
-
-// --- Removing
 
 /** Erases an app origin's own data (localStorage, IndexedDB, caches, OPFS). Rejects with what it couldn't erase. */
 export type Eraser = (app: AppSummary) => Promise<void>;
@@ -134,8 +132,8 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { 
 /** Remove from Files: the LiveWorker stays on its host for its owner and members; this device stops showing it. */
 export async function hideLiveWorker(liveWorker: string, erase: Eraser): Promise<void> {
   const s = await store("readwrite", META);
-  const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
-  await committed(s.put([...new Set([...list, liveWorker])], HIDDEN));
+  const list = ((await req(s.get(HOME_HIDDEN))) as string[] | undefined) ?? [];
+  await committed(s.put([...new Set([...list, liveWorker])], HOME_HIDDEN));
   await deleteLiveWorkerLiveFiles(liveWorker, erase);
 }
 
