@@ -794,8 +794,15 @@ export const alto = {
   drafts,
   /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
-  /** @experimental These may change or go at any time, without notice. `hosts` is private: no app but Alto's own gets an answer. `site`: what the website that embeds this app offers it. */
-  experimental: { hosts: experimentalHosts(hostsLine, capError), assistant: experimentalAssistant(assistantLine, capError), site: experimentalSite },
+  /** @experimental These may change or go at any time, without notice. */
+  experimental: {
+    /** @internal Private to Alto's Chat: any other app is refused. */
+    hosts: experimentalHosts(hostsLine, capError),
+    /** What the person's assistant may use in the file this page shows. */
+    assistant: experimentalAssistant(assistantLine, capError),
+    /** What the website that embeds this app offers it. */
+    site: experimentalSite,
+  },
 };
 
 export default alto;

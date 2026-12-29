@@ -127,6 +127,8 @@ Everything that changed:
   again, and the sender got that second answer. This holds for every app, whatever version it is built with.
 - `cloudTransport`: when the owner takes the person off the file, the stopped connection has `code: "not-member"`, and that
   isn't sent as an error of the app's any more.
+- `alto.experimental.hosts` is private to Alto's own Chat, for the agents on the person's hosts. Any other app is refused, so
+  don't build on it: it may change or go at any time, without notice.
 - `alto.files.folders` (the Files app and Library): `addToHome`, `rename`, `move` and `delete` answer. They did what they
   were asked and then rejected with `"timeout"`.
 
