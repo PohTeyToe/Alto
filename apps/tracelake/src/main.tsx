@@ -22,7 +22,7 @@ import { SessionPage } from "./viewer";
 import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
 import { Waiting } from "alto-ui/live";
-import { agentName, count, projectOf, size, tokens } from "./words";
+import { agentName, count, projectOf, size, tokens } from "../shared/words";
 
 const NAME = manifest.name;
 document.title = NAME;
