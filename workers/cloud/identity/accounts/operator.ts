@@ -1,5 +1,5 @@
 // What an operator does to one person's account in the cloud, for scripts/account.mjs (its runbook:
-// workers/cloud/DELETING-ACCOUNTS.md). An entrypoint with no route: no Worker binds it, so it is reached only by who may
+// workers/cloud/deleting-accounts.md). An entrypoint with no route: no Worker binds it, so it is reached only by who may
 // deploy to this Cloudflare account, through a local bridge the script runs. POST a JSON { op, … }:
 //
 //   find   { email } | { handle } | { user }   the account's id
@@ -16,7 +16,7 @@
 //                               what was left out too, deleted by hand meanwhile
 //   reopen { user, by }         lets a deleted account in again, empty
 //   sealed { of, ids, move? }   what objects of class `of` (SEALING) keep sealed, counted by the secret each value names
-//                               (SECRETS.md); `move`: each is sealed again with the current secret first. No value is answered
+//                               (secrets.md); `move`: each is sealed again with the current secret first. No value is answered
 //   wake   { app, after? }      runs one call into each file of an app, so a build's onUpgrade runs in files nobody opened
 //
 // `all`: the id of every object there is of each of ALL's classes, as Cloudflare lists them (scripts/account.mjs). Nothing
@@ -359,7 +359,7 @@ export class Operator extends WorkerEntrypoint<Env> {
     const listed = plan.published.flatMap((p) => p.apps.filter((a) => a.listed).map((a) => `${p.store}/${a.slug}`));
     // Other people's files run on these apps: they are taken out of the store, never deleted.
     if (listed.length && !unlist) throw new Error(`Nothing was deleted. They publish ${listed.join(", ")}: ask them, then run it with --unlist, which takes the apps out of the store.`);
-    if (await readShut(this.env.BLOBS)) throw new Error("Nothing was deleted. A file is being restored (RESTORE.md), and may be one of theirs: finish that first.");
+    if (await readShut(this.env.BLOBS)) throw new Error("Nothing was deleted. A file is being restored (restore.md), and may be one of theirs: finish that first.");
   }
 
   async #run(user: string, all: All, at: At, unlist: boolean, by: string, skip: ReadonlySet<string>): Promise<{ did: string[]; failed: string[]; next: At | null }> {

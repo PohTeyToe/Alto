@@ -1,4 +1,4 @@
-// Taking one file back to an earlier moment, by whoever runs Alto Cloud, for the worst case (RESTORE.md is the runbook).
+// Taking one file back to an earlier moment, by whoever runs Alto Cloud, for the worst case (restore.md is the runbook).
 //
 // The way in is RestoreEntry, which no Worker binds: the dashboard's bindings name AppEntry and ShellEntry, so no
 // request, app, file owner or agent on a file has a path here. scripts/restore.mjs reaches it over a remote service

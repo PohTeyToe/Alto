@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Takes one file of Alto Cloud back to an earlier moment. workers/cloud/RESTORE.md is the runbook: read it first.
+// Takes one file of Alto Cloud back to an earlier moment. workers/cloud/restore.md is the runbook: read it first.
 //   node scripts/restore.mjs find   <address>                    the app DID and file id of the file at /<handle>/<folders>/<name>
 //   node scripts/restore.mjs run    <app DID> <file id> <time>   shows what it would do, asks, then restores
 //   node scripts/restore.mjs undo   <restore id>                 asks, then takes a restore back

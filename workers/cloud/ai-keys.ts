@@ -3,7 +3,7 @@
 // (AppStore.secrets), the keys Mint holds (mint.ts) and the Recovery Log's (recovery-log.ts). AES-GCM with a key from the
 // ALTO_AI_KEYS_SECRET cloud secret (named for its first use; aiKeysSecret), bound by associated data to its owner (the
 // user's id, or a string such as "custom:<id>:<user>" or "app-secrets:<store>"), so a ciphertext opens only where it was
-// sealed. Each names the secret that sealed it, so the secret can be replaced: SECRETS.md says how. Two things come from
+// sealed. Each names the secret that sealed it, so the secret can be replaced: secrets.md says how. Two things come from
 // the first secret whatever seals now (firstSecret): apps' own sealing keys (seal-key.ts), and the hashes that keep
 // deleted accounts' handles from anyone else (handles.ts #hashOf).
 
@@ -25,7 +25,7 @@ export interface Sealed {
 /** Tells a value from the one written after it; sealing the same value again keeps it. */
 export const markOf = (sealed: Sealed): string => sealed.m ?? sealed.iv;
 
-/** The secrets that seal and open, each 32 random bytes, base64. Replacing one: SECRETS.md. */
+/** The secrets that seal and open, each 32 random bytes, base64. Replacing one: secrets.md. */
 export interface SealingEnv {
   /** Seals, and opens what it sealed. */
   ALTO_AI_KEYS_SECRET?: string;
@@ -80,7 +80,7 @@ function secretsOf(env: SealingEnv): { current?: string; first?: string; other?:
   const { ALTO_AI_KEYS_SECRET: now, APPOS_AI_KEYS_SECRET: first, ALTO_AI_KEYS_SECRET_OTHER: other } = env;
   if (now && first && now !== first && !other) {
     note("secret-error", { code: "ai-keys-mismatch" });
-    throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ, and ALTO_AI_KEYS_SECRET_OTHER is not set: SECRETS.md says how to replace a secret");
+    throw new Error("ALTO_AI_KEYS_SECRET and APPOS_AI_KEYS_SECRET differ, and ALTO_AI_KEYS_SECRET_OTHER is not set: secrets.md says how to replace a secret");
   }
   return { current: aiKeysSecret(env), first, other };
 }

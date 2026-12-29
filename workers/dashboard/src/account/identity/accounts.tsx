@@ -330,7 +330,7 @@ const CLOSE_AT = "privacy@assistant-ui.com";
 
 /**
  * How closing the account goes, as the terms and the privacy policy say: people do it, on an email
- * (workers/cloud/DELETING-ACCOUNTS.md). Nothing here deletes anything.
+ * (workers/cloud/deleting-accounts.md). Nothing here deletes anything.
  */
 function CloseAccount() {
   const [open, setOpen] = useState(false);
