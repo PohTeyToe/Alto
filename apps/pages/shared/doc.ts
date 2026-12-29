@@ -575,10 +575,6 @@ export function readEdit(input: unknown, page: Page): Edit {
     return { id: id(which), after: after === null || after === undefined ? null : id(after) };
   });
   const remove = list(e.remove, "remove").map(id);
-  const made = new Set(put.filter((b) => !page.blocks[b.id]).map((b) => b.id));
-  // One that adds none is let through: two versions kept can bring a page past MAX.blocks.
-  const more = made.size - new Set(remove.filter((r) => page.blocks[r])).size;
-  if (more > 0 && page.order.length + more > MAX.blocks) throw new Error(full);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
@@ -586,7 +582,8 @@ export function readEdit(input: unknown, page: Page): Edit {
   const named = new Set([...put.map((b) => b.id), ...remove]);
   const from = (Array.isArray(e.from) ? (e.from as (Block | null)[]) : []).filter((b): b is Block => !!b && named.has(b.id) && KINDS.includes(b.kind) && typeof b.text === "string" && b.text.length <= MAX.text);
   if (from.length) edit.from = from;
-  if (overfills(page, edit, BLOCKS, (b) => b.text.length, MAX.chars)) throw new Error(`A page holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another page for the rest.`);
+  const over = overfills(page, edit, BLOCKS, (b) => b.text.length, MAX.chars);
+  if (over) throw new Error(over === "blocks" ? full : `A page holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another page for the rest.`);
   return edit;
 }
 

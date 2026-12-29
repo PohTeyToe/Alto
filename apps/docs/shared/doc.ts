@@ -89,10 +89,6 @@ export function readEdit(input: unknown, doc: Doc): Edit {
     return { id: id(which), after: after === null || after === undefined ? null : id(after) };
   });
   const remove = list(e.remove, "remove").map(id);
-  const made = new Set(put.filter((b) => !doc.blocks[b.id]).map((b) => b.id));
-  // One that adds none is let through: two versions kept can bring a document past MAX.blocks.
-  const more = made.size - new Set(remove.filter((r) => doc.blocks[r])).size;
-  if (more > 0 && doc.order.length + more > MAX.blocks) throw new Error(`A document holds at most ${MAX.blocks} blocks.`);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
@@ -106,7 +102,8 @@ export function readEdit(input: unknown, doc: Doc): Edit {
     }
   });
   if (from.length) edit.from = from;
-  if (overfills(doc, edit, BLOCKS, chars, MAX.chars)) throw new Error(`A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
+  const over = overfills(doc, edit, BLOCKS, chars, MAX.chars);
+  if (over) throw new Error(over === "blocks" ? `A document holds at most ${MAX.blocks} blocks.` : `A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
   return edit;
 }
 

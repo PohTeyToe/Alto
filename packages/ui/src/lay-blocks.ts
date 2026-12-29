@@ -231,18 +231,22 @@ export function carryCaret<B extends { id: string }>(at: { id: string; at: numbe
   return undefined;
 }
 /**
- * Whether `edit` leaves more than `most` characters (`size` is a block's) in `doc`, and more than it has now: a version
- * kept beside another counts too. One that makes it shorter never does, so a document already too long can be trimmed.
+ * What `edit` leaves too much of in `doc`, and more of than it has now: "blocks" (more than `of.most`) or "characters"
+ * (more than `most`; `size` is a block's). Both are counted as the edit is laid: a version kept beside another counts,
+ * and so does a block that stays though the edit removes it. One that makes the document smaller never overfills it, so
+ * one already too large can be trimmed.
  */
-export function overfills<B extends { id: string }>(doc: { blocks: Record<string, B>; order: string[] }, edit: BlocksEdit<B>, of: Blocks<B>, size: (b: B) => number, most: number): boolean {
+export function overfills<B extends { id: string }>(doc: { blocks: Record<string, B>; order: string[] }, edit: BlocksEdit<B>, of: Blocks<B>, size: (b: B) => number, most: number): "blocks" | "characters" | undefined {
   const all = (blocks: Record<string, B>) => Object.values(blocks).reduce((sum, b) => sum + size(b), 0);
   const now = all(doc.blocks);
+  const put = edit.put ?? [];
   // At the most what it puts comes on top of all there is. Far from full that says enough, at every key.
-  if (now + (edit.put ?? []).reduce((sum, b) => sum + size(b), 0) <= most) return false;
+  if (now + put.reduce((sum, b) => sum + size(b), 0) <= most && doc.order.length + put.length <= of.most) return undefined;
   const then = { blocks: { ...doc.blocks }, order: [...doc.order] };
   layBlocks(then, edit, of);
+  if (then.order.length > of.most && then.order.length > doc.order.length) return "blocks";
   const after = all(then.blocks);
-  return after > most && after > now;
+  return after > most && after > now ? "characters" : undefined;
 }
 /**
  * Makes the edit's changes to blocks in `doc`, in place, and answers the ids of the blocks it changed or took away, which
