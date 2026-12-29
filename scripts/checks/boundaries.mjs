@@ -116,10 +116,10 @@ function visit(file) {
 }
 // Visit readers first so their transitive dependencies are still isolated in the visited set.
 for (const file of imports.keys()) {
-  if (file.startsWith(dashboard + "/apps/bundles/")) visit(file);
+  if (file.startsWith(dashboard + "/src/apps/bundles/")) visit(file);
 }
 for (const file of visited) {
-  if (file.startsWith(dashboard + "/apps/install/")) {
+  if (file.startsWith(dashboard + "/src/apps/install/")) {
     console.error(`Bundle readers must stay independent of installation. Found a runtime dependency on ${file}.`);
     process.exit(1);
   }

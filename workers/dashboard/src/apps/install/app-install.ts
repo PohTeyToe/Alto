@@ -22,7 +22,7 @@ import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
 import { openApp } from "../../files/opening/open-app";
-import { addedByPerson, type Press } from "../../lib/first-open";
+import type { Press } from "../../lib/first-open";
 import { installBuild } from "./install-hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../files/livefile/create";
@@ -130,7 +130,6 @@ export async function addByDid(asker: InstalledApp, did: unknown, pressed: boole
     await addAsked(found, async () => {
       // The very build the person was asked about, also from a feed that gives no hash.
       const app = await installBuild({ ...entry, hash: read.hash }, { allowed: offered, did: read.did });
-      await addedByPerson(app.id);
       await storeChecked(app.id, entry, Date.now());
       return app;
     });
