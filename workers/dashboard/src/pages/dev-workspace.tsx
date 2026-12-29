@@ -8,7 +8,7 @@ import { Button, IconButton } from "../components/button";
 import { errorText } from "../components/error-boundary";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon, type IconName } from "../components/icon";
-import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
+import { Menu, MenuItem, MenuSeparator } from "../components/menu";
 import { NARROW, Split, usePanels } from "../components/Panels";
 import { listApps, onAppsChanged } from "../apps/records/store";
 import type { InstalledApp } from "../apps/records/model";

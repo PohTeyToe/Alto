@@ -7,7 +7,7 @@ import { AccountButton } from "../../shell/header/header-menus";
 import { NavOpen } from "../../shell/sidebar/nav-sidebar";
 import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";
 import { Wallpaper } from "../../shell/home/wallpaper";
-import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
+import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/icon";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";

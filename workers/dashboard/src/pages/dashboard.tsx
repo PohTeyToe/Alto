@@ -17,7 +17,7 @@ import {
 } from "../components/HomeSheets";
 import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
-import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
+import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/menu";
 import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/file-widgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../shell/home/use-home-drag";

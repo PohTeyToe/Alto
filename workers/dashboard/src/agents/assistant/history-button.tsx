@@ -3,7 +3,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { IconButton } from "../../components/button";
 import { Icon } from "../../components/icon";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../components/Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../components/menu";
 import { Skeleton } from "../../components/SkeletonReveal";
 import type { History } from "./history";
 

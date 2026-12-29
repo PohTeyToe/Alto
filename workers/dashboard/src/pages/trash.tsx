@@ -8,7 +8,7 @@ import { FileName, extOf } from "../components/FileName";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/button";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { Menu, MenuItem } from "../components/Menu";
+import { Menu, MenuItem } from "../components/menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows } from "../components/looks";
 import { dropCloudTreeCache } from "../files/listing/cloud-cache";

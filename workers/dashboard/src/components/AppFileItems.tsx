@@ -1,5 +1,5 @@
 import type { AppSummary } from "../apps/records/model";
-import { MenuItem, MenuSeparator } from "./Menu";
+import { MenuItem, MenuSeparator } from "./menu";
 
 /**
  * What every menu of an app has for its app file: Download, and Fork (`fork` says it in the page's words). None for an app from

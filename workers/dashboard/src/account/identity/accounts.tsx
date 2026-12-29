@@ -24,7 +24,7 @@ import { connectAddedHost, takeConnectReturn } from "../../runtime/dbat/connect"
 import { Button, IconButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/icon";
-import { Menu, MenuItem } from "../../components/Menu";
+import { Menu, MenuItem } from "../../components/menu";
 import { SharedFilesOwned } from "../../files/sharing/hand-over-dialogs";
 import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";

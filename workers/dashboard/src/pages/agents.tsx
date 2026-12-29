@@ -14,7 +14,7 @@ import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Besi
 import { SignInAgain } from "../account/sign-in/sign-in-again";
 import { Button, IconButton, ghostButton } from "../components/button";
 import { Icon } from "../components/icon";
-import { Menu, MenuItem, MenuWords } from "../components/Menu";
+import { Menu, MenuItem, MenuWords } from "../components/menu";
 import { PinItem } from "../components/PinButton";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged } from "../apps/records/store";

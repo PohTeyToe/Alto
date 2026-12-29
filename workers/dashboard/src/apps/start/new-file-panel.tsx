@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "../../components/button";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/icon";
-import { Menu, MenuItem } from "../../components/Menu";
+import { Menu, MenuItem } from "../../components/menu";
 import type { InstalledApp } from "../records/model";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import type { NewFileAt } from "../../files/create";

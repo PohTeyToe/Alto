@@ -10,7 +10,7 @@ import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { useFiles } from "../../files/listing/use-files";
 import { AppFileItems } from "../../components/AppFileItems";
 import { LazyPart } from "../../components/error-boundary";
-import { MenuItem, MenuSeparator } from "../../components/Menu";
+import { MenuItem, MenuSeparator } from "../../components/menu";
 import { useAddMenu } from "../new-app";
 import { PinItem } from "../../components/PinButton";
 import { downloadApp } from "../install/bundle-file";

@@ -11,7 +11,7 @@ import { AppIcon } from "./AppIcon";
 import { IconButton, ghostButton } from "./button";
 import { Icon } from "./icon";
 import { Dialog } from "./Dialog";
-import { Menu, MenuItem } from "./Menu";
+import { Menu, MenuItem } from "./menu";
 import { HoverPreview } from "alto-ui/hover-preview";
 import { Tabs } from "./Tabs";
 import { PageSkeleton, Skeleton, SkeletonReveal } from "./SkeletonReveal";

@@ -10,7 +10,7 @@ import { AgentDots } from "./agent-dots";
 import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/AppIcon";
 import { Button, ghostButton, IconButton } from "../../components/button";
-import { Menu, MenuItem } from "../../components/Menu";
+import { Menu, MenuItem } from "../../components/menu";
 import { PageSkeleton } from "../../components/SkeletonReveal";
 import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";

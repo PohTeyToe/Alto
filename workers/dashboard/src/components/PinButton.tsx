@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PinIcon } from "@hugeicons/core-free-icons";
 import { LikeButton, LikeIcon } from "alto-ui/kit/like-button";
-import { MenuItem } from "./Menu";
+import { MenuItem } from "./menu";
 import { Tooltip } from "./Tooltip";
 
 /** Pin: the kit's LikeButton with a pin, on a ground of its own, as it stands over a file's picture. */

@@ -17,7 +17,7 @@ import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTab
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./shell/windows/windows";
 import { appManifest } from "./apps/bundles/manifest";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/page-panels";
-import { Menu, MenuItem, loadMenus } from "./components/Menu";
+import { Menu, MenuItem, loadMenus } from "./components/menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
 import { TabMenu, showAgent } from "./shell/tabs/tab-menu";

@@ -8,7 +8,7 @@ import { CodeOf, type Reading } from "alto-ui/kit/sandbox";
 import { WebPreview } from "alto-ui/kit/web-preview";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Menu, MenuItem } from "../components/Menu";
+import { Menu, MenuItem } from "../components/menu";
 import { devLook, panelHandle } from "../components/looks";
 import { devIcon, type DevApp } from "../developer/dev-store";
 import { say } from "../lib/say";

@@ -46,7 +46,7 @@ import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
-import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
+import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/Panels";

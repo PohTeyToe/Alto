@@ -11,7 +11,7 @@ import { failed } from "../../lib/say";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useAppActs } from "./app-acts";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
+import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 
 /** `app`: whose menu is up, under `anchor`: none, and only a question it asked still is. */
 export function ExploreMenu({ app, anchor, onClose, showInfo }: { app?: AppSummary; anchor?: HTMLElement; onClose: () => void; showInfo: () => void }) {

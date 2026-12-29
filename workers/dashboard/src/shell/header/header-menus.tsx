@@ -15,7 +15,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION, DISCORD, SOURCE, X } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
 import { Avatar, initials } from "../../components/Avatar";
-import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/Menu";
+import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp, type HelpRow } from "../../components/Help";
 import { Icon } from "../../components/icon";
 import { Notices } from "../notices/notices";
