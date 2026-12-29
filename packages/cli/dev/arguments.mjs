@@ -13,6 +13,10 @@ export function keepWatchingOnError() {
   keepAlive = true;
 }
 
+export function serverLine(text) {
+  console.log(process.stdout.isTTY && typeof text === "string" ? printable(text) : text);
+}
+
 export function die(message) {
   if (keepAlive) throw new Error(message);
   console.error(printable(message));
