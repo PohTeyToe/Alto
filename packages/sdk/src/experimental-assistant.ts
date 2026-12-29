@@ -48,13 +48,17 @@ export type OfferInFront = { id: string; tools: AssistantTool[]; starters: strin
 /** The assistant's page to Alto. */
 export type FromAssistant = { watch: true } | { begin: string; of: string; chat: string } | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | { making: string; chat: string } | { copied: string; from: string; to: string };
 /** Alto to the assistant's page. */
-export type ToAssistant = { front: OfferInFront | null } | { done: string; output?: unknown; error?: Refusal };
+export type ToAssistant = { front: OfferInFront | null } | { done: string; output?: unknown; error?: Refusal } | { begun: string; ok: boolean };
 
 /** To Alto, and what it says back, over the window alone. `press`: with the browser's word on whether the person just pressed here. */
 export interface AssistantLine {
   say(m: FromOffering | FromAssistant, press?: true): void;
   hear(fn: (m: ToOffering | ToAssistant) => void): void;
 }
+
+/** A browser counts presses within 6 s as one, so a turn begun by a second one only holds after: until then it is asked for again. */
+const PRESS_AGAIN_MS = 700;
+const PRESS_TRIES = 11;
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -66,6 +70,7 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
   const running = new Map<string, AbortController>();
   const watchers = new Set<(offer: FrontOffer | null) => void>();
   const asked = new Map<string, { resolve(output: unknown): void; reject(e: Error): void }>();
+  const beginning = new Map<string, (ok: boolean) => void>();
   let front: FrontOffer | null | undefined;
   let hearing = false;
 
@@ -112,8 +117,18 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
     starters,
     begin(chat) {
       const turn = crypto.randomUUID();
-      line.say({ begin: turn, of, chat }, true);
-      return { call: (tool, input, { signal } = {}) => ask((id) => ({ ask: id, turn, tool, input }), signal) };
+      const once = () =>
+        new Promise<boolean>((ok) => {
+          beginning.set(turn, ok);
+          line.say({ begin: turn, of, chat }, true);
+        });
+      const begun = (async () => {
+        for (let tries = PRESS_TRIES; !(await once()) && tries > 1; tries--) await new Promise((done) => setTimeout(done, PRESS_AGAIN_MS));
+      })();
+      return { call: async (tool, input, { signal } = {}) => {
+          await begun;
+          return ask((id) => ({ ask: id, turn, tool, input }), signal);
+        } };
     },
   });
   const listen = () => {
@@ -125,6 +140,9 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
       else if ("front" in m) {
         front = m.front && inFront(m.front);
         for (const fn of [...watchers]) fn(front);
+      } else if ("begun" in m) {
+        beginning.get(m.begun)?.(m.ok);
+        beginning.delete(m.begun);
       } else if ("done" in m) {
         const one = asked.get(m.done);
         asked.delete(m.done);

@@ -242,7 +242,12 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
         sent = undefined;
         void readSwitch();
       } else if ("drop" in m) calls.get(String(m.drop))?.stop.abort();
-      else if ("begin" in m && typeof m.begin === "string") turn = { id: m.begin, now: begin(String(m.of), String(m.chat).slice(0, 100), press) };
+      else if ("begin" in m && typeof m.begin === "string") {
+        const id = m.begin;
+        const now = begin(String(m.of), String(m.chat).slice(0, 100), press);
+        turn = { id, now };
+        void now.then((t) => say({ begun: id, ok: !!t }));
+      }
       else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), signal));
       else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to)));
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
