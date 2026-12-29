@@ -236,25 +236,6 @@ function setTokenPairs(setCookies: string[], names: TokenNames): Map<string, str
   return out;
 }
 
-/** What a renewal may do beside the wait for accounts. */
-export type Beside = {
-  /** Keeps the request alive until the promise settles (its ctx.waitUntil). */
-  waitUntil(promise: Promise<unknown>): void;
-  /** Loads accounts' keys, which the new access token is checked with. */
-  loadKeys(): Promise<unknown>;
-};
-
-/** The least time between two early loads of the keys in an isolate: a request with a refresh token nobody gave out starts one too. */
-const KEYS_EARLY_MS = 5_000;
-let keysEarlyAt = 0;
-
-function loadKeysEarly(beside: Beside): void {
-  const now = Date.now();
-  if (now - keysEarlyAt < KEYS_EARLY_MS) return;
-  keysEarlyAt = now;
-  beside.waitUntil(beside.loadKeys().catch(() => {}));
-}
-
 /** Renewals under way in this isolate, by the refresh token they spend: since when, and the token cookies each answer set. */
 const underway = new Map<string, { at: number; set: Promise<string[]> }>();
 /**
@@ -272,8 +253,9 @@ function underwayNow(refreshToken: string): Promise<string[]> | undefined {
  * Resolves a request's session (`run`, aui-auth) with renewals done once: a request that would renew with a token
  * another request in this isolate is renewing waits for it and goes on with its new cookies; one that would renew
  * with a token already exchanged is answered from the record (`prepare`); a renewal is written down (`record`).
- * The record is written while the answer is on its way. Until it is there, this isolate answers the spent token from
- * `underway`, and accounts answers it elsewhere with the same new one (its 60-second grace).
+ * The record is written while the answer is on its way: `waitUntil`, the request's own, keeps it alive for that. Until it
+ * is there, this isolate answers the spent token from `underway`, and accounts answers it elsewhere with the same new one
+ * (its 60-second grace).
  * Answers what `run` answered, the Set-Cookies to send, and `stale`: the request is older than the browser's cookies.
  */
 export async function renewOnce<T>(
@@ -283,7 +265,7 @@ export async function renewOnce<T>(
   verify: Verify,
   run: (request: Request) => Promise<T>,
   setCookiesOf: (result: T) => string[],
-  beside: Beside,
+  waitUntil: (promise: Promise<unknown>) => void,
 ): Promise<{ result: T; setCookies: string[]; stale: boolean }> {
   // Whatever reads the cookies from here on (this file, aui-auth) reads the same ones, none a planted __Host- look-alike.
   request = withPlainCookies(request);
@@ -307,11 +289,10 @@ export async function renewOnce<T>(
   let written: Promise<void> | undefined;
   try {
     const prepared = await prepare(request, store, names, due);
-    if (prepared.spends) loadKeysEarly(beside);
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
     written = record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
-    beside.waitUntil(written);
+    waitUntil(written);
     const answer = answerCookies(prepared, set, names);
     finish(answer);
     return { result, setCookies: answer, stale: prepared.stale };
