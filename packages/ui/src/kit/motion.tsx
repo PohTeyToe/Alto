@@ -8,6 +8,7 @@ import { Pop } from "./menu";
 import { Tip } from "./tip";
 import { Icon, type AnyIcon } from "./icons";
 
+export { IconSwap } from "./icon-swap";
 export { LikeButton, LikeIcon } from "./like-button";
 export { NumberPop } from "./number-pop";
 export { ShimmerText } from "./shimmer-text";
@@ -34,23 +35,6 @@ export function TextSwap({ children }: { children: string }) {
       )}
       <span key={n} ref={node} className={cx("text-swap-now", n > 0 && "is-new")}>
         {now}
-      </span>
-    </span>
-  );
-}
-
-/** Two icons trading places in one slot: copy and copied, menu and close. */
-export function IconSwap({ name, size = 16 }: { name: AnyIcon; size?: number }) {
-  const { now, was, n } = useChange(name);
-  return (
-    <span className="icon-swap" style={{ width: size, height: size }}>
-      {was !== undefined && (
-        <span key={`was${n}`} className="icon-swap-was">
-          <Icon name={was} size={size} />
-        </span>
-      )}
-      <span key={n} className={n > 0 ? "is-new" : undefined}>
-        <Icon name={now} size={size} />
       </span>
     </span>
   );

@@ -1,4 +1,5 @@
 export { Icon, type AnyIcon, type IconName } from "./icons";
+export { IconSwap } from "./icon-swap";
 export * from "./motion";
 export * from "./notice";
 export { ScrollFade } from "./scroll-fade";
