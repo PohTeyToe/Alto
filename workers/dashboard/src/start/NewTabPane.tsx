@@ -1,7 +1,7 @@
 // A new tab's page (tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what is beside it and what the page has: Search finds a name here, in the page, as Search does
-// (search/QuickOpen.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
+// (search/results.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
 // last (components/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right is Apps, as on Home (components/PagePanels.tsx), and Customize, in More (components/MorePanel.tsx), also says
@@ -25,7 +25,7 @@ import { NavOpen } from "../components/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Tooltip } from "../components/Tooltip";
 import { Wallpaper } from "../components/Wallpaper";
-import { HitIcon, NothingFound, SHOWN, goTo, useFound, type Hit, type Where } from "../search/QuickOpen";
+import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../search/results";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
@@ -53,7 +53,7 @@ const IDEAS = 6;
 /** Which parts of the page are there. */
 const PARTS = { face: true, pinned: true, recents: true };
 
-/** What a search can be kept to, each a button beside the field while it searches: the kinds of what is found (QuickOpen.tsx useFound) that are of it. */
+/** What a search can be kept to, each a button beside the field while it searches: the kinds of what is found (results.tsx useFound) that are of it. */
 const KINDS: { name: string; icon: IconName; groups: string[] }[] = [
   { name: "Apps", icon: "grid-view", groups: ["Apps", "Not added yet", "App drafts"] },
   { name: "Files", icon: "file-01", groups: ["Files", "Folders"] },
@@ -181,7 +181,6 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   // A name typed: what it finds, the best match of each kind first, and the row the keys are on.
   const field = useRef<HTMLTextAreaElement>(null);
   const [query, setQuery] = useState("");
-  const [on, setOn] = useState(0);
   const [kind, setKind] = useState<(typeof KINDS)[number]>();
   // What was picked behind the plus: none is Search too, without its badge.
   const [use, setUse] = useState<Use>();
@@ -198,7 +197,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const found = kind ? search.found.filter((h) => kind.groups.includes(h.group)) : search.found;
   // A kind that is picked is listed before a name is typed too, but for files, which the page has on it.
   const lists = !chat && (!!typed || (!!kind && kind.name !== "Files"));
-  const hits: Hit[] = lists ? found.slice(0, SHOWN) : [];
+  const { shown: hits, pick: on, setPicked, opening, open, move } = useSelection(lists ? found : [], "new-tab-found", go, failed);
   // Search picked behind the plus has what there is to go to on the page, where the page itself has what was pinned and used.
   const goes = !!use && !chat && !kind;
   const of = (group: Hit["group"]) => (goes ? search.found.filter((h) => h.group === group) : []);
@@ -209,10 +208,10 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   // A few things to say, others each time they are asked for.
   const [turn, setTurn] = useState(0);
   const ideas = useMemo(() => (chat ? someIdeas(chat, IDEAS) : []), [chat, turn]);
-  const ready = chat ? !!query.trim() : !!hits[on];
+  const ready = chat ? !!query.trim() : !!hits[on] && !opening;
   const send = () => {
     if (!ready) return;
-    if (!chat) return pick(hits[on]!.open);
+    if (!chat) return void open(hits[on]!);
     tellAssistant({ text: query.trim(), mode: chat });
     go({ path: "/chat" });
   };
@@ -223,7 +222,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     // What the person wrote goes along; an idea is only for what it was offered for.
     if (isIdea(query.trim())) setQuery("");
     else if (!next?.chat) setQuery(oneLine);
-    setOn(0);
+    setPicked(undefined);
     write();
   };
   const add = useAddMenu();
@@ -247,7 +246,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             on: k === kind,
             onClick: () => {
               setKind(k === kind ? undefined : k);
-              setOn(0);
+              setPicked(undefined);
               write();
             },
           }));
@@ -364,17 +363,14 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   value={query}
                   onChange={(e) => {
                     setQuery(chat ? e.target.value : oneLine(e.target.value));
-                    setOn(0);
+                    setPicked(undefined);
                   }}
                   onKeyDown={(e) => {
                     // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
                     if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
                     if (!chat && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
                       e.preventDefault();
-                      if (!hits.length) return;
-                      const to = (on + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
-                      setOn(to);
-                      document.getElementById(`new-tab-found-${to}`)?.scrollIntoView({ block: "nearest" });
+                      move(e.key);
                     } else if (e.key === "Enter" && !(chat && e.shiftKey)) {
                       e.preventDefault();
                       send();
@@ -383,6 +379,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                       pickUse();
                     } else if (escapes(e) && query) {
                       e.preventDefault();
+                      setPicked(undefined);
                       setQuery("");
                     }
                   }}
@@ -456,12 +453,13 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                     id={`new-tab-found-${i}`}
                     role="option"
                     aria-selected={i === on}
+                    aria-busy={opening === h.key}
                     tabIndex={-1}
                     className="w-full h-10 flex items-center gap-2.5 py-0 px-3 border-0 rounded-[10px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal text-start outline-none [--icon:20px] [&_.icon-tile]:rounded-xs aria-selected:bg-kit-hover"
                     // A press keeps the caret in the field, so typing goes on.
                     onMouseDown={(e) => e.preventDefault()}
-                    onPointerMove={() => i !== on && setOn(i)}
-                    onClick={() => pick(h.open)}
+                    onPointerMove={() => setPicked(h.key)}
+                    onClick={() => void open(h)}
                   >
                     <HitIcon icon={h.icon} />
                     <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">

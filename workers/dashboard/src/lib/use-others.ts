@@ -1,5 +1,5 @@
 // The apps a person hasn't added, as the shell lists them beside their own: the Apps panel (components/PagePanels.tsx) and
-// Search (search/QuickOpen.tsx).
+// Search (search/results.tsx).
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../app-moves";
 import { getHomeLayout, type AppSummary } from "./apps";

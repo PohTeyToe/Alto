@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FileName } from "../components/FileName";
 import { picture } from "../../explore/picture";
-import { HitIcon, type Hit } from "./QuickOpen";
+import { HitIcon, type Hit } from "./results";
 import { IconPicture, LiveFile, PagePicture } from "../components/RowPicture";
 
 /** How long a row is the one before its page is drawn or its file runs: one passed by isn't. */
