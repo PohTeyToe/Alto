@@ -1,6 +1,6 @@
 // An email's HTML made safe to show: DOMPurify in this browser's own parser, then a pass that keeps nothing able to
-// reach out. Shown in a shadow root (main.tsx) as these nodes, never parsed again, so the email's styles stay inside
-// it and a style's text never becomes markup. Besides this, the page's own CSP (vite.config.ts: scripts from the app
+// reach out. Shown in a shadow root as these nodes, never parsed again, so the email's styles stay inside
+// it and a style's text never becomes markup. Besides this, the page's own CSP (scripts from the app
 // only, styles, images and fonts from the app or inline or data: only) stops what might be left.
 //
 // - No scripts, frames, objects, forms or inputs, meta, link or base, SVG or MathML, media.
