@@ -2,7 +2,7 @@
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
 import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { randomId } from "./b64";
-import { NOT_OFFERED, isOffered } from "./offers";
+import { NOT_OFFERED, isOffered } from "./apps/store/offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { ipBucket } from "../dashboard/src/files/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -29,7 +29,7 @@ import { withoutCookies } from "./identity/auth/cookies";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./identity/auth/token";
 import { NO_STORE, fail, json } from "./answers";
 import type { AppPerson } from "./identity/accounts/people";
-import type { AppStore, KeysRefusal } from "./app-store";
+import type { AppStore, KeysRefusal } from "./apps/store/app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
 import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./files/guests/guest-id";

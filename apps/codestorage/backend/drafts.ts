@@ -2,7 +2,7 @@
 // It is theirs alone. The file's owner and its editors can't see it, whatever they ask, so:
 //
 // - It is only in tables named _private_…, which no copy of the file has, and by whose column "user" the platform deletes a
-//   person's rows as their account goes (workers/cloud/fork-copy.ts SKIPPED). Written out here, with no trigger on them, and
+//   person's rows as their account goes (workers/cloud/apps/store/fork-copy.ts SKIPPED). Written out here, with no trigger on them, and
 //   nothing of a draft anywhere else: not among the uploads, the git objects or the answers, which are in every copy.
 // - `user` is only ever env.alto.caller().user (index.ts #draftCall), as here: no call names a person.
 // - A path or a text is never in an address or in an error's words: those are logged.

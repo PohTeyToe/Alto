@@ -19,7 +19,7 @@
 // database and a slow download holds nobody up. Attachments are read as they are sent: one deleted meanwhile is left
 // out, and one replaced half way ends the download with an error.
 import type { Deployed } from "./apps/deployment/deploy";
-import { SKIPPED } from "./fork-copy";
+import { SKIPPED } from "./apps/store/fork-copy";
 import { worksOutside } from "../dashboard/src/lib/works-outside";
 
 export const EXPORT_LIMITS = {

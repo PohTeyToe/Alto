@@ -111,7 +111,7 @@ async function storageHour(exports: any): Promise<void> {
   for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});
 }
 
-export { AppStore } from "./app-store";
+export { AppStore } from "./apps/store/app-store";
 export { AppEntry } from "./app-entry";
 export { ShellEntry } from "./shell-entry";
 export { TownEntry } from "./town";

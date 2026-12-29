@@ -8,7 +8,7 @@ import { CloudError, askOffered, ownCloudFile, type Invite } from "../../lib/clo
 import type { FileAt } from "../../runtime/sandbox/embed-file";
 import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";
 
-/** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/offers.ts). */
+/** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/apps/store/offers.ts). */
 export async function offered(did: string): Promise<void> {
   if (!isTeamOnly(did) || copyOf(await listApps(), did)) return;
   try {

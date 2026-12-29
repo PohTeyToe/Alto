@@ -4,7 +4,7 @@
 // apps to wait for, then one for each app, as it is in.
 import { errorKind, twice } from "../../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
-import type { AppStore } from "../../app-store";
+import type { AppStore } from "../../apps/store/app-store";
 import { ROOT, type DriveFile } from "./tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { bundleUrl } from "../../../dashboard/src/lib/bundle-url";

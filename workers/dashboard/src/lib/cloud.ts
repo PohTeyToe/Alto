@@ -503,7 +503,7 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   return body;
 }
 
-/** Whether this person may add the app (workers/cloud/offers.ts): a CloudError when not. */
+/** Whether this person may add the app (workers/cloud/apps/store/offers.ts): a CloudError when not. */
 export const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?${new URLSearchParams({ app: did })}`);
 
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.

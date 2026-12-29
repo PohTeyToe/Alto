@@ -50,14 +50,14 @@ import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../ide
 import { drop, endable, isLongLived } from "../../streams";
 import { cleanImage, cleanName } from "../../identity/auth/token";
 import { NO_STORE, fail, json } from "../../answers";
-import { forkAsk, forkCaller, forkTarget } from "../../fork";
+import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "../../export";
 import { streamOf, zip, type ZipEntry } from "../../zip";
-import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../fork-copy";
+import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../restore";
-import type { KeysRefusal } from "../../app-store";
+import type { KeysRefusal } from "../../apps/store/app-store";
 import { AGENT_REFUSED } from "../../names";
 import type { AppPerson } from "../../identity/accounts/people";
 import { LIMITS, shellOrigins, type Env, type R2BucketLike } from "../../platform/config";

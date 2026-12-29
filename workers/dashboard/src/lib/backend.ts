@@ -752,7 +752,7 @@ async function limitedCall<T>(did: string, id: string, kind: "read" | "change", 
 }
 
 /**
- * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/fork.ts): the shell's own call, made once the
+ * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): the shell's own call, made once the
  * file's owner said yes. `more`: the copy isn't whole yet, and the next step goes on with it.
  */
 export async function forkStep(app: FileApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {

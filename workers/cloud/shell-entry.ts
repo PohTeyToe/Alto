@@ -46,7 +46,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
-import type { AppStore } from "./app-store";
+import type { AppStore } from "./apps/store/app-store";
 import type { AppPerson } from "./identity/accounts/people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
@@ -55,7 +55,7 @@ import { agentbaseHostRoute, registerHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agents/sessions/protocol";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";
-import { NOT_OFFERED, isOffered } from "./offers";
+import { NOT_OFFERED, isOffered } from "./apps/store/offers";
 import type { Drive, DriveOp } from "./files/drive/owner";
 import { type Env, LIMITS, shellOrigins } from "./platform/config";
 import type { Profile } from "./files/sharing/inbox";

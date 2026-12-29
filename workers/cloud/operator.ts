@@ -39,7 +39,7 @@ import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";
 import type { Purged } from "./runtime/runner/app-runner";
 import type { HandOverLook, No } from "./files/sharing/hand-over";
-import type { StoreAbout } from "./app-store";
+import type { StoreAbout } from "./apps/store/app-store";
 import type { About } from "./identity/accounts/handles";
 import { readShut } from "./restore";
 import { currentKeyId, type SealedTally } from "./ai-keys";

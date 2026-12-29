@@ -3,7 +3,7 @@
 // its publisher ("Made on this device"). The original stays installed and keeps updating. Nothing the original kept
 // under its DID comes along: the fork starts with empty storage, signed out, and asks for its permissions again.
 //
-// A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/fork.ts): a copy of its data, into the fork just
+// A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): a copy of its data, into the fork just
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "../../lib/backend";

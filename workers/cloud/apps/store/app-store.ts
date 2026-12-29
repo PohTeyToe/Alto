@@ -1,9 +1,9 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "./identity/did/did-alias";
+import { appRunner, appStore, didBatch, keptDid, storageDid, setAside } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import type { Upload } from "../dashboard/store-uploads";
-import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../packages/app-bundle/src/swbn/updates";
+import type { Upload } from "../../../dashboard/store-uploads";
+import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
 import {
   BUNDLE_PART_BYTES,
   DeployError,
@@ -17,31 +17,31 @@ import {
   type Deployed,
   storedDeployed,
   type DeployResult,
-} from "./apps/deployment/deploy";
-import { bundleObject } from "../dashboard/src/lib/bundle-url";
-import { partsProofs, PROOF_MS, removalProof } from "../../packages/app-bundle/src/swbn/parts";
-import { MAX_HEAD, parseHead } from "../../packages/app-bundle/src/swbn/range";
-import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { hex } from "../../packages/app-bundle/src/swbn/digest";
-import { compareReleases, releaseLabel } from "../../packages/app-bundle/src/swbn/release";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../../packages/app-bundle/src/swbn/identity";
-import { People, type AppPerson } from "./identity/accounts/people";
-import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "./runtime/network/server-network";
-import { type InstanceTarget } from "./routing";
-import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
-import { loggedAlarm } from "./alarm-error";
-import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "./ai-keys";
-import { readRequestCapped } from "./bodies";
-import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
-import { fail, json } from "./answers";
-import { mintBundlesInUse } from "./mint";
-import { SecretsError, verifySecrets } from "./apps/deployment/secrets";
-import { STORE_CATALOG } from "./names";
-import { BUNDLE_HTTP, bundleKey, feedFailure, listedKey, logFeedFailure, readFeeds } from "./apps/store/bundles";
-import { type Env, LIMITS } from "./platform/config";
-import { didFetcher } from "./identity/did/documents";
-import { jsonBody } from "./runtime/requests";
-import { log } from "./platform/log";
+} from "../deployment/deploy";
+import { bundleObject } from "../../../dashboard/src/lib/bundle-url";
+import { partsProofs, PROOF_MS, removalProof } from "../../../../packages/app-bundle/src/swbn/parts";
+import { MAX_HEAD, parseHead } from "../../../../packages/app-bundle/src/swbn/range";
+import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
+import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../../../../packages/app-bundle/src/swbn/identity";
+import { People, type AppPerson } from "../../identity/accounts/people";
+import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "../../runtime/network/server-network";
+import { type InstanceTarget } from "../../routing";
+import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { loggedAlarm } from "../../alarm-error";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "../../ai-keys";
+import { readRequestCapped } from "../../bodies";
+import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
+import { fail, json } from "../../answers";
+import { mintBundlesInUse } from "../../mint";
+import { SecretsError, verifySecrets } from "../deployment/secrets";
+import { STORE_CATALOG } from "../../names";
+import { BUNDLE_HTTP, bundleKey, feedFailure, listedKey, logFeedFailure, readFeeds } from "./bundles";
+import { type Env, LIMITS } from "../../platform/config";
+import { didFetcher } from "../../identity/did/documents";
+import { jsonBody } from "../../runtime/requests";
+import { log } from "../../platform/log";
 
 /** How long an upload in parts stays open with no part coming (AppStore.beginParts), and at most, from its start. */
 const UPLOAD_IDLE_MS = 30 * 60_000;

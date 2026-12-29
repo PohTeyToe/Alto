@@ -1,7 +1,7 @@
 // Who is in each of a person's shared files (ShellEntry GET /actors/people), for Browse alone. A call of its own: it reads
 // one Inbox for each person in them, and nothing that opens a file waits for that.
 import { appStore, keptDid } from "../../identity/did/did-alias";
-import type { AppStore } from "../../app-store";
+import type { AppStore } from "../../apps/store/app-store";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
 import { log } from "../../platform/log";
 import type { Profile } from "../sharing/inbox";

@@ -12,7 +12,7 @@
 // the tables that no copy has (fork-copy.ts SKIPPED; what the app sealed is copied as bytes that only the same app's key
 // opens), who the file is shared with, its links and invites, its place on the open web and its webhook URL, its
 // schedules, the agents allowed on it and its connections. It has one member, its owner.
-import type { Deployed } from "./apps/deployment/deploy";
+import type { Deployed } from "../deployment/deploy";
 
 /** What a _fork call asks for, as its body says it. */
 export interface ForkAsk {
