@@ -6,7 +6,7 @@ import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Setti
 import { useAppName } from "alto-ui/app-name";
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
-import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useTemplateAsked } from "alto-ui/templates";
@@ -1232,92 +1232,96 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       </div>
       {!items.length && !draft && !isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
-      <header className="bar">
-        <div className="bar-side">
-          {narrow ? (
-            <div className="pill">
-              <Menu label={name} width={220} trigger={<IconButton icon={CanvasIcon} label={name} />}>
-                {menu}
-              </Menu>
-            </div>
-          ) : (
-            <Menu label={name} width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>{name}</span></button>}>
-              {menu}
-            </Menu>
-          )}
-          {canEdit && (
-            <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!steps.current.length} onClick={() => undo(true)} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!undone.current.length} onClick={() => undo(false)} />
-            </div>
-          )}
-        </div>
-        <div className="bar-side">
-          {!canEdit && (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
-          )}
-          {/* The other people on the board right now: a dot each, or a count on an anonymous link board. */}
-          {people.length > 0 ? (
-            <p className="pill is-words" role="status" aria-label={`${people.length + 1} here`}>
-              <span className="cv-peers-dots" aria-hidden>
-                {people.slice(0, 4).map((p) => (
-                  <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
-                ))}
-              </span>
-              <span>
-                <NumberPop value={people.length + 1} /> here
-              </span>
-            </p>
-          ) : (
-            !!here &&
-            here > 1 && (
-              <p className="pill is-words" role="status">
-                <span>
-                  <NumberPop value={here} /> here
-                </span>
-              </p>
-            )
-          )}
-          {!narrow && (
-            <div className="pill">
-              <IconButton icon={MinusSignIcon} label="Zoom out" shortcut="-" disabled={view.k <= K_MIN} onClick={() => zoomAt(view.k / 1.25)} />
-              <Menu label="Zoom" align="center" width={200} tip="Zoom" trigger={<button type="button" className="tb cv-zoom">{Math.round(view.k * 100)}%</button>}>
-                <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
-                  Zoom to fit
-                </Row>
-                <Row shortcut="shift+2" disabled={!picked.length} onSelect={() => fit(boxes(picked))}>
-                  Zoom to selection
-                </Row>
-                <Line />
-                {[0.5, 1, 2, 4].map((k) => (
-                  <Row key={k} checked={Math.abs(view.k - k) < 0.005} shortcut={k === 1 ? "shift+0" : undefined} onSelect={() => zoomAt(k)}>
-                    {k * 100}%
-                  </Row>
-                ))}
-              </Menu>
-              <IconButton icon={Add01Icon} label="Zoom in" shortcut="=" disabled={view.k >= K_MAX} onClick={() => zoomAt(view.k * 1.25)} />
-            </div>
-          )}
-          <div className="pill">
-            {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} disabled={isMaking} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
-            <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
-          </div>
-          {narrow ? (
+      <Bar
+        left={
+          <>
+            {narrow ? (
               <div className="pill">
-                <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
+                <Menu label={name} width={220} trigger={<IconButton icon={CanvasIcon} label={name} />}>
+                  {menu}
+                </Menu>
               </div>
             ) : (
-              <Tip label="Share">
-                <button type="button" className="pill is-words" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))}>
-                  <Icon name={Share08Icon} />
-                  <span>Share</span>
-                </button>
-              </Tip>
+              <Menu label={name} width={220} trigger={<button type="button" className="pill is-words"><Icon name={CanvasIcon} /><span>{name}</span></button>}>
+                {menu}
+              </Menu>
             )}
-        </div>
-      </header>
+            {canEdit && (
+              <div className="pill">
+                <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!steps.current.length} onClick={() => undo(true)} />
+                <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!undone.current.length} onClick={() => undo(false)} />
+              </div>
+            )}
+          </>
+        }
+        right={
+          <>
+            {!canEdit && (
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            )}
+            {/* The other people on the board right now: a dot each, or a count on an anonymous link board. */}
+            {people.length > 0 ? (
+              <p className="pill is-words" role="status" aria-label={`${people.length + 1} here`}>
+                <span className="cv-peers-dots" aria-hidden>
+                  {people.slice(0, 4).map((p) => (
+                    <span key={p.id} className="cv-peer-dot" style={{ background: paint(p.color) }} />
+                  ))}
+                </span>
+                <span>
+                  <NumberPop value={people.length + 1} /> here
+                </span>
+              </p>
+            ) : (
+              !!here &&
+              here > 1 && (
+                <p className="pill is-words" role="status">
+                  <span>
+                    <NumberPop value={here} /> here
+                  </span>
+                </p>
+              )
+            )}
+            {!narrow && (
+              <div className="pill">
+                <IconButton icon={MinusSignIcon} label="Zoom out" shortcut="-" disabled={view.k <= K_MIN} onClick={() => zoomAt(view.k / 1.25)} />
+                <Menu label="Zoom" align="center" width={200} tip="Zoom" trigger={<button type="button" className="tb cv-zoom">{Math.round(view.k * 100)}%</button>}>
+                  <Row shortcut="shift+1" onSelect={() => fit(boxes(items))}>
+                    Zoom to fit
+                  </Row>
+                  <Row shortcut="shift+2" disabled={!picked.length} onSelect={() => fit(boxes(picked))}>
+                    Zoom to selection
+                  </Row>
+                  <Line />
+                  {[0.5, 1, 2, 4].map((k) => (
+                    <Row key={k} checked={Math.abs(view.k - k) < 0.005} shortcut={k === 1 ? "shift+0" : undefined} onSelect={() => zoomAt(k)}>
+                      {k * 100}%
+                    </Row>
+                  ))}
+                </Menu>
+                <IconButton icon={Add01Icon} label="Zoom in" shortcut="=" disabled={view.k >= K_MAX} onClick={() => zoomAt(view.k * 1.25)} />
+              </div>
+            )}
+            <div className="pill">
+              {canEdit && <IconButton icon={AiSparklesIcon} label="Generate board" on={genOpen} disabled={isMaking} onClick={() => (setGenError(undefined), setGenOpen(true))} />}
+              <IconButton icon={Settings01Icon} label="Settings" on={panel} onClick={() => setPanel(!panel)} />
+            </div>
+            {narrow ? (
+                <div className="pill">
+                  <IconButton icon={Share08Icon} label="Share" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))} />
+                </div>
+              ) : (
+                <Tip label="Share">
+                  <button type="button" className="pill is-words" onClick={() => void onShare().catch((e: unknown) => flash(errorText(e)))}>
+                    <Icon name={Share08Icon} />
+                    <span>Share</span>
+                  </button>
+                </Tip>
+              )}
+          </>
+        }
+      />
 
       {canEdit && !busy && !!picked.length && tool === "select" && <StyleBar picked={picked} box={union(boxes(picked))} view={view} narrow={narrow} actions={actions} onEdit={picked.length === 1 && hasWords(picked[0]!) && !picked[0]!.lock && !editing ? () => setEditing(picked[0]!.id) : undefined} />}
       {canEdit && <Toolbar tool={tool} shape={shape} look={look} narrow={narrow} onTool={setTool} onShape={(s) => (setShape(s), setTool("shape"))} onLook={(fields) => setOwn((o) => ({ ...o, ...fields }))} onPicture={() => chooser.current?.click()} />}

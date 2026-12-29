@@ -16,7 +16,7 @@ import type { Commands, State } from "../backend/src/host";
 import { EXAMPLE, type Component } from "../shared/item";
 import { Ask } from "./ask";
 import { assistantOf } from "./assistant";
-import { Bar } from "./bar";
+import { AppBar } from "./bar";
 import { ADD, Command } from "./command";
 import { Editor } from "./editor";
 import { Full, openFull, useFull } from "./full";
@@ -164,7 +164,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
   if (!state && connection.degraded)
     return (
       <>
-        <Bar />
+        <AppBar />
         <Waiting connection={connection} worker={worker} what="components" />
       </>
     );
@@ -191,14 +191,14 @@ export function Team({ worker }: { worker: LiveWorker }) {
         </SkeletonReveal>
       </main>
       {state && <Ask assistant={assistant} mode={canEdit ? "add" : "read"} components={state.components} />}
-      <Bar query={query} onQuery={setQuery} viewOnly={!!state && !canEdit} onShare={share}>
+      <AppBar query={query} onQuery={setQuery} viewOnly={!!state && !canEdit} onShare={share}>
         {state && canEdit && (
           <button type="button" className="pill is-words is-add" onClick={() => setEditing({})}>
             <Icon name={Add01Icon} />
             <span>Add component</span>
           </button>
         )}
-      </Bar>
+      </AppBar>
       <TeamFull components={all} running={running} dark={dark} onRun={() => setRunning(true)} onCopy={copy} />
       {state && <KitFull />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((now) => now.filter((t) => t.id !== id))} />

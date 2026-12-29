@@ -4,7 +4,7 @@
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
-import { cx, ScrollFade, Skeleton, SkeletonReveal, Toasts, type Toast } from "alto-ui/kit";
+import { Bar, cx, ScrollFade, Skeleton, SkeletonReveal, Toasts, type Toast } from "alto-ui/kit";
 import { ThemeToggle } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -94,20 +94,24 @@ function Kit({ onOpen, only }: { onOpen?: (piece: string) => Promise<void>; only
           </div>
         )}
       </main>
-      {!only && <header className="bar">
-        <div className="bar-side">
-          <span className="pill kit-mark">
-            <Mark />
-            <span className="sr-only"><AppName /></span>
-          </span>
-          <Pages page={page} />
-        </div>
-        <div className="bar-side">
-          <div className="pill">
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>}
+      {!only && (
+        <Bar
+          left={
+            <>
+              <span className="pill kit-mark">
+                <Mark />
+                <span className="sr-only"><AppName /></span>
+              </span>
+              <Pages page={page} />
+            </>
+          }
+          right={
+            <div className="pill">
+              <ThemeToggle />
+            </div>
+          }
+        />
+      )}
       <Toasts connection={{ degraded: false, reconnect() {} }} toasts={toasts} onClose={(id) => setToasts((now) => now.filter((t) => t.id !== id))} />
     </>
   );

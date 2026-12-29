@@ -15,7 +15,7 @@ import { AppName } from "alto-ui/app-name";
 import { type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -95,7 +95,7 @@ function LiveBoard(board: LiveBoardFile) {
     return (
       <>
         <Waiting connection={connection} worker={worker} what="stickies" />
-        <Bar />
+        <AppBar />
       </>
     );
   return (
@@ -302,7 +302,7 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
         )}
       </main>
       {/* After the board, which scrolls under it: the bar is over what comes before it. */}
-      <Bar viewOnly={!canEdit} onAdd={canEdit ? () => add() : undefined} />
+      <AppBar viewOnly={!canEdit} onAdd={canEdit ? () => add() : undefined} />
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this sticky?" action="Remove" onAction={() => remove(removing!)}>
         It's gone for everyone on the board.
       </Confirm>
@@ -400,28 +400,32 @@ function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemo
   );
 }
 
-function Bar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
+function AppBar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
   return (
-    <header className="bar">
-      <div className="bar-side">
-        <h1 className="pill is-words">
-          <Icon name={StickyNote02Icon} />
-          <span><AppName /></span>
-        </h1>
-        {onAdd && (
-          <div className="pill">
-            <IconButton icon={Add01Icon} label="New sticky" onClick={onAdd} />
-          </div>
-        )}
-      </div>
-      <div className="bar-side">
-        {viewOnly && (
-          <p className="pill is-words">
-            <span>View only</span>
-          </p>
-        )}
-      </div>
-    </header>
+    <Bar
+      left={
+        <>
+          <h1 className="pill is-words">
+            <Icon name={StickyNote02Icon} />
+            <span><AppName /></span>
+          </h1>
+          {onAdd && (
+            <div className="pill">
+              <IconButton icon={Add01Icon} label="New sticky" onClick={onAdd} />
+            </div>
+          )}
+        </>
+      }
+      right={
+        <>
+          {viewOnly && (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -433,7 +437,7 @@ function Page(shown: BoardFile) {
       <div className="alone" role="alert">
         <p>{shown.problem}</p>
       </div>
-      <Bar />
+      <AppBar />
     </>
   );
 }

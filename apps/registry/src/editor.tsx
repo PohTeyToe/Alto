@@ -3,7 +3,7 @@
 import { ArrowLeft02Icon, Delete02Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
 import { errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Field, Icon, IconButton, TextField, Toasts, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Field, Icon, IconButton, TextField, Toasts, type Toast } from "alto-ui/kit";
 import { useDark } from "alto-ui/kit/theme";
 import { mergeLines } from "alto-ui/merge-lines";
 import type { useOnce } from "alto-ui/once";
@@ -170,22 +170,24 @@ export function Editor({ component: opened, components, commands, once, connecti
           It can use React, UI SDK and Hugeicons here. To show it another way than by itself, add a file called <code>{EXAMPLE}</code>, such as <code>{"<Button>Save</Button>"}</code>.
         </p>
       </main>
-      <header className="bar">
-        <div className="bar-side">
+      <Bar
+        left={
           <div className="pill">
             <IconButton icon={ArrowLeft02Icon} label="Back" onClick={() => (dirty ? setAsking("leave") : onClose())} />
           </div>
-        </div>
-        <div className="bar-side">
-          <div className="pill">
-            <IconButton icon={PlayIcon} label={ran ? "Run again" : "Run"} onClick={run} />
-            {component && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setAsking("remove")} />}
-          </div>
-          <button type="button" className="solid-btn" disabled={saving || (!!component && !dirty)} onClick={() => void save()}>
-            {component ? "Save" : "Add component"}
-          </button>
-        </div>
-      </header>
+        }
+        right={
+          <>
+            <div className="pill">
+              <IconButton icon={PlayIcon} label={ran ? "Run again" : "Run"} onClick={run} />
+              {component && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setAsking("remove")} />}
+            </div>
+            <button type="button" className="solid-btn" disabled={saving || (!!component && !dirty)} onClick={() => void save()}>
+              {component ? "Save" : "Add component"}
+            </button>
+          </>
+        }
+      />
       <Confirm open={asking === "leave"} onOpenChange={(open) => !open && setAsking(undefined)} title="Leave without saving?" action="Leave" onAction={onClose}>
         What you wrote here isn't kept.
       </Confirm>

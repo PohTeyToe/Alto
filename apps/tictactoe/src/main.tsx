@@ -9,7 +9,7 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
-import { Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Bar, Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -42,7 +42,7 @@ function Game({ worker }: { worker: LiveWorker }) {
     return (
       <>
         <Waiting connection={connection} worker={worker} what="the game" />
-        <Bar />
+        <AppBar />
       </>
     );
   const started = state.cells.some(Boolean);
@@ -71,39 +71,43 @@ function Game({ worker }: { worker: LiveWorker }) {
           {!started && <p className="quiet">You are X and move first. Bring your agent in from Alto's top bar: tap an agent pinned there, and it plays O.</p>}
         </div>
       </main>
-      <Bar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(getState()?.cells)) : undefined} />
+      <AppBar status={status(state)} viewOnly={!canPlay} onNew={canPlay && (started || state.winner) ? () => run(commands.reset(getState()?.cells)) : undefined} />
       <Toasts connection={connection} canEdit={canPlay} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }
 
-function Bar({ status, viewOnly, onNew }: { status?: string; viewOnly?: boolean; onNew?: () => void }) {
+function AppBar({ status, viewOnly, onNew }: { status?: string; viewOnly?: boolean; onNew?: () => void }) {
   return (
-    <header className="bar">
-      <div className="bar-side">
-        <h1 className="pill is-words">
-          <Icon name={TicTacToeIcon} />
-          <span><AppName /></span>
-        </h1>
-        {status && (
-          <p className="pill is-words" aria-live="polite">
-            <span>{status}</span>
-          </p>
-        )}
-      </div>
-      <div className="bar-side">
-        {viewOnly && (
-          <p className="pill is-words">
-            <span>View only</span>
-          </p>
-        )}
-        {onNew && (
-          <div className="pill">
-            <IconButton icon={ArrowReloadHorizontalIcon} label="New game" onClick={onNew} />
-          </div>
-        )}
-      </div>
-    </header>
+    <Bar
+      left={
+        <>
+          <h1 className="pill is-words">
+            <Icon name={TicTacToeIcon} />
+            <span><AppName /></span>
+          </h1>
+          {status && (
+            <p className="pill is-words" aria-live="polite">
+              <span>{status}</span>
+            </p>
+          )}
+        </>
+      }
+      right={
+        <>
+          {viewOnly && (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+          {onNew && (
+            <div className="pill">
+              <IconButton icon={ArrowReloadHorizontalIcon} label="New game" onClick={onNew} />
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -111,7 +115,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   if (worker) return <Game worker={worker} />;
   return (
     <>
-      <Bar />
+      <AppBar />
       <div className="alone" role="alert">
         <p>{problem}</p>
       </div>

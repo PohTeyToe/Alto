@@ -1,5 +1,6 @@
 // A file of the app: one piece of the kit, by itself.
 import { alto } from "@alto-os/sdk";
+import { Bar } from "alto-ui/kit";
 import { ThemeToggle } from "alto-ui/kit/theme";
 import { useEffect } from "react";
 import { Shown } from "./components";
@@ -28,19 +29,19 @@ export function PieceFile({ piece }: { piece: string }) {
           <p>This piece isn't in the kit any more.</p>
         </main>
       )}
-      <header className="bar">
-        <div className="bar-side">
+      <Bar
+        left={
           <h1 id="name" className="pill is-words">
             <Mark />
             <span>{name ?? "Kit"}</span>
           </h1>
-        </div>
-        <div className="bar-side">
+        }
+        right={
           <div className="pill">
             <ThemeToggle />
           </div>
-        </div>
-      </header>
+        }
+      />
     </>
   );
 }

@@ -1,7 +1,7 @@
 // A component over the whole page, from its name in its cell. Which one is the address's hash, so it can be linked to, a
 // reload keeps it and Back leaves it.
 import { ArrowLeft02Icon, Note01Icon } from "@hugeicons/core-free-icons";
-import { IconButton, Pop, Segments } from "alto-ui/kit";
+import { Bar, IconButton, Pop, Segments } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { VIEWS, type View } from "../../kit/src/components";
@@ -73,27 +73,31 @@ export function Full({ id, name, about, out, onGone, foot, children }: { id: str
   }, []);
   return (
     <section ref={root} className="full" tabIndex={-1} aria-labelledby="full-name" data-out={out || undefined} inert={out} onAnimationEnd={(e) => out && e.target === e.currentTarget && onGone()}>
-      <header className="bar">
-        <div className="bar-side">
-          <div className="pill">
-            <IconButton icon={ArrowLeft02Icon} label="All components" shortcut="esc" onClick={closeFull} />
-          </div>
-          <h2 id="full-name" className="pill is-words">
-            <span>{name}</span>
-          </h2>
-        </div>
-        <div className="bar-side">
-          {about && (
+      <Bar
+        left={
+          <>
             <div className="pill">
-              <Pop label={`Notes on ${name}`} align="end" trigger={<IconButton icon={Note01Icon} label="Notes" />}>
-                <p className="note">{about}</p>
-              </Pop>
+              <IconButton icon={ArrowLeft02Icon} label="All components" shortcut="esc" onClick={closeFull} />
             </div>
-          )}
-          <Segments label={name} value={view} options={VIEWS} onChange={setView} />
-          <Looks />
-        </div>
-      </header>
+            <h2 id="full-name" className="pill is-words">
+              <span>{name}</span>
+            </h2>
+          </>
+        }
+        right={
+          <>
+            {about && (
+              <div className="pill">
+                <Pop label={`Notes on ${name}`} align="end" trigger={<IconButton icon={Note01Icon} label="Notes" />}>
+                  <p className="note">{about}</p>
+                </Pop>
+              </div>
+            )}
+            <Segments label={name} value={view} options={VIEWS} onChange={setView} />
+            <Looks />
+          </>
+        }
+      />
       {children(view)}
       {foot}
     </section>
