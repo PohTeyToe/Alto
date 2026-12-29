@@ -1,5 +1,5 @@
 // Preview's page: the file's one original, in a viewer made for its kind (viewers/), each loaded when a file needs it.
-// What the original is comes from the file's Statewire host (backend/src/host.ts), so another one put here shows for
+// What the original is comes from the file's Statewire host, so another one put here shows for
 // everyone at once; its bytes come beside that, part by part (alto-ui/original-parts). Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md): the original on the ground, the controls floating over it.
 import "./styles.css";

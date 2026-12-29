@@ -1,13 +1,13 @@
 // Preview's Statewire host: the file's state for the page, its commands, and its MCP server for agents, all one
 // instance, served by @alto-os/sdk/statewire's statewireFile (previewHost). The state is what the original is; its bytes
-// go beside it, part by part (index.ts), into the file's store (alto-ui/original-host).
+// go beside it, part by part, into the file's store (alto-ui/original-host).
 //
 //   State   { original: { id, name, type, size, at } | null }
 //   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which shows it to everyone; cancel; rename
 //   Tools   below: each says itself what it does and takes
 //   Events  replaced   another original is shown, from the page or an agent
 //
-// Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as
+// Hooks come from "react", which this package's build and `pnpm app:stub` read as
 // tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -40,7 +40,7 @@ interface PreviewFile {
   store: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
-  /** Shows an original that didn't come through a command (index.ts), once the host is built. */
+  /** Shows an original that didn't come through a command, once the host is built. */
   show?: (now: Original) => void;
 }
 

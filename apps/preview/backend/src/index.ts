@@ -1,8 +1,8 @@
 // Preview's LiveWorker (alto.actors.Preview): one original file and what it is. Its doors:
 //
-//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
-//     (host.ts); GET and PUT /parts/<id>/<n>, the original's bytes, a part of at most 1 MB at a time (alto-ui/original-host)
-//   Through Alto, signed in (Library's Upload, workers/dashboard/src/runtime/sandbox/upload-files.ts): liveWorker.call's begin and
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands;
+//     GET and PUT /parts/<id>/<n>, the original's bytes, a part of at most 1 MB at a time (alto-ui/original-host)
+//   Through Alto, signed in (Library's Upload): liveWorker.call's begin and
 //     finish, with the parts between them, for a file no page of its own is open on
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp().
