@@ -13,8 +13,11 @@ import type { ConnectionPolicy } from "../../../../cloud/integrations/connection
 import type { PushPolicy } from "../../../../cloud/push";
 import { resourceLoaded, type Clicked } from "../../account/account-resource";
 import { background } from "../../platform/browser/stale-chunks";
+import type { PERMISSIONS } from "../../../../../packages/app-bundle/src/swbn/permissions";
 
-export type AccountCap = "ai" | "github" | "atproto" | "notifications";
+type Rows = typeof PERMISSIONS;
+/** The permissions whose answers the account keeps. */
+export type AccountCap = { [K in keyof Rows]: Rows[K] extends { kept: "account" } ? K : never }[keyof Rows];
 type Policy = AiDecision | ConnectionPolicy | PushPolicy;
 
 /**
