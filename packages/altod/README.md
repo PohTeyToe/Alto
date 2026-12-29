@@ -401,8 +401,8 @@ node packages/altod/src/cli.ts init --name "Your Name"
 ### 4. HTTPS in front
 
 altod listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start it with that address as `--origin`.
-Serve it on https's own port, 443: Alto's shell frames a host's broker page (`/dbat/frame`) only there, so on another
-port an app's page can't get its token and says the host can't be reached.
+Another https port works too, when 443 is taken: serve it there (`tailscale serve --bg --https=8443 8787`) and put the
+port in `--origin` (`https://your-vm.your-tailnet.ts.net:8443`).
 
 - **Tailscale**, so only your own devices reach it. On the VM, with Tailscale installed and signed in:
 
@@ -485,8 +485,8 @@ An app's own `503` streams like any other response and keeps its `Retry-After` h
 Node 24 or later from nodejs.org, `nvm install 24`, or `brew install node`, then `npm install -g pnpm@11`. Seatbelt
 is built in, so nothing else is needed.
 
-For your other devices, Tailscale's `serve` puts HTTPS in front of it, on port 443 (the only port Alto's shell
-frames a host's broker page on):
+For your other devices, Tailscale's `serve` puts HTTPS in front of it (on another port when 443 is taken:
+`tailscale serve --bg --https=8443 8787`, and `--origin` with `:8443`):
 
 ```sh
 tailscale serve --bg 8787

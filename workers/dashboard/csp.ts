@@ -26,10 +26,11 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(
  * REMOTE_BROKERS: the brokers of the other hosts a person's files are on (src/runtime/dbat/remote.ts frameRemote), which the
  * shell frames only from a host's own metadata. Which hosts those are lives in the person's browser, not here (and the
  * service worker serves this page from its cache), so the policy can't name them: it allows the broker's path, and
- * only that, on any https host and on this computer. A host's broker must be at /dbat/frame (frameRemote refuses
- * another path), so no other page of any host can be framed here.
+ * only that, on any https host and port (`https://*` alone means port 443 only, and a home server's 443 is often taken)
+ * and on this computer. A host's broker must be at /dbat/frame (frameRemote refuses another path), so no other page of
+ * any host can be framed here.
  */
-const REMOTE_BROKERS = [`https://*${REMOTE_BROKER_PATH}`, `http://localhost:*${REMOTE_BROKER_PATH}`, `http://127.0.0.1:*${REMOTE_BROKER_PATH}`].join(" ");
+const REMOTE_BROKERS = [`https://*:*${REMOTE_BROKER_PATH}`, `http://localhost:*${REMOTE_BROKER_PATH}`, `http://127.0.0.1:*${REMOTE_BROKER_PATH}`].join(" ");
 
 export function csp(apps: string, issuer?: string, broker?: string, formTo?: string, scripts?: string): string {
   let accounts = "";
