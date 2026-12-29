@@ -1,14 +1,14 @@
-import type { InstalledApp } from "../../lib/apps";
-import type { LiveFile } from "../../lib/live-files";
-import { CHAT_ENTRY } from "../../lib/public-apps";
-import { watchAiGateway } from "../../account/roles-account";
-import { giveTold } from "../../agents/assistant/told";
-import { watchInstalled } from "../../apps/install/app-install";
-import type { Front } from "../../agents/assistant/assistant";
-import { watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
-import { pushLog } from "../../lib/logs";
-import type { FramePost } from "./sandbox-frame";
-import type { EmbedOf } from "./embeds";
+import type { InstalledApp } from "../../../lib/apps";
+import type { LiveFile } from "../../../lib/live-files";
+import { CHAT_ENTRY } from "../../../lib/public-apps";
+import { watchAiGateway } from "../../../account/roles-account";
+import { giveTold } from "../../../agents/assistant/told";
+import { watchInstalled } from "../../../apps/install/app-install";
+import type { Front } from "../../../agents/assistant/assistant";
+import { watchAgents, type AgentsWatch } from "../../../agents/sessions/agent-start";
+import { pushLog } from "../../../lib/logs";
+import type { FramePost } from "../sandbox-frame";
+import type { EmbedOf } from "../embeds";
 
 /** The most listeners alto.onInstalled keeps for one frame. */
 const WATCHES_MAX = 8;

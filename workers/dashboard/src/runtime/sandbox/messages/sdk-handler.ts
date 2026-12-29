@@ -1,42 +1,42 @@
-import { quietAnswer } from "./picture";
-import { getApp, type InstalledApp } from "../../lib/apps";
-import { authorLine } from "../../lib/publisher";
-import { backendApp, uploadedBuild } from "../../lib/backend";
-import { appHash } from "../../lib/hosted";
-import { accountNow, CloudError, createLiveText, driveChange, filesUnread, loadAccount } from "../../lib/cloud";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { NO_ANSWER, liveWorkerHost } from "../live-workers/hosts";
-import { fileShellError } from "../../lib/error-filing";
-import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../../lib/live-files";
-import { beginsInPage, loadTrash, moveToHost, newOf, openHomeFile, signInFrom } from "../../lib/files";
-import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../files/app-scope";
-import { accountNeeded, createFile, pickFiles, saveFile } from "../../files/picker/picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../files/library";
-import { ADD, addOthers, openOther, OTHER } from "../../apps/catalog/other-apps";
-import { isBrowseApp, mayListFiles } from "../../lib/public-apps";
-import { showFor } from "../../lib/store-shown";
-import { askOwner } from "../../lib/owner-prompts";
-import { askGone } from "../../lib/delete-question";
-import { requestOpenWeb } from "../../files/sharing/open-web";
-import { addByDid, takeBundle } from "../../apps/install/app-install";
-import { requestStorage } from "../../lib/storage";
-import { agentsCall, appDids, type AgentsWatch } from "../../agents/sessions/agent-start";
-import { listDevApps } from "../../developer/dev-store";
-import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../shell/shell-actions";
-import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../files/livefile/protocol";
-import { updateNow } from "../../apps/updates/updates";
-import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
-import { type Press, unpressed } from "../../lib/first-open";
-import { isTryFile } from "../../lib/try-list";
-import { grantsOf, requestPermission } from "../permissions/permissions";
-import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
+import { quietAnswer } from "../picture";
+import { getApp, type InstalledApp } from "../../../lib/apps";
+import { authorLine } from "../../../lib/publisher";
+import { backendApp, uploadedBuild } from "../../../lib/backend";
+import { appHash } from "../../../lib/hosted";
+import { accountNow, CloudError, createLiveText, driveChange, filesUnread, loadAccount } from "../../../lib/cloud";
+import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
+import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
+import { fileShellError } from "../../../lib/error-filing";
+import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../../../lib/live-files";
+import { beginsInPage, loadTrash, moveToHost, newOf, openHomeFile, signInFrom } from "../../../lib/files";
+import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../../files/app-scope";
+import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/picker/picker";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
+import { ADD, addOthers, openOther, OTHER } from "../../../apps/catalog/other-apps";
+import { isBrowseApp, mayListFiles } from "../../../lib/public-apps";
+import { showFor } from "../../../lib/store-shown";
+import { askOwner } from "../../../lib/owner-prompts";
+import { askGone } from "../../../lib/delete-question";
+import { requestOpenWeb } from "../../../files/sharing/open-web";
+import { addByDid, takeBundle } from "../../../apps/install/app-install";
+import { requestStorage } from "../../../lib/storage";
+import { agentsCall, appDids, type AgentsWatch } from "../../../agents/sessions/agent-start";
+import { listDevApps } from "../../../developer/dev-store";
+import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../../shell/shell-actions";
+import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../../files/livefile/protocol";
+import { updateNow } from "../../../apps/updates/updates";
+import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
+import { type Press, unpressed } from "../../../lib/first-open";
+import { isTryFile } from "../../../lib/try-list";
+import { grantsOf, requestPermission } from "../../permissions/permissions";
+import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";
 import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
-import type { EmbedOf } from "./embeds";
-import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../lib/dbat";
-import { loadHosts } from "../live-workers/saved-hosts";
-import { onShellHost } from "../../../../../packages/sdk/src/dbat";
-import { eraseAppData } from "./erase";
-import { launchLinks, openShare } from "../../files/sharing/open-share";
+import type { EmbedOf } from "../embeds";
+import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../../lib/dbat";
+import { loadHosts } from "../../live-workers/saved-hosts";
+import { onShellHost } from "../../../../../../packages/sdk/src/dbat";
+import { eraseAppData } from "../erase";
+import { launchLinks, openShare } from "../../../files/sharing/open-share";
 
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
 export const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker: string): Promise<boolean> =>
@@ -242,9 +242,9 @@ export async function cloudRequest(
     }
     // Alto's own Explore alone (store-lists.ts, which has everyone's list with it: read when it is asked for).
     case "alto:store-rows":
-      return { apps: await (await import("../../apps/catalog/store-lists")).rowsFor(current) };
+      return { apps: await (await import("../../../apps/catalog/store-lists")).rowsFor(current) };
     case "alto:store-tools":
-      return { tools: await (await import("../../apps/catalog/store-lists")).toolsFor(current, msg.did) };
+      return { tools: await (await import("../../../apps/catalog/store-lists")).toolsFor(current, msg.did) };
     case "alto:store-show":
       showFor(current, msg, liveFile?.id);
       return {};
@@ -272,7 +272,7 @@ export async function cloudRequest(
     case "alto:drafts-logs":
       // alto.drafts: apps the person's assistant makes for them (src/apps/drafts/app-drafts.ts). Not from inside another app's page: a draft takes the shell's own page.
       if (embed) throw new CloudError("unavailable", "Drafts are made in the app itself, not in a page another app shows.");
-      return (await import("../../apps/drafts/app-drafts")).draftsCall(current, msg, looking);
+      return (await import("../../../apps/drafts/app-drafts")).draftsCall(current, msg, looking);
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
       // allows it in Alto's own prompt.

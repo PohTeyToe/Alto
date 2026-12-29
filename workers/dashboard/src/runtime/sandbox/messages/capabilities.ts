@@ -1,23 +1,23 @@
-import type { FramePorts } from "./frame-ports";
-import type { InstalledApp } from "../../lib/apps";
-import { CloudError, loadAccount } from "../../lib/cloud";
-import { cloudWord } from "../live-workers/hosts";
-import type { LiveFile } from "../../lib/live-files";
-import { findOwnFile } from "../../files/app-scope";
-import { modelAnswers } from "../../apps/drafts/draft-writes";
-import { PROVIDER_REFUSALS } from "../../../../cloud/integrations/connections/connections";
-import { UNREACHABLE } from "../../lib/ai-budget";
-import { whose } from "../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../permissions/permissions";
-import { notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
-import { CapabilityError } from "../capabilities/errors";
-import { ADD_PAUSED, addCancelled, mayAdd } from "../../shell/shell-actions";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../account/connections/connections-account";
-import { askInstead } from "../../lib/ai-instead";
-import { serveAi } from "../capabilities/ai";
-import type { FramePost } from "./sandbox-frame";
+import type { FramePorts } from "./ports";
+import type { InstalledApp } from "../../../lib/apps";
+import { CloudError, loadAccount } from "../../../lib/cloud";
+import { cloudWord } from "../../live-workers/hosts";
+import type { LiveFile } from "../../../lib/live-files";
+import { findOwnFile } from "../../../files/app-scope";
+import { modelAnswers } from "../../../apps/drafts/draft-writes";
+import { PROVIDER_REFUSALS } from "../../../../../cloud/integrations/connections/connections";
+import { UNREACHABLE } from "../../../lib/ai-budget";
+import { whose } from "../../permissions/grant-outbox";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../../permissions/permissions";
+import { notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
+import { CapabilityError } from "../../capabilities/errors";
+import { ADD_PAUSED, addCancelled, mayAdd } from "../../../shell/shell-actions";
+import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
+import { askInstead } from "../../../lib/ai-instead";
+import { serveAi } from "../../capabilities/ai";
+import type { FramePost } from "../sandbox-frame";
 import { mustDeclare } from "./sdk-requests";
-import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
+import { CHUNK_FAILED, waited } from "../../../lib/stale-chunks";
 import { told } from "./sdk-handler";
 
 export function frameCapabilities({ appId, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart, ports }: {
@@ -75,7 +75,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     if (!port) return;
     return ports.connect(port, async () => {
       await started();
-      return Promise.all([currentApp(), waited(import("../capabilities/voice")).catch(() => undefined)]);
+      return Promise.all([currentApp(), waited(import("../../capabilities/voice")).catch(() => undefined)]);
     }, ([a, voice]) => {
       if (!voice) {
         port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });

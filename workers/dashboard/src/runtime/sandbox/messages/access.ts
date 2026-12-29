@@ -1,12 +1,12 @@
-import type { Access } from "../../lib/backend";
-import { accountNow, onAccount } from "../../lib/cloud";
-import type { Role } from "../../lib/live-workers/model";
-import type { LiveFile } from "../../lib/live-files";
-import { tellRefused } from "../../lib/guest";
-import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
-import type { FramePost } from "./sandbox-frame";
-import type { EmbedOf } from "./embeds";
-import type { LaunchHandlers, AccessProblem } from "./sandbox";
+import type { Access } from "../../../lib/backend";
+import { accountNow, onAccount } from "../../../lib/cloud";
+import type { Role } from "../../../lib/live-workers/model";
+import type { LiveFile } from "../../../lib/live-files";
+import { tellRefused } from "../../../lib/guest";
+import { DAY_OVER } from "../../../../../../packages/protocol/src/guest-calls";
+import type { FramePost } from "../sandbox-frame";
+import type { EmbedOf } from "../embeds";
+import type { LaunchHandlers, AccessProblem } from "../sandbox";
 
 /** How long a draft made without an account may not answer before anything is said. */
 const LATE_MS = 10_000;

@@ -48,7 +48,7 @@ export const NOT_IN_PICTURE = { error: "unavailable", message: "Not here: this p
 
 /**
  * What an app does by itself as it opens, with nobody asking: in a page only to see it changes nothing, and no error says
- * so, which would be the app's each time it is drawn. For any file another page shows (sdk-handler.ts cloudRequest), a
+ * so, which would be the app's each time it is drawn. For any file another page shows (runtime/sandbox/messages/sdk-handler.ts cloudRequest), a
  * picture or not. Undefined: not one of these.
  */
 export const quietAnswer = (msg: Record<string, unknown>): Record<string, unknown> | undefined => (msg.type === "alto:set-title" ? {} : undefined);

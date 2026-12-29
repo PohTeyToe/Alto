@@ -1,5 +1,5 @@
-import type { InstalledApp } from "../../lib/apps";
-import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import type { InstalledApp } from "../../../lib/apps";
+import { declares, notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
 
 /** The SDK requests the shell accepts, the manifest API each needs and which a read-only frame can send. */
 export const SDK_REQUESTS: ReadonlyMap<string, { api?: Api; readOnly?: true }> = new Map([

@@ -45,7 +45,7 @@ import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, runsOn } from "../../lib/origins";
-import { SDK_REQUESTS, READ_ONLY } from "./sdk-requests";
+import { SDK_REQUESTS, READ_ONLY } from "./messages/sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
@@ -54,12 +54,12 @@ import { takeOpenStart } from "../../lib/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
-import { ownFile, told, cloudRequest } from "./sdk-handler";
+import { ownFile, told, cloudRequest } from "./messages/sdk-handler";
 import { inlineFrames } from "./inline-frames";
-import { framePorts } from "./frame-ports";
-import { frameCapabilities } from "./frame-capabilities";
-import { frameAccess } from "./frame-access";
-import { frameWatches } from "./frame-watches";
+import { framePorts } from "./messages/ports";
+import { frameCapabilities } from "./messages/capabilities";
+import { frameAccess } from "./messages/access";
+import { frameWatches } from "./messages/watches";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one

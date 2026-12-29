@@ -21,7 +21,7 @@ import { frameAllowFor } from "../permissions/permissions";
 import type { EmbedOf, EmbedShell } from "./embeds";
 import { placeGoneIn } from "../../apps/updates/place-gone";
 import { fileToEmbed } from "./embed-file";
-import { told } from "./sdk-handler";
+import { told } from "./messages/sdk-handler";
 import type { LaunchHandlers, AccessProblem, LaunchOptions } from "./sandbox";
 
 export function inlineFrames(launch: typeof import("./sandbox").launch) {
