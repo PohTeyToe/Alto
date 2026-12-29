@@ -40,7 +40,7 @@ import { cloudBundleInfo, fetchCloudBundle, latestCloudBundle } from "../apps/in
 // someone signed in who holds a link that works hears it; signed out, the page names the app alone.
 // Joining is the person's yes, asked here and joined by the shell (never by the app, which the cloud refuses): then
 // the app opens on it, and its own join with the link's key (liveWorkers.launched()) is answered as done
-// (backend.ts noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
+// (runtime/live-workers/sharing.ts noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
 // in Recent, or the one this device already has, and opens in a tab. No
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the

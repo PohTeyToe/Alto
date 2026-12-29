@@ -3,7 +3,7 @@
 //
 // An app whose record a link made (InstalledApp.fromLink "new") runs and shows, on this device, but whatever makes a
 // file, runs its server with its network, puts a question to the person or shows another app inside it waits, silently,
-// for their first press in its frame (sandbox.ts launch, backend.ts serveBackend). Only for a file does Alto say so over
+// for their first press in its frame (sandbox.ts launch, runtime/backend/port.ts serveBackend). Only for a file does Alto say so over
 // the page, with a button, as most pages are blank until they have one. The press is kept on the record
 // ("pressed"), so it is asked of nobody again. An app the person added themselves (the App Store, an install question,
 // their own files, a build made here) has no mark, and waits for nothing. One a link or another app brought is only opened
@@ -11,7 +11,7 @@
 //
 // Who the person is waits for more than a press: their name, picture and handle reach an app's backend only after
 // their yes for that app, which the cloud keeps (workers/cloud/identity/accounts/people.ts). Adding the app is one, told from here
-// (backend.ts tellAgreed).
+// (runtime/backend/cloud.ts tellAgreed).
 import { noteAppAdded } from "../apps/catalog/added-apps";
 import { getApp, onAppsChanged, showOnHome, updateApp, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";

@@ -89,7 +89,7 @@ export async function limitedCall<T>(did: string, id: string, kind: "read" | "ch
     if (res.ok && kind === "change") dropLiveWorkersCache(did);
     const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; unsent?: boolean }) | null;
     if (res.ok && out) return out;
-    // Taking away, a failure on the way (cloud-refusal.ts) is no answer either, unless it was never asked.
+    // Taking away, a failure on the way (platform/cloud/refusal.ts) is no answer either, unless it was never asked.
     if (still && !out?.unsent && out?.error !== "no-host" && (res.ok || (res.status >= 500 && !readRefusal(res.status, out).answered))) throw late();
     throw refusal(res, out);
   });

@@ -737,7 +737,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
 
   /**
    * A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app
-   * sent overrides. Of `from`'s x-alto-* only the cap goes on: backend.ts drops a frame's own and sets it for a frame
+   * sent overrides. Of `from`'s x-alto-* only the cap goes on: runtime/backend/requests.ts drops a frame's own and sets it for a frame
    * that is shown inside another app.
    */
   #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {
