@@ -8,7 +8,7 @@ const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
 const dashboard = "workers/dashboard";
 const outsideShell = /^(?:workers\/(?:cloud|sandbox|town)|packages\/(?:altod|sdk))\//;
-const shellKept = /^workers\/dashboard\/(?:app-moves|store|store-uploads|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
+const shellKept = /^workers\/dashboard\/(?:app-moves|store|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {
