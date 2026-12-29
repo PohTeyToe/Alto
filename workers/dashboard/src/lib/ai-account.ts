@@ -14,8 +14,9 @@ import { forgetAnthropicKey, loadAiSettings } from "../runtime/capabilities/sett
 import { keyId } from "./key-id";
 import type { ShellModel } from "../runtime/capabilities/ai";
 
-export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
-import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type OtherProvider, type SpendLimit } from "./ai-spend";
+export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "../../../../packages/ai/src/limits";
+import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type SpendLimit } from "../../../../packages/ai/src/limits";
+import type { OtherProvider } from "../../../../packages/ai/src/providers";
 
 const ai = accountResource<CloudAi>("ai");
 

@@ -1,4 +1,4 @@
-import { utcDay } from "./ai-spend";
+import { utcDay } from "../../../../packages/ai/src/limits";
 import { META, done, req, transaction } from "./db";
 
 /** Whether this is the first time today (UTC) in this browser, in any of its windows, for what is kept under `key`. */

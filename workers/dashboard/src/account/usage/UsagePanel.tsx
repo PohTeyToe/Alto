@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { UsageMeter } from "alto-ui/kit/usage-meter";
 import { Popover, PopoverAnchor, PopoverContent } from "alto-ui/popover";
 import { amount, type StorageUse } from "../../../../cloud/files/storage/person-storage";
-import { formatMicros } from "../../lib/ai-spend";
+import { formatMicros } from "../../../../../packages/ai/src/limits";
 import { openSettings } from "../../shell/settings/open";
 import { readUsage, type Usage } from "./use-usage";
 

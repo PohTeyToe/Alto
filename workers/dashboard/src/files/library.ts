@@ -41,7 +41,7 @@ import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "../lib/public-apps"
 import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../runtime/permissions/permissions";
 import { loadCloudAi } from "../lib/ai-account";
 import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
-import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../lib/ai-spend";
+import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../../../../packages/ai/src/limits";
 import { loadRoles } from "../account/roles-account";
 import { loadCloudConnections } from "../account/connections/connections-account";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";

@@ -8,7 +8,7 @@
 // (waiting), and one that couldn't be kept is tried again; a yes or a limit that couldn't be isn't. Either way the
 // failure is written on the decision itself, so it goes when the decision does, until the person was told: by the promise
 // rejecting where they clicked, or with that page gone, by the next one (onUnsaved).
-import type { SpendLimit } from "./ai-spend";
+import type { SpendLimit } from "../../../../packages/ai/src/limits";
 import { accountNow } from "../account/session";
 import type { Capability } from "../runtime/permissions/permissions";
 

@@ -3,7 +3,7 @@
 // (workers/cloud/ai/account.ts instead). It asks as a call of the app's is refused for it, or, for one refused with nobody
 // there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
-import type { OtherProvider } from "./ai-spend";
+import type { OtherProvider } from "../../../../packages/ai/src/providers";
 import { listApps } from "../apps/records/store";
 import type { InstalledApp } from "../apps/records/model";
 import { answersEnd } from "../runtime/capabilities/ai";

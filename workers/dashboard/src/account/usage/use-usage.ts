@@ -3,7 +3,7 @@
 // the sidebar and the one in a page's corner (Usage.tsx) both show.
 import { useEffect, useSyncExternalStore } from "react";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
-import { limitMicros } from "../../lib/ai-spend";
+import { limitMicros } from "../../../../../packages/ai/src/limits";
 import { listApps } from "../../apps/records/store";
 import { personNow, useAccount } from "../session";
 import { shownName } from "../../lib/shown-name";

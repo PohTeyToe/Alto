@@ -5,7 +5,7 @@
 // (workers/cloud/ai/account.ts); this device's is used signed out.
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, committed, req, store } from "./db";
-import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
+import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../packages/ai/src/limits";
 import { decide } from "./decisions";
 import { accountView, onOutboxChanged, type Unread } from "../runtime/permissions/grant-outbox";
 
