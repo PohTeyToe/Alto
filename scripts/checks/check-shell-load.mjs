@@ -9,7 +9,9 @@
 // the live site's, read only (every write is refused here, and the shell's own reports never leave: they are what the
 // check reads). So it needs the network: a site that can't be reached is said and is no failure, since nothing was seen.
 //
-//   node scripts/checks/check-shell-load.mjs [<dist>]     exit 1 with why; "shell load check: an app's tab opened …" when it did
+//   node scripts/checks/check-shell-load.mjs [<dist>]     "shell load check: an app's tab opened …"; exit 3
+//                                                       when it doesn't, anything else when it couldn't look (no browser, no
+//                                                       network; 1 is also Node's own for a script that crashes), with why
 //   import { checkShellLoad } from "./check-shell-load.mjs"  → { problems, unreachable, ms }
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
@@ -24,7 +26,7 @@ const NO_ERROR = new Set(["console-warn"]);
 
 export async function checkShellLoad(dist = "workers/dashboard/dist", { timeoutMs = 8000 } = {}) {
   dist = resolve(dist);
-  if (!existsSync(join(dist, "index.html"))) return { problems: [`${dist} has no index.html: build the shell first (pnpm dashboard:build:shell)`], ms: 0 };
+  if (!existsSync(join(dist, "index.html"))) throw new Error(`${dist} has no index.html: build the shell first (pnpm dashboard:build:shell)`);
   const problems = [];
   const browser = await chromium.launch();
   try {
@@ -73,8 +75,8 @@ export async function checkShellLoad(dist = "workers/dashboard/dist", { timeoutM
 }
 
 if (import.meta.main) {
-  const { problems, unreachable, ms } = await checkShellLoad(process.argv[2]);
+  const { problems, unreachable, ms } = await checkShellLoad(process.argv[2]).catch((e) => ({ problems: [], unreachable: e.message }));
   if (problems.length) console.error(`shell load check: the built shell doesn't open an app's tab:\n${problems.map((p) => `  ${p}`).join("\n")}`);
   else console.log(unreachable ? `shell load check: not made: ${unreachable}` : `shell load check: an app's tab opened in ${ms} ms`);
-  process.exit(problems.length ? 1 : 0);
+  process.exit(problems.length ? 3 : unreachable ? 1 : 0);
 }

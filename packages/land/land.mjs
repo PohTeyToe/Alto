@@ -1,5 +1,5 @@
 // pnpm land: puts a worktree's commits on main, for Alto and every repo that lands the same way
-// (the Board pins this package from git and runs it from its own land script). Each repo may do something of its own after
+// (the Board and nomOS pin this package from git and run it from their own land scripts). Each repo may do something of its own after
 // a landing (`landed`); the rest is the same everywhere:
 //   1. fetch main, and rebase onto it (HEAD moved during the fetch stops it; a conflict stops it, naming the files; the
 //      rebase is left for you to finish).
@@ -231,7 +231,9 @@ function appendFailure(line) {
   } catch {}
 }
 
-export async function land({ name, landed, argv = process.argv.slice(2) }) {
+export async function land({ name, landed, argv = process.argv.slice(2), ...unknown }) {
+  // One it had once (`checks`) must not go quiet at a caller's next pin.
+  if (Object.keys(unknown).length) throw new Error(`land() doesn't take ${Object.keys(unknown).join(", ")}: packages/land/land.mjs says what it does.`);
   argv = argv.filter((a) => a !== "--");
   const takes = { "--run": /^[\w.-]{1,100}$/, "--undo": /^[^\n]{1,300}$/ };
   const flags = {};
