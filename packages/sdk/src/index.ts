@@ -1596,6 +1596,9 @@ export type LiveTextStatus =
   | { state: "offline"; message: string }
   | { state: "error"; code: string; message: string };
 
+/** The text a refused write found. `maybe`: its answer was lost with the line, so it may have been in before that text. */
+type Theirs = { text: string; maybe: boolean };
+
 /** The text of the live file this frame runs, when it is shared by link (alto.liveText()). */
 export class LiveText {
   /**
@@ -1608,6 +1611,10 @@ export class LiveText {
   #at: number | undefined;
   /** The newest local write the cloud hasn't confirmed. */
   #pending: string | undefined;
+  /** The revision of the text above. */
+  #rev = 0;
+  /** What waits for the pending write's answer, when it goes in only over what this frame saw (saveOver). */
+  #over: { rev: number; done: (theirs?: Theirs) => void } | undefined;
   #sent = 0;
   #acked = 0;
   #first: Promise<string>;
@@ -1648,7 +1655,7 @@ export class LiveText {
     return this.#first;
   }
 
-  /** Runs `fn` with the text whenever someone else changed the file. */
+  /** Runs `fn` with the text when someone else changed the file, but not while a write of this frame is unconfirmed: that one replaces theirs. */
   onChange(fn: (data: string) => void): () => void {
     this.#changeFns.add(fn);
     return () => void this.#changeFns.delete(fn);
@@ -1662,9 +1669,25 @@ export class LiveText {
 
   /** Replaces the file's text for everyone. Resent after a reconnect until the cloud confirms it. */
   save(data: string) {
+    this.#over = undefined;
     this.#data = data;
     this.#pending = data;
     this.#put(data);
+  }
+
+  /**
+   * Replaces the file's text only where nobody changed it since this frame last saw it. Resolves with undefined once it is
+   * in, else with the text that is there: nothing was stored then, and the app lays its change over that and saves again.
+   * One at a time (`saving`). A cloud or shell from before this stores it like save.
+   * @internal
+   */
+  saveOver(data: string): Promise<Theirs | undefined> {
+    this.#data = data;
+    this.#pending = data;
+    return new Promise((done) => {
+      this.#over = { rev: this.#rev, done };
+      this.#put(data, this.#rev);
+    });
   }
 
   /** True while a local write is not yet in the cloud. */
@@ -1677,9 +1700,24 @@ export class LiveText {
     this.#port.close();
   }
 
-  #put(data: string) {
+  #put(data: string, over?: number) {
     this.#sent++;
-    this.#port.postMessage({ t: "put", data });
+    this.#port.postMessage({ t: "put", data, over });
+  }
+
+  /** The pending write is over: it is in, or `theirs` is there. */
+  #answer(theirs?: Theirs) {
+    const over = this.#over;
+    this.#pending = this.#over = undefined;
+    over?.done(theirs);
+  }
+
+  /** Somebody else's text is there, and the pending write isn't. */
+  #stale(m: Record<string, unknown>, maybe: boolean) {
+    this.#rev = m.rev as number;
+    this.#at = typeof m.at === "number" ? m.at : undefined;
+    this.#data = m.data as string;
+    this.#answer({ text: this.#data, maybe });
   }
 
   #setStatus(s: LiveTextStatus) {
@@ -1701,9 +1739,17 @@ export class LiveText {
         this.#sent = this.#acked = 0;
         const data = m.data as string;
         const first = this.#data === undefined;
-        if (this.#pending !== undefined && this.#pending !== data) this.#put(this.#pending);
+        const over = this.#over?.rev;
+        if (over !== undefined && over !== m.rev && this.#pending !== data) {
+          // Live first: until the app has heard of it, the write counts as pending.
+          this.#setStatus({ state: "live", peers: m.peers as number });
+          this.#stale(m, true);
+          break;
+        }
+        if (this.#pending !== undefined && this.#pending !== data) this.#put(this.#pending, over);
         else {
-          this.#pending = undefined;
+          this.#rev = m.rev as number;
+          this.#answer();
           if (first) (this.#data = data), (this.#at = typeof m.at === "number" ? m.at : undefined);
           else this.#changed(data, m.at);
         }
@@ -1712,18 +1758,25 @@ export class LiveText {
         break;
       }
       case "ack":
-        if (++this.#acked >= this.#sent) this.#pending = undefined;
+        this.#rev = m.rev as number;
+        if (++this.#acked >= this.#sent) this.#answer();
+        break;
+      case "stale":
+        this.#acked++;
+        this.#stale(m, false);
         break;
       case "data":
-        // A write that reached the cloud before ours: ours replaces it.
-        if (this.#pending === undefined) this.#changed(m.data as string, m.at);
+        // A write that reached the cloud before ours: ours replaces it, or comes back as stale.
+        if (this.#pending !== undefined) break;
+        this.#rev = m.rev as number;
+        this.#changed(m.data as string, m.at);
         break;
       case "peers":
         if (this.#status.state === "live") this.#setStatus({ state: "live", peers: m.peers as number });
         break;
       case "error":
         // A save refused (too big, not understood) is answered too: it won't come back as an ack.
-        if ((m.code === "too-big" || m.code === "bad-message") && ++this.#acked >= this.#sent) this.#pending = undefined;
+        if ((m.code === "too-big" || m.code === "bad-message") && ++this.#acked >= this.#sent) this.#pending = this.#over = undefined;
         if (m.code === "offline") this.#setStatus({ state: "offline", message: String(m.message) });
         else this.#setStatus({ state: "error", code: String(m.code), message: String(m.message) });
         break;

@@ -218,7 +218,13 @@ export class LiveFile extends DurableObject {
     if (byteLength(msg.data) > MAX_FILE_BYTES) {
       return this.#send(ws, { t: "error", code: "too-big", message: TOO_BIG });
     }
-    this.#keep(meta, this.ctx.storage.kv.get<string>("data") ?? "", msg.data);
+    const current = this.ctx.storage.kv.get<string>("data") ?? "";
+    if (msg.over !== undefined && msg.over !== meta.rev) {
+      const at = (meta.at ??= Date.now());
+      // Sent again after its answer was lost, it is there already.
+      return this.#send(ws, msg.data === current ? { t: "ack", rev: meta.rev, at } : { t: "stale", rev: meta.rev, data: current, at });
+    }
+    this.#keep(meta, current, msg.data);
     meta.rev++;
     meta.at = nextAt(meta);
     this.ctx.storage.kv.put("data", msg.data);

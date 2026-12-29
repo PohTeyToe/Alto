@@ -270,8 +270,8 @@ async function hear(doc: Doc, over: number): Promise<boolean> {
 
 // ---- A document on a link of its own
 //
-// Its text is the cloud's, and the last one sent stands there, whoever changed it meanwhile. So what is typed here goes
-// out only over a text this page has seen, laid together with theirs first (alto-ui/lay): what each of them wrote stays.
+// Its text is the cloud's, which takes one only over the text this page saw last (LiveText.saveOver). Where somebody
+// else changed it meanwhile, what is typed here is laid together with theirs first (alto-ui/lay): what each of them wrote stays.
 // This device keeps a copy to open with until the cloud's text comes, and with it what the cloud may not have yet.
 
 /** The cloud's text as it was last heard here; before it comes, the one this device's copy was typed over. */
@@ -289,21 +289,35 @@ const copyHere = (leaving = false) => void saveDoc(id, text, unsent() ? { over: 
 
 /** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. True once the cloud has it. */
 async function sendLinked(file: LiveText): Promise<boolean> {
-  if (reached(file) && text !== (sent ?? there)) file.save((sent = text));
+  took(file);
+  // One at a time: what is typed until it is answered goes out over that answer (settle).
+  if (reached(file) && !file.saving && text !== there) {
+    const mine = (sent = text);
+    void file.saveOver(mine).then((theirs) => theirs && hearLinked(file, theirs.text, theirs.maybe ? over(theirs.text) : there));
+  }
   copyHere();
   nameFile();
   for (let i = 0; file.saving && i < 20; i++) await new Promise((r) => setTimeout(r, 100));
   return settle(file);
 }
 
+/** What the text here was typed over, for a text of the cloud's: the one sent last where that one has it, which its answer didn't say. */
+const over = (theirs: string) => (sent !== undefined && holds(there, sent, theirs) ? sent : there);
+
+/** The text sent is in the cloud, once nothing waits for an answer: a refused one is `sent` no more. */
+function took(file: LiveText) {
+  if (!known || file.saving || sent === undefined) return;
+  there = sent;
+  sent = undefined;
+  copyHere();
+}
+
 /** Says where the text is: in the cloud, or only here. True once the cloud has it. */
 function settle(file: LiveText): boolean {
   clearTimeout(settling);
-  if (known && !file.saving && sent !== undefined) {
-    there = sent;
-    sent = undefined;
-    copyHere();
-  }
+  const waited = sent !== undefined;
+  took(file);
+  if (waited && !file.saving && unsent() && !waits() && reached(file)) void flush(true);
   const now = file.status;
   if (now.state === "offline") say(now.message, 0);
   else if (!unsent()) say("Saved");
@@ -354,7 +368,7 @@ async function startLinked(file: LiveText) {
   const came = file.loaded().then((theirs) => {
     known = true;
     if (message === WAITING || message === OPENING) say("");
-    hearLinked(file, theirs, sent !== undefined && holds(there, sent, theirs) ? sent : there);
+    hearLinked(file, theirs, over(theirs));
   });
   const slow = new Promise<void>((r) => setTimeout(r, 1500));
   if (text.trim() || copy?.unsent) return Promise.race([came, slow]);

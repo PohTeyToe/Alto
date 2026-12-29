@@ -59,11 +59,14 @@ export type FileMessage =
   | { t: "data"; rev: number; data: string; at: number }
   /** Your write landed as `rev`, at `at`. */
   | { t: "ack"; rev: number; at: number }
+  /** Your write named another revision than the newest (`over`): nothing was stored, and this is what the file says. */
+  | { t: "stale"; rev: number; data: string; at: number }
   /** How many have it open, without those that only watch (WATCH). */
   | { t: "peers"; peers: number }
   | { t: "error"; code: string; message: string };
 
-type ClientMessage = { t: "put"; data: string };
+/** `over`: the revision it was made from. Stored only while that is the newest; without it, whatever is there. */
+type ClientMessage = { t: "put"; data: string; over?: number };
 
 export const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
@@ -76,8 +79,8 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
     return undefined;
   }
   if (!m || typeof m !== "object") return undefined;
-  const { t, data } = m as Record<string, unknown>;
-  if (t === "put" && typeof data === "string") return { t, data };
+  const { t, data, over } = m as Record<string, unknown>;
+  if (t === "put" && typeof data === "string") return { t, data, ...(typeof over === "number" && { over }) };
   return undefined;
 }
 

@@ -64,7 +64,7 @@ export function serveLiveFile(port: MessagePort, file: { id: string; key: string
   };
 
   port.onmessage = (e: MessageEvent) => {
-    const m = e.data as { t?: string; data?: unknown } | null;
+    const m = e.data as { t?: string; data?: unknown; over?: unknown } | null;
     if (m?.t === "put" && readOnly) {
       // Let go quietly, as a shown file's set-title is (sandbox.ts): no press reaches the page, so this is an app's own
       // tidying (Canvas writes back what it merged). A refusal would have it say its changes aren't saved, and a write
@@ -74,7 +74,7 @@ export function serveLiveFile(port: MessagePort, file: { id: string; key: string
       // The cloud would refuse it the same way: answered here, before it is sent.
       toFrame({ t: "error", code: "too-big", message: `Files are capped at ${MAX_FILE_BYTES / 1024} KB.` });
     } else if (m?.t === "put" && typeof m.data === "string" && ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ t: "put", data: m.data }));
+      ws.send(JSON.stringify({ t: "put", data: m.data, over: m.over }));
     } else if (m?.t === "close") {
       dispose();
     }
