@@ -11,11 +11,17 @@ import { STORE_ONLY_DIRS } from "../../workers/dashboard/store.ts";
 import { UNLISTED } from "../../workers/dashboard/unlisted-apps.ts";
 import { FOR_EVERYONE } from "../../workers/dashboard/src/apps/catalog/public-apps.ts";
 import OWN_APPS from "../../workers/dashboard/own-apps.json" with { type: "json" };
-import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../../workers/dashboard/app-moves.ts";
+import { NEW_HOST, OLD_HOST, newApp, newDid, newFeedPath, oldDid } from "../../workers/dashboard/app-moves.ts";
 
 const APPS = join(import.meta.dirname, "../../apps");
-const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
-const FEEDS = "https://appos.assistant-ui.workers.dev/apps/";
+const OLD_DID_PREFIX = oldDid("");
+const appHost = (onNew: boolean) => (onNew ? NEW_HOST : OLD_HOST);
+const feedUrl = (feed: string, onNew: boolean) => `https://${appHost(onNew)}/apps/${feed}`;
+const storeFiles = (dir: string, onNew: boolean) => ({
+  publisher: appHost(onNew),
+  feed: onNew ? newFeedPath(dir).slice("/apps/".length) : `${dir}/updates.json`,
+  bundle: `${dir}/${dir}.wbn`,
+});
 /** Listed with its feed here but public, not store-only (workers/dashboard/store.ts): Draw's links predate the store. */
 const PUBLIC_LISTED = new Set(["draw"]);
 
@@ -44,20 +50,20 @@ export function checkCatalog(publicDir: string) {
     if (existsSync(manifest)) {
       const { alto: fields } = JSON.parse(readFileSync(manifest, "utf8")) as { alto?: { did?: string; update?: string } };
       if (fields?.did !== app.id) wrong.push(`${app.name} is listed as ${app.id}; apps/${dir}/manifest.json says ${fields?.did}.`);
-      // An app made on alto-os.com (pnpm app:new) has its feed there (app-moves.ts newFeedPath).
-      const feed = newApp(app.id) ? `https://${NEW_HOST}/apps/${app.feed}` : FEEDS + app.feed;
+      // The DID selects the host even when the listed feed is wrong.
+      const feed = feedUrl(app.feed, !!newApp(app.id));
       if (fields?.update !== feed) wrong.push(`${app.name}'s feed is listed as ${feed}; apps/${dir}/manifest.json says ${fields?.update}.`);
     }
     // On alto-os.com: an app made there (pnpm app:new) has its own document here, and one moved there its old DID's,
     // from which workers/dashboard/app-moves.ts makes the new one.
     const onNew = newApp(app.id);
-    if (!onNew && !app.id.startsWith(OWN_DID)) {
+    if (!onNew && !app.id.startsWith(OLD_DID_PREFIX)) {
       elsewhere.add(dir);
       continue;
     }
-    const name = onNew ?? app.id.slice(OWN_DID.length);
-    const feed = onNew ? newFeedPath(name).slice("/apps/".length) : `${name}/updates.json`;
-    if (app.feed !== feed || app.bundle !== `${name}/${name}.wbn`) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${feed} and ${name}/${name}.wbn.`);
+    const name = onNew ?? app.id.slice(OLD_DID_PREFIX.length);
+    const { feed, bundle } = storeFiles(name, !!onNew);
+    if (app.feed !== feed || app.bundle !== bundle) wrong.push(`${app.name} (${app.id}) is listed at ${app.feed} and ${app.bundle}, not ${feed} and ${bundle}.`);
     const did = join(publicDir, "apps", name, "did.json");
     const ids = onNew ? [app.id, oldDid(name)] : [app.id];
     if (!existsSync(did)) wrong.push(`${app.name} (${app.id}) has no DID document at public/apps/${name}/did.json.`);
@@ -106,9 +112,8 @@ function unpublished(catalog: Catalog) {
     if (!existsSync(manifest)) return [];
     const { name, description, alto: fields } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; description?: string; alto?: { did?: string } };
     const onNew = fields?.did === newDid(dir);
-    if (!fields?.did || (!onNew && fields.did !== OWN_DID + dir) || listed.has(fields.did)) return [];
-    const [publisher, feed] = onNew ? [NEW_HOST, newFeedPath(dir).slice("/apps/".length)] : ["appos.assistant-ui.workers.dev", `${dir}/updates.json`];
-    return [{ id: fields.did, dir, name, category: UNPUBLISHED_CATEGORIES[dir], description, icon: `${dir}/icon.svg`, publisher, feed, bundle: `${dir}/${dir}.wbn` }];
+    if (!fields?.did || (!onNew && fields.did !== oldDid(dir)) || listed.has(fields.did)) return [];
+    return [{ id: fields.did, dir, name, category: UNPUBLISHED_CATEGORIES[dir], description, icon: `${dir}/icon.svg`, ...storeFiles(dir, onNew) }];
   });
 }
 const unpublishedJson = (apps: ReturnType<typeof unpublished>) => JSON.stringify({ apps: apps.map(({ dir: _, ...a }) => a) });
@@ -151,7 +156,7 @@ export function altoAppIcons(): Plugin {
         // open here, and fork into App drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
         const feed = /^\/apps\/([a-z0-9-]+\/(?:updates|feed)\.json)$/.exec(path)?.[1];
         if (feed && !existsSync(join(publicDir, "apps", feed))) {
-          return void fetch(feed.endsWith("/feed.json") ? `https://${NEW_HOST}/apps/${feed}` : FEEDS + feed).then(
+          return void fetch(feedUrl(feed, feed.endsWith("/feed.json"))).then(
             async (from) => {
               res.statusCode = from.status;
               res.setHeader("Content-Type", from.headers.get("content-type") ?? "application/json");
