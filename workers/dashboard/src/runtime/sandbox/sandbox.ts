@@ -50,7 +50,7 @@ import { requestStorage } from "../../lib/storage";
 import { agentsCall, appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
 import { listDevApps } from "../../developer/dev-store";
 import { modelAnswers } from "../../apps/drafts/draft-writes";
-import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION } from "../../shell/shell-actions";
+import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../shell/shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
@@ -113,27 +113,6 @@ async function keyOwner(): Promise<string | null> {
 
 /** Where each live file was opened from, when it was a share link (ShareOpen.tsx): sign-in comes back there, and joins. */
 export const launchLinks = new Map<string, string>();
-/** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
-export const OPEN_QUICK = "alto:quick-open";
-/** Opens Search over the page that is open, as ⌘K does. */
-export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
-/** Asks the shell for its New app dialog (Layout listens). */
-export const OPEN_NEW_APP = "alto:open-new-app";
-/** Asks the shell to fork an app, by its one fork flow: detail is a ForkAsk (Layout listens). */
-export const OPEN_FORK = "alto:open-fork";
-export interface ForkAsk {
-  app: AppSummary;
-  /** How it went: the flow's own answer, false when the person said no. */
-  answer: (forked: Promise<boolean>) => void;
-}
-/** Asks the shell to show a file's Share sheet: detail ShareAsk (Layout listens). */
-export const OPEN_SHARE = "alto:open-share";
-/** `liveWorker`: "" for a file still on this device. */
-export interface ShareAsk {
-  app: AppSummary;
-  liveWorker: string;
-  title?: string;
-}
 /**
  * Opens the Share sheet on a cloud file, whose app needn't be on this device. A draft is saved first, in the Save dialog; nothing more opens when the person
  * cancels that. Throws while the cloud can't say whether it is one. A draft made without an account is shared once it is in

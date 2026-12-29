@@ -1,4 +1,27 @@
 import type { PromptQueue, Queued } from "../lib/prompt-queue";
+import type { AppSummary } from "../lib/apps";
+
+/** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
+export const OPEN_QUICK = "alto:quick-open";
+/** Opens Search over the page that is open, as ⌘K does. */
+export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
+/** Asks the shell for its New app dialog (Layout listens). */
+export const OPEN_NEW_APP = "alto:open-new-app";
+/** Asks the shell to fork an app, by its one fork flow: detail is a ForkAsk (Layout listens). */
+export const OPEN_FORK = "alto:open-fork";
+export interface ForkAsk {
+  app: AppSummary;
+  /** How it went: the flow's own answer, false when the person said no. */
+  answer: (forked: Promise<boolean>) => void;
+}
+/** Asks the shell to show a file's Share sheet: detail ShareAsk (Layout listens). */
+export const OPEN_SHARE = "alto:open-share";
+/** `liveWorker`: "" for a file still on this device. */
+export interface ShareAsk {
+  app: AppSummary;
+  liveWorker: string;
+  title?: string;
+}
 
 /** The shell's own event: open this agent session's page in Agents (Layout.tsx). */
 export const OPEN_AGENT_SESSION = "alto:open-agent-session";

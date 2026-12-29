@@ -14,7 +14,7 @@ import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
 import { newFile, openHomeFile } from "../lib/files";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
-import { openQuickOpen } from "../runtime/sandbox/sandbox";
+import { openQuickOpen } from "../shell/shell-actions";
 import { useFiles } from "../files/use-files";
 import { openBrowse } from "../files/browser/open-browse";
 import { useOpenApp } from "../lib/use-open-app";

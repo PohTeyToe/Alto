@@ -22,7 +22,7 @@ import { hostLabel, openHomeFile, stillComing, type FileTree, type HomeFile } fr
 import { appOnHome, appRow, appSays, forkListed, listedApp, pinListed, removeListed } from "../../files/library";
 import { openOther, OTHER } from "./other-apps";
 import { usePinned } from "../../lib/pinned";
-import { OPEN_FORK, tryApp, type ForkAsk } from "../../runtime/sandbox/sandbox";
+import { tryApp } from "../../runtime/sandbox/sandbox";
 import { say } from "../../lib/say";
 import { hostsThat, useFiles } from "../../files/use-files";
 import { useOpenApp } from "../../lib/use-open-app";
@@ -32,6 +32,7 @@ import { ConfirmDialog } from "../../components/HomeSheets";
 import { appFieldError, nameField, sheetLook } from "../../components/looks";
 import { usePlaceGone } from "../updates/PlaceGone";
 import { placeGoneText } from "../updates/place-gone";
+import { OPEN_FORK, type ForkAsk } from "../../shell/shell-actions";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);
