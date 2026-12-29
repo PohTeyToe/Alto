@@ -284,11 +284,14 @@ function grouped(n: number, digits: number): string {
 /** A number in a format: 1,234.50 (number), 12.50% (percent), $1,234.50 (currency). */
 export function formatNumber(n: number, format: Format): string {
   if (format === "percent") {
-    if (Number.isFinite(n) && Math.abs(n) > Number.MAX_VALUE / 100) {
-      const [mantissa, exponent] = general(n).split("e");
-      return `${mantissa}e+${Number(exponent) + 2}%`;
-    }
-    return `${grouped(n * 100, 2)}%`;
+    if (!Number.isFinite(n)) return `${n}%`;
+    // Multiplying by 100 can put a tie just below halfway (0.00035 becomes 0.034999999999999996).
+    const overflow = Math.abs(n) > Number.MAX_VALUE / 100;
+    const [mantissa, exponent] = (overflow ? general(n) : n.toExponential()).split("e");
+    const power = Number(exponent) + 2;
+    if (overflow) return `${mantissa}e+${power}%`;
+    const percent = Number(`${mantissa}e${power}`);
+    return `${grouped(percent, 2)}%`;
   }
   if (format === "currency") {
     const text = grouped(n, 2);
