@@ -37,7 +37,7 @@ function checkedTool<T extends z.ZodType>(
 }
 
 /** A name-to-tool map as LanguageModel's list. */
-export const toolList = (tools: Record<string, Omit<LanguageModelTool, "name">>): LanguageModelTool[] =>
+const toolList = (tools: Record<string, Omit<LanguageModelTool, "name">>): LanguageModelTool[] =>
   Object.entries(tools).map(([name, t]) => ({ name, ...t }));
 
 /**
