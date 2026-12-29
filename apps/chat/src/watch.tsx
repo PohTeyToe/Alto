@@ -5,12 +5,11 @@
 // All of it is plain text: what an agent read may be a stranger's words, so nothing in it is loaded or followed (agents.ts).
 // A piece shows as it arrives, whole: nothing here makes words come one by one.
 import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { AgentDots, type AnyIcon, Composer, Icon, Notice, ShimmerText, SidebarFolder, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
-import { keep, kept } from "alto-ui/kept";
+import { AgentDots, type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
 import { useLayoutEffect, useRef, useState } from "react";
-import { agents, failed, useAgents, useListed, useThread, useThreads, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
+import { agents, failed, useAgents, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
 import { Picker, settle, type Picked, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
@@ -106,43 +105,8 @@ const providersOf = (all: Agent[], host: Host): Provider[] =>
 /** How agents run today, said at the menu's foot. */
 const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
-/** In the list: the person's computers, each with the conversations of its agents, the newest first; one that works says so, and one that waits for the person. */
-export function Computers({ hosts, watched, onWatch }: { hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void }) {
-  // Where a computer has no list of them, it is one row, for its newest.
-  const listed = useListed();
-  const [shut, setShut] = useState<string[]>(() => kept<string[]>("computers-shut") ?? []);
-  const fold = (id: string) => {
-    const next = shut.includes(id) ? shut.filter((h) => h !== id) : [...shut, id];
-    setShut(next);
-    keep("computers-shut", next);
-  };
-  return (
-    <SidebarSection label="Your computers" keepAs="computers">
-      {hosts.map((h) =>
-        h.online && listed ? (
-          <SidebarFolder key={h.id} id={h.id} label={h.name} media={<Icon name={ComputerIcon} />} open={!shut.includes(h.id)} onFold={() => fold(h.id)}>
-            <Threads host={h} watched={watched?.host === h.id ? (watched.thread ?? "") : undefined} onWatch={(thread) => onWatch(h.id, thread)} />
-          </SidebarFolder>
-        ) : (
-          <SidebarItem key={h.id} icon={ComputerIcon} selected={h.id === watched?.host} note={h.online ? undefined : "Offline"} onClick={() => onWatch(h.id)}>{h.name}</SidebarItem>
-        ),
-      )}
-    </SidebarSection>
-  );
-}
-function Threads({ host, watched, onWatch }: { host: Host; /** The one that is open: "" for the newest. */ watched?: string; onWatch: (thread: string) => void }) {
-  const { data, status } = useThreads(host.id);
-  if (!data) return <p className="chat-none">{status === "ended" ? "Chat can't read them any more." : "Asking " + host.name}</p>;
-  if (!data.threads.length) return <p className="chat-none">No conversations yet.</p>;
-  return data.threads.map((t, i) => (
-    <SidebarItem key={t.id} selected={watched === t.id || (watched === "" && i === 0)} note={t.status === "running" ? "…" : t.status === "waiting" && !t.waitsUntil ? "Needs you" : undefined} onClick={() => onWatch(t.id)}>
-      {t.title || "Conversation"}
-    </SidebarItem>
-  ));
-}
-
 /** A new conversation with an agent on `host`: the agent, model and effort there, and the person's first words. Alto asks in its own window before it starts. */
-export function StartOn({ hosts, host, words, onWords, onPlace, onStarted, onProblem }: { hosts: Host[]; host: Host; /** What was typed before this computer was picked, and where it is kept as it changes: the same words stay in the box whichever place is picked. */ words: string; onWords: (text: string) => void; onPlace: (host?: string) => void; onStarted: (thread: string) => void; onProblem: Told }) {
+export function StartOn({ hosts, host, words, files, onWords, onPlace, onStarted, onProblem }: { /** How many files are attached in the box of a new conversation: they stay there, as an agent gets words alone. */ files: number; hosts: Host[]; host: Host; /** What was typed before this computer was picked, and where it is kept as it changes: the same words stay in the box whichever place is picked. */ words: string; onWords: (text: string) => void; onPlace: (host?: string) => void; onStarted: (thread: string) => void; onProblem: Told }) {
   const all = useAgents(host.id);
   const [picked, setPicked] = useState<Picked>({ place: host.id });
   const [text, setOwn] = useState(words);
@@ -174,6 +138,7 @@ export function StartOn({ hosts, host, words, onWords, onPlace, onStarted, onPro
         onSend={start}
         tray={<Picker places={placesOf(hosts)} providers={providers} value={picked} mode={MODES["acts on its own"]} onChange={(to) => (to.place === host.id ? setPicked(to) : onPlace(to.place === BROWSER.id ? undefined : to.place))} />}
       />
+      {files > 0 && <Notice title={`${files === 1 ? "The attached file stays" : `The ${files} attached files stay`} in this browser`}>An agent on a computer gets your words alone for now. Pick This browser to send {files === 1 ? "it" : "them"}.</Notice>}
       {starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that computer, then start here.</Notice>}
     </div>
   );

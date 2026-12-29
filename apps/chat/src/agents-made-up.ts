@@ -44,8 +44,8 @@ let thread: Thread | undefined = then === "empty" ? undefined : { id: "t1", titl
 let ended: Watched | undefined;
 const hearing = new Set<(now: Watched) => void>();
 const now = (): Watched => ended ?? { status: "live", data: thread ?? { id: "", title: "", harness: "claude-code", status: "ended", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [] } };
-/** The ones before it on that computer: one that is done, one cut short with part of an answer left on the computer, the newest first. */
-const idle = (id: string, title: string, messages: Message[]): Thread => ({ id, title, harness: "claude-code", model: "sonnet", status: "idle", can: { send: true, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages });
+/** The ones before it on that computer, which take no more words here: one that is done, one cut short with part of an answer left on the computer, the newest first. */
+const idle = (id: string, title: string, messages: Message[]): Thread => ({ id, title, harness: "claude-code", model: "sonnet", status: "idle", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages });
 const earlier: Thread[] = then === "empty" ? [] : [
   idle("t0", "Tighten the API types", [said("o1", "user", [{ type: "text", text: "Make the API's answers typed end to end." }]), said("o2", "assistant", [{ type: "text", text: "Every route has a typed answer now, and the client reads the same types." }])]),
   idle("t-1", "Read the whole changelog", [said("p1", "user", [{ type: "text", text: "Read the changelog and say what changed this year." }]), { ...said("p2", "assistant", [{ type: "text", text: "This year's entries, the newest first:\n\n- The sign-in moved to codes.\n- The session keeps its own clock.", bytes: 48_200 }]), more: 3 }]),
@@ -132,7 +132,7 @@ export const madeUp: Source = {
     if (!AGENTS.some((a) => a.harness === harness && a.signedIn)) throw refuse("signed-out");
     clearTimeout(timer);
     // The one that ran till now stays in the list as it is.
-    if (thread) earlier.unshift({ ...thread, status: "idle", can: { ...thread.can, interrupt: false }, messages: thread.messages.map((m) => (m.status === "streaming" ? { ...m, status: "interrupted" as const } : m)) });
+    if (thread) earlier.unshift({ ...thread, status: "idle", can: { ...thread.can, send: false, interrupt: false }, messages: thread.messages.map((m) => (m.status === "streaming" ? { ...m, status: "interrupted" as const } : m)) });
     thread = { id: `t${Date.now()}`, title: message.text.slice(0, 60), harness, model, effort, status: "running", can: { send: true, interrupt: true, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [said(message.id, "user", [{ type: "text", text: message.text }])] };
     tell();
     answer(NEXT);

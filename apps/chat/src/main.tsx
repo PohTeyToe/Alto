@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -15,7 +15,7 @@ import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
-import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, TrayButton, Waiting, type Toast } from "alto-ui/kit";
+import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, TrayButton, Waiting, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { ClaudeLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -33,7 +33,7 @@ import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type L
 import type { Commands } from "../backend/src/host";
 import type { Place } from "./pick";
 import { markOf } from "alto-ui/as-seen";
-import { useHosts, useStartHosts, type Host } from "./agents";
+import { useHosts, useRemote, useStartHosts, type Host, type Remote } from "./agents";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
@@ -41,7 +41,7 @@ import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks,
 import { MODES, modeOf, type Mode } from "./modes";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
-import { BROWSER, Computers, placesOf, StartOn, Watch } from "./watch";
+import { BROWSER, placesOf, StartOn, Watch } from "./watch";
 import { Picker } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -814,7 +814,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <span>{watching.name}</span> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watched} onWatch={(id, thread) => (go(undefined), setWatched(id, thread))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watched} onWatch={(id, thread) => (go(undefined), setWatched(id, thread))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching ? (
@@ -840,7 +840,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh && placed ? (
-            <StartOn key={placed.id} hosts={startHosts} host={placed} words={mine.kept<string>("text:new") ?? ""} onWords={(text) => mine.keep("text:new", text || undefined)} onPlace={setPlace} onStarted={(thread) => (setPlace(undefined), setWatched(placed.id, thread))} onProblem={told} />
+            <StartOn key={placed.id} hosts={startHosts} host={placed} files={attached.get("new")?.length ?? 0} words={mine.kept<string>("text:new") ?? ""} onWords={(text) => mine.keep("text:new", text || undefined)} onPlace={setPlace} onStarted={(thread) => (setPlace(undefined), setWatched(placed.id, thread))} onProblem={told} />
           ) : fresh ? (
             <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
@@ -1016,7 +1016,7 @@ const ListWait = ({ n }: { n: number }) =>
 type ListView = { group: "none" | "date"; sort: "recent" | "name"; only: "all" | "made" | "forks" | "archived"; off?: "pinned" | "recents" };
 const PLAIN: ListView = { group: "none", sort: "recent", only: "all" };
 
-function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
+function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does }) {
   const { closeSheet } = usePanels();
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
@@ -1026,6 +1026,11 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
     setView(next);
     keep("list", next);
   };
+  // Experimental (agents.ts): the conversations of agents on the person's computers stand among their own, by time, each
+  // as a row of the same kind with its computer's name beside it. None for everybody else.
+  const remote = useRemote(hosts);
+  const away = new Map(remote.map((r) => [`on ${r.host.id} ${r.thread.id}`, r]));
+  chats = [...chats, ...[...away].map(([id, { thread }]): Head => ({ id, title: thread.title || "Conversation", at: Date.parse(thread.at), rev: 0 }))];
   const pins = chats.filter((c) => c.pinned);
   const pinned = view.off === "pinned" ? [] : pins;
   // With nothing pinned Recents always is: one of the two has the buttons.
@@ -1049,7 +1054,13 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
     </Menu>
   );
   const add = onNew && <IconButton icon={PencilEdit02Icon} label="New conversation" onClick={() => (onNew(), closeSheet())} />;
-  const row = (c: Head) => (
+  /** One on a computer: what it does now where that matters, else where it is. */
+  const far = (id: string, { host, thread }: Remote) => (
+    <SidebarItem key={id} selected={watched?.host === host.id && watched.thread === thread.id} note={thread.status === "running" ? "…" : thread.status === "waiting" && !thread.waitsUntil ? "Needs you" : host.name} onClick={() => (onWatch(host.id, thread.id), closeSheet())}>
+      {thread.title || "Conversation"}
+    </SidebarItem>
+  );
+  const row = (c: Head) => away.has(c.id) ? far(c.id, away.get(c.id)!) : (
     <SidebarItem
       key={c.id}
       selected={c.id === open}
@@ -1061,7 +1072,7 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
     </SidebarItem>
   );
   return (
-    <Sidebar label="Conversations" foot={foot}>
+    <Sidebar label="Conversations">
       <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
         {pinned.length > 0 && <SidebarSection label="Pinned" keepAs="pinned" end={!recents && filter} act={add}>{order(pinned).map(row)}</SidebarSection>}
         {recents && (
@@ -1076,7 +1087,6 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
               : shown.map(row)}
           </SidebarSection>
         )}
-        {hosts.length > 0 && <Computers hosts={hosts} watched={watched} onWatch={(host, thread) => (onWatch(host, thread), closeSheet())} />}
         {old && (
           <SidebarGroup label="Alto's earlier chat, in this browser">
             {old.moving ? (
@@ -1100,25 +1110,6 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
         )}
       </SkeletonReveal>
     </Sidebar>
-  );
-}
-
-/** The person, at the list's foot: the file is theirs, so they are its owner. Nameless ("You") until Alto may tell this app who they are. */
-function You({ worker }: { worker: LiveWorker }) {
-  const [me, setMe] = useState<{ name?: string; image?: string }>();
-  useEffect(() => {
-    let gone = false;
-    worker.profiles().then((all) => all.find((p) => p.role === "owner") ?? {}, () => ({})).then((found) => !gone && setMe(found));
-    return () => void (gone = true);
-  }, [worker]);
-  if (!me) return null;
-  const who = { name: me.name ?? "You", image: me.image };
-  return (
-    <Menu label="Account" side="top" className="you-menu" trigger={<SidebarAccount {...who} />}>
-      <MenuWho {...who} />
-      <Line />
-      <Item icon={Settings01Icon} onSelect={() => void alto.openSettings().catch(() => {})}>Settings</Item>
-    </Menu>
   );
 }
 

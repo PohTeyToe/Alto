@@ -248,11 +248,6 @@
   vertical-align: -3.5px;
 }
 
-/* The person's menu, as wide as the row it opens from. */
-.menu.you-menu {
-  width: var(--anchor-width);
-}
-
 /* The menu of what a message is asked with (pick.tsx): where it runs, the provider, its model, its effort, side by side.
    Its widths are fixed, so nothing moves as another is picked; the models take what a missing column leaves. */
 .pop.pick {

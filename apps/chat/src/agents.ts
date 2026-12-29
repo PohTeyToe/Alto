@@ -164,12 +164,6 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
-/** Whether a computer's conversations can be listed, and not only its newest read. */
-export function useListed(): boolean {
-  const [listed, setListed] = useState(false);
-  useEffect(() => void source?.then((s) => setListed(!!s.threads)), []);
-  return listed;
-}
 /** Those of them an agent can be started on from here. */
 export function useStartHosts(hosts: Host[]): Host[] {
   const [starts, setStarts] = useState(false);
@@ -184,9 +178,66 @@ export function useAgents(host: string): Agent[] | undefined {
   useEffect(() => void (known && keep(`agents:${host}`, known)), [known, host]);
   return known ?? kept<Agent[]>(`agents:${host}`);
 }
+/** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
+const reading = new Map<string, { hear: Set<(now: Watched) => void>; now?: Watched; end: () => void }>();
+function readThread(s: Source, host: string, id: string | undefined, hear: (now: Watched) => void): () => void {
+  // A source without a list has one conversation a computer, whatever it is asked for.
+  const key = `${host} ${s.threads ? (id ?? "") : ""}`;
+  let all = reading.get(key);
+  if (!all) {
+    const made: NonNullable<typeof all> = { hear: new Set(), end: () => {} };
+    reading.set(key, (all = made));
+    made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id);
+  }
+  const mine = all;
+  mine.hear.add(hear);
+  if (mine.now) hear(mine.now);
+  return () => {
+    mine.hear.delete(hear);
+    if (!mine.hear.size) (mine.end(), reading.delete(key));
+  };
+}
 /** A conversation on `host`, live: the newest without `id`. */
-export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => s.thread(host, tell, id), `${host} ${id}`);
-export const useThreads = (host: string) => useAnswer<{ threads: ThreadHead[] }>((s, tell) => s.threads!(host, tell), host);
+export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => readThread(s, host, id, tell), `${host} ${id}`);
+
+/** A conversation on a computer, for the list of all conversations. */
+export interface Remote {
+  host: Host;
+  thread: ThreadHead;
+}
+/** When a conversation without a time of its own was first seen here, so it keeps its place in the list. */
+const seen = new Map<string, string>();
+/**
+ * The conversations of the agents on the computers that are online, to stand among the person's own: all of them where
+ * the source lists them, else the newest of each computer. A computer without one adds nothing.
+ */
+export function useRemote(hosts: Host[]): Remote[] {
+  const [all, setAll] = useState<Record<string, ThreadHead[]>>({});
+  const online = hosts.filter((h) => h.online).map((h) => h.id).join(" ");
+  useEffect(() => {
+    let gone = false;
+    const ends: (() => void)[] = [];
+    setAll({});
+    void source?.then((s) => {
+      if (gone) return;
+      for (const id of online.split(" ").filter(Boolean)) {
+        const put = (threads: ThreadHead[]) => setAll((now) => ({ ...now, [id]: threads }));
+        if (s.threads) ends.push(s.threads(id, (now) => put(now.data?.threads ?? [])));
+        else
+          ends.push(
+            readThread(s, id, undefined, ({ data }) => {
+              if (!data?.id) return put([]);
+              const key = `${id} ${data.id}`;
+              if (!seen.has(key)) seen.set(key, new Date().toISOString());
+              put([{ id: data.id, title: data.title, harness: data.harness, status: data.status, at: seen.get(key)! }]);
+            }),
+          );
+      }
+    });
+    return () => ((gone = true), ends.forEach((end) => end()));
+  }, [online]);
+  return hosts.flatMap((host) => (all[host.id] ?? []).map((thread) => ({ host, thread })));
+}
 
 /** The calls, each from the person's own press. */
 export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> = {
