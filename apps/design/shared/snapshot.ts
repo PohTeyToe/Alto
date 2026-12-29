@@ -1,4 +1,4 @@
-import type { Design, Layer, Style } from "./model";
+import { asDrawn, type Design, type Layer, type Style } from "./model";
 import type { Shape } from "./vector";
 
 type Row = Omit<Layer, "style" | "children"> & { style: number; children: Row[] };
@@ -40,12 +40,12 @@ export function pack(doc: Design): Snapshot {
 }
 
 export function unpack(page: Snapshot | Design): Design {
-  if (!("styles" in page)) return page;
+  if (!("styles" in page)) return asDrawn(page);
   const { styles, paths, ...doc } = page;
   function layer(n: Row): Layer {
     const result: Layer = { ...n, style: { ...styles[n.style] }, children: n.children.map(layer) };
     if (n.vector) result.vector = geometry(n.vector, (value) => value.startsWith("@") ? paths[Number(value.slice(1))]! : value);
     return result;
   }
-  return { ...doc, boards: doc.boards.map(layer) };
+  return asDrawn({ ...doc, boards: doc.boards.map(layer) });
 }

@@ -29,8 +29,8 @@ const cssFunctions = new Set([
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
-/** Whether every function in a value is one of those. A minus before a bracket is no name. */
-const onlyKnown = (value: string) => [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
+/** Whether every function in a value is one of those. A minus before a bracket is no name, and with a comment in it, tools read a value in different ways. */
+const onlyKnown = (value: string) => !value.includes("/*") && [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
 const known = "Use colors, gradients or sizing functions.";
 const variable = /var\(\s*--([\w.-]+)\s*\)/g;
 const css = z.union([
@@ -253,6 +253,14 @@ export function drawnValue(tokens: Style, value: string | number) {
   return onlyKnown(String(resolved)) ? resolved : undefined;
 }
 
+/** A kept design as it is drawn, in place: without a style that isn't, over which no edit would be taken. */
+export function asDrawn(doc: Design): Design {
+  for (const { style } of layers(doc.boards)) for (const [prop, v] of Object.entries(style)) {
+    if (tokenNames(v).every((name) => Object.hasOwn(doc.tokens, name)) && drawnValue(doc.tokens, v) === undefined) delete style[prop];
+  }
+  return doc;
+}
+
 export function filters(value: string | number = "none") {
   if (value === "none") return { blur: 0, saturation: 100 };
   const match = /^(?:blur\((\d{1,2})px\)(?: +saturate\((\d{1,3})%\))?|saturate\((\d{1,3})%\))$/.exec(String(value));
@@ -282,7 +290,7 @@ export function readDesign(input: unknown): Design {
     if ((n.kind === "vector") !== !!n.vector) throw new Error("A vector layer needs an SVG.");
     if (n.vector) for (const part of parts(n.vector)) {
       if (++graphics > limits.shapes) throw new Error("Too many repeated vector shapes.");
-      for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint) resolveValue(doc.tokens, paint);
+      for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint && drawnValue(doc.tokens, paint) === undefined) throw new Error(known);
     }
     if (n.autoHeight && !n.frame) throw new Error("Only artboards can fit their contents.");
     if (container(n) && (n.text || n.bind)) throw new Error("Add a text layer inside this container.");
