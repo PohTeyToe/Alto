@@ -46,7 +46,8 @@ import { useEffect } from "react";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { STATUSES, type Change, type Proposal, type Status, type Store, type VersionMeta } from "./store";
+import { STATUSES, type Change, type Proposal, type Status, type VersionMeta } from "./schema";
+import type { Store } from "./store";
 import { Refusal, byOf } from "./validate";
 import { REVIEW_SCHEMA, type Review, type Reviews } from "./reviews";
 

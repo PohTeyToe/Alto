@@ -58,7 +58,8 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
 import { blueprintsHost, callerNow, eventOf, forAgent } from "./mcp";
-import { STATUSES, Store, seenOf, type Change, type Proposal, type Sql, type Status } from "./store";
+import { STATUSES, type Change, type Proposal, type Sql, type Status } from "./schema";
+import { Store, seenOf } from "./store";
 import { ID, Refusal, byOf, ruleText, titleOf } from "./validate";
 import { unified } from "./diff";
 import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";

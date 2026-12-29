@@ -1,7 +1,7 @@
 // What Blueprints' page reads for each of its routes (the page draws it): read whole when you open a route, and again
 // as the file changes while it is on screen (liveRead).
 import type { ReviewSummary } from "../backend/src/reviews";
-import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/store";
+import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/schema";
 import { call } from "./page";
 
 /** A blueprint's id in a path, as the backend's ID has it. */

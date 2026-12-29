@@ -18,7 +18,8 @@
 //
 // Agents file reviews (owner or editor, never the owner in person); only the owner in person answers and adds
 // misses. A review is kept as filed; the owner's answers and misses are its own rows.
-import { parse, type Sql, type Store } from "./store";
+import { parse, type Sql } from "./schema";
+import type { Store } from "./store";
 import { ID, REPO, Refusal, oneLine } from "./validate";
 import { classifyName, SECURE_LINE } from "./security";
 

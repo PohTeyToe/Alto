@@ -7,7 +7,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { History } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
-import type { Proposal } from "../backend/src/store";
+import type { Proposal } from "../backend/src/schema";
 import { inline, render } from "./markdown";
 import { call, Colophon, go, Header, isOwner, Link, post, Quiet, Screen, Time } from "./page";
 import { blueprintShown, type Asking, type BlueprintShown, type Summary, type View } from "./routes";
