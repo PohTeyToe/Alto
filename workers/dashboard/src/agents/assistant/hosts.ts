@@ -16,7 +16,7 @@ import type { FromHosts } from "../../../../../packages/sdk/src/experimental-hos
 import { getLiveFile } from "../../files/livefile/records";
 import { loadAccount, onAccountChanged, personNow } from "../../account/session";
 import { readRefusal } from "../../platform/cloud/refusal";
-import { sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
+import { LINE_CLOSED, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 import { onSessionsChanged } from "../sessions/session-client";
 import { onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";
@@ -29,13 +29,19 @@ const FOR_GOOD = new Set(["not-assistant", "not-open-yet", "unavailable", "signe
 const NOT_ASSISTANT = closed("not-assistant", "Only the app you chose as your assistant can read your agents.", true);
 const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.");
 
-/** By the cloud's codes (agentbase.ts LINE_CLOSED). */
-const CLOSED: Record<number, (host: string) => Closed> = {
-  4400: (host) => closed("refused", `${host} can't be read, or this page sent more than a question.`, true),
-  4403: () => NOT_ASSISTANT,
-  4409: (host) => closed("too-slow", `${host} sent more than this page could read.`),
-  4413: (host) => closed("too-big", `${host} sent more at once than Alto passes on.`, true),
-  4503: (host) => closed("host-offline", `${host} is offline.`),
+/** What the page hears for each reason the cloud closes one with. */
+const CLOSED: Record<keyof typeof LINE_CLOSED, (host: string) => Closed> = {
+  refused: () => closed("refused", "Only reading goes through: this isn't passed on.", true),
+  "not-allowed": (host) => closed("not-allowed", `${host} doesn't let a chat app read its agents yet. That is allowed on ${host} itself.`, true),
+  ended: () => NOT_ASSISTANT,
+  again: () => NO_ANSWER,
+  slow: (host) => closed("too-slow", `${host} sent more than this page could read.`),
+  "too-big": (host) => closed("too-big", `${host} sent more at once than Alto passes on.`, true),
+  offline: (host) => closed("host-offline", `${host} is offline.`),
+};
+const closedBy = (code: number, host: string): Closed => {
+  const why = (Object.keys(LINE_CLOSED) as (keyof typeof LINE_CLOSED)[]).find((w) => LINE_CLOSED[w] === code);
+  return why ? CLOSED[why](host) : NO_ANSWER;
 };
 
 /** The person's computers, as the cloud has them for `app`. */
@@ -136,8 +142,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/cloud/agents/hosts/${encodeURIComponent(host.id)}/assistant?${q}`);
     socket.onopen = () => say({ open: true });
     socket.onmessage = (e: MessageEvent<string>) => say({ data: e.data });
-    // The cloud's codes (agentbase.ts LINE_CLOSED); the rest is dialed again.
-    socket.onclose = ({ code }) => end(CLOSED[code]?.(host.name) ?? NO_ANSWER);
+    socket.onclose = ({ code }) => end(closedBy(code, host.name));
   };
   run().catch(() => end(NO_ANSWER));
   return { hear, end: () => end() };

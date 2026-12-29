@@ -78,7 +78,7 @@ import { platformKeys } from "../../identity/keys";
 import type { Env } from "../../platform/config";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../identity/auth/token";
 import { OAUTH } from "../../identity/oauth/oauth";
-import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
+import { HOSTS_CLOSED, LINE_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
 import { DISCORD_REQUIRED } from "../../integrations/discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
@@ -104,8 +104,6 @@ const LINE_FRAME_MAX = 8 * 1024 * 1024;
 /** What all pages together may have before them that they haven't said they read ({ read }), in characters: this object holds it. */
 const LINE_AHEAD_MAX = 32 * 1024 * 1024;
 const LINES_MAX = 16;
-/** Why one closed, for the shell: ended for good, it sent what may not go through, its page reads too slowly, the host sent too much at once, the computer is away, or ask again. */
-export const LINE_CLOSED = { ended: 4403, refused: 4400, slow: 4409, "too-big": 4413, offline: 4503, again: 4408 } as const;
 /**
  * A page's Statewire frame when it only reads: its attach (`headers`), what it wants to see (`ctx`) and what it has (`res`), never
  * a command (`cmd`) nor anything not known here. Written anew, so the host reads what was checked. Of the headers, Statewire's own.
@@ -715,7 +713,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
     const ws = this.#lines().find((one) => this.#line(one)?.c === m.c);
     if (!ws) return;
-    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" || m.why === "refused" ? m.why : "again");
+    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" ? "too-big" : m.why === "refused" ? "not-allowed" : "again");
     const data = typeof m.data === "string" && m.data.length <= LINE_FRAME_MAX ? m.data : undefined;
     if (m.t !== "assistant.frame" || !this.#passes(ws, data, "too-big")) return;
     this.#ahead.set(m.c as string, (this.#ahead.get(m.c as string) ?? 0) + data.length);

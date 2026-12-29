@@ -378,3 +378,11 @@ export function closesWith<F extends { lw: string; with?: string; kind?: string 
   for (const t of takes) if (!t.kind) takes.push(...files.filter((o) => o.with === t.lw && !takes.includes(o)));
   return takes;
 }
+
+/**
+ * Why a chat app's connection to a computer closed (agentbase.ts "assistant"), each with its WebSocket code, which the
+ * shell has words for (dashboard agents/assistant/hosts.ts): the page sent more than a question; the computer's owner hasn't
+ * let it be read; it ended for good; it is to be asked for anew; the page reads too slowly; the computer sent too much at
+ * once; the computer is away.
+ */
+export const LINE_CLOSED = { refused: 4400, "not-allowed": 4401, ended: 4403, again: 4408, slow: 4409, "too-big": 4413, offline: 4503 } as const;
