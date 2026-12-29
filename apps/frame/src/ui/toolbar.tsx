@@ -1,4 +1,5 @@
 import { AppName } from "alto-ui/app-name";
+import { keys, MAC } from "alto-ui/kit/tip";
 import { useEffect, useRef, useState } from "react";
 import { selectTool, step } from "../canvas/tools";
 import { ZOOM_STEP } from "../../../shared/viewport";
@@ -18,11 +19,6 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: "hand", icon: "hand", label: "Hand (H)" },
 ];
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
-/** The modifier keys in shortcut hints: Mac glyphs on a Mac, names elsewhere. */
-const MOD = IS_MAC ? "⌘" : "Ctrl+";
-const SHIFT = IS_MAC ? "⇧" : "Shift+";
-
 export type Sheet = "layers" | "properties" | null;
 
 function ZoomMenu() {
@@ -37,11 +33,11 @@ function ZoomMenu() {
     return () => window.removeEventListener("pointerdown", close);
   }, [open]);
   const items: [string, string, () => void][] = [
-    ["Zoom in", IS_MAC ? "⌘+" : "Ctrl+=", () => zoomBy(editor, ZOOM_STEP)],
-    ["Zoom out", IS_MAC ? "⌘−" : "Ctrl+-", () => zoomBy(editor, 1 / ZOOM_STEP)],
-    ["Zoom to fit", `${SHIFT}1`, () => zoomToFit(editor, false)],
-    ["Zoom to selection", `${SHIFT}2`, () => zoomToFit(editor, true)],
-    ["Zoom to 100%", `${MOD}0`, () => zoomTo(editor, 1)],
+    ["Zoom in", MAC ? "⌘+" : "Ctrl+=", () => zoomBy(editor, ZOOM_STEP)],
+    ["Zoom out", MAC ? "⌘−" : "Ctrl+-", () => zoomBy(editor, 1 / ZOOM_STEP)],
+    ["Zoom to fit", keys("shift+1"), () => zoomToFit(editor, false)],
+    ["Zoom to selection", keys("shift+2"), () => zoomToFit(editor, true)],
+    ["Zoom to 100%", keys("mod+0"), () => zoomTo(editor, 1)],
   ];
   return (
     <div ref={ref} className="relative">
@@ -70,7 +66,7 @@ function ZoomMenu() {
             buttons[(i + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
           }}
         >
-          {items.map(([label, keys, run], i) => (
+          {items.map(([label, shortcut, run], i) => (
             <button
               key={label}
               type="button"
@@ -83,7 +79,7 @@ function ZoomMenu() {
               className="flex h-7 w-full items-center justify-between rounded-md px-2 text-left text-[12px] hover:bg-hover"
             >
               {label}
-              <span className="text-[11px] text-dim">{keys}</span>
+              <span className="text-[11px] text-dim">{shortcut}</span>
             </button>
           ))}
         </div>
@@ -99,8 +95,8 @@ export function HistoryButtons() {
   const canRedo = useEditorState((s) => s.history.redo.length > 0);
   return (
     <>
-      <IconButton icon="undo" label={`Undo (${MOD}Z)`} disabled={!canUndo} onClick={() => step(editor, "undo")} />
-      <IconButton icon="redo" label={`Redo (${IS_MAC ? "⇧⌘Z" : "Ctrl+Shift+Z"})`} disabled={!canRedo} onClick={() => step(editor, "redo")} />
+      <IconButton icon="undo" label={`Undo (${keys("mod+z")})`} disabled={!canUndo} onClick={() => step(editor, "undo")} />
+      <IconButton icon="redo" label={`Redo (${keys("mod+shift+z")})`} disabled={!canRedo} onClick={() => step(editor, "redo")} />
     </>
   );
 }
