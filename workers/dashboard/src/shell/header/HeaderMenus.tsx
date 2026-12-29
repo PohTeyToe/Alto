@@ -9,7 +9,7 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { shownName } from "../../lib/shown-name";
 import { useUpdate } from "../../updates/update";
-import { openSettings } from "../../settings/open";
+import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";

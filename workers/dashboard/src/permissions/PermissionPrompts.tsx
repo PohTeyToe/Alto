@@ -12,7 +12,7 @@ import {
   type Prompt,
   type SetupNotice,
 } from "./permissions";
-import { openSettings } from "../settings/open";
+import { openSettings } from "../shell/settings/open";
 import { answerInsteadPrompt, type InsteadPrompt } from "../lib/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";

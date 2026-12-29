@@ -37,8 +37,8 @@ import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/NewApp";
 import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./sandbox/sandbox";
-import { OPEN_SETTINGS } from "./settings/open";
-import type { SettingsPane } from "./settings/panes";
+import { OPEN_SETTINGS } from "./shell/settings/open";
+import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -85,7 +85,7 @@ const loadQuickOpen = () => import("./shell/search/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
 const loadMore = () => import("./shell/panels/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
-const SettingsDialog = lazy(() => import("./settings/Settings").then((m) => ({ default: m.SettingsDialog })));
+const SettingsDialog = lazy(() => import("./shell/settings/Settings").then((m) => ({ default: m.SettingsDialog })));
 
 /**
  * The pane an address opens Settings at, over Home. Settings has no page, but sign-ins still come back to these: a

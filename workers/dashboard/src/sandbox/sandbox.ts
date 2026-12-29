@@ -1,5 +1,5 @@
 import { frameVisibility } from "./frame-visibility";
-import { openSettings } from "../settings/open";
+import { openSettings } from "../shell/settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../lib/apps";
 import { authorLine } from "../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";

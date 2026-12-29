@@ -20,8 +20,8 @@ import { useOthers } from "../../lib/use-others";
 import { hostsThat, type useFiles } from "../../files/use-files";
 import { docPath, type Doc } from "../../../explore/doc-list";
 import { searchName } from "../../../former-names";
-import { openSettings } from "../../settings/open";
-import { type SettingsPane, SETTINGS_FINDS } from "../../settings/panes";
+import { openSettings } from "../settings/open";
+import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
 import { PAGE_TABS, STORE, STORE_PATH } from "../../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 
@@ -33,7 +33,7 @@ const SIDEBAR = "Sidebar";
 
 /**
  * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
- * finds them (settings/panes.ts), Customize and what is in that (shell/panels/MorePanel.tsx), and Chat. What is in a
+ * finds them (shell/settings/panes.ts), Customize and what is in that (shell/panels/MorePanel.tsx), and Chat. What is in a
  * pane is listed only for a name typed, as in Settings.
  */
 const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [

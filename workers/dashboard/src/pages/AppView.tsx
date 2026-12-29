@@ -20,7 +20,7 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../sandbox/sandbox";
-import { openSettings } from "../settings/open";
+import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";

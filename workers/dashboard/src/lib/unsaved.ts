@@ -3,7 +3,7 @@
 import { listApps } from "./apps";
 import { onUnsaved, takesAway, type Decision } from "./decisions";
 import { CAPABILITIES } from "../permissions/permissions";
-import { openSettings } from "../settings/open";
+import { openSettings } from "../shell/settings/open";
 import { shownName } from "./shown-name";
 import { notice } from "./stale-chunks";
 
