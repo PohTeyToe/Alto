@@ -45,6 +45,7 @@ import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_F
 import { anyPrompt, onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
 import { useTopBarCanHide } from "./shell/header/top-bar";
+import { whenCame } from "alto-ui/kit/came";
 import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowDrag, windowEnd } from "./lib/alto-desktop";
 import { answerPick, currentPick, onPicks } from "./files/picker/picker";
@@ -892,7 +893,8 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
       aria-selected={active}
       data-id={id}
       onPointerEnter={(e) => {
-        if (e.pointerType === "mouse" && e.buttons === 0) onPeek(active ? undefined : { id, tab: e.currentTarget });
+        const tab = e.currentTarget;
+        if (e.pointerType === "mouse" && e.buttons === 0) whenCame(e, () => onPeek(active ? undefined : { id, tab }));
       }}
       onPointerMove={(e) => {
         if (e.pointerType === "mouse" && e.buttons === 0 && !active) hover(id, () => id);

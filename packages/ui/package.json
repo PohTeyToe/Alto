@@ -109,6 +109,7 @@
     "./kit/sandbox": "./src/kit/sandbox.tsx",
     "./kit/sandbox.css": "./src/kit/sandbox.css",
     "./kit/web-preview": "./src/kit/web-preview.tsx",
+    "./kit/came": "./src/kit/came.ts",
     "./kit/peek": "./src/kit/peek.ts",
     "./kit/sidebar": "./src/kit/sidebar.tsx",
     "./kit/sidebar.css": "./src/kit/sidebar.css",

@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import { createPortal } from "react-dom";
 import { keep, kept } from "../storage/kept";
 import { Avatar } from "./avatar";
+import { whenCame } from "./came";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { Fold } from "./fold";
@@ -166,7 +167,8 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
   const enter = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.querySelector(".sidebar-text")!;
     setSlide(Math.max(0, box.scrollWidth - box.clientWidth));
-    if (preview && e.pointerType === "mouse") previews?.point(e.currentTarget);
+    const row = e.currentTarget;
+    if (preview && e.pointerType === "mouse") whenCame(e, () => previews?.point(row));
   };
   const leave = () => {
     setSlide(0);
