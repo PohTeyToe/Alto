@@ -162,6 +162,7 @@
     "./once": "./src/once.ts",
     "./once-host": "./src/once-host.ts",
     "./rebase": "./src/rebase.ts",
+    "./in-time": "./src/in-time.ts",
     "./within": "./src/within.ts",
     "./plain-ruby": "./src/plain-ruby.ts",
     "./retry": "./src/retry.ts",

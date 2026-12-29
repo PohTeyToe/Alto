@@ -16,6 +16,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { ago } from "alto-ui/ago";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
+import { inTime } from "alto-ui/in-time";
 import { findByName } from "alto-ui/find";
 import { radioKeys } from "alto-ui/keys";
 import { type AnyIcon, Dialog, Icon, IconButton, Item, Line, Menu, Segments, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Toasts, Waiting, type Toast } from "alto-ui/kit";
@@ -448,23 +449,32 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
   const [listed, setListed] = useState<{ artifacts?: Listed[]; failed?: string }>({});
   /** Each file's LiveWorker, by its id, kept from read to read: a new one would have every picture ask for its HTML again (useHtml). */
   const workers = useRef(new Map<string, LiveWorker>());
+  /** The list as last read: one that can't be asked this time is as it was there. */
+  const last = useRef<Listed[]>([]);
   const read = useCallback(async () => {
     try {
       const files = await alto.files.list();
       const artifacts = await Promise.all(
         files.map(async (file): Promise<Listed> => {
-          if (!file.actor) return { file };
-          // One that can't be asked is still listed, by its name.
+          const actor = file.actor;
+          if (!actor) return { file };
+          // Each has only so long (alto-ui/in-time): the list waits for all of them, and is read once at a time.
           try {
-            const worker = workers.current.get(file.actor) ?? (await alto.liveWorkers.open(file.actor));
-            workers.current.set(file.actor, worker);
-            return { file, worker, about: await worker.call<Artifact | null>("about") };
+            return await inTime(
+              (async () => {
+                const worker = workers.current.get(actor) ?? (await alto.liveWorkers.open(actor));
+                workers.current.set(actor, worker);
+                return { file, worker, about: await worker.call<Artifact | null>("about") };
+              })(),
+            );
           } catch {
-            return { file };
+            // One that can't be asked, or doesn't answer, is still listed: as the list last had it, else by its name.
+            return { ...last.current.find((a) => a.file.actor === actor), file };
           }
         }),
       );
-      setListed({ artifacts: artifacts.sort((a, b) => changedAt(b) - changedAt(a) || a.file.name.localeCompare(b.file.name)) });
+      last.current = artifacts.sort((a, b) => changedAt(b) - changedAt(a) || a.file.name.localeCompare(b.file.name));
+      setListed({ artifacts: last.current });
     } catch (e) {
       setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
     }

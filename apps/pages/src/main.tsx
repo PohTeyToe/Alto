@@ -76,6 +76,7 @@ import {
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { inTime } from "alto-ui/in-time";
 import { ownKept } from "alto-ui/own-kept";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
@@ -506,9 +507,10 @@ const lists = (() => {
     });
     pending = read;
     read.then(
-      (pages) => {
+      (asked) => {
         if (pending !== read) return;
         pending = undefined;
+        const pages = asLast(asked, now.pages);
         own.keep(LISTED, pages);
         show({ pages });
       },
@@ -529,13 +531,20 @@ const lists = (() => {
       lost = asked;
       show({});
     },
-    known(_, had) {
+    known(before, had) {
       // Each time: after a sign-out nobody is there first, and then who signs in.
       if (lost) changed();
-      // Read already, before it was known whose it is: that is the later one.
-      if (had.has(LISTED)) return own.keep(LISTED, had.get(LISTED));
-      const kept = own.kept<Listed[]>(LISTED);
-      if (!now.pages && Array.isArray(kept) && kept.every((p) => typeof p?.file?.address === "string")) show({ pages: kept });
+      // Read already, before it was known whose it is: that is the later one, with a page that couldn't be asked as they had it before.
+      if (had.has(LISTED)) {
+        const read = had.get(LISTED) as Listed[];
+        const was = before<unknown>(LISTED);
+        const pages = asLast(read, whole(was) ? was : undefined);
+        own.keep(LISTED, pages);
+        if (now.pages === read) show({ pages });
+        return;
+      }
+      const kept = own.kept<unknown>(LISTED);
+      if (!now.pages && whole(kept)) show({ pages: kept });
     },
   });
   try {
@@ -546,31 +555,45 @@ const lists = (() => {
   }
   return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
 })();
-/** How long a page has to say what it is. The list waits for each, and is read once at a time: an answer that got lost would hold it up for good. */
-const ABOUT_MS = 8_000;
-/** Pinned pages first, then the one opened or changed last. */
+/** A list as it is kept: each page with its file. */
+const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.every((p) => typeof p?.file?.address === "string");
+/** The pages of a read that couldn't be asked, or didn't answer in time: known only by their files. */
+const unasked = new WeakSet<Listed>();
+/**
+ * A read's pages in a list's order: pinned first, then the one opened or changed last. One that couldn't be asked is as
+ * `last` had it, with its file as it is now: a slow page keeps its icon, its pin and its place. Only one no list has had yet is
+ * by its file's name, and stays one that wasn't asked.
+ */
+function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
+  const pages = read.map((p): Listed => {
+    const was = unasked.has(p) && last?.find((l) => l.file.actor === p.file.actor);
+    return was ? { ...was, file: p.file } : p;
+  });
+  const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
+  return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
+}
+/**
+ * The person's pages, each asked what it is, in no order (asLast). `ready` hears their files' names first. The list waits
+ * for each page and is read once at a time, so each has only so long (alto-ui/in-time).
+ */
 async function listPages(ready: (names: Listed[]) => boolean): Promise<Listed[]> {
   const files = await alto.files.list();
   const names = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
   if (!ready(names)) return [];
-  let timer: ReturnType<typeof setTimeout>;
-  const deadline = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), ABOUT_MS)));
-  const pages = await Promise.all(
+  return Promise.all(
     names.map(async (named): Promise<Listed> => {
       const { file } = named;
       if (!file.actor) return named;
-      // One that can't be asked, or doesn't answer, is still listed, by its file's name.
       try {
-        const read = alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about"));
-        const about = await Promise.race([read, deadline]);
-        return about ? { file, ...about } : named;
+        // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
+        return { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
       } catch {
+        // One that can't be asked, or doesn't answer, is still listed (asLast).
+        unasked.add(named);
         return named;
       }
     }),
-  ).finally(() => clearTimeout(timer));
-  const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
-  return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
+  );
 }
 
 /**
