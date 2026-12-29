@@ -6,16 +6,16 @@
 // Apps with alto.multiple may pick several: the shell saves them as a workspace, a file on this device that
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker answers it.
-import { getApp, listApps, type InstalledApp } from "../lib/apps";
-import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
-import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../lib/live-workers/hosts";
-import { asTheyCome } from "./partial-results";
-import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "../lib/backend";
-import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { appManifest } from "../lib/hosted";
-import { mayListFiles } from "../lib/public-apps";
-import { dropTryFile } from "../lib/try-list";
-import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, ownCloudFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "../lib/cloud";
+import { getApp, listApps, type InstalledApp } from "../../lib/apps";
+import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../lib/live-workers/hosts";
+import { asTheyCome } from "../partial-results";
+import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "../../lib/backend";
+import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../lib/live-files";
+import { appManifest } from "../../lib/hosted";
+import { mayListFiles } from "../../lib/public-apps";
+import { dropTryFile } from "../../lib/try-list";
+import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, ownCloudFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "../../lib/cloud";
 
 export interface PickRequest {
   id: number;

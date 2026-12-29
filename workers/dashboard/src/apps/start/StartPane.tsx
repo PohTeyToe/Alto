@@ -30,7 +30,7 @@ import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
 import { onLiveFilesChanged } from "../../lib/live-files";
 import { onHostsChanged } from "../../lib/live-workers/saved-hosts";
-import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker";
+import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
 import { signIn } from "../../lib/sign-in";
 import { askHostsAgain } from "../../lib/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";

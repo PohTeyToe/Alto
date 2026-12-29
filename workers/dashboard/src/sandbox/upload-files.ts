@@ -8,7 +8,7 @@ import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWor
 import { loadCatalog, loadUnpublished, storeApp } from "../lib/catalog";
 import { CloudError, driveChange, dropCloudTreeCache } from "../lib/cloud";
 import { addedByPerson } from "../lib/first-open";
-import { classesOf } from "../files/picker";
+import { classesOf } from "../files/picker/picker";
 import { CLOUD } from "../lib/live-workers/model";
 
 /** What Library asks about one on its way by the id it gave it, before that. `uploads` in alto.files.all() says this shell has it. */

@@ -1,20 +1,20 @@
 import { byName } from "alto-ui/files";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { FileName } from "../components/FileName";
-import { Dialog, dialogActions } from "../components/Dialog";
+import { FileName } from "../../components/FileName";
+import { Dialog, dialogActions } from "../../components/Dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";
-import { AppIcon } from "../components/AppIcon";
-import { HostIcon } from "../components/Glyph";
-import { Icon } from "../components/Icon";
-import type { InstalledApp } from "../lib/apps";
-import { filesUnread, useAccount, type CloudFolder } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
-import { ConfirmDialog } from "../components/HomeSheets";
-import { isServerHost, type LiveWorkerEntry } from "../lib/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
-import { hostInSentence, hostLabel } from "../lib/files";
+import { AppIcon } from "../../components/AppIcon";
+import { HostIcon } from "../../components/Glyph";
+import { Icon } from "../../components/Icon";
+import type { InstalledApp } from "../../lib/apps";
+import { filesUnread, useAccount, type CloudFolder } from "../../lib/cloud";
+import { signIn } from "../../lib/sign-in";
+import { ConfirmDialog } from "../../components/HomeSheets";
+import { isServerHost, type LiveWorkerEntry } from "../../lib/live-workers/hosts";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { hostInSentence, hostLabel } from "../../lib/files";
 import {
   answerPick,
   currentPick,
@@ -32,8 +32,8 @@ import {
   type PickRequest,
   type Place,
 } from "./picker";
-import { fileName } from "../lib/shown-name";
-import { ghostButton } from "../components/Button";
+import { fileName } from "../../lib/shown-name";
+import { ghostButton } from "../../components/Button";
 
 const pickerLabel = "picker-label text-ui text-muted-foreground";
 
@@ -64,7 +64,7 @@ interface Tree {
 }
 
 /**
- * The shell's Open and New dialogs (src/files/picker.ts). One at a time. Both browse the same way, as a save sheet:
+ * The shell's Open and New dialogs (src/files/picker/picker.ts). One at a time. Both browse the same way, as a save sheet:
  * the hosts (when there are several), a host's folders under breadcrumbs, and this app's files there. Open picks a
  * file; New takes a name, a folder (or a new one) and Create. The app gets only what the user picked or made.
  */

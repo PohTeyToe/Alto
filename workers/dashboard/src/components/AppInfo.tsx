@@ -28,7 +28,7 @@ import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
 import { launch, sandboxOrigin } from "../sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../permissions/permissions";
-import { sandboxed, sandboxFile } from "../files/picker";
+import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { appManifest, builtListing, servesMcp } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";

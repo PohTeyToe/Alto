@@ -109,7 +109,7 @@ export interface InstalledApp {
   shows?: string[];
   /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (packages/app-bundle/src/app-roles.ts). */
   roles?: RoleName[];
-  /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/files/picker.ts). */
+  /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/files/picker/picker.ts). */
   multiple?: true;
   /** The signed manifest's alto.extension: shown after its files' names, never part of them. An app without one may keep files too (live-files.ts isAppItself). */
   extension?: string;

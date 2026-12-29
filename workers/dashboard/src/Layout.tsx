@@ -46,7 +46,7 @@ import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, to
 import { useTopBarCanHide } from "./shell/header/top-bar";
 import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
-import { currentPick, onPicks } from "./files/picker";
+import { currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/Said";
 import { useShortcut } from "./lib/use-shortcut";
@@ -75,7 +75,7 @@ function DraftsLeft() {
 }
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
-const FilePicker = lazy(() => import("./files/FilePicker").then((m) => ({ default: m.FilePicker })));
+const FilePicker = lazy(() => import("./files/picker/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./files/sharing/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/SignInProblem").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));

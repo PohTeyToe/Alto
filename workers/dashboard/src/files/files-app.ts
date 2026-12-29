@@ -25,7 +25,7 @@ import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "../lib/files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
-import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
+import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
 import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "../lib/live-files";
 import { openWebTarget } from "./sharing/open-web-close.ts";

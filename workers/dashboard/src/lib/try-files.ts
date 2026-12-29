@@ -10,7 +10,7 @@ import { cloudFile, CloudError, dropCloudTreeCache, loadAccount } from "./cloud"
 import type { LiveFile } from "./live-files";
 import { cloudSignIn } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
-import { classesOf, sandboxed, type Tried } from "../files/picker";
+import { classesOf, sandboxed, type Tried } from "../files/picker/picker";
 import { mayListFiles } from "./public-apps";
 import { dropTryFile, noteTryFile, tryFiles, type TryFile } from "./try-list";
 

@@ -11,7 +11,7 @@ import { classMovedTo } from "../../lib/files";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";
 import { cloudSignIn } from "../../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { classesOf, currentPick, saveFile } from "../picker";
+import { classesOf, currentPick, saveFile } from "../picker/picker";
 import { failed, say } from "../../lib/say";
 import { onTabsClosed, openAnywhere } from "../../tabs/tabs";
 
