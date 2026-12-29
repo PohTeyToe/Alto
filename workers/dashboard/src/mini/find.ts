@@ -7,13 +7,14 @@ import { getApp, listApps } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { openApp } from "../files/opening/open-app";
 import { liveFileForLiveWorker } from "../files/opening/open-file";
+import { fileAtHost } from "../files/opening/host-file";
 import { getLiveFile, liveFilesOf } from "../files/livefile/records";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
 import { pressedInAlto } from "../lib/first-open";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { knownTrash } from "../files/trash/entries";
 import { newOf } from "../files/create";
-import type { MiniApp } from "./apps";
+import { miniOf, type MiniApp } from "./apps";
 import { openHere } from "./wanted";
 
 /** The app here, added from the store where it isn't. Its address or its icon is the person's press for it. */
@@ -33,8 +34,13 @@ export async function findFile(app: MiniApp, at: { file?: string; page?: string 
   if (at.file) {
     const here = await getLiveFile(at.file);
     if (here?.app === installed.id) return { id: here.id, page: at.page };
-    // From another device: its file goes by its LiveWorker's id there.
-    if (parseLiveWorkerId(at.file)) return { id: await liveFileForLiveWorker(installed, at.file), page: at.page };
+    // From another device: its file goes by its LiveWorker's id there. Its host says whose app it is of: only this app's is opened, or kept here at all.
+    if (parseLiveWorkerId(at.file)) {
+      const had = (await liveFilesOf(installed.id)).find((g) => g.actor === at.file && !g.actors);
+      if (had) return { id: had.id, page: at.page };
+      const there = await fileAtHost(at.file);
+      if ("file" in there && miniOf(there.file.app.did) === app) return { id: await liveFileForLiveWorker(installed, at.file, "link", there.file.title), page: at.page };
+    }
   }
   if (!installed.extension) {
     const id = await openApp(installed.id);
