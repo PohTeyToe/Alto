@@ -4,7 +4,7 @@
 // alto:store-rows, alto:store-tools): rows and tools, never who the person is or why they get them.
 import apps from "virtual:store-apps";
 import { copyOf } from "../../../app-moves";
-import type { App, Tool } from "../../../explore/AppDetails";
+import type { App, Tool } from "../../../explore/app-details";
 import { listApps } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "./catalog";

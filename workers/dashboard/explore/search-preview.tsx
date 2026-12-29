@@ -1,7 +1,7 @@
 // The search dialog shows the selected app or the outline of a guide before opening it.
 // This panel is inert so the search field can keep focus.
-import type { App } from "./AppDetails";
-import { AppPreview } from "./AppPreview";
+import type { App } from "./app-details";
+import { AppPreview } from "./app-preview";
 import { docIcon, type Doc } from "./doc-list";
 import { Icon } from "./ds";
 import type { Strings } from "./strings";

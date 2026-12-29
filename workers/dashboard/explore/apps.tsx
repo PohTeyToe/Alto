@@ -2,10 +2,10 @@
 // (./store-apps.ts) by name, as catalog rows under their categories. A press on one opens its details in a
 // sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
 import { useRef, type ReactNode } from "react";
-import type { App } from "./AppDetails";
+import type { App } from "./app-details";
 import { AppIcon } from "./AppIcon";
 import { IconButton, ListRow, Tooltip } from "./ds";
-import { Featured, type LinkTo } from "./Featured";
+import { Featured, type LinkTo } from "./featured";
 import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
 

@@ -16,7 +16,7 @@ import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
 import { PlacesHere } from "../../explore/places";
-import type { App } from "../../explore/AppDetails";
+import type { App } from "../../explore/app-details";
 import { listApps } from "../apps/records/store";
 import { showOnHome } from "../shell/home/actions";
 import { useAccount } from "../account/session";

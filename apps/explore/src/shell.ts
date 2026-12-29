@@ -1,7 +1,7 @@
 // Explore asks Alto for listing rows, tools and a details panel. Alto tells this tab
 // whether the panel still shows the app it asked for. See store-lists.ts and store-shown.ts.
 // Explore can also tell Alto to fall back to its own list.
-import type { App, Tool } from "../../../workers/dashboard/explore/AppDetails";
+import type { App, Tool } from "../../../workers/dashboard/explore/app-details";
 import { NO_CHECKED_PARENT, parentOrigin } from "../../../packages/sdk/src/parent-origin";
 
 /** Alto, where it is around this page and may be told. */

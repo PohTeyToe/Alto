@@ -11,11 +11,11 @@ import "../../../workers/dashboard/explore/explore.css";
 import "../../../workers/dashboard/explore/dark.css";
 import "./app.css";
 import { moreRows, onShown, showInfo, stopped, toolsOf } from "./shell";
-import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/AppDetails";
-import { Apps } from "../../../workers/dashboard/explore/Apps";
+import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/app-details";
+import { Apps } from "../../../workers/dashboard/explore/apps";
 import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
 import { Button, IconButton, SearchDialog } from "../../../workers/dashboard/explore/ds";
-import { AppPreview } from "../../../workers/dashboard/explore/AppPreview";
+import { AppPreview } from "../../../workers/dashboard/explore/app-preview";
 import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 

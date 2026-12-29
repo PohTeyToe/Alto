@@ -13,7 +13,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { formatSize } from "alto-ui/files";
 import { SkeletonReveal } from "alto-ui/kit";
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
-import type { App } from "../../../explore/AppDetails";
+import type { App } from "../../../explore/app-details";
 import { picture } from "../../../explore/picture";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { onAppsChanged } from "../records/store";

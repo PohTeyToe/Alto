@@ -4,7 +4,7 @@
 import { DropletIcon, File02Icon, PencilEdit02Icon, Plant01Icon, Plant02Icon, Plant03Icon, Tick02Icon, TickDouble02Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit/icons";
 import type { CSSProperties, ReactNode } from "react";
-import type { App } from "./AppDetails";
+import type { App } from "./app-details";
 
 /** Where a thing stands on the stage, in em. */
 const at = (left: number, top: number, width?: number, turn = 0) => ({ left: `${left}em`, top: `${top}em`, ...(width && { width: `${width}em` }), ...(turn && { rotate: `${turn}deg` }) }) as CSSProperties;
