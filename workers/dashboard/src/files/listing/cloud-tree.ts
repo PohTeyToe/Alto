@@ -29,7 +29,7 @@ export interface CloudTrashed {
 }
 
 /** An agent session in the person's Trash (GET /actors' `trashedSessions`): it is no app's. */
-export type TrashedSession = { id: string; name: string; deleted: number; why?: EndedWhy };
+export type TrashedSession = { id: string; name: string; deleted: number; why?: EndedWhy; /** Its agent ran on one of the person's hosts. */ onHost?: true };
 
 type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashed[]; /** Null: they couldn't be read. */ sessions: TrashedSession[] | null };
 

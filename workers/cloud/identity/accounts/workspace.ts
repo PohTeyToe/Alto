@@ -237,10 +237,10 @@ export class Workspace extends DurableObject<Env> {
     if (this.ctx.storage.kv.get(`session:${v.id}`) !== undefined) this.ctx.storage.kv.put(`kept:${v.id}`, v);
   }
   /** One of them ended: it is in Trash (AgentSession), and no longer counts. */
-  trashSession(s: { id: string; name: string; deleted: number; why?: EndedWhy }): void {
+  trashSession(s: { id: string; name: string; deleted: number; why?: EndedWhy; /** Its agent ran on one of the person's hosts. */ onHost?: true }): void {
     const kv = this.ctx.storage.kv;
     const at = kv.get<number>(`session:${s.id}`) ?? kv.get<{ at: number }>(`trashed:${s.id}`)?.at ?? Date.now();
-    kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}), at });
+    kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}), ...(s.onHost ? { onHost: true as const } : {}), at });
     kv.delete(`session:${s.id}`);
     kv.delete(`kept:${s.id}`);
   }
@@ -254,8 +254,8 @@ export class Workspace extends DurableObject<Env> {
     return true;
   }
   /** This person's agent sessions in Trash, the last to go there first. */
-  trashedSessions(): { id: string; name: string; deleted: number; why?: EndedWhy }[] {
-    return [...this.ctx.storage.kv.list<{ name: string; deleted: number; why?: EndedWhy }>({ prefix: "trashed:" })].map(([k, s]) => ({ id: k.slice("trashed:".length), name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}) })).sort((a, b) => b.deleted - a.deleted);
+  trashedSessions(): { id: string; name: string; deleted: number; why?: EndedWhy; onHost?: true }[] {
+    return [...this.ctx.storage.kv.list<{ name: string; deleted: number; why?: EndedWhy; onHost?: true }>({ prefix: "trashed:" })].map(([k, s]) => ({ id: k.slice("trashed:".length), name: s.name, deleted: s.deleted, ...(s.why ? { why: s.why } : {}), ...(s.onHost ? { onHost: true as const } : {}) })).sort((a, b) => b.deleted - a.deleted);
   }
   /** It was deleted for good. */
   forgetSession(id: string) {

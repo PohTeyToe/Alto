@@ -11,6 +11,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Checkbox } from "alto-ui/kit";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
+import { goesForGood } from "alto-ui/files";
 import { AppIcon } from "../components/app-icon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
 import { SignInAgain } from "../account/sign-in/sign-in-again";
@@ -946,7 +947,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   };
   const putBack = () => void act(async () => (await restoreSession(id), dropCloudTreeCache(), getSession(where, id)));
   const purge = () => {
-    if (confirm(`Delete "${s.name}" forever? Its transcript and its log in Alto are deleted for good, and it leaves Chat. The agent's own log stays on its host. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed, { pressed: true }), dropCloudTreeCache(), navigate("/agents")));
+    const { title, text } = goesForGood([{ title: `"${s.name}"`, session: true, ...(traced && { onHost: true as const }) }]);
+    if (confirm(`${title} ${text}`)) void act(async () => (await purgeSession(id, s.trashed, { pressed: true }), dropCloudTreeCache(), navigate("/agents")));
   };
   /** What is open in this session and the one that goes with it. */
   const inBoth = [...(mine ?? s).files, ...(other?.session.files ?? [])];

@@ -215,7 +215,9 @@ export class AgentSession extends DurableObject<Env> {
     const { id, owner, name, why } = this.#core.ended()!;
     const deleted = this.#core.trash();
     await this.#setAlarm();
-    await this.ctx.exports.Workspace.getByName(owner).trashSession({ id, name, deleted, ...(why ? { why } : {}) });
+    // Whether its agent ran on a host: what its person is told before they delete it for good.
+    const placed: { host: string } | null = await this.ctx.exports.AgentTrace.getByName(id).placement(owner);
+    await this.ctx.exports.Workspace.getByName(owner).trashSession({ id, name, deleted, ...(why ? { why } : {}), ...(placed && HOST_ID.test(placed.host) ? { onHost: true as const } : {}) });
   }
   /** Out of Trash: it goes on, with what was open in it. "full": its person has as many sessions as Alto keeps. */
   restore(user: string): Promise<boolean | "full"> {
