@@ -5,7 +5,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { FileName } from "../../components/FileName";
+import { FileName } from "../../components/file-name";
 import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
 import { FoundPreview } from "./found-preview";

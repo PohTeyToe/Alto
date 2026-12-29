@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PreviewCard } from "alto-ui/kit/preview-card";
-import { TabName } from "../../components/FileName";
+import { TabName } from "../../components/file-name";
 import { lay, panesOf, release } from "./live-tab";
 import { IconPicture, PagePicture } from "../sidebar/row-picture";
 import { keepOpening, useOpenings, useShowing } from "../../lib/opening";

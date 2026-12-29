@@ -3,7 +3,7 @@
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarItem } from "alto-ui/kit/sidebar";
-import { TabName } from "../../components/FileName";
+import { TabName } from "../../components/file-name";
 import { onAppsChanged } from "../../apps/records/store";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { earlierHome, restoreEarlier } from "../home/home-sync";

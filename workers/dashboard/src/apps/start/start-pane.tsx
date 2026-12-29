@@ -1,6 +1,6 @@
 import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { FileName, extOf } from "../../components/FileName";
+import { FileName, extOf } from "../../components/file-name";
 import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton, ghostButton } from "../../components/button";
 import { AccountButton } from "../../shell/header/header-menus";

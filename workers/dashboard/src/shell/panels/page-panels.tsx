@@ -4,7 +4,7 @@
 // the top bar (Layout.tsx, MorePanel.tsx).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { FileName } from "../../components/FileName";
+import { FileName } from "../../components/file-name";
 import { listApps, onAppsChanged } from "../../apps/records/store";
 import { setAppsOrder } from "../home/actions";
 import type { AppSummary } from "../../apps/records/model";

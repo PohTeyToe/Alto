@@ -1,7 +1,7 @@
 import { watchListing } from "../files/listing/partial-results";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shownExtension } from "alto-ui/file-kinds";
-import { extOf } from "../components/FileName";
+import { extOf } from "../components/file-name";
 import { PageToast } from "../shell/panels/said";
 import { LazyPart } from "../components/error-boundary";
 import { useAddMenu } from "../apps/new-app";

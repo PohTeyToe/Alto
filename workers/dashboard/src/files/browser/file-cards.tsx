@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { HomeFile } from "../listing/entries";
 import { AppIcon } from "../../components/app-icon";
-import { FileName, extOf } from "../../components/FileName";
+import { FileName, extOf } from "../../components/file-name";
 import { LiveFile } from "../../shell/sidebar/row-picture";
 
 /** How long the cards are there before a file runs: a page that is only passed through runs none. */

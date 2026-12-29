@@ -18,7 +18,7 @@ import { canDictate, listen } from "alto-ui/listen";
 import { TagField, type TagBox } from "alto-ui/kit/tag-field";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
-import { FileName, extOf } from "../../components/FileName";
+import { FileName, extOf } from "../../components/file-name";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { FileCards } from "../../files/browser/file-cards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";

@@ -2,7 +2,7 @@
 // card with its name under it: a file itself, live and only to see, a guide's page, an app's picture from Explore. A place or a
 // setting is its icon, its name and its line, in the middle. What Enter does is at the foot.
 import { useEffect, useState } from "react";
-import { FileName } from "../../components/FileName";
+import { FileName } from "../../components/file-name";
 import { picture } from "../../../explore/picture";
 import { HitIcon, type Hit } from "./results";
 import { LiveFile, PagePicture } from "../sidebar/row-picture";

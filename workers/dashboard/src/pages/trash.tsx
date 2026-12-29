@@ -4,7 +4,7 @@
 import { daysLeft, goesForGood, sharesAgain, TRASH_ABOUT } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { FileName, extOf } from "../components/FileName";
+import { FileName, extOf } from "../components/file-name";
 import { AppIcon } from "../components/app-icon";
 import { Button, IconButton, ghostButton } from "../components/button";
 import { ConfirmDialog } from "../components/home-sheets";

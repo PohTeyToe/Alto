@@ -6,7 +6,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
-import { TabName } from "../../components/FileName";
+import { TabName } from "../../components/file-name";
 import { HOME_TAB_ID, isPageId, isPagePane } from "./tab-ids";
 import { reorderTabs, useTabInfo } from "./tabs";
 import { Icon } from "../../components/icon";

@@ -5,7 +5,7 @@
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FileName, extOf } from "./FileName";
+import { FileName, extOf } from "./file-name";
 import { LazyPart } from "./error-boundary";
 import { AppIcon } from "./app-icon";
 import { IconButton, ghostButton } from "./button";

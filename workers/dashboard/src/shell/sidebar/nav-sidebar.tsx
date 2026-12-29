@@ -1,6 +1,6 @@
 import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
-import { FileName, extOf } from "../../components/FileName";
+import { FileName, extOf } from "../../components/file-name";
 import { canRename, changeFile } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { LazyPart } from "../../components/error-boundary";

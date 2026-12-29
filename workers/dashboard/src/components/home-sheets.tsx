@@ -1,7 +1,7 @@
 // Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { FileName } from "./FileName";
+import { FileName } from "./file-name";
 import { IconButton, ghostButton } from "./button";
 import { Dialog, dialogActions } from "./dialog";
 import { AppIcon } from "./app-icon";
