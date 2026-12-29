@@ -84,7 +84,7 @@ const NO_FAVORITES: Favorite[] = [];
  * those of the picked place, none while they aren't known. `fixed`: the conversation has begun, so its place and provider
  * stay, and `still` says whether its model and effort can change. `mode`: how an agent runs there, said at the foot.
  */
-export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen, favorites = NO_FAVORITES, onFavor, iconOf }: { /** The models the person starred, of any place: a short list over the models, each picked whole with one press. `onFavor` stars one, or takes its star off; `iconOf`: its provider's mark. */ favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void; iconOf?: (what: Favorite) => AnyIcon | undefined; places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which, with what was picked of it where a starred one was pressed. */ onElsewhere?: (place: string, pick?: Picked) => void; onOpen?: () => void }) {
+export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen, favorites = NO_FAVORITES, onFavor, iconOf }: { /** The models the person starred, of any place: a short list over the models, each picked whole with one press. `onFavor` stars one, or takes its star off; `iconOf`: its provider's mark. */ favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void; iconOf?: (what: Favorite) => AnyIcon | undefined; places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which, with what was picked of it where a starred one was pressed. */ onElsewhere?: (to: { place: string; pick?: Picked }) => void; onOpen?: () => void }) {
   // Those that can be picked first.
   const last = (p: Place) => !!(p.off || p.refuses);
   const places = [...given.filter((p) => !last(p)), ...given.filter(last)];
@@ -163,7 +163,7 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
     const whole = { place: f.place, provider: f.provider, model: f.model, effort: f.effort ?? "" };
     remember(whole);
     if (f.place === place.id) onChange(whole);
-    else if (onElsewhere) onElsewhere(f.place, whole);
+    else if (onElsewhere) onElsewhere({ place: f.place, pick: whole });
     else onChange(whole);
     close();
   };
@@ -186,7 +186,7 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
               <div className="pick-places" data-col role="group" aria-label="Where it runs">
                 {(fixed || onElsewhere ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.off ?? p.refuses, off: !!p.off, dim: !!p.refuses }))}
                 {onElsewhere && <div className="menu-label">New conversation on</div>}
-                {onElsewhere && places.filter((p) => p.id !== place.id).map((p) => row(p.id, p.name, false, () => (onElsewhere(p.id), close()), { icon: p.icon, end: p.off ?? p.refuses, off: !!p.off, dim: !!p.refuses }))}
+                {onElsewhere && places.filter((p) => p.id !== place.id).map((p) => row(p.id, p.name, false, () => (onElsewhere({ place: p.id }), close()), { icon: p.icon, end: p.off ?? p.refuses, off: !!p.off, dim: !!p.refuses }))}
               </div>
             )}
             {shows("model") && (providers?.length ?? 0) > 1 && (

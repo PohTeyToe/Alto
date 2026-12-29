@@ -80,7 +80,9 @@ const Wait = () => (
 export const Watch = ({ host, thread, ...rest }: { host: Host; /** One of its conversations; the newest without. */ thread?: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
 
 /** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
-type Elsewhere = { hosts?: Host[]; /** `pick`: what was pressed of the new place, where it was a starred model. */ onElsewhere?: (host: string | undefined, words: string, pick?: Picked) => void } & Stars;
+type Elsewhere = { hosts?: Host[]; onElsewhere?: (to: NewPlace) => void } & Stars;
+/** A new conversation somewhere else: on `host`, or in this browser without one. `words`: what stands in the box the person is at, to take along. `pick`: what was pressed of the new place, where it was a starred model. Each by its name, so none is taken for another. */
+export type NewPlace = { host?: string; words?: string; pick?: Picked };
 /** The models the person starred, and what stars one or takes its star off. */
 export type Stars = { favorites?: Favorite[]; onFavor?: (what: Favorite, on: boolean) => void };
 /** The mark of a starred model's provider: the assistant's in this browser, an agent's on a computer. */
@@ -142,7 +144,7 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, on
           fixed
           still={thread.can.model}
           places={placesOf(hosts.some((h) => h.id === host.id) ? hosts : [host, ...hosts], refused)}
-          onElsewhere={onElsewhere && ((place, pick) => onElsewhere(place === BROWSER.id ? undefined : place, text, pick))}
+          onElsewhere={onElsewhere && (({ place, pick }) => onElsewhere({ host: place === BROWSER.id ? undefined : place, words: text, pick }))}
           onOpen={askRefusedAgain}
           favorites={favorites}
           onFavor={onFavor}

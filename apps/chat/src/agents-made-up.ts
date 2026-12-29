@@ -135,7 +135,8 @@ const hasList = new URLSearchParams(location.search).get("list") !== "no";
 
 export const madeUp: Source = {
   hosts(tell) {
-    tell([{ id: "made-up-1", name: "Mac mini", online: true }, { id: "made-up-2", name: "MacBook Air", online: false }, { id: "made-up-3", name: "Old-MacBook-Pro-in-the-attic", online: true }]);
+    // &mini=offline: the one that answers is away, to see what is kept of it grey.
+    tell([{ id: "made-up-1", name: "Mac mini", online: new URLSearchParams(location.search).get("mini") !== "offline" }, { id: "made-up-2", name: "MacBook Air", online: false }, { id: "made-up-3", name: "Old-MacBook-Pro-in-the-attic", online: true }]);
     return () => {};
   },
   agents(host, tell) {
