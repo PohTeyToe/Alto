@@ -203,15 +203,15 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
   }
 }
 
-/** Signs `own` for the agent of conversation `thread`, and waits until the computer has it. */
-async function command(host: string, thread: unknown, own: Own, over: AbortSignal): Promise<void> {
+/** Signs `what` for the agent of conversation `thread`, and waits until the computer has it. */
+async function command(host: string, thread: unknown, what: Own, over: AbortSignal): Promise<void> {
   const h = await writable(host);
   const s: HostSessionView | undefined = h.sessions.find((x) => typeof thread === "string" && x.conversation === thread);
   if (!s || s.state === "ended" || s.state === "error") throw new CallError("ended", "This conversation has ended.");
   const { kid, key } = await deviceCode();
   if (!h.hello!.devices?.includes(kid) && s.writer !== key) throw NOT_PAIRED(h);
   if (over.aborted) throw NO_ACCESS();
-  const now = await answered(s.id, host, await sendCommand(s.id, host, own), over);
+  const now = await answered(s.id, host, await sendCommand(s.id, host, what), over);
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
   if (code === "begin-again") throw new CallError(code, `${h.name} lost its record of what you sent, so it takes nothing more until you start over with it: in Alto's Settings, open Agents, then this conversation, and press "Start over with it".`);
