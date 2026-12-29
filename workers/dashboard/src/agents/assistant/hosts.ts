@@ -32,6 +32,9 @@ const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.
 /** What the page hears for each reason the cloud closes one with. */
 const CLOSED: Record<keyof typeof LINE_CLOSED, (host: string) => Closed> = {
   refused: () => closed("refused", "Only reading goes through: this isn't passed on.", true),
+  "not-paired": (host) => closed("not-paired", `This browser isn't on ${host}'s list yet.`, true),
+  "bad-signature": (host) => closed("bad-signature", `${host} couldn't check that this browser asks. Reload Alto, then try again.`, true),
+  late: (host) => closed("late", `The clocks of ${host} and this device differ, or the line was slow.`),
   "not-allowed": (host) => closed("not-allowed", `${host} doesn't let a chat app read its agents yet. That is allowed on ${host} itself.`, true),
   ended: () => NOT_ASSISTANT,
   again: () => NO_ANSWER,

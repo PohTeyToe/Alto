@@ -18,10 +18,10 @@ export const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
  * page signs this (dashboard sessions/session-client.ts) and the cloud passes on this (agentbase.ts hostStartOf): a host
  * refuses a start that isn't what was signed.
  */
-export const startAsSent = ({ provider, folder, prompt, model, effort }: HostStart): HostStart => ({
+export const startAsSent = ({ provider, folder, prompt, promptId, model, effort }: HostStart): HostStart => ({
   provider,
   ...(folder?.trim() ? { folder: folder.trim() } : {}),
-  ...(prompt?.trim() ? { prompt } : {}),
+  ...(prompt?.trim() ? { prompt, ...(promptId ? { promptId } : {}) } : {}),
   ...(model?.trim() ? { model: model.trim() } : {}),
   ...(effort?.trim() ? { effort: effort.trim() } : {}),
 });
@@ -30,9 +30,13 @@ export interface HostStart {
   provider: string;
   folder?: string;
   prompt?: string;
+  /** The id of whoever wrote the prompt for it, which the message keeps in the conversation: only to a host whose hello says `ids`. */
+  promptId?: string;
   model?: string;
   effort?: string;
 }
+/** An id a page gives a person's words, as hosts take it (harness-launcher's commands.ts). */
+export const WORDS_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** The agents a host runs, by the names people call them. */
 export const PROVIDER_NAMES: Readonly<Record<string, string>> = { claude: "Claude Code", codex: "Codex" };
@@ -382,7 +386,7 @@ export function closesWith<F extends { lw: string; with?: string; kind?: string 
 /**
  * Why a chat app's connection to a computer closed (agentbase.ts "assistant"), each with its WebSocket code, which the
  * shell has words for (dashboard agents/assistant/hosts.ts): the page sent more than a question; the computer's owner hasn't
- * let it be read; it ended for good; it is to be asked for anew; the page reads too slowly; the computer sent too much at
+ * let it be read; this browser isn't on the computer's list; its signature didn't hold, or came too late; it ended for good; it is to be asked for anew; the page reads too slowly; the computer sent too much at
  * once; the computer is away.
  */
-export const LINE_CLOSED = { refused: 4400, "not-allowed": 4401, ended: 4403, again: 4408, slow: 4409, "too-big": 4413, offline: 4503 } as const;
+export const LINE_CLOSED = { refused: 4400, "not-allowed": 4401, "not-paired": 4402, "bad-signature": 4405, late: 4406, ended: 4403, again: 4408, slow: 4409, "too-big": 4413, offline: 4503 } as const;

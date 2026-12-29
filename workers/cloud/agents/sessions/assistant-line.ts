@@ -2,14 +2,15 @@
 // own computers. Switched off for everyone ALTO_ASSISTANT_HOSTS doesn't name.
 //
 //   GET /agents/assistant?app=<DID>                   { hosts: [{ id, name, online, old? }] }, old: it can't be read yet
-//   GET /agents/hosts/<id>/assistant?app=<DID>&client=<Statewire client id>   a WebSocket to that computer
+//   GET /agents/hosts/<id>/assistant?app=<DID>&client=<Statewire client id>&line=<its id>   a WebSocket to that computer
 //                                                     (agentbase.ts AgentbaseHost, "assistant")
 //
 // The shell alone asks, for a frame it knows runs `app`. The cloud checks again, on what it has itself: the app holds the
 // person's role now, and the computer is theirs. Another app picked, or a sign-out, ends every connection, on every device (endLines).
 //
 // Statewire frames go through, for reading alone: one with a command in it ends the connection (readOnly). Nothing is
-// signed by the person's browser, so a computer mustn't act on what comes this way either. Nothing of it is kept here.
+// signed by the person's browser but the connection itself, so a computer mustn't act on what comes this way either.
+// Nothing of it is kept here.
 import { json, fail } from "../../answers";
 import { log } from "../../platform/log";
 import { storageDid } from "../../identity/did/did-alias";
@@ -50,7 +51,9 @@ export async function lineRoute(request: Request, path: string, user: string, de
   const client = q.get("client") ?? "";
   if (!CLIENT_ID.test(client)) return fail("bad-request", "Send client: the Statewire client's id.", 400);
   const stub = exports.AgentbaseHost.getByName(host);
-  const id = randomId(16);
+  // The shell names it, as its browser signs for it (agentbase.ts "assistant").
+  const id = q.get("line") ?? randomId(16);
+  if (!/^[A-Za-z0-9_-]{22}$/.test(id)) return fail("bad-request", "line is the connection's id.", 400);
   const res: Response = await stub.fetch(new Request(LINE_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user, [LINE_APP]: app, [LINE_CLIENT]: client, [LINE_ID]: id } }));
   if (res.status !== 101) return res;
   // Another app may have been picked meanwhile, or they signed out, the endLines done before this one was there to end.

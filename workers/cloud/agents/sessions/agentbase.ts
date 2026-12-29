@@ -58,9 +58,10 @@
 // session.answered { id, what, counted }.
 //
 // The person's chat app may read the agents here, experimentally (assistant-line.ts, which checks who asks): each of its
-// connections is a socket tagged "assistant", passed on by its id. To the host: assistant.open { c, app, client }
-// (Statewire's client id), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
-// assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take, "refused" while its owner hasn't let it be read). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
+// connections is a socket tagged "assistant", passed on by its id. To the host: assistant.open { c, app, client, signature? }
+// (Statewire's client id; the signature is the person's browser's for this one connection, which the host alone checks:
+// the shell sends it as its first word, { attach }), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
+// assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take, "refused" while its owner hasn't let it be read, and what is wrong with the signature). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
 // never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does.
 //
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
@@ -78,7 +79,7 @@ import { platformKeys } from "../../identity/keys";
 import type { Env } from "../../platform/config";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../identity/auth/token";
 import { OAUTH } from "../../identity/oauth/oauth";
-import { HOSTS_CLOSED, LINE_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
+import { HOSTS_CLOSED, LINE_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, WORDS_ID, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
 import { DISCORD_REQUIRED } from "../../integrations/discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
@@ -104,6 +105,24 @@ const LINE_FRAME_MAX = 8 * 1024 * 1024;
 /** What all pages together may have before them that they haven't said they read ({ read }), in characters: this object holds it. */
 const LINE_AHEAD_MAX = 32 * 1024 * 1024;
 const LINES_MAX = 16;
+/** One, as its socket keeps it. `asks`: the host doesn't know of it yet. */
+interface Line {
+  c: string;
+  at: number;
+  asks?: { app: string; client: string };
+}
+/** Why a host may close one, in its own words, beside "refused" and "again". */
+const FROM_HOST = ["too-big", "not-paired", "bad-signature", "late"] as const;
+/** The browser's signature for a connection, when `raw` is that. */
+const signatureIn = (raw: unknown): object | undefined => {
+  if (typeof raw !== "string" || !raw.startsWith('{"attach":') || raw.length > SIGNATURE_MAX) return undefined;
+  try {
+    const { attach } = JSON.parse(raw) as { attach?: unknown };
+    return typeof attach === "object" && attach ? attach : undefined;
+  } catch {
+    return undefined;
+  }
+};
 /**
  * A page's Statewire frame when it only reads: its attach (`headers`), what it wants to see (`ctx`) and what it has (`res`), never
  * a command (`cmd`) nor anything not known here. Written anew, so the host reads what was checked. Of the headers, Statewire's own.
@@ -216,6 +235,8 @@ export interface Hello {
   signs?: true;
   /** It answers a chat app's connections (assistant.open). */
   assistant?: true;
+  /** A person's words may bring an id of their own (HostStart's `promptId`, a message's `id`). */
+  ids?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
   /** The agents it starts, by provider; none: Claude Code alone. alto-launcher lists only what is installed, here and in `providers`. */
@@ -313,8 +334,8 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   /** A chat app's connection, as its socket keeps it. */
-  #line(ws: WebSocket): { c: string; at: number } | undefined {
-    return this.ctx.getTags(ws).includes(LINE) ? (ws.deserializeAttachment() as { c: string; at: number }) : undefined;
+  #line(ws: WebSocket): Line | undefined {
+    return this.ctx.getTags(ws).includes(LINE) ? (ws.deserializeAttachment() as Line) : undefined;
   }
   /** How far each one's page is behind, by its id. */
   #ahead = new Map<string, number>();
@@ -355,12 +376,12 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (!daemon || !this.#connected()) return fail("host-offline", `${h.name} is offline.`, 409);
     if (!this.#kv.get<Hello>("hello")?.assistant) return fail("needs-update", `${h.name} can't be read by a chat app yet. Update ${appsOn({ hello: this.#kv.get<Hello>("hello") })} on it.`, 409);
     if (this.#lines().length >= LINES_MAX) return fail("too-many", `${h.name} has too many connections open already.`, 409);
-    const [c, app, client] = [LINE_ID, LINE_APP, LINE_CLIENT].map((name) => request.headers.get(name)!);
+    const [c, app, client] = [LINE_ID, LINE_APP, LINE_CLIENT].map((name) => request.headers.get(name)!) as [string, string, string];
+    if (this.#lines().some((ws) => this.#line(ws)!.c === c)) return fail("exists", "This connection is there already.", 409);
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [LINE]);
-    pair[1].serializeAttachment({ c, at: Date.now() });
+    pair[1].serializeAttachment({ c, at: Date.now(), asks: { app, client } } satisfies Line);
     void wakeBy(this.ctx.storage, Date.now() + LINE_LIFE_MS);
-    this.#send(daemon, { t: "assistant.open", c, app, client });
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
 
@@ -624,6 +645,13 @@ export class AgentbaseHost extends DurableObject<Env> {
       // How much of what it got the page has read: for here alone, never the host's.
       const read = typeof raw === "string" ? /^\{"read":(\d{1,9})\}$/.exec(raw) : null;
       if (read) return void this.#ahead.set(line.c, Math.max(0, (this.#ahead.get(line.c) ?? 0) - Number(read[1])));
+      // Its first word: the host hears of it now, with the browser's signature where there is one.
+      if (line.asks && this.#connected()) {
+        const attach = signatureIn(raw);
+        ws.serializeAttachment({ c: line.c, at: line.at } satisfies Line);
+        this.#send(this.#socket()!, { t: "assistant.open", c: line.c, ...line.asks, ...(attach ? { signature: attach } : {}) });
+        if (attach) return;
+      }
       const data = readOnly(raw);
       if (this.#passes(ws, data, "refused")) this.#send(this.#socket()!, { t: "assistant.frame", c: line.c, data });
       return;
@@ -646,7 +674,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const added = addedOf(m.added);
       const approvers = Array.isArray(m.approvers) ? m.approvers.slice(0, APPROVERS_KEPT).flatMap((a) => (typeof a === "string" ? [a.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.ids === true ? { ids: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       this.#kv.put("hello", hello);
       // What waits comes after this, each question anew.
       this.#kv.delete("questions");
@@ -713,7 +741,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
     const ws = this.#lines().find((one) => this.#line(one)?.c === m.c);
     if (!ws) return;
-    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "too-big" ? "too-big" : m.why === "refused" ? "not-allowed" : "again");
+    if (m.t === "assistant.close") return this.#endLine(ws, m.why === "refused" ? "not-allowed" : FROM_HOST.find((w) => w === m.why) ?? "again");
     const data = typeof m.data === "string" && m.data.length <= LINE_FRAME_MAX ? m.data : undefined;
     if (m.t !== "assistant.frame" || !this.#passes(ws, data, "too-big")) return;
     this.#ahead.set(m.c as string, (this.#ahead.get(m.c as string) ?? 0) + data.length);
@@ -1247,6 +1275,7 @@ export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?
   if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDER_NAMES).join(", ")}.`;
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
   if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
+  if (body.promptId !== undefined && (typeof body.promptId !== "string" || !WORDS_ID.test(body.promptId))) return "promptId is 8 to 64 letters, digits, dashes and underscores.";
   const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);
   const [model, effort] = [choice("model"), choice("effort")];
   if (model === undefined || (model && !isChoice(model))) return "model is a model's name, as the agent knows it.";
@@ -1255,5 +1284,5 @@ export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?
   if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
   if (body.confirmation !== undefined && (body.signature === undefined || JSON.stringify(body.confirmation).length > SIGNATURE_MAX)) return "A confirmation comes with a signed start.";
   const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...proofOf(body) };
-  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt, model, effort }), ...signed };
+  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt, promptId: body.promptId, model, effort }), ...signed };
 }
