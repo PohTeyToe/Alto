@@ -26,7 +26,7 @@ export const altoDesktop = (): AltoDesktop | undefined => (window as Window & { 
 /** How often the app is asked whether a newer copy of it is ready: it looks for one every hour. */
 const ASK_MS = 60_000;
 /** Alto Desktop has a newer copy of itself ready: what restarts it into that, from a press. Undefined otherwise, and in a browser. */
-export function useAppUpdate(): (() => void) | undefined {
+export function useAppUpdate(): (() => Promise<void>) | undefined {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const desktop = altoDesktop();
@@ -38,7 +38,7 @@ export function useAppUpdate(): (() => void) | undefined {
   }, []);
   return ready ? restart : undefined;
 }
-const restart = () => void altoDesktop()?.restartToUpdate?.();
+const restart = async () => altoDesktop()?.restartToUpdate?.();
 
 /** Where the app draws its own part about this Mac: the Agents tab itself (its src/rules.ts isAgents), in a copy that has one. */
 export const THIS_MAC_PATH = "/agents";

@@ -4,7 +4,7 @@ import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAccount } from "../../account/session";
 import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
-import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen } from "./use-notices";
+import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen, type Note } from "./use-notices";
 import { LazyPart } from "../../components/error-boundary";
 import { Tooltip } from "../../components/tooltip";
 
@@ -21,13 +21,18 @@ function useAll() {
 }
 
 /** While they show, they are new no more. */
-function useLookedAt(shown: boolean, waits: boolean) {
+function useLookedAt(shown: boolean, notes: Note[] | undefined, update: ReturnType<typeof useUpdate>) {
   useEffect(() => {
-    if (shown) void loadNotices().then(lookedAtNotices);
+    if (shown) void loadNotices();
   }, [shown]);
+  const desktop = update?.desktop;
+  // Also one that comes while they show.
   useEffect(() => {
-    if (shown && waits) sawUpdate();
-  }, [shown, waits]);
+    if (shown) lookedAtNotices();
+  }, [shown, notes]);
+  useEffect(() => {
+    if (shown && desktop !== undefined) sawUpdate(desktop);
+  }, [shown, desktop]);
 }
 
 /**
@@ -72,7 +77,7 @@ const button = () => [...document.querySelectorAll<HTMLElement>(".notices-button
 export function NoticesCorner() {
   const { any, notes, update } = useAll();
   const open = useNoticesOpen() && any;
-  useLookedAt(open, !!update);
+  useLookedAt(open, notes, update);
   /** Where the button is as they come, and there they stay, also once it goes: its sidebar shut, or an app over a phone's page. */
   const [at, setAt] = useState<{ top: number; left: number }>();
   const pile = useRef<HTMLElement>(null);
@@ -104,7 +109,7 @@ export function NoticesCorner() {
 /** The notifications in Settings (shell/settings/settings.tsx). */
 export function NoticesHere({ close }: { close: () => void }) {
   const { notes, update } = useAll();
-  useLookedAt(true, !!update);
+  useLookedAt(true, notes, update);
   return (
     <LazyPart>
       <NoticeList notes={notes} update={update} close={close} />

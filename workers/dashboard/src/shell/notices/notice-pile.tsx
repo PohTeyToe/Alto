@@ -113,7 +113,7 @@ function useItems(notes: Note[] | undefined, update: Update, close: () => void) 
       still: true,
       stays: true,
       more: (
-        <Button disabled={updating} onClick={() => (setUpdating(true), update.run())}>
+        <Button disabled={updating} onClick={() => (setUpdating(true), void Promise.resolve(update.run()).catch(() => {}).then(() => update.desktop && setUpdating(false)))}>
           {updating ? "Updating…" : update.label}
         </Button>
       ),

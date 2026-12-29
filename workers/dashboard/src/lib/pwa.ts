@@ -12,13 +12,15 @@ import { onActivity, workInFlight } from "./work";
 interface PwaState {
   /** A new version is installed and waiting for a reload. */
   updateReady: boolean;
-  /** The person put its toast away (apps/updates/update.tsx): until a newer one. */
+  /** The person put its toast away (apps/updates/update.tsx): until a newer one. Alto Desktop's own update has the same apart. */
   updateDismissed: boolean;
+  desktopDismissed: boolean;
   /** They saw it among their notifications (shell/notices): it is new there until then, or a newer one. */
   updateSeen: boolean;
+  desktopSeen: boolean;
 }
 
-let state: PwaState = { updateReady: false, updateDismissed: false, updateSeen: false };
+let state: PwaState = { updateReady: false, updateDismissed: false, desktopDismissed: false, updateSeen: false, desktopSeen: false };
 const listeners = new Set<() => void>();
 function set(patch: Partial<PwaState>) {
   state = { ...state, ...patch };
@@ -352,9 +354,9 @@ export function applyUpdate() {
 }
 
 /** Puts the update's toast away until a newer version. This one still applies as it would: hidden, or at the next load. */
-export const dismissUpdate = () => set({ updateDismissed: true });
+export const dismissUpdate = (desktop: boolean) => set(desktop ? { desktopDismissed: true } : { updateDismissed: true });
 /** They look at it among their notifications: its toast goes too. */
-export const sawUpdate = () => set({ updateDismissed: true, updateSeen: true });
+export const sawUpdate = (desktop: boolean) => set(desktop ? { desktopDismissed: true, desktopSeen: true } : { updateDismissed: true, updateSeen: true });
 
 /** Running as an installed app (Home Screen on iOS, or a desktop window). */
 export function isStandalone(): boolean {

@@ -5,11 +5,11 @@ import { useAppUpdate } from "../../lib/alto-desktop";
 import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
 
 /** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and it waits among the notifications (shell/notices). `seen`: they saw it there. */
-export function useUpdate(): { label: string; run: () => void; desktop: boolean; dismissed: boolean; seen: boolean } | undefined {
-  const { updateReady, updateDismissed: dismissed, updateSeen: seen } = usePwa();
+export function useUpdate(): { label: string; run: () => void | Promise<void>; desktop: boolean; dismissed: boolean; seen: boolean } | undefined {
+  const pwa = usePwa();
   const restart = useAppUpdate();
-  if (restart) return { label: "Restart to update", run: restart, desktop: true, dismissed, seen };
-  return updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed, seen } : undefined;
+  if (restart) return { label: "Restart to update", run: restart, desktop: true, dismissed: pwa.desktopDismissed, seen: pwa.desktopSeen };
+  return pwa.updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed: pwa.updateDismissed, seen: pwa.updateSeen } : undefined;
 }
 
 /** Its id among the shell's toasts, whose own count from 1 (shell/panels/said.tsx). */
@@ -38,8 +38,12 @@ export function useUpdateToast(): { toast?: Toast; onClose: () => void } {
       text: "Update available",
       ...(desktop && { detail: "Running agents go on" }),
       media: <Icon name="refresh" size={18} />,
-      action: { label: desktop ? "Restart" : "Update", run: () => (setUpdating(true), run!()), stays: true },
+      action: { label: desktop ? "Restart" : "Update", run: () => {
+          setUpdating(true);
+          // Alto Desktop may stay as it is, such as while an agent waits for an answer: then it can be pressed again.
+          void Promise.resolve(run!()).catch(() => {}).then(() => desktop && setUpdating(false));
+        }, stays: true },
     };
   }, [waits, shown, updating, desktop, run]);
-  return { toast, onClose: dismissUpdate };
+  return { toast, onClose: () => dismissUpdate(desktop) };
 }
