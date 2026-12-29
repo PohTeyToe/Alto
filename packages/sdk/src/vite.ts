@@ -10,13 +10,13 @@
 // bundle. Alto finds an app's manifest by its index.html's <link
 // rel="manifest">. A page that links none gets a link: to public/'s
 // manifest.webmanifest or manifest.json, else to a manifest.webmanifest the
-// build writes and `vite` (dev) serves (default-manifest.ts says what it
+// build writes and `vite` (dev) serves (defaultManifest says what it
 // holds). An app with a server names it (`server`), as withAlto finds a
 // Next app's route handlers: the build bundles it into _alto/server.js and
 // declares it in the manifest. A LiveWorker whose manifest names its source
 // (`"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
 // bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the Alto APIs the app's
-// code calls in the manifest's alto.apis (apis.ts). Imports carry .ts so Node can run this file
+// code calls in the manifest's alto.apis. Imports carry .ts so Node can run this file
 // with type stripping.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";

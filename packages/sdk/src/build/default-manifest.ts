@@ -1,5 +1,5 @@
-// The web app manifest Alto's build tools write for an app that has none: the Vite plugin (vite.ts), the Next.js
-// adapter (next/adapter.ts) and pack() (pack.ts) name an app the same way. Alto still requires a manifest; this is what the build writes
+// The web app manifest Alto's build tools write for an app that has none: the Vite plugin, the Next.js
+// adapter and pack() name an app the same way. Alto still requires a manifest; this is what the build writes
 // when the app's source has none. It names no icon: Alto then takes the page's <link rel="icon"> or /favicon.*, and
 // draws one from the name without either. Both also declare an app's server in its manifest here (declareServer).
 // Node only.
@@ -41,7 +41,7 @@ function packageName(projectDir: string): string | undefined {
   }
 }
 
-/** Where both build tools bundle an app's server, in its build's output (next/page.ts fetches it at /_alto/server.js). */
+/** Where both build tools bundle an app's server, in its build's output (the page fetches it at /_alto/server.js). */
 export const SERVER_MAIN = "_alto/server.js";
 
 /**

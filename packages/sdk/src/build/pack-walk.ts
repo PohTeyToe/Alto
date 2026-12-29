@@ -1,5 +1,5 @@
-// The files of a folder that a pack takes: `alto pack` (packages/cli/dev/commands.mjs), @alto-os/sdk's pack() and
-// `alto-sdk pack` (pack.ts), and `mint deploy` (apps/mint/cli/mint.ts) all read it with this (packedFolder), so one
+// The files of a folder that a pack takes: `alto pack`, @alto-os/sdk's pack() and
+// `alto-sdk pack`, and `mint deploy` all read it with this (packedFolder), so one
 // folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ export function isBuildOutput(root: string, named: string = root): boolean {
 
 /**
  * The files under `dir`. Dot names stay out (.git, .DS_Store, .env and the like), but the build's
- * `.vite/appos-startup.json`, which packFiles reads (packages/app-bundle/src/pack.ts). A symlink is neither file nor
+ * `.vite/appos-startup.json`, which packFiles reads. A symlink is neither file nor
  * folder here (readdir describes the link, not its target), so none leads out of `dir` (a pnpm install is all links).
  * A node_modules is an install and stays out, except below the top of a build's output (`built`), where it is a
  * library the app serves as files (the Code app's workbench). In a project folder packed as it is (`alto-sdk pack .`),

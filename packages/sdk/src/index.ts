@@ -1,5 +1,5 @@
 // @alto-os/sdk: what an app's frame uses to reach its LiveWorkers
-// (apps/examples/gallery/api/frame-protocol.md, "Backend & live files"), and to know its own version.
+// (the frame protocol, "Backend & live files"), and to know its own version.
 //
 //   import { alto } from "@alto-os/sdk";
 //   const { id } = await alto.liveWorkers.create("Board"); // on the user's default host
@@ -101,7 +101,7 @@ export const backend = {
       return portCall(path, method, headers, body, signal);
     };
     // A page that goes has no time to wait for anything, and the browser drops what it sends (WebKit, when it goes to
-    // another): sent so that it outlives the page (leaving.ts), once, or as ever where it can't be.
+    // another): sent so that it outlives the page, once, or as ever where it can't be.
     const last = leaving.now && !req && method !== "GET" && (init.body == null || typeof init.body === "string") && !controlCall(path, method);
     return last ? lastCall(path, { method, headers, ...(init.body != null && { body: init.body as string }) }, asEver) : asEver();
   },
@@ -708,7 +708,7 @@ export const alto = {
   onRestart(fn: () => boolean | void | Promise<boolean | void>): () => void {
     const listener = () => fn();
     restartListeners.add(listener);
-    // Where Alto's agent on the page asks (workers/sandbox/src/inject.ts).
+    // Where Alto's agent on the page asks.
     (window as unknown as Record<string, unknown>)[ON_RESTART] = mayRestart;
     return () => {
       restartListeners.delete(listener);

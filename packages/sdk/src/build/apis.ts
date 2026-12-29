@@ -1,5 +1,5 @@
-// The Alto APIs an app's code calls, as the build tools see them (vite.ts, next/adapter.ts), for its manifest's
-// alto.apis (packages/app-bundle/src/swbn/manifest.ts APIS): Alto refuses a call to an API the manifest doesn't
+// The Alto APIs an app's code calls, as the build tools see them (alto() for Vite, the Next.js adapter), for its manifest's
+// alto.apis (APIS): Alto refuses a call to an API the manifest doesn't
 // list. The build adds what it finds and says what it added; a call it can't see (through a package it doesn't read,
 // or a name it doesn't know) fails in Alto with "not-declared", naming the entry to add. Node only.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -67,7 +67,7 @@ const USES: Use[] = [
 /**
  * A model call in the app's server (alto.server), read in its built module, dependencies inside: the AI SDK's
  * gateway provider (model strings, @ai-sdk/gateway, the "ai" package) names its host, where Alto answers it. Not
- * AI_GATEWAY_API_KEY: next/runtime.ts sets it in every server.
+ * AI_GATEWAY_API_KEY: the Next.js server runtime sets it in every server.
  */
 const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLanguageModel\\b|\\baiCall\\s*\\(`);
 

@@ -1,6 +1,6 @@
-// A build's check of its manifest's alto.apis, for the apps that list theirs by hand (apps/static-app.vite.ts, and the
+// A build's check of its manifest's alto.apis, for the apps that list theirs by hand (Alto's own apps, and the
 // Board, which takes this module at a commit of Alto): Alto refuses a call to an API the manifest doesn't list
-// ("not-declared"), so a build whose code calls one it doesn't list fails. alto() (vite.ts) adds it instead. No export
+// ("not-declared"), so a build whose code calls one it doesn't list fails. alto() adds it instead. No export
 // of the package.
 import type { Plugin } from "vite";
 import { ApiUses, scriptLanguage, type Uncommented } from "./apis.ts";

@@ -21,7 +21,7 @@ export interface ExperimentalHost {
   /** The conversations the person removed from their chat app (`hide`), which the host may still list: not to be shown while they are ended. One that runs again is. */
   hidden?: string[];
 }
-/** A coding agent on a host. The one place that says what is known of it: Alto Cloud keeps this (offers.ts), Chat shows it. */
+/** A coding agent on a host. The one place that says what is known of it: Alto Cloud keeps this, Chat shows it. */
 export interface HostAgent {
   harness: string;
   name: string;
@@ -46,7 +46,7 @@ export interface HostModel {
 }
 
 type Refusal = { code: string; message: string };
-/** What Alto says to one ask (workers/dashboard/src/agents/assistant/hosts.ts). `ended`: asking again won't help. */
+/** What Alto says to one ask. `ended`: asking again won't help. */
 export type FromHosts = { hosts: ExperimentalHost[] } | { open: true } | { data: string } | { done: { thread?: string } } | { closed: Refusal; ended?: true };
 /** What the page says of one ask: what it asks for, a frame, how many characters of the frames it got it has read, or that it is done. */
 export type ToHosts = { ask: { connect?: string; client?: string } } | { ask: { on: string } & HostCall } | { data: string } | { read: number } | { close: true };

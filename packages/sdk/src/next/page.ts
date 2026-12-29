@@ -90,7 +90,7 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
   }
 }
 
-/** Alto's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai/gateway.ts), served by the shell's AI. */
+/** Alto's AI gateway in the page: the Vercel gateway protocol, served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
   if (request.headers.get("authorization") !== `Bearer ${ALTO_GATEWAY_KEY}`) {
     return gatewayError(401, "authentication_error", "Alto answers AI gateway calls made with its own key only.");
