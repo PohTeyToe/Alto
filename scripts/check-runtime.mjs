@@ -8,21 +8,11 @@
 // class, wrapped. The modules an app's server loads (serverModules) are checked the same way, and in both the app's
 // fetch(), the platform's (alto-fetch.js), must send what the runtime's own would, and name where a request with a
 // header that may carry a key was sent.
-import { createRequire } from "node:module";
-import { build } from "esbuild-wasm";
+import { importMiniflare, importRuntime } from "./checks/runtime.mjs";
 
-const bundled = (
-  await build({
-    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/runtime/network/egress.ts"; export { isOldObject } from "./workers/cloud/runtime/runner/runner-reset.ts";`, resolveDir: process.cwd() },
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "neutral",
-    external: ["cloudflare:*", "node:*"],
-    logLevel: "error",
-  })
-).outputFiles[0].text;
-const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys, isOldObject } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
+const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys, isOldObject } = await importRuntime({
+  stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/runtime/network/egress.ts"; export { isOldObject } from "./workers/cloud/runtime/runner/runner-reset.ts";`, resolveDir: process.cwd() },
+});
 
 // An app as a deploy stores it: one Durable Object class, which alto.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
@@ -135,7 +125,7 @@ export default {
   }
 }
 
-const { Miniflare } = await import(createRequire(createRequire(import.meta.url).resolve("wrangler/package.json")).resolve("miniflare"));
+const { Miniflare } = await importMiniflare(import.meta.url);
 const esm = (files) => Object.fromEntries(files.map(([path, contents]) => [path, { type: "esm", contents }]));
 let failures;
 let exports = [];

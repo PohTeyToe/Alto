@@ -8,19 +8,14 @@
 // A page's stand-in can't see any of this, and a browser has what a Worker doesn't: on Dec 28, 2026 a Slides whose module
 // asked for `document` passed the page's check, and no deck could have started.
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { build } from "esbuild-wasm";
+import { importMiniflare, importRuntime } from "./runtime.mjs";
 
-const repo = resolve(import.meta.dirname, "../..");
 const OWNER = "user_check";
 
 /** The runtime as this repository has it: its modules are strings in a TypeScript file. */
 let runtime;
-const loadRuntime = () =>
-  (runtime ??= build({ entryPoints: [join(repo, "workers/cloud/runtime.ts")], bundle: true, write: false, format: "esm", platform: "neutral", external: ["cloudflare:*", "node:*"], logLevel: "error" }).then(
-    ({ outputFiles }) => import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`),
-  ));
+const loadRuntime = () => (runtime ??= importRuntime({ entryPoints: [resolve(import.meta.dirname, "../../workers/cloud/runtime.ts")] }));
 
 /** `work`'s answer, or an error once it took `ms`: what runs an app's code may never end. */
 export async function within(ms, what, work) {
@@ -103,7 +98,7 @@ export async function checkAppBackend(dist, { timeoutMs }) {
   const ask = alto.mcp
     ? { what: "tools/list", answered: String(hasTools), path: "/mcp", init: { method: "POST", headers: { ...headers, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) } }
     : { what: "GET /", answered: String(noFault), path: "/", init: { headers } };
-  const { Miniflare } = await import(createRequire(createRequire(import.meta.url).resolve("wrangler/package.json")).resolve("miniflare"));
+  const { Miniflare } = await importMiniflare(import.meta.url);
   const mf = new Miniflare({
     workers: [
       {
