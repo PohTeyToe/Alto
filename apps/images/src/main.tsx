@@ -16,6 +16,7 @@ import { templateOnCard } from "alto-ui/templates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
 import type { Commands, State } from "../backend/src/host";
 import { drawnAs } from "../shared/agent";
 import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Stroke, type Thread } from "../shared/picture";
@@ -333,18 +334,7 @@ function Page({ worker, problem, template }: Opened) {
 async function open(): Promise<Opened> {
   const template = await templateOnCard(templateNamed);
   if (template) return { template };
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Images" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Images from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open an Images file from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
+  return openAppFile("Images", "Open an Images file from Alto's Home.");
 }
 
 void open().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
