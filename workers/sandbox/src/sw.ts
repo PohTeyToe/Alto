@@ -420,7 +420,7 @@ async function rangeApp(
 let before: { hash: string; bundle: RangeBundle } | undefined;
 /**
  * The build this origin served before its current one, for a page still on it: the shell moves that page once nothing
- * in it waits (workers/dashboard/src/lib/build-moves.ts), and till then it loads the scripts it hasn't yet from its own
+ * in it waits (workers/dashboard/src/apps/updates/build-moves.ts), and till then it loads the scripts it hasn't yet from its own
  * build. Its head is checked as rangeApp checks the current one's.
  */
 async function beforeApp(database: IDBDatabase): Promise<RangeBundle | undefined> {

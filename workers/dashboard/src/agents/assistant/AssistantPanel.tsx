@@ -15,7 +15,7 @@ import { PageSkeleton } from "../../components/SkeletonReveal";
 import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
-import { PlaceGoneNotice, usePlaceGone } from "../../components/PlaceGone";
+import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/PlaceGone";
 import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../lib/cloud";
 import type { AppAgentSession } from "../sessions/agent-start";

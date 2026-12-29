@@ -58,7 +58,7 @@ import {
 } from "../tabs/tabs";
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
+import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../apps/updates/build-moves";
 import { holds } from "../apps/updates/release-app-tabs";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../apps/updates/updates";
 import { allowedKeys, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
@@ -86,7 +86,7 @@ import { ForkButton } from "../apps/fork/ForkButton";
 import { Button, ghostButton, pillButton } from "../components/Button";
 import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/Icon";
-import { PlaceGoneNotice, usePlaceGone } from "../components/PlaceGone";
+import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/PlaceGone";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../components/OpenedBar";
 import { SaveBar } from "../files/drafts/SaveBar";

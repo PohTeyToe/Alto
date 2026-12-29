@@ -12,7 +12,7 @@
 //
 // Either counts the tabs that run the app (logs.ts framesLock) and wants a word from each: silence is a frame in use.
 // Each frame that went comes back on its own page, as the app then is, once the move's lock is let go, done or not.
-import { blockedBy, type Waits } from "../../lib/build-moves";
+import { blockedBy, type Waits } from "./build-moves";
 import { framesLock, framesOf } from "../../lib/logs";
 
 /** A frame of an app here, as it goes and comes back. */

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { placesCaret } from "../lib/build-moves";
-import { letGo } from "../sandbox/frame-focus";
-import { placeGoneText, whilePlaceGone } from "../lib/place-gone";
-import { Icon } from "./Icon";
-import { ghostButton } from "./Button";
-import { frameNotice } from "./looks";
+import { placesCaret } from "./build-moves";
+import { letGo } from "../../sandbox/frame-focus";
+import { placeGoneText, whilePlaceGone } from "./place-gone";
+import { Icon } from "../../components/Icon";
+import { ghostButton } from "../../components/Button";
+import { frameNotice } from "../../components/looks";
 
 /** `name`: the app whose new page is shown. `said`: that page didn't put a caret in a field itself, so the person hears that theirs is gone. */
 type Gone = { name: string; said: boolean };
 
 /**
- * For who shows an app's frame, which may go with the person's place in it (lib/place-gone.ts): `gone(name)` as it goes,
+ * For who shows an app's frame, which may go with the person's place in it (apps/updates/place-gone.ts): `gone(name)` as it goes,
  * and where it would give the new page the keyboard, `give(focus)`, by the table in sandbox/frame-focus.ts: that page may
  * put the caret back itself, as one does that keeps what was written (Chat). `name`, once the notice is due. `keyboard:
  * false`: this one never gives it. `away()`: the person is elsewhere, or works beside this frame: it gets the keyboard

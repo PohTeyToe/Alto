@@ -30,8 +30,8 @@ import { startWork } from "../lib/work";
 import { Dialog, dialogActions } from "./Dialog";
 import { ConfirmDialog } from "./HomeSheets";
 import { appFieldError, nameField, sheetLook } from "./looks";
-import { usePlaceGone } from "./PlaceGone";
-import { placeGoneText } from "../lib/place-gone";
+import { usePlaceGone } from "../apps/updates/PlaceGone";
+import { placeGoneText } from "../apps/updates/place-gone";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);

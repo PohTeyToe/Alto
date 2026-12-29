@@ -3,7 +3,7 @@
 // sandbox/frame-focus.ts. One without a caret would take the rest of their words for its shortcuts, so whoever shows the
 // frame says why until they press in it.
 
-import { frameNotice } from "../components/looks";
+import { frameNotice } from "../../components/looks";
 
 /** What is said then. */
 export const placeGoneText = (name: string) => `${name} was updated. Click where you want to go on.`;

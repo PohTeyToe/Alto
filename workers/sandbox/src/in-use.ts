@@ -1,6 +1,6 @@
 /**
  * What the app's page holds that a newer build's page wouldn't have: the shell asks before it moves the frame to an
- * update (workers/dashboard/src/lib/build-moves.ts) and moves it at a quiet moment. The answer is how long ago the
+ * update (workers/dashboard/src/apps/updates/build-moves.ts) and moves it at a quiet moment. The answer is how long ago the
  * person last touched the page, and one fixed word for what still waits, never what it is:
  *
  *   typing     a key's composition, or a frame of the app's own has the keyboard (nothing in it is seen from here)
