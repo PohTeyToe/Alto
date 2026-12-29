@@ -75,6 +75,6 @@ export function useSetUpWords(mayAdd: boolean | undefined): string | undefined {
   const app = useMacApp();
   if (mayAdd === undefined) return undefined;
   if (!mayAdd) return HOSTS_CLOSED;
-  if (altoDesktop()) return "Set up this Mac in Settings, under Agents";
-  return app === undefined ? undefined : app ? "Set up a Mac in Settings, under Agents" : COMING_SOON;
+  if (altoDesktop()) return "Set up this Mac on the Agents page";
+  return app === undefined ? undefined : app ? "Set up a Mac on the Agents page" : COMING_SOON;
 }

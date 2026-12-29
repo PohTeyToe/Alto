@@ -6,7 +6,7 @@ import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
 import { AppIcon } from "../components/AppIcon";
 import { Icon, type IconName } from "../components/Icon";
 
-/** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx, and Agents in settings/panes.ts). */
+/** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx). */
 const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };
 
 /** A tab's picture: its app's icon, on a file of the app too, as a browser has a site's on each of its pages. */

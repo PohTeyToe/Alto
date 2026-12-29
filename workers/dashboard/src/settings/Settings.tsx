@@ -75,7 +75,7 @@ function showing(pane: Element, name: string): Element | undefined {
 
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
- * may use, the accounts Alto is signed in to, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings, src/settings/open.ts).
+ * may use, and the accounts Alto is signed in to. Layout opens it at a pane, and Search at a setting in one (openSettings, src/settings/open.ts).
  * Laid out in two parts: a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
@@ -125,7 +125,6 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
           <Icon name={f.icon} size={16} />
           <span>
             {f.name}
-            {f.badge && <span className="sidebar-badge ml-2">{f.badge}</span>}
             {f.within && <span className="find-ext text-(color:--find-ink-3) [[aria-current]_&]:text-(color:--find-ink-2)"> in {f.within}</span>}
           </span>
         </button>
@@ -141,7 +140,6 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
       {pane === "notifications" && PUSH_READY && <NotificationsSection />}
       {pane === "permissions" && <AppPermissions />}
       {pane === "accounts" && <Accounts onClose={close} />}
-      {pane === "agents" && <AgentsSection onClose={close} />}
     </Fragment>
   );
   return (
@@ -225,33 +223,6 @@ function SignedOut({ children }: { children: ReactNode }) {
         </button>
       )}
     </div>
-  );
-}
-
-/** Agents: the way to its page (pages/Agents.tsx), which nothing else in the shell lists. The page has the way back here. */
-function AgentsSection({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
-  return (
-    <section aria-labelledby="agents-pane">
-      <header className={settingsHead}>
-        <h2 id="agents-pane">
-          Agents <span className="sidebar-badge ml-1 inline-block align-middle">Beta</span>
-        </h2>
-        <p className={settingsLead}>Run coding agents on your Mac and follow them here.</p>
-      </header>
-      <div className={settingsRow}>
-        <span>Your computers and sessions</span>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            navigate("/agents");
-          }}
-        >
-          Open Agents
-        </button>
-      </div>
-    </section>
   );
 }
 

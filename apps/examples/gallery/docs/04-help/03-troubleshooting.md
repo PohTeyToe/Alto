@@ -70,7 +70,7 @@ If Alto itself won’t load, try [Home](https://alto-os.com/) in another tab. A 
 - **No AI response.** Check the provider key, today’s limit for that app and which app holds the AI gateway role. [AI and voice](../03-ai-and-agents/03-ai-and-voice.md).
 - **No permission prompt.** Use **Settings → App permissions → Ask again** for that app and action. Check the browser’s own site settings too. [App permissions](../03-ai-and-agents/02-app-permissions.md).
 - **No notifications.** Check the device, the app and the operating system. On iPhone or iPad, open Alto from the [Home Screen](../01-start-here/04-devices.md#choose-where-notifications-appear).
-- **Agent offline.** Open Alto on the computer, check **Settings → Agents → Open Agents** there and look for a start request. Before trying again, check whether a session already started. [Coding agents](../03-ai-and-agents/05-agents.md).
+- **Agent offline.** Open Alto on the computer, check **Agents** there and look for a start request. Before trying again, check whether a session already started. [Coding agents](../03-ai-and-agents/05-agents.md).
 
 ## Report a problem
 

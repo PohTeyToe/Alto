@@ -32,4 +32,4 @@ To review your connections across files, open **Manage accounts → Agents in yo
 
 Disconnect the server in the client as well. Reopen **Share** to check the connection is gone. Earlier edits stay in the file. Revoking access can’t erase data the assistant already copied.
 
-A [coding session](05-agents.md#let-it-use-an-alto-file) can have several files and connections. If you connected via a session’s **MCP URL**, open **Settings → Agents → Open Agents**, then that session. Choose **Disconnect** beside the client or [end the session](05-agents.md#stop-work).
+A [coding session](05-agents.md#let-it-use-an-alto-file) can have several files and connections. If you connected via a session’s **MCP URL**, open **Agents**, then that session. Choose **Disconnect** beside the client or [end the session](05-agents.md#stop-work).

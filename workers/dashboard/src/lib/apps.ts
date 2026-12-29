@@ -807,8 +807,8 @@ function sortApps(apps: AppSummary[], saved: SavedHome): AppSummary[] {
 /**
  * The icons Home adds by itself, in this order, which stand at its end until the person moves them: the store, and two of the
  * store's apps, Browse and Alto examples. Browse is for everyone, signed in or not (public-apps.ts BROWSE_ENTRY);
- * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents and
- * Settings are in the account's menu, Developer is Create's and Quick Open's.
+ * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents is in the sidebar,
+ * Settings in the account's menu, Developer is Create's and Quick Open's.
  */
 const LAST = [STORE_ID, "browse", "examples"];
 /** What a saved layout may call the icons of these apps, to the key each has: one of SLOTS has the slot's, any other its id, and one placed before it was here has its name in the account (home-sync.ts), or was a starter's. */

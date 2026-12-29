@@ -31,7 +31,7 @@ import { docPath, type Doc } from "../../explore/doc-list";
 import { searchName } from "../../former-names";
 import { openSettings } from "../settings/open";
 import { type SettingsPane, SETTINGS_FINDS } from "../settings/panes";
-import { STORE, STORE_PATH } from "../tabs/tab-ids";
+import { PAGE_TABS, STORE, STORE_PATH } from "../tabs/tab-ids";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
 
 /** The most it lists, and a new tab's page: enough to pick from; more of the name finds the rest. */
@@ -140,6 +140,7 @@ export function useFound(query: string) {
       ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did && !isExploreApp(a.bundleId)).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, shows: { app: a.name }, open: async () => tabOf(await openApp(a.id)) })),
       // The store, by the names it had too.
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, shows: { page: STORE_PATH }, open: async () => ({ path: STORE_PATH }) },
+      { ...app, key: "app:agents", name: "Agents", meta: "Coding agents on your computers, and their sessions.", icon: "robot-01", shows: { page: PAGE_TABS["page-agents"]! }, open: async () => ({ path: PAGE_TABS["page-agents"]! }) },
     ],
     typed ? others.map((o): Hit => ({ key: `other:${o.did}`, group: "Not added yet", name: o.name, finds: searchName(o.name, o.did), meta: o.description || "An app.", does: "Add and open", icon: { name: o.name, icon: o.icon, appKey: o.did }, shows: { app: o.name }, open: async () => tabOf(await o.open()) })) : [],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.

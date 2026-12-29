@@ -134,7 +134,7 @@ function TabRow({ id, front, onPick, onClose }: { id: string; front: boolean; on
 const SettingsRows = () => (
   <div className={rows}>
     {SETTINGS_FINDS.filter((f) => !f.within).map((f) => (
-      <SidebarItem key={f.key} media={<Icon name={f.icon} size={16} />} badge={f.badge} onClick={() => openSettings(f.pane)}>
+      <SidebarItem key={f.key} media={<Icon name={f.icon} size={16} />} onClick={() => openSettings(f.pane)}>
         {f.name}
       </SidebarItem>
     ))}
