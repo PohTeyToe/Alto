@@ -33,19 +33,16 @@ import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "../di
 import { fail, json } from "../../answers";
 import { log } from "../../platform/log";
 import type { Env } from "../../platform/config";
-import type { Invite } from "../../files/sharing/inbox";
 import { notYet, type Closing } from "./closing";
 import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { deleteSession, removeHost } from "../../agents/sessions/agentbase";
 import { SESSION_APP } from "../../agents/sessions/protocol";
 import { personStore } from "../../town";
-import type { ConnectionsSummary } from "../../integrations/connections/connections";
-import type { Purged } from "../../runtime/runner/app-runner";
-import type { HandOverLook, No } from "../../files/sharing/hand-over";
+import type { No } from "../../files/sharing/hand-over";
 import type { StoreAbout } from "../../apps/store/app-store";
 import type { About } from "./handles";
 import { readShut } from "../recovery/restore";
-import { currentKeyId, type SealedTally } from "../../ai-keys";
+import { currentKeyId } from "../../ai-keys";
 
 /** The classes with an object for each app, key, relay or person, which may name someone. */
 const ALL = ["AppStore", "MintStore", "HookRelay", "Inbox"] as const;
@@ -168,7 +165,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       if (b!.op === "reopen") return (await this.#dir.closingReopen(user, by)) ? json({ reopened: true }) : fail("not-deleted", "This account isn't a deleted one.", 409);
       if (await this.#team(user)) return fail("team", "This account is on the team: it isn't deleted this way.", 403);
       if (b!.op === "ask") {
-        const had: Closing | null = await this.#dir.closingOf(user);
+        const had = await this.#dir.closingOf(user);
         if (had?.done && had.locked) return fail("deleted", notYet(had, now)!, 409);
         const plan = await this.#plan(user, all(), { skip });
         // Only someone the cloud knows: a mistyped id would wait 30 days for nothing.
@@ -181,7 +178,7 @@ export class Operator extends WorkerEntrypoint<Env> {
         return json({ closing: await this.#dir.closingAsk(user, by, pass) });
       }
       if (b!.op === "lock") {
-        const c: Closing | null = await this.#dir.closingLock(user, by);
+        const c = await this.#dir.closingLock(user, by);
         if (!c?.locked || c.done) return fail("not-yet", notYet(c, now)!, 409);
         // Apps' own tokens are made from this record: none after it goes.
         await this.#x.DbatStore.getByName(user).wipe();
@@ -215,7 +212,7 @@ export class Operator extends WorkerEntrypoint<Env> {
     const failed: string[] = [];
     await each(ids, async (id) => {
       try {
-        const one = await within(() => this.#x[of].get(this.#x[of].idFromString(id)).sealed(move) as Promise<SealedTally>);
+        const one = await within(() => this.#x[of].get(this.#x[of].idFromString(id)).sealed(move));
         for (const [k, count] of Object.entries(one.by)) by[k] = (by[k] ?? 0) + count;
         if (one.failed) failed.push(`${of} ${id}: ${one.failed} didn't open`);
       } catch (e) {
@@ -250,7 +247,7 @@ export class Operator extends WorkerEntrypoint<Env> {
     const x = this.#x;
     const inbox = x.Inbox.getByName(user);
     const ws = x.Workspace.getByName(user);
-    const [noted, profile, drive, invites, conn, agents, relays, slug]: [string[], unknown, { files: { app: string }[] }, Invite[], ConnectionsSummary, { app: string }[], string[], string | null] = await Promise.all([
+    const [noted, profile, drive, invites, conn, agents, relays, slug] = await Promise.all([
       inbox.apps(), inbox.profile(), x.Drive.getByName(user).list(), inbox.invites(), x.GithubAccount.getByName(user).summary(), ws.fileAgents(), ws.relays(), x.MintStore.getByName("dir").storeOf(user),
     ]);
     const has = (of: keyof All, name: string) => all[of].includes(x[of].idFromName(name).toString());
@@ -260,10 +257,10 @@ export class Operator extends WorkerEntrypoint<Env> {
       const kept = await storageDid(x, app);
       if (has("AppStore", kept)) continue;
       // One that was never written to is rightly not in it.
-      const { dids, files, known }: StoreAbout = await within(() => appStore(x, kept).about(user));
+      const { dids, files, known } = await within(() => appStore(x, kept).about(user));
       if (dids.length || files || known) return `the store of ${app}`;
     }
-    for (const id of relays) if (!has("HookRelay", id) && (await within(() => x.HookRelay.getByName(id).live() as Promise<boolean>))) return "a webhook relay of theirs";
+    for (const id of relays) if (!has("HookRelay", id) && (await within(() => x.HookRelay.getByName(id).live()))) return "a webhook relay of theirs";
     if (profile && !has("Inbox", user)) return "their own inbox";
     if (slug && !has("MintStore", `s:${slug}`)) return "their Mint store";
     if (!has("MintStore", `p:${user}`) && (await personStore(x, user).madeAt()) !== null) return "their store on alto.town";
@@ -276,7 +273,7 @@ export class Operator extends WorkerEntrypoint<Env> {
     const { AppStore } = this.#x;
     return each(all.AppStore.filter((id) => !skip.has(id)), async (id) => {
       const store = AppStore.get(AppStore.idFromString(id));
-      const about = await within(() => store.about(user) as Promise<StoreAbout>).catch((e: unknown): never => {
+      const about = await within(() => store.about(user)).catch((e: unknown): never => {
         throw new Error(`An app's store failed (${id}): ${said(e)}. Try again; if it never answers, leave it out with --skip=${id}.`);
       });
       const did = about.dids.find((d) => AppStore.idFromName(d).toString() === id) ?? null;
@@ -289,7 +286,7 @@ export class Operator extends WorkerEntrypoint<Env> {
   async #keys(user: string, all: All, skip: ReadonlySet<string>): Promise<{ did: string; owner: boolean; members: string[] }[]> {
     const { MintStore } = this.#x;
     const held = await each(all.MintStore.filter((id) => !skip.has(id)), (id) =>
-      within(() => MintStore.get(MintStore.idFromString(id)).heldOf(user) as Promise<{ did: string; owner: boolean; members: string[] } | null>).catch((e: unknown) => {
+      within(() => MintStore.get(MintStore.idFromString(id)).heldOf(user)).catch((e: unknown) => {
         throw new Error(`One of Mint's records failed (${id}): ${said(e)}. Try again; if it never answers, leave it out with --skip=${id}.`);
       }),
     );
@@ -303,7 +300,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       const key = plan.keys.find((k) => k.did === did && k.owner);
       if (!key) throw new Error(`They own no key of ${did}.`);
       const name = String(handle).replace(/^@/, "").toLowerCase();
-      const to: string | null = await this.#dir.userOf(name);
+      const to = await this.#dir.userOf(name);
       if (!to || !key.members.includes(name)) throw new Error(`@${name} doesn't sign with the key of ${did}: it passes only to someone it is shared with.`);
       if ((await this.#dir.standing(to, null)) !== "member") throw new Error(`@${name}'s account isn't open.`);
       out[did] = to;
@@ -318,11 +315,11 @@ export class Operator extends WorkerEntrypoint<Env> {
     const ws = x.Workspace.getByName(user);
     const inbox = x.Inbox.getByName(user);
     const [closing, team, about, discord, stores, held, invites, conn, ai, sessions, trashed, hosts, relays, notices, devices, profile, slug] = await Promise.all([
-      this.#dir.closingOf(user) as Promise<Closing | null>, this.#team(user), this.#dir.about(user, await personStore(x, user).namesWithApps()) as Promise<About>, this.#dir.discordLinkOf(user), this.#apps(user, all, skip), this.#keys(user, all, skip),
-      inbox.invites(), x.GithubAccount.getByName(user).summary() as Promise<ConnectionsSummary>, x.AiAccount.getByName(user).summary(),
+      this.#dir.closingOf(user), this.#team(user), this.#dir.about(user, await personStore(x, user).namesWithApps()), this.#dir.discordLinkOf(user), this.#apps(user, all, skip), this.#keys(user, all, skip),
+      inbox.invites(), x.GithubAccount.getByName(user).summary(), x.AiAccount.getByName(user).summary(),
       ws.sessions(), ws.trashedSessions(), ws.agentbaseHosts(), ws.relays(), inbox.list(), inbox.devices(), inbox.profile(), x.MintStore.getByName("dir").storeOf(user),
     ]);
-    const drive: { files: { app: string; id: string; name: string }[] } | undefined = names ? await x.Drive.getByName(user).list() : undefined;
+    const drive = names ? await x.Drive.getByName(user).list() : undefined;
     const apps = stores.flatMap(({ did, about }) => {
       const left = <F extends { className: string; name: string }>(fs: F[]) => fs.filter((f) => !skip.has(nameOf(did!, f)));
       const [owned, shared] = [left(about.owned), left(about.shared)];
@@ -332,7 +329,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       return [{ app: did ?? about.dids[0] ?? "an app with no build", files: owned.map((r): AppPlan["files"][number] => ({ ...r, ...(called(r) ? { called: called(r)! } : {}) })), shared: shared.length }];
     });
     await each(apps.flatMap((a) => a.files.filter((f) => f.people > 0 && f.deleted === undefined).map((f) => ({ app: a.app, f }))), async ({ app, f }) => {
-      const look: HandOverLook | No = await within(async () => (await appRunner(x, await storageDid(x, app), f).platformHandOverLook(user)) as HandOverLook | No).catch((): No => ({ error: "silent", message: "", status: 503 }));
+      const look = await within(async () => await appRunner(x, await storageDid(x, app), f).platformHandOverLook(user)).catch((): No => ({ error: "silent", message: "", status: 503 }));
       if ("ask" in look && look.ask) f.handOver = look.ask.due === undefined ? "waits" : "accepted";
       else if ("error" in look) f.handOver = "unknown";
       const to = "ask" in look && look.ask?.due !== undefined ? look.ask.to : "whenGone" in look && look.whenGone && "to" in look.whenGone ? look.whenGone.to : undefined;
@@ -346,7 +343,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       const mine = unwrap(answer).apps;
       if (mine.length) published.push({ store, apps: mine.map((a) => ({ slug: a.slug, listed: !a.unlisted, offered: !!a.production })) });
     }
-    const handle = async (id: string) => ((await this.#dir.handleOf(id)) as string | null) ?? id;
+    const handle = async (id: string) => (await this.#dir.handleOf(id)) ?? id;
     const keys = await Promise.all(held.map(async (k) => {
       const to = k.owner ? closing?.pass[k.did] : undefined;
       return { did: k.did, owner: k.owner, members: await Promise.all(k.members.map(handle)), passes: to && k.members.includes(to) ? await handle(to) : null };
@@ -400,9 +397,9 @@ export class Operator extends WorkerEntrypoint<Env> {
         for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) {
           const place = nameOf(app!, f);
           // A run that tried it wrote down how they ended, or null: its answer never came, and some of them may have.
-          const had: string | null | undefined = await this.#dir.closingEndingOf(user, place);
+          const had = await this.#dir.closingEndingOf(user, place);
           if (typeof had === "string") continue;
-          const holds: boolean | null = await within<boolean | null>(() => appRunner(x, app!, f).platformSignsIn()).catch(() => null);
+          const holds = await within(() => appRunner(x, app!, f).platformSignsIn()).catch(() => null);
           if (holds === false) await this.#dir.closingEnding(user, place, "");
           else if (had === undefined) await this.#dir.closingEnding(user, place, holds ? "the file was left out: what it is signed in to stays so" : "the file was left out and doesn't answer: nobody knows whether it is signed in anywhere");
         }
@@ -423,7 +420,7 @@ export class Operator extends WorkerEntrypoint<Env> {
             }
             // As Trash's own purge (AppStore.purge): the file, its attachments, invites, connections and sign-ins, then its rows.
             await this.#dir.closingEnding(user, place);
-            const purged: Purged | null = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
+            const purged = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
             // Null: an earlier run had it gone, and wrote down what it knew.
             const notEnded = purged?.notEnded;
             if (purged) await this.#dir.closingEnding(user, place, notEnded ? `${notEnded} of the sign-ins in it, Google's usually` : "");
@@ -443,7 +440,7 @@ export class Operator extends WorkerEntrypoint<Env> {
 
     if (at.part === "shared") {
       const inbox = x.Inbox.getByName(user);
-      for (const i of (await inbox.invites()) as Invite[]) {
+      for (const i of await inbox.invites()) {
         const ref = parseLiveWorkerId(i.id);
         try {
           const f = ref && { className: ref.name, name: ref.key };
@@ -477,9 +474,9 @@ export class Operator extends WorkerEntrypoint<Env> {
       if (!id) return to(next);
       if (skip.has(id)) return to({ part: "past", store: n + 1 });
       const store = AppStore.get(AppStore.idFromString(id));
-      const about: StoreAbout = await within(() => store.about(user));
+      const about = await within(() => store.about(user));
       const app = about.dids.find((d) => AppStore.idFromName(d).toString() === id);
-      const page: { row: number; className: string; name: string }[] = app ? await store.filesAfter(at.after ?? 0, VISIT) : [];
+      const page = app ? await store.filesAfter(at.after ?? 0, VISIT) : [];
       await each(page.filter((f) => !skip.has(nameOf(app!, f))), async (f) => {
         try {
           if (await within(() => appRunner(x, keptDid(app!), f).platformForgetPerson(user))) did.push(`name in ${app} ${f.className}/${f.name}`);
@@ -496,22 +493,22 @@ export class Operator extends WorkerEntrypoint<Env> {
 
     if (at.part === "connections") {
       const account = x.GithubAccount.getByName(user);
-      const s: ConnectionsSummary = await account.summary();
+      const s = await account.summary();
       for (const c of s.custom) {
         // By its id too: they may have two at one server.
         const place = `${new URL(c.url).host} (${c.id})`;
         if (c.auth === "oauth") await this.#dir.closingEnding(user, place);
-        const gone: { removed: boolean; app?: string; liveWorker?: string; ended?: boolean } = await account.removeCustom(c.id);
+        const gone = await account.removeCustom(c.id);
         if (gone.ended !== undefined) await this.#dir.closingEnding(user, place, gone.ended ? "" : "its server didn't say it did");
         const ref = gone.liveWorker ? parseLiveWorkerId(gone.liveWorker) : undefined;
         // It is gone for the file as well then; one that doesn't answer only goes on listing it.
         if (ref && gone.app) await within(() => appRunner(x, keptDid(gone.app!), { className: ref.name, name: ref.key }).platformConnectionUnbind({ id: c.id, user })).catch((e) => failed.push(`${place}: ${said(e)} (the file it was added for)`));
         did.push(`connection ${place}${gone.ended === false ? ", NOT ended there" : ""}`);
       }
-      for (const id of (await account.signedIn()) as string[]) {
+      for (const id of await account.signedIn()) {
         // The error's name, or nothing when the provider ended it.
         await this.#dir.closingEnding(user, id);
-        const why: string | undefined = await account.disconnect(id);
+        const why = await account.disconnect(id);
         await this.#dir.closingEnding(user, id, why ?? "");
         did.push(why === undefined ? `${id}, ended there` : `${id}, NOT ended there (${why})`);
       }
@@ -523,13 +520,13 @@ export class Operator extends WorkerEntrypoint<Env> {
 
     if (at.part === "agents") {
       const ws = x.Workspace.getByName(user);
-      for (const id of (await ws.agentbaseHosts()) as string[]) {
+      for (const id of await ws.agentbaseHosts()) {
         await removeHost(x, user, id);
         await ws.forgetAgentbaseHost(id);
         did.push(`agent host ${id}`);
       }
       // Those on a host went to Trash with it.
-      for (const id of [...((await ws.sessions()) as string[]), ...((await ws.trashedSessions()) as { id: string }[]).map((s) => s.id)]) {
+      for (const id of [...(await ws.sessions()), ...(await ws.trashedSessions()).map((s) => s.id)]) {
         try {
           await deleteSession(x, user, id);
           did.push(`agent session ${id}`);
@@ -552,7 +549,7 @@ export class Operator extends WorkerEntrypoint<Env> {
             }),
           )
         ).filter(Boolean).length;
-      for (const id of (await x.Workspace.getByName(user).relays()) as string[]) {
+      for (const id of await x.Workspace.getByName(user).relays()) {
         await x.HookRelay.getByName(id).remove(user);
         await x.Workspace.getByName(user).relayGone(id);
         did.push(`webhook relay ${id}`);
@@ -583,11 +580,11 @@ export class Operator extends WorkerEntrypoint<Env> {
       // Every one of Mint's records: one may have a question of theirs that was never answered (key-challenge), and no key.
       await each(all.MintStore.filter((id) => !skip.has(id)), async (id) => {
         const held = MintStore.get(MintStore.idFromString(id));
-        const key = await within(() => held.heldOf(user) as Promise<{ did: string } | null>);
+        const key = await within(() => held.heldOf(user));
         const to = key ? closing!.pass[key.did] : undefined;
         // Their account may have closed in the 30 days since.
         const open = to !== undefined && (await this.#dir.standing(to, null)) === "member";
-        const how: string | null = await within(() => held.heldLeave(user, open ? to : undefined));
+        const how = await within(() => held.heldLeave(user, open ? to : undefined));
         if (key && how) did.push(`key of ${key.did}: ${{ passed: "passed to whom they named", kept: `no owner now; ${of.get(key.did)?.members.length ?? "the"} others still sign with it`, deleted: "deleted", left: "they no longer sign with it" }[how]}`);
       });
       return to(next);
@@ -608,7 +605,7 @@ export class Operator extends WorkerEntrypoint<Env> {
 
   async #wake(app: string, after: number): Promise<{ woke: number; failed: number; next: number | null }> {
     const kept = await storageDid(this.#x, app);
-    const page: { row: number; className: string; name: string }[] = await appStore(this.#x, kept).filesAfter(after, VISIT);
+    const page = await appStore(this.#x, kept).filesAfter(after, VISIT);
     const r = await Promise.allSettled(page.map((f) => appRunner(this.#x, kept, f).platformWake()));
     return { woke: r.filter((a) => a.status === "fulfilled" && a.value === true).length, failed: r.filter((a) => a.status === "rejected").length, next: page.length === VISIT ? page.at(-1)!.row : null };
   }

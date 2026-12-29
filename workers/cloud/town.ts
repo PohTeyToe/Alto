@@ -3,7 +3,6 @@
 // answers here only once its person published under it (handles.ts confirm), and until then as one nobody has.
 import type { CloudExports } from "./platform/rpc";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { Holder } from "./identity/accounts/handles";
 import type { ShownApp } from "./apps/publishing/mint";
 import { SLUG } from "./apps/publishing/mint-did";
 import { isTownName, parseTownPath, TOWN } from "./town-did";
@@ -21,7 +20,7 @@ export const personStore = (exports: CloudExports, user: string) => exports.Mint
  */
 export async function townFile(exports: CloudExports, name: string, app: string, file: "did.json" | "updates.json", own = false): Promise<unknown | null> {
   if (!isTownName(name) || !SLUG.test(app)) return null;
-  const holder: Holder | null = await exports.Directory.getByName("all").holder(name);
+  const holder = await exports.Directory.getByName("all").holder(name);
   if (!holder || !(own || holder.confirmed)) return null;
   return personStore(exports, holder.user).townFile(name, app, file, own);
 }
@@ -38,9 +37,9 @@ export async function ownTownFile(exports: CloudExports, url: string): Promise<R
 export class TownEntry extends WorkerEntrypoint<Env> {
   async page(name: string, app?: string): Promise<TownPage | null> {
     if (!isTownName(name) || (app !== undefined && !SLUG.test(app))) return null;
-    const holder: Holder | null = await this.ctx.exports.Directory.getByName("all").holder(name);
+    const holder = await this.ctx.exports.Directory.getByName("all").holder(name);
     if (!holder?.confirmed) return null;
-    const apps: ShownApp[] = await personStore(this.ctx.exports, holder.user).shown(app ?? null);
+    const apps = await personStore(this.ctx.exports, holder.user).shown(app ?? null);
     if (!apps.length) return null;
     return holder.current === name ? { name, apps } : { moved: holder.current };
   }

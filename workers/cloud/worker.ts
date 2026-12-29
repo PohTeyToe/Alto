@@ -46,7 +46,7 @@ import { AiAccount } from "./ai/account";
 import { MintStore } from "./apps/publishing/mint";
 import { ConnectionsAccount } from "./integrations/connections/account";
 import { settleAdminChanges } from "./identity/accounts/admin-changes";
-import { AllStorage, amount } from "./files/storage/person-storage";
+import { amount } from "./files/storage/person-storage";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";
 
@@ -80,7 +80,7 @@ const SWEEP_PEOPLE = 25;
  */
 async function sweepSessions(exports: CloudExports): Promise<void> {
   const dir = exports.Directory.getByName("all");
-  const people: string[] | null = await dir.sweep(SWEEP_PEOPLE);
+  const people = await dir.sweep(SWEEP_PEOPLE);
   if (!people) return;
   let failed = 0;
   for (const user of people) {
@@ -99,7 +99,7 @@ async function sweepSessions(exports: CloudExports): Promise<void> {
 /** Everyone's storage once an hour (person-storage.ts): a line, an error line when it grew fast, and a first count of whoever has none. */
 async function storageHour(exports: CloudExports): Promise<void> {
   const dir = exports.Directory.getByName("all");
-  const { fast, ...now }: ReturnType<AllStorage["hour"]> = await dir.storageHour();
+  const { fast, ...now } = await dir.storageHour();
   log("storage-total", now);
   if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-error", message: `Everyone's storage together grew unusually fast in 24 hours (${amount(now.grew)} more: ${amount(now.files)} of files and ${amount(now.builds)} of builds of ${now.people} people now)` }));
   for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});

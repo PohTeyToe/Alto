@@ -1,6 +1,6 @@
 import type { CloudExports } from "./rpc";
 import { fail } from "../answers";
-import { BUILDS_FULL, YOURS_FULL, type StorageUse } from "../files/storage/person-storage";
+import { BUILDS_FULL, YOURS_FULL } from "../files/storage/person-storage";
 import { log } from "./log";
 import { LIMITS } from "./config";
 
@@ -10,7 +10,7 @@ const spendToday = (exports: CloudExports, user: string, what: "newFilesPerDay" 
 
 /** The refusal when `user` sent more bytes of builds today than LIMITS.buildBytesPerDay with these `bytes`; undefined when they fit, and then they are counted. */
 export async function overBuilds(exports: CloudExports, user: string, bytes: number): Promise<Response | undefined> {
-  const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "builds").catch(() => undefined);
+  const use = await exports.Workspace.getByName(user).storage(user, "builds").catch(() => undefined);
   if (use?.limit != null && use.used + bytes > use.limit) return fail("quota", BUILDS_FULL, 507);
   if (await spendToday(exports, user, "buildBytesPerDay", bytes)) return undefined;
   log("over-day-limit", { what: "buildBytesPerDay" });
@@ -22,7 +22,7 @@ export async function overBuilds(exports: CloudExports, user: string, bytes: num
  * make one more, and then it is counted.
  */
 export async function overFiles(exports: CloudExports, user: string): Promise<Response | undefined> {
-  const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "files").catch(() => undefined);
+  const use = await exports.Workspace.getByName(user).storage(user, "files").catch(() => undefined);
   if (use?.limit != null && use.used >= use.limit) return fail("quota", YOURS_FULL, 507);
   if (await spendToday(exports, user, "newFilesPerDay", 1)) return undefined;
   log("over-day-limit", { what: "newFilesPerDay" });

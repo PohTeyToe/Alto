@@ -733,8 +733,8 @@ export interface FileAt {
  * has the handle, no file is there, or it names no LiveWorker. `exports`: the Worker's ctx.exports.
  */
 export async function fileAt(exports: CloudExports, handle: string, segments: string[]): Promise<FileAt | undefined> {
-  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
-  const hit: FileAt["hit"] | null = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
+  const owner = await exports.Directory.getByName("all").userOf(handle, true);
+  const hit = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
   const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
   return owner && hit && ref ? { owner, hit, ref } : undefined;
 }
@@ -766,8 +766,8 @@ function partsOf(address: string): { handle: string; names: string[] } | undefin
  */
 export async function filesOnceAt(exports: CloudExports, address: string): Promise<{ app: string; id: string; ref: LiveWorkerRef }[]> {
   const at = partsOf(address);
-  const owner: string | null = at ? await exports.Directory.getByName("all").userOf(at.handle, true) : null;
-  const were: { app: string; id: string }[] = owner ? await exports.Drive.getByName(owner).movedFrom(at!.names) : [];
+  const owner = at ? await exports.Directory.getByName("all").userOf(at.handle, true) : null;
+  const were = owner ? await exports.Drive.getByName(owner).movedFrom(at!.names) : [];
   return were.flatMap((was) => {
     const ref = parseLiveWorkerId(was.id);
     return ref ? [{ ...was, ref }] : [];

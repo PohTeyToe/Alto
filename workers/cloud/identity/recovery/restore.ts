@@ -128,10 +128,10 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     const at = await fileAt(this.ctx.exports, handle, path);
     if (at) {
       const { app, id, name, rest } = at.hit;
-      const made: number | null = await this.ctx.exports.Drive.getByName(at.owner).made(app, id);
+      const made = await this.ctx.exports.Drive.getByName(at.owner).made(app, id);
       return { app, file: id, name, ...(made === null ? {} : { made: new Date(made).toISOString() }), owner: at.owner, ...(rest.length ? { unused: rest.join("/") } : {}) };
     }
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
+    const owner = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
     throw new Error(owner ? `@${handle} has no file there; a draft and one in Trash have no address. Their user id: ${owner}` : `Nobody has or had the handle @${handle}.`);
   }
 
@@ -143,7 +143,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     const target = { app: await storageDid(this.ctx.exports, app), className: ref.name, name: ref.key };
     const { error, ...seen } = await this.#runner(target).platformRestoreLook(at);
     // A copy is in its owner's Drive only once it is whole.
-    const made: number | null = await this.ctx.exports.Drive.getByName(seen.owner).made(target.app, file);
+    const made = await this.ctx.exports.Drive.getByName(seen.owner).made(target.app, file);
     if (made === null) throw new Error("Its owner's Drive doesn't have this file, so when it was made can't be told.");
     if (at < made + MADE_MS) throw new Error(`This file was made at ${new Date(made).toISOString()}: give a time at least a minute later.`);
     if (error !== undefined) throw new Error(`Cloudflare has no state of this file for that time: ${error}`);
@@ -199,7 +199,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     if (shut?.id !== id) throw new Error(`Restore ${id} never began.`);
     const runner = () => this.#runner(record.file);
     // The object ends itself to take the rewind, so this call fails when it worked; it answers only that it couldn't begin.
-    let failed: string | undefined = await runner().platformRewind(id).catch(() => undefined);
+    let failed = await runner().platformRewind(id).catch(() => undefined);
     // Cancelled, or finished by another call, meanwhile.
     const since = await readRecord(bucket, id);
     if (since.done) return this.#open(since);

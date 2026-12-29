@@ -26,7 +26,6 @@
 // writes, or asks who may do what, waits for that read: by an older one it could take a build from a DID that has moved,
 // or put data in a store nothing reads any more. Only when the read fails does it go by the last one, however old.
 import type { CloudExports } from "../../platform/rpc";
-import type { DidMove } from "./did-moves";
 import { instanceName } from "../../routing";
 
 declare const kept: unique symbol;
@@ -141,7 +140,7 @@ export const movesRead = (exports: CloudExports): Promise<void> => moves(exports
 /** Reads the list, and keeps it unless a read begun later was kept meanwhile. Answers the newest. */
 async function readMoves(exports: CloudExports): Promise<Known> {
   const at = Date.now();
-  const list: DidMove[] = await exports.DidMoves.getByName("all").committed(false);
+  const list = await exports.DidMoves.getByName("all").committed(false);
   if (!known || known.at <= at || known.at > Date.now()) known = { at, back: new Map(list.map((m) => [m.to, m.from])), forward: new Map(list.map((m) => [m.from, m.to])) };
   return known;
 }

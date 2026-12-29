@@ -49,7 +49,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
-import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "../recovery/recovery-log";
+import { countedFrom, firstPartyMove, type KnownHead } from "../recovery/recovery-log";
 import { didFetcher } from "./documents";
 import { log } from "../../platform/log";
 import type { Env } from "../../platform/config";
@@ -258,7 +258,7 @@ export class DidMoves extends DurableObject<Env> {
     try {
       const kv = this.ctx.storage.kv;
       const known = kv.get<KnownHead>("log-head");
-      const got: LoggedEntry = await this.ctx.exports.RecoveryLog.getByName("log").pending(from, to, seen, known?.size ?? 0);
+      const got = await this.ctx.exports.RecoveryLog.getByName("log").pending(from, to, seen, known?.size ?? 0);
       const { time, head } = await countedFrom(from, to, seen, got, known);
       if (head.size > (kv.get<KnownHead>("log-head")?.size ?? -1)) kv.put("log-head", head);
       return time;
@@ -390,7 +390,7 @@ export class DidMoves extends DurableObject<Env> {
   /** Reports the files made under `to` while `from` still had the app (the top of this file). Counting them never fails a check. */
   async #leftBehind(from: string, to: string, commit: boolean): Promise<void> {
     try {
-      const files: number = await setAside(this.ctx.exports, to).fileCount();
+      const files = await setAside(this.ctx.exports, to).fileCount();
       if (files) log("did-move-files-failed", { from, to, files, message: `${files} cloud file(s) made under ${to} before ${from}'s move ${commit ? "committed are out of reach now" : "commits will be out of reach then"}` });
     } catch (e) {
       log("did-move-files-unknown", { to, message: e instanceof Error ? e.message.slice(0, 200) : String(e) });

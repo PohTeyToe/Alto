@@ -5,13 +5,10 @@
 import type { CloudExports } from "../../platform/rpc";
 import { errorKind, twice } from "../../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
-import type { AppStore } from "../../apps/store/app-store";
 import { ROOT, type DriveFile } from "./tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { bundleUrl } from "../../../../packages/protocol/src/bundle-url";
-import type { Drive } from "./owner";
 import { log } from "../../platform/log";
-import type { Workspace } from "../../identity/accounts/workspace";
 
 /** How long an app's store may take before the listing goes without its files. */
 const STORE_MS = 15_000;
@@ -27,15 +24,15 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
   const directory = exports.Directory.getByName("all");
   // Their handle starts their files' paths (claimed here the first time, as on /me).
   const batch = didBatch(exports);
-  const aliases = (exports.Inbox.getByName(user).apps() as Promise<string[]>).then((noted) =>
+  const aliases = exports.Inbox.getByName(user).apps().then((noted) =>
     Promise.all(noted.map(async (kept) => [kept, await batch.allDids(keptDid(kept))] as const)),
   );
-  const [names, mine, handle, trashedSessions]: [Awaited<typeof aliases>, ReturnType<Drive["list"]>, string, ReturnType<Workspace["trashedSessions"]> | null] = await Promise.all([
+  const [names, mine, handle, trashedSessions] = await Promise.all([
     aliases,
     exports.Drive.getByName(user).list(),
     directory.claim(user, accountHandle),
     // Null: they couldn't be read, which Trash says (loadTrash). The files don't wait or fail for it.
-    twice(() => exports.Workspace.getByName(user).trashedSessions() as Promise<ReturnType<Workspace["trashedSessions"]>>).catch((e: unknown) => (log("sessions-trash-unread", { error: errorKind(e) }), null)),
+    twice(() => exports.Workspace.getByName(user).trashedSessions()).catch((e: unknown) => (log("sessions-trash-unread", { error: errorKind(e) }), null)),
   ]);
   // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts), which two may share.
   const apps = new Map<string, string[]>();
@@ -70,7 +67,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
   const others = new Set<string>();
   const read = async (kept: string, did: string) => {
     const store = appStore(exports, keptDid(kept));
-    const listed: ReturnType<AppStore["fileList"]> = await store.fileList(user);
+    const listed = await store.fileList(user);
     if (!listed) return { files: [], trash: [] };
     // The app's newest build here, for a device without it.
     const { liveWorkers, trashed } = listed;
@@ -87,7 +84,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     await Promise.all(
       [...owners].map(async ([owner, ids]) => {
         others.add(owner);
-        const [got, theirHandle]: [((DriveFile & { path?: string[] }) | null)[], string | null] = await Promise.all([
+        const [got, theirHandle] = await Promise.all([
           exports.Drive.getByName(owner).names(ids).catch(() => []),
           directory.handleOf(owner),
         ]);

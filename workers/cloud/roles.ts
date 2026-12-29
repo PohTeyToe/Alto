@@ -27,7 +27,6 @@ import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PAT
 import { MAX_AI_REQUEST } from "../../packages/protocol/src/ai-call";
 import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../../packages/ai/src/providers";
 import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import type { Deployed } from "./apps/deployment/deploy";
 
 /** The person's roles, as their Workspace keeps them. */
 export function rolesOf(exports: CloudExports, user: string): Promise<RolesState> {
@@ -48,7 +47,7 @@ export async function pickHolder(exports: CloudExports, user: string, role: unkn
   // The store is the shell's alone: the cloud never calls it, and has no build of an app without a server to read this in.
   // Each device reads the app's own manifest before it lets it hold the role (packages/app-bundle/src/app-roles.ts canHoldRole).
   if (role === "store") return workspace.setRole(role, app);
-  const latest: Deployed | null = await appStore(exports, await storageDid(exports, app)).latest();
+  const latest = await appStore(exports, await storageDid(exports, app)).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (alto.roles).", 403);
   if (lacksHome(role, latest)) return fail("no-home", `This app has no home file, so it can't be the ${ROLES[role].title.toLowerCase()}.`, 403);
@@ -69,13 +68,13 @@ export async function toHome(
   const { user } = opts;
   // The role's app, by the DID its data is kept under (did-alias.ts).
   const holder = await storageDid(exports, opts.holder);
-  const home: { className: string; name: string } | null = await appStore(exports, holder).homeOf(user);
+  const home = await appStore(exports, holder).homeOf(user);
   if (!home) return undefined;
   const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };
   const headers = new Headers();
   for (const [k, v] of opts.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   headers.set("x-alto-call", JSON.stringify(call));
-  const res: Response = await appRunner(exports, holder, home).fetch(
+  const res = await appRunner(exports, holder, home).fetch(
     new Request(`https://cloud.invalid${opts.path}`, { method: "POST", headers, body: opts.body, signal: opts.signal }),
   );
   const out = new Headers();
@@ -168,7 +167,7 @@ export interface AiGrant {
  */
 export async function insteadOf(exports: CloudExports, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {
   const holder = (await rolesOf(exports, user)).holders["ai-gateway"];
-  const kept: { answers: InsteadAnswers; asked?: string } = await exports.AiAccount.getByName(user).instead(await storageDid(exports, caller));
+  const kept = await exports.AiAccount.getByName(user).instead(await storageDid(exports, caller));
   if (!holder) {
     const asked = otherThanClaude(kept.asked);
     return asked ? { question: onlyClaude(asked).question, answer: kept.answers[BUILT_IN]?.ok } : null;

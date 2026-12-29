@@ -313,13 +313,13 @@ async function prepare(request: Request, by: string, origins: string[], exports:
     return fail("no-person", "Name the person by their handle (@name).", 400);
   }
   const dir = directory(exports);
-  const id: string | null = await dir.adminAsk(by, { role, reason: withoutHandles(reason) });
+  const id = await dir.adminAsk(by, { role, reason: withoutHandles(reason) });
   if (!id) return fail("too-many", `An admin asks for at most ${MAX_ASKS_AN_HOUR} changes an hour. Try again later.`, 429);
   const refused = async (r: AdminRefusal, at: Partial<AdminChange> = {}) => {
     await dir.adminNote(id, "refused", { code: r.code, ...at });
     return refuse(r);
   };
-  const person: string | null = await dir.userOf(handle);
+  const person = await dir.userOf(handle);
   if (!person) return refused({ code: "no-person", message: `No one has the handle @${handle}.`, status: 404 });
   const at = { person, ...(await named(exports, origins, b!.what.trim())) };
   if ("code" in at) return refused(at, { person });
@@ -329,7 +329,7 @@ async function prepare(request: Request, by: string, origins: string[], exports:
   const { owner, role: was, link, address } = now.ok;
   if (person === owner) return refused({ code: "is-owner", message: `@${handle} is the owner.`, status: 409 }, at);
   if (role === was) return refused({ code: "unchanged", message: role === null ? `@${handle} isn't on it.` : `@${handle} is ${a(role)} already.`, status: 409 }, at);
-  const expires: number = await dir.adminPrepare(id, { ...at, ...(address ? { address } : {}), owner, handle, role, was, ...(link ? { link } : {}), reason, by } satisfies AdminChange);
+  const expires = await dir.adminPrepare(id, { ...at, ...(address ? { address } : {}), owner, handle, role, was, ...(link ? { link } : {}), reason, by } satisfies AdminChange);
   return json({ path: `/admin/share/${id}`, expires });
 }
 
@@ -362,7 +362,7 @@ async function notAsSaid(exports: CloudExports, c: AdminChange): Promise<AdminRe
 }
 
 async function view(exports: CloudExports, id: string, { change: c, expires }: AdminLink, passkeys: AdminPasskey[]): Promise<Response> {
-  const [no, owner, app, challenge] = await Promise.all([notAsSaid(exports, c), directory(exports).handleOf(c.owner) as Promise<string | null>, c.file ? publicDid(exports, c.app) : c.app, adminChallenge(id, c)]);
+  const [no, owner, app, challenge] = await Promise.all([notAsSaid(exports, c), directory(exports).handleOf(c.owner), c.file ? publicDid(exports, c.app) : c.app, adminChallenge(id, c)]);
   if (no) return refuse(no);
   return json({ app, ...(c.address ? { address: c.address } : {}), ...(owner ? { owner } : {}), person: c.handle, role: c.role, was: c.was, ...(c.link ? { link: c.link } : {}), reason: c.reason, expires, challenge, passkeys: passkeys.map((p) => p.id) } satisfies AdminChangeView);
 }
@@ -402,7 +402,7 @@ function noticeOf(id: string, c: LoggedChange & Partial<AdminChange>, unknown: b
 async function addressNow(exports: CloudExports, c: LoggedChange): Promise<string | undefined> {
   if (!c.file) return undefined;
   const id = liveWorkerId({ host: "cloud", name: c.file.className, key: c.file.name });
-  const [handle, [at]]: [string | null, ({ path?: string[] } | null)[]] = await Promise.all([directory(exports).handleOf(c.owner), exports.Drive.getByName(c.owner).names([{ app: c.app, id }]).catch(() => [null])]);
+  const [handle, [at]] = await Promise.all([directory(exports).handleOf(c.owner), exports.Drive.getByName(c.owner).names([{ app: c.app, id }]).catch(() => [null])]);
   return handle && at?.path ? addressPath(handle, at.path) : undefined;
 }
 
@@ -415,7 +415,7 @@ async function tellOwner(exports: CloudExports, id: string, c: LoggedChange & Pa
 /** POST /admin/changes/<id>, the passkey's answer: makes the change, once. */
 async function confirm(request: Request, id: string, by: string, passkeys: AdminPasskey[], exports: CloudExports): Promise<Response> {
   const dir = directory(exports);
-  const link: AdminLink | null = await dir.adminLink(id, by);
+  const link = await dir.adminLink(id, by);
   if (!link) return refuse(NO_LINK);
   const c = link.change;
   if (!(await passkeySigned(await jsonBody(request), passkeys, await adminChallenge(id, c), new URL(request.url).origin))) {
@@ -425,7 +425,7 @@ async function confirm(request: Request, id: string, by: string, passkeys: Admin
   // Before the link is spent: one that can't answer now can be asked again.
   const no = await notAsSaid(exports, c);
   if (no) return refuse(no);
-  const taken: "taken" | "gone" | "other-person" = await dir.adminTake(id, by);
+  const taken = await dir.adminTake(id, by);
   if (taken === "gone") return refuse(NO_LINK);
   if (taken === "other-person") return refuse({ code: "changed", message: `@${c.handle} isn't the same person's any more, so nothing was changed.`, status: 409 });
   let refused: AdminRefusal | undefined;
@@ -469,7 +469,7 @@ export async function settleAdminChanges(exports: CloudExports): Promise<void> {
         await dir.adminNote(id, outcome);
       }
       if (outcome === "not-done") continue;
-      const [address, handle]: [string | undefined, string | null] = await Promise.all([addressNow(exports, change), dir.standing(change.person, null).then((s) => (s === "closed" ? null : dir.handleOf(change.person)))]);
+      const [address, handle] = await Promise.all([addressNow(exports, change), dir.standing(change.person, null).then((s) => (s === "closed" ? null : dir.handleOf(change.person)))]);
       await tellOwner(exports, id, { ...change, ...(address ? { address } : {}), ...(handle ? { handle } : {}) }, outcome === "unknown");
     } catch (e) {
       log("admin-settle-error", { id, message: said(e) });
@@ -491,14 +491,14 @@ export async function adminRoute(request: Request, path: string, user: string, e
   if (path === "/cli/admin/changes" && request.method === "POST") return prepare(request, user, shellOrigins(env), exports);
   if (path === "/cli/admin/log" && request.method === "GET") {
     const before = Number(new URL(request.url).searchParams.get("before")) || undefined;
-    const entries: AdminLogEntry[] = await directory(exports).adminLog(before);
+    const entries = await directory(exports).adminLog(before);
     // Whose ids they are, as their handles are now: the log has none.
     const people = entries.flatMap(({ detail: d }) => [d?.by, d?.owner, d?.person]).filter((u): u is string => typeof u === "string");
     return json({ entries, handles: await directory(exports).handlesOf([...new Set(people)]) });
   }
   if (one && request.method === "POST") return confirm(request, one, user, passkeys, exports);
   if (one && request.method === "GET") {
-    const link: AdminLink | null = await directory(exports).adminLink(one, user);
+    const link = await directory(exports).adminLink(one, user);
     return link ? view(exports, one, link, passkeys) : refuse(NO_LINK);
   }
   return fail("not-found", "Not found", 404);
