@@ -332,7 +332,8 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
           const cell = cells[key]!;
           const name = names.get(key)!;
           const value = num.to ?? now;
-          const to = (n: number) => trial.update(key, { to: n, from: num.to === undefined ? cell.input : num.from });
+          // Back at the sheet's own number, it isn't tried any more and follows its cell.
+          const to = (n: number) => trial.update(key, n === now ? { to: undefined, from: undefined } : { to: n, from: num.to === undefined ? cell.input : num.from });
           const isOpen = open === key;
           return (
             <div key={`${num.key} ${num.n}`} className="try-num">
