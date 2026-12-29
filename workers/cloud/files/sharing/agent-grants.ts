@@ -168,10 +168,12 @@ export class AgentGrants {
     if (input.resource !== undefined && input.resource !== g.resource) return { error: "invalid_target", description: "resource is not the one consented to." };
     const role = input.roleOf(g.user);
     if (role === null) return { error: "invalid_grant", description: "You no longer have access to this file.", revoked: this.#revoke(g.id) };
+    // Before anything is written: a role Alto doesn't know is refused with the code unspent.
+    const capped = capRole(g.role, role);
     const next: AgentGrant = { ...g, codeUsed: g.code.hash, used: Date.now(), refresh: { hash: refreshHash, expiresAt: Date.now() + OAUTH.refreshS * 1000 } };
     delete next.code;
     this.#put(next);
-    return { grant: next, role: capRole(g.role, role), refresh };
+    return { grant: next, role: capped, refresh };
   }
 
   /** Whose grant `id` is, for its current refresh token `secret` and its `client`; it changes nothing. */
@@ -199,11 +201,13 @@ export class AgentGrants {
     if (input.resource !== undefined && input.resource !== g.resource) return { error: "invalid_target", description: "resource is not the one consented to." };
     const role = input.roleOf(g.user);
     if (role === null) return { error: "invalid_grant", description: "You no longer have access to this file.", revoked: this.#revoke(g.id) };
+    // Before anything is written, as in redeem: the refresh token isn't rotated for a role Alto doesn't know.
+    const capped = capRole(g.role, role);
     const t = Date.now();
     const spent = [...(g.spent ?? []).filter((s) => s.until > t), { hash: g.refresh.hash, until: g.refresh.expiresAt }].slice(-OAUTH.spentRefresh);
     const next: AgentGrant = { ...g, used: t, refresh: { hash: refreshHash, expiresAt: t + OAUTH.refreshS * 1000 }, spent };
     this.#put(next);
-    return { grant: next, role: capRole(g.role, role), refresh };
+    return { grant: next, role: capped, refresh };
   }
 
   /** Whether `hash` is one of the grant's refresh tokens rotated out (and not yet past when it would have expired). */
