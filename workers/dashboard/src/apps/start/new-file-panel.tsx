@@ -2,7 +2,7 @@
 // choice of it: the hosts there are, and in the cloud a folder. With no name and no folder it is what New makes
 // anywhere (files/create.ts newOf), a draft for an app whose files start as one.
 import { useId, useState } from "react";
-import { Button } from "../../components/Button";
+import { Button } from "../../components/button";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem } from "../../components/Menu";

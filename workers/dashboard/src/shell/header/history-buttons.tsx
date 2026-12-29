@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { useShortcut } from "../../lib/use-shortcut";
-import { IconButton } from "../../components/Button";
+import { IconButton } from "../../components/button";
 
 // Which ways there are steps is only the Navigation API's to say: where a browser has none, neither is ever faint.
 const steps = typeof navigation === "undefined" ? undefined : navigation;

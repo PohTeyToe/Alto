@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { renewSignIn } from "../connections/connections-account";
-import { Button, ghostButton } from "../../components/Button";
+import { Button, ghostButton } from "../../components/button";
 import { agentsError } from "../../components/looks";
 
 /** Sign in again for a connection whose sign-in stopped working: the new one takes the old one's place (renewSignIn).

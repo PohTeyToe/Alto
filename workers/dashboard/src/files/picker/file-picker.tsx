@@ -33,7 +33,7 @@ import {
   type Place,
 } from "./picker";
 import { fileName } from "../../lib/shown-name";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { filesUnread } from "../listing/unread";
 import type { CloudFolder } from "../listing/cloud-tree";
 

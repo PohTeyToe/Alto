@@ -8,7 +8,7 @@ import {
   ImageCropperZoom,
   type ImageCrop,
 } from "@ui-sdk/react/image-cropper";
-import { IconButton } from "./Button";
+import { IconButton } from "./button";
 
 export { cropImage } from "@ui-sdk/react/image";
 export type { ImageCrop };

@@ -24,7 +24,7 @@ import { useHomeDrag } from "../shell/home/use-home-drag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
 import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/select-bar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
-import { Button, IconButton } from "../components/Button";
+import { Button, IconButton } from "../components/button";
 import { Icon } from "../components/Icon";
 import { findOpen, openApp } from "../files/opening/open-app";
 import { StorageBlocked } from "../lib/db";

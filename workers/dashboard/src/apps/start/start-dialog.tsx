@@ -7,7 +7,7 @@ import type { AppSummary } from "../records/model";
 import { mine } from "../../lib/brought";
 import { forkRefusal } from "../fork/fork";
 import { AppIcon } from "../../components/AppIcon";
-import { IconButton } from "../../components/Button";
+import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { Icon, type IconName } from "../../components/Icon";
 import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "../../components/looks";

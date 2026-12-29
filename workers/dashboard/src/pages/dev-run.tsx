@@ -7,7 +7,7 @@ import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { launch } from "../runtime/sandbox/sandbox";
 import { failed, say } from "../lib/say";
-import { ghostButton } from "../components/Button";
+import { ghostButton } from "../components/button";
 import { appMessage, appStage, appFrame } from "../components/looks";
 
 const devRun = "dev-run fills relative flex-1 min-w-0 min-h-0 flex flex-col";

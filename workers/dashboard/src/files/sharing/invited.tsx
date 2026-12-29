@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { useArmed } from "../../components/useArmed";
 import { answerInvite, INVITE_ANSWERED, invites, type Invite } from "./invitations";
 import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { TakeOverDialog, useHandOverAsks } from "./hand-over-dialogs";
 import type { HandOverAsk } from "./hand-over";
 

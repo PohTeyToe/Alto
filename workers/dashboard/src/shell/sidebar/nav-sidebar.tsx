@@ -39,7 +39,7 @@ import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/AppIcon";
 import { Avatar, initials } from "../../components/Avatar";
-import { Button, IconButton } from "../../components/Button";
+import { Button, IconButton } from "../../components/button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
 import { Notices } from "../notices/notices";

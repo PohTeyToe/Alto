@@ -12,7 +12,7 @@ import { waited } from "../../lib/stale-chunks";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import type { useUpdate } from "../../apps/updates/update";
 import { AppIcon } from "../../components/AppIcon";
-import { Button, IconButton } from "../../components/Button";
+import { Button, IconButton } from "../../components/button";
 import { Icon } from "../../components/Icon";
 import { useArmed } from "../../components/useArmed";
 

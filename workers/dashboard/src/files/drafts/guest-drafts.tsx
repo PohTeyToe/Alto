@@ -5,7 +5,7 @@ import { listApps } from "../../apps/records/store";
 import { allLiveFiles, onLiveFilesChanged } from "../livefile/records";
 import { liveFileTitle } from "../livefile/names";
 import { failed, say } from "../../lib/say";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { sheetLook } from "../../components/looks";
 import { claimDrafts, deleteDrafts, guestDrafts } from "./cloud-drafts";

@@ -8,7 +8,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import { draftGone, signInFrom } from "./guest-files";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/Icon";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { frameNotice } from "../../components/looks";
 
 /** The drafts whose words were closed, on this device: they aren't said again of the same one. */

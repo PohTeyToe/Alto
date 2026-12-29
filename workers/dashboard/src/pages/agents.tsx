@@ -12,7 +12,7 @@ import { useCopy } from "alto-ui/use-copy";
 import { AppIcon } from "../components/AppIcon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
 import { SignInAgain } from "../account/sign-in/sign-in-again";
-import { Button, IconButton, ghostButton } from "../components/Button";
+import { Button, IconButton, ghostButton } from "../components/button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { PinItem } from "../components/PinButton";

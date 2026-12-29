@@ -5,7 +5,7 @@ import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/AppIcon";
 import { Icon } from "./components/Icon";
-import { IconButton } from "./components/Button";
+import { IconButton } from "./components/button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./apps/install/drop-to-install";
 import { InstallLink } from "./apps/install/install-link";

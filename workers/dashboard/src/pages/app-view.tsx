@@ -73,7 +73,7 @@ import { NewTabPane } from "../shell/tabs/new-tab-pane";
 import { stepTo } from "../apps/start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../apps/fork/fork-button";
-import { Button, ghostButton, pillButton } from "../components/Button";
+import { Button, ghostButton, pillButton } from "../components/button";
 import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/Icon";
 import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/place-gone-notice";

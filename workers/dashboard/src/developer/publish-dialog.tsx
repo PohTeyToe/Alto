@@ -12,7 +12,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { publicHeritage } from "../apps/install/heritage";
 import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";
-import { ghostButton } from "../components/Button";
+import { ghostButton } from "../components/button";
 import { Dialog, dialogActions } from "../components/Dialog";
 import { Skeleton } from "../components/SkeletonReveal";
 import { appFieldError, sheetLook } from "../components/looks";

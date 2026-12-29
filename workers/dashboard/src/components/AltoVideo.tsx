@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { IconButton } from "./Button";
+import { IconButton } from "./button";
 import { Dialog } from "./Dialog";
 import { Icon, IconSwap } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";

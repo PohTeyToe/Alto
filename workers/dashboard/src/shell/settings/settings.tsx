@@ -48,7 +48,7 @@ import { AI_BILLING_DOCS } from "../../name";
 import { Icon } from "../../components/Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../lib/push";
 import type { PushDeviceSummary } from "../../../../cloud/push";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { SignInAgain } from "../../account/sign-in/sign-in-again";
 import { SESSION_APP } from "../../agents/sessions/session-client";
 import { ConfirmDialog } from "../../components/HomeSheets";

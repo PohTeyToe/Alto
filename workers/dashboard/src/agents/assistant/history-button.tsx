@@ -1,7 +1,7 @@
 // History, in the head of the assistant's panel: a menu with a new conversation, and the person's own, in Chat's own two sections, Pinned and Recents.
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { IconButton } from "../../components/Button";
+import { IconButton } from "../../components/button";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../../components/Menu";
 import { Skeleton } from "../../components/SkeletonReveal";

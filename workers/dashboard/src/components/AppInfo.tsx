@@ -8,7 +8,7 @@ import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { FileName, extOf } from "./FileName";
 import { LazyPart } from "./ErrorBoundary";
 import { AppIcon } from "./AppIcon";
-import { IconButton, ghostButton } from "./Button";
+import { IconButton, ghostButton } from "./button";
 import { Icon } from "./Icon";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";

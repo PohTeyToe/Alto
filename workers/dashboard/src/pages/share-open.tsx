@@ -25,7 +25,7 @@ import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../runtime/l
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { signIn } from "../account/sign-in/sign-in";
-import { Button } from "../components/Button";
+import { Button } from "../components/button";
 import { useArmed } from "../components/useArmed";
 import { Avatar } from "../components/Avatar";
 import { shownName } from "../lib/shown-name";

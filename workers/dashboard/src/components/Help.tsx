@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { setHomeView, useHomeView } from "../shell/home/home-view";
 import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
-import { IconButton } from "./Button";
+import { IconButton } from "./button";
 import { useTipsLeft } from "../shell/home/tips";
 import { headerBar } from "./looks";
 

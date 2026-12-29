@@ -5,7 +5,7 @@ import { ComputerIcon, File01Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { Glass } from "alto-ui/kit/glass";
 import type { AnyIcon } from "alto-ui/kit/icons";
 import { ListRow } from "alto-ui/kit/list-row";
-import { Button, IconButton, pillButton } from "../../components/Button";
+import { Button, IconButton, pillButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { guestDraftsOn } from "../../lib/guest";

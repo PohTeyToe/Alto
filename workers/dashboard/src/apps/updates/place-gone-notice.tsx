@@ -3,7 +3,7 @@ import { placesCaret } from "./build-moves";
 import { letGo } from "../../runtime/sandbox/frame-focus";
 import { placeGoneText, whilePlaceGone } from "./place-gone";
 import { Icon } from "../../components/Icon";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { frameNotice } from "../../components/looks";
 
 /** `name`: the app whose new page is shown. `said`: that page didn't put a caret in a field itself, so the person hears that theirs is gone. */

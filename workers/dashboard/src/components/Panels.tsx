@@ -5,7 +5,7 @@
 // shell's own, under its header: Alto's sidebar, flat along the window's start (NavSidebar.tsx), and the cards at its end (Sidebar.tsx, PagePanels.tsx).
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
-import { IconButton } from "./Button";
+import { IconButton } from "./button";
 import { besideDialog } from "../lib/beside-dialog";
 import { useKept } from "../platform/storage/use-kept";
 import { IconSwap, type IconName } from "./Icon";

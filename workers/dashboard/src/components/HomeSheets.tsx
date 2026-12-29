@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { FileName } from "./FileName";
-import { IconButton, ghostButton } from "./Button";
+import { IconButton, ghostButton } from "./button";
 import { Dialog, dialogActions } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";

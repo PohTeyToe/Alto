@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { FileName, extOf } from "../components/FileName";
 import { AppIcon } from "../components/AppIcon";
-import { Button, IconButton, ghostButton } from "../components/Button";
+import { Button, IconButton, ghostButton } from "../components/button";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";

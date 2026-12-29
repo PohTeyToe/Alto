@@ -1,7 +1,7 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate, useParams } from "react-router";
-import { Button } from "../components/Button";
+import { Button } from "../components/button";
 import { useAppFilePicker } from "../apps/install/drop-to-install";
 import { GooeyPlus, type GooeyAction } from "../shell/header/gooey-plus";
 import { AppFileItems } from "../components/AppFileItems";

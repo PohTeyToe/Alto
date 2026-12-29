@@ -3,7 +3,7 @@ import { LazyPart } from "../../components/ErrorBoundary";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/AppIcon";
-import { IconButton } from "../../components/Button";
+import { IconButton } from "../../components/button";
 import { floatBar } from "../../components/looks";
 import { glassParts, onThemeChanged } from "../../lib/theme";
 import { useKept } from "../../platform/storage/use-kept";

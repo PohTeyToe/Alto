@@ -19,7 +19,7 @@ import { HOME_TAB_ID } from "../tabs/tab-ids";
 import { TabIcon, useCloseTab } from "../tabs/tab-parts";
 import { useTabInfo } from "../tabs/tabs";
 import { Backgrounds } from "../home/background-choice";
-import { Button, IconButton } from "../../components/Button";
+import { Button, IconButton } from "../../components/button";
 import { FileTools } from "../../components/FileTools";
 import { Icon } from "../../components/Icon";
 import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./page-panels";

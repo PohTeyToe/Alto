@@ -3,7 +3,7 @@
 import { addBrought, broughtFrom, broughtName, quietBrought } from "../../lib/brought";
 import type { AppSummary } from "../records/model";
 import { failed } from "../../lib/say";
-import { Button, IconButton } from "../../components/Button";
+import { Button, IconButton } from "../../components/button";
 
 export function OpenedBar({ app, verifiedId }: { app: AppSummary; verifiedId?: string }) {
   const from = broughtFrom(app, verifiedId);

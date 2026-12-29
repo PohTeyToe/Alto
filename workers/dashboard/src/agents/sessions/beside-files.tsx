@@ -9,7 +9,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/mode
 import { filesOnHost } from "../../runtime/live-workers/saved-hosts";
 import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";
 import { fileName } from "../../lib/shown-name";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { agentsHint } from "../../components/looks";
 import { ownCloudTree } from "../../files/listing/own-cloud";
 

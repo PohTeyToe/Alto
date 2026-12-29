@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { AgentDots } from "./agent-dots";
 import { AltoFace } from "../../components/AltoFace";
 import { AppIcon } from "../../components/AppIcon";
-import { Button, ghostButton, IconButton } from "../../components/Button";
+import { Button, ghostButton, IconButton } from "../../components/button";
 import { Menu, MenuItem } from "../../components/Menu";
 import { PageSkeleton } from "../../components/SkeletonReveal";
 import { Tooltip } from "../../components/Tooltip";

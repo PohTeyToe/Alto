@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { AiSpendRow } from "./spend-limit";
 import { useAiGateway } from "../../components/useAiGateway";
 import { useArmed } from "../../components/useArmed";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 import { stopVoice } from "../capabilities/voice";
 import { loadCloudAi, onCloudAiChanged, putInstead } from "../../lib/ai-account";

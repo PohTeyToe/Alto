@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FileInput as FileInputRoot, FileInputDropzone, FileInputTrigger, formatFileSize, type FileRejection } from "@ui-sdk/react/file-input";
-import { Button } from "./Button";
+import { Button } from "./button";
 import { Icon } from "./Icon";
 
 const NONE: File[] = [];

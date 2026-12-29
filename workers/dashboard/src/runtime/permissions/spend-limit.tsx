@@ -11,7 +11,7 @@ import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import type { Unread } from "./grant-outbox";
 import { useAccount } from "../../account/session";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "./permissions";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 import { noticeLine, settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 
 type Choice = number | "none" | "custom";

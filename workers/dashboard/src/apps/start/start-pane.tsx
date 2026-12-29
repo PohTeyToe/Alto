@@ -2,7 +2,7 @@ import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import { Link, useLocation, useNavigate } from "react-router";
 import { FileName, extOf } from "../../components/FileName";
 import { AppIcon } from "../../components/AppIcon";
-import { Button, IconButton, ghostButton } from "../../components/Button";
+import { Button, IconButton, ghostButton } from "../../components/button";
 import { AccountButton } from "../../shell/header/header-menus";
 import { NavOpen } from "../../shell/sidebar/nav-sidebar";
 import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";

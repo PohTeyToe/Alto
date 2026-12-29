@@ -26,7 +26,7 @@ import { useOthers } from "../../apps/catalog/use-others";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "../../apps/catalog/app-acts";
 import { AppIcon } from "../../components/AppIcon";
-import { IconButton } from "../../components/Button";
+import { IconButton } from "../../components/button";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon, type IconName } from "../../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { InstalledApp } from "../records/model";
 import { forkRefusal } from "./fork";
 import { useAddMenu } from "../new-app";
-import { ghostButton } from "../../components/Button";
+import { ghostButton } from "../../components/button";
 
 /**
  * Fork, on a screen for an app that won't open (it can no longer open, it is too old, its publisher can't be reached):

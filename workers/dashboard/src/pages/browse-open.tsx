@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PageSkeleton } from "../components/SkeletonReveal";
-import { ghostButton } from "../components/Button";
+import { ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { openAt } from "../lib/opening";

@@ -9,7 +9,7 @@ import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lo
 import { initials } from "./link-access";
 import { shownName } from "../../lib/shown-name";
 import { Avatar } from "../../components/Avatar";
-import { Button, ghostButton } from "../../components/Button";
+import { Button, ghostButton } from "../../components/button";
 import { Dialog } from "../../components/Dialog";
 import { useArmed } from "../../components/useArmed";
 import { errorLine } from "../../components/looks";

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/AppIcon";
-import { Button, IconButton } from "../components/Button";
+import { Button, IconButton } from "../components/button";
 import { errorText } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon, type IconName } from "../components/Icon";
