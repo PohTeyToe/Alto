@@ -1,6 +1,6 @@
 // Frame's page: a design tool on an infinite canvas, one design per Alto file. A local file's design is kept in this
-// origin's IndexedDB (App.tsx, storage.ts); a cloud file's is its LiveWorker's, shared live with everyone on it
-// (SharedFile.tsx). The editor works on a pure document model (model/) whose every change is a batch of ops with its
+// origin's IndexedDB (app.tsx, storage.ts); a cloud file's is its LiveWorker's, shared live with everyone on it
+// (shared-file.tsx). The editor works on a pure document model (model/) whose every change is a batch of ops with its
 // inverse, so undo is a batch and a shared file sends the same batches.
 import "./styles.css";
 import { alto, CloudError } from "@alto-os/sdk";

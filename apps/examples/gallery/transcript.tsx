@@ -199,7 +199,7 @@ const callTitle = (action: Action, cwd?: string) => {
   return description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
 };
 
-/** How to link a file of the run to the example's Code tab, when the example has it (App.tsx). */
+/** How to link a file of the run to the example's Code tab, when the example has it (app.tsx). */
 const FileLinks = createContext<((path: string) => string | undefined) | undefined>(undefined);
 
 /** A file a command wrote to: a link to it in the Code tab when the example has it. */
@@ -1005,7 +1005,7 @@ export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: 
   const asked = useLoaded(prompt);
   const document = useLoaded(trajectory);
   const drawn = useGrammars(document);
-  // Until the run is read and its code can be drawn (a moment, and the gallery reads it ahead: App.tsx), the tab is its empty frame.
+  // Until the run is read and its code can be drawn (a moment, and the gallery reads it ahead: app.tsx), the tab is its empty frame.
   if ((prompt && asked === undefined) || (trajectory && !drawn)) return <div className="transcript-scroll" />;
   const { turns, cwd } = turnsOf(document, asked);
   const model = document && modelOf(document);

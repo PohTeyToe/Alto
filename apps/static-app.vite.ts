@@ -4,7 +4,7 @@
 // the app's folder name. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
-// lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
+// lazily on every open (Riff's app.tsx), whose files go into the startup list with the entry's.
 // Every app builds with React and Tailwind v4, so one that imports alto-ui (its
 // components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.

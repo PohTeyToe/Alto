@@ -55,7 +55,7 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     // Service workers, which Alto's sandbox runs apps with, work only here (project.yml, WKAppBoundDomains).
     config.limitsNavigationsToAppBoundDomains = true
     config.allowsInlineMediaPlayback = true
-    // The shell leaves its header out for this name (workers/dashboard/src/Layout.tsx NATIVE_BAR).
+    // The shell leaves its header out for this name (workers/dashboard/src/layout.tsx NATIVE_BAR).
     config.applicationNameForUserAgent = "AltoAgents/1"
     let view = WKWebView(frame: .zero, configuration: config)
     view.navigationDelegate = self

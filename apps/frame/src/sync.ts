@@ -1,5 +1,5 @@
 // A shared file's sync, as plain functions: what the page keeps between its Editor, which knows nothing of the wire,
-// and the file's Statewire host (backend/src/host.ts). SharedFile.tsx wires them to useStatewire.
+// and the file's Statewire host (backend/src/host.ts). shared-file.tsx wires them to useStatewire.
 import { MOVING } from "alto-ui/move-in";
 import type { Statewire } from "statewire";
 import type { Commands, Presence, State } from "../backend/src/host";

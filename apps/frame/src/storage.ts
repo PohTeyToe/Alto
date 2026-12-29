@@ -1,6 +1,6 @@
 // One design = one Alto live file. A local file's document is one JSON record in this origin's IndexedDB, keyed by the
 // live file's id; every file of the app shares the origin, so the id keeps them apart (as Markdown's store does). A
-// cloud file's document is its LiveWorker's (SharedFile.tsx), and only its viewport is kept here, beside it.
+// cloud file's document is its LiveWorker's (shared-file.tsx), and only its viewport is kept here, beside it.
 import { alto, CloudError, type LiveFile } from "@alto-os/sdk";
 import { Leaving } from "alto-ui/leaving";
 

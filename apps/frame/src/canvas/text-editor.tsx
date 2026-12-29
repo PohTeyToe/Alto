@@ -30,7 +30,7 @@ function TextArea() {
     return () => clearTimeout(timer);
   }, [editor, value]);
   useEffect(() => {
-    // Before the page's own last save (App.tsx useAutosave), and what a shared file still sends.
+    // Before the page's own last save (app.tsx useAutosave), and what a shared file still sends.
     const away = () => saveTextEdit(editor, written.current);
     const hidden = () => document.visibilityState === "hidden" && away();
     addEventListener("pagehide", away, true);

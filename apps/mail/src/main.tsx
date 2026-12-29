@@ -1,7 +1,7 @@
 // Mail's page: your mail, read-only. Folders and labels, a list, a search, and the message you open with its thread.
 // Everything comes from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which reads your Gmail through its publisher's
 // Google OAuth client or your own; this page never sees a token. Sign in with Google is the host's
-// (apps/shared/google/SignIn.tsx: liveWorker.oauth(gmail)). Nothing here sends, archives, labels
+// (apps/shared/google/sign-in.tsx: liveWorker.oauth(gmail)). Nothing here sends, archives, labels
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
