@@ -25,7 +25,7 @@ RUN apt-get update \
 # passes no -c, so it's the system config.
 RUN git config --system --add safe.directory /data/mirror.git \
   && git config --system --add safe.directory /host/alto.git
-COPY known_hosts /app/known_hosts
+COPY known-hosts /app/known_hosts
 COPY runner.mjs checks.mjs mirror-logs.mjs /app/
 # What this runner was installed from: it says when main's differ (runner.mjs OWN).
 COPY . /app/installed/
