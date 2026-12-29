@@ -9,6 +9,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 ## Unreleased
 
 - `alto.experimental.hosts` is out of the types: it is private to Alto's own Chat, and any other app is refused.
+- `alto-sdk pack`, `pack()` and `alto()` warn when a script of the page starts by importing a package by name
+  (`@alto-os/sdk`, say) and the page has no import map: no browser can load that script. The app packed without a word,
+  and the script never ran.
 
 ## 0.0.13
 

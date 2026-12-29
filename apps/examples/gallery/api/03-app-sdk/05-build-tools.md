@@ -33,6 +33,7 @@ console.log(result.out, result.files, result.size);
 - `index.html` also serves `/`. Check the web app manifest it links, or provide `manifest.webmanifest` or `manifest.json`. With none, the packer adds a default manifest and reports the name. If your page doesn’t link its manifest, the packer adds the link to the page in the bundle. Your files stay as they are. Use your own [manifest](#/manifest) for permissions and files.
 - The packer skips symlinks, the output bundle, the top-level `node_modules`, dotfiles apart from build metadata, and common credential filenames. It doesn’t inspect every file’s contents.
 - A `package.json` in the input root marks a project. The packer also leaves out package metadata, lockfiles, nested dependency installations and files ignored by its `.gitignore` rules.
+- The packer doesn’t bundle. If your page’s script imports a package by name, such as `@alto-os/sdk`, with no import map, the browser can’t load that script. The packer warns you. Build with the Vite plugin instead.
 - Use a clean, dedicated input directory. Check the resulting app files before publishing. Configuration, test data or source maps under a build directory can be visible to everyone who gets the app.
 
 [Try the plain HTML example](#/pack) or [look inside the bundle](#/file-format).

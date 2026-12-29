@@ -14,6 +14,7 @@ import { packFiles } from "../../app-bundle/src/pack.ts";
 import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { packedBundleError } from "../../app-bundle/src/swbn/manifest.ts";
 import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
+import { bareImport } from "./build/bare-imports.ts";
 import { defaultManifest } from "./build/default-manifest.ts";
 import { isBuildOutput, packedFolder } from "../../app-bundle/src/pack-walk.ts";
 
@@ -43,6 +44,7 @@ export interface PackResult {
  * "[hash]" of it) stays out, so a folder packs into itself again unchanged. With no web app manifest in the folder, the
  * bundle gets a default /manifest.webmanifest (defaultManifest's name, and package.json's description and icons found).
  * Where the page doesn't link the manifest, the page in the bundle does: an app is signed only with it. The folder stays as it is.
+ * Warns on the console when a script of the page imports a package by name, which no browser can load.
  */
 export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const root = resolve(dir);
@@ -77,6 +79,12 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
     // Byte for byte but for the link, whatever the page's encoding, and after its byte order mark.
     const [, bom, rest] = /^(\xef\xbb\xbf)?([^]*)$/.exec(Buffer.from(page.body).toString("latin1"))!;
     page.body = new Uint8Array(Buffer.from((bom ?? "") + linkManifest(rest!, found), "latin1"));
+  }
+  const bare = html === undefined ? undefined : bareImport(html, text);
+  if (bare) {
+    console.warn(
+      `alto: ${bare.file} imports "${bare.name}" by name, which a browser can't load, so that script won't run. Bundle the app first (Vite does, with alto() from @alto-os/sdk/vite), or give the page an import map.`,
+    );
   }
   const wbn = packFiles(files);
   const wrong = packedBundleError(readWbn(wbn));
