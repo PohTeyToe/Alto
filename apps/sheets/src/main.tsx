@@ -64,6 +64,7 @@ import {
   movingRows,
   parseAddr,
   parseRange,
+  pointAfter,
   rangeText,
   Refused,
   rowAfter,
@@ -258,9 +259,15 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const barInput = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
   const pointingDrag = useRef(false);
-  /** The sheet's row moves this page has followed, and the count its own latest move was sent at (its selection is set by hand). */
+  /** The sheet's row moves this page has followed. */
   const followed = useRef(moves.n);
-  const ownMove = useRef<number>(undefined);
+  /**
+   * This page's own insert or delete of rows on its way to the file. Rows move here when the file has moved them, so
+   * until then the selection stays where it is and the grid takes no changes: what is typed is held (`text`) and goes
+   * into the cell the selection moves to (column `col`), once the file has answered where the rows are (`done`) and
+   * this page has them. A click elsewhere meanwhile keeps the selection the person chose (`keep`).
+   */
+  const moving = useRef<{ col: number; text: string; keep?: boolean; done?: { row: number; count: number; moves: number; insert: boolean } }>(undefined);
   /** The changes, undos and redos whose answers are still to come, one behind the other. */
   const turns = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
@@ -345,10 +352,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       const key = fromEdit && addrAfter(e.key, fromEdit);
       if (key) setEditing({ ...e, key, seen: moves.n });
     }
-    if (ownMove.current === from) return;
     setActive((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
     setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
   }, [moves.n]);
+
+  // This page's own row move has arrived: the selection goes to its rows.
+  useLayoutEffect(() => placeMove(state), [moves.n]);
 
   // A reference a click put in: the caret goes after it.
   useLayoutEffect(() => {
@@ -454,7 +463,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         return false;
       }
       if (plan.select) selectRange(plan.select);
-      else ownMove.current = sheet.moves.n;
       return plan.run(commands).then(
         (next) => {
           from.current = from.current.filter((s) => s !== step);
@@ -480,7 +488,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   function startEdit(text?: string, arrows = false) {
-    if (editingRef.current) return;
+    if (editingRef.current || waitsForRows()) return;
     if (!canEdit) return setProblem("You can view this sheet. Its owner and editors change it.");
     setCorner(active);
     setEditing(activeEdit("cell", text, arrows));
@@ -518,7 +526,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /** Every cell in the selection gets `change` (cut down to the cells in use: inUse). */
   function format(change: Change) {
-    if (!canEdit) return;
+    if (!canEdit || waitsForRows()) return;
     const changes: Changes = {};
     for (const p of each(inUse(sel, cells))) changes[addr(p.r, p.c)] = change;
     perform(changes);
@@ -526,7 +534,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /** Delete: empties the selection's inputs; bold and formats stay, as in other spreadsheets. */
   function emptySelection() {
-    if (!canEdit) return;
+    if (!canEdit || waitsForRows()) return;
     const changes: Changes = {};
     for (const [key, cell] of Object.entries(cells)) {
       const p = parseAddr(key);
@@ -536,27 +544,60 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   function sort(descending: boolean) {
-    if (!commit()) return;
+    if (waitsForRows() || !commit()) return;
     const g = sortArea(cells, sel, active.c)?.g;
     if (!g || !canEdit || !Object.keys(sorting(cells, g, active.c, descending)).length) return;
-    ownMove.current = moves.n;
     track(commands.sort(rangeText(g), colName(active.c), descending, moves.n).then((done): Step => ({ kind: "sort", range: done.range, before: done.before, rows: done.rows, n: done.moves })));
   }
 
   /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo, made of what the file answers. */
   function moveRows(at: number, count: number) {
-    if (!canEdit || !commit()) return;
+    if (!canEdit || waitsForRows() || !commit()) return;
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
     if (!Object.keys(moved.changes).length) return;
-    ownMove.current = moves.n;
+    const held = (moving.current = { col: active.c, text: "" });
+    const landed = (insert: boolean) => (done: { row: number; moves: number }) => {
+      held.done = { row: done.row, count: Math.abs(count), moves: done.moves, insert };
+      placeMove(getState());
+    };
+    const refused = (e: unknown) => {
+      // Nothing moved: what was typed meanwhile goes where the selection is.
+      if (moving.current === held) moving.current = undefined;
+      if (held.text && !held.keep && !editingRef.current) setEditing(activeEdit("cell", held.text, true));
+      throw e;
+    };
     track(
       count > 0
-        ? commands.insertRows(at + 1, count, moves.n).then((done): Step => ({ kind: "insert", row: done.row, count, n: done.moves }))
-        : commands.deleteRows(at + 1, -count, moves.n).then((done): Step => ({ kind: "delete", row: done.row, count: -count, gone: done.gone, mend: done.mend, n: done.moves })),
+        ? commands.insertRows(at + 1, count, moves.n).then((done): Step => (landed(true)(done), { kind: "insert", row: done.row, count, n: done.moves }), refused)
+        : commands
+            .deleteRows(at + 1, -count, moves.n)
+            .then((done): Step => (landed(false)(done), { kind: "delete", row: done.row, count: -count, gone: done.gone, mend: done.mend, n: done.moves }), refused),
     );
-    const r = Math.min(at, MAX_ROWS - 1);
-    selectRange({ r1: r, c1: active.c, r2: count > 0 ? at + count - 1 : r, c2: active.c });
+  }
+
+  /**
+   * Puts the selection on this page's own rows once it has them (`sheet` counts the move the file answered): the rows
+   * put in, or the row that came up where rows were deleted. What was typed meanwhile opens as an edit there.
+   */
+  /** Whether this page's own rows are on their way and the selection waits for them: nothing is done to the cells meanwhile. */
+  const waitsForRows = () => !!moving.current && !moving.current.keep;
+  /** The person picked a cell themselves while their rows were on the way: the selection stays theirs. */
+  const choseCell = () => void (moving.current && (moving.current.keep = true));
+
+  function placeMove(sheet: State | undefined) {
+    const held = moving.current;
+    if (!held?.done || !sheet || sheet.moves.n < held.done.moves) return;
+    moving.current = undefined;
+    if (held.keep) return;
+    const since = movesSince(sheet.moves, held.done.moves) ?? [];
+    const top = held.done.insert ? rowAfter(held.done.row - 1, since) : pointAfter(held.done.row - 1, since);
+    if (top === undefined) return;
+    const r = Math.min(top, MAX_ROWS - 1);
+    selectRange({ r1: r, c1: held.col, r2: held.done.insert ? Math.min(r + held.done.count - 1, MAX_ROWS - 1) : r, c2: held.col });
+    if (!held.text || editingRef.current) return;
+    const key = addr(r, held.col);
+    setEditing({ key, seen: sheet.moves.n, initial: (sheet.cells[key]?.input ?? "").replace(/\r\n?/g, "\n"), text: held.text, arrows: true, from: "cell" });
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
@@ -585,8 +626,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData(COPY_ID, id);
     e.preventDefault();
-    copied.current = { id, g, cells: block, cut: cut && canEdit };
-    if (cut && canEdit) perform(clearing(cells, g));
+    copied.current = { id, g, cells: block, cut: cut && canEdit && !waitsForRows() };
+    if (cut && canEdit && !waitsForRows()) perform(clearing(cells, g));
   }
 
   /**
@@ -594,7 +635,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    * copy from this page goes in as its cells, each formula's references moved by as far as it moved (a cut's stay).
    */
   function pasteIn(e: ClipboardEvent) {
-    if (!canEdit) return;
+    if (!canEdit || waitsForRows()) return e.preventDefault();
     const text = e.clipboardData?.getData("text/plain") ?? "";
     e.preventDefault();
     const mine = copied.current && e.clipboardData?.getData(COPY_ID) === copied.current.id ? copied.current : undefined;
@@ -631,7 +672,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   async function importCsv(file: File) {
-    if (!canEdit || !commit()) return;
+    if (!canEdit || waitsForRows() || !commit()) return;
     if (file.size > MAX_FILE_BYTES) return setProblem(`That file is ${(file.size / 1e6).toFixed(1)} MB; a sheet takes a CSV of up to ${MAX_FILE_BYTES / 1e6} MB.`);
     const rows = parseRows(await file.text(), ",");
     const h = rows.length;
@@ -710,6 +751,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       return;
     }
     const mod = e.metaKey || e.ctrlKey;
+    const held = moving.current;
+    if (held && !held.keep) {
+      // This page's rows are on their way: typing is held for the cell the selection goes to; nothing else is done
+      // to cells that are about to move.
+      if (e.key.length === 1 && !mod) held.text += e.key;
+      else if (e.key === "Backspace") held.text = held.text.slice(0, -1);
+      if (!mod || e.key.toLowerCase() !== "z") return e.preventDefault();
+    }
     if (mod && !e.altKey) {
       const k = e.key.toLowerCase();
       if (k === "z") replay(!e.shiftKey);
@@ -830,6 +879,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function onPointerDown(e: ReactPointerEvent) {
     pointer.current = e.pointerType;
+    choseCell();
     const tr = (e.target as Element).closest?.("tbody th")?.parentElement;
     if (tr?.dataset.r) return selectHeader(e, { r: Number(tr.dataset.r) });
     // A touch or a pen picks a cell when it lifts without scrolling (onClick); a drag scrolls.
@@ -855,6 +905,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (pointer.current === "mouse") return;
     const p = cellAt(e.target);
     if (!p) return;
+    choseCell();
     if (p.r === active.r && p.c === active.c && !editingRef.current && canEdit) return startEdit();
     if (!commit()) return;
     select(p, false, false);
@@ -865,6 +916,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function selectHeader(e: ReactPointerEvent, at: { r?: number; c?: number }) {
     if (e.button !== 0) return;
     e.preventDefault();
+    choseCell();
     if (!commit()) return;
     if (at.c !== undefined) {
       setActive({ r: 0, c: e.shiftKey ? active.c : at.c });
@@ -1023,7 +1075,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
             spellCheck={false}
             value={name ?? rangeText(sel)}
             onChange={(e) => setName(e.target.value)}
-            onFocus={(e) => e.target.select()}
+            onFocus={(e) => (choseCell(), e.target.select())}
             onBlur={() => setName(undefined)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -1050,7 +1102,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
             readOnly={!canEdit}
             value={editing ? editing.text : (activeCell?.input ?? "")}
             placeholder={canEdit ? "A value, or a formula: =SUM(A1:A9)" : ""}
-            onFocus={() => canEdit && !editingRef.current && setEditing(activeEdit("bar"))}
+            onFocus={() => canEdit && !editingRef.current && (choseCell(), setEditing(activeEdit("bar")))}
             ref={barInput}
             onChange={(e) => setEditing({ ...(editingRef.current ?? activeEdit("bar")), text: e.target.value, pointing: undefined })}
             onKeyDown={onEditKey}
