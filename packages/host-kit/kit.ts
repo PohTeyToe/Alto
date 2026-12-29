@@ -272,7 +272,7 @@ type NamedOne<K, D, ToHost extends boolean, Depth extends 0[]> = K extends Leaf 
   : D extends Leaf ? false
   : K extends Promise<infer A> ? (D extends Promise<infer B> ? Named<A, B, ToHost, [...Depth, 0]> : false)
   : K extends (...args: infer P) => infer A ? (D extends (...args: infer Q) => infer B ? Every<Named<P, Q, Not<ToHost>, [...Depth, 0]> | Named<A, B, ToHost, [...Depth, 0]>> : false)
-  : K extends readonly unknown[] ? (D extends readonly unknown[] ? ([Places<K>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : [Places<D>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : Every<{ [P in Places<K>]: P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[Places<K>]>) : false)
+  : K extends readonly unknown[] ? (D extends readonly unknown[] ? ([Places<K>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : number extends D["length"] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : Every<{ [P in Places<K>]: P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[Places<K>]>) : false)
   : Every<{ [P in keyof K]-?: [K[P]] extends [undefined] ? true : P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[keyof K]>;
 /** A class: what making one takes, and the members both declare (the types may leave a method out, never a name of one they have). */
 type NamedValue<K, D> = K extends abstract new (...args: infer P) => infer I ? (D extends abstract new (...args: infer Q) => infer J ? Every<Named<P, Q, false> | Named<Pick<I, keyof I & keyof J>, Pick<J, keyof I & keyof J>, true>> : false) : Named<K, D, true>;

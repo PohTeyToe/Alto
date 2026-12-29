@@ -460,7 +460,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   files(signal?: AbortSignal): Promise<HostFile[]>;
   askAgain(): void;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
-  logins(): Promise<HostLogin[]>;
+  logins(signal?: AbortSignal): Promise<HostLogin[]>;
   /** Ends one of them at once. Kit 17. */
   endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
