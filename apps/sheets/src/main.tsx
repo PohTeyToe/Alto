@@ -511,6 +511,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
     const undo = back ? { cancel: false, accepted: false } : undefined;
+    const previous = pendingUndos.current.at(-1);
     const pair = back ? undefined : pendingUndos.current.pop();
     if (pair && pair === queuedUndo.current) pair.cancel = true;
     queuedUndo.current = undo;
@@ -521,7 +522,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       const step = from.current.at(-1);
       if (undo?.cancel && step?.kind === "cells") return undefined;
       const sheet = getState();
-      if (!step || !sheet) return undefined;
+      if (!sheet) return undefined;
+      if (!step) {
+        // An extra Undo shouldn't swallow Redo or let it past a refused Undo.
+        if (undo) undo.accepted = previous?.accepted ?? true;
+        return undefined;
+      }
       if (refusedSteps.has(step)) return undefined;
       const plan = replaying(step, back, sheet);
       if ("problem" in plan) {
