@@ -1029,8 +1029,10 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
     if (guest && !(session && url.pathname === "/api/cloud/token")) headers.set(GUEST_HEADER, guest);
     setClientIp(headers, request);
   }
-  // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
-  const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined });
+  // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer. A redirect
+  // the cloud answers is the browser's to follow (a sign-in's way to its provider, with the flow cookie): followed here, it
+  // would go back into the cloud.
+  const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" });
   let res: Response;
   try {
     res = await env.CLOUD.fetch(forward);
