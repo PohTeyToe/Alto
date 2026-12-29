@@ -7,7 +7,7 @@ import { settingsAside, settingsHint, settingsSaved } from "../../components/loo
 import { stopVoice } from "../capabilities/voice";
 import { loadCloudAi, onCloudAiChanged, putInstead } from "../../lib/ai-account";
 import { BUILT_IN, type InsteadAnswers } from "../../lib/ai-spend";
-import { onAccount } from "../../lib/cloud";
+import { onAccount } from "../../account/session";
 import { onOutboxChanged, pendingOf, type AccountCap } from "./grant-outbox";
 import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "./permissions";
 

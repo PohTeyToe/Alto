@@ -8,7 +8,8 @@ import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { CloudError, loadAccount, onSignIn } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
+import { loadAccount, onSignIn } from "../../account/session";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";

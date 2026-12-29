@@ -1,6 +1,7 @@
 import type { FramePorts } from "./ports";
 import type { InstalledApp } from "../../../lib/apps";
-import { CloudError, loadAccount } from "../../../lib/cloud";
+import { CloudError } from "../../../platform/cloud/request";
+import { loadAccount } from "../../../account/session";
 import { cloudWord } from "../../live-workers/hosts";
 import type { LiveFile } from "../../../lib/live-files";
 import { findOwnFile } from "../../../files/app-scope";

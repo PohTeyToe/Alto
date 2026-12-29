@@ -9,7 +9,7 @@ import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parse
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import type { Unread } from "./grant-outbox";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "./permissions";
 import { ghostButton } from "../../components/Button";
 import { noticeLine, settingsAside, settingsHint, settingsSaved } from "../../components/looks";

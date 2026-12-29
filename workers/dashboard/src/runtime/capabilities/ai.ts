@@ -11,7 +11,7 @@
 // (src/lib/ai-budget.ts), against the same limits and prices.
 import { CapabilityError, OtherProviderError } from "./errors";
 import { loadAiSettings } from "./settings";
-import { isUnread, loadAccount } from "../../lib/cloud";
+import { isUnread, loadAccount } from "../../account/session";
 import { cloudModel } from "../../lib/ai-account";
 import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../../lib/ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, onlyClaude, otherThanClaude, overLimitMessage, withCost } from "../../lib/ai-spend";

@@ -1,6 +1,6 @@
 import { drawn, NOT_DRAWN, PICTURE_ALLOW } from "./picture";
 import { noteShown, type InstalledApp } from "../../lib/apps";
-import { CloudError } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
 import { cleanText } from "../../lib/shown-name";
 import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
 import { openApp } from "../../files/opening/open-app";
