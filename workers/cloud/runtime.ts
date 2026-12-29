@@ -6,7 +6,7 @@
 // handed to anyone else).
 import { AGENT_NAME } from "./identity/auth/auth";
 import { BLOB_LIMITS } from "./blobs";
-import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
+import { FIRST_ORIGIN, KEPT_HEADERS } from "./runtime/network/egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
 import { FACET_RESTARTED } from "./runtime/runner/runner-reset";
 

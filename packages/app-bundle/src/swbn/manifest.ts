@@ -143,7 +143,7 @@ export interface ManifestInfo extends BootManifestInfo {
   /**
    * alto.network: the hosts the LiveWorkers may fetch (https only), or "public" for any public host (an app that
    * fetches URLs its user gives it). Missing means no host: a LiveWorker reaches nothing it did not declare. The
-   * Gateway's rules: workers/cloud/egress.ts.
+   * Gateway's rules: workers/cloud/runtime/network/egress.ts.
    */
   network?: "public" | string[];
 }

@@ -95,7 +95,7 @@ export interface InstalledApp {
   permissions?: FramePermission[];
   /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (swbn/manifest.ts declares). */
   apis?: Api[];
-  /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
+  /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/runtime/network/egress.ts). */
   network?: "public" | string[];
   /** The signed manifest's alto.embeddable: its pages other apps may show inside theirs (src/runtime/sandbox/embeds.ts). */
   embeddable?: string[];

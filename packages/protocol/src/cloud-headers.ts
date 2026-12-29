@@ -20,7 +20,7 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
 /**
  * A redirect of the app's server (its alto.server), for its own page: a browser hides one from a page's
  * `redirect: "manual"` fetch. @alto-os/sdk asks with it ("1"), and the cloud then answers 200 with
- * "<status> <address>" in it (workers/cloud/server-redirect.ts), which the SDK makes a redirect again (next/page.ts).
+ * "<status> <address>" in it (workers/cloud/runtime/network/server-redirect.ts), which the SDK makes a redirect again (next/page.ts).
  * Unasked (an older SDK), the redirect goes out as it is.
  */
 export const SERVER_REDIRECT_HEADER = "x-alto-server-redirect";

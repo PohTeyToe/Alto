@@ -4,7 +4,7 @@
 // runs a build only when its alto.network adds no host to what the person allowed: the networks of the builds their
 // shell ran or said they run (its own server calls, and POST /network, which the shell sends before the app's own
 // calls start: backend.ts uploadedBuild), together. Nothing a direct caller names ever counts as allowed.
-import { addedHosts } from "../../packages/app-bundle/src/swbn/network.ts";
+import { addedHosts } from "../../../../packages/app-bundle/src/swbn/network.ts";
 
 type Network = "public" | string[];
 export interface NetworkKv {

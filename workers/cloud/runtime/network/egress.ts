@@ -16,7 +16,7 @@
 // A host that can connect to the address it checked (nomOS, on Node) passes its own `lookup` and connects only to the
 // addresses the verdict answers, so no second answer is ever used.
 
-import { isPlatformHost, isPublicHost } from "../../packages/app-bundle/src/swbn/identity";
+import { isPlatformHost, isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity";
 
 export type Network = "public" | readonly string[];
 

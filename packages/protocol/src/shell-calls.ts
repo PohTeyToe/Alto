@@ -3,7 +3,7 @@
 // and the cloud refuses them from an app's own DBAT token (workers/cloud/app-entry.ts). `path` is the backend path
 // ("/actor/<id>/_delete"), with or without its query.
 export const shellOnlyCall = (path: string, method: string) =>
-  // The build the shell runs, whose alto.network the person allowed (workers/cloud/server-network.ts).
+  // The build the shell runs, whose alto.network the person allowed (workers/cloud/runtime/network/server-network.ts).
   /^\/network(?:[/?]|$)/.test(path) ||
   // The person's yes to the app knowing who they are (workers/cloud/identity/accounts/people.ts).
   /^\/agree(?:[/?]|$)/.test(path) ||

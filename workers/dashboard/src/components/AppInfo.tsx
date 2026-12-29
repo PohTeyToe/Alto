@@ -688,7 +688,7 @@ function Permissions({ did, name, declared, network }: { did: string; name: stri
   );
 }
 
-/** alto.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/egress.ts). */
+/** alto.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/runtime/network/egress.ts). */
 function networkDetail(network: "public" | string[]): string {
   return network === "public"
     ? "Declared by the app. Its backend can reach any public website over https, never a private network or Alto itself."

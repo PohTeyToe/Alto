@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { checkEgress, withoutKeys, type Network } from "../../egress";
+import { checkEgress, withoutKeys, type Network } from "./egress";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse } from "../../ai";
 import { declares, notDeclared, type Api } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { aiByRole, builtInRefuses } from "../../roles";
@@ -40,7 +40,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
     }
-    // The rules (workers/cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
+    // The rules (workers/cloud/runtime/network/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
     // name that resolves to a private address. Backends reach Alto services only through env.alto (bindings).
     const verdict = await checkEgress(url, allow);
     if (!verdict.ok) {

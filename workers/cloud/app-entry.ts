@@ -35,7 +35,7 @@ import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
 import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
 import { guestApp } from "./guest";
-import { readableRedirect } from "./server-redirect";
+import { readableRedirect } from "./runtime/network/server-redirect";
 import { type Call, appHeaders, safeDecode, signedOut, withoutParams, withoutPlatformHeaders } from "./runtime/requests";
 import { type Env, LIMITS, shellOrigins } from "./platform/config";
 import { log } from "./platform/log";

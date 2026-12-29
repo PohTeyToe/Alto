@@ -123,11 +123,11 @@ export { OriginError, bearerOf, checkShell, cliUrlApp } from "../../workers/clou
 export { RELAY_LIMITS, RelayExpired, relayClient, type RelayDelivery } from "../../workers/cloud/agents/relay/relay-client";
 export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobLog, type BlobObjects, type BlobRoom } from "../../workers/cloud/blobs";
 export { fileBlobObjects } from "./file-blobs";
-// The cloud Gateway's egress rule (workers/cloud/egress.ts), for a host that sends a box's fetches itself: pass a
+// The cloud Gateway's egress rule (workers/cloud/runtime/network/egress.ts), for a host that sends a box's fetches itself: pass a
 // `lookup` of your own and connect only to the addresses the verdict names, so no second DNS answer is ever used.
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
 // document), which may reach Alto's hosts as a box may not.
-export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/egress";
+export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/runtime/network/egress";
 // An app's server secrets as its publisher uploads them (workers/cloud/secrets.ts), checked against its DID document.
 export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/secrets";
 // How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
@@ -210,7 +210,7 @@ export const KIT_VERSION = 67;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
- * (alto.network "public"). Only the cloud runs one: its Gateway (workers/cloud/egress.ts) and Cloudflare's network keep it off
+ * (alto.network "public"). Only the cloud runs one: its Gateway (workers/cloud/runtime/network/egress.ts) and Cloudflare's network keep it off
  * private addresses, and a host beside a LAN can't promise that, since Node resolves a name again after any check.
  */
 export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {

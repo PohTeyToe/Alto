@@ -48,7 +48,7 @@ export interface Deployed {
   update?: string;
   /** alto.heritage: the apps this one says it was forked from. Credit only; a file's fork into it also asks its owner (AppRunner #forkCall). */
   heritage?: Heritage[];
-  /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
+  /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/runtime/network/egress.ts. */
   network: "public" | string[];
   /**
    * alto.apis: the Alto APIs the build may use (packages/app-bundle/src/swbn/manifest.ts APIS); its server's model

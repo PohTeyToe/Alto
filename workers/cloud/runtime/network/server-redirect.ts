@@ -1,5 +1,5 @@
 // A redirect of an app's server Worker, as its own page can read it (cloud-headers.ts SERVER_REDIRECT_HEADER).
-import { SERVER_REDIRECT_HEADER } from "../../packages/protocol/src/cloud-headers";
+import { SERVER_REDIRECT_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 
 /**
  * The server Worker's answer `res` to a request at `target`: a redirect with an address becomes a 200 that names both in

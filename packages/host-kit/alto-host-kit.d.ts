@@ -250,7 +250,7 @@ type BoxAnswers = {
  */
 export declare function boxPlatform(platform: BoxPlatform): (request: Request) => Promise<Response>;
 
-// --- Egress (workers/cloud/egress.ts): the cloud Gateway's rule for what a LiveWorker may fetch
+// --- Egress (workers/cloud/runtime/network/egress.ts): the cloud Gateway's rule for what a LiveWorker may fetch
 /** alto.network: the hosts listed, or "public" (any public host). */
 export type Network = "public" | readonly string[];
 /** checkEgress's answer: the addresses to connect to, or the refusal the app gets (its status and message). */

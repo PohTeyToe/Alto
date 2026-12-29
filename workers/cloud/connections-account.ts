@@ -44,7 +44,7 @@ import {
   type StreamedResult,
 } from "./connections";
 import { CUSTOM_ROW, CustomConnections, type CustomInput } from "./custom-connections";
-import { checkEgress } from "./egress";
+import { checkEgress } from "./runtime/network/egress";
 import { PROVIDERS, providerOf } from "./providers";
 import type { ConnectionsInfo } from "../../packages/app-bundle/src/swbn/manifest";
 
@@ -365,7 +365,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   /**
    * fetch for a custom connection's own traffic (its server, and its authorization server while signing in): the
-   * Gateway's rules for app code (workers/cloud/egress.ts: public https hosts only, never Alto's own or a private address),
+   * Gateway's rules for app code (workers/cloud/runtime/network/egress.ts: public https hosts only, never Alto's own or a private address),
    * and never a redirect, which comes back as the answer.
    */
   async #egress(url: URL, init: RequestInit): Promise<Response> {
