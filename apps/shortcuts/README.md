@@ -70,11 +70,12 @@ such as `person@example.com7` or `person@example.xn--`.
 `@মিতা` and `@ana@भारत.भारत`.
 
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
-It keeps fractions such as `⅝` and mixed numbers such as `4⅜` as written.
+It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`) as written.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
+Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
 With an ordinary space and no currency symbol, `1 200` gives two items.
 
 In `+34 612 345 678,42`, the last group of three stays with the phone number and `42` is a
