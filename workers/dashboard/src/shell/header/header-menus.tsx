@@ -18,7 +18,7 @@ import { Avatar, initials } from "../../components/Avatar";
 import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/Menu";
 import { useHelp, type HelpRow } from "../../components/Help";
 import { Icon } from "../../components/Icon";
-import { Notices } from "../notices/Notices";
+import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
 

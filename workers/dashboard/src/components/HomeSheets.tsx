@@ -8,7 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { WIDGET_SLOT } from "../files/browser/file-widgets";
-import type { HomeDrag } from "../shell/home/useHomeDrag";
+import type { HomeDrag } from "../shell/home/use-home-drag";
 import { chooses } from "alto-ui/marquee";
 import { appFieldError, appGrid, homeGridCells, iconLift, sheetLook, widgetCard } from "./looks";
 

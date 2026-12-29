@@ -8,7 +8,7 @@ import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, 
 import { LazyPart } from "../../components/ErrorBoundary";
 import { Tooltip } from "../../components/Tooltip";
 
-const loadPile = () => import("./NoticePile");
+const loadPile = () => import("./notice-pile");
 const NoticePile = lazy(() => loadPile().then((m) => ({ default: m.NoticePile })));
 const NoticeList = lazy(() => loadPile().then((m) => ({ default: m.NoticeList })));
 

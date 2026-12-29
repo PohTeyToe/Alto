@@ -42,7 +42,7 @@ import { Avatar, initials } from "../../components/Avatar";
 import { Button, IconButton } from "../../components/Button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
-import { Notices } from "../notices/Notices";
+import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/app-acts";

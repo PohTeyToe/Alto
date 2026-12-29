@@ -37,7 +37,7 @@ import { AccountButton } from "./shell/header/header-menus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
-import { NoticesCorner } from "./shell/notices/Notices";
+import { NoticesCorner } from "./shell/notices/notices";
 import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_FORK, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./shell/shell-actions";
@@ -48,7 +48,7 @@ import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
-import { Said } from "./shell/panels/Said";
+import { Said } from "./shell/panels/said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./platform/storage/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
@@ -86,7 +86,7 @@ const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen
 const loadMore = () => import("./shell/panels/more-panel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
 const AccountsDialog = lazy(() => import("./account/identity/accounts").then((m) => ({ default: m.AccountsDialog })));
-const SettingsDialog = lazy(() => import("./shell/settings/Settings").then((m) => ({ default: m.SettingsDialog })));
+const SettingsDialog = lazy(() => import("./shell/settings/settings").then((m) => ({ default: m.SettingsDialog })));
 
 /**
  * The pane an address opens Settings at, over Home. Settings has no page, but sign-ins still come back to these: a

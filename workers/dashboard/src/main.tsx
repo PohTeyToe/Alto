@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
-import { Layout } from "./Layout";
+import { Layout } from "./layout";
 import { AppRoute } from "./pages/app-view";
 import { Dashboard } from "./pages/dashboard";
 import { startUpdateChecks } from "./apps/updates/updates";
