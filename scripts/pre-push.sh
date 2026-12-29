@@ -9,8 +9,8 @@
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/checks/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
 # can't read it (scripts/checks/check-class-words.mjs), or changes the kit with a piece a server can't render (apps/registry/check.ts), or reads a key's isComposing outside packages/ui/src/keys.ts, or looks for the kit's dialogs by dialog[open], or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer
-# parses, or whose manifest names a DID its move isn't committed to, or takes away what the deploy's check waits for. No
-# typecheck (Simon, Dec 12): a build error is caught when the release builds.
+# parses, or whose manifest names a DID its move isn't committed to, or takes away what the deploy's check waits for.
+# Type errors are only noted (scripts/checks/note-types.mjs): they never refuse a push.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
 # A pull request gets the same checks on GitHub (.github/workflows/pr-checks.yml), fed its merge commit as a push to main.
@@ -92,6 +92,9 @@ while read -r _ local_sha remote_ref remote_sha; do
     node apps/registry/check.ts &
     pieces=$!
   fi
+  # The working tree's too: type errors, as a note.
+  node scripts/checks/note-types.mjs &
+  types=$!
   # Dev ports: each app's 10xxx numbers, once per app, named by more than one.
   ports=$(search -owE '10[0-9]{3}' ':(glob)apps/*/vite.config.ts') || status=1
   for port in $(echo "$ports" | sort -u | cut -d: -f2 | sort | uniq -d); do
@@ -217,6 +220,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   wait "$coverage" || status=1
   wait "$links" || status=1
   [ -z "$pieces" ] || wait "$pieces" || status=1
+  wait "$types"
   main_sha=$local_sha
 done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
