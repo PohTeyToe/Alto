@@ -17,7 +17,7 @@ import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
 import { callByDid, fileCopy } from "../lib/backend";
 import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, ownCloudFolders, peopleComing, loadAccount } from "../lib/cloud";
-import { cloudSignIn, liveWorkerHosts } from "../lib/live-workers/hosts";
+import { cloudSignIn, liveWorkerHosts } from "../runtime/live-workers/hosts";
 import { parseHostInput } from "../runtime/live-workers/host-client";
 import { CLOUD, purgeAt } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../runtime/live-workers/saved-hosts";

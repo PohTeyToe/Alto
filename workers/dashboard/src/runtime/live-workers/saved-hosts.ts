@@ -21,7 +21,7 @@
 // its metadata document (/oauth-client.json, served by the dashboard worker).
 import { limited, takenBack } from "../../lib/answer-limit";
 import { META, SAVED_HOSTS, committed, req, store } from "../../lib/db";
-import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost, type HostFile } from "../../lib/live-workers/hosts";
+import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost, type HostFile } from "./hosts";
 import {
   HostError,
   LiveWorkerHostClient,

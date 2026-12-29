@@ -5,7 +5,7 @@
 //   - Alto's controls (@alto-os/sdk's controlCall): /actors and /trash, a file's _info, _members, _profiles,
 //     _upgrade, _invite and _join, and what only the shell does (shellOnlyCall). They go to
 //     /api/cloud/app/v1/<path> on this origin with the app's token and its running build, which the shell adds
-//     itself, or to the host a file is on (the LiveWorker router, src/lib/live-workers/hosts.ts, which also picks a
+//     itself, or to the host a file is on (the LiveWorker router, src/runtime/live-workers/hosts.ts, which also picks a
 //     new file's host). The frame never sees that token.
 //   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
 //     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
@@ -21,7 +21,7 @@ import { unpressed } from "./first-open";
 import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
+import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "../runtime/live-workers/hosts";
 import { deviceId } from "./account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";

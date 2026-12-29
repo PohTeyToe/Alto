@@ -6,7 +6,7 @@ import { CloudError, cloudFile, loadAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { hostInSentence, installRef, liveFileForLiveWorker } from "../lib/files";
 import { listLiveFiles } from "../lib/live-files";
-import type { HostFile } from "../lib/live-workers/hosts";
+import type { HostFile } from "../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, hostClient, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { pageWait, shareOpen } from "../components/looks";

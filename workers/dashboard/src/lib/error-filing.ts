@@ -7,7 +7,7 @@ import { ENTRY_TRIES } from "../../entry-retry";
 import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import { isDevRun, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { liveWorkerHosts } from "./live-workers/hosts";
+import { liveWorkerHosts } from "../runtime/live-workers/hosts";
 import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../platform/telemetry/error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "../platform/telemetry/perf-reports";
 import { GUEST_TIMINGS, type Timing, type Timings } from "../platform/telemetry/timings";

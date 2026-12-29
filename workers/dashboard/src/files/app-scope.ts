@@ -14,7 +14,7 @@ import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree 
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "../lib/files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
-import type { LiveWorkerEntry } from "../lib/live-workers/hosts";
+import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { mayListFiles } from "../lib/public-apps";
 import { shownName } from "../lib/shown-name";

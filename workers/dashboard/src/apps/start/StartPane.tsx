@@ -32,7 +32,7 @@ import { onLiveFilesChanged } from "../../lib/live-files";
 import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
 import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
 import { signIn } from "../../lib/sign-in";
-import { askHostsAgain } from "../../lib/live-workers/hosts";
+import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";

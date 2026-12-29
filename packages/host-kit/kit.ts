@@ -43,7 +43,7 @@ export function bundleManifest(bytes: Uint8Array): ManifestJson | undefined {
 export { FILE_STORAGE_BYTES, RESERVED_METHODS, backendModules, noMethod } from "../../workers/cloud/runtime";
 export { BOX_PLATFORM, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, type BoxAttach, type BoxCaller, type BoxPlatform, type BoxedLiveWorker } from "./box";
 export { CLOUD, ROLES, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
-export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/lib/live-workers/hosts";
+export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/runtime/live-workers/hosts";
 export {
   APP_HEADER,
   DISCOVERY_PATH,
@@ -258,10 +258,10 @@ export type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
   Holds<false extends FieldsMatch ? false : true>,
-  Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,
-  Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
-  Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
-  Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerHost>>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerEntry>>,
+  Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/runtime/live-workers/hosts").AppRef>>,
+  Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/runtime/live-workers/hosts").HostedApp>>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerHost>>,
   Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostLogin>>,
   Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/auth").Person>>,
   Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,

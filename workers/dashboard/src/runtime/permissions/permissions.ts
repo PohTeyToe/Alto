@@ -35,7 +35,7 @@ import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
 export type Capability = AppCapability | "notifications" | "agents" | "names";
 import { promptQueue } from "../../lib/prompt-queue";
-import { cloudWord } from "../../lib/live-workers/hosts";
+import { cloudWord } from "../live-workers/hosts";
 /** The capabilities that are a provider's connection (src/account/connections/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";

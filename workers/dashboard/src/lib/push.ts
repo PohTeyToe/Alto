@@ -20,7 +20,7 @@ import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { standing } from "./ai-account";
 import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../cloud/push";
-import { cloudWord } from "./live-workers/hosts";
+import { cloudWord } from "../runtime/live-workers/hosts";
 
 /** Settings shows Notifications (it waited for apps to be able to ask for the grant). */
 export const PUSH_READY = true;

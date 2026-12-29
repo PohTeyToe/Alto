@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { watchListing } from "./partial-results";
 import { filesSoFar, keepingFiles, type FileTree, type ListingState } from "../lib/files";
 import { onLiveFilesChanged } from "../lib/live-files";
-import { askHostsAgain } from "../lib/live-workers/hosts";
+import { askHostsAgain } from "../runtime/live-workers/hosts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 
 /**

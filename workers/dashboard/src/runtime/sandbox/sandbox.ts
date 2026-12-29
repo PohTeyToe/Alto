@@ -23,7 +23,7 @@ import {
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { cleanText } from "../../lib/shown-name";
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
-import { NO_ANSWER, cloudWord, liveWorkerHost } from "../../lib/live-workers/hosts";
+import { NO_ANSWER, cloudWord, liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../../lib/live-files";
 import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../../lib/files";

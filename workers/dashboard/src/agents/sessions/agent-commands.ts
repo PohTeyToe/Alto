@@ -17,7 +17,7 @@ import { connection } from "../../lib/db.ts";
 import { deviceCode, deviceKey } from "../../account/identity/device-key";
 import { nameFor } from "../../platform/storage/storage-move";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
-import { cloudWord } from "../../lib/live-workers/hosts";
+import { cloudWord } from "../../runtime/live-workers/hosts";
 
 export interface CommandFile {
   id: string;

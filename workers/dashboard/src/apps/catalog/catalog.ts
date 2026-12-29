@@ -36,7 +36,7 @@ import { startStoreBoot } from "../../lib/store-boot";
 import { isStartId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../platform/telemetry/timing-watch";
 import { storeChecked } from "../updates/updates";
-import { cloudWord } from "../../lib/live-workers/hosts";
+import { cloudWord } from "../../runtime/live-workers/hosts";
 
 const CATALOG_URL = "/apps/catalog.json";
 const UNPUBLISHED_URL = "/apps/unpublished.json";

@@ -4,7 +4,7 @@ import { filesBeside, type BesideFile } from "./session-client";
 import { ownCloudTree, WHOLE } from "../../lib/cloud";
 import { withoutTryFiles } from "../../lib/try-list";
 import { loadFileTree } from "../../lib/files";
-import { liveWorkerHosts, type HostFile } from "../../lib/live-workers/hosts";
+import { liveWorkerHosts, type HostFile } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
 import { filesOnHost } from "../../runtime/live-workers/saved-hosts";
 import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";

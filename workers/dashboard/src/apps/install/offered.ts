@@ -6,7 +6,7 @@ import { listApps } from "../../lib/apps";
 import type { CatalogApp } from "../catalog/catalog";
 import { CloudError, askOffered, ownCloudFile, type Invite } from "../../lib/cloud";
 import type { FileAt } from "../../runtime/sandbox/embed-file";
-import { cloudWord, type AppRef } from "../../lib/live-workers/hosts";
+import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";
 
 /** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/offers.ts). */
 export async function offered(did: string): Promise<void> {

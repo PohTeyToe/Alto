@@ -15,7 +15,7 @@ import { HttpRangeSource } from "../../../../packages/app-bundle/src/swbn/range"
 import { BUNDLE_MAX_BYTES } from "../../../../packages/app-bundle/src/swbn/updates";
 import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
-import type { AppRef, HostFile } from "./live-workers/hosts";
+import type { AppRef, HostFile } from "../runtime/live-workers/hosts";
 import type { Publishing } from "../../../cloud/mint";
 import type { StorageUse } from "../../../cloud/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";

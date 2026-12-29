@@ -21,7 +21,7 @@ import { loadAccount } from "../../lib/cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../platform/storage/kept";
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
-import { cloudWord } from "../../lib/live-workers/hosts";
+import { cloudWord } from "../../runtime/live-workers/hosts";
 import { ShellError } from "../../lib/shell-error";
 
 const personNow = async (): Promise<string> => {

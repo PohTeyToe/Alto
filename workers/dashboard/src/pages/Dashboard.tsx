@@ -51,7 +51,7 @@ import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../lib/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
-import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../lib/live-workers/hosts";
+import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
 import {

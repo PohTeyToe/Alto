@@ -9,7 +9,7 @@ import { Menu, MenuItem } from "../../components/Menu";
 import type { InstalledApp } from "../../lib/apps";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import { DEVICE, hostInSentence, hostLabel, type NewFileAt } from "../../lib/files";
-import { isServerHost } from "../../lib/live-workers/hosts";
+import { isServerHost } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";
 

@@ -8,7 +8,7 @@
 // One request at a time; FilePicker answers it.
 import { getApp, listApps, type InstalledApp } from "../../lib/apps";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../lib/live-workers/hosts";
+import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { asTheyCome } from "../partial-results";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "../../lib/backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../lib/live-files";
