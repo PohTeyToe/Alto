@@ -20,7 +20,7 @@ import { TabIcon, useCloseTab } from "../tabs/tab-parts";
 import { useTabInfo } from "../tabs/tabs";
 import { Backgrounds } from "../home/background-choice";
 import { Button, IconButton } from "../../components/button";
-import { FileTools } from "../../components/FileTools";
+import { FileTools } from "../../components/file-tools";
 import { Icon } from "../../components/icon";
 import { Choice, PanelHead, SwitchRow, panelBody, sectionName } from "./page-panels";
 import { UnderPanel, useIsMobile } from "../../components/panels";

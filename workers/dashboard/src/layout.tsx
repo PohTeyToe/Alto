@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { TabName } from "./components/file-name";
 import { TabSelection, useTabSlide } from "./components/tabs";
-import { useReorder } from "./components/useReorder";
+import { useReorder } from "./components/use-reorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/app-icon";
 import { Icon } from "./components/icon";
@@ -79,7 +79,7 @@ const FilePicker = lazy(() => import("./files/picker/file-picker").then((m) => (
 const ShareSheet = lazy(() => import("./files/sharing/share-sheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialog").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./runtime/permissions/permission-prompts").then((m) => ({ default: m.PermissionPrompts })));
-const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
+const VoiceNotice = lazy(() => import("./components/voice-notice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./agents/tools/agent-bridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./shell/search/quick-open");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));

@@ -8,7 +8,7 @@ import { copyText } from "alto-ui/clipboard";
 import { Avatar, initials } from "../components/avatar";
 import { Button, ghostButton } from "../components/button";
 import { errorText } from "../components/error-boundary";
-import { NothingHere } from "../components/NothingHere";
+import { NothingHere } from "../components/nothing-here";
 import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
 import { alone, errorLine, pageGrows, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";

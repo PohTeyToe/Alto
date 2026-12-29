@@ -3,13 +3,13 @@
 import { createElement, lazy, type ComponentProps } from "react";
 import { LazyPart } from "./error-boundary";
 
-type Parts = typeof import("./MenuParts");
+type Parts = typeof import("./menu-parts");
 let parts: Parts | undefined;
 let loading: Promise<Parts> | undefined;
 
 /** Loads the menus' code, once: again after a load that failed. */
 export const loadMenus = () =>
-  (loading ??= import("./MenuParts").then(
+  (loading ??= import("./menu-parts").then(
     (m) => (parts = m),
     (e: unknown) => {
       loading = undefined;
@@ -37,4 +37,4 @@ export const MenuWords = (props: ComponentProps<Parts["MenuWords"]>) => createEl
 export const MenuSeparator = () => createElement(parts!.MenuSeparator);
 export const MenuNews = (props: ComponentProps<Parts["MenuNews"]>) => createElement(parts!.MenuNews, props);
 export const MenuLabel = (props: ComponentProps<Parts["MenuLabel"]>) => createElement(parts!.MenuLabel, props);
-export const MenuChoices = <T extends string>(props: ComponentProps<typeof import("./MenuParts").MenuChoices<T>>) => createElement(parts!.MenuChoices<T>, props);
+export const MenuChoices = <T extends string>(props: ComponentProps<typeof import("./menu-parts").MenuChoices<T>>) => createElement(parts!.MenuChoices<T>, props);

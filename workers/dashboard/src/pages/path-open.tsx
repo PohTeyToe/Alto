@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NothingHere } from "../components/NothingHere";
+import { NothingHere } from "../components/nothing-here";
 import { SkeletonWait } from "../components/skeleton-reveal";
 import { useLocation, useNavigate } from "react-router";
 import { appToken, useAccount } from "../account/session";
