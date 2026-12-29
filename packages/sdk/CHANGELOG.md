@@ -8,6 +8,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `alto.experimental.site()`: what the website that embeds the app offers it (`services.unstable_tools` of
+  `@alto-os/shell` 0.0.12). `tools()` lists it and `call(name, input)` calls one. In Alto, in a tab of its own and on a site
+  that offers nothing, the list is empty and a call rejects with `"not-offered"`. Experimental: it may change or go.
 - Breaking, types and answers that now say what Alto does:
   - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links. An app that still passes
     one no longer compiles against this version; built with an older one, it is answered as before.

@@ -45,12 +45,14 @@ type Asked<F extends string> = { [K in SdkRequestName]: ShellRequestShapes[K] ex
 
 export function ask<K extends Asked<"reply">>(type: K, data?: ShellRequestData<K>, timeoutMs?: number, transfer?: Transferable[]): Promise<ShellRequestReply<K>>;
 export function ask<K extends Asked<"ops">, O extends ShellRequestOp<K>>(type: K, data: { op: O } & ShellRequestOpData<K, O>, timeoutMs?: number, transfer?: Transferable[]): Promise<ShellRequestOpReply<K, O>>;
-/** Asks the Alto shell; it answers only frames it opened, on their own origin. */
+export function ask<T>(type: "alto:experimental-site", data: object, timeoutMs?: number, transfer?: Transferable[], press?: boolean): Promise<T>;
+/** Asks the Alto shell; it answers only frames it opened, on their own origin. `press`: with the browser's word on whether the person just pressed here. */
 export function ask<T>(
-  type: SdkRequestName,
+  type: SdkRequestName | "alto:experimental-site",
   data: object = {},
   timeoutMs = 20_000,
   transfer: Transferable[] = [],
+  press = false,
 ): Promise<T> {
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
   const id = `${Date.now()}-${nextSeq()}`;
@@ -74,7 +76,8 @@ export function ask<T>(
     };
     addEventListener("message", onMessage);
     // The request carries nothing secret; the answer goes to this origin only.
-    window.parent.postMessage({ ...data, type, id }, origin ?? "*", transfer);
+    if (press) window.parent.postMessage({ ...data, type, id }, { targetOrigin: origin ?? "*", transfer, includeUserActivation: true } as WindowPostMessageOptions);
+    else window.parent.postMessage({ ...data, type, id }, origin ?? "*", transfer);
   });
 }
 
