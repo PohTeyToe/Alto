@@ -28,7 +28,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState, type Statewir
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { asSeen } from "alto-ui/as-seen";
-import { ID, MAX_CHARS, MAX_MESSAGES, MAX_THREADS, MAX_TITLE, allSeen, titleFrom, type Message, type State, type Thread, type ThreadSession } from "./inbox";
+import { ID, MAX_CHARS, MAX_MESSAGES, MAX_THREADS, MAX_TITLE, allSeen, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../../shared/inbox";
 
 export type { State };
 export type Commands = {

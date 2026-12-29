@@ -26,7 +26,7 @@ import { TRY_AGAIN, useOnce } from "alto-ui/once";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
-import { allSeen, MAX_CHARS, seenIn, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
+import { allSeen, MAX_CHARS, seenIn, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../shared/inbox";
 import type { Commands } from "../backend/src/host";
 
 /**
