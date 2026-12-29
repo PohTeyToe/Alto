@@ -5,7 +5,6 @@
 // Run, it is the CLI; imported (an install's src/dev-tool.ts), it only lends its devCommand.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { alto } from "../src/alto.ts";
 import { builtInDevCommands } from "../src/dev-tool.ts";
 import * as commands from "./commands.mjs";
 import { runCli } from "../bin/run.js";
@@ -21,4 +20,7 @@ const ran = (() => {
     return false;
   }
 })();
-if (ran) runCli(alto, self);
+if (ran) {
+  const { alto } = await import("../src/alto.ts");
+  runCli(alto, self);
+}
