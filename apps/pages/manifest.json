@@ -9,6 +9,13 @@
     "apis": ["files", "ai", "microphone"],
     "did": "did:web:alto-os.com:apps:pages",
     "extension": "pages",
+    "templates": [
+      { "name": "Guide to Pages", "path": "/?template=Guide%20to%20Pages" },
+      { "name": "Design system", "path": "/?template=Design%20system" },
+      { "name": "Components", "path": "/?template=Components" },
+      { "name": "Skill", "path": "/?template=Skill" },
+      { "name": "Meeting notes", "path": "/?template=Meeting%20notes" }
+    ],
     "update": "https://alto-os.com/apps/pages/feed.json",
     "actors": { "Pages": { "main": "backend.js" } },
     "mcp": true,

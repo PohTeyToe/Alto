@@ -1,12 +1,15 @@
-// New, in a panel beside an app's start page (start-pane.tsx): the file's name, and where it is kept, where there is a
-// choice of it: the hosts there are, and in the cloud a folder. With no name and no folder it is what New makes
-// anywhere (files/create.ts newOf), a draft for an app whose files start as one.
-import { useId, useState } from "react";
+// New, in a panel beside an app's start page (start-pane.tsx), as the kit's Panel shows what is selected: the file as it
+// will be, then its name and where it is kept, a row each: the host, where there is a choice of it, and in the cloud a
+// folder. With no name and no folder it is what New makes anywhere (files/create.ts newOf), a draft for an app whose files
+// start as one.
+import { useEffect, useRef, useState } from "react";
+import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
 import { Button } from "../../components/button";
-import { ChoiceField, field, fieldLabel as label } from "../../components/choice-field";
+import { RowChoice, rowField } from "../../components/choice-field";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import { MenuItem } from "../../components/menu";
+import { PanelCover, panelRows, panelFoot } from "../../shell/panels/page-panels";
 import type { InstalledApp } from "../records/model";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import type { NewFileAt } from "../../files/create";
@@ -14,69 +17,84 @@ import { isServerHost } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";
 import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
+import { AppCover, CardPage } from "./cards";
 
 /** `hosts`: where it can be kept, the likeliest first; this device alone for an app that keeps none elsewhere. */
-export function NewFilePanel({ app, hosts, folders, busy, onMake }: { app: InstalledApp; hosts: string[]; folders: { id: string; path: string }[]; busy: boolean; onMake: (at: NewFileAt) => void }) {
-  const group = useId();
+export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClose }: { app: InstalledApp; hosts: string[]; folders: { id: string; path: string }[]; busy: boolean; onMake: (at: NewFileAt) => void; /** Opens files that are there already, on a host. */ onOpen?: () => void; onClose: () => void }) {
   const [name, setName] = useState("");
+  // Not autoFocus: that scrolls the page sideways to the panel, which is still on its way in.
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => first.current?.focus({ preventScroll: true }), []);
   const [host, setHost] = useState(() => (app.placement === "server" ? hosts.find(isServerHost) : undefined) ?? hosts[0]!);
   const [picked, setFolder] = useState(() => lastPlace(app.bundleId)?.folder ?? "");
   // The last one may be gone since.
   const folder = folders.find((f) => f.id === picked);
   // Only the cloud and this device name a file as it is made; another host names it after its app.
   const named = host === CLOUD || host === DEVICE;
+  const unnamed = host === CLOUD && !folder && startsAsDraft(app) ? "Untitled" : app.name;
   return (
     <form
-      className="px-2 pt-1 flex flex-col gap-5"
+      className="flex-1 min-h-0 flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy) onMake({ host, folder: host === CLOUD ? (folder?.id ?? "") : "", name: named ? name.trim() : "" });
       }}
     >
-      {named && (
-        <label className="flex flex-col gap-1.5">
-          <span className={label}>Name</span>
-          <input autoFocus type="text" className={`${field} placeholder:text-kit-ink-2`} placeholder={host === CLOUD && !folder && startsAsDraft(app) ? "Untitled" : app.name} maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-      )}
-      {hosts.length > 1 ? (
-        <section className="flex flex-col gap-1.5" aria-labelledby={group}>
-          <h3 id={group} className={`m-0 font-normal ${label}`}>Keep it on</h3>
-          <div role="radiogroup" aria-labelledby={group} className="-mx-2 flex flex-col">
-            {hosts.map((h) => (
-              <label key={h} className="relative flex items-center gap-2.5 h-8 px-2 rounded-[10px] text-ui leading-ui cursor-pointer hover:bg-kit-hover has-focus-visible:bg-kit-hover">
-                <input type="radio" className="absolute opacity-0 pointer-events-none" name={group} checked={h === host} onChange={() => setHost(h)} />
-                <HostIcon host={h} size={16} />
-                <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{hostLabel(h)}</span>
-                {h === host && <Icon name="tick-02" size={16} />}
-              </label>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <p className={`m-0 flex items-center gap-2 ${label}`}>
-          <HostIcon host={host} size={16} />
-          Kept on {hostInSentence(host)}
-        </p>
-      )}
-      {host === CLOUD && folders.length > 0 && (
-        <ChoiceField label="Folder" media={<Icon name="folder-01" size={16} />} text={folder?.path ?? "Top of your files"}>
-          <MenuItem checked={!folder} onClick={() => setFolder("")}>
-            Top of your files
-          </MenuItem>
-          {folders.map((f) => (
-            <MenuItem key={f.id} checked={f === folder} onClick={() => setFolder(f.id)}>
-              {f.path}
-            </MenuItem>
-          ))}
-        </ChoiceField>
-      )}
-      {app.placement === "server" && !isServerHost(host) && (
-        <p className={`m-0 ${label}`}>
-          {app.name} works best on a server. Agents reach it only while {host === DEVICE ? "this device" : hostInSentence(host)} is awake.
-        </p>
-      )}
-      <Button type="submit" disabled={busy}>Create</Button>
+      <PanelCover
+        cover={
+          <AppCover app={app}>
+            <span className="absolute inset-0 pt-7 flex justify-center [&>*]:flex-none [&>*]:w-40">
+              <CardPage app={app}>{(named && name.trim()) || unnamed}</CardPage>
+            </span>
+          </AppCover>
+        }
+        name="New file"
+        about={`In ${app.name}`}
+        onClose={onClose}
+      />
+      <div className={panelRows}>
+        <SettingsSection>
+          {named && (
+            <SettingsRow label="Name">
+              <input ref={first} type="text" className={`${rowField} w-44 placeholder:text-kit-ink-2 pointer-coarse:text-[length:16px]`} placeholder={unnamed} aria-label="Name" maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+            </SettingsRow>
+          )}
+          <SettingsRow label="Keep it on" about={app.placement === "server" && !isServerHost(host) ? `${app.name} works best on a server. Agents reach it only while ${host === DEVICE ? "this device" : hostInSentence(host)} is awake.` : undefined}>
+            {hosts.length > 1 ? (
+              <RowChoice label="Keep it on" media={<HostIcon host={host} size={16} />} text={hostLabel(host)}>
+                {hosts.map((h) => (
+                  <MenuItem key={h} media={<HostIcon host={h} size={16} />} checked={h === host} onClick={() => setHost(h)}>
+                    {hostLabel(h)}
+                  </MenuItem>
+                ))}
+              </RowChoice>
+            ) : (
+              <span className="flex items-center gap-1.5 text-kit-ink-2">
+                <HostIcon host={host} size={16} />
+                {hostLabel(host)}
+              </span>
+            )}
+          </SettingsRow>
+          {host === CLOUD && folders.length > 0 && (
+            <SettingsRow label="Folder">
+              <RowChoice label="Folder" media={<Icon name="folder-01" size={16} />} text={folder?.path ?? "Top of your files"}>
+                <MenuItem checked={!folder} onClick={() => setFolder("")}>
+                  Top of your files
+                </MenuItem>
+                {folders.map((f) => (
+                  <MenuItem key={f.id} checked={f === folder} onClick={() => setFolder(f.id)}>
+                    {f.path}
+                  </MenuItem>
+                ))}
+              </RowChoice>
+            </SettingsRow>
+          )}
+        </SettingsSection>
+      </div>
+      <footer className={panelFoot}>
+        {onOpen && <Button outlined disabled={busy} onClick={onOpen}>Open a file…</Button>}
+        <Button type="submit" disabled={busy}>Create</Button>
+      </footer>
     </form>
   );
 }

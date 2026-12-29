@@ -1828,6 +1828,21 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
     editor?.fill(made, { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
   }
 
+  // Opened from Alto's start page to begin from a template (the manifest's alto.templates), a page with nothing on it is filled in once it can be written on. The address
+  // forgets it first, so a page emptied later isn't filled again as it reloads.
+  useEffect(() => {
+    const asked = () => {
+      const name = new URLSearchParams(location.search).get("template");
+      if (name === null || !editor || !canEdit) return;
+      history.replaceState(history.state, "", location.pathname);
+      const picked = TEMPLATES.find((t) => t.name === name);
+      if (picked && blank) start(picked, false);
+    };
+    asked();
+    addEventListener("popstate", asked);
+    return () => removeEventListener("popstate", asked);
+  });
+
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
   const headed = blocks.filter((b) => b.kind === "h1" || b.kind === "h2" || b.kind === "h3");
   const shallowest = Math.min(...headed.map((b) => Number(b.kind[1])));

@@ -4,11 +4,16 @@
 // a card lit by its own icon; its files, for an app the person keeps files in; its sandbox, the app itself to try
 // where it can run in one, and its code; and what is known of it, a fact a line. Then, where the app has them: what it
 // may use, where its builds come from, and what it offers agents.
-import { lazy, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { FileName, extOf } from "./file-name";
 import { LazyPart } from "./error-boundary";
 import { AppIcon } from "./app-icon";
-import { IconButton, ghostButton } from "./button";
+import { Button, IconButton, ghostButton } from "./button";
+import { RowChoice } from "./choice-field";
+import { VerifiedMark } from "./verified";
+import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
+import { copyText } from "alto-ui/clipboard";
+import { panelFoot, panelRows } from "../shell/panels/page-panels";
 import { Icon } from "./icon";
 import { Dialog } from "./dialog";
 import { Menu, MenuItem } from "./menu";
@@ -54,7 +59,7 @@ import {
   updateMode,
   updateStatus,
 } from "../apps/updates/updates";
-import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, previewPanel } from "./looks";
+import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, plainButtons, previewPanel } from "./looks";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { appManifest, servesMcp } from "../apps/bundles/manifest";
 import { moveStatus, type DidMove } from "../apps/updates/identities";
@@ -65,8 +70,11 @@ import type { HomeFile } from "../files/listing/entries";
 /** The page of what is known of an app: each part under its heading. */
 const aboutPage = "about grid grid-cols-[minmax(0,1fr)] gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&>section]:grid-cols-[minmax(0,1fr)] [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]";
 
-/** A panel's page, in the panel's own colors. */
-const panelPage = `${appInfo} ${newAppScroll} [--start-tile:var(--kit-hover)] [--start-tile-2:var(--kit-press)] [--start-tile-3:var(--kit-press)] [--start-card:var(--kit-hover)] [--start-card-edge:transparent] text-ui leading-ui`;
+/** The parts are in a panel beside the app's start page, a tab each: what is known is the kit's rows there, and a part doesn't say the name its tab has. */
+const InPanel = createContext(false);
+
+/** A panel's page, in the panel's own colors: a row's value is quiet. */
+const panelPage = `${appInfo} ${plainButtons} ${panelRows} @container [&&_h4]:text-[length:14px] [&_.settings-section>h3]:font-medium [&_.settings-row>div:last-child]:text-kit-ink-2 [&_.settings-row>div:last-child:empty]:hidden [&_.settings-row:has(form)]:flex-wrap [&_.settings-row:has(form)>div:last-child]:w-full [&_.settings-row:has(form)>div:last-child]:max-w-none [--start-tile:var(--kit-hover)] [--start-tile-2:var(--kit-press)] [--start-tile-3:var(--kit-press)] [--start-card:var(--kit-hover)] [--start-card-edge:transparent] text-ui leading-ui`;
 
 const aboutTag = "about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]";
 
@@ -195,60 +203,84 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
 }
 
 /**
- * App info in a panel beside the app's start page (apps/start/start-pane.tsx): what the app is and what it may do. What the
- * page has itself, the files, New, Download and Fork, isn't here, nor Updates and Tools, which have panels of their own
- * (below); nor its sandbox and code, which a panel is too narrow for.
+ * App info in a panel beside the app's start page (apps/start/start-pane.tsx): what the app is. What the
+ * page has itself, the files, New, Download and Fork, isn't here, nor Updates, Tools and Permissions, which are tabs of their
+ * own (below); nor its sandbox and code, which a panel is too narrow for.
  */
 export function AppInfoPanel({ app, tree, onOpen }: { app: InstalledApp } & Pick<AppFilesProps, "tree" | "onOpen">) {
-  const publisher = publisherLabel(app);
   const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
   const description = appManifest(app).description;
   const own = (tree instanceof Error ? [] : (tree?.files ?? [])).filter((f) => f.app.id === app.id);
   return (
-    <div className={panelPage}>
-      <header className="[--icon:44px] flex items-center gap-3 pt-1 pb-4">
-        <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-        <div className="flex-1 min-w-0 [&>p]:m-0 [&>p]:text-kit-ink-2 [&>p]:wrap-anywhere">
-          <h3 className="m-0 text-body leading-body font-medium">{app.name}</h3>
-          <p>{publisher.text}</p>
-          {heritage && <p data-heritage>{heritage}</p>}
-        </div>
-      </header>
+    <PanelPage>
       {app.problem && (
         <p className={aboutProblem} role="alert">
           {app.problem}
         </p>
       )}
-      <div className={aboutPage}>
-        {description && description !== app.name && <p className="text-pretty">{description}</p>}
-        <Held app={app} files={own} tree={tree} onOpen={onOpen} keeps={false} />
-        <About app={app} />
-        <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
-      </div>
-    </div>
+      {description && description !== app.name && <p className="text-pretty">{description}</p>}
+      {heritage && <p className="text-kit-ink-2" data-heritage>{heritage}</p>}
+      <Held app={app} files={own} tree={tree} onOpen={onOpen} keeps={false} />
+      <About app={app} />
+      <Author app={app} />
+    </PanelPage>
   );
 }
 
-/** Updates in a panel of its own. */
-export function AppUpdatesPanel({ app }: { app: InstalledApp }) {
+/** What it may do, in a tab of its own. */
+export function AppPermissionsPanel({ app }: { app: InstalledApp }) {
   return (
-    <div className={panelPage}>
-      <div className={aboutPage}>
-        <Updates app={app} alone />
-      </div>
-    </div>
+    <PanelPage>
+      <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
+    </PanelPage>
   );
 }
 
-/** Tools in a panel of its own, for an app that serves agents (servesMcp in apps/bundles/manifest.ts). */
+/** Updates in a tab of its own, with what there is to do about them at its foot. */
+export function AppUpdatesPanel({ app }: { app: InstalledApp }) {
+  const [busy, setBusy] = useState(false);
+  const available = app.updates?.available;
+  const run = (fn: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    void fn().finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <PanelPage>
+        <Updates app={app} />
+      </PanelPage>
+      <footer className={panelFoot}>
+        <Button outlined aria-busy={busy} aria-disabled={busy} onClick={() => run(() => checkForUpdate(app.id, { manual: true }))}>
+          {busy ? "Checking" : "Check now"}
+        </Button>
+        {available && (
+          <Button aria-disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
+            Update to {releaseLabel(available)}
+          </Button>
+        )}
+      </footer>
+    </>
+  );
+}
+
+/** Tools in a tab of its own, for an app that serves agents (servesMcp in apps/bundles/manifest.ts). */
 export function AppToolsPanel({ app, tree }: { app: InstalledApp } & Pick<AppFilesProps, "tree">) {
   const own = (tree instanceof Error ? [] : (tree?.files ?? [])).filter((f) => f.app.id === app.id);
   return (
-    <div className={panelPage}>
-      <div className={aboutPage}>
-        <Tools app={app} full={app} files={own} alone />
+    <PanelPage>
+      <Tools app={app} full={app} files={own} />
+    </PanelPage>
+  );
+}
+
+function PanelPage({ children }: { children: ReactNode }) {
+  return (
+    <InPanel value={true}>
+      <div className={panelPage}>
+        <div className={`${aboutPage} [&&.about]:px-0 [&&.about]:gap-4`}>{children}</div>
       </div>
-    </div>
+    </InPanel>
   );
 }
 
@@ -257,6 +289,12 @@ function Pick<T extends string>({ label, value, choices, disabled, onPick }: { l
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const now = choices.find((c) => c.value === value)?.label ?? value;
+  const rows = choices.map((c) => (
+    <MenuItem key={c.value} checked={c.value === value} onClick={() => c.value !== value && onPick(c.value)}>
+      {c.label}
+    </MenuItem>
+  ));
+  if (useContext(InPanel)) return <RowChoice label={label} text={now} disabled={disabled}>{rows}</RowChoice>;
   return (
     <>
       <button ref={trigger} type="button" className="about-pick [.about_&]:inline-flex [.about_&]:items-center [.about_&]:gap-1.5 [.about_&]:max-w-full [.about_&]:h-7 [.about_&]:py-0 [.about_&]:pr-2 [.about_&]:pl-3 [.about_&]:rounded-[999px] [.about_&]:bg-(color:--start-tile) [.about_&]:[transition:background-color_80ms_ease-out] [.about_&>span]:overflow-hidden [.about_&>span]:text-ellipsis [.about_&>span]:whitespace-nowrap [.about_&>svg]:flex-none [.about_&>svg]:text-muted-foreground [.about_&:is(:hover,_:focus-visible,_[aria-expanded='true']):not(:disabled)]:bg-(color:--start-tile-2)" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${now}`} disabled={disabled} onClick={() => setOpen(!open)}>
@@ -265,23 +303,71 @@ function Pick<T extends string>({ label, value, choices, disabled, onPick }: { l
       </button>
       {open && (
         <Menu label={label} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
-          {choices.map((c) => (
-            <MenuItem key={c.value} checked={c.value === value} onClick={() => c.value !== value && onPick(c.value)}>
-              {c.label}
-            </MenuItem>
-          ))}
+          {rows}
         </Menu>
       )}
     </>
   );
 }
 
-/** One thing known of the app: its name at the left, what it is beside it. */
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** One thing known of the app: its name at the left, what it is beside it. In a panel, `long` words are under the name, as `about` is, which is only there. */
+function Fact({ label, long, about, children }: { label: string; long?: boolean; about?: ReactNode; children: ReactNode }) {
+  if (useContext(InPanel)) return <SettingsRow label={label} about={long ? children : about}>{!long && children}</SettingsRow>;
   return (
     <>
       <dt>{label}</dt>
       <dd>{children}</dd>
+    </>
+  );
+}
+
+/** Who the app is by, and whether Alto checked that, with why, as Pages' own App info says it. */
+function Author({ app }: { app: AppSummary }) {
+  const by = publisherLabel(app);
+  const [answer, why] = by.check
+    ? ["Yes", `Alto checked that this build is signed by a key ${by.who} lists.`]
+    : by.verified
+      ? ["In part", "Alto checked the keys this build is signed by, but not who is behind them."]
+      : by.keysChanged
+        ? ["No", "Its author's keys changed since this build was signed."]
+        : by.who
+          ? ["Not yet", "Alto checks its author's keys as the app opens."]
+          : by.unsigned
+            ? ["No", "It came without a signature, so Alto signed it on this device to run it here."]
+            : app.remote
+              ? ["No", "It is loaded from its website, which signs nothing."]
+              : ["No", "It is signed with a key of its own, which says nothing of who made it."];
+  return (
+    <SettingsSection name="Author">
+      <SettingsRow label="By">
+        <span className="min-w-0 text-end wrap-anywhere">{by.who ?? by.text}</span>
+      </SettingsRow>
+      <SettingsRow label="Verified" about={why}>
+        {by.check && <VerifiedMark who={by.who!} />}
+        {answer}
+      </SettingsRow>
+      <AppPin app={app} />
+    </SettingsSection>
+  );
+}
+
+/** `name`: over them in a panel; the dialog has its own heading. */
+const Facts = ({ name, children }: { name?: string; children: ReactNode }) => (useContext(InPanel) ? <SettingsSection name={name}>{children}</SettingsSection> : <dl className={aboutFacts}>{children}</dl>);
+
+/** An address too long for a row: in a panel, as much of it as fits, and a button that copies it. */
+function Address({ children: text, origin }: { children: string; origin?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const code = <code title={text} data-origin={origin}>{text}</code>;
+  if (!useContext(InPanel)) return code;
+  return (
+    <>
+      {code}
+      <IconButton size="md" icon={copied ? "tick-02" : "copy-01"} label={copied ? "Copied" : "Copy"} tip={copied ? "Copied" : "Copy"} className="flex-none -mr-1.5 [&&]:h-7 [&&]:rounded-full" onClick={() => void copyText(text).then(() => setCopied(true), () => {})} />
     </>
   );
 }
@@ -502,31 +588,36 @@ const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle:
 
 /** What is known of the app, a fact a line. */
 function About({ app }: { app: AppSummary }) {
+  const alone = useContext(InPanel);
   const origin = sandboxOrigin(runsOn(app));
   const source = sourceLabel(app);
   const address = followedAddress(app);
   const identity = app.remote ? "URL" : "DID";
+  const facts = (
+    <Facts name="Information">
+      {(app.version || app.build !== undefined) && <Fact label="Version">{releaseLabel(app)}</Fact>}
+      {!bundleless(app) && <Fact label="Size">{formatSize(app.size)}</Fact>}
+      <Fact label="Added">
+        <time dateTime={new Date(app.addedAt).toISOString()}>{when(app.addedAt)}</time>
+      </Fact>
+      {app.bundleUrl && <Fact long label="Served by">{new URL(app.bundleUrl).host}, loaded as needed and kept for offline use</Fact>}
+      {address && (
+        <Fact long label="Updates">
+          Follows its address, and is the build served there: <code>{address}</code>
+        </Fact>
+      )}
+      {source !== app.bundleId && <Fact label="Source">{source}</Fact>}
+      <Fact label={source === app.bundleId ? `Source ${identity}` : identity}>
+        <Address origin={origin}>{app.bundleId}</Address>
+      </Fact>
+      <AppMove app={app} />
+    </Facts>
+  );
+  if (alone) return facts;
   return (
     <section>
       <h4>Information</h4>
-      <dl className={aboutFacts}>
-        {(app.version || app.build !== undefined) && <Fact label="Version">{releaseLabel(app)}</Fact>}
-        {!bundleless(app) && <Fact label="Size">{formatSize(app.size)}</Fact>}
-        <Fact label="Added">
-          <time dateTime={new Date(app.addedAt).toISOString()}>{when(app.addedAt)}</time>
-        </Fact>
-        {app.bundleUrl && <Fact label="Served by">{new URL(app.bundleUrl).host}, loaded as needed and kept for offline use</Fact>}
-        {address && (
-          <Fact label="Updates">
-            Follows its address, and is the build served there: <code>{address}</code>
-          </Fact>
-        )}
-        {source !== app.bundleId && <Fact label="Source">{source}</Fact>}
-        <Fact label={source === app.bundleId ? `Source ${identity}` : identity}>
-          <code data-origin={origin}>{app.bundleId}</code>
-        </Fact>
-        <AppMove app={app} />
-      </dl>
+      {facts}
       <AppPin app={app} />
     </section>
   );
@@ -561,7 +652,7 @@ function AppMove({ app }: { app: AppSummary }) {
   if (onOldKey(app.bundleId) && !move && (!app.moving || app.moving.to.startsWith("did:key:"))) return <OldKey app={app} />;
   if (move?.state === "pending") {
     return (
-      <Fact label="Moving">
+      <Fact long label="Moving">
         <span>To {to(move.to)} on {when(move.at)}, if both apps' documents still point at each other then. Until then nothing changes.</span>
       </Fact>
     );
@@ -574,14 +665,14 @@ function AppMove({ app }: { app: AppSummary }) {
         ? `Not yet: ${held}.`
         : "Alto switches it over once nobody is using it, with its data. You needn't close it.";
     return (
-      <Fact label="Moved">
+      <Fact long label="Moved">
         <span>To {to(target)}. {status}</span>
       </Fact>
     );
   }
   if (move?.state === "cancelled" && Date.now() - move.at < CANCELLED_SHOWN_MS) {
     return (
-      <Fact label="Move cancelled">
+      <Fact long label="Move cancelled">
         <span>To {to(move.to)}, on {when(move.at)}: {move.why}.</span>
       </Fact>
     );
@@ -589,7 +680,7 @@ function AppMove({ app }: { app: AppSummary }) {
   const from = movedFromOf(app);
   if (from.length) {
     return (
-      <Fact label="Moved from">
+      <Fact long label="Moved from">
         {from.map((did, i) => (
           <code key={did}>{i ? `, ${did}` : did}</code>
         ))}
@@ -621,7 +712,7 @@ function OldKey({ app }: { app: AppSummary }) {
   // Without its key here and with a feed, it is its publisher's to move.
   if (!hold || (hold === "no-key" && app.updateUrl)) return null;
   return (
-    <Fact label="New key">
+    <Fact long label="New key">
       <span>
         {hold !== "none"
           ? OLD_KEY_HOLDS[hold]
@@ -639,37 +730,42 @@ function OldKey({ app }: { app: AppSummary }) {
  */
 function AppPin({ app }: { app: AppSummary }) {
   const pin = pinOf(app.source);
+  const alone = useContext(InPanel);
   if (!pin && !pinnableKey(app)) return null;
   const did = parseDid(app.bundleId);
   const who = did?.method === "web" ? did.host : app.bundleId;
+  const says = pin
+    ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
+    : `Follows ${who}: builds signed by any key it lists are installed.`;
+  const change = (
+    <button
+      type="button"
+      className={ghostButton}
+      onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
+    >
+      {pin ? `Follow ${who}` : "Pin to this key"}
+    </button>
+  );
+  if (alone) return <SettingsRow label="Signing key" about={says}>{change}</SettingsRow>;
   return (
     <div className={aboutRow} data-pinned={pin ? "" : undefined}>
-      <span>
-        {pin
-          ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
-          : `Follows ${who}: builds signed by any key it lists are installed.`}
-      </span>
-      <button
-        type="button"
-        className={ghostButton}
-        onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
-      >
-        {pin ? `Follow ${who}` : "Pin to this key"}
-      </button>
+      <span>{says}</span>
+      {change}
     </div>
   );
 }
 
 // Permissions
 
-/** What the app may use beyond its sandbox (src/runtime/permissions/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. */
+/** What the app may use beyond its sandbox (src/runtime/permissions/permissions.ts), when it ever asked or its build declares any: what it asked for, each to turn off or ask again, then what it declares. In a panel it says so when there is none. */
 function Permissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
+  const alone = useContext(InPanel);
   const grants = useGrants().known[did];
   const reaches = network === "public" || !!network?.length;
-  if (!grants && !declared?.length && !reaches) return null;
+  if (!grants && !declared?.length && !reaches) return alone ? <p className="text-kit-ink-2 text-pretty">{name} hasn't asked for anything. It asks the first time it needs something of Alto.</p> : null;
   return (
     <section>
-      <h4>Permissions</h4>
+      {!alone && <h4>Permissions</h4>}
       {grants && <GrantList did={did} appName={name} grants={grants} />}
       {(declared?.length || reaches) && (
         <ul className={aboutList} aria-label="Declared by the app">
@@ -712,8 +808,9 @@ const MODES: { value: UpdateMode; label: string }[] = [
   { value: "off", label: "Off" },
 ];
 
-/** Where the app's builds come from, for an app that names an update manifest: how they are installed, the channel, and how the last check went. `alone`: in a panel that has its name, where the check is a button with its words. */
-function Updates({ app, alone }: { app: AppSummary; alone?: boolean }) {
+/** Where the app's builds come from, for an app that names an update manifest: how they are installed, the channel, and how the last check went. In a panel the check and the update are at its foot (AppUpdatesPanel). */
+function Updates({ app }: { app: AppSummary }) {
+  const alone = useContext(InPanel);
   const [busy, setBusy] = useState(false);
   const u = app.updates;
   const status = updateStatus(app);
@@ -745,16 +842,35 @@ function Updates({ app, alone }: { app: AppSummary; alone?: boolean }) {
           </HoverPreview>
         </h4>
       )}
-      <dl className={aboutFacts}>
+      <Facts>
         <Fact label="Install updates">
           <Pick label="Install updates" value={updateMode(app)} choices={MODES} onPick={(mode) => void setUpdateMode(app.id, mode)} />
         </Fact>
         <ChannelPicker app={app} run={run} busy={busy} />
         <Fact label="Feed">
-          <code>{feedUrl(app)}</code>
+          <Address>{feedUrl(app)!}</Address>
         </Fact>
-      </dl>
-      {(status || u?.updated) && (
+        {alone && (
+          <SettingsRow
+            label={u?.lastError ? "Check failed" : u?.lastCheck ? (status ? "Checked" : "Up to date") : "Not checked yet"}
+            about={
+              <span role="status">
+                {status && <span className={`block ${status === u?.lastError ? "text-danger" : ""}`}>{status}</span>}
+                {u?.lastCheck && `Last checked ${when(u.lastCheck)}`}
+              </span>
+            }
+          >
+            {null}
+          </SettingsRow>
+        )}
+        {alone && u?.updated && (
+          <Fact long label={`Updated to ${releaseLabel(u.updated)}`}>
+            {u.updated.from || u.updated.fromBuild !== undefined ? `From ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}, on ` : "On "}
+            {when(u.updated.at)}
+          </Fact>
+        )}
+      </Facts>
+      {!alone && (status || u?.updated) && (
         <div className={aboutRow}>
           <span>
             {status && (
@@ -777,17 +893,6 @@ function Updates({ app, alone }: { app: AppSummary; alone?: boolean }) {
           )}
         </div>
       )}
-      {alone && (
-        <div className={aboutRow}>
-          <span role="status">
-            {busy ? "Checking" : u?.lastError ? "Check failed" : u?.lastCheck ? (status ? "Checked" : "Up to date") : "Not checked yet"}
-            {!busy && u?.lastCheck && <small>Last checked {when(u.lastCheck)}</small>}
-          </span>
-          <button type="button" className={ghostButton} aria-busy={busy} aria-disabled={busy} onClick={() => busy || run(() => checkForUpdate(app.id, { manual: true }))}>
-            Check now
-          </button>
-        </div>
-      )}
     </section>
   );
 }
@@ -805,10 +910,12 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
   const [url, setUrl] = useState(app.updates?.customFeed ?? "");
   const showUrl = editing || selected === CUSTOM;
   const named = selected === CUSTOM ? "this feed" : selected[0].toUpperCase() + selected.slice(1);
+  const alone = useContext(InPanel);
+  const ahead = aheadOfFeed(app) && `You'll stay on ${releaseLabel(app)} until ${named} has a newer build.`;
   const choices = [...channelOptions(app).map((o) => ({ value: o.name, label: o.name[0].toUpperCase() + o.name.slice(1) })), { value: CUSTOM, label: "Custom feed URL" }];
   return (
     <>
-      <Fact label="Channel">
+      <Fact label="Channel" about={!editing && ahead}>
         <Pick
           label="Channel"
           value={editing ? CUSTOM : selected}
@@ -820,9 +927,9 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
           }}
         />
       </Fact>
-      {!editing && aheadOfFeed(app) && (
+      {!editing && !alone && ahead && (
         <dd className="col-start-2 @max-[560px]:col-start-1 text-muted-foreground" role="status">
-          You'll stay on {releaseLabel(app)} until {named} has a newer build.
+          {ahead}
         </dd>
       )}
       {showUrl && (
@@ -908,10 +1015,10 @@ function useSeen(ref: React.RefObject<Element | null>): boolean {
  * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
  * emits, with their payloads, once this part of the page comes into sight. A file of the app on a host answers
  * (tools/list, events/list): the server itself is the truth. Only with no such file, or when it can't answer, is the
- * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called. `alone`: in a panel
- * that has its name.
+ * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called.
  */
-function Tools({ app, full, files, alone }: { app: AppSummary; full: InstalledApp; files: HomeFile[]; alone?: boolean }) {
+function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; files: HomeFile[] }) {
+  const alone = useContext(InPanel);
   const part = useRef<HTMLDivElement>(null);
   const seen = useSeen(part);
   const live = files.filter((f) => f.liveWorker && !f.workspace);
@@ -983,15 +1090,16 @@ function Tools({ app, full, files, alone }: { app: AppSummary; full: InstalledAp
             </div>
           }
         >
-          {lists && <ListingView listing={lists} from={from} alone={alone} />}
+          {lists && <ListingView listing={lists} from={from} />}
         </SkeletonReveal>
       )}
     </div>
   );
 }
 
-/** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. `alone`: under a panel's name, Tools, which the heading doesn't say again. */
-function ListingView({ listing, from, alone }: { listing: McpListing; from: ReactNode; alone?: boolean }) {
+/** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. */
+function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }) {
+  const alone = useContext(InPanel);
   return (
     <div className={aboutLists}>
       <section>

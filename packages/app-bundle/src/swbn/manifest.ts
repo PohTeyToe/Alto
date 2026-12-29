@@ -30,6 +30,7 @@
 // "alto.roles" names the OS roles the app can fill, "ai-gateway" or "assistant" (packages/app-bundle/src/app-roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
 // "alto.startPage": true says a file-based app draws its own start page (workers/dashboard/src/apps/start): opened without a file, it runs.
+// "alto.templates" lists what a new file can start from, each a name and a page of the app (AppTemplate).
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
 // such a file to a host (workers/dashboard/src/files/move-to-host.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
@@ -98,6 +99,8 @@ export interface ManifestInfo extends BootManifestInfo {
    * files itself (alto.files.list(), open(address), alto.newLiveFile()), where the shell would draw its own page.
    */
   startPage?: true;
+  /** alto.templates: what a new file of the app can start from, in the order its start page shows them (parseTemplates). */
+  templates?: AppTemplate[];
   /** alto.embeddableFiles: true, other apps may show its files inside theirs, read-only (alto.embedFile). */
   embeddableFiles?: true;
   /**
@@ -274,6 +277,26 @@ const EMBEDDABLE_PATH = /^\/(?!\/|\\|__alto\/)[^?#\s]{0,255}$/;
 function parseEmbeddable(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter((p): p is string => typeof p === "string" && EMBEDDABLE_PATH.test(p)))].slice(0, 16);
+  return out.length ? out : undefined;
+}
+
+/** Something a new file can start from: picked on the app's start page, a new file opens at `path`, where the app fills it in. */
+export interface AppTemplate {
+  name: string;
+  path: string;
+}
+
+/** A template's page: as alto.embeddable's, and with a query. */
+const TEMPLATE_PATH = /^\/(?!\/|\\|__alto\/)[^#\s]{0,255}$/;
+
+/** alto.templates: [{ "name": "Meeting notes", "path": "/?template=notes" }], at most 32; one without a name or a path is ignored. */
+function parseTemplates(v: unknown): AppTemplate[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 32).flatMap((t: unknown): AppTemplate[] => {
+    const { name, path } = (t ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !name.trim() || typeof path !== "string" || !TEMPLATE_PATH.test(path)) return [];
+    return [{ name: name.trim().slice(0, 64), path }];
+  });
   return out.length ? out : undefined;
 }
 
@@ -529,6 +552,8 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
     if (fields.embeddableFiles === true) out.embeddableFiles = true;
     if (fields.movesIn === true) out.movesIn = true;
     if (fields.startPage === true) out.startPage = true;
+    const templates = parseTemplates(fields.templates);
+    if (templates) out.templates = templates;
     const connections = parseConnections(fields.connections);
     if (connections) out.connections = connections;
     const roles = parseRoles(fields.roles);

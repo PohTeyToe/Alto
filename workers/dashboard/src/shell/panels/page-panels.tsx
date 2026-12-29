@@ -1,5 +1,5 @@
 // The panels beside a page of the shell's, as Pages has its own (panels.tsx UnderPanel): an app's start page (apps/start/start-pane.tsx) has
-// App info, Updates, Tools and New, which share one card, and Explore has an app's info (BesidePage). On a phone the card is
+// the app's own (Info, Updates, Tools and Permissions, as tabs) and New, which share one card, and Explore has an app's info (BesidePage). On a phone the card is
 // a sheet over the page. And the rows a panel is made of (SwitchRow, Choice), which Customize has too (more-panel.tsx).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -8,16 +8,17 @@ import { useKept } from "../../platform/storage/use-kept";
 import { IconButton } from "../../components/button";
 import { Icon, type IconName } from "../../components/icon";
 import { UnderPanel, useIsMobile } from "../../components/panels";
+import { Strip } from "alto-ui/kit/strip";
 import { barFocus, flatBar, switchToggle } from "../../components/looks";
 
-/** How wide a panel is at first, as Pages' panels are, and the least and the most a drag of its edge makes it. */
-const PANEL_WIDTH = 296;
+/** How wide a panel is at first, so an app's tabs fit, and the least and the most a drag of its edge makes it. */
+const PANEL_WIDTH = 336;
 const PANEL_LIMITS = [200, 480] as const;
 /** The least the page keeps beside it: with less, the panel is a sheet, as on a phone. */
 const PAGE_LEAST = 320;
 
 /** A start page's own (apps/start/start-pane.tsx). */
-export type PanelId = "info" | "updates" | "tools" | "new";
+export type PanelId = "info" | "updates" | "tools" | "permissions" | "new";
 
 /** The room a panel takes from the page beside it: a card has 8px on both its sides. */
 export const roomOf = (width: number, floats: boolean) => width + (floats ? 16 : 0);
@@ -88,7 +89,7 @@ export type OfPage = ReturnType<typeof usePagePanels>;
 /** A panel's top row: its name, and its Close at the end. */
 export function PanelHead({ title, onClose }: { title: string; onClose: () => void }) {
   return (
-    <header className="flex-none flex items-center justify-between gap-1 h-11 pl-4 pr-2 text-ui leading-ui font-book">
+    <header className="flex-none flex items-center justify-between gap-1 h-11 pl-4 pr-2 font-book text-ui leading-ui">
       <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>
       <div className={flatBar}>
         <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={onClose} />
@@ -99,26 +100,55 @@ export function PanelHead({ title, onClose }: { title: string; onClose: () => vo
 
 export const panelBody = "flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2";
 
-/** One of a page's panels. `scroll` false: what is in it scrolls itself. */
+export interface PanelAbout {
+  /** A picture of it. */
+  cover: ReactNode;
+  name: string;
+  about: ReactNode;
+}
+
+/** A panel's top as the kit's Panel has it (packages/ui/src/kit/overlays/panel.tsx `cover`): a picture of what it is about, with Close on it, then its name and a line about it. The picture is lower in a low window. */
+export function PanelCover({ cover, name, about, onClose }: PanelAbout & { onClose: () => void }) {
+  return (
+    <header className="relative flex-none pt-2 px-2">
+      <div className="relative isolate h-[clamp(96px,20vh,168px)] overflow-hidden rounded-[10px] bg-kit-track">{cover}</div>
+      <div className="pt-3.5 px-2 [&>*]:m-0 [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap">
+        <h2 className="text-[length:18px] leading-6 font-medium tracking-[-0.01em]">{name}</h2>
+        <p className="text-kit-ink-2 text-[length:13px] leading-[18px]">{about}</p>
+      </div>
+      <div className={`${flatBar} absolute top-4 right-4`}>
+        <IconButton icon="cancel-01" label="Close" tip="Close" className={`${barFocus} [&&]:bg-kit-surface`} onClick={onClose} />
+      </div>
+    </header>
+  );
+}
+
+/** What is in a panel, which scrolls, and under it what there is to do there, always in sight. */
+export const panelRows = "flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] pt-3 px-4 pb-5";
+export const panelFoot = "flex-none flex justify-end gap-2 pt-2 px-4 pb-4";
+
+/** One of a page's panels. `tab`: a tab of the app's own, which are under one PanelCover; any other has its own. */
 export interface PanelItem {
   id: PanelId;
   label: string;
-  scroll?: false;
+  tab?: true;
   body: ReactNode;
 }
 
-/** The card they share. Escape closes it too. One that another took the place of keeps what was done in it. */
-export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[] }) {
+/** The card they share, as tall whatever is in it. `about`: the app, over its tabs. Escape closes it too. One that another took the place of keeps what was done in it. */
+export function PanelCard({ panels, about, items }: { panels: OfPage; about: PanelAbout; items: PanelItem[] }) {
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
   const floats = useSyncExternalStore(onThemeChanged, panelsFloat);
   const tabs = panels.tabs.flatMap((id) => items.find((i) => i.id === id) ?? []);
-  const label = tabs.find((t) => t.id === panels.front)?.label ?? "Panel";
+  const front = tabs.find((t) => t.id === panels.front);
+  const label = front?.label ?? "Panel";
   return (
     <div className="contents">
-      <UnderPanel at="right" clear={clear} sheet={panels.phone} flat={!panels.phone && !floats} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
+      <UnderPanel at="right" clear={clear} sheet={panels.phone} flat={!panels.phone && !floats} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth} className={panels.phone ? "h-[80%] max-h-[80%]!" : ""}>
         <div
           ref={panels.body}
-          className="flex-1 min-h-0 flex flex-col outline-none"
+          // The kit's rows in it take the kit's tokens by their plain names.
+          className="flex-1 min-h-0 flex flex-col outline-none [--ink-2:var(--kit-ink-2)] [--line:var(--kit-line)]"
           tabIndex={-1}
           onKeyDown={(e) => {
             // A dialog or a menu opened from it has the first Escape.
@@ -127,9 +157,16 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
             panels.close();
           }}
         >
-          <PanelHead title={label} onClose={panels.close} />
-          {tabs.map(({ id, label, scroll, body }) => (
-            <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={scroll === false ? "flex-1 min-h-0" : panelBody}>
+          {front?.tab && (
+            <>
+              <PanelCover {...about} onClose={panels.close} />
+              <div className="flex-none pt-3 px-2">
+                <Strip named label="About the app" tabs={items.filter((i) => i.tab).map((i) => ({ id: i.id, fixed: true, body: <span>{i.label}</span> }))} value={panels.front} onChange={(id) => panels.show(id as PanelId)} />
+              </div>
+            </>
+          )}
+          {tabs.map(({ id, label, body }) => (
+            <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={id === panels.front ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
               {body}
             </div>
           ))}

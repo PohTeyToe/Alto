@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `"alto": { "templates": [{ "name", "path" }] }`: what a new file of the app can start from. Alto shows them over
+  the files on the app's start page. A press makes a file and opens it at `path`, where the app fills it in.
 - `alto.files.folders.delete`: a folder that isn't empty is no longer refused. Alto asks the person which of its files go
   to Trash with it, and moves the others to where the folder was. A no is a CloudError "cancelled".
 - `statewireFile`: a page that falls far behind its file loads the file afresh, by itself, instead of working through all it

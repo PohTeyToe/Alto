@@ -94,6 +94,8 @@
     "./kit/panels": "./src/kit/panels.tsx",
     "./kit/controls.css": "./src/kit/controls.css",
     "./kit/checkbox.css": "./src/kit/checkbox.css",
+    "./kit/separator": "./src/kit/separator.tsx",
+    "./kit/separator.css": "./src/kit/separator.css",
     "./kit/carousel": "./src/kit/carousel.tsx",
     "./kit/carousel.css": "./src/kit/carousel.css",
     "./kit/glass": "./src/kit/glass.tsx",

@@ -10,18 +10,19 @@ import "./carousel.css";
 
 /**
  * Its children side by side, `show` of them at a time, with a button at each side for the rest. A swipe and the arrow keys move it too.
- * `start`: which child it opens at, by its place (0 is the first), such as the one picked. `large`: one big card at a time, as wide as the column, with the buttons on glass over its edges.
+ * `over`: the buttons are on glass over its edges, so its children are as wide as what is above and below it. `start`: which child it opens at, by its place (0 is the first), such as the one picked. `large`: one big card at a time, as wide as the column, with the buttons on glass over its edges.
  */
-export function Carousel({ label, show = 1, start = 0, large, children }: { label: string; show?: number; start?: number; large?: boolean; children: ReactNode }) {
+export function Carousel({ label, show = 1, start = 0, large, over, children }: { label: string; show?: number; start?: number; large?: boolean; over?: boolean; children: ReactNode }) {
+  const glass = large || over;
   const step = (name: string, Part: typeof CarouselNext, icon: typeof ArrowLeft01Icon) => {
     const button = (
       <Tip label={name}>
-        <Part className={large ? undefined : "ib"} aria-label={name}>
+        <Part className={glass ? undefined : "ib"} aria-label={name}>
           <Icon name={icon} size={large ? 20 : 16} />
         </Part>
       </Tip>
     );
-    return large ? (
+    return glass ? (
       <Glass live className="glass-btn is-round">
         {button}
       </Glass>
@@ -30,7 +31,7 @@ export function Carousel({ label, show = 1, start = 0, large, children }: { labe
     );
   };
   return (
-    <Root className={cx("carousel", large && "is-large")} aria-label={label} slidesPerPage={large ? 1 : show} defaultPage={Math.floor(start / (large ? 1 : show)) + 1} style={large ? undefined : ({ "--show": show } as CSSProperties)}>
+    <Root className={cx("carousel", large && "is-large", over && "is-over")} aria-label={label} slidesPerPage={large ? 1 : show} defaultPage={Math.floor(start / (large ? 1 : show)) + 1} style={large ? undefined : ({ "--show": show } as CSSProperties)}>
       {step("Previous", CarouselPrevious, ArrowLeft01Icon)}
       <CarouselViewport className="carousel-view">
         <CarouselContent className="carousel-row">

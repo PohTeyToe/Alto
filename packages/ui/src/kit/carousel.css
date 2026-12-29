@@ -1,5 +1,6 @@
-/* A carousel: as many at a time as `--show`, 8px apart, between its two buttons. */
+/* A carousel: as many at a time as `--show`, `--gap` apart, between its two buttons. */
 .carousel {
+  --gap: 8px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -23,10 +24,10 @@
 }
 .carousel-row {
   display: flex;
-  gap: 8px;
+  gap: var(--gap);
 }
 .carousel-item {
-  flex: 0 0 calc((100% - 8px * (var(--show) - 1)) / var(--show));
+  flex: 0 0 calc((100% - var(--gap) * (var(--show) - 1)) / var(--show));
   min-width: 0;
 }
 /* Large cards, one to the column, and the buttons on the column's edges, each there only while it leads somewhere.
@@ -53,9 +54,10 @@
 .is-large > .carousel-view > .carousel-row > .carousel-item {
   flex-basis: 100%;
 }
-.is-large > .glass-btn {
+/* The buttons over the edges, at the middle of the cards less `--foot`, the words under them. */
+:is(.is-large, .is-over) > .glass-btn {
   position: absolute;
-  top: calc(50% - 22px);
+  top: calc((100% - var(--foot, 0px)) / 2 - var(--btn, 44px) / 2);
   left: calc(var(--edge, 0px) - 20px);
   z-index: 1;
   transition: opacity 150ms ease-out, scale 400ms cubic-bezier(0.3, 1.6, 0.5, 1), visibility 150ms;
@@ -65,7 +67,7 @@
   left: auto;
 }
 /* Not while the keyboard is on it: hidden, it would lose the focus. */
-.is-large > .glass-btn:has(> [data-disabled]:not(:focus-visible)) {
+:is(.is-large, .is-over) > .glass-btn:has(> [data-disabled]:not(:focus-visible)) {
   visibility: hidden;
   opacity: 0;
 }
@@ -74,4 +76,25 @@
   .is-large > .glass-btn {
     display: none;
   }
+}
+/* As wide as what is around it: 1px more on each side, for its cards' own edges. */
+.carousel.is-over {
+  --gap: 16px;
+  --btn: 32px;
+  position: relative;
+}
+.is-over > .carousel-view {
+  margin: -1px;
+  padding: 1px;
+  scroll-padding: 1px;
+  border-radius: 0;
+}
+.is-over > .glass-btn {
+  left: -10px;
+  width: var(--btn);
+  height: var(--btn);
+}
+.is-over > .glass-btn:last-child {
+  right: -10px;
+  left: auto;
 }

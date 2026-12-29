@@ -3,11 +3,12 @@ import { Link, useNavigate } from "react-router";
 import { FileName, extOf } from "../../components/file-name";
 import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton, ghostButton } from "../../components/button";
+import { Tooltip } from "../../components/tooltip";
 import { AccountButton } from "../../shell/header/header-menus";
 import { NavOpen } from "../../shell/sidebar/nav-sidebar";
-import { PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";
+import { PanelCard, TellPanePanels, usePagePanels, type PanelId, type PanelItem } from "../../shell/panels/page-panels";
 import { Wallpaper } from "../../shell/home/wallpaper";
-import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
@@ -26,7 +27,7 @@ import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/select-bar";
-import { useHomeItem } from "../../components/home-item";
+import { useOnHome } from "../../components/home-item";
 import { PinButton } from "../../components/pin-button";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
@@ -40,7 +41,9 @@ import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";
 import { NewFilePanel } from "./new-file-panel";
-import { servesMcp } from "../bundles/manifest";
+import { appManifest, servesMcp } from "../bundles/manifest";
+import { AppCover, CardPage, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
+import { Separator } from "alto-ui/kit/separator";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../../files/listing/use-files";
 import { LazyPart } from "../../components/error-boundary";
@@ -50,15 +53,19 @@ import { startAppId } from "../../shell/tabs/tab-ids";
 import { become } from "./become";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../../components/looks";
 import { downloadApp } from "../install/bundle-file";
-import { DEVICE, hostInSentence } from "../../files/location";
+import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
+import { AppBy } from "../../components/verified";
 import { savedName } from "../../files/listing/entries";
 import { liveFileForLiveWorker, openHomeFile } from "../../files/opening/open-file";
 import { keepsFilesOnHosts, makeFile, newPlace } from "../../files/create";
 import { filesUnread } from "../../files/listing/unread";
+import { startsAsDraft } from "../../files/drafts/drafts";
+import { cleanAppPath } from "../../shell/tabs/navigation/location";
 
 const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
 const AppInfoPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfoPanel })));
 const AppUpdatesPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppUpdatesPanel })));
+const AppPermissionsPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppPermissionsPanel })));
 const AppToolsPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppToolsPanel })));
 
 /**
@@ -108,16 +115,17 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
 /** A button with words in the page's toolbar: as tall as its icon buttons, and lit as they are. */
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
 
-/** The files get a filter past this many. */
-const FILTER_FROM = 10;
+/** Remove in that toolbar, an icon button in the design system's destructive colours (kit.css .send.is-stop): dark red on the lightest red. */
+const barRemove = "[&&]:bg-kit-danger-soft [--bar-icon:var(--kit-danger-ink)] [&&]:[&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_6%)]";
+
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
- * is, and has a bar over it: at its start the app, whose menu has what can be done with it, and at its end Pin, Download and
- * Fork, and New. App info, Updates, Tools and New open in panels beside the page (shell/panels/page-panels.tsx).
+ * is, and has a bar over it: at its start the app, which opens a panel beside the page with Info, Updates, Tools and Permissions
+ * as tabs (shell/panels/page-panels.tsx), and at its end Pin, Download, Fork, Hide from Home, Remove, Search and Filter, and New, which has a panel too.
  * Under it is every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to
@@ -140,7 +148,11 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   /** It didn't go on to the app's own file (below), or that came to nothing: the page is what there is to see. */
   const [stays, setStays] = useState(false);
   const [where, setWhere] = useState<string | undefined>(undefined);
-  const [filter, setFilter] = useState("");
+  const [search, setSearch] = useState("");
+  /** What Filter leaves: undefined for everything, else one of `kinds`. */
+  const [only, setOnly] = useState<string>();
+  /** Filter's menu is open, at its button. */
+  const [filterAt, setFilterAt] = useState<HTMLElement | null>(null);
   const [relist, setRelist] = useState(0);
   /** The selected files, by address. */
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -153,8 +165,6 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [deleting, setDeleting] = useState<Own[] | null>(null);
   /** The pinned files (lib/pinned.ts): each stands in the sidebar's Pinned. */
   const pins = usePinned();
-  /** The app's own menu, under its name in the bar. */
-  const [appMenu, setAppMenu] = useState<HTMLElement | null>(null);
   const add = useAddMenu();
   const account = useAccount();
   const navigate = useNavigate();
@@ -163,6 +173,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const scroller = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const panels = usePagePanels(onPick ? "preview" : "start", pane);
+  /** The app's own panel: the tab it has in front, or had last. */
+  const aboutOpen = !!panels.open && panels.open !== "new";
+  const aboutTab = useRef<PanelId>("info");
+  if (aboutOpen) aboutTab.current = panels.open!;
   const infoFiles = useFiles(panels.has("info") || panels.has("tools"));
   const navOpen = useContext(NavOpen);
   // Signed out, an app that keeps its files on hosts alone has nowhere for one: the page says so, with Sign in, which comes
@@ -175,11 +189,11 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   useLayoutEffect(() => {
     if (active && !side) tell({ taken: framed ? 0 : panels.taken, sheet, frame: framed });
   }, [tell, active, side, framed, panels.taken, sheet]);
-  /** The filter is open in the toolbar. */
+  /** Search is open in the toolbar. */
   const [finding, setFinding] = useState(false);
   const find = (on: boolean) => {
     setFinding(on);
-    if (!on) setFilter("");
+    if (!on) setSearch("");
   };
 
   useEffect(() => {
@@ -239,9 +253,12 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   }, [app?.id, app?.bundleUrl, build, user, relist]);
 
   const pin = app ? appPin(app.id) : "";
+  /** What a new file can start from, from its build. Outside a tab there is no address to open one at. */
+  const templates = useMemo(() => (app && !onPick ? appManifest(app).templates : undefined), [app, onPick]);
   /** Whether it has tools for agents, from its build. */
   const serves = useMemo(() => !!app && servesMcp(app), [app]);
-  const homeItem = useHomeItem();
+  const onHome = useOnHome();
+  const home = app ? onHome(app) : null;
   /** Remove, as Home has it: its question first, then the app goes and its page with it. */
   const [removing, setRemoving] = useState<{ title: string; text: string; action: string; answer: (yes: boolean) => void } | null>(null);
   const remove = async () => {
@@ -258,8 +275,33 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     const opened = (o: Own) => o.entry.openedAt ?? 0;
     return [...new Set([...named.filter((o) => o.file.home), ...recent, ...[...named].sort((a, b) => opened(b) - opened(a))])];
   }, [own]);
-  const q = filter.trim().toLowerCase();
-  const shown = all.length > FILTER_FROM && q ? all.filter((o) => [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))) : all;
+  /** The bar's other groups: where it is short, as on a phone, the open search takes their room. */
+  const besides = `${floatBar} ${finding ? "@max-[440px]:hidden" : ""}`;
+  /** What Filter can leave: the templates, the files, or those in one place, of the ones there are. */
+  const kinds = useMemo(() => {
+    const saved = all.filter((o) => !o.file.draft);
+    const hosts = [...new Set(saved.map((o) => o.file.host))];
+    const inFolders = [...new Set(saved.flatMap((o) => o.entry.folder || []))].sort((a, b) => a.localeCompare(b));
+    const drafts = saved.length < all.length;
+    return {
+      what: templates?.length ? [{ id: "templates", label: "Templates" }, { id: "files", label: "Your files" }] : [],
+      where: [
+        ...(hosts.length + Number(drafts) > 1 ? hosts.map((h) => ({ id: `host ${h}`, label: hostLabel(h), has: (o: Own) => !o.file.draft && o.file.host === h })) : []),
+        ...(drafts && hosts.length ? [{ id: "drafts", label: "Drafts", has: (o: Own) => !!o.file.draft }] : []),
+        ...(all.some((o) => o.entry.shared) ? [{ id: "shared", label: "Shared", has: (o: Own) => !!o.entry.shared }] : []),
+      ],
+      folders: inFolders.map((f) => ({ id: `folder ${f}`, label: f, has: (o: Own) => !o.file.draft && (o.entry.folder === f || o.entry.folder.startsWith(`${f}/`)) })),
+    };
+  }, [all, templates]);
+  const spots = [...kinds.where, ...kinds.folders];
+  // One that is gone since, as a folder may be, leaves everything.
+  const kind = [...kinds.what, ...spots].find((k) => k.id === only)?.id;
+  const holds = spots.find((k) => k.id === kind)?.has;
+  // Search and Filter pick among the templates and the files alike.
+  const q = search.trim().toLowerCase();
+  const narrowed = !!q || !!kind;
+  const starts = kind && kind !== "templates" ? [] : (templates?.filter((t) => t.name.toLowerCase().includes(q)) ?? []);
+  const shown = kind === "templates" ? [] : all.filter((o) => (!holds || holds(o)) && (!q || [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))));
 
   // On its start page, the app is open: it is in the sidebar's Recents (lib/opened-apps.ts), however the page was come to.
   const here = app?.id;
@@ -327,25 +369,25 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     if (settled && !drawn) return ready(id);
   }, [id, settled, drawn]);
 
-  /** This tab becomes the file, where it is (become.ts). `skip`: the page went to it by itself. */
-  const show = (file: string, skip?: boolean) => {
+  /** This tab becomes the file, where it is (become.ts). `skip`: the page went to it by itself. `path`: at that page of the app. */
+  const show = (file: string, skip?: boolean, path?: string) => {
     // Signed out meanwhile: this page is what there is.
     if (file === id) return setBusy(false), setStays(true);
     if (onPick) {
       setBusy(false);
       return onPick(file);
     }
-    become(id, file, navigate, skip);
+    become(id, { id: file, path }, navigate, skip);
     // Its pane is there a moment longer (leave-frame.ts LINGER_MS), and is this page again when Back comes in that time.
     setBusy(false);
     panels.slide(false);
   };
 
-  const run = (open: () => Promise<string | null>, skip?: boolean) => {
+  const run = (open: () => Promise<string | null>, skip?: boolean, path?: string) => {
     setBusy(true);
     setFailed(null);
     open().then(
-      (file) => (file ? show(file, skip) : (setBusy(false), setStays(true))),
+      (file) => (file ? show(file, skip, path) : (setBusy(false), setStays(true))),
       (e) => {
         setStays(true);
         setFailed(why(e));
@@ -417,22 +459,16 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     return (
       // A card: a tile with the file as a page on it, over the file's name and where it is. Under the pointer, and
       // while its menu is open, it has Pin and More in the tile's top corner.
-      <li key={address} data-id={address} className="start-item relative grid gap-0.5 text-center [&:is(:hover,_:focus-within,_[data-menu])_:is(.start-more,_.start-pin)]:opacity-100" data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
-        <button type="button" className="start-card w-full h-auto block p-0 [border:none] rounded-xl [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-weight:inherit] [font-style:inherit] leading-[inherit] text-center [outline:none] cursor-pointer [button&:disabled]:opacity-60 disabled:cursor-default" data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} aria-label={`Open ${o.entry.name}`} aria-pressed={selected || undefined} onClick={(e) => (chooses(e) ? choose(address) : run(() => openHomeFile(o.file)))}>
-          {/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the
-             pointer and for the focused card, the one Enter opens. Selected, it has Home's wash of blue and its thin edge. */}
-          <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-widget bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] outline outline-border [.start-item[data-selected]_&]:outline-[color-mix(in_srgb,var(--kit-blue)_30%,transparent)]" {...{ [WIDGET_SLOT]: address }}>
+      <li key={address} data-id={address} className={cardItem} data-selected={selected ? "" : undefined} data-menu={menu?.file === o ? "" : undefined}>
+        <button type="button" className={cardButton} data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} aria-label={`Open ${o.entry.name}`} aria-pressed={selected || undefined} onClick={(e) => (chooses(e) ? choose(address) : run(() => openHomeFile(o.file)))}>
+          <span className={cardTile} {...{ [WIDGET_SLOT]: address }}>
             {can && !drawn && preview !== "failed" && preview !== "still" ? (
               // Until the file shows over it; its shimmer would go on in a page nobody sees.
               active && !preview && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
             ) : (
-              <>
-              {/* The page: the file's name as its title, and its app's icon small under it. */}
-              <span className="start-page [--icon:16px] flex-1 min-w-0 flex flex-col items-start gap-2 pt-3 px-3 pb-0 rounded-[var(--radius-md)_var(--radius-md)_0_0] bg-background text-left [transition:translate_250ms_cubic-bezier(0.22,1,0.36,1)] [button.start-card:hover:not(:disabled)_&]:[translate:0_-2px] [&_.icon-tile]:flex-none [&_.icon-tile]:rounded-[24%] motion-reduce:[transition:none]!">
-                <span className="start-page-title max-w-full [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden wrap-anywhere text-[length:15px] leading-[19px] font-book tracking-[-0.01em]"><FileName name={o.entry.name} ext={extOf(o.file)} /></span>
-                <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
-              </span>
-              </>
+              <CardPage app={a}>
+                <FileName name={o.entry.name} ext={extOf(o.file)} />
+              </CardPage>
             )}
             {o.file.draft ? (
               <span className="start-home absolute z-1 top-2 left-2 py-px px-1.5 rounded-full bg-background text-[length:11px] text-muted-foreground">Draft</span>
@@ -453,10 +489,10 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           aria-expanded={menu?.file === o}
           onClick={(e) => setMenu(menu?.file === o ? null : { anchor: e.currentTarget, file: o })}
         />
-        <span className="start-card-name block py-0 px-1 overflow-hidden text-ellipsis whitespace-nowrap text-ui leading-[20px]"><FileName name={o.entry.name} ext={extOf(o.file)} /></span>
+        <span className={cardName}><FileName name={o.entry.name} ext={extOf(o.file)} /></span>
         {/* Where it is, as a small picture (the cloud, this device, another host: its name is the picture's label, and in
            words too for another host, as all of those have one picture), then its folder and when it was opened here. */}
-        <span className="start-card-meta flex items-center justify-center gap-1 min-w-0 py-0 px-1 text-caption text-muted-foreground [&_svg]:flex-none">
+        <span className={cardMeta}>
           {!o.file.draft && (
             <span className="flex-none grid" role="img" aria-label={o.entry.host} title={o.entry.host}>
               <HostIcon host={o.file.host} size={14} />
@@ -483,19 +519,26 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     </>
   );
 
-  /** The app's own panels. */
+  const filterItem = (k: { id: string; label: string }) => (
+    <MenuItem key={k.id} checked={k.id === kind} onClick={() => setOnly(k.id)}>
+      {k.label}
+    </MenuItem>
+  );
+
+  /** The app's own, and New. */
   const appPanels: PanelItem[] = !app
     ? []
     : [
-        { id: "info", label: "App info", scroll: false, body: <LazyPart><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
-        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", scroll: false, body: <LazyPart><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
-        ...(serves ? [{ id: "tools", label: "Tools", scroll: false, body: <LazyPart><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
+        { id: "info", label: "Info", tab: true, body: <LazyPart><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
+        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", tab: true, body: <LazyPart><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
+        ...(serves ? [{ id: "tools", label: "Tools", tab: true, body: <LazyPart><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
+        { id: "permissions", label: "Permissions", tab: true, body: <LazyPart><AppPermissionsPanel app={app} /></LazyPart> },
         ...(where && !needsAccount
           ? [
               {
                 id: "new",
                 label: "New file",
-                body: <NewFilePanel app={app} hosts={where === DEVICE ? [DEVICE] : [where, ...newHosts().filter((h) => h !== where && (h !== CLOUD || account.status === "signed-in"))]} folders={folders} busy={busy} onMake={(at) => run(() => makeFile(app, at))} />,
+                body: <NewFilePanel app={app} hosts={where === DEVICE ? [DEVICE] : [where, ...newHosts().filter((h) => h !== where && (h !== CLOUD || account.status === "signed-in"))]} folders={folders} busy={busy} onMake={(at) => run(() => makeFile(app, at))} onOpen={where === DEVICE ? undefined : () => openOne(app)} onClose={panels.close} />,
               } as const,
             ]
           : []),
@@ -521,91 +564,111 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page. */}
           <div
             ref={bar}
-            className="absolute top-[calc(var(--header-h)_+_7px)] left-[calc(8px_+_var(--nav-room))] h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
+            className="@container absolute z-1 top-[calc(var(--header-h)_+_7px)] left-[calc(8px_+_var(--nav-room))] h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
             style={{ right: panels.taken + 8 }}
           >
+            {/* The app, which opens its panel at the tab last looked at. */}
             <div className="float-bar relative z-1 flex-initial min-w-0 h-8 flex items-center px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]">
-              <button ref={(el) => void Object.assign(panels.buttons.current, { info: el, updates: el, tools: el })} type="button" className={`${barWord} min-w-0 pl-1.5 [--icon:18px]`} aria-label={`${app.name} menu`} aria-haspopup="menu" aria-expanded={!!appMenu} onClick={(e) => setAppMenu(appMenu ? null : e.currentTarget)}>
-                <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{app.name}</span>
-                <Icon name="arrow-down-01" size={14} />
-              </button>
+              <Tooltip
+                side="bottom"
+                trigger={
+                  <button
+                    ref={(el) => void Object.assign(panels.buttons.current, { info: el, updates: el, tools: el, permissions: el })}
+                    type="button"
+                    className={`${barWord} min-w-0 pl-1.5 pr-2.5 @max-[440px]:pl-1 @max-[440px]:pr-1 [--icon:18px]`}
+                    aria-label={`About ${app.name}`}
+                    aria-pressed={aboutOpen}
+                    onClick={(e) => panels.press(aboutTab.current, e.detail)}
+                  >
+                    <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                    <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap @max-[440px]:hidden">{app.name}</span>
+                  </button>
+                }
+              >
+                About {app.name}
+              </Tooltip>
             </div>
-            <div className="relative z-1 flex-none flex items-center gap-1.5">
-              <div className={floatBar}>
+            <div className="relative z-1 flex-none flex items-center gap-1.5 @max-[440px]:gap-1">
+              <div className={besides}>
                 <PinButton className={barFocus} pinned={pins.includes(pin)} name={app.name} onChange={(on) => setPinned(pin, on)} />
               </div>
               {/* An app from a website has no file to save or fork. */}
               {!app.remote && (
-                <div role="group" aria-label={`${app.name} itself`} className={floatBar}>
+                <div role="group" aria-label={`${app.name} itself`} className={besides}>
                   <IconButton icon="download-01" label={`Download ${app.name}`} tip="Download" className={barFocus} onClick={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))} />
                   <IconButton icon="git-fork" label={`Fork ${app.name}`} tip="Fork" className={barFocus} onClick={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))} />
                 </div>
               )}
-              <div role="group" aria-label="Files" className={floatBar}>
-                {/* The files' filter opens in the bar, and closing it shows them all again. */}
-                {all.length > FILTER_FROM && (
-                  <>
-                    {finding && (
-                      <input
-                        autoFocus
-                        type="text"
-                        className="start-filter w-36 max-desk:w-24 h-7 min-w-0 m-0 py-0 px-2 border-0 rounded-full bg-transparent text-kit-ink text-ui outline-none [box-shadow:none] placeholder:text-kit-ink-2"
-                        placeholder="Filter files"
-                        aria-label="Filter files"
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (!escapes(e)) return;
-                          e.preventDefault();
-                          find(false);
-                        }}
-                      />
-                    )}
-                    <IconButton icon={finding ? "cancel-01" : "search-01"} label={finding ? "Stop filtering" : "Filter files"} tip={finding ? "Close" : "Filter"} className={barFocus} onClick={() => find(!finding)} />
-                  </>
+              <div role="group" aria-label={`Hide or remove ${app.name}`} className={besides}>
+                {home !== null && (
+                  // Its place is kept till Home is read.
+                  <IconButton icon={home?.icon ?? "view-off"} label={home?.label ?? "Hide from Home"} tip={home?.label} className={`${barFocus} ${home ? "" : "invisible"}`} onClick={() => home?.change()} />
                 )}
+                <IconButton icon="delete-02" label={`Remove ${app.name}`} tip="Remove" className={`${barFocus} ${barRemove}`} onClick={() => void remove()} />
+              </div>
+              <div role="group" aria-label="Search and filter" className={floatBar}>
+                {/* The search opens in the bar, and closing it shows everything again. */}
+                {finding && (
+                  <input
+                    autoFocus
+                    type="text"
+                    className="start-filter w-36 max-desk:w-24 h-7 min-w-0 m-0 py-0 px-2 border-0 rounded-full bg-transparent text-kit-ink text-ui outline-none [box-shadow:none] placeholder:text-kit-ink-2"
+                    placeholder="Search"
+                    aria-label={templates ? "Search templates and files" : "Search files"}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (!escapes(e)) return;
+                      e.preventDefault();
+                      find(false);
+                    }}
+                  />
+                )}
+                <IconButton icon={finding ? "cancel-01" : "search-01"} label={finding ? "Close search" : "Search"} tip={finding ? "Close" : "Search"} className={barFocus} onClick={() => find(!finding)} />
+                <IconButton icon="filter-horizontal" label={kind ? "Filter, on" : "Filter"} tip="Filter" data-badge={kind ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filterAt} className={barFocus} onClick={(e) => setFilterAt(filterAt ? null : e.currentTarget)} />
+              </div>
+              <div className={floatBar}>
                 {/* Its place is kept till it is known where new files go. */}
-                <button
-                  ref={(el) => void (panels.buttons.current.new = el)}
-                  type="button"
-                  className={`${barWord} pl-2 max-desk:px-1.5 ${where ? "" : "invisible"}`}
-                  aria-label={needsAccount ? undefined : "New file"}
-                  aria-pressed={needsAccount ? undefined : panels.open === "new"}
-                  onClick={(e) => (needsAccount ? signIn(`/apps/${id}`) : panels.press("new", e.detail))}
+                <Tooltip
+                  side="bottom"
+                  trigger={
+                    <button
+                      ref={(el) => void (panels.buttons.current.new = el)}
+                      type="button"
+                      className={`${barWord} pl-2 @max-[440px]:px-1.5 ${where ? "" : "invisible"}`}
+                      aria-label={needsAccount ? undefined : "New file"}
+                      aria-pressed={needsAccount ? undefined : panels.open === "new"}
+                      onClick={(e) => (needsAccount ? signIn(`/apps/${id}`) : panels.press("new", e.detail))}
+                    >
+                      <Icon name={needsAccount ? "user" : "add-01"} />
+                      <span className="@max-[440px]:hidden">{needsAccount ? "Sign in" : "New"}</span>
+                    </button>
+                  }
                 >
-                  <Icon name={needsAccount ? "user" : "add-01"} />
-                  <span className="max-desk:hidden">{needsAccount ? "Sign in" : "New"}</span>
-                </button>
+                  {needsAccount ? "Sign in" : "New file"}
+                </Tooltip>
               </div>
             </div>
           </div>
-          {appMenu && (
-            <Menu label={app.name} anchor={appMenu} align="start" onClose={() => setAppMenu(null)}>
-              <MenuItem icon="information-circle" onClick={() => panels.show("info")}>
-                App info
-              </MenuItem>
-              {takesUpdates(app) && (
-                <MenuItem icon="refresh" onClick={() => panels.show("updates")}>
-                  Updates
+          {filterAt && (
+            <Menu label="Filter" anchor={filterAt} align="end" width={200} onClose={() => setFilterAt(null)}>
+              {kinds.what.length + spots.length > 0 ? (
+                <MenuItem checked={!kind} onClick={() => setOnly(undefined)}>
+                  Everything
                 </MenuItem>
+              ) : (
+                <MenuItem disabled>Nothing to filter yet</MenuItem>
               )}
-              {serves && (
-                <MenuItem icon="wrench-01" onClick={() => panels.show("tools")}>
-                  Tools
-                </MenuItem>
+              {kinds.what.map(filterItem)}
+              {kinds.where.length > 0 && <MenuSeparator />}
+              {kinds.where.map(filterItem)}
+              {kinds.folders.length > 0 && (
+                <>
+                  <MenuSeparator />
+                  <MenuLabel>Folders</MenuLabel>
+                  {kinds.folders.map(filterItem)}
+                </>
               )}
-              {/* The files on hosts, in the shell's dialog, where several open together for an app that takes them. */}
-              {where && where !== DEVICE && (
-                <MenuItem icon="folder-open" disabled={busy} onClick={() => openOne(app)}>
-                  Open…
-                </MenuItem>
-              )}
-              {homeItem(app)}
-              <MenuSeparator />
-              <MenuItem icon="delete-02" danger onClick={() => void remove()}>
-                Remove
-              </MenuItem>
             </Menu>
           )}
           {removing && (
@@ -647,10 +710,31 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                 Loading files on {new Intl.ListFormat("en").format(waiting.map(hostInSentence))}…
               </p>
             )}
+            {starts.length > 0 && (
+              <>
+                <TemplateCards
+                  app={app}
+                  templates={starts}
+                  disabled={busy || !where}
+                  onStart={(t) =>
+                    needsAccount
+                      ? signIn(`/apps/${id}`)
+                      : // A draft has no name till it is saved; any other file is called what it started from.
+                        run(() => makeFile(app, { host: where!, folder: "", name: where === CLOUD && startsAsDraft(app) ? "" : t.name }), false, cleanAppPath(t.path))
+                  }
+                />
+                {/* It shows on any wallpaper. None when the filter leaves no file under it. */}
+                {(!narrowed || shown.length > 0) && (
+                  <div className="mt-8 mb-2 [--line-2:color-mix(in_srgb,var(--kit-ink)_16%,transparent)]">
+                    <Separator />
+                  </div>
+                )}
+              </>
+            )}
             {!own ? (
               !listError && (
               // The files' cards, on their way.
-              <SkeletonWait label="Loading files" className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5">
+              <SkeletonWait label="Loading files" className="start-section mt-6">
                 {/* The files, as cards side by side: as many as fit, two across on a phone. */}
                 <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px] start-skeleton [&>li]:grid [&>li]:justify-items-center [&>li]:gap-2 [&>li>.skeleton:first-child]:h-auto [&>li>.skeleton:first-child]:aspect-[7/5]">
                   {[88, 64, 104, 72].map((w) => (
@@ -664,16 +748,15 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
               </SkeletonWait>
               )
             ) : (
-              <section className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5" aria-labelledby={`${id}-all`}>
-                <h2 id={`${id}-all`} hidden={!all.length}>Files</h2>
-                <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px]" aria-label="Files">
+              <section className="start-section mt-6">
+                <ul className={cardGrid} aria-label="Files">
                   {shown.map((o) => card(app, o))}
                 </ul>
                 <FileWidgets widgets={widgets} paused={false} onState={onPreview} />
-                {(needsAccount || (shown.length === 0 && !waiting.length)) && (
+                {(needsAccount || (shown.length === 0 && !waiting.length)) && !(narrowed && starts.length) && (
                   <div className={alone}>
-                    <p>{needsAccount ? accountNeeded(app) : all.length ? "Nothing matches." : "No files yet."}</p>
-                    {!all.length && <Button onClick={() => (needsAccount ? signIn(`/apps/${id}`) : panels.show("new"))}>{needsAccount ? "Sign in" : "New"}</Button>}
+                    <p>{needsAccount ? accountNeeded(app) : narrowed ? "Nothing matches." : "No files yet."}</p>
+                    {!all.length && !narrowed && <Button onClick={() => (needsAccount ? signIn(`/apps/${id}`) : panels.show("new"))}>{needsAccount ? "Sign in" : "New"}</Button>}
                   </div>
                 )}
                 {chosen.length > 0 && !marquee.rect && (
@@ -759,7 +842,11 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           {!onPick && (
             <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
           )}
-          <PanelCard panels={panels} items={appPanels} />
+          <PanelCard
+            panels={panels}
+            about={{ cover: <AppCover app={app}><span className="absolute inset-0 grid place-items-center [--icon:72px]"><AppIcon name={app.name} icon={app.icon} appKey={app.key} /></span></AppCover>, name: app.name, about: <AppBy app={app} /> }}
+            items={appPanels}
+          />
           </>
         )
       )}

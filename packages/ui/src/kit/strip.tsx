@@ -13,8 +13,8 @@ export interface StripItem {
 }
 
 // An entry of its own, with strip.css, so Alto's shell loads it without the rest of the kit.
-/** The tabs of a TabStrip (tabs.tsx), which get narrower as there are more, then scroll. `add`: what is after the last one. */
-export function Strip({ label, tabs, value, onChange, add }: { label: string; tabs: StripItem[]; value: string; onChange: (id: string) => void; add?: ReactNode }) {
+/** The tabs of a TabStrip (tabs.tsx), and of an app's panel in Alto. They get narrower as there are more, then scroll; `named`: each is as wide as its name. `add`: what is after the last one. */
+export function Strip({ label, tabs, value, onChange, named, add }: { label: string; tabs: StripItem[]; value: string; onChange: (id: string) => void; named?: boolean; add?: ReactNode }) {
   // The open one comes into sight. scrollIntoView would scroll what the strip is in too.
   const strip = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -25,7 +25,7 @@ export function Strip({ label, tabs, value, onChange, add }: { label: string; ta
     scroller.scrollLeft += Math.min(0, tab.left - box.left) + Math.max(0, tab.right - box.right);
   }, [value, tabs.length]);
   return (
-    <div ref={strip} className="tabstrip">
+    <div ref={strip} className={cx("tabstrip", named && "is-named")}>
       <ScrollFade x>
         <Tabs value={value} onValueChange={(id: string | null) => id !== null && onChange(id)}>
           <TabsList aria-label={label}>

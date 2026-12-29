@@ -1,7 +1,8 @@
 // The pages a person can start from: each a name, an icon and what it is for, and its writing as lines of Markdown
 // (clip.ts reads a line as a block, the same way it reads pasted lines). A list's mark alone ("-", "1.", "- [ ]") is an
 // empty row of that list, and an empty line an empty line of text to write on. The first is the guide to the app itself. Picking one fills an empty page, or
-// starts a new page when this one has writing on it (main.tsx).
+// starts a new page when this one has writing on it (main.tsx). Alto shows them on the app's start page too, by their names
+// in the manifest's alto.templates.
 import { fenceAt, fromText, type Loose } from "./clip";
 import { PIECES } from "./pieces";
 

@@ -80,3 +80,21 @@
   background: var(--kit-press);
   color: var(--kit-ink);
 }
+/* As wide as their names, for panels of the page: a few, never narrower, and quiet ones darken under the pointer. */
+.tabstrip.is-named > .scroll-fade.is-x > div {
+  width: max-content;
+}
+.is-named [role="tablist"] {
+  isolation: isolate;
+}
+.is-named .doctab {
+  font-size: 13px;
+  line-height: 18px;
+  flex: none;
+  width: auto;
+  min-width: 0;
+  color: var(--kit-ink-2);
+}
+.is-named .doctab:is(:hover, [data-open]) {
+  color: var(--kit-ink);
+}
