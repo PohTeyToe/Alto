@@ -34,7 +34,7 @@ import { type Press, unpressed } from "../../../lib/first-open";
 import { isTryFile } from "../../../lib/try-list";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";
-import { sdkRequest, mustDeclare, READ_ONLY } from "./sdk-requests";
+import { sdkRequest, mustDeclare, READ_ONLY, type SdkRequestName } from "./sdk-requests";
 import type { EmbedOf } from "../embeds";
 import { brokerHello } from "../../dbat/shell";
 import { brokerHelloFor } from "../../dbat/remote";
@@ -164,7 +164,8 @@ export async function cloudRequest(
   if (current.remote && msg.type !== "alto:new-grain" && msg.type !== "alto:open-grain" && msg.type !== "alto:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no Alto cloud backend.");
   }
-  switch (msg.type) {
+  const name = msg.type as SdkRequestName;
+  switch (name) {
     case "alto:new-grain": {
       // alto.newLiveFile(): New, as the app's start page has it (files/create.ts newOf). Opens in its own tab.
       const at = window.location.pathname;
@@ -474,6 +475,13 @@ export async function cloudRequest(
         if (other?.holdBuild) return { hash: await other.holdBuild(backendApp(current), msg.again === true) };
         return { hash: await uploadedBuild(backendApp(current), msg.again === true) };
       }
+    case "alto:hello":
+    case "alto:removed-done":
+    case "alto:sign":
+    case "alto:old-chats":
+      break;
+    default:
+      name satisfies never;
   }
   throw new CloudError("unknown", "Unknown request.");
 }

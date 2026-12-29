@@ -67,8 +67,9 @@ export const SDK_REQUESTS = {
   "alto:drafts-open": { api: "drafts", readOnly: false, shellAction: true, beforePress: true, inPicture: false, needsClick: "alto.drafts.open shows a draft only from the person's click or key press in the app, within a few seconds of it.", wantsFile: false },
   "alto:drafts-logs": { api: "drafts", readOnly: false, shellAction: false, beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
 } as const satisfies Record<`alto:${string}`, SdkRequest>;
+export type SdkRequestName = keyof typeof SDK_REQUESTS;
 
-export const sdkRequest = (type: string): SdkRequest | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as keyof typeof SDK_REQUESTS] : undefined);
+export const sdkRequest = (type: string): SdkRequest | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as SdkRequestName] : undefined);
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
 export function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api | "none", refuse: (message: string) => E): void {
