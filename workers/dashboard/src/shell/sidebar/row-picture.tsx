@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
 import { isStartId, startId } from "../tabs/tab-ids";
 import { LivePage, WIDGET_SCALE } from "../../files/browser/file-widgets";
-import { AppIcon } from "../../components/app-icon";
+import { AppGlow, AppIcon } from "../../components/app-icon";
 import { HomePicture, type DrawnAt } from "../tabs/live-tab";
 import { PageStill } from "../tabs/page-pictures";
 import type { AppSummary } from "../../apps/records/model";
@@ -26,11 +26,13 @@ function useBeen(on: boolean, ms: number) {
   return been;
 }
 
-/** An icon in the middle. `colors`: a picture so large and soft behind it that only its colors are left. */
-export function IconPicture({ colors, children }: { colors?: string; children: ReactNode }) {
+/** What an icon is of: an app, or a draft. */
+export type IconOf = { key: string; icon?: string };
+/** An icon in the middle. `of`: what it is of, whose icon is so large and soft behind it that only its colors are left. */
+export function IconPicture({ of, children }: { of?: IconOf; children: ReactNode }) {
   return (
     <div className="absolute inset-0 grid place-items-center overflow-hidden bg-muted text-ink-secondary [--icon:40px]">
-      {colors && <img className="absolute inset-0 size-full object-cover scale-200 blur-2xl opacity-50" src={colors} alt="" draggable={false} />}
+      {of && <AppGlow app={of} className="absolute inset-0 size-full object-cover scale-200 blur-2xl opacity-50" />}
       <span className="relative grid">{children}</span>
     </div>
   );
@@ -41,12 +43,12 @@ const Edged = ({ children }: { children: ReactNode }) => (
   <div className="absolute inset-0 after:content-[''] after:absolute after:inset-0 after:rounded-[8px] after:[box-shadow:inset_0_0_0_1px_var(--tile-edge)]">{children}</div>
 );
 
-/** The shell's page at `at`. `colors`: its icon's (IconPicture). `after`: how long the pointer stays before it is drawn. */
-export function PagePicture({ at, icon, colors, after = 0, on }: { at: "/" | DrawnAt; icon: ReactNode; colors?: string; after?: number; on: boolean }) {
+/** The shell's page at `at`. `of`: what its icon is of (IconPicture). `after`: how long the pointer stays before it is drawn. */
+export function PagePicture({ at, icon, of, after = 0, on }: { at: "/" | DrawnAt; icon: ReactNode; of?: IconOf; after?: number; on: boolean }) {
   const been = useBeen(on, after);
   // The one the person is on is as it was when its row was first pointed at.
   const [front] = useState(() => (location.pathname === at && !isStartId(at.slice("/apps/".length)) ? (document.querySelector<HTMLElement>(".shell > main > :not(.app-host)") ?? undefined) : undefined));
-  const still = <IconPicture colors={colors}>{icon}</IconPicture>;
+  const still = <IconPicture of={of}>{icon}</IconPicture>;
   if (!been) return still;
   return <Edged>{at === "/" ? <HomePicture icon={<span className="[--icon:40px]">{icon}</span>} front={front} /> : <PageStill at={at} icon={still} front={front} />}</Edged>;
 }
@@ -58,11 +60,11 @@ export function PagePicture({ at, icon, colors, after = 0, on }: { at: "/" | Dra
 export function AppPicture({ app, file, on }: { app: AppSummary; file?: HomeFile; on: boolean }) {
   const been = useBeen(on, RUN_MS);
   const icon = <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
-  if (app.extension && !app.startPage) return <PagePicture at={`/apps/${startId(app.id)}`} icon={icon} colors={app.icon} after={RUN_MS} on={on} />;
+  if (app.extension && !app.startPage) return <PagePicture at={`/apps/${startId(app.id)}`} icon={icon} of={app} after={RUN_MS} on={on} />;
   const shows = app.extension ? { of: app.id, show: async () => ({ appId: app.id }) } : file && { of: file.key, show: () => fileShown(file) };
   return (
     <Edged>
-      <IconPicture colors={app.icon}>{icon}</IconPicture>
+      <IconPicture of={app}>{icon}</IconPicture>
       {been && shows && <LivePage {...shows} scale={WIDGET_SCALE.small} className={rowPage} />}
     </Edged>
   );

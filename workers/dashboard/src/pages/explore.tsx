@@ -15,6 +15,7 @@ import { keepPlaces, type Places } from "alto-ui/places";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, GUEST_APPS } from "../../explore/explore";
+import { PictureOf } from "../../explore/app-icon";
 import { PlacesHere } from "../../explore/places";
 import type { App } from "../../explore/app-details";
 import { listApps } from "../apps/records/store";
@@ -27,6 +28,7 @@ import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useAdding } from "../apps/catalog/use-adding";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/explore-info";
+import { usePictureOf } from "../components/icon-set";
 import { ErrorBoundary } from "../components/error-boundary";
 import { Loads } from "../components/skeleton-reveal";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
@@ -52,6 +54,7 @@ export function Explore() {
   const member = status === "signed-in";
   const { named, signInLabel } = useCloudSignIn();
   const { adding, add } = useAdding();
+  const pictureOf = usePictureOf();
   const store = useStore(add);
   const toHome = async (app: App) => {
     const at = window.location.href;
@@ -107,7 +110,9 @@ export function Explore() {
         data-theme={dark ? "dark" : "light"}
       >
         <PlacesHere value={places}>
-          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome: (app) => void toHome(app), adding, needsAccount: setWanted, store, menu: store && { open: menu?.app.did, show: (app, button) => setMenu({ app, button }) }, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+          <PictureOf value={pictureOf}>
+            <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome: (app) => void toHome(app), adding, needsAccount: setWanted, store, menu: store && { open: menu?.app.did, show: (app, button) => setMenu({ app, button }) }, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+          </PictureOf>
         </PlacesHere>
       </div>
       <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>

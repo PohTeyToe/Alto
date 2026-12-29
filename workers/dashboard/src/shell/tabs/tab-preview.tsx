@@ -74,7 +74,7 @@ export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
 function Face({ id, on }: { id: string; on: boolean }) {
   const info = useTabInfo(id);
   const icon = <TabIcon info={info} name={info?.name ?? "…"} id={id} size={40} />;
-  return rolls(id) ? <PagePicture at={tabHref(id)} icon={icon} on={on} /> : <IconPicture colors={info?.icon}>{icon}</IconPicture>;
+  return rolls(id) ? <PagePicture at={tabHref(id)} icon={icon} on={on} /> : <IconPicture of={info && { key: info.appKey, icon: info.icon }}>{icon}</IconPicture>;
 }
 
 /** What is on tab `id` itself, over its picture once that is in front and the app has painted: its pane, laid over its place here, which it follows as the card moves and fades. `first`: the card came with it, so nothing rolls. */

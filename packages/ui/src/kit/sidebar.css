@@ -121,12 +121,9 @@
 :is(.sidebar-fold, .sidebar-folder) > .fold > div > :first-child {
   margin-top: 2px;
 }
-/* What a row folds (SidebarFold): in line with its name, past its picture, and a little apart from the row after. */
+/* What a row folds (SidebarFold) is a little apart from the row after. */
 .sidebar-fold > .fold > div > :last-child {
   margin-bottom: 8px;
-}
-.sidebar-fold > .fold .sidebar-text {
-  margin-left: 24px;
 }
 .sidebar-item > :is(a, button) {
   display: flex;

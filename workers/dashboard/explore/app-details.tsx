@@ -29,7 +29,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
   return (
     <article className="ex-app" aria-labelledby="ex-app-name">
       <header className="ex-app-head">
-        <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={56} />
+        <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={56} />
         <div>
           <h2 id="ex-app-name" translate="no">{app.name}</h2>
           <p>

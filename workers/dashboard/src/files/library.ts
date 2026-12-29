@@ -45,6 +45,7 @@ import { limitOf, localSpent, setLimit } from "../runtime/capabilities/ai-budget
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../../../../packages/ai/src/limits";
 import { loadRoles } from "../account/roles-account";
 import { loadCloudConnections } from "../account/connections/connections-account";
+import { pictureOf } from "../components/icon-set";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../apps/catalog/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
@@ -257,7 +258,11 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const elsewhere = others && othersOf(others.read, mine(apps), home);
   // A file has its app's icon, also while that isn't here.
   const icons = new Map(elsewhere?.map((a) => [a.did, a.icon]));
-  const withIcon = (app: (typeof index.files)[number]["app"]) => (app.icon || !icons.get(app.did) ? app : { ...app, icon: icons.get(app.did) });
+  const pictured = await pictureOf();
+  const withIcon = <T extends { did: string; icon?: string }>(app: T): T => {
+    const icon = pictured(app.did, app.icon ?? icons.get(app.did));
+    return icon ? { ...app, icon } : app;
+  };
   const still = [...new Set(index.files.map((f) => f.app.did))].filter((did) => !drawn(did));
   return {
     ...index,
@@ -313,7 +318,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     apps: mine(apps)
       // Browse lists itself only while it is off Home: this is where it is put back.
       .filter((a) => !(isBrowseApp(a.bundleId) && rows.on(a)) && !removalOf(a.id))
-      .map(rows.row),
+      .map((a) => withIcon(rows.row(a))),
   };
 }
 
@@ -664,12 +669,12 @@ interface ListedConnection {
 /** The other apps it uses, as far as this device saw or the person chose, then the accounts, servers and websites its manifest names. */
 export async function connectionsOf(key: string): Promise<{ connections: ListedConnection[] }> {
   const app = await asksOf(key);
-  const [apps, roles, cloud] = await Promise.all([listApps(), loadRoles(), loadCloudConnections()]);
+  const [apps, roles, cloud, pictured] = await Promise.all([listApps(), loadRoles(), loadCloudConnections(), pictureOf()]);
   // Null is nobody's account signed out, and one that can't be read otherwise.
   const unread = !cloud && accountNow().status !== "signed-out";
   const theApp = (did: string, detail: string): ListedConnection[] => {
     const a = apps.find((other) => other.bundleId === did && other.bundleId !== app.bundleId);
-    return a ? [{ kind: "app", name: a.name, detail, key: APP + a.id, ...(a.icon ? { icon: a.icon } : {}) }] : [];
+    return a ? [{ kind: "app", name: a.name, detail, key: APP + a.id, icon: pictured(did, a.icon) }] : [];
   };
   const gateway = roles?.holders["ai-gateway"];
   const { github, atproto, custom } = app.connections ?? {};
@@ -809,6 +814,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     const unread = () => new CloudError("unreachable", SESSIONS_UNREAD);
     if (op === "trash") {
       const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;
+      const pictured = await pictureOf();
       // `opens`: an agent session is read in Trash too, on its page in Agents. Read by Browse alone, in no SDK type yet.
       // So are `people` and `link` (TrashFile), which Browse and Files say by Put back, and `othersWork` and `onHost`, which they say before it goes for good.
       const list: (TrashedFile & Pick<TrashFile, "people" | "link" | "othersWork" | "onHost"> & { opens?: true })[] = trash
@@ -816,7 +822,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         .map((t) => ({
           key: t.key,
           title: t.title,
-          app: { did: t.app.bundleId, name: t.app.name, ...((t.session ? agents : t.app.icon) ? { icon: t.session ? agents : t.app.icon } : {}) },
+          app: { did: t.app.bundleId, name: t.app.name, icon: t.session ? agents : pictured(t.app.bundleId, t.app.icon) },
           ...(t.session ? { opens: true as const } : {}),
           ...(t.onHost !== undefined ? { onHost: t.onHost } : {}),
           host: CLOUD,

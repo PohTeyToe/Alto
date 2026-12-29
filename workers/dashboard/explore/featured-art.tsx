@@ -3,6 +3,7 @@
 // but for the apps', whose icons open what they are.
 import { DropletIcon, File02Icon, PencilEdit02Icon, Plant01Icon, Plant02Icon, Plant03Icon, Tick02Icon, TickDouble02Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit/icons";
+import { AppImage } from "./app-icon";
 import type { CSSProperties, ReactNode } from "react";
 import type { App } from "./app-details";
 
@@ -19,9 +20,9 @@ const Face = () => (
 );
 
 const byName = (apps: App[], name: string) => apps.find((app) => app.did.endsWith(`:apps:${name}`) && app.icon);
-const AppImage = ({ apps, name }: { apps: App[]; name: string }) => {
+const NamedApp = ({ apps, name }: { apps: App[]; name: string }) => {
   const app = byName(apps, name);
-  return app ? <img src={app.icon} alt="" draggable={false} /> : null;
+  return app ? <AppImage app={app} /> : null;
 };
 
 /** What was asked for, and the app it became. */
@@ -67,7 +68,7 @@ export const AppsArt = ({ apps, onDetails }: { apps: App[]; onDetails: (app: App
   <div className="art-wall">
     {WALL.flatMap((name) => byName(apps, name) ?? []).map((app) => (
       <button key={app.did} type="button" aria-label={app.name} onClick={() => onDetails(app)}>
-        <img src={app.icon} alt="" draggable={false} />
+        <AppImage app={app} />
       </button>
     ))}
   </div>
@@ -168,7 +169,7 @@ export const FilesArt = ({ apps }: { apps: App[] }) => (
       ] as const
     ).map(([name, app, left, top, turn]) => (
       <div key={name} className="art-file" style={at(left, top, 12, turn)}>
-        <AppImage apps={apps} name={app} />
+        <NamedApp apps={apps} name={app} />
         <span>{name}</span>
       </div>
     ))}
@@ -194,7 +195,7 @@ export const MacArt = ({ apps }: { apps: App[] }) => (
       <div className="art-home">
         {(["canvas", "pages", "stickies", "browse", "slides", "markdown", "braindump", "draw"] as const).map((name) => (
           <span key={name}>
-            <AppImage apps={apps} name={name} />
+            <NamedApp apps={apps} name={name} />
             <small>{byName(apps, name)?.name}</small>
           </span>
         ))}

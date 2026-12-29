@@ -1,5 +1,5 @@
-import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
-import { createContext, lazy, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { ArrowUpDownIcon, ComputerIcon, FilterIcon, PaintBoardIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
+import { createContext, lazy, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { AppName, FileName, Name, extOf, oursOf } from "../../components/file-name";
 import { canMove, canRename, changeFile, newFileIn } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
@@ -7,7 +7,8 @@ import { LazyPart } from "../../components/error-boundary";
 import { folderPicture } from "alto-ui/folder";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "./pinned";
 import { useLocation, useNavigate } from "react-router";
-import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
+import { Sidebar, SidebarAccount, SidebarFold, SidebarFolder, SidebarGroup, SidebarItem, SidebarNote, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
+import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { useAssistant } from "../../agents/assistant/assistant";
@@ -50,14 +51,18 @@ import { usePages } from "../header/header-nav";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
+import { pickIcons, useIconSet, type Icons } from "../../components/icon-set";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../header/help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/panels";
 import { PinItem } from "../../components/pin-button";
-import { FileTree, folderKey, moveFile, MoveTo, useFolderAsk } from "./file-tree";
+import { DEVICE, hostLabel } from "../../files/location";
+import { HostIcon } from "../../components/glyph";
+import { FileTree, Files, folderKey, moveFile, MoveTo, useFolderAsk } from "./file-tree";
+import { typeOf, typesOf, type FileType } from "./file-types";
 import { More } from "./row-more";
-import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
+import { AppPicture, FilePicture, IconPicture, PagePicture, type IconOf } from "./row-picture";
 import { Tooltip } from "../../components/tooltip";
 import { flatBar } from "../../components/looks";
 import type { HomeFile } from "../../files/listing/entries";
@@ -69,8 +74,10 @@ const WIDTH = 288;
 const LIMITS = [192, 448] as const;
 /** The least where the window's own buttons are in its top row, before Alto's. */
 const UNDER_TITLE_BAR = [232, 448] as const;
-/** The most Recents has, and the most files under an app: Search has them all. */
+/** The most Recents has: Search has them all. In one list it is all there is, and these many until all are asked for. */
 const RECENTS = 20;
+const IN_LIST = 30;
+/** How many files an app shows until all are asked for. */
 const OF_APP = 10;
 /** How many apps Apps has until all are asked for, so Recents is in sight under them. */
 const APPS = 5;
@@ -307,7 +314,7 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
 const pageOf = (at: "/" | DrawnAt, icon: ReactNode): RowPreview => (on) => <PagePicture at={at} icon={icon} on={on} />;
 const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
 const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPicture app={app} file={file} on={on} />;
-const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
+const iconOf = (of: IconOf | undefined, icon: ReactNode): RowPreview => () => <IconPicture of={of}>{icon}</IconPicture>;
 const rowPicture = (p: { drawn?: DrawnAt; media: ReactNode }) => (p.drawn ? pageOf(p.drawn, p.media) : iconOf(undefined, p.media));
 
 /**
@@ -429,11 +436,28 @@ type Recent = {
   name: string;
 } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary });
 
-/** What Filter by has it under: its app, by its DID (its id where it has none), or the drafts, all together. */
+/** What Filter by has it under: a file's type (typeOf), or the apps or the drafts, all together. */
+const APP_ROWS = "apps";
 const DRAFTS = "drafts";
-const sourceOf = (r: Recent) => (r.kind === "file" ? r.file.app.bundleId || r.file.app.id : r.kind === "app" ? r.app.bundleId || r.app.id : DRAFTS);
+const sourceOf = (r: Recent) => (r.kind === "file" ? typeOf(r.file).id : r.kind === "app" ? APP_ROWS : DRAFTS);
 
-/** How Recents shows, kept on this device: what is left out of it (`sourceOf`), so an app that is new shows, how far back it goes, its groups and its order. */
+/** How the files are laid out (Organize sidebar): in their folders (Files), under their apps (Apps), under where they are kept (Connections), or with everything else in one list (Recents). */
+type By = "folder" | "app" | "connection" | "list";
+const BY: { value: By; label: string; icon: ComponentProps<typeof MenuItem>["icon"] }[] = [
+  { value: "folder", label: "By folder", icon: "folder-01" },
+  { value: "app", label: "By app", icon: "grid-view" },
+  { value: "connection", label: "By connection", icon: ComputerIcon },
+  { value: "list", label: "In one list", icon: "left-to-right-list-bullet" },
+];
+
+const ICONS: { value: Icons; label: string }[] = [
+  { value: "line", label: "Line" },
+  { value: "color", label: "Color" },
+];
+/** In a file's icon's place until the set in color is here. */
+const NO_ICON = { w: 24, h: 24, body: "" };
+
+/** How Recents shows, kept on this device: what is left out of it (`sourceOf`), so a type that is new shows, and of the files wherever they are laid out; how far back it goes, its groups and its order. */
 type RecentsView = { hide: string[]; since: "any" | "day" | "week" | "month"; group: "none" | "date"; sort: "recent" | "name" };
 /** How Apps shows, kept too: which of them, in what order (Home's own, unless picked), and whether all of them. */
 type AppsView = { which: "all" | "files" | "added"; sort: "home" | "used" | "name"; all: boolean };
@@ -451,10 +475,13 @@ const APP_SORTS: { value: AppsView["sort"]; label: string }[] = [
 const SECTIONS = [
   { value: "pinned", label: "Pinned" },
   { value: "files", label: "Files" },
+  { value: "connections", label: "Connections" },
   { value: "apps", label: "Apps" },
   { value: "recents", label: "Recents" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["value"];
+/** The section that has the files, which always shows. */
+const HAS_FILES: Record<By, SectionId> = { folder: "files", app: "apps", connection: "connections", list: "recents" };
 const DAY = 24 * 60 * 60 * 1000;
 const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [
   { value: "any", label: "Any time", days: Infinity },
@@ -470,7 +497,7 @@ const SORTS: { value: RecentsView["sort"]; label: string }[] = [
   { value: "recent", label: "Last changed" },
   { value: "name", label: "Name" },
 ];
-/** How Files shows, kept too: the order of the files in a folder. Folders are first, by name. */
+/** How Files and Connections show, kept too: the order of the files in a folder or a connection. Folders are first, by name. */
 type FilesView = { sort: "name" | "changed" };
 const FILE_SORTS: { value: FilesView["sort"]; label: string }[] = [
   { value: "name", label: "Name" },
@@ -479,6 +506,8 @@ const FILE_SORTS: { value: FilesView["sort"]; label: string }[] = [
 /** With `it`, or without it if it was there. */
 const flip = <T,>(all: T[], it: T) => (all.includes(it) ? all.filter((a) => a !== it) : [...all, it]);
 const none: never[] = [];
+/** An app by its id, or its DID where it isn't on this device. */
+const foldId = (a: AppSummary) => a.id || a.bundleId;
 const idsOf = (apps: AppSummary[] | undefined) => apps && new Set(apps.map((a) => a.id));
 /** What an empty section says. */
 const hint = "m-0 py-1.5 px-2.5 text-kit-ink-2";
@@ -492,10 +521,10 @@ const dayOf = (at: number, now: number) => {
 
 /**
  * The sidebar's sections, each folded by its name and kept so, Pinned, Files and Apps only while there is something for them. Pinned: what the person pinned. Files: their folders
- * and files as a tree, what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it, each, while Files is off,
- * with its files folded under it. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
- * first, each with its app's icon, as in Library, and an app only opened, not added. Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
- * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
+ * and files as a tree, what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it.
+ * Organize sidebar lays the files out another way in place of Files (By): each folded under its app in Apps, or under where it is kept in Connections, or all of it, apps too, in one list, Recents. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
+ * first, each with the icon of its kind, and an app only opened, not added. Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
+ * Under the pointer all but Pinned have Filter and sort, which also has Organize sidebar, the types of file that show, and which sections do, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
 function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
   const navigate = useNavigate();
@@ -522,6 +551,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   // Until it is read who that is, it is Chat, which it is for most: its row doesn't come and go.
   const assistant = holder === undefined ? CHAT_ENTRY.id : holder?.did;
   const store = useStorePlace().did;
+  const above = useMemo(() => (a: AppSummary) => a.bundleId === store || a.bundleId === assistant || isBrowseApp(a.bundleId) || isExploreApp(a.bundleId), [store, assistant]);
   useEffect(() => {
     let gone = false;
     const read = () =>
@@ -544,8 +574,15 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const [appsView, setAppsView] = useKept<AppsView>("alto:sidebar-apps", { which: "all", sort: "home", all: false });
   const [off, setOff] = useKept<SectionId[]>("alto:sidebar-off", ["recents"]);
   const [filesView, setFilesView] = useKept<FilesView>("alto:sidebar-files", { sort: "name" });
+  // Files turned off, from before this was a choice, had them under their apps.
+  const [by, setBy] = useKept<By>("alto:sidebar-by", !off.includes("files") ? "folder" : off.includes("apps") ? "list" : "app");
+  const { icons, color, failed: noColor } = useIconSet();
+  /** A type's icon, or that of one file of it, by its name: in color the ending says more. */
+  const typeIcon = (t: FileType, name = t.like) => (icons === "line" || noColor ? t.icon : (color?.fileMark(t.app, name) ?? NO_ICON));
+  /** Whether all of the one list shows. */
+  const [listAll, setListAll] = useState(false);
   /** The menu that is open, of which section, and its button. */
-  const [menu, setMenu] = useState<{ of: "files" | "apps" | "recents"; at: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ of: Exclude<SectionId, "pinned">; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
   // What the person pinned, the newest pin first, and not in Apps or Recents too.
@@ -570,11 +607,21 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   }, [files, isApp]);
   const recents = useMemo(
     (): Recent[] => [
-      ...files.flatMap((file): Recent[] => (file.at && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [])),
+      ...files.flatMap((file): Recent[] => {
+        if (isApp(file) || pins.includes(file.key)) return [];
+        // In one list are all of them, also the ones never opened here.
+        if (by === "list") return [{ kind: "file", at: saved(file), used: Math.max(file.at ?? 0, saved(file)), name: file.title, file }];
+        return file.at ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [];
+      }),
       // An app only opened, which isn't in Apps. It has nothing to change, so it stays where it came in: by when it was
       // first opened here. Not one that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {
-        if (!app.brought || pins.includes(appPin(app.id))) return [];
+        if (pins.includes(appPin(app.id))) return [];
+        if (!app.brought) {
+          if (by !== "list" || above(app)) return [];
+          const at = added[app.id] ?? app.addedAt;
+          return [{ kind: "app", at, used: Math.max(at, opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }];
+        }
         const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
         const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
@@ -582,18 +629,13 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
     ],
-    [files, isApp, ran, drafts, installed, pins, apps, opened],
+    [files, isApp, ran, drafts, installed, pins, apps, opened, by, added, above],
   );
-  /** What Filter by offers: each app that something in Recents is of, by name. The drafts are after them. */
-  const sources = useMemo(() => {
-    const by = new Map<string, { id: string; name: string; media: ReactNode }>();
-    for (const r of recents) {
-      if (r.kind === "draft" || by.has(sourceOf(r))) continue;
-      const app = r.kind === "file" ? r.file.app : r.app;
-      by.set(sourceOf(r), { id: sourceOf(r), name: app.name, media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} /> });
-    }
-    return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [recents]);
+  /** The types of file there are, for Filter by. The apps and the drafts are after them. */
+  const types = useMemo(() => typesOf(files.filter((f) => !isApp(f))), [files, isApp]);
+  const typeHidden = (f: HomeFile) => view.hide.includes(typeOf(f).id);
+  const someHidden = types.some((t) => view.hide.includes(t.id));
+  const hasApps = recents.some((r) => r.kind === "app");
   const hasDrafts = recents.some((r) => r.kind === "draft");
   const filtered = view.since !== "any" || recents.some((r) => view.hide.includes(sourceOf(r)));
   const shown = useMemo(() => {
@@ -601,45 +643,55 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     const since = SINCE.find((s) => s.value === view.since)!.days;
     // Which are in it: the ones used last, so one opened today is here whenever it last changed. Then their order,
     // by their last change: opening one doesn't move it.
-    return recents
-      .filter((r) => !view.hide.includes(sourceOf(r)) && daysAgo(r.used, now) < since)
+    const inOrder = (a: Recent, b: Recent) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at);
+    const left = recents.filter((r) => !view.hide.includes(sourceOf(r)) && daysAgo(r.used, now) < since);
+    if (by === "list") return left.sort(inOrder);
+    return left
       .sort((a, b) => b.used - a.used)
       .slice(0, RECENTS)
-      .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [recents, view]);
+      .sort(inOrder);
+  }, [recents, view, by]);
+  const inSight = by === "list" && !listAll ? shown.slice(0, IN_LIST) : shown;
   const groups = useMemo(() => {
     if (view.group !== "date") return undefined;
     const now = Date.now();
-    const by = new Map<string, Recent[]>();
-    for (const r of shown) by.set(dayOf(r.at, now), [...(by.get(dayOf(r.at, now)) ?? []), r]);
-    return ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"].flatMap((name) => (by.has(name) ? [{ name, rows: by.get(name)! }] : []));
-  }, [shown, view.group]);
-  /** Apps: the person's, but the ones a row above or Pinned has, each with its files, the last changed first. */
+    const days = new Map<string, Recent[]>();
+    for (const r of inSight) days.set(dayOf(r.at, now), [...(days.get(dayOf(r.at, now)) ?? []), r]);
+    return ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"].flatMap((name) => (days.has(name) ? [{ name, rows: days.get(name)! }] : []));
+  }, [inSight, view.group]);
+  /**
+   * Apps: the person's, but the ones a row above or Pinned has. By app, each has its files, the last changed first, and every file is
+   * under one: then also a pinned app that has some, one only opened, and one that isn't on this device.
+   */
   const all = useMemo(() => {
-    return mine(apps)
-      .filter((a) => !pins.includes(appPin(a.id)) && a.bundleId !== store && a.bundleId !== assistant && !isBrowseApp(a.bundleId) && !isExploreApp(a.bundleId))
+    const byApp = new Map<string, HomeFile[]>();
+    for (const f of files) byApp.set(f.app.id || f.app.bundleId, [...(byApp.get(f.app.id || f.app.bundleId) ?? []), f]);
+    const own = new Set(mine(apps).map((a) => a.id));
+    const rest = by === "app" ? [...byApp.values()].map((its) => its[0]!.app).filter((a) => !own.has(a.id)) : [];
+    return [...mine(apps), ...rest]
       .map((app) => {
-        const its = files.filter((f) => f.app.id === app.id);
+        const its = byApp.get(app.id || app.bundleId) ?? [];
         return {
           app,
-          files: its
-            .filter((f) => !isApp(f) && !pins.includes(f.key))
-            .sort((a, b) => saved(b) - saved(a))
-            .slice(0, OF_APP),
+          files: its.filter((f) => !isApp(f)).sort((a, b) => saved(b) - saved(a)),
           used: Math.max(opened[app.id]?.last ?? 0, added[app.id] ?? 0, ...its.map((f) => f.at ?? 0)),
         };
-      });
-  }, [apps, files, isApp, pins, opened, added, store, assistant]);
+      })
+      .filter(({ app, files: its }) => (by === "app" && its.length > 0) || (own.has(app.id) && !pins.includes(appPin(app.id)) && !above(app)));
+  }, [apps, files, isApp, pins, opened, added, above, by]);
   /** The ones its filter leaves. */
   const own = useMemo(() => {
-    const left = all.filter((a) => (appsView.which === "files" ? a.files.length > 0 : appsView.which === "added" ? !!added[a.app.id] : true));
+    // An app all of whose files are of types that are off is left out with them.
+    const some = by !== "app" ? all : all.map((a) => ({ ...a, had: a.files.length > 0, files: a.files.filter((f) => !view.hide.includes(typeOf(f).id)) })).filter((a) => !a.had || a.files.length > 0);
+    const left = some.filter((a) => (appsView.which === "files" ? a.files.length > 0 : appsView.which === "added" ? !!added[a.app.id] : true));
     // They come in Home's order (listApps).
     return appsView.sort === "home" ? left : left.sort((a, b) => (appsView.sort === "used" && b.used - a.used) || a.app.name.localeCompare(b.app.name));
-  }, [all, added, appsView]);
+  }, [all, added, appsView, view.hide, by]);
   const ownShown = appsView.all ? own : own.slice(0, APPS);
-  /** The apps whose files are folded out, by their ids. */
+  /** The apps whose files are folded out, by their ids (`foldId`). */
   const [unfolded, setUnfolded] = useKept<string[]>("alto:unfolded-apps", []);
-  const folds = own.filter((a) => a.files.length > 0).map((a) => a.app.id);
+  const folds = own.filter((a) => a.files.length > 0).map((a) => foldId(a.app));
+  const fold = (app: AppSummary) => setUnfolded((was) => flip(was, foldId(app)));
   const allUnfolded = folds.length > 0 && folds.every((id) => unfolded.includes(id));
 
   /** Files: all of them but an app itself, and the folders. */
@@ -655,6 +707,18 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const allOpen = folders.length > 0 && folders.every((d) => openFolders.includes(folderKey(d)));
   const naming = useFolderAsk(folders, (parent) => parent && openFolder(folderPin(CLOUD, parent), true));
   const signedIn = useAccounts().cloud.status === "signed-in";
+  /** Where the files are kept: the cloud, this device, then any other host, each with its files. */
+  const states = tree && !(tree instanceof Error) ? tree.states : undefined;
+  const hosts = useMemo(() => {
+    const first = [CLOUD, DEVICE];
+    const place = (host: string) => (first.includes(host) ? first.indexOf(host) : first.length);
+    const has = new Set([...inTree.map((f) => f.host), ...[...(states?.keys() ?? [])].filter((h) => h !== CLOUD), ...(signedIn ? [CLOUD] : [])]);
+    return [...has]
+      .sort((a, b) => place(a) - place(b) || a.localeCompare(b))
+      .map((host) => ({ host, files: inTree.filter((f) => f.host === host).sort((a, b) => (filesView.sort === "changed" ? saved(b) - saved(a) : 0) || a.title.localeCompare(b.title)) }));
+  }, [inTree, states, signedIn, filesView.sort]);
+  /** The connections that are folded, by their hosts. */
+  const [foldedHosts, setFoldedHosts] = useKept<string[]>("alto:folded-hosts", []);
   const makeFile = (folder: string) => void newFileIn(folder).then(goFromHere(), failed);
 
   // A link, so it opens in a new browser tab as one does.
@@ -701,6 +765,8 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     onClick: () => openOf(app),
     end: <More name={app.name}>{acts.items(app)}</More>,
   });
+  /** An app that isn't on this device, known by its files alone: a press folds them, and opening one adds it. */
+  const awayParts = (app: AppSummary) => ({ media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />, onClick: () => fold(app) });
   const appRow = (app: AppSummary) => (
     <SidebarItem key={app.id} {...appParts(app)}>
       <AppName name={app.name} did={app.bundleId} />
@@ -709,21 +775,21 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   /** The tabs that are an app itself, by the app's id. */
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
   const pinned = pinnedThings(pins, apps, files, folders);
-  /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone, and so is any while Files has them. */
-  const appRows = ({ app, files: its }: (typeof own)[number]) =>
-    its.length === 0 || filesShow ? (
-      appRow(app)
-    ) : (
-      <SidebarFold key={app.id} label={app.name} open={unfolded.includes(app.id)} onFold={() => setUnfolded((was) => (was.includes(app.id) ? was.filter((id) => id !== app.id) : [...was, app.id]))} {...appParts(app)}>
-        {its.map((file) => fileRow(file, true))}
+  /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone, and so is any while they are elsewhere. */
+  const appRows = ({ app, files: its }: (typeof own)[number]) => {
+    if (by !== "app" || its.length === 0) return appRow(app);
+    return (
+      <SidebarFold key={foldId(app)} label={app.name} open={unfolded.includes(foldId(app))} onFold={() => fold(app)} {...(app.id ? appParts(app) : awayParts(app))}>
+        <Files files={its} first={OF_APP} row={fileRow} />
       </SidebarFold>
     );
-  /** `under`: under its app's row, which has the icon. `drag`: it is dragged, by this name. */
-  const fileRow = (file: HomeFile, under?: boolean, drag?: string) => (
+  };
+  /** What kind of file it is, and its name. `drag`: it is dragged, by this name. */
+  const fileRow = (file: HomeFile, drag?: string) => (
     <SidebarItem
       key={file.key}
       drag={drag}
-      media={!under && <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />}
+      media={<KitIcon name={typeIcon(typeOf(file), file.title)} />}
       selected={!!tab && file.liveFile?.id === tab}
       preview={fileOf(file)}
       onClick={() => openFile(file)}
@@ -753,7 +819,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
         key={r.draft.id}
         media={<AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />}
         selected={pathname === `/dev/${r.draft.id}`}
-        preview={iconOf(r.draft.icon, <AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />)}
+        preview={iconOf({ key: r.draft.id, icon: r.draft.icon }, <AppIcon name={r.draft.name} icon={r.draft.icon} appKey={r.draft.id} />)}
         {...to(`/dev/${r.draft.id}`)}
         end={
           <More name={r.name}>
@@ -778,27 +844,64 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     ));
   /** Its files and apps are read, so what is empty is. */
   const ready = !!tree && !(tree instanceof Error) && !!installed;
-  const filesShow = !off.includes("files") && (inTree.length > 0 || folders.length > 0);
-  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it and Files, Recents always is: one of the three has the menu that shows the others. As Alto starts it comes with the files kept here, not a moment before them, over which it would stand. */
-  const appsShow = !off.includes("apps") && all.length > 0 && (!!tree || !hasKept());
-  const recentsShow = !off.includes("recents") || (ready && !appsShow && !filesShow);
+  const filesShow = by === "folder" && (inTree.length > 0 || folders.length > 0);
+  const hostsShow = by === "connection" && hosts.length > 0;
+  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it, Files and Connections, Recents always is: one of them has the menu that shows the others. As Alto starts it comes with the files kept here, not a moment before them, over which it would stand. */
+  const appsShow = by !== "list" && (by === "app" || !off.includes("apps")) && all.length > 0 && (!!tree || !hasKept());
+  const recentsShow = !off.includes("recents") || by === "list" || (ready && !appsShow && !filesShow && !hostsShow);
   const add = useAddMenu();
-  const menuButton = (of: "files" | "apps" | "recents", set: boolean) => (
+  const menuButton = (of: Exclude<SectionId, "pinned">, set: boolean) => (
     <IconButton size="md" icon="filter-horizontal" label={set ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={set ? "on" : "off"} aria-haspopup="menu" aria-expanded={menu?.of === of} onClick={(e) => setMenu(menu ? null : { of, at: e.currentTarget })} />
   );
-  // In the menus of Files, Apps and Recents, so one of the three always shows. The menu goes with the section it is of.
+  // In every section's menu, as they are of the whole sidebar. The menu goes with the section it is of.
+  const organize = (
+    <MenuSub icon="sidebar-left" label="Organize sidebar">
+      {BY.map((o) => (
+        <MenuItem
+          key={o.value}
+          icon={o.icon}
+          checked={o.value === by}
+          onClick={() => {
+            setBy(o.value);
+            // The first time, the files are in sight under their apps.
+            const withFiles = [...new Set(inTree.map((f) => foldId(f.app)))];
+            if (o.value === "app" && !withFiles.some((id) => unfolded.includes(id))) setUnfolded(withFiles);
+          }}
+        >
+          {o.label}
+        </MenuItem>
+      ))}
+    </MenuSub>
+  );
+  const iconChoice = (
+    <MenuSub icon={PaintBoardIcon} label="Icons">
+      {choices(ICONS, icons, pickIcons)}
+    </MenuSub>
+  );
   const showSections = (
     <MenuSub icon="view" label="Show sections">
-      {SECTIONS.map((s) => {
-        const on = !off.includes(s.value);
-        const last = on && s.value !== "pinned" && [filesShow, appsShow, recentsShow].filter(Boolean).length === 1 && { files: filesShow, apps: appsShow, recents: recentsShow }[s.value];
+      {SECTIONS.filter(({ value }) => value === "pinned" || value === "recents" || value === HAS_FILES[by] || (value === "apps" && by !== "list")).map((s) => {
+        const has = s.value === HAS_FILES[by];
         return (
-          <MenuItem key={s.value} checked={on} keepOpen disabled={last} onClick={() => (setOff(flip(off, s.value)), s.value === menu?.of && setMenu(null))}>
+          <MenuItem key={s.value} checked={has || !off.includes(s.value)} keepOpen disabled={has} onClick={() => (setOff(flip(off, s.value)), s.value === menu?.of && setMenu(null))}>
             {s.label}
           </MenuItem>
         );
       })}
     </MenuSub>
+  );
+  const hideOne = (id: string) => setView({ ...view, hide: flip(view.hide, id) });
+  /** The types of file, each on until it is picked off: an app's own, then the plain ones. */
+  const typeRows = types.flatMap((t, i) => [
+    t.plain && i > 0 && !types[i - 1]!.plain && <MenuSeparator key="plain" />,
+    <MenuItem key={t.id} icon={typeIcon(t)} checked={!view.hide.includes(t.id)} keepOpen onClick={() => hideOne(t.id)}>
+      {t.name}
+    </MenuItem>,
+  ]);
+  const showAllTypes = someHidden && (
+    <MenuItem icon="cancel-01" onClick={() => setView({ ...view, hide: view.hide.filter((id) => !types.some((t) => t.id === id)) })}>
+      Clear filters
+    </MenuItem>
   );
   return (
     <>
@@ -857,25 +960,59 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
           keepAs="files"
           end={
             <>
-              {menuButton("files", false)}
+              {menuButton("files", someHidden)}
               {signedIn && <IconButton size="md" icon="add-01" label="New file" tip="New file" onClick={() => makeFile("")} />}
             </>
           }
         >
+          {someHidden && !inTree.some((f) => !typeHidden(f)) && <p className={hint}>Nothing matches.</p>}
           <FileTree
-            files={inTree}
+            files={someHidden ? inTree.filter((f) => !typeHidden(f)) : inTree}
+            filtered={someHidden}
             folders={folders}
             coming={!tree || tree instanceof Error || tree.states.has(CLOUD)}
             sort={filesView.sort}
             changed={saved}
             open={openFolders}
             onOpen={openFolder}
-            row={(file, drag) => fileRow(file, false, drag)}
+            row={fileRow}
             onNewFile={makeFile}
             onNewFolder={(parent) => naming.ask({ parent })}
             onEdit={(folder) => naming.ask({ folder, parent: folder.parent })}
             onShow={(d) => void openBrowse(browseAt(d.host, d.id)).then(goFromHere(), failed)}
           />
+        </Section>
+      )}
+      {hostsShow && (
+        <Section label="Connections" keepAs="connections" end={menuButton("connections", someHidden)}>
+          {hosts.map(({ host, files: its }) => {
+            const left = its.filter((f) => !typeHidden(f));
+            const label = hostLabel(host);
+            const state = states?.get(host);
+            return (
+              <SidebarFolder
+                key={host}
+                id={host}
+                label={label}
+                media={<HostIcon host={host} />}
+                open={!foldedHosts.includes(host)}
+                onFold={() => setFoldedHosts(flip(foldedHosts, host))}
+                end={
+                  <>
+                    <More name={label}>
+                      <MenuItem icon="arrow-up-right-01" onClick={() => void openBrowse(browseAt(host)).then(goFromHere(), failed)}>
+                        Open in Library
+                      </MenuItem>
+                    </More>
+                    {host === CLOUD && signedIn && <IconButton size="md" icon="add-01" label="New file" tip="New file" onClick={() => makeFile("")} />}
+                  </>
+                }
+              >
+                <Files files={left} row={fileRow} />
+                {left.length === 0 && tree && state !== "loading" && <SidebarNote>{its.length > 0 ? "Nothing matches" : state === "signed-out" ? "Signed out" : state === "unreachable" ? "Doesn't answer" : "No files here"}</SidebarNote>}
+              </SidebarFolder>
+            );
+          })}
         </Section>
       )}
       {appsShow && (
@@ -884,7 +1021,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
           keepAs="apps"
           end={
             <>
-              {menuButton("apps", appsView.which !== "all")}
+              {menuButton("apps", appsView.which !== "all" || (by === "app" && someHidden))}
               <IconButton size="md" icon="add-01" label="New app" tip="New app" onClick={add.start} />
             </>
           }
@@ -905,71 +1042,93 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
             <SidebarGroup key={g.name} label={g.name}>
               {g.rows.map(row)}
             </SidebarGroup>
-          )) ?? shown.map(row)}
+          )) ?? inSight.map(row)}
+          {inSight.length < shown.length && (
+            <SidebarItem media={<Icon name="more-horizontal" />} onClick={(e) => (e.stopPropagation(), setListAll(true))}>
+              Show {shown.length - inSight.length} more
+            </SidebarItem>
+          )}
         </Section>
       )}
-      {menu?.of === "files" && (
+      {(menu?.of === "files" || menu?.of === "connections") && (
         <Menu label="Filter and sort files" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
-          {signedIn && (
-            <>
-              <MenuItem icon="folder-01" onClick={() => naming.ask({ parent: "" })}>
-                New folder
-              </MenuItem>
-              <MenuSeparator />
-            </>
-          )}
+          {organize}
           <MenuSub icon={ArrowUpDownIcon} label="Sort by">
             {choices(FILE_SORTS, filesView.sort, (sort) => setFilesView({ sort }))}
           </MenuSub>
-          <MenuItem icon={allOpen ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folders.length} onClick={() => setOpenFolders(allOpen ? [] : folders.map(folderKey))}>
-            {allOpen ? "Collapse all folders" : "Expand all folders"}
-          </MenuItem>
-          <MenuSeparator />
+          <MenuSub icon={FilterIcon} label="Filter by">
+            {types.length ? typeRows : <MenuItem disabled>Nothing to filter yet</MenuItem>}
+          </MenuSub>
+          {showAllTypes}
+          {iconChoice}
           {showSections}
+          <MenuSeparator />
+          {menu.of === "files" ? (
+            <MenuItem icon={allOpen ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folders.length} onClick={() => setOpenFolders(allOpen ? [] : folders.map(folderKey))}>
+              {allOpen ? "Collapse all folders" : "Expand all folders"}
+            </MenuItem>
+          ) : (
+            <MenuItem icon={foldedHosts.length ? UnfoldMoreIcon : UnfoldLessIcon} onClick={() => setFoldedHosts(foldedHosts.length ? [] : hosts.map((h) => h.host))}>
+              {foldedHosts.length ? "Expand all connections" : "Collapse all connections"}
+            </MenuItem>
+          )}
+          {signedIn && menu.of === "files" && (
+            <MenuItem icon="add-01" onClick={() => naming.ask({ parent: "" })}>
+              New folder
+            </MenuItem>
+          )}
         </Menu>
       )}
       {menu?.of === "apps" && (
         <Menu label="Filter and sort apps" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
+          {organize}
           <MenuSub icon={ArrowUpDownIcon} label="Sort by">
             {choices(APP_SORTS, appsView.sort, (sort) => setAppsView({ ...appsView, sort }))}
           </MenuSub>
           <MenuSub icon={FilterIcon} label="Filter by">
             {choices(WHICH, appsView.which, (which) => setAppsView({ ...appsView, which }))}
+            {by === "app" && types.length > 0 && <MenuSeparator />}
+            {by === "app" && typeRows}
           </MenuSub>
-          {/* Expanded, all the apps show, so none of the files are out of sight. */}
-          {!filesShow && (
-            <MenuItem icon={allUnfolded ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folds.length} onClick={() => (setUnfolded(allUnfolded ? [] : folds), !allUnfolded && setAppsView({ ...appsView, all: true }))}>
-              {allUnfolded ? "Collapse all apps" : "Expand all apps"}
-            </MenuItem>
-          )}
-          <MenuSeparator />
+          {by === "app" && showAllTypes}
+          {iconChoice}
           {showSections}
+          {/* Expanded, all the apps show, so none of the files are out of sight. */}
+          {by === "app" && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={allUnfolded ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folds.length} onClick={() => (setUnfolded(allUnfolded ? [] : folds), !allUnfolded && setAppsView({ ...appsView, all: true }))}>
+                {allUnfolded ? "Collapse all apps" : "Expand all apps"}
+              </MenuItem>
+            </>
+          )}
         </Menu>
       )}
       {menu?.of === "recents" && (
         <Menu label="Filter and sort Recents" anchor={menu.at} width={200} sideOffset={7} onClose={() => setMenu(null)}>
-          <MenuSub icon="left-to-right-list-bullet" label="Group by">
+          {organize}
+          <MenuSub icon="calendar-03" label="Group by">
             {choices(GROUPS, view.group, (group) => setView({ ...view, group }))}
           </MenuSub>
           <MenuSub icon={ArrowUpDownIcon} label="Sort by">
             {choices(SORTS, view.sort, (sort) => setView({ ...view, sort }))}
           </MenuSub>
-          {/* Each is on until it is picked off. */}
           <MenuSub icon={FilterIcon} label="Filter by">
-            {sources.length === 0 && !hasDrafts && <MenuItem disabled>Nothing to filter yet</MenuItem>}
-            {sources.map((s) => (
-              <MenuItem key={s.id} media={s.media} checked={!view.hide.includes(s.id)} keepOpen onClick={() => setView({ ...view, hide: flip(view.hide, s.id) })}>
-                {s.name}
+            {types.length === 0 && !hasApps && !hasDrafts && <MenuItem disabled>Nothing to filter yet</MenuItem>}
+            {typeRows}
+            {(hasApps || hasDrafts) && types.length > 0 && <MenuSeparator />}
+            {hasApps && (
+              <MenuItem icon="grid-view" checked={!view.hide.includes(APP_ROWS)} keepOpen onClick={() => hideOne(APP_ROWS)}>
+                Apps
               </MenuItem>
-            ))}
-            {hasDrafts && sources.length > 0 && <MenuSeparator />}
+            )}
             {hasDrafts && (
-              <MenuItem icon="pencil-edit-02" checked={!view.hide.includes(DRAFTS)} keepOpen onClick={() => setView({ ...view, hide: flip(view.hide, DRAFTS) })}>
+              <MenuItem icon="pencil-edit-02" checked={!view.hide.includes(DRAFTS)} keepOpen onClick={() => hideOne(DRAFTS)}>
                 App drafts
               </MenuItem>
             )}
           </MenuSub>
-          <MenuSub icon="calendar-03" label="Last used">
+          <MenuSub icon="history" label="Last used">
             {choices(SINCE, view.since, (since) => setView({ ...view, since }))}
           </MenuSub>
           {filtered && (
@@ -977,7 +1136,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
               Clear filters
             </MenuItem>
           )}
-          <MenuSeparator />
+          {iconChoice}
           {showSections}
         </Menu>
       )}

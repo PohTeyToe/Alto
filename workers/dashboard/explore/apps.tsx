@@ -8,6 +8,7 @@ import { IconButton, ListRow, Tooltip } from "./ds";
 import { Featured, type LinkTo } from "./featured";
 import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
+import { newDid } from "../app-moves";
 
 /** An app's menu, where there is one: `open` is whose is up, by its DID, and `show` opens it under the row's button. */
 export interface AppMenu {
@@ -67,7 +68,7 @@ function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: 
         {docs && (
           <li className="ex-row">
             <a className="ex-row-open" aria-label={shows.t.docs} {...docs} />
-            <ListRow title={shows.t.docs} description={about(shows.t.docsText)} media={<AppIcon name={shows.t.docs} icon={new URL("/apps/docs/icon.svg", new URL(docs.href, location.href)).href} size={36} />} />
+            <ListRow title={shows.t.docs} description={about(shows.t.docsText)} media={<AppIcon did={newDid("docs")} name={shows.t.docs} icon={new URL("/apps/docs/icon.svg", new URL(docs.href, location.href)).href} size={36} />} />
           </li>
         )}
         {apps.map((app) => (
@@ -99,7 +100,7 @@ function Row({ app, t, open, onDetails, beside, added, adding, menu }: Shows & {
   return (
     <li className="ex-row">
       <button type="button" className="ex-row-open" aria-label={app.team ? `${app.name}, Dev` : app.name} {...(beside ? { "aria-expanded": beside.open === app.did } : { "aria-haspopup": "dialog" as const })} onClick={() => onDetails(app)} />
-      <ListRow title={app.team ? <Dev name={app.name} onPress={() => onDetails(app)} /> : <span translate="no">{app.name}</span>} description={about(app.description)} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={action} />
+      <ListRow title={app.team ? <Dev name={app.name} onPress={() => onDetails(app)} /> : <span translate="no">{app.name}</span>} description={about(app.description)} media={<AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={action} />
     </li>
   );
 }
