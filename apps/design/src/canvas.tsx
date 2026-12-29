@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { fitRect, zoomAround, type Viewport } from "../../shared/viewport";
 import type { State } from "../backend/src/host";
 import { container, locate, lockedBy, maxDimension, moveTo, type Frame, type Layer, type Op } from "../shared/model";
-import { resolve } from "../shared/output";
+import { resolveBoards } from "../shared/output";
 import { Content } from "./render";
 
 type Point = { x: number; y: number };
@@ -31,8 +31,11 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
   const { doc, revision } = state;
   const canvas = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<Viewport>(() => views.get(state.page) ?? { x: 0, y: 0, zoom: 1 });
-  const restore = useRef(views.has(state.page));
-  useLayoutEffect(() => { views.set(state.page, view); }, [state.page, view, views]);
+  const tracking = useRef<{ ids: string[]; zoom: number } | null>(views.has(state.page) ? null : { ids: [], zoom: 1 });
+  useLayoutEffect(() => {
+    if (tracking.current?.ids.length === 0) views.delete(state.page);
+    else views.set(state.page, view);
+  }, [state.page, view, views]);
   const [frame, setFrame] = useState<Frame>();
   const [preview, previewOp] = useState<Extract<Op, { type: "style" }>>();
   const [drop, setDrop] = useState<Drop>();
@@ -59,37 +62,49 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     }
     return () => observer.disconnect();
   }, [automatic.join(",")]);
-  const scenes = useMemo(() => doc.boards.map((board) => resolve(doc, board, preview)), [doc, preview]);
-  const fit = (boards: Layer[], maxZoom = 1) => {
-    boards = boards.filter((n) => !n.hidden);
-    if (!boards.length) return;
+  const scenes = useMemo(() => resolveBoards(doc, preview), [doc, preview]);
+  const pendingFit = useRef(false);
+  function refit() {
+    const target = tracking.current;
+    pendingFit.current = !!drag.current && !!target;
+    if (!target || drag.current) return;
+    const visible = doc.boards.filter((b) => !b.hidden);
+    if (!visible.length) return;
+    const chosen = visible.filter((b) => target.ids.includes(b.id));
+    const boards = chosen.length ? chosen : visible;
     const padding = innerWidth < 600 ? 24 : 48;
     const room = { width: innerWidth - left - right, height: innerHeight - 112 };
     const measured = boards.map((b) => b.autoHeight ? { ...b, frame: { ...b.frame!, height: elementOf(b.id)?.offsetHeight || b.frame!.height } } : b);
-    const v = fitRect(bounds(measured), room, padding, maxZoom);
+    const v = fitRect(bounds(measured), room, padding, target.zoom);
     setView({ ...v, x: v.x + left, y: v.y + 56 });
-  };
-  useLayoutEffect(() => {
-    if (restore.current && !focus) { restore.current = false; return; }
-    const board = doc.boards.find((b) => b.id === focus?.id);
-    fit(board ? [board] : doc.boards);
-  }, [focus, left, right, !!doc.boards.length]);
+  }
+  function fit(ids: string[], zoom = 1) {
+    tracking.current = { ids, zoom };
+    refit();
+  }
   const generation = state.drawing;
-  const generationId = generation?.request;
+  const last = useRef(generation?.request);
   useLayoutEffect(() => {
-    if (!generation?.added.length) return;
-    const boards = doc.boards.filter((b) => generation.added.includes(b.id));
-    if (boards.length && !drag.current) fit(boards);
-  }, [generationId]);
+    if (generation?.request === last.current) return;
+    last.current = generation?.request;
+    if (drag.current || !generation?.added.length) return;
+    const added = doc.boards.filter((b) => generation.added.includes(b.id));
+    if (added.length) fit(added.map((b) => b.id));
+  }, [generation?.request]);
+  useLayoutEffect(() => {
+    if (focus) fit(focus.id ? [focus.id] : []);
+  }, [focus]);
+  const visibleIds = doc.boards.filter((b) => !b.hidden).map((b) => b.id).join(",");
+  useLayoutEffect(refit, [left, right, heights, visibleIds]);
   useEffect(() => {
-    const resize = () => fit(doc.boards);
-    addEventListener("resize", resize);
-    return () => removeEventListener("resize", resize);
+    addEventListener("resize", refit);
+    return () => removeEventListener("resize", refit);
   }, [doc, left, right]);
   useEffect(() => {
     const el = canvas.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      tracking.current = null;
       setView((v) => e.ctrlKey || e.metaKey
         ? zoomAround(v, { x: e.clientX, y: e.clientY }, v.zoom * Math.exp(-e.deltaY / 180))
         : { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY });
@@ -118,7 +133,10 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     return () => { observer.disconnect(); document.fonts.removeEventListener("loadingdone", measure); };
   }, [selected?.id, extra.join(" "), state.here, doc, frame, view, preview]);
 
-  const zoom = (factor: number) => setView(zoomAround(view, { x: (innerWidth + left - right) / 2, y: innerHeight / 2 }, view.zoom * factor));
+  const zoom = (factor: number) => {
+    tracking.current = null;
+    setView(zoomAround(view, { x: (innerWidth + left - right) / 2, y: innerHeight / 2 }, view.zoom * factor));
+  };
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button > 1) return;
     e.preventDefault();
@@ -171,12 +189,16 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (start.distance && pointers.size >= 2) {
       const p = pinch([...pointers.values()]);
+      tracking.current = null;
       const v = zoomAround(start.view, start, start.view.zoom * p.distance / start.distance);
       setView({ ...v, x: v.x + p.x - start.x, y: v.y + p.y - start.y });
       return;
     }
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
-    if (!start.id) return setView({ ...start.view, x: start.view.x + dx, y: start.view.y + dy });
+    if (!start.id) {
+      tracking.current = null;
+      return setView({ ...start.view, x: start.view.x + dx, y: start.view.y + dy });
+    }
     if (revision !== start.revision) return;
     if (start.free) {
       const f = start.free;
@@ -197,6 +219,7 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
     pointers.delete(e.pointerId);
     const start = drag.current;
     drag.current = undefined;
+    if (pendingFit.current) refit();
     previewOp(undefined);
     if (start && e.type === "pointerup" && !start.distance) {
       const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > 3;
@@ -241,10 +264,10 @@ export function Canvas({ views, state, selected, edit, select, canEdit, people, 
       </div>
       <div className="pill design-zoom">
         <IconButton icon="minus" label="Zoom out" onClick={() => zoom(0.8)} />
-        <Tip label="Fit all artboards"><button type="button" className="tb" onClick={() => fit(doc.boards)}>{Math.round(view.zoom * 100)}%</button></Tip>
+        <Tip label="Fit all artboards"><button type="button" className="tb" onClick={() => fit([])}>{Math.round(view.zoom * 100)}%</button></Tip>
         <IconButton icon="plus" label="Zoom in" onClick={() => zoom(1.25)} />
         <Tip label="Actual size"><button type="button" className="tb design-actual" onClick={() => zoom(1 / view.zoom)}>1:1</button></Tip>
-        {selected && <IconButton icon="snap" label="Fit selected artboard" onClick={() => fit([locate(doc, selected.id).board], 2)} />}
+        {selected && <IconButton icon="snap" label="Fit selected artboard" onClick={() => fit([locate(doc, selected.id).board.id], 2)} />}
       </div>
     </>
   );
