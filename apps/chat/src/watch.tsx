@@ -216,7 +216,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
   const foot = useFoot(box, 60, { holds: true });
   const there = !!data && !!drawing;
   // An ended one goes on from the moment its host's list says it ended, on a host that can.
-  const ended = useEnded(host.id, host.resumes && data?.status === "ended" && data.id ? data.id : undefined);
+  const ended = useEnded(host.id, host.resumes && data?.status === "ended" ? data.id : undefined);
   useLayoutEffect(() => {
     if (there) foot.toFoot();
   }, [there]);
@@ -266,8 +266,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
             {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
             {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
-            {data.status === "ended" && !!data.id && <li><Notice title="This conversation has ended">{ended && status === "live" ? `Its agent on ${host.name} runs no more. Write below to have a new one go on here: it will remember everything it read in this conversation.` : `Its agent on ${host.name} runs no more, so nothing can be sent to it. Start a new conversation to go on.`}</Notice></li>}
-            {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this host, not ones started in a terminal there.</Notice></li>}
+            {data.status === "ended" && <li><Notice title="This conversation has ended">{ended && status === "live" ? `Its agent on ${host.name} runs no more. Write below to have a new one go on here: it will remember everything it read in this conversation.` : `Its agent on ${host.name} runs no more, so nothing can be sent to it. Start a new conversation to go on.`}</Notice></li>}
             {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
           </ol>
           </drawing.Transcript>

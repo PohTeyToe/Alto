@@ -1,6 +1,6 @@
 // Experimental, and off: the agents on the person's own computers, to read and write to from Chat. Alto's shell gives
 // Chat, as the person's assistant, their computers and a line to one, on which Statewire Query answers "agents"
-// (what can be started there) and "thread": the newest conversation there, a document that grows as the agent writes.
+// (what can be started there), "threads" (the conversations there) and "thread": one of them by its id, a document that grows as the agent writes.
 // Starting one, writing to it and stopping it are calls to the shell, which checks the person's own press and signs:
 // Chat never signs, and never confirms anything itself. Alto gives it only where it is switched on (agents-alto.ts), and for
 // everybody else nothing here shows. On the dev server a page whose address asks for it (?agents=made-up) has a made-up one (agents-made-up.ts).
