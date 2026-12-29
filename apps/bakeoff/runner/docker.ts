@@ -180,57 +180,58 @@ export const script = (args: string[], input: string, mounts: string[], timeoutM
   });
 };
 
-/**
- * Fetches a run's base repository into its empty folder `dir` (base.sh), in a container of its own behind the run's
- * firewall, as `node` with no token, killed past SCRIPT_MS: the folder is then a repository whose first commit holds
- * the base's files. Answers the commit it fetched. While it runs, the disk watch can stop it, as it does a run.
- */
 /** A base's setup command that failed: the run fails with this, as it is. */
 export class SetupFailed extends Error {}
 
-/**
- * The base's setup commands (setup.mjs; undefined: those the base's bakeoff.json names) in the run's folder, in a
- * container of its own as the base's fetch is: behind the run's firewall, as `node` with every capability dropped, under
- * root's 5-minute timer it can't reach. Answers how each one it ran ended, and the failed one's output's end.
- */
-export async function setUp(dir: string, commands: string[] | undefined): Promise<{ ran: SetupRan[]; tail?: string }> {
+/** Runs a script in a sandbox container behind the run's firewall, wired to `live` for disk-watch kills and cleaned up on failure. */
+async function runFirewallScript<T>(dir: string, body: string, args: string[], parse: (last: string) => T, onError: (halted: string | undefined, message: string) => Error): Promise<T> {
   const name = `bakeoff-script-${randomUUID().slice(0, 8)}-${process.pid}`;
   let halted: string | undefined;
   live.set(dir, (why) => {
     halted = why;
     spawn("docker", ["kill", name], { stdio: "ignore" });
   });
-  const run = `exec timeout -s KILL ${SCRIPT_MS / 1000} setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- env HOME=/home/node node --input-type=module -e "$1" "$2"`;
   try {
-    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(run), "setup", setupScript, JSON.stringify({ commands: commands ?? null, ignored: IGNORED })], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
-    return JSON.parse(out.trim().split("\n").pop() ?? "") as { ran: SetupRan[]; tail?: string };
+    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(body), ...args], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
+    return parse(out.trim().split("\n").pop() ?? "");
   } catch (error) {
     spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
-    throw new SetupFailed(halted ?? `Setup failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw onError(halted, error instanceof Error ? error.message : String(error));
   } finally {
     live.delete(dir);
   }
 }
 
+/**
+ * The base's setup commands (setupScript; undefined: those the base's bakeoff.json names) in the run's folder, in a
+ * container of its own as the base's fetch is: behind the run's firewall, as `node` with every capability dropped, under
+ * root's 5-minute timer it can't reach. Answers how each one it ran ended, and the failed one's output's end.
+ */
+export async function setUp(dir: string, commands: string[] | undefined): Promise<{ ran: SetupRan[]; tail?: string }> {
+  const run = `exec timeout -s KILL ${SCRIPT_MS / 1000} setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- env HOME=/home/node node --input-type=module -e "$1" "$2"`;
+  return runFirewallScript(
+    dir, run, ["setup", setupScript, JSON.stringify({ commands: commands ?? null, ignored: IGNORED })],
+    (last) => JSON.parse(last) as { ran: SetupRan[]; tail?: string },
+    (halted, message) => new SetupFailed(halted ?? `Setup failed: ${message}`),
+  );
+}
+
+/**
+ * Fetches a run's base repository into its empty folder `dir` (baseScript), in a container of its own behind the run's
+ * firewall, as `node` with no token, killed past SCRIPT_MS: the folder is then a repository whose first commit holds
+ * the base's files. Answers the commit it fetched. While it runs, the disk watch can stop it, as it does a run.
+ */
 export async function fetchBase(dir: string, url: string, ref = "", path = ""): Promise<{ commit: string }> {
   if (!url.startsWith("https://")) throw new Error("A base is fetched over https alone.");
-  const name = `bakeoff-script-${randomUUID().slice(0, 8)}-${process.pid}`;
-  let halted: string | undefined;
-  live.set(dir, (why) => {
-    halted = why;
-    spawn("docker", ["kill", name], { stdio: "ignore" });
-  });
-  try {
-    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(baseScript), "base", url, ref, path], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
-    const { commit } = JSON.parse(out.trim().split("\n").pop() ?? "") as { commit?: unknown };
-    if (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit)) throw new Error("It said no commit.");
-    return { commit };
-  } catch (error) {
-    spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
-    throw new Error(halted ?? `Bakeoff couldn't fetch the base: ${error instanceof Error ? error.message : String(error)}`);
-  } finally {
-    live.delete(dir);
-  }
+  return runFirewallScript(
+    dir, baseScript, ["base", url, ref, path],
+    (last) => {
+      const { commit } = JSON.parse(last) as { commit?: unknown };
+      if (typeof commit !== "string" || !/^[0-9a-f]{40,64}$/.test(commit)) throw new Error("It said no commit.");
+      return { commit };
+    },
+    (halted, message) => new Error(halted ?? `Bakeoff couldn't fetch the base: ${message}`),
+  );
 }
 
 /**
