@@ -45,12 +45,12 @@ function queryRegExp(query: TextQuery): RegExp {
   return new RegExp(source, query.isCaseSensitive ? "gm" : "gim");
 }
 
-/** The characters that end a word for the editor: spaces, line ends and its default editor.wordSeparators. */
-const SEPARATORS = new Set(" \t\r\n`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?");
+/** What ends a word for the editor besides its editor.wordSeparators: spaces and line ends. */
+const SPACES = " \t\r\n";
 
-/** Whether `text` from `start` to `end` is a whole word, as the editor has it in an open file: each end is at a separator, or is one ("$scope"). */
-function isWholeWord(text: string, start: number, end: number): boolean {
-  const ends = (outside: string | undefined, inside: string) => outside === undefined || SEPARATORS.has(outside) || SEPARATORS.has(inside);
+/** Whether `text` from `start` to `end` is a whole word, as the editor has it in an open file: each end is at one of `separators`, or is one ("$scope"). */
+function isWholeWord(text: string, start: number, end: number, separators: ReadonlySet<string>): boolean {
+  const ends = (outside: string | undefined, inside: string) => outside === undefined || separators.has(outside) || separators.has(inside);
   return ends(text[start - 1], text[start]!) && ends(text[end], text[end - 1]!);
 }
 
@@ -132,10 +132,14 @@ export function textOf(data: Uint8Array | undefined, encoding?: string): string 
   return decoder.decode(data);
 }
 
-/** The query's matches in `text`: within one line each, unless the query is multiline. Empty matches don't count. */
-export function findMatches(text: string, query: TextQuery): TextMatch[] {
+/**
+ * The query's matches in `text`: within one line each, unless the query is multiline. Empty matches don't count.
+ * `wordSeparators`: the editor's setting of that name, which a whole-word query goes by.
+ */
+export function findMatches(text: string, query: TextQuery, wordSeparators: string): TextMatch[] {
   const regex = queryRegExp(query);
-  const counts = (m: RegExpExecArray, within: string) => m[0] && (!query.isWordMatch || isWholeWord(within, m.index, m.index + m[0].length));
+  const separators = new Set(SPACES + wordSeparators);
+  const counts = (m: RegExpExecArray, within: string) => m[0] && (!query.isWordMatch || isWholeWord(within, m.index, m.index + m[0].length, separators));
   const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
   const matches: TextMatch[] = [];
   const add = (start: Position, end: Position) =>

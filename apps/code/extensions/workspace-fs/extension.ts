@@ -81,6 +81,8 @@ export function activate(context: vscode.ExtensionContext) {
   const textSearch: vscode.TextSearchProvider2 = {
     async provideTextSearchResults(query, options, progress, token) {
       let count = 0;
+      // What ends a word is the person's setting, as in an open file.
+      const wordSeparators = vscode.workspace.getConfiguration("editor").get<string>("wordSeparators") ?? "";
       for (const { folder, includes, excludes, encoding } of options.folderOptions) {
         for (const [path, entry] of await run(folder, (s) => s.call("filesUnder", folder.path))) {
           if (token.isCancellationRequested) return {};
@@ -88,7 +90,7 @@ export function activate(context: vscode.ExtensionContext) {
           const text = options.maxFileSize && entry.size > options.maxFileSize ? undefined : textOf(entry.data, encoding);
           if (text === undefined) continue;
           const uri = folder.with({ path });
-          for (const m of findMatches(text, query)) {
+          for (const m of findMatches(text, query, wordSeparators)) {
             if (++count > options.maxResults) return { limitHit: true };
             progress.report(new vscode.TextSearchMatch2(uri, [{ sourceRange: range(m.start, m.end), previewRange: range(m.previewStart, m.previewEnd) }], m.preview));
           }
