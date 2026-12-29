@@ -98,6 +98,7 @@ import { loadHosts } from "../live-workers/saved-hosts";
 import { onShellHost } from "../../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
+import { takeOpenStart } from "../../lib/opening";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -943,20 +944,6 @@ interface LaunchOptions {
 
 /** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
-
-let openStart: number | undefined;
-
-/** Call when the user asks to open an app; the open is timed from here. */
-export function markOpenStart(startTime = performance.now()) {
-  openStart = startTime;
-  performance.mark("alto:open-start", { startTime });
-}
-
-function takeOpenStart() {
-  const start = openStart ?? performance.now();
-  openStart = undefined;
-  return start;
-}
 
 /**
  * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: it went with the caret or

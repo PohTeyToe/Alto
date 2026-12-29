@@ -1,9 +1,22 @@
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "../shell/tabs/tab-ids";
-import { markOpenStart } from "../runtime/sandbox/sandbox";
 import { appUrl } from "../shell/tabs/navigation/location";
 import { isAwake } from "../shell/tabs/tabs";
 import { asked } from "../platform/telemetry/timing-watch";
+
+let openStart: number | undefined;
+
+/** Call when the user asks to open an app; the open is timed from here. */
+export function markOpenStart(startTime = performance.now()) {
+  openStart = startTime;
+  performance.mark("alto:open-start", { startTime });
+}
+
+export function takeOpenStart() {
+  const start = openStart ?? performance.now();
+  openStart = undefined;
+  return start;
+}
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of
