@@ -5,9 +5,9 @@ import type { backendModules } from "../../workers/cloud/runtime.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 
-type StubPage = { className?: string; startPage: boolean };
+export type StubPage = { className?: string; startPage: boolean };
 
-export async function stubServer(app: string, { className, startPage }: StubPage, shellDoor: Plugin, doors: Plugin) {
+export async function stubServer(app: string, page: StubPage, shellDoor: Plugin, doors: Plugin) {
   // The platform's module (alto.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
   let modules: ReturnType<typeof backendModules>;
   const facetModules: Plugin = {
@@ -48,8 +48,8 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
-    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(startPage) },
-    plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
+    define: { __ALTO_STUB__: JSON.stringify(page) },
+    plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(page.className ? [doors] : [])],
   });
 
   const loadBackend = (sources: typeof modules) => {

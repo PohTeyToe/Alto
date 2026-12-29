@@ -24,7 +24,7 @@ const stub = {
   selection: null as Selection | null,
   calls: [] as { via: "shell" | "direct"; method: string; path: string; body?: string }[],
   alto,
-  /** What the page asks the shell, offered here first (app-stub.mjs has @alto-os/sdk's ask() do so): an answer, or undefined to ask the shell. */
+  /** What the page asks the shell, offered here first (vite.ts has @alto-os/sdk's ask() do so): an answer, or undefined to ask the shell. */
   ask: (type: string, data: Record<string, unknown>): Promise<unknown> | undefined =>
     type === "alto:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
 };
