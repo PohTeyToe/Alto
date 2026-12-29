@@ -872,16 +872,21 @@ export type Values = (key: string) => Value;
  * the formulas in it, so a range many formulas read is gone through once. At MAX_WORK it stops: what's left is #CALC!.
  */
 export function evaluate(cells: Cells): Values {
-  const formulas = Object.keys(cells).filter((k) => isFormula(cells[k]!.input));
-  const withFormulas = new Columns(formulas);
   const values = new Map<string, Value>();
   /** Each cell's value by its place (row × MAX_COLS + column) once known, and the inputs that aren't formulas, read when first asked. */
   const known: Value[] = Array.from({ length: MAX_ROWS * MAX_COLS });
   const inputs: (string | undefined)[] = Array.from({ length: MAX_ROWS * MAX_COLS });
+  const formulaAt: string[] = [];
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
-    if (p && !isFormula(cell.input)) inputs[p.r * MAX_COLS + p.c] = cell.input;
+    if (!p) continue;
+    const i = p.r * MAX_COLS + p.c;
+    if (isFormula(cell.input)) formulaAt[i] = key;
+    else inputs[i] = cell.input;
   }
+  // Start in row order so write order can't change which formulas get #CALC!.
+  const formulas = formulaAt.filter(Boolean);
+  const withFormulas = new Columns(formulas);
   const settle = (key: string, v: Value) => {
     values.set(key, v);
     const p = parseAddr(key)!;
