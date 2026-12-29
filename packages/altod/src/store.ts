@@ -230,7 +230,7 @@ function endsShort(path: string, pageSize: number | undefined, header?: Buffer):
   );
 }
 
-/** endsShort for a box's database. A whole last page needs no look at the log on an ordinary start. */
+/** endsShort for a box's database. An ordinary start needs the log only if the main file is short. */
 export async function boxEndsShort(path: string, most: number): Promise<boolean> {
   return !(await boxPages(path, most, false));
 }
@@ -284,17 +284,14 @@ function mainPages(path: string) {
 async function boxPages(path: string, most: number, measure: boolean) {
   const db = mainPages(path);
   if (!db) return;
-  const { header, pageSize, whole, pages, partial } = db;
-  let { short } = db;
+  const { header, pageSize, whole, pages, short } = db;
   let wal;
   if (short || (measure && header[18] === 2)) {
     try {
       wal = await boxWal(path, pageSize, most);
     } catch (e) {
-      // Only a page cut partway needs proof that the log can repair it. A checkpoint that was killed also leaves fewer
-      // pages than the header counts, and SQLite finishes it from the log.
-      if (partial || !(e instanceof WalTooBig)) throw e;
-      short = false;
+      // An update can use the last checkpoint's size only if the main file isn't short.
+      if (short || !(e instanceof WalTooBig)) throw e;
     }
   }
   // A commit may shrink the database. If it grew, the log must actually hold the pages beyond the main file.
