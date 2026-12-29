@@ -873,8 +873,11 @@ export function cellsAfter<T>(byKey: Record<string, T>, since: RowMove[]): Recor
 export const MOVED =
   "Rows were inserted, deleted or sorted before this change arrived, and its cells can't be found again from where they were, so it wasn't made. Look at the sheet as it is now and make the change again.";
 
-/** The ranges a formula reads, as written with a colon: B2:B9, and B3:B3, but not B3. None for an input that isn't a formula, or can't be read. */
-export function rangesRead(input: string): Range[] {
+/**
+ * What a formula reads, as written: each reference as a range, and whether it was written as one, with a colon
+ * (B2:B9, and B3:B3, but not B3). None for an input that isn't a formula, or can't be read.
+ */
+export function reads(input: string): { g: Range; range: boolean }[] {
   if (!isFormula(input)) return [];
   let toks: Token[];
   try {
@@ -882,10 +885,11 @@ export function rangesRead(input: string): Range[] {
   } catch {
     return [];
   }
-  const out: Range[] = [];
+  const out: { g: Range; range: boolean }[] = [];
   for (const t of toks) {
-    if (t.t !== "ref" || !t.b) continue;
-    out.push((refNode(t) as Extract<Node, { k: "range" }>).g);
+    if (t.t !== "ref") continue;
+    const n = refNode(t);
+    out.push({ g: n.k === "ref" ? { r1: n.r, c1: n.c, r2: n.r, c2: n.c } : (n as Extract<Node, { k: "range" }>).g, range: !!t.b });
   }
   return out;
 }
@@ -1642,9 +1646,19 @@ export function sortArea(cells: Cells, sel: Range, col: number): { g: Range; tot
       const p = isFormula(cell.input) ? parseAddr(key) : undefined;
       if (p && p.c >= c1 && p.c <= c2) formulas.set(p.r, [...(formulas.get(p.r) ?? []), cell.input]);
     }
-    // A total adds up a column: it reads a range that includes the first data row and ends above its own row. A
-    // range across one row (B2:D2, which every row of a table may read) isn't one; one cell written as a range is.
-    const total = (r: number) => (formulas.get(r) ?? []).some((input) => rangesRead(input).some((g) => g.r1 <= r1 && g.r2 >= r1 && g.r2 < r && (g.r2 > g.r1 || g.c1 === g.c2)));
+    // A total reads a range, written as one, that includes the first data row and ends above the total's own row:
+    //   =SUM(B2:B9) in row 10      the rows above added up; =SUM(B2:B2) under one row too
+    //   =SUM(B2:D2) in row 3       the one row above added up across, when the formula reads nothing in its own row
+    // A row that reads its own row as well is data, whatever else it reads:
+    //   =SUM(B3:D3)-SUM(B$2:D$2)   each row against the first
+    //   =SUM(B$2:B3), =C2+B3       a running total
+    const total = (r: number) =>
+      (formulas.get(r) ?? []).some((input) => {
+        const read = reads(input);
+        const above = (g: Range) => g.r1 <= r1 && g.r2 >= r1 && g.r2 < r;
+        const ownRow = read.some(({ g }) => g.r1 <= r && g.r2 >= r);
+        return read.some(({ g, range }) => range && above(g) && (g.r2 > g.r1 || g.c1 === g.c2 || !ownRow));
+      });
     while (r2 > r1 && total(r2)) {
       r2--;
       totals++;
@@ -1826,7 +1840,8 @@ export function deletedRows(cells: Cells, at: number, count: number): { gone: Ce
  * `gone` and `mend`, written before those moves, are read as if the rows had been there through them (withRows).
  */
 export function restoringRows(sheet: Sheet, row: unknown, count: unknown, gone: unknown, mend: unknown, seen: unknown): Plan & { move: RowMove; at: number } {
-  const [from, n] = rowsOf(row, count, false);
+  // As many rows as a delete takes: all of them, from row 1.
+  const [from, n] = rowsOf(row, count, true);
   const since = sinceSeen(sheet, seen);
   if (!isRecord(gone) || !isRecord(mend)) return refuse("`gone` and `mend` are cells by address, as the delete answered them.");
   // The moves since, as they would have been with the rows still there, and where the rows go back.

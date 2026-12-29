@@ -41,7 +41,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
+import { StatewireSendError, useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import {
   addr,
@@ -53,10 +53,8 @@ import {
   clearingRange,
   colName,
   DEFAULT_WIDTH,
-  deletingRows,
   display,
   evaluate,
-  insertingRows,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
@@ -64,21 +62,17 @@ import {
   MIN_WIDTH,
   movesSince,
   movingRows,
-  noteMove,
   parseAddr,
   parseRange,
   rangeText,
   Refused,
-  restoringRows,
   rowAfter,
   sameCell,
   SheetError,
   shift,
   sortArea,
   sorting,
-  sortingRows,
   span,
-  unsortingRows,
   used,
   writing,
   type Cell,
@@ -160,23 +154,21 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     if (Number.isFinite(width)) draft.widths[String(column).toUpperCase()] = Math.round(clamp(width, MIN_WIDTH, MAX_WIDTH));
     return;
   }
-  // As the host does it: the same plan (sheet.ts), made on the page's copy, its cells and its row move in one step.
+  // Only changes of cells are shown before the file answers, by the same plan as the host makes (sheet.ts). Rows move
+  // when the file has moved them: the count of row moves on this page is then always one the file had, so a change
+  // sent right behind the page's own insert names a count that means the same to the file, whoever's move reached it
+  // first. (A count that included the page's own unanswered move meant somebody else's move to the file.)
   let plan: Plan;
   try {
     if (command.method === "write") plan = writing(draft, ...command.params);
     else if (command.method === "clear") plan = clearingRange(draft, ...command.params);
-    else if (command.method === "sort") plan = sortingRows(draft, ...command.params);
-    else if (command.method === "unsort") plan = unsortingRows(draft, ...command.params);
-    else if (command.method === "insertRows") plan = insertingRows(draft, ...command.params);
-    else if (command.method === "deleteRows") plan = deletingRows(draft, ...command.params);
-    else plan = restoringRows(draft, ...command.params);
+    else return;
   } catch (e) {
     // The file will refuse it with the same sentence.
     if (e instanceof Refused) return;
     throw e;
   }
   applyChanges(draft.cells, plan.changes);
-  if (plan.move) noteMove(draft.moves, plan.move);
 }
 
 /**
@@ -463,10 +455,21 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       }
       if (plan.select) selectRange(plan.select);
       else ownMove.current = sheet.moves.n;
-      return plan.run(commands).then((next) => {
-        from.current = from.current.filter((s) => s !== step);
-        if (next) to.current.push(next);
-      });
+      return plan.run(commands).then(
+        (next) => {
+          from.current = from.current.filter((s) => s !== step);
+          if (next) to.current.push(next);
+        },
+        (e: unknown) => {
+          // A sort or a row move that the file refuses because of what happened since will be refused every time:
+          // the step goes, so the ones under it can still be reached. Any other refusal may pass, and the step stays.
+          const code = e instanceof StatewireSendError && e.failure.fate === "rejected" ? e.failure.code : undefined;
+          if (step.kind === "cells" || (code !== "changed" && code !== "moved")) throw e;
+          from.current = from.current.filter((s) => s !== step);
+          setProblem(`${errorText(e)} That step is off your ${back ? "undo" : "redo"} list; the ones before it are still there.`);
+          return false;
+        },
+      );
     });
   }
 
