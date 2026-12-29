@@ -27,7 +27,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { kinds } from "./agents.ts";
 import { defaultStores, newestLog, sessionOf, sessionOfLog, type Found } from "./logs.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
@@ -89,11 +88,7 @@ async function watch(args: string[]) {
   const { listen } = await import("./host.ts");
   buildViewer();
   const follow = positionals[0] === undefined;
-  const find = (): Found | undefined => {
-    if (!follow) return sessionOf(stores, positionals[0]!);
-    const log = newestLog(projects, process.cwd());
-    return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
-  };
+  const find = () => (follow ? newestLog(projects, process.cwd()) : sessionOf(stores, positionals[0]!));
   let current: { log: string; close: () => Promise<void> } | undefined;
   const start = async (found: Found) => {
     const { kind, root, log } = found;

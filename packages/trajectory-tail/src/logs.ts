@@ -54,11 +54,11 @@ function isMainLog(kind: Kind, root: string, path: string, id: string): boolean 
 }
 
 /** A Claude Code session's log by its id, in any project. */
-export function sessionLog(projects: string, id: string): string | undefined {
+function sessionLog(projects: string, id: string): Found | undefined {
   if (!SESSION_ID.test(id)) return undefined;
   for (const project of dirs(projects)) {
     const path = join(projects, project, `${id}.jsonl`);
-    if (isMainLog(kinds["claude-code"], projects, path, id)) return path;
+    if (isMainLog(kinds["claude-code"], projects, path, id)) return { kind: kinds["claude-code"], root: projects, log: path };
   }
   return undefined;
 }
@@ -91,7 +91,7 @@ function rolloutOf(home: string, id: string): string | undefined {
 export function findSession(stores: Stores, id: string): Found | undefined {
   if (!SESSION_ID.test(id)) return undefined;
   const claude = sessionLog(stores.projects, id);
-  if (claude) return { kind: kinds["claude-code"], root: stores.projects, log: claude };
+  if (claude) return claude;
   const agy = join(stores.antigravity, "brain", id, ".system_generated", "logs", "transcript_full.jsonl");
   if (isMainLog(kinds["antigravity-cli"], stores.antigravity, agy, id)) {
     return { kind: kinds["antigravity-cli"], root: stores.antigravity, log: agy };
@@ -142,7 +142,7 @@ function projectName(cwd: string): string {
 }
 
 /** The newest session log of the project for `cwd`. */
-export function newestLog(projects: string, cwd: string): string | undefined {
+export function newestLog(projects: string, cwd: string): Found | undefined {
   const project = projectName(cwd);
   const dir = join(projects, project);
   const ifPresent = <T>(read: () => T) => {
@@ -162,7 +162,7 @@ export function newestLog(projects: string, cwd: string): string | undefined {
       newest = { path, at: file.mtimeMs };
     }
   }
-  return newest?.path;
+  return newest && { kind: kinds["claude-code"], root: projects, log: newest.path };
 }
 
 /** The Claude Code log a warm source names now. */
@@ -174,17 +174,16 @@ export function sourceLog(projects: string, source: string): Found | undefined {
     return undefined;
   }
 
-  let log: string | undefined;
   // Project logs can outlive their folder. Only a missing source needs the suffix rule.
   if (entry?.isDirectory() || (!entry && !source.endsWith(".json"))) {
-    log = newestLog(projects, source);
-  } else if (entry?.isFile()) {
+    return newestLog(projects, source);
+  }
+  if (entry?.isFile()) {
     try {
       const id = (JSON.parse(readFileSync(source, "utf8")) as { sessionId?: unknown }).sessionId;
-      log = typeof id === "string" ? sessionLog(projects, id) : undefined;
+      return typeof id === "string" ? sessionLog(projects, id) : undefined;
     } catch {
       return undefined;
     }
   }
-  return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
 }
