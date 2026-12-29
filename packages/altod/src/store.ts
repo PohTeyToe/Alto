@@ -247,9 +247,11 @@ function hasWalHeader(header: Buffer | undefined): boolean {
 export function shortWithoutRecovery(path: string): boolean {
   const db = mainPages(path);
   if (!db?.short || !hasSqliteHeader(db.header)) return false;
-  if (lstatSync(`${path}-journal`, { throwIfNoEntry: false })) return false;
-  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
-  return !wal || (wal.isFile() && wal.size === 0);
+  // TRUNCATE mode leaves an empty journal after a commit.
+  return ["-journal", "-wal"].every((suffix) => {
+    const sidecar = lstatSync(`${path}${suffix}`, { throwIfNoEntry: false });
+    return !sidecar || (sidecar.isFile() && sidecar.size === 0);
+  });
 }
 
 /** The committed size for an update, including pages that SQLite hasn't checkpointed yet. */
