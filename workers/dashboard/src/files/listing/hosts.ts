@@ -188,8 +188,9 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
   const actors: [string, LiveWorkerEntry[]][] = [];
   const read = (byApp?: HostListing["byApp"]) => eachApp(apps, async (a) => {
     const group = byApp?.get(a.bundleId);
-    if (byApp && group !== null) {
-      actors.push([a.id, group ?? []]);
+    // Only a group that is there is the app's answer. GET /files may name none for an app with files there (host-client.ts, the wire): that app is asked itself.
+    if (group) {
+      actors.push([a.id, group]);
       return;
     }
     const app = client ? { did: a.bundleId } : await getApp(a.id).then((full) => full && backendApp(full));
