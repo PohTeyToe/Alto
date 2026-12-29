@@ -8,7 +8,7 @@
 //              (scripts/trajectory.ts writes it from the agent's session log), for the Agent run tab
 //   base.json  optional: the repository folder the agent started from, and its text of each file it changed
 //              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
-// An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
+// An example with host/ is a site and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import type { ComponentType } from "react";
 import { exampleHighlights, projectSteps, published } from "./published.ts";
@@ -37,7 +37,7 @@ export interface SourceFile {
 export interface Codebase {
   /** Its folder in the example, the first part of each of its files' paths. */
   dir: "host" | "app";
-  label: "Host" | "App";
+  label: "Site" | "App";
   files: SourceFile[];
   /** Start with the same file the website uses to explain this example. */
   main: SourceFile;
@@ -167,7 +167,7 @@ function build(): Example[] {
       body,
       steps: projectSteps(slug, !!hostKey, source),
       host: hostKey ? hosts[hostKey] : undefined,
-      codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
+      codebases: hostKey ? [codebase("host", "Site"), codebase("app", "App")] : [codebase("app", "App")],
       prompt: prompts[`${PREFIX}${folder}/prompt.md`],
       trajectory: trajectories[`${PREFIX}${folder}/trajectory.json`],
       base,

@@ -1,6 +1,6 @@
 # Use the app SDK
 
-Import `@alto-os/sdk` in the page that runs **inside** Alto. It connects the page to the shell, the current file and services the person can choose to use. A site that displays an app uses [`@alto-os/host`](../03-embed-an-app.md) on the outside.
+Import `@alto-os/sdk` in the page that runs **inside** Alto. It connects the page to the shell, the current file and services the person can choose to use. A site that displays an app uses [`@alto-os/shell`](../03-embed-an-app.md) on the outside.
 
 Looking up a method? Open the [App SDK reference](#/app-sdk) or go straight to [files](#/sdk-files), [Statewire](#/statewire-api), [AI](#/sdk-ai) or [integrations](#/sdk-integrations).
 

@@ -1,4 +1,4 @@
-# Host services
+# Shell services
 
 A website decides which app requests to allow. Its server decides which calls it will pay for. Use the [local example](#/provide-ai) to try both sides of a permission prompt without a provider account.
 
@@ -6,12 +6,12 @@ Use [`aiGateway`](#aigateway) in the page and [`aiResponse`](#airesponse) on the
 
 ## AiService
 
-`services.ai` accepts an `AiService` from `@alto-os/host`. The service receives a single `AiRequest`. Return an async iterable or a `ReadableStream` of `AiStreamPart` values.
+`services.ai` accepts an `AiService` from `@alto-os/shell`. The service receives a single `AiRequest`. Return an async iterable or a `ReadableStream` of `AiStreamPart` values.
 
 | Request field | What to do with it |
 | --- | --- |
 | `options` | AI SDK model call options, including the prompt. Avoid storing or logging them. |
-| `model?` | A model hint from the app. The host selects the actual model. |
+| `model?` | A model hint from the app. Your site selects the actual model. |
 | `signal` | Watch this `AbortSignal` and pass it to any downstream request. |
 
 ### Read the prompt
@@ -42,7 +42,7 @@ For a typical text answer, yield `stream-start`, `response-metadata` with the ac
 `aiGateway(options)` returns an `AiService`. `AiGatewayOptions` takes `url` (string), optional `headers` (string values) and optional `credentials` (defaults to `"same-origin"`). Only use headers that can be public to the visitor. Keep provider secrets on the server.
 
 ```js
-import { aiGateway } from "@alto-os/host";
+import { aiGateway } from "@alto-os/shell";
 
 export const live = {
   permissions: { ai: "prompt" },
@@ -51,11 +51,11 @@ export const live = {
 };
 ```
 
-Pass these settings to [`embedApp` or `AltoApp`](01-host-api.md). The gateway sends a JSON POST with `{ options, model? }` to the site. It reads newline-delimited JSON. Each line carries `{ part }`, `{ done: true }` or `{ error }`. An early close without a final line is an error.
+Pass these settings to [`embedApp` or `AltoApp`](01-shell-api.md). The gateway sends a JSON POST with `{ options, model? }` to the site. It reads newline-delimited JSON. Each line carries `{ part }`, `{ done: true }` or `{ error }`. An early close without a final line is an error.
 
 ## aiResponse
 
-Import `aiResponse` and `aiErrorResponse` from `@alto-os/host/server`. They return standard Web responses. [See a POST handler](#/provide-ai/send-calls-through-your-server).
+Import `aiResponse` and `aiErrorResponse` from `@alto-os/shell/server`. They return standard Web responses. [See a POST handler](#/provide-ai/send-calls-through-your-server).
 
 Use `await aiResponse(body, options)` after authenticating the request, bounding its size and checking the caller’s allowance. Pass the **parsed** JSON body. `AiResponseOptions` accepts these fields.
 
@@ -88,7 +88,7 @@ Set `forwardErrors` to a URL to receive JSON batches of `{ app, reports }`. This
 Expect the first batch after about five seconds. The embed groups repeats by code and message and sends their counts at most once a minute. It tracks up to 500 distinct reports. Hiding the page or destroying the embed sends pending reports early. A browser can still drop them as it closes.
 
 ```js
-import { readErrorReports } from "@alto-os/host/server";
+import { readErrorReports } from "@alto-os/shell/server";
 
 export function countReports(body) {
   const reports = readErrorReports(body);

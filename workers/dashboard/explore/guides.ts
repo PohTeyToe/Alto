@@ -173,7 +173,7 @@ function llms(pages: Doc[]) {
     "- [App SDK](https://alto-os.com/explore/docs/app-sdk.md)",
     "- [LiveWorker runtime](https://alto-os.com/explore/docs/liveworker-runtime.md)",
     "- [Statewire](https://alto-os.com/explore/docs/statewire-api.md)",
-    "- [Embed an app](https://alto-os.com/explore/docs/host-api.md)",
+    "- [Embed an app](https://alto-os.com/explore/docs/shell-api.md)",
     "- [Use the CLI](https://alto-os.com/explore/docs/cli.md)",
     "- [Board HTTP routes](https://alto-os.com/explore/docs/board-contract.md)",
     "",

@@ -1,12 +1,12 @@
 # Frame messages
 
-Use this page to interpret a trace while debugging a host integration. It describes Alto’s current implementation, which can still change. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Host API](#/host-api).
+Use this page to interpret a trace while debugging an embed. It describes Alto’s current implementation, which can still change. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Shell API](#/shell-api).
 
 ## Frame protocol
 
 The **parent** is the page responsible for a running app’s iframe. It can be Alto’s shell or a website embedding the app. The **frame** contains the app and a small browser script supplied by the sandbox. The script handles paint, navigation and input even when the app doesn’t import the SDK.
 
-The app and parent communicate through `postMessage`. Ordinary code shouldn’t construct these messages. A custom [loader](#/host-loader/loadapp) handles the expected frame and origin and can pass app requests to the host. Validate requests and app-specific payloads before taking an action.
+The app and parent communicate through `postMessage`. Ordinary code shouldn’t construct these messages. A custom [loader](#/shell-loader/loadapp) handles the expected frame and origin and can pass app requests to your page. Validate requests and app-specific payloads before taking an action.
 
 ### Wire conventions and gating
 
@@ -18,16 +18,16 @@ The app and parent communicate through `postMessage`. Ordinary code shouldn’t 
 
 [Manifest API declarations](#/manifest/declare-apis), the current user’s file role, permission decisions and browser support all matter. A declaration alone can’t grant access. A request can fail with `not-declared`, `read-only`, `needs-user-gesture` or `unavailable`. Start actions like sign-in or sharing from a button. An app opened from a link can need a first press before the shell allows actions.
 
-A website embed provides fewer services than Alto. For example, the host package can answer AI requests while file management is unavailable. Offer a useful fallback. [Compare the options](#/host-options/handle-permissions).
+A website embed provides fewer services than Alto. For example, `@alto-os/shell` can answer AI requests while file management is unavailable. Offer a useful fallback. [Compare the options](#/embed-options/handle-permissions).
 
 ## Session and lifecycle
 
 | Message | Purpose |
 | --- | --- |
 | `alto:hello` | Request startup context. The sandbox can make a preliminary request. An SDK can flag that it acknowledges deleted files. |
-| `alto:hello:reply` | Return the checked identity and available context. This can include version, build, the active file (`grain`), removed file IDs, space reserved for the host and embed details. |
+| `alto:hello:reply` | Return the checked identity and available context. This can include version, build, the active file (`grain`), removed file IDs, space reserved for the shell and embed details. |
 | `alto:removed-done` | Acknowledge IDs after the app has cleaned up removed local files. |
-| `alto:painted` | The frame reports its initial paint. A host can have a fallback if the signal never arrives. |
+| `alto:painted` | The frame reports its initial paint. A shell can have a fallback if the signal never arrives. |
 | `alto:hold` and `alto:release` | Add and remove a named hold before the frame is shown. `alto.delayShow()` is time limited. Don’t hold the page while waiting for a person. |
 
 The following internal messages have no SDK method, ID or reply.
@@ -63,7 +63,7 @@ The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk
 
 ### Console and telemetry
 
-`alto:log` carries a level, text and time. `alto:error-report` carries an app or runtime error report. `alto:perf-report` carries performance observations for the shell. Treat these as diagnostic input. Avoid putting secrets or user text in them. On a site, [report forwarding](#/host-services/error-reports) is optional.
+`alto:log` carries a level, text and time. `alto:error-report` carries an app or runtime error report. `alto:perf-report` carries performance observations for the shell. Treat these as diagnostic input. Avoid putting secrets or user text in them. On a site, [report forwarding](#/shell-services/error-reports) is optional.
 
 ## Capabilities
 
@@ -104,7 +104,7 @@ The role can change while an app is open. Enforce permissions where the data is 
 
 `alto:connections` handles listing, adding, removing and using [service connections](#/connections). `alto:sign-in` requests Alto sign-in. `alto:sign-in-redirect` and `alto:sign-in-redirect:reply` support a host-managed sign-in that can navigate the top-level page.
 
-For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [host API](#/host-loader/experimental-sign-in) is experimental.
+For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [host API](#/shell-loader/experimental-sign-in) is experimental.
 
 ## Agents and app drafts
 

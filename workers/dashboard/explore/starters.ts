@@ -17,7 +17,7 @@ function blocks(source: string, slug: string): Files {
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 const sdk = { "@alto-os/sdk": versions.sdk };
 const react = { react: "^19.3.1", "react-dom": "^19.3.1" };
-const host = { "@alto-os/host": versions.host, ...react };
+const host = { "@alto-os/shell": versions.shell, ...react };
 const sync = { ...sdk, ...react, statewire: "0.38.3", "@assistant-ui/tap": "0.9.29" };
 
 function pkg(name: string, dependencies: Files, scripts: Files = { build: "vite build" }, devDependencies: Files = { vite: "^8.4.5" }) {

@@ -16,7 +16,13 @@ export function apiPagePath(file: string) {
 }
 
 /** Pages under the name they had before, which links out there still have: to the one they have now. */
-const RENAMED: Readonly<Record<string, string>> = { alpha: "developer-preview" };
+const RENAMED: Readonly<Record<string, string>> = {
+  alpha: "developer-preview",
+  "host-api": "shell-api",
+  "host-loader": "shell-loader",
+  "host-services": "shell-services",
+  "host-options": "embed-options",
+};
 export const slugNow = (slug: string): string => (Object.hasOwn(RENAMED, slug) ? RENAMED[slug]! : slug);
 
 export const REFERENCE_SLUG = "spec";

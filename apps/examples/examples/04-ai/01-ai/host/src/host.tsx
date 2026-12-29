@@ -1,4 +1,4 @@
-import { AltoApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/shell/react";
 import { echoModel } from "./echo-model";
 
 // services answers the app's capability calls; permissions answers "may it?" without asking the visitor.

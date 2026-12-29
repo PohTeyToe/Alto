@@ -14,7 +14,7 @@ Declare the relevant API or permission in the [manifest](#/manifest). Ask when s
 | `clipboard` | `"clipboard-read"` in `alto.permissions` |
 | `local-network` | `"local-network"` in `alto.permissions` and browser support |
 
-Some grants change what a new frame can do. Save before `alto.restart()`. An embedded website controls its own [permissions and services](../04-host-api/01-host-api.md).
+Some grants change what a new frame can do. Save before `alto.restart()`. An embedded website controls its own [permissions and services](../04-shell-api/01-shell-api.md).
 
 ## LanguageModel
 
@@ -50,9 +50,9 @@ export async function title(text, signal) {
 | `initialPrompts` | An array of `LanguageModelMessage` objects. Put any system message first here. |
 | `expectedInputs`, `expectedOutputs` | Arrays of objects with `type`. Input accepts `text` and `image`. Output supports `text`. Use voice transcription for audio. |
 | `tools` | An array of `LanguageModelTool` objects. See [tool calls](#tool-calls). |
-| `model` | A hint. The host selects the model. Name a Claude model with or without its provider, `claude-sonnet-5-6` or `anthropic/claude-sonnet-5-6`, and any other as `provider/model`, such as `openai/o3`. If you name none, Alto’s built-in AI uses Claude Haiku 5.5. It only has Claude: a call for another model fails with `not-configured` unless the user lets Claude answer instead. [AI Gateway](#/ai-and-voice/use-another-provider) can route a call to a different provider with the user’s permission. |
+| `model` | A hint. The shell selects the model. Name a Claude model with or without its provider, `claude-sonnet-5-6` or `anthropic/claude-sonnet-5-6`, and any other as `provider/model`, such as `openai/o3`. If you name none, Alto’s built-in AI uses Claude Haiku 5.5. It only has Claude: a call for another model fails with `not-configured` unless the user lets Claude answer instead. [AI Gateway](#/ai-and-voice/use-another-provider) can route a call to a different provider with the user’s permission. |
 | `temperature`, `topK`, `thinkingEffort` | Sampling and reasoning hints. Effort can be `none`, `low`, `medium` or `high`. Support varies. |
-| `maxOutputTokens` | A positive integer per call, including reasoning. The default is 4,096. The host may reduce it. |
+| `maxOutputTokens` | A positive integer per call, including reasoning. The default is 4,096. The shell may reduce it. |
 | `signal`, `monitor` | Cancel setup with an AbortSignal. A monitor can listen for `downloadprogress`. The current hosted model needs no local download. |
 
 ### Prompt and stream
@@ -93,7 +93,7 @@ For example, `const stop = watchUsage(session, console.log)` prints one record p
 - `session.usage` is a `LanguageModelUsage` snapshot. `inputTokens` includes cached input. The other counts are `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` and `reasoningTokens`. `costUsd` is an estimate. Check actual costs with the provider.
 - `event.usage` is a `LanguageModelCallUsage` with the same fields for that call, plus `finishReason` and, when known, `model`.
 - `contextUsage` and `contextWindow` describe context in tokens. Treat these as estimates. Older names include `inputUsage`, `inputQuota` and `measureInputUsage`.
-- Stopping a prompt with an `AbortController` causes `AbortError`. If a [host service](../04-host-api/03-host-services.md#stream-an-answer) ends the stream without a finish part, the SDK raises `CloudError` with code `interrupted`. The page may have shown partial text. Neither turn joins the session’s history. A tool that already ran can have side effects.
+- Stopping a prompt with an `AbortController` causes `AbortError`. If a [site’s AI service](../04-shell-api/03-shell-services.md#stream-an-answer) ends the stream without a finish part, the SDK raises `CloudError` with code `interrupted`. The page may have shown partial text. Neither turn joins the session’s history. A tool that already ran can have side effects.
 - A model refusal can raise `refused`. Also handle `denied`, `not-configured`, `over-limit`, `rate-limited` and unfamiliar codes. [See the error handler in the title app](#/ai-and-permissions/suggest-a-title).
 - For a custom stream consumer, import `aiCall` from the SDK. `aiCall(options, model?, signal?)` returns a `ReadableStream` of `StreamPart` objects. These are lower-level AI SDK parts, including non-text events. Most apps can use `promptStreaming`.
 

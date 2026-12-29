@@ -1,7 +1,7 @@
 {
   "packages": [
-    "@alto-os/sdk@0.0.7",
-    "@alto-os/host@0.0.7"
+    "@alto-os/sdk@0.0.12",
+    "@alto-os/shell@0.0.11"
   ],
   "covered": {
     "@alto-os/sdk": [
@@ -19,7 +19,7 @@
       "alto"
     ],
     "@alto-os/sdk/statewire": [],
-    "@alto-os/host": [
+    "@alto-os/shell": [
       "AiError",
       "AiErrorCode",
       "AiService",
@@ -36,12 +36,12 @@
       "embedApp",
       "loadBundle"
     ],
-    "@alto-os/host/loader": [],
-    "@alto-os/host/react": [
+    "@alto-os/shell/loader": [],
+    "@alto-os/shell/react": [
       "AltoApp",
       "AltoAppProps"
     ],
-    "@alto-os/host/server": [
+    "@alto-os/shell/server": [
       "ErrorReport",
       "aiErrorResponse",
       "aiResponse",

@@ -561,7 +561,7 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   `node packages/altod/src/cli.ts devices --data '<copy>'` to check the sign-ins.
   For a new host, run `node packages/altod/src/cli.ts init --data '<empty-folder>'`.
   The commands altod's messages suggest can be pasted in any folder, once you fill in what is in angle brackets, like
-  revoke's `<device>`. They name altod and your `--data` folder by their full paths, quoted for a POSIX shell, as in
+  revoke's `<device>`. They name altod and your `--data` folder by their full paths, quoted for a terminal, as in
   `node '/Users/you/Alto/packages/altod/src/cli.ts' passwd --data '/Users/you/host data'`.
 
 `start` prints the address to add in Alto (Manage accounts → Add account → Custom). Add it by exactly that

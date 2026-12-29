@@ -482,9 +482,9 @@ importers:
 
   apps/examples:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../packages/host
+        version: link:../../packages/shell
       '@assistant-ui/trajectory':
         specifier: 0.1.4
         version: 0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.3(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
@@ -626,9 +626,9 @@ importers:
 
   apps/examples/examples/02-embedding/01-without-react/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
     devDependencies:
       '@types/node':
         specifier: 26.6.12
@@ -679,9 +679,9 @@ importers:
 
   apps/examples/examples/02-embedding/02-inspect/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -750,9 +750,9 @@ importers:
 
   apps/examples/examples/02-embedding/03-error-reports/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -818,9 +818,9 @@ importers:
 
   apps/examples/examples/03-look-and-feel/01-color-scheme/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -886,9 +886,9 @@ importers:
 
   apps/examples/examples/03-look-and-feel/02-frame/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -957,9 +957,9 @@ importers:
 
   apps/examples/examples/04-ai/01-ai/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1031,9 +1031,9 @@ importers:
       '@ai-sdk/anthropic':
         specifier: 4.0.126
         version: 4.0.126(zod@4.6.7)
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1102,9 +1102,9 @@ importers:
 
   apps/examples/examples/04-ai/03-ai-errors/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1176,9 +1176,9 @@ importers:
 
   apps/examples/examples/05-permissions-and-spend/01-permissions/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1250,9 +1250,9 @@ importers:
 
   apps/examples/examples/05-permissions-and-spend/02-permission-dialog/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1324,9 +1324,9 @@ importers:
 
   apps/examples/examples/05-permissions-and-spend/03-spend-limit/host:
     dependencies:
-      '@alto-os/host':
+      '@alto-os/shell':
         specifier: workspace:*
-        version: link:../../../../../../packages/host
+        version: link:../../../../../../packages/shell
       react:
         specifier: 19.3.1
         version: 19.3.1

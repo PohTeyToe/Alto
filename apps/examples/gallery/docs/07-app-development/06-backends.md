@@ -67,7 +67,7 @@ In the app, call `fetch("/api/status")`. Check `response.ok` before reading the 
 
 **Check where it runs.** In Alto, this route runs in the cloud. Someone who is signed out can get `401 sign-in-required`. If the cloud is unreachable, expect `503 cloud-unavailable`. Leave the person’s input in place while they sign in or retry.
 
-Outside Alto, including on a website using `@alto-os/host`, the browser can run the same module on the page. Keep privileged operations and private values on a trusted server. A successful local response doesn’t prove identity.
+Outside Alto, including on a website using `@alto-os/shell`, the browser can run the same module on the page. Keep privileged operations and private values on a trusted server. A successful local response doesn’t prove identity.
 
 ## Outbound requests
 

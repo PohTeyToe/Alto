@@ -11,13 +11,13 @@ import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAge
 import { PageOptions, Sidebar } from "./sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
-const AltoApp = lazy(async () => ({ default: (await import("@alto-os/host/react")).AltoApp }));
+const AltoApp = lazy(async () => ({ default: (await import("@alto-os/shell/react")).AltoApp }));
 const Source = memo(lazy(() => import("./source.tsx")));
 const Transcript = memo(lazy(() => import("./transcript.tsx")));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
 // "#/ai/host/src/host.tsx"), #/<slug>/project for the download, or #/<slug>/source for the agent run.
-// An article is #/<slug> or #/<slug>/<heading>, e.g. #/host-api/fixed-options.
+// An article is #/<slug> or #/<slug>/<heading>, e.g. #/shell-api/fixed-options.
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {

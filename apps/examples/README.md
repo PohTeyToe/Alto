@@ -2,16 +2,16 @@
 
 Try a small app, find the code that makes it work, then build your own copy.
 Start with [a React counter](https://alto-os.com/docs/hello) or [a site that supplies an AI service](https://alto-os.com/docs/ai).
-**Download project** includes the app, its host if it has one, and a README with the commands to run it.
+**Download project** includes the app, its site if it has one, and a README with the commands to run it.
 
 - The app uses [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk) to call Alto and build a bundle with Vite, Next.js or `pack()`.
-- The site uses [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host) to embed the app with `<AltoApp>` or `embedApp` and provide services.
+- The site uses [`@alto-os/shell`](https://www.npmjs.com/package/@alto-os/shell) to embed the app with `<AltoApp>` or `embedApp` and provide services.
 
 Inside this repository, the examples and gallery use both packages from the workspace. The gallery’s Code tab
 and the ZIPs in [Alto docs](https://alto-os.com/docs) use the npm versions listed in
 [`gallery/published.ts`](gallery/published.ts). A new version can land on main before npm makes it available.
 
-Before updating the downloads, check that the release appears in `npm view @alto-os/host versions` or
+Before updating the downloads, check that the release appears in `npm view @alto-os/shell versions` or
 `npm view @alto-os/sdk versions`. Update `gallery/published.ts` and run `pnpm explore:build` at the repository root.
 Unzip a project from `workers/dashboard/dist/explore/docs/projects/` outside the workspace and follow its
 README to test the install and build before landing the change.
@@ -58,7 +58,7 @@ travel in the bundle. Once the gallery opens, you can disconnect and still read 
 In Alto, each nested app has its own storage. Requests to `/api/<route>` go to the gallery’s
 [app server](gallery/app-server.ts). For example, you can test Error reports inside Alto.
 
-The outer host decides which AI service to use, who grants access and how to count spending.
+The outer site decides which AI service to use, who grants access and how to count spending.
 The installed gallery opens the **AI** and **Permissions and spend** examples on **Get project**.
 Run the downloaded site to try its model, permission dialog or budget. **AI through your backend**
 can make a paid request when you supply `ANTHROPIC_API_KEY` on the server. With no key it demonstrates
@@ -68,13 +68,13 @@ the `unavailable` response.
 
 An example is one of two kinds, told by which folders it has:
 
-- **An app alone** (`app/` only): the Alto app is the whole lesson. The gallery is its host, with
+- **An app alone** (`app/` only): the Alto app is the whole lesson. The gallery is its shell, with
   `<AltoApp src="/apps/<slug>.wbn" />`. The Packing examples are this kind.
-- **A host and an app** (`host/` and `app/`): the lesson is in the page that embeds the app (services, permissions,
+- **A site and an app** (`host/` and `app/`): the lesson is in the page that embeds the app (services, permissions,
   its own frame…), so the example has that page too. Every other example is this kind.
 
-Either way the app is its own package, and so is the host: each has its own package.json, build and entry, and neither
-imports the other's files. The host gets the app's bundle the way any site would, as a built file.
+Either way the app is its own package, and so is the site: each has its own package.json, build and entry, and neither
+imports the other's files. The site gets the app's bundle the way any other would, as a built file.
 
 ```
 examples/
@@ -102,17 +102,17 @@ examples/
                        manifest is the lesson (Look before running, Your own frame)
   04-ai/
     README.md
-    01-ai/           an example: a host and an app
+    01-ai/           an example: a site and an app
       README.md
       app/             the Alto app, as above
       host/            the page that embeds it, a package of its own
         package.json   its scripts: dev, build, build:app (builds ../app and copies its dist/app.wbn into
                        public/apps/<slug>.wbn), preview, typecheck
-        index.html     the host page, which src/main.tsx renders
+        index.html     the site's page, which src/main.tsx renders
         vite.config.ts the page's build; with api/, it also serves the backend under vite
         src/host.tsx   what embeds the app: a React component as default export (or host.ts exporting
-                       mount(el), for a host without React). The gallery runs it too.
-        src/main.tsx   renders the host into the page
+                       mount(el), for a site without React). The gallery runs it too.
+        src/main.tsx   renders the site into the page
         api/           optional: the backend, <route>.ts served at /api/<route>
         tsconfig.json, .gitignore, src/index.css
 bases/               the apps an example's agent starts from: react-vite/ (React, Vite and TypeScript at their
@@ -133,7 +133,7 @@ scripts/             build-apps, coverage, api-coverage, shots, trajectory, base
 Why folders rather than a field: the folders are the codebases, so what an example holds is what it is, and there is
 nothing to keep in step.
 
-In Alto's pnpm workspace, the gallery (this folder) and each example's app and host are packages of their own. The
+In Alto's pnpm workspace, the gallery (this folder) and each example's app and site are packages of their own. The
 examples are grouped by feature area, `examples/<nn>-<area>/<nn>-<slug>/`, and the sidebar is that tree: one folder
 per area, each example a file in it. The numbers order areas and examples; the rest of an example's folder name is its
 slug, unique across areas, in its URL (`#/hello`) and its bundle's (`/apps/hello.wbn`). `pnpm apps` runs each app's
@@ -144,7 +144,7 @@ example's backend on one origin, so a route name (`/api/ai`) belongs to one exam
 
 - **App** runs the example. Switch to the code and back to keep what you’ve entered.
 - **Code** opens the file used in the [public example](https://alto-os.com/docs/hello).
-  Examples with a site have separate **Host code** and **App code** tabs.
+  Examples with a site have separate **Site code** and **App code** tabs.
   Link to a file with `#/hello/app/vite.config.ts` or `#/ai/host/src/host.tsx`.
   Each tab remembers its selected file. **Copy** copies the whole file.
 - **Get project** (`#/hello/project`) has the same ZIP, commands and checks as the website.
@@ -157,7 +157,7 @@ In Code, a dot marks a file with highlighted lines. For an example with `base.js
 show what the agent changed. For the others, [essentials.ts](gallery/essentials.ts) identifies the lines
 by their contents. The file tree and code viewer use [Trees](https://trees.software) and [Diffs](https://diffs.com).
 
-Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
+Each example's folder holds everything it uses, so it runs alone. An example that shows a site feature with another
 example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call
 have AI in an app's; Your own frame has Look before running's), and the AI examples' hosts each have the stand-in
 model; a change to one goes to its copies too.
@@ -167,11 +167,11 @@ model; a change to one goes to its copies too.
 For a standalone copy, choose **Get project** in the gallery, then **Download project**. Unzip it and follow its README.
 
 If you're working from a checkout, copy the example’s folder and set its `"workspace:*"` versions to npm's (as its Code tab in the gallery shows
-them), then install each of its packages (`pnpm install` in `app/`, and in `host/` if it has one). A host and an app:
+them), then install each of its packages (`pnpm install` in `app/`, and in `host/` if it has one). A site and an app:
 
 ```sh
 cd host
-pnpm dev          # builds the app in ../app, copies its bundle into public/apps/, then serves the host page
+pnpm dev          # builds the app in ../app, copies its bundle into public/apps/, then serves the site
 pnpm build        # typechecks, builds the app, then the page into dist/
 ```
 
@@ -182,7 +182,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 ## Add an example
 
 1. Pick one API idea, the way a person would learn it. If an existing example nearly covers it, extend that one.
-2. Decide its kind: an app alone when the lesson is all in the app, a host and an app when it is in the page that
+2. Decide its kind: an app alone when the lesson is all in the app, a site and an app when it is in the page that
    embeds it.
 3. Copy the example nearest to it into its feature area, `examples/<nn>-<area>/<nn>-<slug>/` (a new area is a folder
    with a README.md), and rename its packages (`alto-example-<slug>-app`, and `alto-example-<slug>-host` with the
@@ -199,7 +199,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 ## Checks
 
-- `pnpm coverage`: the exports of `@alto-os/sdk` and `@alto-os/host` (each package's
+- `pnpm coverage`: the exports of `@alto-os/sdk` and `@alto-os/shell` (each package's
   `public-exports.json`, which Alto's pre-push check keeps equal to what it exports) against what `examples/` imports.
   It fails when the examples use a different set than `coverage.json` lists: an export dropped, or a baseline left
   stale. Alto's pre-push hook (`scripts/pre-push.sh`) runs it on every push to main, so a change

@@ -46,7 +46,7 @@ The integrity section contains a map and a byte string. The map has the SHA-256 
 
 | Value | What it identifies |
 | --- | --- |
-| Build hash | SHA-256 of the encoded integrity section. Use this for a signed release in the update feed or [host build pin](#/host-loader). |
+| Build hash | SHA-256 of the encoded integrity section. Use this for a signed release in the update feed or [loader’s build pin](#/shell-loader). |
 | File hash | SHA-256 of every byte of the `.wbn`. The [pack result](#/build-tools) uses this to name output files. |
 | `alto.build` | The publisher’s positive integer in the manifest. Alto compares releases using this number. |
 

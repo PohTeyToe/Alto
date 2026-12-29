@@ -13,7 +13,7 @@
 // - the boot page's messages taken only from the boot page (sandbox-frame.ts BOOT_STATES)
 // - the frame shown at the page's first paint, once its alto.delayShow() holds are released
 //
-// The addresses it contacts, for a page's Content-Security-Policy (docs/08-embedding/01-host-options.md):
+// The addresses it contacts, for a page's Content-Security-Policy (docs/08-embedding/01-embed-options.md):
 //   frame-src     the sandbox: https://*.apps.auiusercontent.com, or the page's own `sandbox`
 //   connect-src   the bundle's URL, and any it redirects to
 //                 a did:web app's DID document, on its domain; a did:plc app's, at https://plc.directory. Blocked, the

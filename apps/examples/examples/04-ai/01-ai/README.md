@@ -1,8 +1,8 @@
 # AI in an app
 
-Wire an app to an AI service without a provider key. Replace the sample question and watch the host repeat your words. The [echo model](host/src/echo-model.ts) runs in the host page, so this example is free to try.
+Wire an app to an AI service without a provider key. Replace the sample question and watch the site repeat your words. The [echo model](host/src/echo-model.ts) runs in the site’s page, so this example is free to try.
 
-[The app](app/main.tsx) creates an `alto.LanguageModel` session, reads `promptStreaming()` and destroys the session when it finishes. The host supplies `services={{ ai: echoModel }}` and grants the app permission.
+[The app](app/main.tsx) creates an `alto.LanguageModel` session, reads `promptStreaming()` and destroys the session when it finishes. The site supplies `services={{ ai: echoModel }}` and grants the app permission.
 
 ## Try it
 

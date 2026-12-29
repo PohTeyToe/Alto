@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AiError, type AiErrorCode, type AiService } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { AiError, type AiErrorCode, type AiService } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 import { echoModel } from "./echo-model";
 
 const FAILURES = new Map<AiErrorCode, string>([

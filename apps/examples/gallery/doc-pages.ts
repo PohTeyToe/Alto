@@ -179,7 +179,7 @@ const SECTIONS = [
   ["build", "Files and collaboration", "backends", "live-files", "statewire", "move-a-file", "mcp"],
   ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "agent-results", "connections"],
   ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute", "release-channels"],
-  ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
+  ["build", "Embed in a website", "embed-an-app", "embed-options", "provide-ai"],
 ] as const;
 
 export function guides<T extends Omit<DocHtml, "html">>(pages: { top: T[]; grouped: T[] }) {

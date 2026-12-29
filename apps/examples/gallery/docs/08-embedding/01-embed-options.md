@@ -1,8 +1,8 @@
 # Configure an embedded app
 
-When you [embed an app](../03-embed-an-app.md), your page becomes its **host page**. It chooses the bundle, shows the frame, handles permissions and can provide AI. This differs from a **file host**, which stores files and runs their backends.
+When you [embed an app](../03-embed-an-app.md), your page becomes its **shell**. It chooses the bundle, shows the frame, handles permissions and can provide AI. A **host** is something else: it keeps files and runs their backends.
 
-For an option by name, see the [Host API](#/host-api), [loader](#/host-loader) and [host services](#/host-services) references.
+For an option by name, see the [Shell API](#/shell-api), [loader](#/shell-loader) and [shell services](#/shell-services) references.
 
 ## Pick a source
 
@@ -35,12 +35,12 @@ onError={error => setStatus("Could not open the counter. " + error.code)}
 
 Refresh. You should see **Guest counter is ready.** Change `src` to a missing file and the status should show an error even though the frame is blank.
 
-- `onVerified` means the host has checked the bundle. The sandbox still has to open it. `app.signed` distinguishes signed and unsigned sources.
+- `onVerified` means your page has checked the bundle. The sandbox still has to open it. `app.signed` distinguishes signed and unsigned sources.
 - `onLoad` means the frame is ready to show. Any data the app needs can still be loading.
 - `onError` receives an `EmbedError` with a code and message. For `wrong-app`, check the expected identity and what the URL serves before trying again.
 - `onLog` receives entries with `level`, `text` and `time`. Treat them as private and untrusted. Show a short message to visitors instead of raw exception details.
 
-`colorScheme` can be `"light"`, `"dark"` or `"system"`. Inside the app, use `prefers-color-scheme` and CSS `color-scheme`. The host can’t style individual elements inside the frame.
+`colorScheme` can be `"light"`, `"dark"` or `"system"`. Inside the app, use `prefers-color-scheme` and CSS `color-scheme`. Your page can’t style individual elements inside the frame.
 
 ## Handle permissions
 
@@ -71,10 +71,10 @@ With `embedApp(iframe, options)`, keep the returned handle.
 
 If you manage the website, publish the new bundle at a new URL. On the next visit, pass that URL as `src` and keep the same expected `did`. Leave the site origin, sandbox and salt unchanged so you open the same copy. Use a higher build number. Visitors don’t need an Alto update feed.
 
-**Want to check an update while someone is using the app?** Use [`stageApp`](#/host-loader/stageapp). For example, this function checks an update for a signed counter using the default sandbox and trust store. Pass the same `did` and optional `salt` as the embed. Get the expected ID from your release records.
+**Want to check an update while someone is using the app?** Use [`stageApp`](#/shell-loader/stageapp). For example, this function checks an update for a signed counter using the default sandbox and trust store. Pass the same `did` and optional `salt` as the embed. Get the expected ID from your release records.
 
 ```js
-import { loadBundle, stageApp } from "@alto-os/host";
+import { loadBundle, stageApp } from "@alto-os/shell";
 
 async function prepareUpdate(url, did, salt) {
   const next = await loadBundle(url);
@@ -90,11 +90,11 @@ async function prepareUpdate(url, did, salt) {
 
 1. Call `const update = await prepareUpdate(url, did, salt)`. Show `update.version` and `update.build`. If the check fails, leave the current app running.
 2. When ready, call `await update.apply()`. Check for `applied: true`. This stores the checked bytes. The running frame stays on its original version.
-3. **For the next open, use the new URL.** An online embed still reads `src`. If it serves build 1 after you applied build 3, the loader can report `rollback`. In `onLoad`, check [`app.release?.build`](#/host-api) to confirm the build that opened.
+3. **For the next open, use the new URL.** An online embed still reads `src`. If it serves build 1 after you applied build 3, the loader can report `rollback`. In `onLoad`, check [`app.release?.build`](#/shell-api) to confirm the build that opened.
 
 ## Keep copies separate
 
-The sandbox gives each app a separate origin for the surrounding site. For a signed app, `await keepSalt()` from `@alto-os/host` can give the page a stable private value for `salt`. Changing it starts a fresh copy. Don’t create a new salt on every render.
+The sandbox gives each app a separate origin for the surrounding site. For a signed app, `await keepSalt()` from `@alto-os/shell` can give the page a stable private value for `salt`. Changing it starts a fresh copy. Don’t create a new salt on every render.
 
 If your page sends a Content-Security-Policy, let it show the sandbox’s frames.
 
@@ -104,7 +104,7 @@ frame-src https://*.apps.auiusercontent.com
 
 A policy that also limits `connect-src` or `default-src` has to allow the address the bundle comes from, and any it redirects to. For a bundle on your own site that is `'self'`. A `did:web` app also needs its publisher’s domain, and a `did:plc` app `https://plc.directory`. Without it the app still opens while online, but not offline, and your page can’t check the publisher’s keys. `onError` isn’t called for this while the app opens. The browser’s console shows the blocked request.
 
-If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
+If you add your own messages, check both the sending frame and its [expected origin](#/shell-loader/copyorigin).
 
 ### What the site and app can see
 
@@ -114,6 +114,6 @@ The app can read its own data and the responses you send. It can’t read your p
 
 ## Collect errors deliberately
 
-Without `forwardErrors` the host package doesn’t forward app error reports to your server. To receive them, give it an endpoint on your site. Check the body with `readErrorReports` from `@alto-os/host/server`. Limit request size and rate, and treat the claimed app ID and messages as input from the browser.
+Without `forwardErrors` `@alto-os/shell` doesn’t forward app error reports to your server. To receive them, give it an endpoint on your site. Check the body with `readErrorReports` from `@alto-os/shell/server`. Limit request size and rate, and treat the claimed app ID and messages as input from the browser.
 
 Reports are batched and may arrive twice or be lost when a page closes. Keep sensitive page contents out of errors. See the [error reports example](#/error-reports).

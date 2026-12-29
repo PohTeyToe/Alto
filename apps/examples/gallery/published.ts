@@ -1,6 +1,6 @@
 // The Code tab and ZIPs use versions installed and built from npm. A workspace bump
 // can reach the website before npm finishes publishing that version.
-export const versions = { sdk: "0.0.12", host: "0.0.10" } as const;
+export const versions = { sdk: "0.0.12", shell: "0.0.11" } as const;
 
 /** Tutorials with downloadable starter files. The website checks this list when it builds the projects. */
 export const starters = [
@@ -11,7 +11,7 @@ export const timetable = "/explore/docs/Timetable.pdf";
 export const projectUrl = (slug: string) => `/explore/docs/projects/alto-${slug}.zip`;
 
 export function published(text: string) {
-  return text.replace(/"(@alto-os\/(sdk|host))":\s*"workspace:\*"/g, (_, name: string, which: keyof typeof versions) => `"${name}": "${versions[which]}"`);
+  return text.replace(/"(@alto-os\/(sdk|shell))":\s*"workspace:\*"/g, (_, name: string, which: keyof typeof versions) => `"${name}": "${versions[which]}"`);
 }
 
 /** The same steps appear on the site, in the ZIP’s README and on the gallery’s Get project tab. */

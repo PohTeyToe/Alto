@@ -49,7 +49,7 @@ The manifest’s `alto.minimumBuild` applies as a copy runs that release. Use in
 
 A remote base ends in `/`. A last segment containing a dot is treated as a filename. For example, `https://example.com/pad/index.html` identifies `https://example.com/pad/`. Don’t rely on query strings to separate installations. Plan for cross-origin fetches without the visitor’s site cookies.
 
-Neither source has a publisher signature. Use a different path for a different unsigned app. [Choose the right embed source](#/host-options/pick-a-source).
+Neither source has a publisher signature. Use a different path for a different unsigned app. [Choose the right embed source](#/embed-options/pick-a-source).
 
 ## Origins
 
@@ -71,31 +71,31 @@ In production an app usually runs at `https://<label>.apps.auiusercontent.com`. 
 
 An embed with no salt derives its label from the app ID and the **immediate** parent origin. That includes the port. If an Alto app embeds another, the outer app is the inner app’s parent. Unsigned and remote sources use this form.
 
-Use [`copyOrigin`](#/host-loader/copyorigin) to compute the expected origin. Pass a signed app’s DID, an unsigned bundle URL or a remote source. For a signed app on a website without a salt, [`alto origin`](#/release-commands/origin) can also print it.
+Use [`copyOrigin`](#/shell-loader/copyorigin) to compute the expected origin. Pass a signed app’s DID, an unsigned bundle URL or a remote source. For a signed app on a website without a salt, [`alto origin`](#/release-commands/origin) can also print it.
 
 ### Salted origins
 
-Alto’s shell uses a salt for signed apps. Sites can opt in by passing `salt` to the [host API](#/host-api). Keep the same value between visits. A different salt can mean a different local copy even with the same app and parent.
+Alto’s shell uses a salt for signed apps. Sites can opt in by passing `salt` to the [Shell API](#/shell-api). Keep the same value between visits. A different salt can mean a different local copy even with the same app and parent.
 
 The parent derives a value for that app and sends it to the sandbox during boot. It keeps the site’s salt to itself. An origin proof at `/__alto/proof` can identify a signed app on a salted copy. Other copies can return 404. A proof doesn’t establish a person’s membership in a hosted file.
 
 ### Backup salt origin (`appos-keep`)
 
-Alto saves a salt locally and asks the separate keep origin to remember it. `alto:keep-salt` and `alto:salt` are the request and answer. A site can use [`keepSalt`](#/host-loader/copyorigin) to recover an existing value if the browser retained it. It can’t recover deleted files or browser data.
+Alto saves a salt locally and asks the separate keep origin to remember it. `alto:keep-salt` and `alto:salt` are the request and answer. A site can use [`keepSalt`](#/shell-loader/copyorigin) to recover an existing value if the browser retained it. It can’t recover deleted files or browser data.
 
 ### Companion origins
 
-A companion has its own origin and storage. The owning page can give it read-only access to the verified app bundle. It doesn’t inherit the app’s bridge to the shell. This is a specialized runtime feature. Use [normal embedding](#/host-api) to show another Alto app.
+A companion has its own origin and storage. The owning page can give it read-only access to the verified app bundle. It doesn’t inherit the app’s bridge to the shell. This is a specialized runtime feature. Use [normal embedding](#/shell-api) to show another Alto app.
 
 ### Parent frame policy
 
 The sandbox checks the browser-reported parent origin and the app’s label for that parent. Use HTTPS. For local development the parent can use HTTP on `localhost` or `127.0.0.1`. A nested app can frame an app of its own. An app origin opened as a top-level page can’t do this.
 
-Opaque origins, including a local `file:` page, can fail with `refused-parent`. Serve the parent through a local development server and let the host library create or manage the application frame.
+Opaque origins, including a local `file:` page, can fail with `refused-parent`. Serve the parent through a local development server and let `@alto-os/shell` create or manage the application frame.
 
 ## Boot and storage
 
-These are diagnostic details for shell authors. The identifiers below can change during the developer preview. Use [the loader](#/host-loader/loadapp) to manage them. [Frame messages](#/frame-protocol) cover the application after launch.
+These are diagnostic details for shell authors. The identifiers below can change during the developer preview. Use [the loader](#/shell-loader/loadapp) to manage them. [Frame messages](#/frame-protocol) cover the application after launch.
 
 ### Opening a copy
 
@@ -108,7 +108,7 @@ These are diagnostic details for shell authors. The identifiers below can change
 | --- | --- |
 | `alto:open` | A specific stored bundle. `alto:need-bundle` asks for bytes if the stored copy can’t satisfy the request. |
 | `alto:load` | The supplied signed bundle |
-| `alto:load-range` | A signed bundle at a URL. The host can read its header and manifest while the rest arrives. |
+| `alto:load-range` | A signed bundle at a URL. The shell can read its header and manifest while the rest arrives. |
 | `alto:load-url` | An unsigned bundle supplied with its same-origin URL |
 | `alto:remote` | An app served by a web origin |
 
@@ -135,7 +135,7 @@ If you’re tracing a download, the sandbox handles these messages for you.
 
 ### Updates and removal
 
-`alto:stage` asks the sandbox to check an update and optionally store it. `alto:staged` reports the version, build when available and whether it was applied. It doesn’t replace the current document. [Stage an update](#/host-loader/stageapp).
+`alto:stage` asks the sandbox to check an update and optionally store it. `alto:staged` reports the version, build when available and whether it was applied. It doesn’t replace the current document. [Stage an update](#/shell-loader/stageapp).
 
 `alto:erase` removes the parent’s local copy. A dedicated removal page can report `alto:erase-step` progress. `alto:erased` confirms completion. When someone signs out of Alto, `alto:erase-own` asks that page to clear what the app keeps on the device for a person alone, up to the time in `before`. The app doesn’t open for it. `alto:erase-unsent` removes what pages of one `file` kept there that the file doesn’t have yet, and tells open pages to keep nothing more of it. Both answer with `alto:erased` or `alto:error`. An older sandbox may not answer, so use a time limit. Deleting local app data is separate from [moving a file to Trash](#/copies-and-trash).
 

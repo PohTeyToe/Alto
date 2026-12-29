@@ -1,6 +1,6 @@
 # App SDK
 
-Use `@alto-os/sdk` in the app. Use [`@alto-os/host`](../04-host-api/01-host-api.md) in a website that runs the app. This reference covers SDK 0.0.12. For a first project, [run an app locally](#/local-development).
+Use `@alto-os/sdk` in the app. Use [`@alto-os/shell`](../04-shell-api/01-shell-api.md) in a website that runs the app. This reference covers SDK 0.0.12. For a first project, [run an app locally](#/local-development).
 
 ```js
 import { alto, CloudError } from "@alto-os/sdk";
@@ -24,8 +24,8 @@ The `default` export is the same `alto` object. Run page code in a browser. For 
 | --- | --- |
 | `await alto.ready()` | `{ version, build?, previousVersion?, upgrade? }`. The last two appear when the previous local version label differs. `upgrade` contains `from` and `to`. |
 | `alto.version`, `alto.build`, `alto.previousVersion` | Synchronous reads after `ready()`. Each can be `undefined`. A previous label may include a build in parentheses. |
-| `await alto.onSite()` | `true` in a host website’s embed. `false` also covers an ordinary browser tab, so check for errors from shell calls. |
-| `await alto.markSpace()` | CSS pixels to reserve at the leading edge of your header for a host mark. Usually zero. |
+| `await alto.onSite()` | `true` in a website’s embed. `false` also covers an ordinary browser tab, so check for errors from shell calls. |
+| `await alto.markSpace()` | CSS pixels to reserve at the leading edge of your header for the shell’s mark. Usually zero. |
 | `alto.delayShow()` | A release function. Call before first paint for a short visual setup, then release in `finally`. Alto can show the frame after a few seconds anyway. |
 
 `ready()` reads the shell context. It doesn’t wait for a live file to connect. Render a useful loading state for your data.
@@ -62,7 +62,7 @@ Both methods take an HTML element as the slot. Call the returned handle’s `rem
 | `alto.embed(slot, did, path)` | An app page listed in that app’s `alto.embeddable`. The slot follows its content height. |
 | `alto.embedFile(slot, address)` | A shared file in its own app, read-only even for an owner. The app must allow `embeddableFiles`. Give the slot a height. Errors appear inside the slot. |
 
-Each embedded app keeps its own access and storage. The surrounding page gets no file contents. Outside the shell these methods can leave the slot empty. To embed in a regular website, use the [host package](#/embed-an-app).
+Each embedded app keeps its own access and storage. The surrounding page gets no file contents. Outside the shell these methods can leave the slot empty. To embed in a regular website, use [`@alto-os/shell`](#/embed-an-app).
 
 ## Selection and context
 

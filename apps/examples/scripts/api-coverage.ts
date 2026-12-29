@@ -1,5 +1,5 @@
 // Verifies Alto's Reference (gallery/api/) against the codebase and reports coverage across Alto's public
-// boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
+// boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Shell API (@alto-os/shell), and CLI (alto).
 //
 // Parses the live implementation files with Vite's AST parser to extract `alto:*` protocol identifiers and `/__alto/*`
 // reserved sandbox endpoint, checks coverage across gallery/api/frame-protocol.md and gallery/api/web-sandbox.md,
@@ -273,7 +273,7 @@ function main() {
   const brokenLinks = checkGalleryLinks();
 
   const appSdk = countPackageExports("packages/sdk", "03-app-sdk");
-  const hostApi = countPackageExports("packages/host", "04-host-api");
+  const shellApi = countPackageExports("packages/shell", "04-shell-api");
   const cliDocs = readMarkdownDir(join(API_DIR, "05-cli"));
 
   const ok =
@@ -307,7 +307,7 @@ function main() {
         stale: messages.stale,
       },
       appSdk,
-      hostApi,
+      shellApi,
       cli: { status: cliDocs.length ? "documented" : "planned" },
     },
     brokenLinks,
@@ -338,7 +338,7 @@ function main() {
   }
   console.log(`\nDeveloper reference:`);
   console.log(`  App SDK (@alto-os/sdk):   ${appSdk.covered}/${appSdk.total} exports (${appSdk.status})`);
-  console.log(`  Host API (@alto-os/host): ${hostApi.covered}/${hostApi.total} exports (${hostApi.status})`);
+  console.log(`  Shell API (@alto-os/shell): ${shellApi.covered}/${shellApi.total} exports (${shellApi.status})`);
   console.log(`  CLI (alto):               ${cliDocs.length ? "documented" : "planned"}`);
 
   if (!ok) process.exit(1);

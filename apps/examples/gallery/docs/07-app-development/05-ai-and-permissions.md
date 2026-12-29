@@ -146,4 +146,4 @@ Use the SDK name in `query` or `request`. For example, the manifest calls clipbo
 
 A browser permission can still be needed after Alto grants access. A new clipboard grant takes effect in a fresh frame. Save changes before `alto.restart()`, then let the person press Paste again. For editable fields, ordinary keyboard and system Paste often suffice.
 
-A website using `@alto-os/host` has its own [permissions and services](../08-embedding/01-host-options.md). Test both allowed and declined paths there too.
+A website using `@alto-os/shell` has its own [permissions and services](../08-embedding/01-embed-options.md). Test both allowed and declined paths there too.

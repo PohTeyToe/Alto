@@ -1,6 +1,6 @@
 # Copies, updates and the loader
 
-The same signed app on two websites gets two local copies. A website can inspect the bundle, find the copy’s origin and check an update without replacing a running frame. Most integrations only need [`AltoApp` or `embedApp`](01-host-api.md).
+The same signed app on two websites gets two local copies. A website can inspect the bundle, find the copy’s origin and check an update without replacing a running frame. Most integrations only need [`AltoApp` or `embedApp`](01-shell-api.md).
 
 | Task | Function |
 | --- | --- |
@@ -11,21 +11,21 @@ The same signed app on two websites gets two local copies. A website can inspect
 | Build a custom shell | [`loadApp`](#loadapp) |
 | Sign in through a compatible file host | [`unstable_dbatBroker`](#experimental-sign-in) (experimental) |
 
-If your site sets a Content Security Policy, [allow the frame and bundle hosts](#/host-options/keep-copies-separate). For `did:web` or `did:plc`, include the publisher’s key directory in the page’s connection policy. An app that opens online can still fail the next time you open it offline.
+If your site sets a Content Security Policy, [allow the frame and bundle hosts](#/embed-options/keep-copies-separate). For `did:web` or `did:plc`, include the publisher’s key directory in the page’s connection policy. An app that opens online can still fail the next time you open it offline.
 
 ## loadBundle
 
-`await loadBundle(src, signal?, fetcher?)` from `@alto-os/host` or `@alto-os/host/loader` reads a bundle without running its code. Supply a URL, string, `ArrayBuffer` or `Uint8Array`, an optional abort signal and a fetch implementation. A remote web app isn’t a bundle. An unsigned bundle requires a URL on this page’s origin.
+`await loadBundle(src, signal?, fetcher?)` from `@alto-os/shell` or `@alto-os/shell/loader` reads a bundle without running its code. Supply a URL, string, `ArrayBuffer` or `Uint8Array`, an optional abort signal and a fetch implementation. A remote web app isn’t a bundle. An unsigned bundle requires a URL on this page’s origin.
 
 ```js
-import { copyOrigin, loadBundle } from "@alto-os/host";
+import { copyOrigin, loadBundle } from "@alto-os/shell";
 
 const bundle = await loadBundle("/hello.wbn");
 const origin = await copyOrigin(bundle.id);
 console.log(bundle.name, bundle.signed, origin);
 ```
 
-The result is a `LoadedBundle`. Import the type from `@alto-os/host/loader`.
+The result is a `LoadedBundle`. Import the type from `@alto-os/shell/loader`.
 
 | Field | Meaning |
 | --- | --- |
@@ -53,19 +53,19 @@ For a signed URL, use `bundle.build` as `BundleUrl.hash`. The loader’s `bundle
 
 ## stageApp
 
-Use `await stageApp(src, options?)` from `@alto-os/host` for a [signed update](#/distribute). It accepts the same sources as `loadBundle`. `StageOptions` has `sandbox`, `salt`, `trustStore` and `apply`. Match the running embed’s settings.
+Use `await stageApp(src, options?)` from `@alto-os/shell` for a [signed update](#/distribute). It accepts the same sources as `loadBundle`. `StageOptions` has `sandbox`, `salt`, `trustStore` and `apply`. Match the running embed’s settings.
 
 1. Check `bundle.signed` and `bundle.id` from [`loadBundle`](#loadbundle) against the app you expect. `stageApp` takes its identity from the candidate and has no `did` option. Call with `apply` omitted to check the candidate.
 2. When ready, pass `apply: true` to store the accepted update for the next open. Use the same bytes for both calls if the URL can change.
 3. Read `{ version, build?, applied }`. The version is the release label, and `build` here is the optional release number. Expect `applied: false` for a check alone.
 
-The update must pass install checks and have a higher build than the one the copy holds. A rejection leaves the app running. Expect `not-newer` if the candidate repeats an installed build. Applying an update stores it for this copy. The next online open still reads `src`. Point it at the new release or a later one to avoid a `rollback` error. [Example with a signed app](#/host-options/update-a-signed-app).
+The update must pass install checks and have a higher build than the one the copy holds. A rejection leaves the app running. Expect `not-newer` if the candidate repeats an installed build. Applying an update stores it for this copy. The next online open still reads `src`. Point it at the new release or a later one to avoid a `rollback` error. [Example with a signed app](#/embed-options/update-a-signed-app).
 
 ## Trust
 
-By default the site stores its records in localStorage, with an in-memory fallback. To supply a `TrustStore`, implement `get(copy)` and `set(copy, record)`. Both may be asynchronous. `copy` is the copy’s origin. Return the string unchanged, or `null` or `undefined` when missing. Keep these records on the host side. Losing one makes the next open check the identity again.
+By default the site stores its records in localStorage, with an in-memory fallback. To supply a `TrustStore`, implement `get(copy)` and `set(copy, record)`. Both may be asynchronous. `copy` is the copy’s origin. Return the string unchanged, or `null` or `undefined` when missing. Keep these records on your site’s side. Losing one makes the next open check the identity again.
 
-A `Trust` record can include `identity` and `highest`, the release used for update checks. `VerifiedIdentity` identifies the app, its method, the signers, permitted keys and verification time. Let the host library handle records for normal embeds.
+A `Trust` record can include `identity` and `highest`, the release used for update checks. `VerifiedIdentity` identifies the app, its method, the signers, permitted keys and verification time. Let the package handle records for normal embeds.
 
 A custom shell can call `await checkKeys(trust)`. The `KeysCheck` result is one of the following.
 
@@ -75,10 +75,10 @@ A custom shell can call `await checkKeys(trust)`. The `KeysCheck` result is one 
 
 ## loadApp
 
-Use `loadApp(iframe, options)` from `@alto-os/host/loader` when building a shell. It returns a `LoadedApp` immediately. The loader manages boot and navigation. Your code is responsible for prompts, services, loading and error UI.
+Use `loadApp(iframe, options)` from `@alto-os/shell/loader` when building a shell. It returns a `LoadedApp` immediately. The loader manages boot and navigation. Your code is responsible for prompts, services, loading and error UI.
 
 ```js
-import { loadApp } from "@alto-os/host/loader";
+import { loadApp } from "@alto-os/shell/loader";
 
 export function show(iframe, status) {
   const frame = loadApp(iframe, {
@@ -103,7 +103,7 @@ Other `LoadOptions` are optional.
 | Option | Meaning |
 | --- | --- |
 | `path` | Initial route, by default the app’s start page |
-| `trustStore`, `sandbox`, `salt`, `colorScheme` | Same as [embed options](01-host-api.md#fixed-options) |
+| `trustStore`, `sandbox`, `salt`, `colorScheme` | Same as [embed options](01-shell-api.md#fixed-options) |
 | `fetcher` | A replacement for `fetch`. The bundle URL should work without cookies. |
 | `allow` | The iframe policy as a string or a function of the declared frame permissions. Leave the default unless you manage browser features. |
 | `bootTimeoutMs`, `bootTries` | Time waiting for a response while visible (default 15,000 ms) and attempts (default 1) |
@@ -112,7 +112,7 @@ Other `LoadOptions` are optional.
 | `onMessage(type, data, event, post)` | App requests the loader doesn’t handle. Validate each request before acting. Use `post` for a reply. |
 | `openExternal(url)` | Return whether the link opened. By default the loader allows external HTTPS links without embedded credentials. |
 
-Read `frame.origin` (initially empty) and `frame.app` (initially undefined). Use `navigate(path)` for app navigation, `reboot(path?)` for a reload, `setColorScheme(next)` to update the theme and `post(message, transfer?)` for app messages. Call `recheckAllow()` after withdrawing a feature. The frame can reload. Use `erase()` and `destroy()` as for [`embedApp`](01-host-api.md#embedapp).
+Read `frame.origin` (initially empty) and `frame.app` (initially undefined). Use `navigate(path)` for app navigation, `reboot(path?)` for a reload, `setColorScheme(next)` to update the theme and `post(message, transfer?)` for app messages. Call `recheckAllow()` after withdrawing a feature. The frame can reload. Use `erase()` and `destroy()` as for [`embedApp`](01-shell-api.md#embedapp).
 
 ## Experimental sign-in
 

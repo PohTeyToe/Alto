@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type SpendLimit, type SpendStore } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { type SpendLimit, type SpendStore } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 import { echoModel } from "./echo-model";
 
 const LIMITS: SpendLimit[] = [0.01, 1, null];
