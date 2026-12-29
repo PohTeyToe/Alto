@@ -23,7 +23,7 @@
 //   mint sign <file.wbn|dir> [--out <file.wbn>]
 //                                      sign an app you hold a key for here, as it is: the app its manifest's alto.did
 //                                      names. Writes the signed .wbn (<name>.signed.wbn) and prints the App Store upload's proof for it (5 minutes);
-//                                      Mint doesn't publish it. A build over 30 MB goes in parts (sign-client.ts).
+//                                      Mint doesn't publish it. A build over 30 MB goes in parts (signWithMint).
 //   mint key add <did> --key <file.pem>
 //                                      Mint holds the app's key (its DID document must list it); you're its owner
 //   mint key create <did> [--key <file.pem>]
@@ -56,7 +56,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, join, relative, resolve } from "node:path";
 import { signIn, SignedOut } from "../../../packages/cli/src/auth.ts";
-import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "./sign-client.ts";
+import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "../../../packages/cli/dev/mint-client.ts";
 import { packFiles } from "../../../packages/app-bundle/src/pack.ts";
 import { innerBundle } from "../../../packages/app-bundle/src/swbn/integrity.ts";
 import { bundleMcpListingError } from "../../../packages/app-bundle/src/swbn/mcp-listing.ts";

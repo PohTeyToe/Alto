@@ -1,19 +1,19 @@
-// Signing a build through Mint from the machine that has it (workers/cloud/apps/publishing/mint.ts mintSign, mintSignParts): `mint sign`
-// (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). And a server secrets upload's payload (mintSignSecrets):
-// `alto secrets` without --key (packages/cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
+// Signing a build through Mint from the machine that has it (mintSign, mintSignParts): `mint sign`
+// and `pnpm app publish`. And a server secrets upload's payload (mintSignSecrets):
+// `alto secrets` without --key. A build up to WHOLE_MAX goes in one request and comes
 // back signed. A bigger one goes in parts, unsigned, 16 MB at a time; Mint checks every file against its hash, signs
-// the build hash and answers the signature, which goes in the bundle here (sections.ts withSignatures). Either way the answer carries the App Store upload's proof for it (5 minutes).
+// the build hash and answers the signature, which goes in the bundle here (withSignatures). Either way the answer carries the App Store upload's proof for it (5 minutes).
 //
-// The sign-in is the Alto CLI's device login (packages/cli/src/auth.ts), or MINT_TOKEN, an accounts access
+// The sign-in is the Alto CLI's device login (deviceHeaders), or MINT_TOKEN, an accounts access
 // token (a CI job's).
-import { deviceHeaders } from "../../../packages/cli/src/auth.ts";
-import { innerBundle, toAppBundle } from "../../../packages/app-bundle/src/swbn/integrity.ts";
-import { withSignatures } from "../../../packages/app-bundle/src/swbn/sections.ts";
-import { fromBase64 } from "../../../packages/app-bundle/src/swbn/keys.ts";
-import { readManifest } from "../../../packages/app-bundle/src/swbn/manifest.ts";
+import { deviceHeaders } from "../src/auth.ts";
+import { innerBundle, toAppBundle } from "../../app-bundle/src/swbn/integrity.ts";
+import { withSignatures } from "../../app-bundle/src/swbn/sections.ts";
+import { fromBase64 } from "../../app-bundle/src/swbn/keys.ts";
+import { readManifest } from "../../app-bundle/src/swbn/manifest.ts";
 
 export const MINT_HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
-/** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES (workers/cloud/apps/publishing/mint-core.ts). */
+/** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES. */
 const WHOLE_MAX = 30 * 1024 * 1024;
 /** Parts sent at once. */
 const AT_ONCE = 4;
@@ -37,7 +37,7 @@ export interface MintSigned {
   did: string;
   /** The build hash, hex. */
   hash: string;
-  /** at=&sig=: what the App Store upload takes (scripts/release/app-store.mjs upload). */
+  /** at=&sig=: what the App Store upload takes (upload). */
   proof: string;
 }
 
@@ -105,7 +105,7 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
 }
 
 /**
- * Signs a server secrets upload's payload (workers/cloud/apps/deployment/secrets.ts: the values' digest, never the values) as the app it names, with the key the Mint at `host` holds for it: base64url. `host` is the caller's to name.
+ * Signs a server secrets upload's payload (the values' digest, never the values) as the app it names, with the key the Mint at `host` holds for it: base64url. `host` is the caller's to name.
  */
 export async function signSecretsWithMint(payload: Uint8Array, host: string): Promise<string> {
   const res = await send(host, "sign-secrets", { method: "POST", headers: { "content-type": "application/json" }, body: payload as BodyInit });

@@ -12,7 +12,7 @@
 // name nobody in it. Every ask is in the log, at most 30 an hour.
 // The sign-in is the CLIs' (node apps/mint/cli/mint.ts login); MINT_HOST points it at another Alto, a dev server's.
 import { parseArgs } from "node:util";
-import { mintHeaders, MINT_HOST } from "../apps/mint/cli/sign-client.ts";
+import { mintHeaders, MINT_HOST } from "../packages/cli/dev/mint-client.ts";
 
 const die = (text) => {
   console.error(text);
