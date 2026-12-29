@@ -2,7 +2,7 @@
  * `alto`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
  * commands go by the app's command name: `alto board …` is the Board's tools over MCP through your workspace
  * (mcp/board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
- * which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on MCP calls its tools
+ * which the `board` shim also runs; `alto <command> …` of a file attached here on MCP calls its tools
  * (surface.ts, mcp/app.ts).
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
