@@ -1135,7 +1135,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asks === "terminal" && (
           <p className="mt-1 mb-0 text-muted-foreground text-[length:12px]">
-            In a terminal there: <code className="font-mono">alto-launcher starts</code>
+            In a terminal there: <code className="font-mono">alto-agent-host starts</code>
           </p>
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (

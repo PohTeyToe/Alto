@@ -418,7 +418,7 @@ const confirmsOn = (hello: AgentbaseHostView["hello"], { kid, code }: ThisDevice
   code !== undefined && !!hello?.added?.some((one) => one.kid === kid && one.starts === "confirmed" && one.code === code);
 
 /** The whole line that puts a browser on the list of a computer without a window, or makes its choice anew: `shown` is that browser's code, as its own page has it. */
-export const addLine = (hello: AgentbaseHostView["hello"], shown: string): string | undefined => (hello?.asks === "terminal" ? `alto-launcher devices add ${shown}` : undefined);
+export const addLine = (hello: AgentbaseHostView["hello"], shown: string): string | undefined => (hello?.asks === "terminal" ? `alto-agent-host devices add ${shown}` : undefined);
 
 /** Where on a computer with a window the person types a browser's code, as the start of a sentence. */
 export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>

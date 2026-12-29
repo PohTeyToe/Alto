@@ -237,7 +237,7 @@ export interface Hello {
   folders?: string[];
   /** Each start waits there until the person says yes in Alto's app on it (harness-sdk's apps/alto-desktop, daemon/gate.ts). */
   confirms?: true;
-  /** Where it asks, when not in Alto's app: in Agentbase's, or in a terminal (`alto-launcher starts`). */
+  /** Where it asks, when not in Alto's app: in Agentbase's, or in a terminal (`alto-agent-host starts`). */
   asks?: "terminal" | "agentbase";
   /** The codes of the devices it starts agents for; none: it takes unsigned starts. */
   devices?: string[];
@@ -259,7 +259,7 @@ export interface Hello {
   resumes?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
-  /** The agents it starts, by provider; none: Claude Code alone. alto-launcher lists only what is installed, here and in `providers`. */
+  /** The agents it starts, by provider; none: Claude Code alone. alto-agent-host lists only what is installed, here and in `providers`. */
   runs?: string[];
 }
 /** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */
