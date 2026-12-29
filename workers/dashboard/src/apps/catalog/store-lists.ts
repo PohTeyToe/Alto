@@ -1,6 +1,6 @@
 // What Alto's own store shows beside everyone's list, for whoever the server lets read it: the apps offered to the team
 // alone, which the catalog has for the team (../../team-apps.ts), and the ones not published yet. And the tools an app's
-// files serve agents. The shell's page (pages/Explore.tsx) draws both, and the Explore app is handed them (sandbox.ts
+// files serve agents. The shell's page (pages/explore.tsx) draws both, and the Explore app is handed them (sandbox.ts
 // alto:store-rows, alto:store-tools): rows and tools, never who the person is or why they get them.
 import apps from "virtual:store-apps";
 import { copyOf } from "../../../app-moves";

@@ -1,6 +1,6 @@
 // The App Store's catalog: apps published for Alto, as a static file the
 // dashboard serves (public/apps/catalog.json). The store's page adds from
-// it (src/pages/Explore.tsx). Adding one adds it to your apps, served by
+// it (src/pages/explore.tsx). Adding one adds it to your apps, served by
 // the store's host (storeApp, src/apps/install/install-hosted.ts): nothing is downloaded, and
 // it is signed, verified against its DID, and follows its manifest's update
 // feed like any app. Its sandbox keeps what it checked, so it opens offline

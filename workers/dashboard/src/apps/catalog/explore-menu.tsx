@@ -1,5 +1,5 @@
 // The menu of an app of the person's in Explore's list, under its row's button: what an app's menu has anywhere
-// (AppActs.tsx), whether it is on Home, and Remove, which asks first. Its App info is the panel beside the page.
+// (app-acts.tsx), whether it is on Home, and Remove, which asks first. Its App info is the panel beside the page.
 import { useEffect, useState } from "react";
 import { appOnHome, isOnHome } from "../../files/library";
 import type { AppSummary } from "../records/model";

@@ -1,4 +1,4 @@
-// The panel beside Explore, the app: the one its page has (ExploreInfo.tsx), which Alto draws and answers itself. The app
+// The panel beside Explore, the app: the one its page has (explore-info.tsx), which Alto draws and answers itself. The app
 // only says whose it is (lib/store-shown.ts), so what the panel tells of the person's apps and files stays with Alto, and
 // a press on its Add is a press in Alto.
 import { Suspense, useState, useSyncExternalStore } from "react";
