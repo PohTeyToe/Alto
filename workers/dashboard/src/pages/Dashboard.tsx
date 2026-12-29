@@ -18,7 +18,7 @@ import {
 import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
-import { WelcomeCard } from "../components/WelcomeCard";
+import { WelcomeCard } from "../shell/home/WelcomeCard";
 import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../components/useHomeDrag";
@@ -71,14 +71,14 @@ import {
 } from "../lib/files";
 import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
-import { showHome } from "../lib/first-picture";
+import { showHome } from "../shell/home/first-picture";
 import { useHomeView } from "../lib/home-view";
 import { useStorePlace } from "../lib/store-role";
 import { STORE_ID, STORE_PATH } from "../tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { Tips, type TipShows } from "../components/Tips";
+import { Tips, type TipShows } from "../shell/home/Tips";
 import { fileName } from "../lib/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";
 
@@ -170,7 +170,7 @@ export function Dashboard() {
   /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
-  /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (components/WelcomeCard.tsx) until the frame is over it. */
+  /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (shell/home/WelcomeCard.tsx) until the frame is over it. */
   const [pictured, setPictured] = useState<boolean | undefined>(FIRST_PICTURE || undefined);
   const welcomeShown = widgetStates[FIRST_HOME.pin.key] === "shown";
   useEffect(() => {
@@ -729,7 +729,7 @@ export function Dashboard() {
       const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
       return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
-  /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
+  /** What the tips' top tip has Home put up (shell/home/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
   /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || !begun || reloading) && !error;

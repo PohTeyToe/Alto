@@ -1,11 +1,11 @@
 // Welcome to Alto: the dialog over Home on somebody's first visit, which says what Alto is and asks whether to sign in or
 // go on as a guest. The build draws it into the page (src/first-home.tsx) with the Home that is in it too, and the page's
 // own script (src/welcome-page.ts) decides who sees it and closes it. None of it is in the shell's scripts.
-import { Button, IconButton, pillButton } from "./Button";
-import { Dialog } from "./Dialog";
-import { Icon, type IconName } from "./Icon";
-import { guestDraftsOn } from "../lib/guest";
-import { ALTO_VIDEO } from "../name";
+import { Button, IconButton, pillButton } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
+import { Icon, type IconName } from "../../components/Icon";
+import { guestDraftsOn } from "../../lib/guest";
+import { ALTO_VIDEO } from "../../name";
 
 /** What Alto is, for somebody who never heard of it: what to do here, what is special, and what trying it takes. True for a guest, or it says what needs an account. */
 const LINES: { icon: IconName; title: string; text: string }[] = [

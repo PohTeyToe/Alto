@@ -27,7 +27,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { NavOpen } from "../shell/sidebar/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../shell/panels/PagePanels";
 import { Tooltip } from "../components/Tooltip";
-import { Wallpaper } from "../components/Wallpaper";
+import { Wallpaper } from "../shell/home/Wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../shell/search/results";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";

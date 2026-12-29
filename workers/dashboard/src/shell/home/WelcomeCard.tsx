@@ -2,9 +2,9 @@
 // icons, and without Canvas's host it never does. From the board's own words (apps/canvas/src/welcome-words.ts), in
 // Canvas's font, sizes and colors (its items.tsx and styles.css), so that nothing moves as its frame comes over this.
 import { useLayoutEffect, useRef, useState } from "react";
-import geist from "../../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
-import { ABOUT, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../apps/canvas/src/welcome-words";
-import { guestDraftsOn } from "../lib/guest";
+import geist from "../../../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
+import { ABOUT, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../../apps/canvas/src/welcome-words";
+import { guestDraftsOn } from "../../lib/guest";
 
 export const FONT = "Alto Welcome";
 /** Where the font doesn't come: the kit's own next ones, as Canvas has them (alto-ui kit.css --font). */

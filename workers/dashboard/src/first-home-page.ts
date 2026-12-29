@@ -1,4 +1,4 @@
-import type { welcomeView, WELCOME_ROOM } from "./components/WelcomeCard";
+import type { welcomeView, WELCOME_ROOM } from "./shell/home/WelcomeCard";
 
 /**
  * Shows the Home the build drew into the page (scripts/first-home.ts), in this window's look. The page has this function
@@ -30,7 +30,7 @@ export function showFirst(view: typeof welcomeView, room: typeof WELCOME_ROOM, a
     first.replaceChildren(pictures.find((t) => t.dataset.first === look)!.content.cloneNode(true));
     fit();
   };
-  // A press waits for the shell, which opens it (lib/first-picture.ts): what was pressed last shows it meanwhile.
+  // A press waits for the shell, which opens it (shell/home/first-picture.ts): what was pressed last shows it meanwhile.
   first.addEventListener("click", (e) => {
     const on = (e.target as Element).closest<HTMLElement>("button, a");
     if (!on || e.metaKey || e.ctrlKey || e.shiftKey) return;

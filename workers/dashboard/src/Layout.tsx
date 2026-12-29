@@ -31,7 +31,7 @@ import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/Sidebar"
 import { HistoryButtons } from "./shell/header/HistoryButtons";
 import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/NavSidebar";
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
-import { Wallpaper } from "./components/Wallpaper";
+import { Wallpaper } from "./shell/home/Wallpaper";
 import { AccountButton } from "./shell/header/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";

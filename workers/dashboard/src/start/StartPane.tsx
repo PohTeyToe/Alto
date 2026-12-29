@@ -6,7 +6,7 @@ import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../shell/header/HeaderMenus";
 import { NavOpen } from "../shell/sidebar/NavSidebar";
 import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../shell/panels/PagePanels";
-import { Wallpaper } from "../components/Wallpaper";
+import { Wallpaper } from "../shell/home/Wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { HostIcon } from "../components/Glyph";
 import { Icon } from "../components/Icon";

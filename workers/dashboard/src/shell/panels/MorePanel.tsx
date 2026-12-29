@@ -18,7 +18,7 @@ import { SETTINGS_FINDS } from "../../settings/panes";
 import { HOME_TAB_ID } from "../../tabs/tab-ids";
 import { TabIcon, useCloseTab } from "../../tabs/TabParts";
 import { useTabInfo } from "../../tabs/tabs";
-import { BackgroundChoice } from "../../components/BackgroundChoice";
+import { BackgroundChoice } from "../home/BackgroundChoice";
 import { Button, IconButton } from "../../components/Button";
 import { FileTools } from "../../components/FileTools";
 import { Icon } from "../../components/Icon";

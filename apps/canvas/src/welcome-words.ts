@@ -1,5 +1,5 @@
 // What the Welcome board says, and where on it (welcome.ts). Alone here because Alto's Home draws the same board from it
-// until this app does (workers/dashboard/src/components/WelcomeCard.tsx): nothing else of the app comes with it. What is
+// until this app does (workers/dashboard/src/shell/home/WelcomeCard.tsx): nothing else of the app comes with it. What is
 // said and where changes there with it; a new kind of item, or other colors or type in styles.css, is changed there too.
 
 /** The words over the notes: from where, in what room and how large. */

@@ -3,7 +3,7 @@
 // (workers/dashboard/worker.ts firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
 // the rules it uses of the shell's own stylesheet, and its icons. The whole stylesheet comes after it, so on a slow line
 // Home shows some seconds before the shell's scripts and styles are here. Over it is Welcome
-// (workers/dashboard/src/components/Welcome.tsx), opened right after Home is drawn, so the first picture has both.
+// (workers/dashboard/src/shell/home/Welcome.tsx), opened right after Home is drawn, so the first picture has both.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

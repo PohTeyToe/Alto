@@ -11,7 +11,7 @@ import { getTabs } from "../tabs/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageSkeleton, SkeletonReveal } from "./SkeletonReveal";
 import { tabHref } from "../tabs/TabParts";
-import { Wallpaper } from "./Wallpaper";
+import { Wallpaper } from "../shell/home/Wallpaper";
 
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.Explore })));

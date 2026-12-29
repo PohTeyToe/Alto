@@ -2,9 +2,9 @@
 // theme. Its colours show at once, still; the shader that moves them is loaded after, over them. With Motion off
 // (Customize, on Home and a new tab: shell/panels/PagePanels.tsx) it holds still.
 import { lazy, useSyncExternalStore } from "react";
-import { LazyPart } from "./ErrorBoundary";
+import { LazyPart } from "../../components/ErrorBoundary";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
-import { background, backgroundMotion, onThemeChanged, shellScheme } from "../lib/theme";
+import { background, backgroundMotion, onThemeChanged, shellScheme } from "../../lib/theme";
 
 const Bg = lazy(() => import("alto-ui/kit/bg").then((m) => ({ default: m.Bg })));
 

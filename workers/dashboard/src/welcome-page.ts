@@ -1,4 +1,4 @@
-/** What this browser answered to Welcome (components/Welcome.tsx): "asked" while it waits for an answer, then "done". */
+/** What this browser answered to Welcome (shell/home/Welcome.tsx): "asked" while it waits for an answer, then "done". */
 export const WELCOME_KEY = "alto:welcome";
 
 /**

@@ -3,7 +3,7 @@
 // changes it (start/NewTabPane.tsx).
 import { useSyncExternalStore } from "react";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
-import { background, onThemeChanged, setBackground, shellScheme, type BACKGROUNDS } from "../lib/theme";
+import { background, onThemeChanged, setBackground, shellScheme, type BACKGROUNDS } from "../../lib/theme";
 
 /** `group`: the name its radios share, one to a group. A thin ring is around the picked one, and a fainter one around the one under the pointer. */
 export function BackgroundChoice({ choice, group }: { choice: (typeof BACKGROUNDS)[number]; group: string }) {

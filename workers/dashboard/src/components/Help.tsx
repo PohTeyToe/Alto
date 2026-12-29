@@ -4,11 +4,11 @@ import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
 import type { GooeyAction } from "../shell/header/GooeyPlus";
-import { useTipsLeft } from "./Tips";
+import { useTipsLeft } from "../shell/home/Tips";
 import { headerBar } from "./looks";
 
 /**
- * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Tips turns Home's tour on (components/Tips.tsx), and is
+ * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Tips turns Home's tour on (shell/home/Tips.tsx), and is
  * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar). Docs opens Alto's docs (/docs, readable signed out) in a
  * tab of its own; Video plays Alto's video in a dialog, `video`, to be rendered.
  */

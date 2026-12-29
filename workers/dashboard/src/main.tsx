@@ -27,7 +27,7 @@ import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
 import { signOutNoted } from "./account/sign-in/signing-out";
 import { tellArrived } from "./lib/arrived";
-import { showHome } from "./lib/first-picture";
+import { showHome } from "./shell/home/first-picture";
 import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";

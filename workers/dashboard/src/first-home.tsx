@@ -1,14 +1,14 @@
 // Home as somebody sees it on their first visit, for the build (scripts/first-home.ts): it draws this once for each look
 // and puts it into the page a browser without a sign-in gets, so Home is there before any of the scripts. The shell's
-// own components and lists draw it, and the shell draws over it with the same (lib/first-picture.ts).
+// own components and lists draw it, and the shell draws over it with the same (shell/home/first-picture.ts).
 // Nothing here is in the shell's scripts.
 import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { Dashboard } from "./pages/Dashboard";
-import { FONT, WELCOME_FONT_FILE, WELCOME_ROOM, welcomeView } from "./components/WelcomeCard";
+import { FONT, WELCOME_FONT_FILE, WELCOME_ROOM, welcomeView } from "./shell/home/WelcomeCard";
 import { loadAccount } from "./lib/cloud";
-import { Welcome } from "./components/Welcome";
+import { Welcome } from "./shell/home/Welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";
 import { LEAVING_MS } from "./lib/sign-in";
