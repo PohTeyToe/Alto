@@ -56,7 +56,8 @@ const run = (cmd, args, env = {}) => {
 const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|The request to Cloudflare's API timed out\.|Unable to resolve Cloudflare's API hostname|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
 
 /**
- * wrangler on each config at once; exits with the first failure once all have ended. `again`: one that fails for
+ * wrangler on each config, one after the other where they share the terminal (an answer reaches the one that asked)
+ * and at once where their output is read here; exits with the first failure once all have ended. `again`: one that fails for
  * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe). Only such a call
  * has its output read here: any other keeps the terminal, where wrangler asks before it overrides something (a config
  * edited in the dashboard, a secret a variable would replace) and answers yes by itself when it has none.
@@ -70,15 +71,15 @@ async function wranglerEach(args, env = () => ({}), again) {
       child.stderr?.on("data", (d) => (process.stderr.write(d), (said += d)));
       child.on("error", (e) => (console.error(e.message), done({ code: 1, said }))).on("close", (code) => done({ code: code ?? 1, said }));
     });
-  const codes = await Promise.all(
-    CONFIGS.map(async (config) => {
-      const first = await one(config);
-      if (first.code === 0 || !again || !AGAIN.test(first.said)) return first.code;
-      console.log(`deploy-dashboard: ${config}'s upload failed for the network or a used token; once more.`);
-      again(config);
-      return (await one(config)).code;
-    }),
-  );
+  const each = async (config) => {
+    const first = await one(config);
+    if (first.code === 0 || !again || !AGAIN.test(first.said)) return first.code;
+    console.log(`deploy-dashboard: ${config}'s upload failed for the network or a used token; once more.`);
+    again(config);
+    return (await one(config)).code;
+  };
+  const codes = again ? await Promise.all(CONFIGS.map(each)) : [];
+  if (!again) for (const config of CONFIGS) codes.push(await each(config));
   const failed = codes.find((c) => c !== 0);
   if (failed !== undefined) process.exit(failed);
 }
