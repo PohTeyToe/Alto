@@ -1,5 +1,5 @@
 // AI Gateway's page: the person's provider keys, several each (each shown only by its last four), and which apps called through it.
-// The keys and the counts are the home file's (backend/src/index.ts), over RPC; the page never holds a key after Save.
+// The keys and the counts are the home file's, over RPC; the page never holds a key after Save.
 // Becoming the person's AI gateway is Alto's choice, in its Settings under Roles: the page only says so. Drawn with
 // alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
