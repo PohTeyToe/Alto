@@ -1,4 +1,4 @@
-// A craft run's progress on its page (backend/src/craft.ts): Craft Anything's four steps with the one it's on, what it
+// A craft run's progress on its page (shared/craft.ts): Craft Anything's four steps with the one it's on, what it
 // says it's doing, the questions and approvals it waits on, which the page answers, and its checks with the pictures
 // each took. The pictures come through the LiveWorker (worker.fetch): only people on the file may see them, and a plain
 // <img src> carries no sign-in.
@@ -7,7 +7,7 @@ import { Button, Input, PANEL, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { AppWindow, Check, ChevronRight, CircleCheck, CircleX, ImageOff, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../backend/src/craft";
+import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../shared/craft";
 import type { Run } from "../backend/src/store";
 import { plural, size } from "./words";
 

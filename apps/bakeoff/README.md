@@ -48,7 +48,7 @@ own trace read as a trajectory, or for a run without one, its log made into one.
 - **Play** (a convert run): Play on a finished run queues a run that makes its files an Alto app. Its agent also gets
   Alto's kit read-only at `/alto` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
   in `dist/` is packed and signed in a container of its own (`runner/sign.mjs`), for the run's page to open.
-- **Craft runs** (`backend/src/craft.ts`, `runner/craft.ts`): pick Craft and Bakeoff hands the prompt to
+- **Craft runs** (`shared/craft.ts`, `runner/craft.ts`): pick Craft and Bakeoff hands the prompt to
   [Craft Anything](https://github.com/storytold/craft-anything), which studies a web address (or nothing) and has
   Claude Code rebuild it. Clean room (what a visitor sees) is the default; Deep reads the target's own code. It runs on
   this computer's runner, which drives `craft-anything-cli mcp` in the run's container (the image has it and

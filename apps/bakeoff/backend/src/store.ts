@@ -18,7 +18,7 @@
 // A craft run (build 11, craft.ts) is Craft Anything rebuilding a target from the prompt: it keeps its job, where it
 // runs (a runner of the owner's, or Alto's in the cloud) and its progress: Craft Anything's steps, questions and
 // checks.
-import type { Craft, Place, Progress } from "./craft.ts";
+import type { Craft, Place, Progress } from "../../shared/craft.ts";
 
 export const AGENTS = { "claude-code": "Claude Code", antigravity: "Antigravity" } as const;
 export type Agent = keyof typeof AGENTS;

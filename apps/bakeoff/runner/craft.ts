@@ -1,4 +1,4 @@
-// A craft run (backend/src/craft.ts): Craft Anything rebuilding a target from the run's prompt, driven over its MCP
+// A craft run (shared/craft.ts): Craft Anything rebuilding a target from the run's prompt, driven over its MCP
 // server, which runs in the run's sandbox and keeps the build going inside it for as long as it lives:
 //
 //   1. The sandbox starts Craft Anything's MCP server (craft.sh: as `node` with no capabilities behind the run's
@@ -25,7 +25,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport, type StdioServerParameters } from "@modelcontextprotocol/client/stdio";
-import { CRAFT_LIMITS, IMAGE_NAME, MODES, STEPS, type Answer, type Check, type Report, type Step } from "../backend/src/craft.ts";
+import { CRAFT_LIMITS, IMAGE_NAME, MODES, STEPS, type Answer, type Check, type Report, type Step } from "../shared/craft.ts";
 import { LIMITS, type Commit, type Run } from "../backend/src/store.ts";
 import allowStart from "./allow-start.mjs?raw";
 import craftSh from "./craft.sh?raw";

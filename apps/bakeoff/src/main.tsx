@@ -19,7 +19,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import manifest from "../manifest.json";
-import { MODES, PLACES, type Mode, type Place as RunsOn } from "../backend/src/craft";
+import { MODES, PLACES, type Mode, type Place as RunsOn } from "../shared/craft";
 import { DETAIL_PROTOCOL } from "../shared/protocol";
 import type { Commands, State } from "../backend/src/host";
 import { AGENTS, EFFORTS, MODELS, TESTS, TEST_NAMES, defaultModel, type Agent, type Detail, type Run, type RunBase, type Test } from "../backend/src/store";
