@@ -285,7 +285,7 @@ let copying: ReturnType<typeof setTimeout> | undefined;
 /** Whether the document can take what is typed now: its text came, and the line isn't down. */
 const reached = (file: LiveText) => known && file.status.state !== "offline";
 
-const copyHere = () => void saveDoc(id, text, unsent() ? { over: there, ...(sent !== undefined && { sent }) } : undefined).catch(() => {});
+const copyHere = (leaving = false) => void saveDoc(id, text, unsent() ? { over: there, ...(sent !== undefined && { sent }) } : undefined, leaving).catch(() => {});
 
 /** A save of it: the cloud first, as nothing after a wait is carried out once the page goes. True once the cloud has it. */
 async function sendLinked(file: LiveText): Promise<boolean> {
@@ -466,7 +466,14 @@ document.addEventListener("drop", (e) => {
   void importFile(file);
 });
 
-onPageAway(flush);
+onPageAway(flush, () => {
+  // What isn't kept on this device yet, or only on its way there.
+  const here = !worker && started && (!!copying || unsent());
+  void flush();
+  if (!here) return;
+  if (live) copyHere(true);
+  else void saveDoc(id, text, undefined, true).catch(() => {});
+});
 // Alto wants to restart the page: what is typed is saved first.
 alto.onRestart(async () => {
   await flush();

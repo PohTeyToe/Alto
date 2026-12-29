@@ -2,6 +2,7 @@
 // live file's id; every file of the app shares the origin, so the id keeps them apart (as Markdown's store does). A
 // cloud file's document is its LiveWorker's (SharedFile.tsx), and only its viewport is kept here, beside it.
 import { alto, CloudError, type LiveFile } from "@alto-os/sdk";
+import { Leaving } from "alto-ui/leaving";
 
 const DB = "frame";
 const STORE = "docs";
@@ -9,7 +10,7 @@ const STORE = "docs";
 interface DocRecord {
   id: string;
   json: string;
-  /** When it was written. None: by a build from before it said so. */
+  /** When it was written (alto-ui/leaving). */
   at?: number;
 }
 
@@ -60,99 +61,40 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
   return opened ? run(opened, mode, fn) : db().then((d) => run(d, mode, fn));
 }
 
-/**
- * What a page wrote as it went. localStorage writes at once: Safari's engine drops a write to IndexedDB that hasn't ended
- * by then. It goes in as the design is opened next (load). No room for a large one: then there is IndexedDB alone.
- */
-const parting = {
-  key: (id: string) => `frame:parting:${id}`,
-  get(id: string): { json: string; at: number } | undefined {
-    try {
-      return JSON.parse(localStorage.getItem(this.key(id)) ?? "null") ?? undefined;
-    } catch {
-      return undefined;
-    }
-  },
-  raw(id: string): string | null {
-    try {
-      return localStorage.getItem(this.key(id));
-    } catch {
-      return null;
-    }
-  },
-  /** Takes away the copy `there`, unless another page has left one since. */
-  drop(id: string, there: string | null) {
-    if (there !== null && this.raw(id) === there) this.put(id, undefined);
-  },
-  put(id: string, json: string | undefined, at = 0) {
-    try {
-      localStorage.removeItem(this.key(id));
-      if (json !== undefined && json.length <= MOST) localStorage.setItem(this.key(id), JSON.stringify({ json, at }));
-    } catch {
-      /* no storage, or full */
-    }
-  },
-};
-
-/** The copy a page left, where it is newer than the record. Every record gets a time (load), so one without was written since, by an older build. */
-const newerOf = (last: ReturnType<typeof parting.get>, rec: DocRecord | undefined) => (last && (!rec || (rec.at !== undefined && last.at > rec.at)) ? last : undefined);
-
-/** The largest copy, in characters: localStorage holds 5 million for all of Frame. */
-const MOST = 2_000_000;
+/** What a page leaves of its design as it goes. */
+const leftBehind = new Leaving<DocRecord>("frame:parting:", (d) => d.json);
 
 /** The document of live file `id`, in this origin's IndexedDB. */
 export function fileStorage(id: string): Storage {
   /** Whether this page had it here, and that it is gone since: for good, whatever is kept under its id later. */
   let seen = false;
   let gone = false;
-  /** The time of the record this page read or wrote last: a clock set back doesn't make the next one older. */
-  let known = 0;
-  const next = () => (known = Math.max(Date.now(), known + 1));
   left.addEventListener("message", ({ data }) => (gone ||= seen && data === id));
   return {
     async load() {
-      const there = parting.raw(id);
-      const last = parting.get(id);
-      let json: string | undefined;
-      await tx<void>("readwrite", (s) => {
-        const r = s.get(id);
-        r.onsuccess = () => {
-          const rec = r.result as DocRecord | undefined;
-          const newer = newerOf(last, rec);
-          json = newer?.json ?? rec?.json;
-          if (json !== undefined && (newer || rec?.at === undefined)) s.put({ id, json, at: newer?.at ?? Date.now() } satisfies DocRecord);
-          known = Math.max(known, newer?.at ?? rec?.at ?? 0);
-        };
-      }).then(
-        () => parting.drop(id, there),
-        // No room to write it in: it opens all the same, and what was left stays for the next time.
-        (e: unknown) => {
-          if (json === undefined) throw e;
-        },
-      );
+      const json = (await leftBehind.load(id, (change) => tx<void>("readwrite", change)))?.json;
       seen ||= json !== undefined;
       return json;
     },
     async save(json, leaving) {
-      const at = next();
-      const put = (s: IDBObjectStore) => s.put({ id, json, at } satisfies DocRecord);
-      if (!gone && leaving) parting.put(id, json, at);
-      const there = parting.raw(id);
-      if (!gone && (leaving || !seen)) await tx("readwrite", put);
+      const rec = leftBehind.timed({ id, json });
+      if (!gone && leaving) leftBehind.leave(rec);
+      const there = leftBehind.there(id);
+      if (!gone && (leaving || !seen)) await tx("readwrite", (s) => s.put(rec));
       else if (!gone)
         await tx<void>("readwrite", (s) => {
           const r = s.getKey(id);
-          r.onsuccess = () => (r.result === undefined ? (gone = true) : put(s));
+          r.onsuccess = () => (r.result === undefined ? (gone = true) : s.put(rec));
         });
       if (gone) throw new Gone("This design isn't in this browser any more.");
       seen = true;
-      parting.drop(id, there);
+      leftBehind.saved(id, there);
     },
     patch: (fields) =>
       tx<void>("readwrite", (s) => {
         const r = s.get(id);
         r.onsuccess = () => {
-          const rec = r.result as DocRecord | undefined;
+          const rec = r.result && leftBehind.now(id, r.result as DocRecord);
           let doc: Record<string, unknown>;
           try {
             if (!rec) return;
@@ -161,7 +103,8 @@ export function fileStorage(id: string): Storage {
             /* unreadable: left as it is */
             return;
           }
-          s.put({ ...rec, json: JSON.stringify({ ...doc, ...fields }) } satisfies DocRecord);
+          // Not a newer design by that: it keeps its time.
+          s.put({ ...rec, json: JSON.stringify({ ...doc, ...fields }), at: rec.at ?? Date.now() } satisfies DocRecord);
         };
       }),
   };
@@ -170,19 +113,17 @@ export function fileStorage(id: string): Storage {
 /** Deletes the document this device kept for file `id` (it moved into the file's LiveWorker), if it is still `json`; whether it was. */
 export async function forgetDesign(id: string, json: string): Promise<boolean> {
   let same = true;
-  const last = parting.get(id);
   await tx<void>("readwrite", (s) => {
     const r = s.get(id);
     r.onsuccess = () => {
-      const rec = r.result as DocRecord | undefined;
       // As load answers it: it may not have had the room to write the copy in.
-      const now = newerOf(last, rec) ?? rec;
+      const now = leftBehind.now(id, r.result as DocRecord | undefined);
       same = !now || now.json === json;
       if (same) s.delete(id);
     };
   });
   if (same) {
-    parting.put(id, undefined);
+    leftBehind.clear(id);
     left.postMessage(id);
   }
   return same;
@@ -195,7 +136,7 @@ export const keepUnreadable = (id: string, json: string) => fileStorage(`${id}:u
 alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) {
     // A cloud file's viewport too (main.tsx).
-    for (const key of [id, `${id}:viewport`]) parting.put(key, undefined);
+    for (const key of [id, `${id}:viewport`]) leftBehind.clear(key);
     await tx("readwrite", (s) => s.delete(id)).catch(() => {});
     await tx("readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`))).catch(() => {});
   }
