@@ -20,7 +20,6 @@
 // It also holds keys it didn't make (AUI-854): an existing app's own signing key (did:web:…:apps:calendar), added by
 // whoever holds it, so Mint signs that app's .wbn as it is, with no restamp (mintSign). One object per DID ("k:<did>"),
 // the key sealed with the cloud's at-rest secret (ai-keys.ts); only its owner and the accounts they share it with sign.
-import type { CloudExports } from "../../platform/rpc";
 import { appStore, movedTo, storageDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
@@ -73,11 +72,6 @@ import {
   type Signed,
   type SignedParts,
 } from "./mint";
-
-/** The AppStore's side, as Mint uses it (workers/cloud/apps/store/app-store.ts). */
-interface AppStoreStub {
-  put(bytes: Uint8Array, did: string, options?: { frontendOnly?: boolean; by?: string }): Promise<{ bundleHash: string; version: string; build?: number }>;
-}
 
 interface AppRow {
   slug: string;
@@ -980,7 +974,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #didFetcher() {
-    return didFetcher(this.env, (this.ctx as unknown as { exports: CloudExports }).exports);
+    return didFetcher(this.env, this.ctx.exports);
   }
 
   // --- inside
@@ -1045,7 +1039,7 @@ export class MintStore extends DurableObject<MintEnv> {
     try {
       // Kept whether or not it has a backend: Mint's builds are served by hash from here.
       // An app that moved to another DID builds there now; one that moved here keeps its store under the old DID.
-      const to = await movedTo((this.ctx as unknown as { exports: CloudExports }).exports, did);
+      const to = await movedTo(this.ctx.exports, did);
       if (to) throw new Error(`This app moved to ${to}.`);
       return await (await this.#appStore(did)).put(signed, did, { frontendOnly: true, by });
     } catch (e) {
@@ -1053,8 +1047,8 @@ export class MintStore extends DurableObject<MintEnv> {
     }
   }
 
-  async #appStore(did: string): Promise<AppStoreStub> {
-    const exports = (this.ctx as unknown as { exports: CloudExports }).exports;
+  async #appStore(did: string) {
+    const exports = this.ctx.exports;
     return appStore(exports, await storageDid(exports, did));
   }
 
