@@ -43,9 +43,8 @@ import type { StoreAbout } from "../../apps/store/app-store";
 import type { About } from "./handles";
 import { readShut } from "../recovery/restore";
 import { currentKeyId } from "../../ai-keys";
+import { ALL, SEALING } from "./operator-policy";
 
-/** The classes with an object for each app, key, relay or person, which may name someone. */
-const ALL = ["AppStore", "MintStore", "HookRelay", "Inbox"] as const;
 type All = Record<(typeof ALL)[number], string[]>;
 
 interface AppPlan {
@@ -93,8 +92,6 @@ interface At {
   store?: number;
   after?: number;
 }
-/** The classes that keep something sealed with the cloud's secret (ai-keys.ts). */
-const SEALING = ["AiAccount", "GithubAccount", "AppStore", "MintStore", "RecoveryLog"] as const;
 /** Files one call deletes or visits: each may wait on a provider. */
 const BATCH = 5;
 const VISIT = 25;
