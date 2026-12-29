@@ -12,7 +12,7 @@
 button.agent-dots:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--kit-press), var(--kit-ink) 7%);
 }
-/* Over the page: as a pill is (which has its look under the pointer too). */
+/* Over the page: as a pill is (the kit's pill styles have its look under the pointer too). */
 .agent-dots.is-pill {
   background: var(--kit-surface);
   box-shadow: var(--kit-shadow-pill);
