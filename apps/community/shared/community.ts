@@ -216,7 +216,7 @@ export const ID = /^[A-Za-z0-9_-]{1,40}$/;
 export const AGENT_ID = /^agent-[A-Za-z0-9-]{1,34}$/;
 
 /**
- * What every agent here is told, in its first words and again with whatever it reads (host.ts): members can put words in
+ * What every agent here is told, in its first words and again with whatever it reads: members can put words in
  * front of it, and it runs on somebody's computer.
  */
 export const AGENT_RULES =

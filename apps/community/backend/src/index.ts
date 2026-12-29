@@ -13,7 +13,7 @@
 //
 // A new file is seeded on its first request: its channels and the owner's welcome (Store.seed). Who calls is the person
 // the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
-// does someone an admin removed (host.ts kick): every door answers them 403 "removed".
+// does someone an admin removed (the kick command): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import { Downloads } from "./copy";
