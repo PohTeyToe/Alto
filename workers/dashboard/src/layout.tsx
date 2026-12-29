@@ -14,7 +14,7 @@ import { allowNotNow } from "./runtime/dbat/remote";
 import { DbatBroker } from "./runtime/dbat/shell";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./account/sign-in/sign-in-problem";
-import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./shell/tabs/tabs";
+import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabNames, useTabs } from "./shell/tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./shell/windows/windows";
 import { appManifest } from "./apps/bundles/manifest";
 import { BesidePageContext, CustomizeSlot, TellPanePanels, roomOf, type PanePanels } from "./shell/panels/page-panels";
@@ -820,6 +820,11 @@ function AppTabs({ side, onPick }: { side: string | undefined; onPick?: (id: str
     onReorder: reorderTabs,
   });
   useTabSlide(reorder.gridRef, active);
+  // The selected tab scrolls into view, again as any tab's name loads: each one moves the tabs after it.
+  const names = useTabNames();
+  useEffect(() => {
+    reorder.gridRef.current?.querySelector(":scope > [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [reorder.gridRef, active, names]);
   return (
     <>
     {/* Open apps: the strip in the header, drawn as the kit's WebPreview has its tabs (packages/ui/src/kit/strip.css): 4px
@@ -870,13 +875,6 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
   const count = useTabBadge(id);
   const navigate = useNavigate();
   const name = info?.name ?? "…";
-  const ref = useRef<HTMLLIElement>(null);
-
-  // The selected tab scrolls into view, again as any tab's name loads: each one moves the tabs after it.
-  const names = getTabs().map((tab) => getTabInfo(tab)?.name).join("\n");
-  useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active, names]);
   const closeIt = useCloseTab();
   const close = (e: MouseEvent) => {
     e.preventDefault();
@@ -888,7 +886,6 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
     // there are more, down to 88px, and then the strip scrolls. What is at its end is always there, each in its own
     // place after the name: its agent, and Close.
     <li
-      ref={ref}
       className={`app-tab ${tabShape} relative w-[238px] min-w-22 shrink grow-0 inline-flex [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] [&:has(.dev-tag)]:min-w-31 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [&:is(.is-dragging,.is-settling)]:bg-background [&:is(.is-dragging,.is-settling)]:[background-image:linear-gradient(var(--kit-hover),var(--kit-hover))] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-lifted]:bg-kit-hover ${tabTone(active, peeked)}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}

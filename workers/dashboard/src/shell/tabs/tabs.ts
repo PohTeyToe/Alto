@@ -565,7 +565,14 @@ const infos = new Map<string, TabInfo>();
 const infoListeners = new Set<() => void>();
 let infoVersion = 0;
 
+const sameApp = (a: TabInfo["app"], b: TabInfo["app"]) => a === b || (!!a && !!b && a.did === b.did && a.name === b.name);
+/** Whether they say the same. A pane says all of it again at each step of its launch, each time in a new object. */
+const sameInfo = (a: TabInfo, b: TabInfo) =>
+  sameApp(a.app, b.app) && [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === "app" || a[k as keyof TabInfo] === b[k as keyof TabInfo]);
+
 export function setTabInfo(id: string, info: TabInfo) {
+  const was = infos.get(id);
+  if (was && sameInfo(was, info)) return;
   infos.set(id, info);
   infoVersion++;
   for (const l of infoListeners) l();
@@ -576,9 +583,16 @@ function subscribeInfo(fn: () => void) {
   return () => infoListeners.delete(fn);
 }
 
+/** Tab `id`'s info. Renders again when that changes, and for no other tab's. */
 export function useTabInfo(id: string): TabInfo | undefined {
-  useSyncExternalStore(subscribeInfo, () => infoVersion, () => infoVersion);
-  return infos.get(id);
+  const get = () => infos.get(id);
+  return useSyncExternalStore(subscribeInfo, get, get);
+}
+
+/** Every open tab's name in one string, to do something again as any of them changes. */
+export function useTabNames(): string {
+  const get = () => state.ids.map((id) => infos.get(id)?.name).join("\n");
+  return useSyncExternalStore(subscribeInfo, get, get);
 }
 
 /** Any tab's info, outside React (shared frames read every window's). */
