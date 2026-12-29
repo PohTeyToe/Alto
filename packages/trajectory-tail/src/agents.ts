@@ -24,7 +24,7 @@ export const kinds: Record<Kind["agent"], Kind> = {
   "claude-code": {
     agent: "claude-code",
     roleOf: claudeCode.roleOf,
-    fold: (o) => claudeCodeFold(o),
+    fold: claudeCodeFold,
     document: (trajectories, session, main) => claudeCodeSessionDocument(trajectories, session, main?.title, main?.cost),
     parts: (log, subagents) => {
       const dir = log.replace(/\.jsonl$/, "");
@@ -34,16 +34,16 @@ export const kinds: Record<Kind["agent"], Kind> = {
   "antigravity-cli": {
     agent: "antigravity-cli",
     roleOf: antigravity.roleOf,
-    fold: ({ path, session, persisted }) => antigravityFold({ path, session, persisted }),
-    document: (trajectories, session) => antigravitySessionDocument(trajectories, session),
+    fold: antigravityFold,
+    document: antigravitySessionDocument,
     // .system_generated/logs/transcript_full.jsonl → .system_generated/steps/<n>/output.txt
     parts: (log) => [{ dir: join(dirname(dirname(log)), "steps"), keep: (n) => n === "output.txt" }],
   },
   codex: {
     agent: "codex",
     roleOf: codex.roleOf,
-    fold: ({ path, session }) => codexFold({ path, session }),
-    document: (trajectories, session) => codexSessionDocument(trajectories, session),
+    fold: codexFold,
+    document: codexSessionDocument,
     parts: () => [],
   },
 };
