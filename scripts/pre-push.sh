@@ -48,6 +48,10 @@ search() {
   [ "$?" -le 1 ] || return 1
   printf '%s\n' "$hits" | sed "s/^$local_sha://"
 }
+track_check() {
+  checks="$checks $!"
+}
+
 # stdin: "<local ref> <local sha> <remote ref> <remote sha>" per pushed ref
 while read -r _ local_sha remote_ref remote_sha; do
   [ "$remote_ref" = refs/heads/main ] || continue
@@ -57,20 +61,15 @@ while read -r _ local_sha remote_ref remote_sha; do
     exit 1
   fi
   # The checks run side by side.
-  node scripts/check-exports.mjs "$local_sha" &
-  exports=$!
-  node scripts/checks/boundaries.mjs "$local_sha" &
-  boundaries=$!
-  node scripts/checks/file-names.mjs "$local_sha" &
-  names=$!
+  checks=
+  node scripts/check-exports.mjs "$local_sha" & track_check
+  node scripts/checks/boundaries.mjs "$local_sha" & track_check
+  node scripts/checks/file-names.mjs "$local_sha" & track_check
   # No comment or doc still names a file this push renames or deletes.
-  node scripts/checks/old-names.mjs "$remote_sha" "$local_sha" &
-  old_names=$!
+  node scripts/checks/old-names.mjs "$remote_sha" "$local_sha" & track_check
   # The App Store's catalog agrees with the apps and with the entries copied from it, where this push changes any of them.
-  node scripts/checks/catalog.mjs "$remote_sha" "$local_sha" &
-  catalog=$!
-  node packages/cli/scripts/sync-board.mjs --verify "$local_sha" &
-  board=$!
+  node scripts/checks/catalog.mjs "$remote_sha" "$local_sha" & track_check
+  node packages/cli/scripts/sync-board.mjs --verify "$local_sha" & track_check
   # The working tree's too: the Alto CLI packs as the deploy packs it (packages/cli/scripts/site.mjs), in a second or
   # two, since a pack that fails stops every deploy. On every push: it bundles the dashboard's, the SDK's and Mint's code.
   (
@@ -80,20 +79,15 @@ while read -r _ local_sha remote_ref remote_sha; do
     rm -rf "$out"
     [ "$packed" = 0 ] || echo "pre-push: the Alto CLI doesn't pack (above), which would stop every deploy." >&2
     exit "$packed"
-  ) &
-  pack=$!
+  ) & track_check
   # The working tree's (land pushes what it checked out): the examples against the packages' public-exports.json.
-  node apps/examples/scripts/coverage.ts >/dev/null &
-  coverage=$!
+  node apps/examples/scripts/coverage.ts >/dev/null & track_check
   # Links into the examples app (#/<slug>, apps/examples/… paths) that name a page or file it has. And a note, which
   # refuses nothing, for each frame message or sandbox path the reference lacks, when this push touches what says them.
-  node apps/examples/scripts/api-coverage.ts --push "$remote_sha" "$local_sha" &
-  links=$!
+  node apps/examples/scripts/api-coverage.ts --push "$remote_sha" "$local_sha" & track_check
   # The pieces Registry serves, where this push changes the kit: each can be made an item and rendered on a server.
-  pieces=
   if ! git diff --quiet "$remote_sha" "$local_sha" -- packages/ui apps/kit/src apps/registry 2>/dev/null; then
-    node apps/registry/check.ts &
-    pieces=$!
+    node apps/registry/check.ts & track_check
   fi
   # Dev ports: each app's 10xxx numbers, once per app, named by more than one.
   ports=$(search -owE '10[0-9]{3}' ':(glob)apps/*/vite.config.ts') || status=1
@@ -209,16 +203,9 @@ while read -r _ local_sha remote_ref remote_sha; do
     echo "$raw" >&2
     status=1
   fi
-  wait "$exports" || status=1
-  wait "$boundaries" || status=1
-  wait "$names" || status=1
-  wait "$old_names" || status=1
-  wait "$catalog" || status=1
-  wait "$board" || status=1
-  wait "$pack" || status=1
-  wait "$coverage" || status=1
-  wait "$links" || status=1
-  [ -z "$pieces" ] || wait "$pieces" || status=1
+  for check in $checks; do
+    wait "$check" || status=1
+  done
   main_sha=$local_sha
 done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
