@@ -64,7 +64,6 @@ export async function listTrash(app: BackendApp): Promise<TrashEntry[] | undefin
 
 export interface TrashEntry {
   id: string;
-  name: string;
   /** Its title in Files when it was deleted. */
   title?: string;
   /** When it was deleted (ms). */

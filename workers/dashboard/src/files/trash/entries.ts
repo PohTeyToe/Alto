@@ -29,7 +29,7 @@ export interface TrashFile {
 /** What an app not on this device is called in Trash: the cloud keeps no app names. */
 const NOT_HERE = "App not on this device";
 
-export function trashFiles(apps: AppSummary[], trash: Map<string, Omit<TrashEntry, "name">[]>, elsewhere: CloudTrashed[] = [], sessions: TrashedSession[] = []): TrashFile[] {
+export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>, elsewhere: CloudTrashed[] = [], sessions: TrashedSession[] = []): TrashFile[] {
   const byId = new Map(apps.map((a) => [a.id, a]));
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
