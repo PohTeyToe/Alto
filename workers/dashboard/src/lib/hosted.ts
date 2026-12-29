@@ -26,7 +26,7 @@ import { packedFiles } from "../../../../packages/app-bundle/src/pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
-import { appManifest } from "../apps/install/app-manifest";
+import { appManifest } from "../apps/bundles/manifest";
 import { offered } from "../apps/install/offered";
 import { appToInstallOver, installBundle } from "../apps/install/install-bundle";
 import { appBytes } from "../apps/bundles/bytes";

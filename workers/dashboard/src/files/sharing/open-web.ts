@@ -10,7 +10,7 @@ import type { InstalledApp } from "../../lib/apps";
 import { backendApp } from "../../runtime/backend/app";
 import { shareCall } from "../../runtime/live-workers/sharing";
 import { CloudError } from "../../platform/cloud/request";
-import { appManifest } from "../../apps/install/app-manifest";
+import { appManifest } from "../../apps/bundles/manifest";
 import { askOwner } from "../../lib/owner-prompts";
 import { myHandle } from "../../account/identity/profile";
 

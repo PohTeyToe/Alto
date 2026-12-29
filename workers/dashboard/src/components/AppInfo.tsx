@@ -55,7 +55,7 @@ import {
 } from "../apps/updates/updates";
 import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, previewPanel } from "./looks";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
-import { appManifest, servesMcp } from "../apps/install/app-manifest";
+import { appManifest, servesMcp } from "../apps/bundles/manifest";
 import { moveStatus, type DidMove } from "../apps/updates/identities";
 import { downloadApp } from "../apps/install/bundle-file";
 import { fileLocation, hostInSentence } from "../files/location";

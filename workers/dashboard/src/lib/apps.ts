@@ -14,7 +14,7 @@ import type { FolderLook } from "alto-ui/folder";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { STORE_ID } from "../shell/tabs/tab-ids";
-import { appManifest } from "../apps/install/app-manifest";
+import { appManifest } from "../apps/bundles/manifest";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {

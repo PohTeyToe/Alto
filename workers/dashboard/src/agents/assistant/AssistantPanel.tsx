@@ -23,7 +23,7 @@ import { front as newFront, useGlance, type Assistant, type Glance } from "./ass
 import { useAccount } from "../../account/session";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
-import { appManifest } from "../../apps/install/app-manifest";
+import { appManifest } from "../../apps/bundles/manifest";
 import { focusFrame, letGo, opening } from "../../runtime/sandbox/frame-focus";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import { showAssistant } from "../../runtime/sandbox/sandbox";

@@ -51,7 +51,7 @@ import { mine } from "../lib/brought";
 import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "../apps/updates/updates";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import type { UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
-import { servesMcp } from "../apps/install/app-manifest";
+import { servesMcp } from "../apps/bundles/manifest";
 import { DEVICE } from "./location";
 import { savedName, type HomeFile } from "./listing/entries";
 import { fileIndex } from "./listing/file-index";
