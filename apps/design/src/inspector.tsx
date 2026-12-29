@@ -157,7 +157,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
         <IconButton label="Move earlier" icon={ArrowUp02Icon} disabled={!index} onClick={() => move(index - 1)} />
         <IconButton label="Move later" icon={ArrowDown02Icon} disabled={index === siblings.length - 1} onClick={() => move(index + 1)} />
       </>}
-      <IconButton label="Duplicate" icon={Copy01Icon} shortcut="⌘D" onClick={duplicate} />
+      <IconButton label="Duplicate" icon={Copy01Icon} shortcut="mod+d" onClick={duplicate} />
       <IconButton label="Delete layer" icon={Delete02Icon} className="is-danger" onClick={remove} />
     </>}>
     {writable && <Segments label="Inspector" value={showing} onChange={change} options={choices.map((value) => ({ label: value, value }))} />}

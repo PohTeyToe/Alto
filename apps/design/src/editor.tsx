@@ -289,16 +289,16 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
     <FileBar open={{ file: worker.id, people, canEdit, run, items: () => <Item icon={Download01Icon} onSelect={backup}>Download design</Item> }}
       left={<>
         {canEdit && (board || undo || redo) && <div className="pill design-history">
-          <IconButton icon={Undo02Icon} shortcut="⌘Z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />
-          <IconButton icon={Redo02Icon} shortcut="⇧⌘Z" label="Redo" disabled={!redo} onClick={() => void edit("redo")} />
+          <IconButton icon={Undo02Icon} shortcut="mod+z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />
+          <IconButton icon={Redo02Icon} shortcut="mod+shift+z" label="Redo" disabled={!redo} onClick={() => void edit("redo")} />
         </div>}
         <div className="pill">
-          <IconButton icon={Layers01Icon} label="Layers" shortcut="⌘B" on={left} onClick={toggleLayers} />
+          <IconButton icon={Layers01Icon} label="Layers" shortcut="mod+b" on={left} onClick={toggleLayers} />
           {canEdit && insert}
         </div>
       </>}
       right={board && <div className="pill">
-        {selected && <IconButton icon={SidebarRightIcon} label="Properties" shortcut="⌘I" on={properties} onClick={() => inspect(!properties)} />}
+        {selected && <IconButton icon={SidebarRightIcon} label="Properties" shortcut="mod+i" on={properties} onClick={() => inspect(!properties)} />}
         <IconButton icon={PlayIcon} label="Preview" onClick={() => open({ kind: "preview" })} />
         <IconButton icon={SourceCodeIcon} label="Export code" onClick={() => open({ kind: "code" })} />
       </div>} />

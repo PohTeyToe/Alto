@@ -17,9 +17,15 @@ import { type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk
 import { type ListedApp } from "alto-ui/app-info/says";
 import { type AnyIcon } from "alto-ui/kit";
 import { createContext, useContext, type HTMLAttributes } from "react";
-import { type Choices, type Filter, type Order, type Shape, type sortsOf } from "./facets";
-import { type Entry, type FileEntry, type Place } from "./files";
-import { type TableColumns, type PageSize } from "./table-columns";
+import type { Choices, Filter, Order, Shape, sortsOf } from "./facets";
+import type { Entry, FileEntry, Place } from "./files";
+
+export type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "left" | "version" | "updates" | "channel" | "served" | "source" | "did";
+
+/** How the person likes a table's columns: in which order, and without which. The name is always first. */
+export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
+
+export type PageSize = "10" | "25" | "50" | "100" | "all";
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
 export type View = "cards" | "icons" | "list" | "table" | "columns" | "gallery";

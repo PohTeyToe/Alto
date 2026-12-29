@@ -5,8 +5,7 @@ import { askFor, canSay, onSaid, readTools, saidOf, toolCount, type Told } from 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Filter } from "./facets";
 import { isComing, joining, keepingWhile, listsApps, othersComing, peopleComing, says, saysTools, settled, silentApps, unlistedOf, type Entry, type Made, type Place } from "./files";
-import { type View } from "./browse-context";
-import { type TableColumns } from "./table-columns";
+import type { TableColumns, View } from "./browse-context";
 
 const NO_TRASH: TrashedFile[] = [];
 
