@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/when.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/when.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A time as the CLI prints it for people and agents (AUI-653): the reader's own time with the zone's short name,
  * "2026-12-02 14:57 PST" (or "… GMT+1" where the zone has no short name). Never a bare time: one printed in UTC with

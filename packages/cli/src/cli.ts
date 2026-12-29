@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -361,11 +361,11 @@ ${JOIN_HELP}
                                    outside a terminal it says what to run instead.
                                    --channels (Claude Code, a trial): the board's events come through a Claude Code
                                    channel (board channel) instead of the plugin's monitor; Claude Code asks you to
-                                   confirm the development channel at each start, and not with -p. When this
-                                   machine's managed settings allowlist board-channel@agentbase and Claude Code has
-                                   it installed (it may be off: board agent turns it on for that run), it's named to
-                                   Claude Code's --channels instead: no confirmation, -p too. Claude Code's own
-                                   --channels goes after a --.
+                                   confirm the development channel at each start, and not with -p. With the Board's
+                                   own CLI (not alto), when this machine's managed settings allowlist
+                                   board-channel@agentbase and Claude Code has it installed (it may be off: board
+                                   agent turns it on for that run), it's named to Claude Code's --channels instead:
+                                   no confirmation, -p too. Claude Code's own --channels goes after a --.
   board agent register [--name <name>] [--named <id>] [--bosun]   Register this session (the plugin does it at start).
   board rename '<name>'            This session's agent's name on every attached board (a new session gets a random
                                    one), kept for its next sessions.

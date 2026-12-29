@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -62,6 +62,8 @@ export const PLUGIN_DIR = join(CLI_DIR, "plugin");
  *   for the user: `claude plugin install board-channel@agentbase && claude plugin disable board-channel@agentbase`).
  *   It is turned on for this run only (`--settings` with enabledPlugins) and named to Claude Code's own `--channels`:
  *   no dialog at the start, and -p works too.
+ *   The Board CLI's alone: board-channel@agentbase is in the Board's marketplace and runs `board channel`; the Alto CLI
+ *   has no such plugin to install, and always loads its own copy.
  * - "development", otherwise: the CLI's own copy, loaded by `--plugin-dir` (so `board-channel@inline`, which no
  *   allowlist entry lets in), named to the development flag (Claude Code confirms it at each start, and ignores it
  *   with -p).
@@ -82,7 +84,7 @@ type ChannelRoute = "allowlist" | "development";
 
 /** How `board agent --channels` loads the channel here: "allowlist" when this machine allowlists the installed plugin, else "development". */
 export function channelRoute(env: NodeJS.ProcessEnv = process.env, managedDir?: string): ChannelRoute {
-  return installedChannelRuns(env) === edition.cli && channelAllowlisted(managedDir) ? "allowlist" : "development";
+  return !alto() && installedChannelRuns(env) === edition.cli && channelAllowlisted(managedDir) ? "allowlist" : "development";
 }
 
 /**
@@ -436,8 +438,8 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
       if (launch.args.some((a) => a === "-p" || a === "--print"))
         return fail(2, `${cmd("agent")} --channels needs an interactive session: Claude Code ignores development channels with -p. Leave out --channels (the plugin's monitor) or -p.`);
       if (!existsSync(join(channelDir, ".claude-plugin", "plugin.json"))) return fail(1, `${cmd("agent")}: the board-channel plugin isn't in ${channelDir}. Install the CLI again: ${reinstallCommand()}`);
-      // Allowlisted here, but not installed or installed for the other CLI: the development channel, and what would take the dialog away.
-      if (channelAllowlisted(options.managedDir)) {
+      // The Board CLI, allowlisted here, but the plugin not installed or installed for another CLI: the development channel, and what would take the dialog away. (The Alto CLI has no allowlist route to advise.)
+      if (!alto() && channelAllowlisted(options.managedDir)) {
         const runs = installedChannelRuns(env);
         io.err(
           runs
