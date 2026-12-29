@@ -7,7 +7,7 @@
 // (packages/app-bundle/src/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
-import { addApp, appToInstallOver, getApp, notifyAppsChanged, type InstalledApp } from "./apps";
+import { addApp, getApp, notifyAppsChanged, type InstalledApp } from "./apps";
 import { committed, store } from "./db";
 import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
@@ -20,6 +20,7 @@ import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
 import { cleanText } from "./shown-name";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { DEV_ORIGINS } from "../apps/updates/dev-origins";
+import { appToInstallOver } from "../apps/install/install-bundle";
 
 /** A URL whose path ends in .wbn: a signed bundle to read by ranges, not a server. */
 function isBundleUrl(raw: string): boolean {

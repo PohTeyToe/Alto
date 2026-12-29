@@ -29,20 +29,7 @@
 //
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
 import { authorLine } from "../../lib/publisher";
-import {
-  fetchBundle,
-  getApp,
-  listApps,
-  replaceBundle,
-  sameInstall,
-  updateApp,
-  verifySigned,
-  sandboxTrust,
-  type AppSummary,
-  type InstalledApp,
-  type UpdateState,
-  type VerifiedSummary,
-} from "../../lib/apps";
+import { fetchBundle, getApp, listApps, sameInstall, updateApp, sandboxTrust, type AppSummary, type InstalledApp, type UpdateState, type VerifiedSummary } from "../../lib/apps";
 import { runningApps } from "../../lib/logs";
 import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "../../lib/cloud";
 import { backendApp, runningBuild } from "../../lib/backend";
@@ -78,6 +65,7 @@ import {
 } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { background } from "../../lib/stale-chunks";
 import { appManifest } from "../install/app-manifest";
+import { replaceBundle, verifySigned } from "../install/install-bundle";
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */

@@ -18,7 +18,7 @@
 // Not moved (holdsBack): an app whose key isn't here, which nothing here can sign for; and one the cloud, a host or the
 // person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours
 // (workers/cloud/identity/did/did-moves.ts), and the people its files are shared with would have to be told too; not built.
-import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, movedFromOf, updateApp, type AppSummary, type InstalledApp } from "./apps";
 import { loadAccount } from "./cloud";
 import { firstToday } from "./daily";
 import { APPS, KEYS, done, req, transaction } from "./db";
@@ -35,6 +35,7 @@ import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { namedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { ERASE_PATH } from "../../../sandbox/src/config";
+import { replaceBundle, verifySigned } from "../apps/install/install-bundle";
 
 /** Whether `did` is an Ed25519 did:key, as every app made on a device was before Dec 19, 2026. */
 export const onOldKey = (did: string): boolean => {

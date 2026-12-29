@@ -35,7 +35,7 @@
 // DID there and here, and keeps working: no host says yet that it took a move (the planned GET
 // /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
 
-import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, movedFromOf, updateApp, type AppSummary, type InstalledApp } from "./apps";
 import { pinOf } from "../apps/install/app-source";
 import { firstToday } from "./daily";
 import { fileShellCount } from "./error-filing";
@@ -50,6 +50,7 @@ import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 import { appsOnSavedHosts } from "../runtime/live-workers/saved-hosts";
 import { removalOf } from "./remove-app";
 import { type DidMove, committedMoves, newestDid, appNamed } from "../apps/updates/identities";
+import { replaceBundle, verifySigned } from "../apps/install/install-bundle";
 
 /**
  * The app `did` names now: the app here that runs as it or ran as it before (movedFrom), else the newest DID of its

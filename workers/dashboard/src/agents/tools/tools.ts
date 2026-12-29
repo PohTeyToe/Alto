@@ -1,4 +1,4 @@
-import { appStillHere, installBundle, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
+import { listApps, sourceLabel } from "../../lib/apps";
 import { askToInstallFrom } from "../../apps/install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
 import type { Template } from "../../developer/dev-apps";
@@ -8,6 +8,7 @@ import { isDraftId } from "../../shell/tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 import { ShellError } from "../../lib/shell-error";
 import { installFromUrl } from "../../lib/hosted";
+import { appStillHere, installBundle, replaceBundle } from "../../apps/install/install-bundle";
 
 const devApps = () => import("../../developer/dev-apps");
 

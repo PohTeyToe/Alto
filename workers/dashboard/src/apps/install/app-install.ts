@@ -15,7 +15,7 @@
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
 import { fromDidFeeds } from "./app-source";
-import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
@@ -33,6 +33,7 @@ import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity"
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
 import { storeChecked } from "../updates/updates";
+import { installBundle } from "./install-bundle";
 
 /** The bytes an app hands over, as what their signed bundle says. Throws CloudError for anything that isn't a bundle signed by a key its DID lists. */
 async function handed(bytes: unknown): Promise<Found> {

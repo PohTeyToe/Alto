@@ -4,7 +4,8 @@ import { appBytes } from "../../lib/hosted";
 import { offered } from "./offered";
 import { canPublish } from "../../lib/publisher";
 import { say } from "../../lib/say";
-import { type AppSource, type AppSummary, appFileName, summarize, installBundle, replaceBundle, alreadyHere, getApp } from "../../lib/apps";
+import { type AppSource, type AppSummary, appFileName, summarize, getApp } from "../../lib/apps";
+import { installBundle, replaceBundle, alreadyHere } from "./install-bundle";
 
 /**
  * Saves the app's stored bundle, unchanged: the bundle its origin verified.

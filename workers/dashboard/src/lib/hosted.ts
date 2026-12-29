@@ -5,7 +5,7 @@
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
-import { addApp, appToInstallOver, broughtMarks, fetchBundle, getHomeLayout, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
+import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "../../../../packages/app-bundle/src/swbn/verify";
 import { VerifyError } from "../../../../packages/app-bundle/src/swbn/verify-error";
 import { committed, req, store } from "./db";
@@ -28,6 +28,7 @@ import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
 import { appManifest } from "../apps/install/app-manifest";
 import { offered } from "../apps/install/offered";
+import { appToInstallOver, installBundle } from "../apps/install/install-bundle";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in

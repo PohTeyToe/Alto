@@ -4,7 +4,7 @@
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
 // their own name. What is asked about by its address first: install-question.ts.
 import { movedApp } from "../../lib/did-moves";
-import { fetchBundle, installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { fetchBundle, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { addedByPerson } from "../../lib/first-open";
@@ -19,6 +19,7 @@ import { declares, type AskedApi, type ManifestInfo } from "../../../../../packa
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { appNamed, committedMoves } from "../updates/identities";
+import { installBundle, verifySigned } from "./install-bundle";
 
 /** What a signed bundle says it is, its keys checked against its DID. */
 export interface Found {

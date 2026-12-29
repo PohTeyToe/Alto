@@ -5,7 +5,7 @@
 // fallback, dev-safari-bridge.ts, loaded only then, which needs a click. Either way each build must be signed, by a
 // did:key, and no app installed here may have its identity; it runs in the ordinary sandbox under that did:key, and is
 // never stored, so it isn't on Home and doesn't open without alto dev.
-import { DEV_RUN, appWithBundleId, isDevBuild, manifestFields, verifySigned, type InstalledApp } from "../lib/apps";
+import { DEV_RUN, appWithBundleId, isDevBuild, manifestFields, type InstalledApp } from "../lib/apps";
 import { readBundleMeta } from "../lib/bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "../lib/origins";
@@ -13,6 +13,7 @@ import { waited } from "../lib/stale-chunks";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { verifySigned } from "../apps/install/install-bundle";
 
 export type { DevLink } from "./dev-server";
 

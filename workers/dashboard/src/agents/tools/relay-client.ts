@@ -1,4 +1,4 @@
-import { installOrUpdate } from "../../lib/apps";
+import { installOrUpdate } from "../../apps/install/install-bundle";
 import { callTool, type ToolImpl } from "./tools";
 
 // Connects the open dashboard to the dev relay on the Alto dev server, so
@@ -76,4 +76,3 @@ export function connectRelay(
     source?.close();
   };
 }
-
