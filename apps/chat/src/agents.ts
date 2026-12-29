@@ -248,12 +248,14 @@ export function useRemote(hosts: Host[]): Remote[] {
         if (lines.has(id)) continue;
         const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
         const refused = (now: Answer<unknown>) => (now.status === "ended" ? [{}] : []);
-        if (s.threads) lines.set(id, s.threads(id, (now) => put(now.data ? now.data.threads.map((thread) => ({ thread })) : refused(now))));
+        // While it is asked, again too, the rows stay as they were.
+        if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || put(now.data ? now.data.threads.map((thread) => ({ thread })) : refused(now))));
         else
           lines.set(
             id,
             readThread(s, id, undefined, (now) => {
               const { data } = now;
+              if (now.status === "loading") return;
               if (!data?.id) return put(refused(now));
               // Its time is its newest message's, where the computer says one: never the moment this page saw it.
               put([{ newest: true, thread: { id: data.id, title: data.title, harness: data.harness, status: data.status, at: data.messages.findLast((m) => m.at)?.at } }]);

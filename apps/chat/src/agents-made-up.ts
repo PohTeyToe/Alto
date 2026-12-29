@@ -124,10 +124,14 @@ export const madeUp: Source = {
     const old = earlier.find((t) => t.id === id);
     if (old) return (hear({ status: "live", data: old }), () => {});
     // Asked again after reading ended, it is allowed: the way back, as when the person puts right what ended it.
-    if (ended?.status === "ended" && hearing.size === 0) ended = undefined;
+    // It says first that it asks, as the real one does.
+    const again = ended?.status === "ended" && hearing.size === 0;
+    if (again) ended = undefined;
     hearing.add(hear);
-    hear(now());
-    return () => void hearing.delete(hear);
+    if (again) hear({ status: "loading" });
+    const answered = setTimeout(() => hearing.has(hear) && hear(now()), again ? 400 : 0);
+    if (!again) (clearTimeout(answered), hear(now()));
+    return () => (clearTimeout(answered), void hearing.delete(hear));
   },
   async start(host, { harness, model, effort, message }) {
     online(host);
