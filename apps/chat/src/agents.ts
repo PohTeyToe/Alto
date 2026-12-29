@@ -10,7 +10,7 @@
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
 import type { ExperimentalHost } from "../../../packages/sdk/src/experimental-hosts";
 import { keep, kept } from "alto-ui/kept";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** One answer from the model, one thing a person wrote, or one thing the agent's program put in. @assistant-ui/trajectory's, by its readers: read from there once it is released with it. */
 export interface Message {
@@ -21,6 +21,8 @@ export interface Message {
   status: "streaming" | "done" | "interrupted" | "failed";
   harness: string;
   model?: string;
+  /** When it started, ISO 8601, where the agent's record says. */
+  at?: string;
   children: MessagePart[];
   /** How many more parts it has on the computer, where it didn't send them all. */
   more?: number;
@@ -75,8 +77,8 @@ export interface ThreadHead {
   status: Thread["status"];
   /** With "waiting": it waits at a usage limit, until then. Without: it waits for the person. */
   waitsUntil?: string;
-  /** When something last changed in it, ISO 8601. */
-  at: string;
+  /** When something last changed in it, ISO 8601; none where the computer doesn't say. */
+  at?: string;
 }
 export interface Thread {
   id: string;
@@ -205,43 +207,58 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
 /** A conversation on `host`, live: the newest without `id`. */
 export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => readThread(s, host, id, tell), `${host} ${id}`);
 
-/** A conversation on a computer, for the list of all conversations. */
+/**
+ * A row for the list of all conversations: a conversation on a computer, or, where a computer can't be read, the computer
+ * itself with Alto's reason (`why`), which its page says with what to do about it. `newest`: the source has no list, so
+ * this is whichever conversation is the computer's newest, and is opened as that.
+ */
 export interface Remote {
   host: Host;
-  thread: ThreadHead;
+  thread?: ThreadHead;
+  newest?: true;
+  why?: string;
 }
-/** When a conversation without a time of its own was first seen here, so it keeps its place in the list. */
-const seen = new Map<string, string>();
 /**
  * The conversations of the agents on the computers that are online, to stand among the person's own: all of them where
- * the source lists them, else the newest of each computer. A computer without one adds nothing.
+ * the source lists them, else the newest of each computer. A computer without one adds nothing. Each computer is read
+ * on its own: one that comes or goes leaves the others' rows as they are.
  */
 export function useRemote(hosts: Host[]): Remote[] {
-  const [all, setAll] = useState<Record<string, ThreadHead[]>>({});
+  const [all, setAll] = useState<Record<string, Omit<Remote, "host">[]>>({});
+  const lines = useRef(new Map<string, () => void>()).current;
   const online = hosts.filter((h) => h.online).map((h) => h.id).join(" ");
   useEffect(() => {
     let gone = false;
-    const ends: (() => void)[] = [];
-    setAll({});
     void source?.then((s) => {
       if (gone) return;
-      for (const id of online.split(" ").filter(Boolean)) {
-        const put = (threads: ThreadHead[]) => setAll((now) => ({ ...now, [id]: threads }));
-        if (s.threads) ends.push(s.threads(id, (now) => put(now.data?.threads ?? [])));
+      const ids = online.split(" ").filter(Boolean);
+      for (const [id, end] of [...lines]) {
+        if (ids.includes(id)) continue;
+        end();
+        lines.delete(id);
+        setAll(({ [id]: _, ...rest }) => rest);
+      }
+      for (const id of ids) {
+        if (lines.has(id)) continue;
+        const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
+        const refused = (now: Answer<unknown>) => (now.status === "ended" ? [{ why: now.message ?? "" }] : []);
+        if (s.threads) lines.set(id, s.threads(id, (now) => put(now.data ? now.data.threads.map((thread) => ({ thread })) : refused(now))));
         else
-          ends.push(
-            readThread(s, id, undefined, ({ data }) => {
-              if (!data?.id) return put([]);
-              const key = `${id} ${data.id}`;
-              if (!seen.has(key)) seen.set(key, new Date().toISOString());
-              put([{ id: data.id, title: data.title, harness: data.harness, status: data.status, at: seen.get(key)! }]);
+          lines.set(
+            id,
+            readThread(s, id, undefined, (now) => {
+              const { data } = now;
+              if (!data?.id) return put(refused(now));
+              // Its time is its newest message's, where the computer says one: never the moment this page saw it.
+              put([{ newest: true, thread: { id: data.id, title: data.title, harness: data.harness, status: data.status, at: data.messages.findLast((m) => m.at)?.at } }]);
             }),
           );
       }
     });
-    return () => ((gone = true), ends.forEach((end) => end()));
+    return () => void (gone = true);
   }, [online]);
-  return hosts.flatMap((host) => (all[host.id] ?? []).map((thread) => ({ host, thread })));
+  useEffect(() => () => (lines.forEach((end) => end()), lines.clear()), []);
+  return hosts.flatMap((host) => (all[host.id] ?? []).map((row) => ({ host, ...row })));
 }
 
 /** The calls, each from the person's own press. */

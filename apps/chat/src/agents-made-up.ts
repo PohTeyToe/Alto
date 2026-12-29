@@ -98,6 +98,9 @@ const online = (host: string) => {
 };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** As a source that lists none and has the newest alone, with &list=no: the real one is so today. */
+const hasList = new URLSearchParams(location.search).get("list") !== "no";
+
 export const madeUp: Source = {
   hosts(tell) {
     tell([{ id: "made-up-1", name: "Mac mini", online: true }, { id: "made-up-2", name: "MacBook Air", online: false }]);
@@ -176,3 +179,4 @@ export const madeUp: Source = {
     }, 500);
   },
 };
+if (!hasList) delete madeUp.threads;
