@@ -397,6 +397,10 @@ const inReach = () => navigator.onLine && (account.status === "signed-in" || acc
 
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
+
+function noteUploaded(did: string, hash: string): void {
+  uploaded.add(`${did} ${hash}`);
+}
 /** What the cloud said to an upload of a build it won't take, by app and hash, and when: this page doesn't send it again for REFUSED_MS. */
 const refusedUploads = new Map<string, { said: CloudError; at: number }>();
 const REFUSED_MS = 5 * 60_000;
@@ -713,7 +717,7 @@ async function readTree(got: (tree: CloudTreeSoFar) => void): Promise<void> {
   const abs = <T extends { app: AppRef }>(f: T): T => {
     const src = new URL(f.app.src, location.origin).href;
     // The newest build the cloud holds of the file's app: it needn't be asked whether it holds it (ensureUploaded).
-    uploaded.add(`${f.app.did} ${src.split("/").pop()}`);
+    noteUploaded(f.app.did, src.split("/").pop()!);
     return { ...f, app: { ...f.app, src } };
   };
   // It goes with the sign-in, which it may renew: given up on only as signedInFetch does.
@@ -949,7 +953,7 @@ export const filesUnread = (missing: readonly string[] = [CLOUD]) => {
  */
 export async function resolvePath(path: string): Promise<{ app: string; id: string; role: string; hash?: string }> {
   const at = await cloudJson<{ app: string; id: string; role: string; hash?: string }>(`/path?p=${encodeURIComponent(path)}`);
-  if (at.hash) uploaded.add(`${at.app} ${at.hash}`);
+  if (at.hash) noteUploaded(at.app, at.hash);
   return at;
 }
 

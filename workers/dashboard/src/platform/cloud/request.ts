@@ -31,7 +31,6 @@ export async function signedInFetch(url: string, init: RequestInit = {}, answerM
   }
 }
 
-// --- Bundles
 
 export class CloudError extends ShellError {
   constructor(
