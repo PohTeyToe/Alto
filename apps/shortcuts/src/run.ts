@@ -268,8 +268,8 @@ const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
 const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
 // Don't restart after a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
 const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
-const emailPart = String.raw`(?:${letter()}|[._%+-])+`;
-const emailLocal = String.raw`${emailStart}${emailPart}(?:['’]${emailPart})*`;
+const emailPart = String.raw`(?:${letter()}|[_%+-]|\.(?![.@]))+`;
+const emailLocal = String.raw`${emailStart}(?!\.)${emailPart}(?:['’]${emailPart})*`;
 const punycodePrefix = "[Xx][Nn]--";
 const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
 const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+${emailSuffix}`;

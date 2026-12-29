@@ -53,7 +53,8 @@ they receive. **Count repeats** ignores case. In **Remove duplicates**, choose *
 `É` and `é` separate.
 
 In **Extract details**, **Email addresses** keeps addresses such as `नमस्ते@उदाहरण.भारत` and
-`person@example.xn--p1ai` whole. It skips an address if a combining mark starts it or follows
+`person@example.xn--p1ai` whole. It skips the whole address if the part before `@` starts or ends
+with a dot or contains `..`. The same applies if a combining mark starts the address or follows
 punctuation. It leaves out a sentence’s final period and skips addresses with unsupported endings,
 such as `person@example.com7` or `person@example.xn--`.
 
