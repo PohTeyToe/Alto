@@ -1,15 +1,37 @@
-import { ChoiceField, Switch } from "alto-ui/kit";
+import type { AgentSession } from "@alto-os/sdk";
+import { refusedAs } from "alto-ui/error-text";
+import { ChoiceField, Confirm, Switch } from "alto-ui/kit";
 import type { useOnce } from "alto-ui/once";
 import { useRef, useState } from "react";
-import { channelName, LIMITS, SLOW, type Category, type Channel, type Removed } from "../shared/community";
+import { channelName, LIMITS, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread } from "../shared/community";
+import { AgentDialog } from "./agents";
 import { FormDialog } from "./form";
-import type { Editing, Send } from "./main";
-import { saw } from "./saw";
+import { PostDialog, ThreadDialog } from "./forum";
+import type { Send } from "./main";
+import type { Mentionable } from "./mentions";
+import { saw, sawAll, sent as sentHere } from "./saw";
+
+/** The open dialog: a channel's or category's (making one, or changing one), the community's, a new post's, a thread's (starting one from `root`, or changing one), or an agent's (adding one to `channel`, or changing one). */
+export type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message } | { what: "agent"; agent?: Agent; channel?: string };
+export type Deleting =
+  | { kind: "channel"; channel: Channel }
+  | { kind: "category"; category: Category }
+  | { kind: "message"; message: Message }
+  | { kind: "post"; post: Thread }
+  | { kind: "member"; member: Member }
+  | { kind: "agent"; agent: Agent };
 
 /** What a dialog that changes something takes: `save` says whether it went, and `base` has State's count as the dialog showed it. */
 type Saving = { save: (work: Promise<unknown>) => Promise<boolean>; base: { v?: number } };
 
-export function ChannelDialog({ editing, categories, send, once, save, base, onClose, onDone }: Saving & { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void; onDone: (id: string) => void }) {
+/** Whether `work` worked; what went wrong is said. */
+const tried = (work: Promise<unknown>, problem: (e: unknown) => void) =>
+  work.then(
+    () => true,
+    (e: unknown) => (problem(e), false),
+  );
+
+function ChannelDialog({ editing, categories, send, once, save, base, onClose, onDone }: Saving & { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void; onDone: (id: string) => void }) {
   const c = editing.channel;
   const [name, setName] = useState(c?.name ?? "");
   const [topic, setTopic] = useState(c?.topic ?? "");
@@ -73,7 +95,7 @@ export function ChannelDialog({ editing, categories, send, once, save, base, onC
   );
 }
 
-export function CategoryDialog({ category, send, once, save, base, onClose }: Saving & { category?: Category; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void }) {
+function CategoryDialog({ category, send, once, save, base, onClose }: Saving & { category?: Category; send: Send; once: ReturnType<typeof useOnce>; onClose: () => void }) {
   const [name, setName] = useState(category?.name ?? "");
   const dialog = useRef(crypto.randomUUID()).current;
   const submit = () => save(category ? send.categoryRename(category.id, name, saw(base.v)) : once(dialog, (id) => send.categoryNew(id, name, saw())));
@@ -90,7 +112,7 @@ export function CategoryDialog({ category, send, once, save, base, onClose }: Sa
 }
 
 /** The community's settings: its name, what it is for and, for the owner, who was removed. */
-export function CommunityDialog({ name: seenName, about: seenAbout, removed, onBack, send, save, base, onClose }: Saving & { name: string; about: string; removed: Record<string, Removed>; onBack: (id: string) => void; send: Send; onClose: () => void }) {
+function CommunityDialog({ name: seenName, about: seenAbout, removed, onBack, send, save, base, onClose }: Saving & { name: string; about: string; removed: Record<string, Removed>; onBack: (id: string) => void; send: Send; onClose: () => void }) {
   const [was] = useState({ name: seenName, about: seenAbout });
   const [name, setName] = useState(was.name);
   const [about, setAbout] = useState(was.about);
@@ -128,5 +150,139 @@ export function CommunityDialog({ name: seenName, about: seenAbout, removed, onB
         </section>
       )}
     </FormDialog>
+  );
+}
+
+const heldKey = (d: Deleting): string => {
+  switch (d.kind) {
+    case "channel":
+      return d.channel.id;
+    case "post":
+      return d.post.root;
+    case "message":
+      return d.message.id;
+    case "category":
+    case "member":
+    case "agent":
+      return "";
+  }
+};
+
+export function CommunityDialogs({
+  state,
+  channel,
+  categories,
+  ordered,
+  threads,
+  sessions,
+  mentionable,
+  editing,
+  deleting,
+  base,
+  heldBack,
+  send,
+  once,
+  save,
+  run,
+  problem,
+  deletePost,
+  onCloseEditing,
+  onCloseDeleting,
+  onOpenChannel,
+  onOpenThread,
+}: {
+  state: State;
+  channel?: Channel;
+  categories: Category[];
+  ordered: Channel[];
+  threads: Thread[];
+  sessions: Map<string, AgentSession>;
+  mentionable: Mentionable[];
+  editing?: Editing;
+  deleting?: Deleting;
+  base: { v?: number };
+  heldBack: Set<string>;
+  send: Send;
+  once: ReturnType<typeof useOnce>;
+  save: (work: Promise<unknown>) => Promise<boolean>;
+  run: (work: Promise<unknown>) => Promise<boolean>;
+  problem: (e: unknown) => void;
+  deletePost: (t: Thread) => boolean | undefined;
+  onCloseEditing: () => void;
+  onCloseDeleting: () => void;
+  onOpenChannel: (id: string) => void;
+  onOpenThread: (id: string) => void;
+}) {
+  /** What a delete is about to do: its question, its button and what goes. */
+  function asks(d: Deleting): { title: string; action: string; about: string; run: () => Promise<unknown> } {
+    // Kept while the connection is gone, it arrives late: what others wrote after what this page knew of holds it back then.
+    const all = (key: string, ...n: (number | undefined)[]) => sawAll(Math.max(0, ...n.map((x) => x ?? 0)), heldBack.has(key));
+    switch (d.kind) {
+      case "channel":
+        return { title: `Delete #${d.channel.name}?`, action: "Delete", about: d.channel.forum ? "Its posts are gone for everyone, for good." : "Its messages are gone for everyone, for good.", run: () => send.channelDelete(d.channel.id, all(d.channel.id, state.channels.find((c) => c.id === d.channel.id)?.last?.n, ...state.threads.filter((t) => t.channel === d.channel.id).map((t) => t.last?.n))) };
+      case "category":
+        return { title: `Delete ${d.category.name}?`, action: "Delete", about: "Its channels stay, above every category.", run: () => send.categoryDelete(d.category.id, saw()) };
+      case "member":
+        return { title: `Remove ${d.member.name ?? d.member.id}?`, action: "Remove", about: "They can't read or write here any more, and an invite link doesn't let them back in. Their messages stay.", run: () => send.kick(d.member.id, saw()) };
+      case "agent":
+        return { title: `Remove ${d.agent.name}?`, action: "Remove", about: `It can't read or write here any more. Its messages stay.${sessions.get(d.agent.id)?.startedHere ? " Its session ends." : ""}`, run: () => send.agentRemove(d.agent.id) };
+      case "post":
+      case "message": {
+        const from = d.kind === "post" ? d.post : threads.find((t) => t.root === d.message.id);
+        const root = d.kind === "post" ? d.post.root : d.message.id;
+        const about = !from || (!channel?.forum && !from.count) ? "It's gone for everyone." : deletePost(from) ? "The post and its replies are gone for everyone, for good." : "Its words are gone for everyone. The replies stay.";
+        return { title: from && channel?.forum && deletePost(from) ? "Delete this post?" : "Delete this message?", action: "Delete", about, run: () => send.delete(root, all(root, state.threads.find((t) => t.root === root)?.last?.n)) };
+      }
+    }
+  }
+  const asking = deleting && asks(deleting);
+  const remove = (d: Deleting, work: Promise<unknown>) =>
+    void work.catch((e: unknown) => {
+      if (refusedAs(e) === "changed") heldBack.add(heldKey(d));
+      problem(e);
+    });
+
+  return (
+    <>
+      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={onCloseEditing} onDone={onOpenChannel} send={send} once={once} save={save} base={base} />}
+      {editing?.what === "agent" && <AgentDialog agent={editing.agent} channel={editing.channel} channels={ordered} send={send} sessions={sessions} problem={(e) => void save(Promise.reject(e))} base={base} onClose={onCloseEditing} />}
+      {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={onCloseEditing} send={send} once={once} save={save} base={base} />}
+      {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id, saw()))} onClose={onCloseEditing} send={send} save={save} base={base} />}
+      {editing?.what === "post" && (
+        <PostDialog
+          channel={state.channels.find((c) => c.id === editing.channel.id) ?? editing.channel}
+          mentionable={mentionable}
+          onClose={onCloseEditing}
+          onPost={(dialog, title, tags, text) => tried(once(dialog, (id) => (sentHere(id), send.postNew(id, editing.channel.id, title, tags, text, saw()))).then(({ id }) => onOpenThread(id)), problem)}
+        />
+      )}
+      {editing?.what === "threadNew" && (
+        <ThreadDialog
+          name="Start a thread"
+          action="Start"
+          was={suggestedTitle(editing.root)}
+          onClose={onCloseEditing}
+          onSave={async (title) => {
+            try {
+              // Someone may have started one from it meanwhile: that one's id comes back.
+              onOpenThread((await send.threadNew(crypto.randomUUID(), editing.root.id, title === suggestedTitle(editing.root) ? null : title, saw())).id);
+              return true;
+            } catch (e) {
+              problem(e);
+              return false;
+            }
+          }}
+        />
+      )}
+      {editing?.what === "thread" && (
+        <ThreadDialog name={channel?.forum ? "Edit post" : "Rename thread"} action="Save" was={editing.thread.title} wasTags={editing.thread.tags} tags={channel?.forum ? channel.tags : undefined} onClose={onCloseEditing} onSave={(title, tags) => {
+          const changes = { ...(title.trim() !== editing.thread.title && { title }), ...(channel?.forum && String(tags) !== String(editing.thread.tags) && { tags }) };
+          return Object.keys(changes).length ? save(send.threadEdit(editing.thread.id, changes, saw(base.v))) : Promise.resolve(true);
+        }} />
+      )}
+      <Confirm open={!!deleting} onOpenChange={(open) => !open && onCloseDeleting()} title={asking?.title ?? ""} action={asking?.action ?? "Delete"} onAction={() => void (deleting && asking && remove(deleting, asking.run()))}>
+        {asking?.about ?? ""}
+      </Confirm>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 // What the person wrote in a community that its file doesn't have yet: messages on their way, the composers' drafts, words
 // typed over a message, a new post. All of it is here, by the channel or thread it is in, so that nothing is left out where
-// that is deleted (main.tsx), or the person removed (Out).
+// that is deleted (useSend), or the person removed (Out).
 import { KEPT, OWN } from "alto-ui/kept-names";
 import { ownKept } from "alto-ui/own-kept";
 

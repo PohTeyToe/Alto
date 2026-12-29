@@ -125,7 +125,7 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
-  // It stays when this only goes as its forum does, which takes it (main.tsx).
+  // It stays when this only goes as its forum does, which takes it (useSend).
   useEffect(() => unsent.type("post", channel.id, [title, text].filter((t) => t.trim()).join("\n")), [title, text]);
   const close = () => {
     unsent.type("post", channel.id);
