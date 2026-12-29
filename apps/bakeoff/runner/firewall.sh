@@ -1,5 +1,5 @@
 #!/bin/bash
-# A run's firewall, first in its container's shell (runner.ts runs it before sandbox.sh or craft.sh, as root with
+# A run's firewall, first in its container's shell (withFirewall runs it before sandbox.sh or craft.sh, as root with
 # NET_ADMIN): the container reaches the internet and its DNS server, and nothing on this machine, its LAN, its tailnet
 # or the container network (OrbStack forwards host.docker.internal to the Mac's loopback services), but for a craft
 # run the runner's key proxy (keyproxy.ts), at its port ($BAKEOFF_PROXY_PORT) on host.docker.internal alone. Its own

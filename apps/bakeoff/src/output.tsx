@@ -21,7 +21,7 @@ function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: Tr
 }
 
 /**
- * The argument a log's tool entry kept (runner.ts's toolText: the first of command, file_path, path, pattern, url or
+ * The argument a log's tool entry kept (toolText: the first of command, file_path, path, pattern, url or
  * description, or of Antigravity's CommandLine, AbsolutePath, TargetFile and the rest, else the whole input as JSON),
  * by the name the agent's tool takes it under; an Antigravity file's path as the transcript reads one (path).
  */

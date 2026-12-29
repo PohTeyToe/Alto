@@ -9,7 +9,7 @@ import { dirname, join, posix, resolve, sep } from "node:path";
 import { portableMarkdown } from "../../examples/gallery/portable.ts";
 
 /**
- * The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). Alto Cloud's image sets BAKEOFF_HOME to
+ * The runner's folder on this machine: kits, runs/ and secrets/ (RUNS). Alto Cloud's image sets BAKEOFF_HOME to
  * a folder its run user can reach, which root's home isn't (Dockerfile, cloud stage).
  */
 export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");

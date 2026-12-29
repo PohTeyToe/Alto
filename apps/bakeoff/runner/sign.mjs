@@ -1,4 +1,4 @@
-// A convert or craft run's app, packed and signed inside a container of its own (runner.ts starts it as `node`, with no
+// A convert or craft run's app, packed and signed inside a container of its own (signApp starts it as `node`, with no
 // network and no token, the run's folder at /work and Alto's kit at /alto, both read-only). A convert run's agent
 // left the built app in /work/dist. A craft run's is Craft Anything's app/ folder, whose site is where Craft Anything
 // looks for it (dist/, build/ or out/, or app/ itself); argv[1] is JSON then, { craft: <the app's name>, work: <the

@@ -1,4 +1,4 @@
-// What a run has built, and its trace, read inside a container of its own (runner.ts starts it as `node`, with no
+// What a run has built, and its trace, read inside a container of its own (readBuilt starts it as `node`, with no
 // network and no token, in the run's folder, with the trace's folder read-only at /trace). argv[1] is JSON: { files,
 // fileText, runText, traceText } (the limits), `final` and `start`. With
 // `start`, a folder that isn't a repository yet (a craft run's app/: Craft Anything keeps no git there) becomes one
@@ -28,7 +28,7 @@
 // the agent already controls. git runs no hook from the hooks folder (core.hooksPath) and no fsmonitor, but the
 // repository's config can still run commands in here: a filter's clean command on `git add`, or a hook the config
 // names (git 2.54 and later). Those run under this container's limits, and root's timer in it kills them after 5 minutes
-// (runner.ts's script). The runner's commit is never signed, so a signing setting can't stop the final collect.
+// (script). The runner's commit is never signed, so a signing setting can't stop the final collect.
 //
 // What a .gitignore would leave out is never read, staged or committed: the run's own .gitignore files, and under them
 // IGNORED, the dependencies, build output and caches an agent makes without always ignoring them. IGNORED (ignored.ts, in argv[1]) is git's
@@ -143,7 +143,7 @@ const taken = blobs.slice(0, limits.files);
 more = blobs.length - taken.length;
 /** A file's git mode when it isn't a plain file's (100644): an executable's 100755, a link's 120000 (its text, the target). */
 const modeOf = (mode) => (mode === "100755" || mode === "120000" ? { mode } : {});
-/** The most UTF-8 bytes of one file's text, as JSON, that a send can carry under the request cap (runner.ts BATCH_BYTES). */
+/** The most UTF-8 bytes of one file's text, as JSON, that a send can carry under the request cap (BATCH_BYTES). */
 const sendable = (text) => Buffer.byteLength(JSON.stringify(text)) <= limits.fileBytes;
 /** A blob's text, undefined when it isn't UTF-8 text, and its lines. */
 const read = (bytes) => {

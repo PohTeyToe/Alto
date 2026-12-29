@@ -7,7 +7,10 @@ import { SignedOut, bearer, signIn, signInAt } from "../../../packages/cli/src/a
 import { cloudSettings, runCloud, startClean } from "./cloud.ts";
 import { CLAUDE_MODELS, runCraft } from "./craft.ts";
 import { startKeyProxy } from "./keyproxy.ts";
-import { IMAGE, copyRuns, ensureImage, fileAt, hasAntigravity, plural, runOne, say, serve, sweep, watchDisk } from "./runner.ts";
+import { IMAGE, ensureImage, say, sweep, watchDisk } from "./docker.ts";
+import { copyRuns, fileAt } from "./report.ts";
+import { hasAntigravity, runOne, serve } from "./runner.ts";
+import { plural } from "./stream-parse.ts";
 
 /** Ends the runner, saying why: one line, the message's first (a command's stderr after it stays out of the log). */
 const fail = (error: unknown): never => {

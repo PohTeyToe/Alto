@@ -1,9 +1,9 @@
 #!/bin/bash
-# A run's base repository, fetched inside a container of its own (runner.ts starts it as root with NET_ADMIN, in the
+# A run's base repository, fetched inside a container of its own (fetchBase starts it as root with NET_ADMIN, in the
 # run's empty folder at /work, after firewall.sh in the same shell): $1 is its https URL, $2 a branch, tag or commit
 # (its default branch if empty), $3 a folder in it (all of it if empty). The base is untrusted, like any run's files:
 #   - It runs as `node` with every capability dropped, behind the run's firewall, and root's `timeout` kills it past
-#     5 minutes (runner.ts, SCRIPT_MS), which it can't reach.
+#     5 minutes (SCRIPT_MS), which it can't reach.
 #   - git speaks https alone (no other protocol, even on a redirect), fetches one commit and nothing else (no tags, no
 #     submodules), and runs no hook. A repository's own settings never come with a fetch, so none of its filters
 #     run; its .gitattributes' export rules are turned off, so the files are the commit's as they are.

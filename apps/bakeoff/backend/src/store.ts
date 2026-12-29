@@ -27,7 +27,7 @@ const RUNNER_TTL_MS = 24 * 60 * 60_000;
 export const appKey = (id: number) => `run-${id}.swbn`;
 
 /** What a convert run's agent is told. The runner gives it the run's files as its repository and Alto's kit, and
- * says where it mounted the kit after this (runner.ts, KIT_MOUNT), so the path lives with the runner alone. */
+ * says where it mounted the kit after this (KIT_MOUNT), so the path lives with the runner alone. */
 export const convertPrompt = (from: Run) => `This repository holds what a coding agent built in Bakeoff run ${from.id}, from this prompt:
 
 ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
