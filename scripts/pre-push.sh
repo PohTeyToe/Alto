@@ -63,6 +63,9 @@ while read -r _ local_sha remote_ref remote_sha; do
   boundaries=$!
   node scripts/checks/file-names.mjs "$local_sha" &
   names=$!
+  # No comment or doc still names a file this push renames or deletes.
+  node scripts/checks/old-names.mjs "$remote_sha" "$local_sha" &
+  old_names=$!
   node packages/cli/scripts/sync-board.mjs --verify "$local_sha" &
   board=$!
   # The working tree's too: the Alto CLI packs as the deploy packs it (packages/cli/scripts/site.mjs), in a second or
@@ -208,6 +211,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   wait "$exports" || status=1
   wait "$boundaries" || status=1
   wait "$names" || status=1
+  wait "$old_names" || status=1
   wait "$board" || status=1
   wait "$pack" || status=1
   wait "$coverage" || status=1
