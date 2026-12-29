@@ -24,7 +24,6 @@ import { Button, confirm, Textarea } from "alto-ui";
 import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "alto-ui/diff";
 import { errorText } from "alto-ui/error-text";
-import { ownKept, type Own } from "alto-ui/own-kept";
 import { Offline } from "alto-ui/live";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -33,95 +32,10 @@ import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Proposal } from "../backend/src/store";
 import { inline, render } from "./markdown";
-import { call, Colophon, go, Header, isOwner, keepPlace, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
+import { call, Colophon, go, Header, isOwner, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
 import { ReviewRow, ReviewScreen, ReviewsScreen } from "./reviews";
-import { blueprintShown, liveRead, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Listed, type Shown, type Summary, type View } from "./routes";
-
-
-let shown: Shown | undefined;
-let setShown: (s: Shown) => void = () => {};
-/** Reads the route on screen again, as a navigation does. */
-let reread: () => void = () => {};
-/** The blueprint on screen, changed by `patch` (the review bar's field, a constraint, an action, its failure). */
-function patch(p: Partial<BlueprintShown>) {
-  if (shown?.name !== "blueprint") return caughtUp();
-  // What's typed to send back or reject with is kept until it's sent or cancelled: Alto may put the tab to sleep.
-  if ("asking" in p && shown.front) own.keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
-  setShown({ ...shown, ...p });
-  caughtUp();
-}
-
-/** The file open here, and the person's own (alto-ui/own-kept), for what's kept of a reply, by proposal. */
-let fileId = "";
-let own!: Own;
-const askKey = (proposal: number) => `blueprints:ask:${fileId}:${proposal}`;
-
-/** `s` with the reply kept for its change in front, when it still takes one: what was typed before the tab slept. */
-function withKept(s: Shown): Shown {
-  if (s.name !== "blueprint" || !s.front || s.asking) return s;
-  const p = s.front.proposal;
-  const asking = own.kept<Asking>(askKey(p.id));
-  const open = p.status === "pending" || (p.edit && p.status === "applied" && asking?.kind === "comment");
-  return asking && open ? { ...s, asking } : s;
-}
-function patchHistory(p: Partial<HistoryShown>) {
-  if (shown?.name === "history") setShown({ ...shown, ...p });
-  caughtUp();
-}
-
-/**
- * What changed in the file while it is on screen, read in without moving what you're reading: rows that came in above
- * keep the one you're on in place (keepPlace). Nothing is read in while you write or an action is on its way. One read
- * at a time: a change heard during one reads once more after it, so an older answer never has the last word. Heard
- * before the first screen is up: read once it is (missed).
- */
-let reading = false;
-let again = false;
-let missed = false;
-/** A change heard while the screen held still (held): read once it doesn't, before the next decision is made on it. */
-let held = false;
-const holding = (s: Shown) => s.name === "problem" || (s.name === "blueprint" && !!(s.busy || s.asking || s.rule)) || (s.name === "history" && !!(s.busy || s.removing));
-function caughtUp() {
-  if (held && shown && !holding(shown)) {
-    held = false;
-    void refresh();
-  }
-}
-async function refresh() {
-  if (reading) {
-    again = true;
-    return;
-  }
-  reading = true;
-  try {
-    do {
-      again = false;
-      await readIn();
-    } while (again);
-  } finally {
-    reading = false;
-  }
-}
-async function readIn() {
-  const s = shown;
-  if (!s) {
-    missed = true;
-    return;
-  }
-  if (holding(s)) {
-    held = s.name !== "problem";
-    return;
-  }
-  let next: Shown;
-  try {
-    next = await liveRead(s, routeOf(location));
-  } catch {
-    // Quiet: the next change reads again.
-    return;
-  }
-  if (shown !== s) return;
-  keepPlace(() => setShown(next));
-}
+import { blueprintShown, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Listed, type Shown, type Summary, type View } from "./routes";
+import { bindScreen, clearAsk, currentShown, flushMissed, initKept, patch, patchHistory, refresh, reread, setReread, setShown, withKept } from "./state";
 
 
 // What a change is, in words.
@@ -257,15 +171,19 @@ const open = (p: Pick<Summary, "blueprint" | "id">) => go(`/b/${p.blueprint}?p=$
 
 /** A decision on the change in front, then the next change that waits for you (or the list, once nothing does). */
 async function act(p: Proposal, path: string, body: unknown) {
-  if (shown?.name !== "blueprint") return;
-  const was = shown.waiting;
-  const id = shown.page.id;
+  const cur = currentShown();
+  if (cur?.name !== "blueprint") return;
+  const was = cur.waiting;
+  const id = cur.page.id;
   /** Still on this change: gone elsewhere meanwhile (Back, another change), its answer moves and replaces nothing. */
-  const here = () => shown?.name === "blueprint" && shown.page.id === id && shown.front?.proposal.id === p.id;
+  const here = () => {
+    const s = currentShown();
+    return s?.name === "blueprint" && s.page.id === id && s.front?.proposal.id === p.id;
+  };
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
-    own.keep(askKey(p.id), undefined);
+    clearAsk(p.id);
     // Decided: it moves on even when reading what waits now fails (then, by what waited before), so it's never sent twice.
     const waiting = await call<{ waiting: Summary[] }>("/blueprints").then(
       (r) => r.waiting,
@@ -279,7 +197,8 @@ async function act(p: Proposal, path: string, body: unknown) {
     if (!here()) return;
     const failed = errorText(e);
     // It may have changed meanwhile (revised, decided elsewhere): read it again, keep the words typed.
-    const asking = shown?.name === "blueprint" ? shown.asking : undefined;
+    const s = currentShown();
+    const asking = s?.name === "blueprint" ? s.asking : undefined;
     try {
       const fresh = await blueprintShown(id, p.id);
       if (here()) setShown({ ...fresh, asking, failed });
@@ -486,10 +405,12 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
   } catch (e) {
     const failed = errorText(e);
     // Changed meanwhile: read again, the words typed kept, now against the rule as it is (said in the failure).
-    const rule = shown?.name === "blueprint" && shown.page.id === id ? shown.rule : undefined;
+    const before = currentShown();
+    const rule = before?.name === "blueprint" && before.page.id === id ? before.rule : undefined;
     try {
       const fresh = await blueprintShown(id);
-      if (shown?.name !== "blueprint" || shown.page.id !== id || !rule) return;
+      const nowShown = currentShown();
+      if (nowShown?.name !== "blueprint" || nowShown.page.id !== id || !rule) return;
       const now = rule.id === undefined ? undefined : fresh.page.constraints.find((c) => c.id === rule.id);
       setShown({ ...fresh, rule: rule.id !== undefined && !now ? undefined : { ...rule, ...(now && { was: now.text }) }, failed });
     } catch {
@@ -499,7 +420,10 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
   }
   // Saved: the form closes even when reading it back fails (a read after shows it), so it is never sent twice.
   // Gone elsewhere meanwhile (Back, another blueprint, even back here anew): that page, and any draft on it, stay.
-  const here = () => shown?.name === "blueprint" && shown.page.id === id && shown.busy;
+  const here = () => {
+    const s = currentShown();
+    return s?.name === "blueprint" && s.page.id === id && s.busy;
+  };
   try {
     const fresh = await blueprintShown(id);
     if (here()) setShown(fresh);
@@ -788,11 +712,7 @@ type Live = { head: number };
 
 function App() {
   const [s, set] = useState<Shown>();
-  shown = s;
-  setShown = (next) => {
-    shown = next;
-    set(next);
-  };
+  bindScreen(s, set);
   const seq = useRef(0);
   useEffect(() => {
     async function show() {
@@ -806,13 +726,10 @@ function App() {
       }
       if (n !== seq.current) return;
       setShown(next);
-      if (missed) {
-        missed = false;
-        void refresh();
-      }
+      flushMissed();
     }
     onNavigate(() => void show());
-    reread = () => void show();
+    setReread(() => void show());
     void show();
     const pop = () => void show();
     window.addEventListener("popstate", pop);
@@ -877,11 +794,7 @@ async function start() {
     return root.render(<Problem text={`Open Blueprints from Alto. (${errorText(e)})`} />);
   }
   if (!id) return root.render(<Problem text="Open a Blueprints file from Alto's Home." />);
-  fileId = id;
-  own = ownKept({
-    left: () => shown?.name === "blueprint" && setShown(withKept({ ...shown, asking: undefined })),
-    known: (_, now) => shown?.name === "blueprint" && shown.front && !now.has(askKey(shown.front.proposal.id)) && own.kept(askKey(shown.front.proposal.id)) !== undefined && setShown(withKept({ ...shown, asking: undefined })),
-  });
+  initKept(id);
   try {
     setWorker(await alto.liveWorkers.open(id));
   } catch (e) {
