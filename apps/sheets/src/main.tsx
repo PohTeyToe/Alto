@@ -693,6 +693,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         if (input !== undefined) changes[addr(p.r, p.c)] = { input };
       }
     }
+    const [problem] = checkChanges(cells, changes).problems;
+    if (problem) return setProblem(problem);
     if (mine?.cut) copied.current = undefined;
     perform(changes);
     selectRange(g);
@@ -715,6 +717,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     rows.forEach((row, i) => {
       for (let j = 0; j < row.length; j++) changes[addr(at.r + i, at.c + j)] = { input: row[j]! };
     });
+    const [problem] = checkChanges(cells, changes).problems;
+    if (problem) return setProblem(problem);
     setProblem(undefined);
     perform(changes);
     selectRange({ r1: at.r, c1: at.c, r2: at.r + h - 1, c2: at.c + w - 1 });
