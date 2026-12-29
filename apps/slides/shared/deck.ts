@@ -179,7 +179,7 @@ export function titleOf(slide: string): string | undefined {
   const { reader, blocks } = blocksOf(slide);
   const heading = blocks.find((block): block is Tokens.Heading => block.type === "heading" && !!block.text);
   if (!heading) return undefined;
-  const title = headingWords(reader.inlineTokens(heading.text)).slice(0, 500);
+  const title = headingWords(reader, heading.text).slice(0, 500);
   return title.replace(/[\ud800-\udbff]$/, "").trimEnd() || undefined;
 }
 

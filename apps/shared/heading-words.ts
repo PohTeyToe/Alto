@@ -1,7 +1,7 @@
 // A Markdown heading as plain words, for a title: Markdown's and Slides' pages, and Slides' LiveWorker, which has no
 // document to ask.
 import { characterEntities } from "character-entities";
-import { Parser, TextRenderer, type Token } from "marked";
+import { Parser, TextRenderer, type Lexer } from "marked";
 
 /** marked leaves character references as written: by the table, since a LiveWorker has no document. */
 const named = (text: string) =>
@@ -22,5 +22,17 @@ class Words extends TextRenderer {
 const parser = new Parser();
 const words = new Words();
 
-/** The words of a heading's inline tokens (a Lexer's inlineTokens), on one line; "" when it has none. */
-export const headingWords = (tokens: Token[]): string => parser.parseInline(tokens, words).replace(/\s+/g, " ").trim();
+/** How much of a heading is read: far more than a title shows, and little enough for marked, which reads marks inside marks by calling itself. */
+const SOURCE_MAX = 2000;
+
+/** The words of a heading's `text`, on one line, read by the `lexer` that found it; "" when it has none. One that can't be read stays as it is written. */
+export function headingWords(lexer: Lexer, text: string): string {
+  const source = text.slice(0, SOURCE_MAX);
+  let title = source;
+  try {
+    title = parser.parseInline(lexer.inlineTokens(source), words);
+  } catch {
+    // Its marks stay in the title.
+  }
+  return title.replace(/\s+/g, " ").trim();
+}

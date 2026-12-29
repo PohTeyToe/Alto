@@ -90,7 +90,7 @@ export function titleOf(source: string): string | undefined {
   try {
     const lexer = new Lexer({ gfm: true });
     const h1 = lexer.blockTokens(read.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-    const title = h1 && headingWords(lexer.inlineTokens(h1.text));
+    const title = h1 && headingWords(lexer, h1.text);
     return title || undefined;
   } catch {
     return undefined;
