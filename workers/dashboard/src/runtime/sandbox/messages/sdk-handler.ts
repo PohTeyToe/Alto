@@ -34,7 +34,7 @@ import { type Press, unpressed } from "../../../lib/first-open";
 import { isTryFile } from "../../../lib/try-list";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";
-import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
+import { sdkRequest, mustDeclare, READ_ONLY } from "./sdk-requests";
 import type { EmbedOf } from "../embeds";
 import { brokerHello } from "../../dbat/shell";
 import { brokerHelloFor } from "../../dbat/remote";
@@ -88,7 +88,7 @@ export async function cloudRequest(
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
-  const request = SDK_REQUESTS.get(String(msg.type));
+  const request = sdkRequest(String(msg.type));
   if (embed?.role === "viewer" && !request?.readOnly) {
     const quiet = quietAnswer(msg);
     if (quiet) return quiet;
@@ -157,7 +157,7 @@ export async function cloudRequest(
   }
   // The newest copy: an update may have replaced the bundle since launch.
   const current = await readCurrent();
-  mustDeclare(current, request?.api, (m) => new CloudError("not-declared", m));
+  if (request) mustDeclare(current, request.api, (m) => new CloudError("not-declared", m));
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.

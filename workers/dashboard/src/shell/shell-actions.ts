@@ -1,5 +1,6 @@
 import type { PromptQueue, Queued } from "../lib/prompt-queue";
 import type { AppSummary } from "../apps/records/model";
+import { sdkRequest } from "../runtime/sandbox/messages/sdk-requests";
 
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
 export const OPEN_QUICK = "alto:quick-open";
@@ -39,33 +40,17 @@ export interface DraftShown {
   made?: true;
 }
 
+/** What alto.files' changes (alto:files-do) put before the person: Alto's delete and fork questions, the Share sheet, the New dialog. Rename, move, folders and Trash are quiet. */
+const FILES_DO_ACTIONS = new Set(["delete", "fork", "share", "new"]);
+
 /**
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
  * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
  * so an app can't bury the person in them. alto:open-settings, alto:connections' add and alto:open-external
  * (sandbox-frame.ts) count too; reads, quiet requests and the Files app's files-open-in don't.
  */
-const SHELL_ACTIONS = new Set([
-  "alto:new-grain",
-  "alto:open-grain",
-  "alto:files-open",
-  "alto:files-new",
-  "alto:files-save",
-  "alto:files-open-address",
-  "alto:open-web",
-  "alto:install",
-  "alto:drafts-create",
-  "alto:drafts-open",
-  "alto:storage",
-  "alto:share-sheet",
-  "alto:sign-in",
-]);
-/** What alto.files' changes (alto:files-do) put before the person: Alto's delete and fork questions, the Share sheet, the New dialog. Rename, move, folders and Trash are quiet. */
-const FILES_DO_ACTIONS = new Set(["delete", "fork", "share", "new"]);
-
-/** Whether a frame's request is a shell action: one of SHELL_ACTIONS, or a files-do that shows something. */
 export const isShellAction = (msg: { type?: unknown; op?: unknown }): boolean =>
-  SHELL_ACTIONS.has(String(msg.type)) || (msg.type === "alto:files-do" && FILES_DO_ACTIONS.has(String(msg.op)));
+  !!sdkRequest(String(msg.type))?.shellAction || (msg.type === "alto:files-do" && FILES_DO_ACTIONS.has(String(msg.op)));
 const SHELL_ACTIONS_MAX = 5;
 const SHELL_ACTION_WINDOW_MS = 10_000;
 const shellActionTimes = new Map<string, number[]>();
