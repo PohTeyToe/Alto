@@ -25,6 +25,7 @@ import {
   type LanguageBytes,
 } from "./history";
 import { parentsOf, treeOf } from "./links";
+import { PromiseMemo } from "./memo";
 import { indexPack } from "./pack";
 import type { ObjectType } from "./pack-format";
 import type { PackEntries } from "./pack-index";
@@ -162,7 +163,7 @@ export class Repo<F extends GitFs = GitFs> {
    */
   private cache: object;
   /** Answers about one commit (rows' last commits, activity, languages): a commit never changes, so they keep. */
-  private memo = new Map<string, Promise<unknown>>();
+  private memo = new PromiseMemo();
   private readonly history: HistoryRepo;
 
   private constructor(
@@ -273,27 +274,21 @@ export class Repo<F extends GitFs = GitFs> {
 
   /** An answer already worked out (in memory, being worked out, or kept), without working it out. */
   private async known<T>(key: string): Promise<T | undefined> {
-    const got = this.memo.get(key) as Promise<T> | undefined;
+    const got = this.memo.get<T>(key);
     if (got) return got.catch(() => undefined);
     return this.answers?.get(key) as T | undefined;
   }
 
   private remember<T>(key: string, make: () => Promise<T>): Promise<T> {
-    let got = this.memo.get(key) as Promise<T> | undefined;
-    if (!got) {
+    return this.memo.remember(key, () => {
       const kept = this.answers?.get(key) as T | undefined;
-      got =
-        kept !== undefined
-          ? Promise.resolve(kept)
-          : make().then((v) => {
-              this.answers?.put(key, v);
-              return v;
-            });
-      got.catch(() => this.memo.delete(key));
-      this.memo.set(key, got);
-      if (this.memo.size > 64) this.memo.delete(this.memo.keys().next().value!);
-    }
-    return got;
+      return kept !== undefined
+        ? Promise.resolve(kept)
+        : make().then((v) => {
+            this.answers?.put(key, v);
+            return v;
+          });
+    });
   }
 
   async readCommit(oid: string): Promise<Commit> {

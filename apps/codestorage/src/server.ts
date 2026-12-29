@@ -7,6 +7,7 @@ import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { frameFiles, runs } from "../shared/batch";
 import { MovedError, type Author, type Changes, type Entry } from "../shared/git";
 import type { Activity, Commit, CommitInfo, FileChange, LanguageBytes } from "../shared/history";
+import { PromiseMemo } from "../shared/memo";
 
 const PART = 900 * 1024;
 /** Upload requests in flight at once. */
@@ -65,7 +66,7 @@ const DRAFT_CALL = 800 * 1024;
 export class ServerRepo {
   private refsNow?: Promise<Refs>;
   /** Answers about one commit, which never change. */
-  private memo = new Map<string, Promise<unknown>>();
+  private memo = new PromiseMemo();
 
   constructor(readonly worker: LiveWorker) {}
 
@@ -194,14 +195,7 @@ export class ServerRepo {
 
   /** A GET whose answer depends only on a commit: asked once. */
   private kept<T>(path: string): Promise<T> {
-    let got = this.memo.get(path) as Promise<T> | undefined;
-    if (!got) {
-      got = this.json<T>(path);
-      got.catch(() => this.memo.delete(path));
-      this.memo.set(path, got);
-      if (this.memo.size > 64) this.memo.delete(this.memo.keys().next().value!);
-    }
-    return got;
+    return this.memo.remember(path, () => this.json<T>(path));
   }
   readCommit(oid: string): Promise<Commit> {
     return this.json(`/commit/${oid}`);
