@@ -33,14 +33,13 @@ function shimDir(): string | undefined {
   if (!alto) return undefined;
   const dir = dirname(alto);
   try {
-    if (argv1 && realpathSync(alto) !== realpathSync(argv1) && !realpathSync(alto).startsWith(CLI_DIR) && !wraps(alto, argv1)) return undefined;
+    if (argv1 && !runsThisCli(alto, argv1)) return undefined;
     accessSync(dir, constants.W_OK);
   } catch {
     return undefined;
   }
   return dir;
 }
-
 
 /** Writes the board shim when `board` is free; says what it did, or why not. */
 export function installShim(): { shim?: string; note: string } {
@@ -91,12 +90,15 @@ export function otherAlto(): string | undefined {
   }
   if (!argv1) return undefined;
   try {
-    const self = realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR) || wraps(found, argv1);
-    if (!self) return `Another alto comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
+    if (!runsThisCli(found, argv1)) return `Another alto comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
   } catch {
     return undefined;
   }
   return undefined;
+}
+
+function runsThisCli(file: string, argv1: string): boolean {
+  return realpathSync(file) === realpathSync(argv1) || realpathSync(file).startsWith(CLI_DIR) || wraps(file, argv1);
 }
 
 /**
