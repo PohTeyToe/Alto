@@ -7,7 +7,7 @@ const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
 const dashboard = "workers/dashboard";
-const outsideShell = /^(?:workers\/(?:cloud|sandbox|town)|packages\/(?:altod|sdk))\//;
+const outsideShell = /^(?:workers\/(?:cloud|sandbox|town)|packages\/(?:altod|sdk|shell))\//;
 const shellKept = /^workers\/dashboard\/(?:app-moves|store|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
@@ -57,7 +57,7 @@ function* dependencies(file, source, staticOnly = false) {
   }
 }
 
-const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk"], 8 << 20);
+const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
 const modules = [...files.keys()].filter((file) => {
   if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file)) return false;
   return !file.startsWith("apps/") || appModule.test(file);
