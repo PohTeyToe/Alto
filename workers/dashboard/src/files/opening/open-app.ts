@@ -74,8 +74,8 @@ export const openMakesFile = (app: InstalledApp): boolean => !app.extension;
 async function whereAppOpens(appId: string, make: boolean): Promise<string | undefined> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
-  // A tab left open on a file in Trash isn't where the app opens.
-  if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.actor || !knownTrash().has(g.actor)), getTabs());
+  // A tab left open on a file in Trash, or one the person is off, isn't where the app opens.
+  if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.unlisted && (!g.actor || !knownTrash().has(g.actor))), getTabs());
   if (!app.home) {
     const [localFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
     const local = homeFiles([app], localFiles, new Map(), { hidden, trashed: knownTrash() });

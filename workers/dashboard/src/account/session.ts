@@ -25,7 +25,7 @@ export type Account =
   /** `guest`: this browser has such drafts still, which the person hasn't said a word about (GuestDraft asks). */
   | { status: "signed-in"; user: AccountUser; guest?: string };
 
-/** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
+/** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. Whether the person is known all the same: person-here.ts personKnown. */
 export const isUnread = (a: Account): boolean => a.status === "unavailable" && !!a.unreachable;
 /** What a page that needs the account says then. */
 export const UNREAD_WORDS = "Alto can't check your sign-in right now. It tries again by itself.";

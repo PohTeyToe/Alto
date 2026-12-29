@@ -5,7 +5,8 @@ import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
-import { claimFiles } from "../livefile/records";
+import { personHere } from "../../account/person-here";
+import { claimFiles, noteListed } from "../livefile/records";
 import { noteHostApps, rememberHomes } from "../livefile/hosts";
 import { withoutTryFiles } from "../trying/try-list";
 import type { FileHost } from "../location";
@@ -50,6 +51,8 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
   /** The sign-in couldn't be read. */
   let unknown = false;
   let over = false;
+  /** The apps whose own answer isn't here and couldn't be asked for, by id. */
+  const unasked = new Set<string>();
   /** Who it lists them to. */
   let listedTo: string | undefined;
   const now = (): CloudListed | undefined => {
@@ -151,6 +154,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       // One the tree doesn't have, or with no tree, is asked for by itself: that also has the cloud note it, for the tree to have it from then on.
       const record = listedTo && (await getApp(a.id));
       const full = record && record.bundleId === a.bundleId && sameInstall(record, a) && backendApp(record);
+      if (!full) unasked.add(a.id);
       const [listed, trash] = full ? await Promise.all([listLiveWorkers(full, []), listTrash(full)]) : [{ entries: [], missing: [] }, []];
       own.set(a.id, { entries: listed.entries, trash: trash ?? [], unread: listed.missing.length > 0 || !trash });
       got?.();
@@ -159,7 +163,19 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
     over = true;
     const all = now()!;
     if (homes.size && drops === cloudTreeDrops()) void rememberHomes(CLOUD, homes).catch(() => {});
-    if (listedTo) void claimFiles(listedTo, new Set([...all.files.map((f) => f.id), ...all.actors.flatMap(([, list]) => list.map((e) => e.id))])).catch(() => {});
+    if (listedTo) {
+      const user = listedTo;
+      const listed = new Map([...all.files, ...all.actors.flatMap(([, list]) => list)].map((f) => [f.id, f.role !== "owner"]));
+      void claimFiles(user, new Set(listed.keys()))
+        .then(() => {
+          // Read in part, from before a change, or as they signed out: a file missing from it says nothing.
+          if (all.unread || drops !== cloudTreeDrops() || personHere() !== user) return;
+          // The person's own Trash: theirs still.
+          for (const id of [...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)]) listed.set(id, false);
+          return noteListed(user, listed, new Set(all.actors.flatMap(([app]) => (unasked.has(app) ? [] : [app]))));
+        })
+        .catch(() => {});
+    }
     // What was in Trash stays known while part of it can't be read.
     rememberTrash([...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)], !!all.unread);
     return all;

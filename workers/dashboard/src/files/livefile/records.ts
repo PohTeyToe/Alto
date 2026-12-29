@@ -59,6 +59,8 @@ export interface LiveFile {
   title?: string;
   /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/app-view.tsx). */
   theirs?: boolean;
+  /** Someone else's (`theirs`) that the cloud no longer lists to the person: its owner put it in Trash, or they are off it. In no list of files until it is listed again (noteListed). */
+  unlisted?: true;
   /** How it got here. */
   from: "home" | "link" | "file" | "new";
   /** The app's first live file: it owns the origin's data from before live files. */
@@ -193,6 +195,25 @@ export async function claimFiles(user: string, listed: ReadonlySet<string>): Pro
   if (!(await allLiveFiles()).some(free)) return;
   const files = await store("readwrite", LIVE_FILES);
   for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user, unread: undefined, guest: undefined });
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+}
+
+/**
+ * All the cloud lists to `user` of `apps` (by app id): each LiveWorker, and whether it is someone else's. Someone else's that it
+ * listed before and doesn't now is `unlisted`, until it is listed again; nothing of it is erased. Only for a list read whole.
+ * A file it never listed (one opened by its address alone) and what began on this device say nothing here.
+ */
+export async function noteListed(user: string, listed: ReadonlyMap<string, boolean>, apps: ReadonlySet<string>): Promise<void> {
+  const now = (g: LiveFile): LiveFile => {
+    if (g.of !== user || !g.actor || !inCloud(g) || !apps.has(g.app) || g.guest || g.drafted || g.unmade) return g;
+    const theirs = listed.get(g.actor) ?? !!g.theirs;
+    const unlisted = theirs && !listed.has(g.actor);
+    return theirs === !!g.theirs && unlisted === !!g.unlisted ? g : { ...g, theirs, unlisted: unlisted || undefined };
+  };
+  if ((await allLiveFiles()).every((g) => now(g) === g)) return;
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of (await req(files.getAll())) as LiveFile[]) if (now(g) !== g) files.put(now(g));
   await done(files.transaction);
   notifyLiveFilesChanged();
 }

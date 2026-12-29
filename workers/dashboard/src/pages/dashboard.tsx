@@ -580,6 +580,8 @@ export function Dashboard() {
       continue;
     }
     const f = files.find(isPinned(pin));
+    // Someone else's that the person can't open now: its place is kept until they can.
+    if (!f && liveFiles.some((g) => g.unlisted && (g.actor === pin.id || g.id === pin.id))) continue;
     // Its app: the file's, or until its host lists it the one here or the store's entry, for its name and icon.
     const app = f?.app ?? (pin.app ? (copyOf(homeApps, pin.app) ?? STARTERS.flatMap((raw) => catalogEntry(raw) ?? []).find((e) => firstPartyDids(e.id).includes(pin.app!))) : undefined);
     const what = app ? `${app.name} file` : "File";

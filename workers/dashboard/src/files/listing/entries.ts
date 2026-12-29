@@ -62,7 +62,8 @@ export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "l
 /**
  * Home's list: each app's LiveWorkers (by app id) and this device's live files, one
  * entry per file, most recently opened first. A live file of a LiveWorker is that
- * LiveWorker's file; LiveWorkers no host lists any more still show from their live file.
+ * LiveWorker's file; LiveWorkers no host lists any more still show from their live file,
+ * but for someone else's that the cloud listed before (LiveFile.unlisted).
  * `others`: hosts' files of apps not on this device, shown with the app their
  * host names. `named`: each file's name and folder as its host keeps them (the
  * cloud's Drive); a host's name wins over this device's.
@@ -121,8 +122,8 @@ export function homeFiles(
   }
   // A workspace's LiveWorkers show as the workspace.
   const inWorkspace = new Set(liveFiles.filter((g) => g.actors && byId.has(g.app)).flatMap((g) => g.actors!));
-  // In the cloud's Trash, or someone else's removed from Files here. A device may have a mark of the person's own from before: it counts no more.
-  return [...out.values()].filter((f) => !f.liveWorker || (!inWorkspace.has(f.liveWorker) && !trashed?.has(f.liveWorker) && (f.role === "owner" || !hidden?.has(f.liveWorker)))).sort(lastOpenedFirst);
+  // Known here alone, and not the person's to open any more; in the cloud's Trash, or someone else's removed from Files here. A device may have a mark of the person's own from before: it counts no more.
+  return [...out.values()].filter((f) => !f.liveWorker || (!(f.liveFile?.unlisted && !f.role) && !inWorkspace.has(f.liveWorker) && !trashed?.has(f.liveWorker) && (f.role === "owner" || !hidden?.has(f.liveWorker)))).sort(lastOpenedFirst);
 }
 /** A file's name, as it shows and as it is. */
 export const titled = (saved: string | undefined, app: Pick<AppSummary, "name">, none = app.name): Pick<HomeFile, "title" | "saved"> => ({ title: fileName(saved) ?? none, ...(saved ? { saved } : {}) });

@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { appToken, useAccount } from "../account/session";
 import { CloudError } from "../platform/cloud/request";
 import { committedMoves } from "../apps/updates/identities";
-import { noteOpened, startAsLast } from "../files/opening/last-opened";
+import { lostAt, noteOpened, startAsLast } from "../files/opening/last-opened";
 import { signIn } from "../account/sign-in/sign-in";
 import { handleAt, isAddress } from "../shell/shell-paths";
 import { splitAddress, tabAt } from "../shell/tabs/navigation/addresses";
@@ -74,9 +74,11 @@ export function PathOpen() {
           void appToken(f.app).catch(() => {});
           navigate(`/a/${encodeURIComponent(f.app)}/${encodeURIComponent(f.id)}${f.hash ? `?h=${f.hash}` : ""}`, { replace: true, state: { address: true, page: startPage, asked: { app: f.app, id: f.id, at: Date.now() } } });
         },
-        (e: unknown) => {
+        async (e: unknown) => {
+          const lost = e instanceof CloudError && e.code === "not-found" ? await lostAt(at) : undefined;
           if (dead) return;
           again.current?.stop();
+          if (lost) return navigate(`/apps/${lost}`, { replace: true });
           if (e instanceof CloudError && e.code === "not-found") noteOpened(at, undefined);
           setError(e instanceof CloudError && e.code === "not-found" ? "Nothing is at this address, or it isn't shared with you." : e instanceof Error ? e.message : String(e));
         },

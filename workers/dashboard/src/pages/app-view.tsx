@@ -64,7 +64,8 @@ import { STORE_WAIT_MS, giveUpStore, storeRole } from "../apps/catalog/store-rol
 import { opened, openingPath, ready, useOpenings } from "../shell/tabs/opening";
 import { going, refused, shown as tellShown } from "../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../components/skeleton-reveal";
-import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../files/livefile/records";
+import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, notifyLiveFilesChanged, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../files/livefile/records";
+import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { isAppItself, liveFileTitle } from "../files/livefile/names";
 import { removeAppConfirm } from "../files/livefile/remove";
 import { NEW_TAB_ID, STORE_PATH, isBuiltinId, isStartId, startId } from "../shell/tabs/tab-ids";
@@ -429,8 +430,10 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const startApp = useRef<() => Promise<void>>(undefined);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
-  // Taken off the file while it was open here (frameAccess).
+  // Taken off the file, or it went to its owner's Trash, while it was open here (frameAccess).
   const [lost, setLost] = useState(false);
+  /** The cloud lists it to the person again since. */
+  const [back, setBack] = useState(false);
   /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
   /** The app threw and shows nothing: where it can be edited on this device, with the error. */
@@ -725,6 +728,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     setIdentity(null);
     setAccess(null);
     setUnread(false);
+    setBack(false);
     setDrawn(undefined);
     setBlank(null);
     let blankNow: BlankError | null = null;
@@ -768,6 +772,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           setAccess(problem);
           setUnread(unread);
           setLost(lost);
+          setBack(false);
+          // It goes from the lists of files too, once the cloud's is read again.
+          if (!lost) return;
+          dropCloudTreeCache();
+          notifyLiveFilesChanged();
         },
         onLocation: navigation.attach(iframe, origin),
         onBadge: (count) => setTabBadge(id, count),
@@ -808,6 +817,18 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     // A generation bump starts a launch. A changed grant waits for the next launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation, grantsRead, paused]);
+
+  // Someone else's file is there for the person again: it opens. What an app still shows of it stays until they say so (AccessBar).
+  const unlisted = !!liveFile?.unlisted;
+  const wasUnlisted = useRef(unlisted);
+  useEffect(() => {
+    if (wasUnlisted.current && !unlisted && access) {
+      if (unread) setGeneration((g) => g + 1);
+      else setBack(true);
+    }
+    wasUnlisted.current = unlisted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlisted]);
 
   // A link opened this file (tabs.ts relaunchTab).
   const runs = useRef(false);
@@ -911,6 +932,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     const entry = followEntry(actor, () => {
       const before = getLiveFile(id);
       return (file) => {
+        // Come or gone since the files were last listed: they are listed again.
+        void getLiveFile(id).then((g) => g?.theirs && !!g.unlisted === !!file && notifyLiveFilesChanged());
         if (!file) return;
         const { title: name, path } = file;
         // A file goes by its owner's name for it, now and after they rename it anywhere, in its tab and wherever else it shows.
@@ -995,7 +1018,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           <Button onClick={() => void startApp.current?.()}>Open</Button>
         </div>
       ) : access && unread && app ? (
-        <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
+        <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} lost={liveFile?.theirs && account.status === "signed-in" && liveFile.of === account.user.id ? liveFileTitle(liveFile, app) : undefined} onHome={() => navigate("/")} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
       ) : loaded && blank && !access ? (
         <div className={appMessage} role="status">
           <h2>{app && <AppName name={app.name} did={app.bundleId} />}</h2>
@@ -1017,10 +1040,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           </div>
         )
       )}
-      {app && access && access !== "needs-account" && access !== "needs-start" && access !== "missing" && !unread && (
+      {app && access && access !== "needs-account" && access !== "needs-start" && !unread && (
         <AccessBar
           problem={access}
           lost={lost}
+          onAgain={back ? () => setGeneration((g) => g + 1) : undefined}
           onHome={() => navigate("/")}
           account={account}
           file={liveFile ? liveFileTitle(liveFile, app) : app.name}
@@ -1272,17 +1296,25 @@ function whoIs(account: Account) {
   return user?.name && user.email ? `${user.name} (${user.email})` : (user?.name ?? user?.email ?? "another account");
 }
 
+/** Someone else's file that is gone went by its owner's Trash. */
+const IN_TRASH = "Its owner put it in Trash.";
+
 /**
  * A file that didn't open here, in place of what its app draws without it (an empty board, say): why, and what to do. A
- * link without a key brings most people here, so it speaks to whoever got one.
+ * link without a key brings most people here, so it speaks to whoever got one. `lost`: the name of one that was shared with this
+ * same account, and isn't now.
  */
-function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { problem: AccessProblem | "guest-gone"; app: string; account: Account; onSignIn: () => void; onSwitch: () => void; onNew: () => void }) {
+function FileShut({ problem, app, lost, onHome, account, onSignIn, onSwitch, onNew }: { problem: AccessProblem | "guest-gone"; app: string; lost?: string; onHome: () => void; account: Account; onSignIn: () => void; onSwitch: () => void; onNew: () => void }) {
   const { named, signInLabel } = useCloudSignIn();
   const [title, text, action, act] =
     problem === "guest-gone"
       ? ["This draft was deleted", DRAFT_GONE, "New", onNew]
       : problem === "signed-out"
       ? [`Sign in to open this ${app} file`, named ? `It's in someone's ${CLOUD_NAME} account and opens for the people it's shared with. Sign in there or create an account.` : "It's in someone's account and opens for the people it's shared with. Sign in or create an account.", signInLabel, onSignIn]
+      : lost !== undefined && problem === "not-member"
+        ? [`You no longer have access to ${lost}`, "Ask its owner to share it with you again.", "Home", onHome]
+      : lost !== undefined
+        ? [`${lost} isn't here any more`, IN_TRASH, "Home", onHome]
       : problem === "not-member"
         ? [`This ${app} file isn't shared with you`, `You're signed in as ${whoIs(account)}. Ask the person who sent you the link to share the file with you, or switch to the account they shared it with.`, "Switch account", onSwitch]
         : [`This ${app} file isn't here`, "It was deleted, or the link is incomplete. Ask the person who sent it to send it again. If the file is yours, look in Trash."];
@@ -1303,22 +1335,25 @@ function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { proble
 /**
  * What's wrong with the person's access to the file the frame runs, said over it at once, with the one thing to do
  * (AUI-323: a signed-out window or a second account just sat there). Static text, no spinner; gone once a call
- * gets through. `lost`: the file had opened here for this same account, so somebody took their access away: nothing
- * to switch to, and the way on is Home. What the app still shows stays, to copy.
+ * gets through. `lost`: the file had opened here for this same account, so somebody took their access away, or its owner
+ * put it in Trash (missing): nothing to switch to, and the way on is Home, or `onAgain` once it is there for them again.
+ * What the app still shows stays, to copy.
  */
 function AccessBar({
   problem,
   lost,
   onHome,
+  onAgain,
   account,
   file,
   onSignIn,
   onSwitch,
   onRetry,
 }: {
-  problem: Exclude<AccessProblem, "needs-account" | "needs-start" | "missing">;
+  problem: Exclude<AccessProblem, "needs-account" | "needs-start">;
   lost: boolean;
   onHome: () => void;
+  onAgain?: () => void;
   account: Account;
   file: string;
   onSignIn: () => void;
@@ -1331,6 +1366,10 @@ function AccessBar({
       ? [`You're signed out of ${named ? CLOUD_NAME : "Alto"}.`, signInLabel, onSignIn]
       : problem === "sign-in-required"
         ? [`${signInLabel} to use this app.`, signInLabel, onSignIn]
+      : onAgain
+          ? [`${file} is shared with you again.`, "Open", onAgain]
+      : problem === "missing"
+          ? [`${file} isn't here any more. ${IN_TRASH}`, "Home", onHome]
       : problem === "not-member"
           ? lost
             ? [`You no longer have access to ${file}.`, "Home", onHome]

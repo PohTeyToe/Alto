@@ -98,7 +98,7 @@ export async function findFile(app: MiniApp, at: { file?: string; page?: string 
     if (!own(await getLiveFile(id))) throw new NotOpened(`Alto found no ${app.name} of your own to open here. Open it in Alto.`);
     return { id, page: at.page };
   }
-  const files = (await liveFilesOf(installed.id)).filter((g) => !g.actor || !knownTrash().has(g.actor));
+  const files = (await liveFilesOf(installed.id)).filter((g) => !g.unlisted && (!g.actor || !knownTrash().has(g.actor)));
   const last = files.sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt))[0];
   return last && { id: last.id };
 }

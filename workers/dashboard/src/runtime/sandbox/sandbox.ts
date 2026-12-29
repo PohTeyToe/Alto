@@ -153,7 +153,7 @@ export interface LaunchHandlers {
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
    * opened here, and won't as things are, so whatever the app draws isn't it. `start`: starts an app a link brought, for the person's press in Alto (needs-start).
    */
-  /** `lost`: not on the file any more, which had opened here for this same account (frameAccess). */
+  /** `lost`: not on the file any more, or its owner put it in Trash, and it had opened here for this same account (frameAccess). */
   onAccess?: (problem: AccessProblem | null, unread: boolean, start: () => Promise<void>, lost: boolean) => void;
   /**
    * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
@@ -182,7 +182,7 @@ export interface LaunchHandlers {
  * sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in.
  * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (keepsFilesOnHosts).
  * needs-start: a link brought the app, and it asked for a file before the person's first press.
- * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
+ * missing: the file was deleted or never was there, only of a file not read yet or someone else's; no-answer: its host didn't answer, only of one not read yet.
  */
 export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account" | "needs-start";
 

@@ -1,6 +1,6 @@
 import type { Access } from "../../backend/access";
-import { accountNow, isUnread, onAccount } from "../../../account/session";
-import { personHere } from "../../../account/person-here";
+import { accountNow, onAccount } from "../../../account/session";
+import { personHere, personKnown } from "../../../account/person-here";
 import type { Role } from "../../../../../../packages/protocol/src/live-workers";
 import type { LiveFile } from "../../../files/livefile/records";
 import { tellRefused } from "../../../lib/guest";
@@ -29,23 +29,22 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
   // (lost), where another account never was on it. The sign-in's cookie says whom a file answers, and the file of somebody
   // who was here before may answer while this page still reads who is signed in (account/early.ts). So the person is who is
   // here (personHere: signed in, or here last until that is read), and whoever the sign-in then turns out to be (early).
-  // With the sign-in never read, here last stands at both ends: the same browser was let in, and then wasn't.
+  // With the sign-in never read, here last stands at both ends: the same browser was let in, and then wasn't. One only out
+  // of reach for a moment changes nobody: they are known (personKnown).
   let read = false;
   let readAs: string | null | undefined;
   let early = false;
-  /** Whether it isn't read yet (or couldn't be) who is signed in. */
-  const signInUnread = () => accountNow().status === "loading" || isUnread(accountNow());
   const unread = () => !read && !!liveFile?.actor && SHUT.has(problem);
   const found = (next: AccessProblem | null) => {
     if (next === problem) return;
     problem = next;
-    onAccess?.(next, unread(), startNow, next === "not-member" && read && readAs === personHere());
+    onAccess?.(next, unread(), startNow, (next === "not-member" || next === "missing") && read && readAs === personHere());
   };
 
   // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
   let signedIn = accountNow().status === "signed-in";
   const offAccount = onAccount(() => {
-    if (early && !signInUnread()) {
+    if (early && personKnown()) {
       early = false;
       readAs = personHere();
     }
@@ -67,6 +66,12 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
     const was = roles.get(liveWorker);
     roles.set(liveWorker, role);
     if (role !== was && (role === null || was !== undefined)) post({ type: "alto:access", actor: liveWorker, role });
+  };
+
+  /** Whether the file is someone else's, as it answered this person. A file another app shows says a viewer's role of any. */
+  const othersFile = () => {
+    const role = liveFile?.actor && !embed ? roles.get(liveFile.actor) : undefined;
+    return !!role && role !== "owner";
   };
 
   function answered(access: Access) {
@@ -98,15 +103,15 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
     if (own && access.state === "ok") {
       read = true;
       readAs = personHere();
-      early = signInUnread();
+      early = !personKnown();
     }
     // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
     // nothing is said until that lasts.
     if (own && liveFile?.guest && access.state === "no-answer") return void (late ??= setTimeout(() => signal.aborted || read || found("no-answer"), LATE_MS));
     if (own) late = void clearTimeout(late);
     if (access.state !== "ok") {
-      // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
-      if (read && (access.state === "missing" || access.state === "no-answer")) return;
+      // Once it is read, its app has its own words for a lost connection, and for the person's own file deleted meanwhile.
+      if (read && (access.state === "no-answer" || (access.state === "missing" && !othersFile()))) return;
       if (own || (access.making && access.state === "signed-out")) found(access.state);
     } else if (own || (!unread() && !["not-member", "missing", "needs-account", "needs-start"].includes(problem ?? ""))) found(null);
   }
