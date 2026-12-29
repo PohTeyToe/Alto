@@ -120,7 +120,10 @@ const agentsRow = "agents-row flex flex-wrap items-center gap-[4px_12px] py-2.5 
 
 const agentsList = "agents-list list-none mt-0 mx-0 mb-2 p-0 flex flex-col gap-1";
 
-const agentsSection = "agents-section mt-6 mx-0 mb-2 text-ui font-book text-muted-foreground";
+/** A page of this tab: a column in the middle, as wide as Explore's and spaced as it is (explore/explore.css .ex-explore). Its name is where Explore's is, with the way back over it. */
+const agentsPage = `agents w-full max-w-[1008px] mx-auto box-border relative pt-5 px-6 pb-[var(--corner-room)] flex flex-col ${pageGrows}`;
+
+const agentsSection = "agents-section mt-8 mx-0 mb-3 [.agents-head+&]:mt-0 text-ui font-book text-muted-foreground";
 
 
 const agentsPageEmpty = "agents-page-empty flex-1 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] motion-reduce:[animation:none]!";
@@ -213,10 +216,10 @@ export function Agents() {
   const { id, host } = useParams();
   const [query] = useSearchParams();
   const account = useAccount();
-  if (account.status === "loading") return <div className={`${homeLook} ${pageGrows} agents`} />;
+  if (account.status === "loading") return <div className={agentsPage} />;
   if (account.status !== "signed-in") {
     return (
-      <div className={`${homeLook} ${pageGrows} agents`}>
+      <div className={agentsPage}>
         <AgentsHead>
           <h1>Agents</h1>
           <p className={agentsHint}>
@@ -229,13 +232,13 @@ export function Agents() {
     );
   }
   if (!id && altoDesktop()?.placeThisMac) return <DesktopAgents host={host} />;
-  return <div className={`${homeLook} ${pageGrows} agents`}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
+  return <div className={agentsPage}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
 }
 
 function AgentsHead({ children }: { children?: ReactNode }) {
   return (
     // The Agents tab: agent sessions, their files and the agents connected to them.
-    <header className="agents-head mb-4 [&_h1]:mt-2 [&_h1]:mx-0 [&_h1]:mb-1 [&_h1]:text-[length:22px] [&_h1]:font-book">
+    <header className="agents-head mb-6 [&_h1]:mt-2 [&_h1]:mx-0 [&_h1]:mb-1 [&_h1]:text-[length:22px] [&_h1]:font-book">
       <nav className="agents-crumbs flex gap-1.5 pl-(--nav-room) text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground" aria-label="Where you are">
         <Link to="/">Home</Link>
         <span aria-hidden>/</span>
@@ -249,7 +252,7 @@ function AgentsHead({ children }: { children?: ReactNode }) {
 /** In a copy of Alto Desktop from before its own part was in this tab, this Mac becomes a host in a window of the app's. */
 function ThisComputer({ onOpen }: { onOpen: () => void }) {
   return (
-    <section className="agents-get flex flex-col items-start gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="this-computer">
+    <section className="agents-get flex flex-col items-start gap-3 my-4 mx-0 [.agents-head+&]:mt-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="this-computer">
       <h2 id="this-computer">Run agents on this Mac</h2>
       <p className="text-muted-foreground">Alto runs Claude Code on your Mac, as you, and asks you there before each agent starts. You follow and message them here.</p>
       <Button onClick={onOpen}>Set up this Mac</Button>
@@ -269,17 +272,17 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
   // A copy with its own part in this tab shows it once the person is signed in.
   if (desktop && !desktop.openThisComputer) return null;
   if (desktop && mayAdd) return <ThisComputer onOpen={() => void desktop.openThisComputer?.()} />;
-  if (desktop) return <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground">{HOSTS_CLOSED}</section>;
+  if (desktop) return <section className="agents-get my-4 mx-0 [.agents-head+&]:mt-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground">{HOSTS_CLOSED}</section>;
   if (app === undefined) return null;
   if (app === null || !onMac()) {
     return (
-      <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Alto for Mac">
+      <section className="agents-get my-4 mx-0 [.agents-head+&]:mt-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Alto for Mac">
         {!app ? `${COMING_SOON}.` : mayAdd ? "Alto for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open alto-os.com/mac on it." : `Alto for Mac is Alto in a window of its own. To get it, open alto-os.com/mac on your Mac. ${HOSTS_CLOSED}`}
       </section>
     );
   }
   return (
-    <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-mac-app">
+    <section className="agents-get flex flex-col gap-3 my-4 mx-0 [.agents-head+&]:mt-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-mac-app">
       <h2 id="get-mac-app">Alto for Mac</h2>
       <p className="text-muted-foreground">
         {mayAdd ? "Alto in a window of its own, and coding agents like Claude Code on your Mac: you start, follow and message them here. It asks you there before an agent starts from anywhere else." : "Alto in a window of its own."}
@@ -329,8 +332,8 @@ function DesktopAgents({ host }: { host: string | undefined }) {
     </span>
   );
   return (
-    <div className="agents agents-desktop fills flex-1 min-w-0 min-h-0 flex flex-col pt-2">
-      <h1 className="mt-2 mx-6 mb-2 text-[length:22px] font-book">Agents</h1>
+    <div className="agents agents-desktop fills flex-1 min-w-0 min-h-0 flex flex-col pt-12">
+      <h1 className="mt-0 mx-6 mb-8 text-[length:22px] font-book">Agents</h1>
       <Tabs
         label="Your computers"
         className="px-4 pb-2 border-b border-b-border"
@@ -349,7 +352,7 @@ function DesktopAgents({ host }: { host: string | undefined }) {
         {at === THIS_MAC ? (
           !isOwn && <ThisMacPlace />
         ) : (
-          <div className={`${homeLook} flex-1 overflow-y-auto [&_.agents-crumbs]:hidden`}>{at === NO_HOST ? <LooseSessions loose={loose} unread={looseUnread} /> : <HostPage key={at} id={at} />}</div>
+          <div className={`${homeLook} px-6! flex-1 overflow-y-auto [&_.agents-crumbs]:hidden`}>{at === NO_HOST ? <LooseSessions loose={loose} unread={looseUnread} /> : <HostPage key={at} id={at} />}</div>
         )}
       </Tabs>
       <ReadError error={error} code={code} className="mx-6" />
@@ -475,7 +478,7 @@ function HostList() {
 function LooseSessions({ loose, unread: looseUnread }: { loose: Awaited<ReturnType<typeof listSessions>>["sessions"]; unread: string[] }) {
   return (
     <>
-      <h2 className={agentsSection}>Sessions on no host</h2>
+      <h2 className={`${agentsSection} mb-0!`}>Sessions on no host</h2>
       <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
       <ul className={agentsList}>
         {loose.map((v) => {
