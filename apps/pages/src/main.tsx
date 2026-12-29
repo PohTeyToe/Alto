@@ -100,6 +100,7 @@ import { Float, menuKey, SignRows } from "alto-ui/kit/sign-menu";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
+import { oneLine } from "alto-ui/one-line";
 import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -661,7 +662,7 @@ function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; o
   const [text, setText] = useState("");
   const add = (typed = text) => {
     const next = [...tags];
-    for (const tag of typed.split(",").map((t) => t.trim().slice(0, MAX.tag))) if (tag && !next.includes(tag) && next.length < MAX.tags) next.push(tag);
+    for (const tag of oneLine(typed).split(",").map((t) => t.trim().slice(0, MAX.tag))) if (tag && !next.includes(tag) && next.length < MAX.tags) next.push(tag);
     if (next.length > tags.length) onChange(next);
     setText("");
   };
@@ -729,7 +730,7 @@ function Skill({ name, about, canEdit, onChange }: { name: string; about: string
           readOnly={!canEdit}
           value={draft ?? about}
           onChange={(e) => {
-            const text = e.target.value.replace(/\s*\n\s*/g, " ");
+            const text = oneLine(e.target.value);
             setDraft(text);
             onChange(text);
           }}
@@ -2044,7 +2045,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     if (!made.length) return say("That file has no writing in it.");
     const anew = fresh.current || !blank || !canEdit;
     const headed = (anew || !state.title) && made[0]!.kind === "h1" && made.length > 1;
-    const title = (headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")).slice(0, MAX.title);
+    const title = oneLine(headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")).slice(0, MAX.title);
     const written = headed ? made.slice(1) : made;
     if (anew) return onMake({ title, ...diff([], written.map((b) => ({ id: newId(), ...b }))) });
     editor?.fill(written, state.title ? {} : { title });
@@ -2263,7 +2264,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             readOnly={!canEdit}
             value={shown}
             onChange={(e) => {
-              const text = e.target.value.replace(/\s*\n\s*/g, " ");
+              const text = oneLine(e.target.value);
               setDraft(text);
               send({ title: text });
             }}
@@ -2977,7 +2978,7 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Files value={files}><Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onNamed={(now, seen) => commands.named(now, seen)} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={(edit) => make(edit)} onChange={change} onShare={share} editor={editor} /></Files> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Files value={files}><Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onNamed={(now, seen) => commands.named({ ...now, name: oneLine(now.name), title: oneLine(now.title) }, seen)} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={(edit) => make(edit)} onChange={change} onShare={share} editor={editor} /></Files> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

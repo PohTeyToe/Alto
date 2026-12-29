@@ -24,6 +24,7 @@ import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
 import { lay } from "alto-ui/lay";
+import { isOneLine } from "alto-ui/one-line";
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
@@ -191,7 +192,6 @@ const EMOJI = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modi
 /** A glyph, by its name: what the page draws for it is the page's (src/glyphs.tsx); a name it doesn't know shows as no icon. */
 const GLYPH = /^glyph:[a-z0-9-]{1,32}$/;
 const COVER = /^[a-z0-9-]{1,32}$/;
-const LINE_BREAK = /[\r\n\u2028\u2029]/;
 
 const ID = /^[\w-]{1,64}$/;
 const list = (value: unknown, what: string): unknown[] => {
@@ -508,7 +508,7 @@ export function readEdit(input: unknown, page: Page): Edit {
   const e = (typeof input === "object" && input ? input : {}) as { [K in keyof Edit]?: unknown };
   const edit: Edit = {};
   if (e.title !== undefined) {
-    if (typeof e.title !== "string" || e.title.length > MAX.title || LINE_BREAK.test(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
+    if (typeof e.title !== "string" || e.title.length > MAX.title || !isOneLine(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
     edit.title = e.title;
   }
   if (e.icon !== undefined) {
@@ -527,12 +527,12 @@ export function readEdit(input: unknown, page: Page): Edit {
     const said = `Tags are at most ${MAX.tags}, each one line of 1 to ${MAX.tag} characters.`;
     if (!Array.isArray(e.tags) || e.tags.length > MAX.tags) throw new Error(said);
     const tags = e.tags.map((tag: unknown) => (typeof tag === "string" ? tag.trim() : ""));
-    if (tags.some((tag) => !tag || tag.length > MAX.tag || LINE_BREAK.test(tag))) throw new Error(said);
+    if (tags.some((tag) => !tag || tag.length > MAX.tag || !isOneLine(tag))) throw new Error(said);
     // One of each: a tag given twice is the first of the two.
     edit.tags = tags.filter((tag, i) => tags.indexOf(tag) === i);
   }
   if (e.skill !== undefined) {
-    if (e.skill !== null && (typeof e.skill !== "string" || e.skill.length > MAX.skill || LINE_BREAK.test(e.skill))) throw new Error(`skill is one line of at most ${MAX.skill} characters, or null where the page is no skill.`);
+    if (e.skill !== null && (typeof e.skill !== "string" || e.skill.length > MAX.skill || !isOneLine(e.skill))) throw new Error(`skill is one line of at most ${MAX.skill} characters, or null where the page is no skill.`);
     edit.skill = e.skill;
   }
   if (e.files !== undefined) {

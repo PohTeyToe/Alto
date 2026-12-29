@@ -9,6 +9,7 @@ import { errorText } from "alto-ui/error-text";
 import { Toasts } from "alto-ui/kit/toasts";
 import { carryCaret } from "alto-ui/lay-blocks";
 import { useCanWrite } from "alto-ui/live";
+import { oneLine } from "alto-ui/one-line";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -147,12 +148,12 @@ function Doc({ worker }: { worker: LiveWorker }) {
         send({ ...diff(blocks, next), ...(!blocks.length && { from: START }) });
       }}
       title={state.title}
-      onTitleChange={(title) => send({ title })}
+      onTitleChange={(title) => send({ title: oneLine(title) })}
       readOnly={!canEdit}
       header={
         <DocTopBar
           title={state.title}
-          onRename={canEdit ? (title) => send({ title }) : undefined}
+          onRename={canEdit ? (title) => send({ title: oneLine(title) }) : undefined}
           status={problem ?? (!canEdit ? "View only" : saving ? "Saving" : "Saved")}
           outlineOpen={outline}
           onOutlineOpenChange={roomy && headings.length ? setOutline : undefined}

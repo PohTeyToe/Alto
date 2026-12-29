@@ -106,6 +106,7 @@
     "./original-host": "./src/files/original-host.ts",
     "./original-parts": "./src/files/original-parts.ts",
     "./once": "./src/storage/once.ts",
+    "./one-line": "./src/text/one-line.ts",
     "./once-host": "./src/storage/once-host.ts",
     "./rebase": "./src/text/rebase.ts",
     "./in-time": "./src/storage/in-time.ts",

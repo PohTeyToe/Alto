@@ -4,6 +4,7 @@
 // Where both changed the same words, both versions stand, one below the other (alto-ui/lay-blocks).
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { markOf } from "alto-ui/as-seen";
+import { isOneLine } from "alto-ui/one-line";
 import { rebase } from "alto-ui/rebase";
 
 export const TYPES = ["paragraph", "h1", "h2", "h3", "check", "bullet", "numbered", "quote", "callout", "code", "divider", "table"] as const;
@@ -80,7 +81,7 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   const e = (typeof input === "object" && input ? input : {}) as { [K in keyof Edit]?: unknown };
   const edit: Edit = {};
   if (e.title !== undefined) {
-    if (typeof e.title !== "string" || e.title.length > MAX.title || /[\r\n\u2028\u2029]/.test(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
+    if (typeof e.title !== "string" || e.title.length > MAX.title || !isOneLine(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
     edit.title = e.title;
   }
   const put = list(e.put, "put").map(block);

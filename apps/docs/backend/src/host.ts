@@ -17,6 +17,7 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { notDone } from "alto-ui/as-seen";
+import { oneLine } from "alto-ui/one-line";
 import { apply, BLOCKS, MARKS, MAX, readEdit, revOf, TYPES, type Block, type Doc, type Edit } from "../../shared/doc";
 
 export type State = Doc;
@@ -38,8 +39,9 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
   }
 
+  /** On one line, also where an older version kept it on two: every edit that leaves it as it is would be refused. */
   title(): string {
-    return String(this.#sql(`SELECT title FROM doc`)[0]?.title ?? "");
+    return oneLine(String(this.#sql(`SELECT title FROM doc`)[0]?.title ?? ""));
   }
 
   read(): Doc {
