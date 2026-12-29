@@ -1,5 +1,5 @@
 // A closed left panel that floats over the page while the pointer rests on its toggle, till it has left both: the kit's Panels
-// (panels.tsx) and Alto's own sidebar (workers/dashboard/src/shell/sidebar/NavSidebar.tsx). An entry of its own, so Alto's shell
+// (panels.tsx) and Alto's own sidebar (workers/dashboard/src/shell/sidebar/nav-sidebar.tsx). An entry of its own, so Alto's shell
 // loads it without the panels.
 import { useEffect, useRef, useState } from "react";
 

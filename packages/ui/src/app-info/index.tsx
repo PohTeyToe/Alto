@@ -1,5 +1,5 @@
 // An app's info: all there is to say of an app, and what can be done with it, in a panel. Library's (apps/browse), and the
-// one Explore opens beside its page in Alto itself (workers/dashboard/src/apps/catalog/ExploreInfo.tsx), so they are one.
+// one Explore opens beside its page in Alto itself (workers/dashboard/src/apps/catalog/explore-info.tsx), so they are one.
 // What is said comes from Alto (says.ts); what is done is the page's own to do (AppInfoProps). Drawn with app-info.css,
 // after kit.css. An entry of its own, so an app without it doesn't load the logos and the code's colors.
 import { Add01Icon, ArrowUpRight01Icon, Delete02Icon, DollarCircleIcon, GitForkIcon, PackageIcon, PinIcon } from "@hugeicons/core-free-icons";

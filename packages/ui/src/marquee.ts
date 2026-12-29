@@ -1,5 +1,5 @@
 // Picking several things at once, as on a desktop and as aiellie.apps' Apps does (apps/apps/src/select.ts): on Alto's
-// Home (workers/dashboard/src/pages/Dashboard.tsx) and in Browse (apps/browse/src/pane.tsx). A drag that starts on the
+// Home (workers/dashboard/src/pages/dashboard.tsx) and in Browse (apps/browse/src/pane.tsx). A drag that starts on the
 // ground draws a band, and the things it touches are picked; Shift or ⌘ with a press on one takes it in or lets it go.
 // A touch scrolls instead.
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";

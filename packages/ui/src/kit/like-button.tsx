@@ -1,5 +1,5 @@
 // A button that fills with a pop and a burst: a heart, or the shell's pin. On its own so a page that doesn't load the rest
-// of the kit draws it too: Alto's shell (workers/dashboard/src/components/PinButton.tsx). Its look is like-button.css, in the
+// of the kit draws it too: Alto's shell (workers/dashboard/src/components/pin-button.tsx). Its look is like-button.css, in the
 // kit's tokens that the shell has as well (shared.css --kit-*).
 import { FavouriteIcon } from "@hugeicons/core-free-icons";
 import { useState, type ComponentProps, type CSSProperties } from "react";

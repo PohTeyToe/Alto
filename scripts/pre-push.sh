@@ -5,7 +5,7 @@
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify) or no longer packs, or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/identity/did/did-alias.ts, or casts a DID from
-# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
+# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside fork-flow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/checks/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
 # can't read it (scripts/checks/check-class-words.mjs), or changes the kit with a piece a server can't render (apps/registry/check.ts), or reads a key's isComposing outside packages/ui/src/keys.ts, or looks for the kit's dialogs by dialog[open], or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer

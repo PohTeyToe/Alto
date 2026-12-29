@@ -55,7 +55,7 @@ const stub = {
 };
 Object.assign(window, { altoStub: stub });
 
-// D: the other of light and dark, as in Alto's shell (workers/dashboard/src/Layout.tsx). Not with a modifier, held down,
+// D: the other of light and dark, as in Alto's shell (workers/dashboard/src/layout.tsx). Not with a modifier, held down,
 // while typing, or when the page takes the key. The kit's theme does it, loaded once it is needed: on the first press, or
 // before the page draws, to show what was chosen before. The page fades from the one to the other, as the shell's does
 // (workers/dashboard/src/lib/theme.ts shift, tailwind.css).
