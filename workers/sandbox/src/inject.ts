@@ -538,7 +538,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       schedule();
     });
   }
-  // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
+  // The service worker found this build gone from its host (tellingGone): the shell moves the app to its newest.
   // Whether this build's cold open streamed short (sw.ts keeps it till a page takes it): asked on load, and when the
   // worker says it just did. The page that takes it reports it, with a fixed code and words, so the count is how many
   // opens it happened in; the others get 0.
