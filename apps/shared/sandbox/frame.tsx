@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-/** HTML this app doesn't trust, drawn in the sandboxed frame inside /frame.html: with no script unless it is `running`. `runs`: a new number starts the same HTML again. `onHeight`: how high what React draws in it is (react-frame.ts), which is only ever taken as a number. */
+/** HTML this app doesn't trust, drawn in the sandboxed frame inside /frame.html: with no script unless it is `running`. `runs`: a new number starts the same HTML again. `onHeight`: how high what React draws in it is, which is only ever taken as a number. */
 export function Frame({ html, running, runs, dark, title, className, onHeight }: { html: string; running: boolean; runs?: number; dark: boolean; title: string; className: string; onHeight?: (height: number) => void }) {
   const outer = useRef<HTMLIFrameElement>(null);
   useEffect(() => {

@@ -16,7 +16,7 @@ export interface GoogleApp {
   app: string;
   /** What it reads, in words ("Gmail", "Google Calendar"). */
   service: string;
-  /** Its OAuth client definition (clients.ts), the page's too. */
+  /** Its OAuth client definition, the page's too. */
   client: OAuthClient;
   /** Its API's base URL; get(path) reads below it. */
   api: string;

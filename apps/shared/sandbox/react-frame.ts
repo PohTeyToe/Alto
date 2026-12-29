@@ -1,4 +1,4 @@
-// The script a sandbox's React files run on, in their frame (react.ts writes both into it; packages.ts builds
+// The script a sandbox's React files run on, in their frame (reactPage writes both into it; sandboxPackages builds
 // this one, with the packages inside). It is no part of the app's own page. Each file is a function in `sandbox.files`,
 // as CommonJS, called when it is first imported; `sandbox.run` shows the app file's component. What goes wrong is said
 // on the page, as nobody has the frame's console open.

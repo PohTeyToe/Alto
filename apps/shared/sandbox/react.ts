@@ -3,7 +3,7 @@
 // react-dom, @ui-sdk/react and @hugeicons. Every stylesheet among the files is on the page, imported or not.
 //
 // TypeScript and JSX are taken out by Sucrase, a file at a time, in this page: that only rewrites text, so nothing of
-// theirs runs outside the frame. What they run on (react-frame.ts) is loaded when one is first made.
+// theirs runs outside the frame. What they run on is loaded when one is first made.
 import type { SandboxFile } from "./files";
 
 /** The file whose component is shown; undefined where the files are no React app. */
@@ -70,7 +70,7 @@ export function examplePage(files: SandboxFile[], text: string, look = ""): Prom
   const example = { path: EXAMPLE, text: code };
   return reactPage([...files, example], example, MIDDLE + look, look);
 }
-/** An example stands in the middle of its card, on the card's own ground (kit.css's --surface), which is as high as it is. */
+/** An example stands in the middle of its card, on the card's own ground (the kit's --surface), which is as high as it is. */
 const MIDDLE = `<style>html { background: light-dark(#ffffff, #262626); } body { min-height: 0; } #root { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; } #root > * { max-width: 100%; }</style>`;
 
 /** The files as a page that runs, or one that says which file couldn't be read, and where. `look`: styles before the files' own; `wrong`: those of a page that only says so. */

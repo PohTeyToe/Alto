@@ -1,5 +1,5 @@
-// The files of the app's own that a sandbox (frame.tsx) needs, for every app that shows one. Where it is shown, as
-// it is written, and what its React files run on (react.ts), which loads when one first runs:
+// The files of the app's own that a sandbox needs, for every app that shows one. Where it is shown, as
+// it is written, and what its React files run on, which loads when one first runs:
 //
 //   /frame.html           frame.html, which says why it isn't built by Vite.
 //   /sandbox-packages.js  react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the

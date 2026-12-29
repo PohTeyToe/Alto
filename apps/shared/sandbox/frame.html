@@ -1,15 +1,15 @@
 <!doctype html>
 <!--
-  Where a sandbox is shown (src/sandbox.tsx), in Pages and in Registry: the app's page frames this one, and writes the sandbox's
+  Where a sandbox is shown, in Pages and in Registry: the app's page frames this one, and writes the sandbox's
   HTML into the frame below. That HTML is code the app doesn't trust, written by anyone who can edit the page, so the
   frame is sandboxed without allow-same-origin: it is on an origin of its own that keeps nothing, and reaches neither
   this page, the app's, nor Alto. It runs no script at all until a person presses Run. The app's page says which it is
   before it writes.
 
   This page is a file of its own, and not built by Vite, so that it has no Content-Security-Policy: a frame written
-  into (srcdoc) takes the policy of the page around it, and the app's own (apps/static-app.vite.ts) lets no inline
+  into (srcdoc) takes the policy of the page around it, and the app's own lets no inline
   script run. It has no script, and nothing here listens to the sandbox. Artifacts has the same page, for the same
-  reason (apps/artifacts/public/frame.html).
+  reason.
 -->
 <html lang="en">
   <head>

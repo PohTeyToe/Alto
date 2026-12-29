@@ -1,5 +1,5 @@
 // Signing in to Google from an app's page, the one way for every app that reads Google (Mail, Calendar): the host's
-// sign-in (liveWorker.oauth(client), with the app's client definition from clients.ts). The page never sees a code or a
+// sign-in (liveWorker.oauth(client), with the app's client definition). The page never sees a code or a
 // token: Google sends the code to the host, which hands it to the app's file, which redeems it and keeps the tokens.
 import { CloudError, type LiveWorker, type OAuthClient, type OAuthState } from "@alto-os/sdk";
 import { Button, Input } from "alto-ui";

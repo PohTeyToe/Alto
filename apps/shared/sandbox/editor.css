@@ -99,7 +99,7 @@ button.tree-row:is(:hover, :focus-visible),
   -webkit-user-select: text;
 }
 
-/* The open file (code-field.tsx): its lines' numbers, which stay at its left edge, and its text, in the letters code is
+/* The open file: its lines' numbers, which stay at its left edge, and its text, in the letters code is
    in. It scrolls both ways; the text itself is as high and as wide as it is long. */
 .sandbox-file {
   display: flex;
