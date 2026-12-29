@@ -145,9 +145,9 @@ async function partsOf(root: McpFile, tools: Tool[], o: SpanOptions, fresh = fal
   if (!lister) return undefined;
   const flag = lister._meta!["alto/files"] as string;
   const file = cacheFile(`${root.endpoint}#files`);
-  const kept = readJson<{ at?: number; files?: { name: string; url: string }[] }>(file, {});
+  const kept: { at?: number; files?: { name: string; url: string }[] } = fresh ? {} : readJson(file, {});
   // Kept a while, but never an empty list: a root that lists none yet may list some any moment.
-  let files = !fresh && kept.files?.length && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS ? kept.files : undefined;
+  let files = kept.files?.length && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS ? kept.files : undefined;
   if (!files) {
     const answer = await callOn(root, lister.name, {}, undefined, o);
     const listed = (answer.structuredContent as { files?: unknown } | undefined)?.files;
