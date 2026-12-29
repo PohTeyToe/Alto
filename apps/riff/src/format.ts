@@ -1,3 +1,5 @@
+import { DEFAULT_SPEAKER_NAME, speakerLabel, type Utterance } from "../shared/protocol.ts";
+
 /** Seconds as m:ss, or h:mm:ss past an hour. */
 export function formatOffset(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
@@ -22,4 +24,11 @@ export function formatCost(usd: number) {
 
 export function formatTokens(n: number) {
   return n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+}
+
+export function formatSegments(segments: Utterance[]) {
+  if (segments.length === 0) return "(none)";
+  return segments
+    .map((s) => `[${formatOffset(s.start)}, t=${Math.floor(s.start)}s] ${speakerLabel(s.speaker, DEFAULT_SPEAKER_NAME)}: ${s.text}`)
+    .join("\n");
 }

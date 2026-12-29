@@ -1,6 +1,6 @@
 import { StopIcon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
-import { IconButton, ShimmerText, TabStrip, useNarrow, type Toast } from "alto-ui/kit";
+import { IconButton, ShimmerText, TabStrip, useNarrow } from "alto-ui/kit";
 import { Panels } from "alto-ui/kit/panels";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { same } from "../shared/edit";
@@ -10,13 +10,14 @@ import { Flow } from "./flow";
 import type { Typing } from "./parameters";
 import { Result, type Snapshot } from "./result";
 import { Runner } from "./runner";
+import type { Report } from "./use-draft";
 
 type StudioProps = {
   shortcut: Shortcut;
   typing: Typing;
   editable: boolean;
   change: (values: Partial<Shortcut>) => void;
-  report: (toast?: Toast) => void;
+  report: Report;
   sidebar: ReactNode;
   addShortcut: ReactNode;
   header: ReactNode;

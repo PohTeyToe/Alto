@@ -61,7 +61,6 @@
 //
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
-import { DETAIL_PROTOCOL } from "../../shared/protocol";
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
@@ -69,7 +68,7 @@ import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, OFFERED, PLACES, imageKey, imageType, isPlace, merge, type Answer, type Mode, type Place, type Report } from "../../shared/craft";
-import { AGENTS, EFFORTS, KINDS_OF_RUN, LIMITS, MODELS, TESTS, TEST_NAMES, defaultModel, isAgent, isEffort, isModel, isTest, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Test, type TraceChunk, type TracePart } from "../../shared/runs";
+import { AGENTS, DETAIL_PROTOCOL, EFFORTS, KINDS_OF_RUN, LIMITS, MODELS, TESTS, TEST_NAMES, defaultModel, isAgent, isEffort, isModel, isTest, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Test, type TraceChunk, type TracePart } from "../../shared/runs";
 import { COMMIT, DID_KEY, createIngest, reject, text, whole } from "./ingest";
 import { MCP_INSTRUCTIONS, RUN, bakeoffMcpTools } from "./mcp-tools";
 import { appKey, convertPrompt, type Store } from "./store";

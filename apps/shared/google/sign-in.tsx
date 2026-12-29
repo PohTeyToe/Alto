@@ -3,6 +3,7 @@
 // token: Google sends the code to the host, which hands it to the app's file, which redeems it and keeps the tokens.
 import { CloudError, type LiveWorker, type OAuthClient, type OAuthState } from "@alto-os/sdk";
 import { Button, Input } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useCallback, useEffect, useState } from "react";
 
 /** How the app says what it reads. */
@@ -18,8 +19,6 @@ export interface GoogleWords {
   /** The person's data, in words ("your mail"). */
   yours: string;
 }
-
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 const LAST_TRY: Record<string, (w: GoogleWords) => string> = {
   denied: () => "Google sign-in was cancelled.",

@@ -8,6 +8,7 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { Toasts } from "alto-ui/kit/toasts";
 import { carryCaret } from "alto-ui/lay-blocks";
+import { useCanWrite } from "alto-ui/live";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -58,7 +59,7 @@ const useWide = () =>
 function Doc({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
-  const canEdit = worker.roles.includes("owner") || worker.roles.includes("editor");
+  const canEdit = useCanWrite(worker);
   const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState<string>();
   // Every edit goes to the file as it is made. A name being typed in the bar isn't one yet: Alto looks for itself.

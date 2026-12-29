@@ -7,6 +7,7 @@ import { MAX_INPUT, type Library, type Shortcut } from "../shared/model";
 type Values = Partial<Omit<Shortcut, "id">>;
 /** Each unsaved field keeps the value it had when typing in it began. */
 type Draft = { base: Shortcut; values: Values; problem?: string };
+export type Report = (toast?: Toast) => void;
 export type SendEdit = (input: Edit, recover?: Shortcut | ((reason: string) => void), leaving?: boolean) => Promise<boolean>;
 
 function originalValues(base: Shortcut, values: Values) {
@@ -29,7 +30,7 @@ export function useLibraryDrafts({
   saved?: Shortcut;
   editable: boolean;
   edit: (input: Edit, leaving?: boolean) => Promise<{ rev: number }>;
-  report: (toast?: Toast) => void;
+  report: Report;
 }) {
   const [pending, setPending] = useState(0);
   const [unsaved, setUnsaved] = useState<{ shortcut: Shortcut; reason: string }>();

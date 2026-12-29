@@ -2,13 +2,14 @@ import { PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
 import { errorText as message } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
-import { Dialog, Icon, IconButton, Tip, type Toast } from "alto-ui/kit";
+import { Dialog, Icon, IconButton, Tip } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useRef, useState } from "react";
 import { MAX_INPUT, type Shortcut } from "../shared/model";
 import type { Snapshot } from "./result";
 import { run, RunError } from "./run";
 import { tooLong } from "./source";
+import type { Report } from "./use-draft";
 
 export function Runner({
   shortcut,
@@ -18,7 +19,7 @@ export function Runner({
   finish,
 }: {
   shortcut: Shortcut;
-  report: (toast?: Toast) => void;
+  report: Report;
   running?: AbortController;
   start: (controller: AbortController) => void;
   finish: (result: Snapshot | "failed" | "stopped") => void;

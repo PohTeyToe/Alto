@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { MapLayout } from "./components/map-layout";
 import { SubjectTimeline } from "./components/timeline/subject-timeline";
+import { parentOrigin } from "../../../packages/sdk/src/page/parent-origin.ts";
 import { ScrollArea } from "./components/ui/scroll-area";
-import { type EmbeddedSession, parentOrigin, readEmbedMessage } from "./embed-protocol";
+import { type EmbeddedSession, readEmbedMessage } from "./embed-protocol";
 import { buildTimeline } from "./components/timeline/build-timeline";
 
 /**

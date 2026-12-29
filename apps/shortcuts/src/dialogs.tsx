@@ -1,9 +1,9 @@
 import { errorText as message } from "alto-ui/error-text";
-import { Confirm, Dialog, keys, type Toast } from "alto-ui/kit";
+import { Confirm, Dialog, keys } from "alto-ui/kit";
 import { useRef, useState, type RefObject } from "react";
 import { change } from "../shared/edit";
 import { MAX_BYTES, newShortcut, readShortcuts, type Shortcut } from "../shared/model";
-import type { SendEdit } from "./use-draft";
+import type { Report, SendEdit } from "./use-draft";
 
 export type DialogState = {
   dialog?: "help" | "new" | "rename";
@@ -60,7 +60,7 @@ export function ShortcutDialogs({
   editable: boolean;
   send: SendEdit;
   append: (shortcut: Shortcut) => Promise<void>;
-  report: (toast?: Toast) => void;
+  report: Report;
 }) {
   const { dialog, target, removing, name, picker, setDialog, setRemoving, setName } = state;
 

@@ -186,6 +186,9 @@ export const TRACE_RECORD = "bakeoff/";
 /** The converter (@assistant-ui/trajectory's converters) that reads each agent's trace. */
 export const TRACE_CONVERTER: Record<Agent, string> = { "claude-code": "claude-code", antigravity: "antigravity-cli" };
 
+/** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
+export const DETAIL_PROTOCOL = "default";
+
 /** What a run's page shows beside its row: the output, the files, the commits and the trace; and a craft run's progress. */
 export interface Detail {
   log: Entry[];

@@ -73,6 +73,3 @@ export function readEmbedMessage(data: unknown): EmbeddedSession | "invalid" | n
     timeline: file.timeline,
   };
 }
-
-/** The parent's origin, by the SDK's rule. */
-export { parentOrigin } from "../../../packages/sdk/src/page/parent-origin.ts";
