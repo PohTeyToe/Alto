@@ -67,7 +67,7 @@ export function moveTargets(index: Folders, host: string, except?: string): { id
 /** Whether the shell does these to a file whose app isn't on this device too (its `appless`, in no SDK type yet): an older one refuses them. */
 const appless = (index: FileIndex) => (index as { appless?: true }).appless === true;
 /**
- * Whether the person may rename, move, share and copy a file here: its owner, on a host that keeps names. Its app
+ * Whether the person may move, share and copy a file here: its owner, on a host that keeps names. Its app
  * needn't be on this device. The shell holds the same rule (it refuses the rest); the menus follow it here.
  */
 export const ownsFile = (index: FileIndex, f: IndexedFile) => f.role === "owner" && (!f.install || appless(index)) && !!index.hosts.find((h) => h.id === f.host)?.folders;
