@@ -34,7 +34,7 @@ import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-move
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { DESKTOP_APP, END_SIGN_IN, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, GUEST_HEADER, isPlatformHeader, isProxyHeader } from "../../packages/protocol/src/cloud-headers";
-import { FILE_KEY_HEADER } from "./src/livefile/protocol";
+import { FILE_KEY_HEADER } from "./src/files/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";

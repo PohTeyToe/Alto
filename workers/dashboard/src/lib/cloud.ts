@@ -21,7 +21,7 @@ import type { StorageUse } from "../../../cloud/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
 import { signedOutOf } from "./live-workers/saved-hosts";
-import { FILE_KEY_HEADER } from "../livefile/protocol";
+import { FILE_KEY_HEADER } from "../files/livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
@@ -1222,7 +1222,7 @@ export function liveWorkerStartPath(liveWorker: string, key: string): string {
   return `/#alto-actor=${encodeURIComponent(liveWorker)}&k=${key}`;
 }
 
-// --- Live files: /f/<id>#k=<key> (src/livefile/protocol.ts)
+// --- Live files: /f/<id>#k=<key> (src/files/livefile/protocol.ts)
 //
 // Opening one takes no sign-in: the link is the capability. Making one does. The key stays on this device and
 // in the link's #fragment; requests carry it in a header, never in a URL.

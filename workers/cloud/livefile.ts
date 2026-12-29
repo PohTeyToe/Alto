@@ -1,4 +1,4 @@
-// Live files (workers/dashboard/src/livefile/protocol.ts): one LiveFile Durable Object per file.
+// Live files (workers/dashboard/src/files/livefile/protocol.ts): one LiveFile Durable Object per file.
 // No owner and no account: the link's key is the only credential, and the
 // cloud keeps only its hash. The object stores the app's DID, a build hint,
 // the file's text, its revision and when it was stored (`at`, protocol.ts), and
@@ -45,7 +45,7 @@ import {
   ipBucket,
   parseClientMessage,
   type FileMessage,
-} from "../dashboard/src/livefile/protocol";
+} from "../dashboard/src/files/livefile/protocol";
 import { hashKey, keyFromProtocols, randomToken } from "./room-keys";
 import { timingSafeEqual } from "./b64";
 import { fail, json } from "./answers";

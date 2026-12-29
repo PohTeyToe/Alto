@@ -4,7 +4,7 @@ import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did
 import { randomId } from "./b64";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { ipBucket } from "../dashboard/src/livefile/protocol";
+import { ipBucket } from "../dashboard/src/files/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { shellOnlyCall } from "../../packages/protocol/src/shell-calls";

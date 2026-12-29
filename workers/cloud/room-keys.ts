@@ -1,4 +1,4 @@
-// The capability keys of live files (workers/dashboard/src/livefile/protocol.ts): random base64url tokens whose
+// The capability keys of live files (workers/dashboard/src/files/livefile/protocol.ts): random base64url tokens whose
 // SHA-256 the cloud keeps, offered on a WebSocket in a subprotocol.
 import { toBase64Url } from "../../packages/app-bundle/src/swbn/keys.ts";
 

@@ -10,7 +10,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { GUEST, GUEST_APPS, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, guestCookie, guestOf, isGuest, newGuest, nextDay } from "./guest-id";
 import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } from "./did-alias";
-import { ipBucket } from "../dashboard/src/livefile/protocol";
+import { ipBucket } from "../dashboard/src/files/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
 import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../../packages/protocol/src/guest-calls";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";

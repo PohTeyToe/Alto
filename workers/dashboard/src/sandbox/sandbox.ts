@@ -50,8 +50,8 @@ import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch 
 import { listDevApps } from "../developer/dev-store";
 import { modelAnswers } from "../apps/drafts/draft-writes";
 import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
-import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
-import { serveLiveFile } from "../livefile/serve";
+import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../files/livefile/protocol";
+import { serveLiveFile } from "../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../lib/logs";
 import { appForLaunch, noteOpen, updateNow } from "../updates/updates";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
@@ -2065,7 +2065,7 @@ export function launch(
         break;
       }
       case "alto:live-file": {
-        // The live file this frame runs (src/livefile/serve.ts): the shell
+        // The live file this frame runs (src/files/livefile/serve.ts): the shell
         // holds the socket and the key; the frame gets the file's messages.
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
