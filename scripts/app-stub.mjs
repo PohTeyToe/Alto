@@ -11,7 +11,7 @@
 //   - <url>/__alto/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
 //     x-alto-* headers of its own (an agent through its host: x-alto-user simon, x-alto-roles owner,host). Answers
 //     stream, so Statewire's /sw/stream works. <url>/__alto/h is its webhook URL (env.alto.webhookUrl()).
-//   - Its blobs (env.alto.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
+//   - Its blobs (env.alto.blobs) are workers/cloud/files/storage/blobs.ts's rules over memory, with the cloud's limits, and fail as the
 //     cloud's do ("<code>: <message>"); each file has its own, and they are gone when the stub stops.
 //   - <url>/__alto/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
@@ -332,7 +332,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const { backendModules } = runtime;
   noMethod = runtime.noMethod;
   const { durableCtx, durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
-  const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
+  const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/files/storage/blobs.ts"));
   const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/runtime/schedules/schedules.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/identity/auth/cookies.ts")));

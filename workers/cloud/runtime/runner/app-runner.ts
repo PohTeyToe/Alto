@@ -27,7 +27,7 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
-import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../storage-warning";
+import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "../../files/storage/storage-warning";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, no, stoppedNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type No } from "../../files/sharing/hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../admin-changes";
@@ -37,7 +37,7 @@ import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, 
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../bodies";
 import { MAX_AI_REQUEST } from "../../../dashboard/src/lib/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../person-storage";
-import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../blobs";
+import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../files/storage/blobs";
 import { mintCall } from "../../mint";
 import { MintError } from "../../mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../connections";
@@ -3515,7 +3515,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * A file filling up is told before it refuses writes (workers/cloud/storage-warning.ts): at STORAGE_WARN of
+   * A file filling up is told before it refuses writes (workers/cloud/files/storage/storage-warning.ts): at STORAGE_WARN of
    * LIMITS.storageBytes its owner gets one notice in their Alto Inbox, naming the file and opening it when tapped, and
    * the log has a `storage-warning` line; the notice goes once the file is back under STORAGE_WARN_CLEAR, and only then
    * can it come again.
@@ -4860,7 +4860,7 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- env.alto, through InstanceApi
 
-  // --- env.alto.blobs (workers/cloud/blobs.ts): this LiveWorker's files, in R2 under a prefix of its own.
+  // --- env.alto.blobs (workers/cloud/files/storage/blobs.ts): this LiveWorker's files, in R2 under a prefix of its own.
 
   #blobStore?: Blobs;
   /**

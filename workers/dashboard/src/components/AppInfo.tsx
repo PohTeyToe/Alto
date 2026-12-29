@@ -25,7 +25,7 @@ import { hostsThat } from "../files/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";
-import { gb } from "../../../cloud/blobs";
+import { gb } from "../../../cloud/files/storage/blobs";
 import { launch, sandboxOrigin } from "../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";

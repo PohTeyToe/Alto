@@ -26,7 +26,7 @@ import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } fro
 import { answerPressPrompt, type PressPrompt } from "../../lib/press-question";
 import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
-import { gb } from "../../../../cloud/blobs";
+import { gb } from "../../../../cloud/files/storage/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
 import { loadRoles } from "../../account/roles-account";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";

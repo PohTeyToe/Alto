@@ -691,7 +691,7 @@ export declare function relayClient(options: {
   remove(relay: { id: string }): Promise<void>;
 };
 
-// --- Blobs (workers/cloud/blobs.ts): env.alto.blobs, the same on every host
+// --- Blobs (workers/cloud/files/storage/blobs.ts): env.alto.blobs, the same on every host
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 /** Where the bytes go: named objects, written whole, scoped by the host to one actor. */
 export interface BlobObjects {

@@ -5,7 +5,7 @@
 // __alto* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
 import { AGENT_NAME } from "./identity/auth/auth";
-import { BLOB_LIMITS } from "./blobs";
+import { BLOB_LIMITS } from "./files/storage/blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./runtime/network/egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
 import { FACET_RESTARTED } from "./runtime/runner/runner-reset";
@@ -995,7 +995,7 @@ function makeAlto(state) {
           return { ...info, body };
         },
         delete: (key) => p.blobDelete(key),
-        // One page, oldest first: list({ after: <the last blob of a page>, limit }) for the next (workers/cloud/blobs.ts).
+        // One page, oldest first: list({ after: <the last blob of a page>, limit }) for the next (workers/cloud/files/storage/blobs.ts).
         list: (options) => p.blobList(options ?? {}),
       });
     },
