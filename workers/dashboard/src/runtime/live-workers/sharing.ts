@@ -18,21 +18,25 @@ const shellJoins = new Map<string, string>();
 export function noteShellJoin(liveWorker: string, key: string): void {
   shellJoins.set(liveWorker, key);
 }
+
 /**
  * Whether a frame's `_join` is done already: the shell made it with the same key, or the person is on the file anyway
  * (a relaunch after a reload, its _info answers). It never joins anyone.
  */
-export async function joinedByShell(app: BackendApp, path: string, method: string, body: ArrayBuffer | undefined): Promise<boolean> {
-  const id = /^\/actor\/([^/?]+)\/_join$/.exec(path)?.[1];
-  if (!id || method !== "POST") return false;
+export async function joinedByShell(current: () => Promise<BackendApp>, path: string, body: ArrayBuffer | undefined, signal: AbortSignal): Promise<boolean> {
+  const id = /^\/actor\/([^/?]+)\/_join(?:\?|$)/.exec(path)?.[1];
+  if (!id) return false;
   try {
-    const key = body && (JSON.parse(new TextDecoder().decode(body)) as { key?: unknown }).key;
+    const key = body instanceof ArrayBuffer && (JSON.parse(new TextDecoder().decode(body)) as { key?: unknown }).key;
     if (typeof key === "string" && shellJoins.get(decodeURIComponent(id)) === key) return true;
   } catch {
     /* not JSON: asked below */
   }
-  return (await actorCall(app, decodeURIComponent(id), "_info", "GET").catch(() => undefined))?.ok === true;
+  const app = await current();
+  signal.throwIfAborted();
+  return (await actorCall(app, decodeURIComponent(id), "_info", "GET", undefined, signal).catch(() => undefined))?.ok === true;
 }
+
 /**
  * What a share link gives, before the person joins (pages/ShareOpen.tsx): the role, the file's name and who owns it; or
  * that they are on it already. It joins no one. The key goes in the body, never in an address.
