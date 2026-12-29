@@ -26,7 +26,7 @@ import { altoDesktop } from "../../lib/alto-desktop";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
-import { useFiles } from "../../files/use-files";
+import { useFiles } from "../../files/listing/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";

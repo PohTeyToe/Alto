@@ -41,7 +41,7 @@ import { useOpenApp } from "../../files/opening/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";
 import { servesMcp } from "../install/app-manifest";
 import { takesUpdates } from "../updates/updates";
-import { useFiles } from "../../files/use-files";
+import { useFiles } from "../../files/listing/use-files";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { useAddMenu } from "../NewApp";
 import { closeTab, setTabInfo } from "../../shell/tabs/tabs";

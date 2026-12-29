@@ -15,7 +15,7 @@ import { newFile } from "../files/create";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../shell/shell-actions";
-import { useFiles } from "../files/use-files";
+import { useFiles } from "../files/listing/use-files";
 import { openBrowse } from "../files/browser/open-browse";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";

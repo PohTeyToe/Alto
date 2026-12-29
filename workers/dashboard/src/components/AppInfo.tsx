@@ -21,7 +21,7 @@ import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../apps/install/app-source";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { stillComing, unlisted, type FileTree } from "../files/listing/tree";
-import { hostsThat } from "../files/use-files";
+import { hostsThat } from "../files/listing/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";

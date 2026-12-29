@@ -6,7 +6,7 @@ import { newOf } from "../../files/create";
 import { forkRefusal } from "../fork/fork";
 import type { OpenAt } from "../../lib/opening";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
-import { useFiles } from "../../files/use-files";
+import { useFiles } from "../../files/listing/use-files";
 import { AppFileItems } from "../../components/AppFileItems";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { MenuItem, MenuSeparator } from "../../components/Menu";
