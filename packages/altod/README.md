@@ -117,9 +117,11 @@ Anything else is refused at `start`, before altod serves.
     `kv.get("7.0")` reads one.
   - `ctx.storage.kv` lives in a table named `_cf_KV`, from the first `kv.put()` on. As in the cloud, an app's SQL that
     reads, changes or makes anything named `_cf_…` fails with `not authorized: SQLITE_AUTH`, though `sqlite_master`
-    lists the table. An app that resets itself by dropping every table there must skip those names. An empty `_cf_KV`
-    may be dropped, though reading it is refused too; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
+    lists the table. An app that goes over every table there must skip those names. An empty `_cf_KV`, which an older
+    altod made in every file, may be read and dropped; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
     can't refuse such SQL: after a drop, the kv data is gone and each kv call fails until the file's box starts again.
+  - `PRAGMA journal_mode` is refused the same way. A file that an app has put in write-ahead logging (WAL) mode goes back
+    to SQLite's default mode when its box next starts.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
     addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. When a redirect crosses origins, altod
@@ -580,15 +582,9 @@ every box and keeps every file. A stop takes at most 8 seconds: what still runs 
 off as in a crash.
 
 The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
-of `boxes/<id>/liveworker.sqlite` without locking the database. In write-ahead logging (WAL) mode, SQLite can copy
-an earlier commit to the main file during a later checkpoint. To count that edit only once, altod reads the first
-96 bytes of the `-shm` index. They identify the last committed frame, even if a transaction wrote pages to the log
-and rolled back. If a `TRUNCATE` checkpoint empties the log, the index's commit counter still tells altod whether
-the call made a new edit. SQLite resets that counter when it rebuilds the index on open.
-
-If the index is unavailable or the main file changed before the box reopened it, altod falls back to file metadata.
-It checks the main file's change counter and modification time, plus the size and modification time of a nonempty
-`-wal` file. These can count a checkpoint or a rolled-back write as an edit, or miss a commit if they stay the same.
+of `boxes/<id>/liveworker.sqlite` without locking the database. Only an app that opens that file itself, with
+`node:sqlite`, and puts it in WAL mode can keep commits out of that header; altod sees those once SQLite copies them
+into the main file.
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,

@@ -49,7 +49,6 @@ import {
   shortPageError,
   shortWithoutRecovery,
   transaction,
-  walIndex,
   type FileRow,
   type Store,
 } from "./store.ts";
@@ -163,10 +162,7 @@ async function checkBoxPages(
   }
 }
 
-/**
- * Observe commits without locking the box's database. In WAL mode (header byte 18 is 2), a checkpoint can change
- * both the main file's counter and its modification time long after the commit.
- */
+/** The change counter in the header of the box's database, read without locking it: a commit moves it, a rollback doesn't. */
 function commitsOf(path: string) {
   let header: Buffer | undefined;
   try {
@@ -175,32 +171,8 @@ function commitsOf(path: string) {
     // Before the box first starts, it hasn't made the database yet.
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  // The table the box makes for its kv on the first commit isn't a change.
-  const counter = header?.readUInt32BE(24) ?? 1;
-  const main = header?.[18] === 2 ? statSync(path, { throwIfNoEntry: false }) : undefined;
-  // An empty WAL can follow a read or a TRUNCATE checkpoint. In either case keep its index.
-  const wal = main && lstatSync(`${path}-wal`, { throwIfNoEntry: false });
-  const log = main && (wal?.isFile() && wal.size ? `${wal.size} ${wal.mtimeMs}` : "");
-  return {
-    main: `${counter} ${main?.mtimeMs ?? ""}`,
-    log,
-    index: wal?.isFile() ? walIndex(path) : undefined,
-  };
-}
-
-type Commits = ReturnType<typeof commitsOf>;
-
-function hasNewCommit(before: Commits, after: Commits) {
-  if (before.index && after.index) {
-    // A checkpoint can leave the last committed frame in place or clear it. Only a commit advances iChange.
-    return after.index.frame
-      ? before.index.frame !== after.index.frame
-      : before.index.change !== after.index.change;
-  }
-  if (before.main !== after.main) return true;
-  // SQLite can spill pages, even restarting a checkpointed log, before a transaction rolls back.
-  if (!after.log || after.index?.frame === "") return false;
-  return before.log !== after.log;
+  // The first page the box writes in a new database isn't a change.
+  return header?.readUInt32BE(24) ?? 1;
 }
 
 /** Identifies a file's database or sealing key so we can tell when it's been replaced. */
@@ -639,16 +611,16 @@ function openFile(o: FilesOptions) {
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
     inUse.box = dataAt(boxDb);
-    let seenCommits: Commits | undefined;
+    let seenCommits: number | undefined;
     // An edit check mustn't replace the app's answer or error, retry a schedule or interrupt cleanup.
     const sawCommits = (when: string) => {
       try {
-        if (!seenCommits) return o.store.touch(id);
+        if (seenCommits === undefined) return o.store.touch(id);
         const commits = commitsOf(boxDb);
         let editedAt: number | undefined;
         // Its loss isn't a change, nor another in its place (checkData).
         if (dataAt(boxDb) === inUse.box) {
-          if (hasNewCommit(seenCommits, commits)) editedAt = o.now();
+          if (commits !== seenCommits) editedAt = o.now();
           seenCommits = commits;
         }
         o.store.touch(id, editedAt);
@@ -803,16 +775,6 @@ function openFile(o: FilesOptions) {
       let startupWake = wakeDetail.getStore();
       try {
         if (recovering && !firstTry) await check();
-        // Use the index SQLite rebuilt on open, even for an empty log. A module can write and close its own
-        // connection before that open, leaving only the main file as evidence.
-        if (seenCommits.log !== undefined) {
-          const { main, log, index } = commitsOf(boxDb);
-          if (main !== seenCommits.main) {
-            seenCommits.index = undefined;
-          } else if (log === seenCommits.log && index?.change === 0) {
-            seenCommits.index = index;
-          }
-        }
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request, attachWake?: WakeDetail) =>
@@ -896,8 +858,6 @@ function openFile(o: FilesOptions) {
     const stopForRestart = async () => {
       await current?.box.stop();
       current = undefined;
-      // A new box rebuilds the index. Count writes from onUpgrade or after a response before that resets iChange.
-      sawCommits("before restarting the box");
     };
 
     // Admit calls in turn but run them together. A build switch holds the turn until the old calls answer
@@ -1082,7 +1042,6 @@ function openFile(o: FilesOptions) {
         throw e;
       }
     }
-    const checkWakeEdits = () => sawCommits("during a wake");
     app.post("/control/wake", async () => {
       let wakeToReport: number | undefined;
       try {
@@ -1099,7 +1058,7 @@ function openFile(o: FilesOptions) {
                 if (!checkScheduleWrite(due[0])) return;
                 admitted = true;
                 // A wake can run several handlers. Each can commit even if it throws.
-                return worker.scheduled(...due).finally(checkWakeEdits);
+                return worker.scheduled(...due).finally(() => sawCommits("during a wake"));
               });
               if (answer) return new NotReached(forCaller(answer.why));
               if (admitted) wakeToReport = wokeAt;
@@ -1124,9 +1083,7 @@ function openFile(o: FilesOptions) {
         schedules.forget();
         return answer(e, "wake-failed", 500);
       } finally {
-        // Restarting the box lifts the retry delay. The wake gap still applies if saving the handler's result failed.
-        if (wakeToReport !== undefined) o.onWoke(id, wakeToReport);
-        checkWakeEdits();
+        sawCommits("after a wake");
       }
     });
     return app;

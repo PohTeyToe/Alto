@@ -46,6 +46,12 @@ const LiveWorker = classes[0] as new (ctx: object, env: Record<string, string>) 
 const db = new DatabaseSync(join(process.cwd(), DATABASE));
 // SQLite can't make its temporary files in the box: a large sort, an index or VACUUM works in memory, within the box's limit.
 db.exec("PRAGMA temp_store = MEMORY");
+// altod reads the file's commits from its header, which WAL leaves behind: a database an app put in WAL leaves it.
+try {
+  db.exec("PRAGMA journal_mode = DELETE");
+} catch {
+  // Something has it open, or the disk is full. It works as it is, and is asked again at the next start.
+}
 const storage = durableStorage(db);
 let host: Binding | undefined;
 

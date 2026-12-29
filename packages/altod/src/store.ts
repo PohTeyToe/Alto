@@ -183,33 +183,6 @@ function readHeader(path: string, length: number, flags = 0): Buffer | undefined
   }
 }
 
-/** The box's WAL commits, from both copies of the index header (https://sqlite.org/walformat.html). */
-export function walIndex(path: string) {
-  let header;
-  try {
-    header = readHeader(`${path}-shm`, 96, fsConstants.O_NOFOLLOW);
-  } catch {
-    // The index can be absent or unreadable. The file-time check still has the log's size and time.
-    return;
-  }
-  if (header?.[12] !== 1 || !header.subarray(0, 48).equals(header.subarray(48))) return;
-  // The index uses the checksum in walPages, but both the words and their sums are in native byte order.
-  const words = new Uint32Array(header.buffer, header.byteOffset, 12);
-  if (words[0] !== 3_007_000) return;
-  let [a, b] = [0, 0];
-  for (let i = 0; i < 10; i += 2) {
-    a = (a + words[i]! + b) >>> 0;
-    b = (b + words[i + 1]! + a) >>> 0;
-  }
-  if (words[10] !== a || words[11] !== b) return;
-  // mxFrame, database size, frame checksum and salts identify a commit even when SQLite reuses the log.
-  // iChange survives a TRUNCATE checkpoint, but starts over when SQLite rebuilds the index on open.
-  return {
-    frame: words[4] ? header.toString("hex", 16, 40) : "",
-    change: words[2]!,
-  };
-}
-
 function pageSizeOf(header: Buffer | undefined): number | undefined {
   // SQLite stores 65536 as 1 in the two bytes at offset 16.
   const stored = header?.readUInt16BE(16);
