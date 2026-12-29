@@ -1,0 +1,215 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "alto-ui";
+import { filesFromPick, filesFromZip, nameFrom } from "./importer";
+import { showMarks } from "alto-ui/hidden-marks";
+import { baseName, committed, head, moveTo, oidAt, parentDir } from "./committed";
+import { changes, draftSoon, message, put, repo, setMessage, slugOf } from "./main";
+import { go } from "./navigation";
+import { render } from "./render";
+import { NEW_NAME, rename } from "./repo-name";
+import { fail, say } from "./say";
+import { type Answer, branch, meta, redraw, setAsking, setCreating, setEditing, setIsFile, setPath, setShownBranch, setView } from "./state";
+
+// --- Files in and out
+
+function pick({ accept = "", multiple = false, folder: dir = false } = {}): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = Object.assign(document.createElement("input"), { type: "file", hidden: true, accept, multiple });
+    input.webkitdirectory = dir;
+    const done = () => {
+      resolve([...(input.files ?? [])]);
+      input.remove();
+    };
+    input.addEventListener("change", done);
+    input.addEventListener("cancel", done);
+    document.body.append(input);
+    input.click();
+  });
+}
+
+export function download(name: string, bytes: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }));
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
+
+/** Asks whether an upload replaces `paths`, files with changes not committed yet, goes beside them, or doesn't happen. */
+function ask(paths: string[]): Promise<Answer> {
+  return new Promise((resolve) => {
+    setAsking({
+      paths,
+      answer: (a) => {
+        setAsking(undefined);
+        redraw();
+        resolve(a);
+      },
+    });
+    redraw();
+  });
+}
+
+/** `p` renamed "name (copy).ext", or "(copy 2)" and on, to a path nothing has: no committed file, change or upload. */
+async function copyPath(p: string, taken: Map<string, Uint8Array>): Promise<string> {
+  const dir = parentDir(p);
+  const name = baseName(p);
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  const there = await committed(dir);
+  for (let n = 1; ; n++) {
+    const next = `${dir ? `${dir}/` : ""}${stem} (copy${n > 1 ? ` ${n}` : ""})${ext}`;
+    if (!taken.has(next) && changes.get(next) == null && !there.has(baseName(next))) return next;
+  }
+}
+
+/** Stages uploaded files; a file with changes not committed yet is replaced only once the person says so. False: cancelled. */
+async function stageFiles(files: Map<string, Uint8Array>, into: string, label: string): Promise<boolean> {
+  if (!files.size) {
+    say("There were no files to add.");
+    return false;
+  }
+  const at = new Map([...files].map(([p, data]) => [into ? `${into}/${p}` : p, data]));
+  const clash = [...at].filter(([p, data]) => {
+    const had = changes.get(p);
+    return had != null && !sameBytes(had, data);
+  });
+  if (clash.length) {
+    const answer = await ask(clash.map(([p]) => p));
+    if (answer === "cancel") {
+      say("Nothing was uploaded.");
+      return false;
+    }
+    if (answer === "both")
+      for (const [p, data] of clash) {
+        at.delete(p);
+        at.set(await copyPath(p, at), data);
+      }
+  }
+  // All of them or none: a folder that can't be read throws before the first is staged.
+  const was = new Map(await Promise.all([...at.keys()].map(async (p) => [p, await oidAt(p)] as const)));
+  for (const [p, data] of at) put(p, data, was.get(p) ?? null);
+  if (!message) setMessage(label);
+  draftSoon();
+  say(`${files.size} ${files.size === 1 ? "file" : "files"} ready to commit.`);
+  await go(() => {
+    setView("code");
+    setPath(into);
+    setIsFile(false);
+    setCreating(undefined);
+    setEditing(false);
+  });
+  return true;
+}
+
+/** A repository named "New repository" takes the name of what was imported into it. */
+async function nameAfter(fileName: string) {
+  const name = nameFrom(fileName);
+  if (meta.name === NEW_NAME && name) await rename(name);
+}
+
+export const imports = {
+  async zip(into = "") {
+    const [file] = await pick({ accept: ".zip,application/zip" });
+    if (!file) return;
+    try {
+      if (await stageFiles(filesFromZip(new Uint8Array(await file.arrayBuffer())), into, `Import ${file.name}`)) await nameAfter(file.name);
+    } catch (e) {
+      fail(e);
+    }
+  },
+  async folder(into = "") {
+    const files = await pick({ folder: true, multiple: true });
+    if (!files.length) return;
+    const top = (files[0]!.webkitRelativePath || files[0]!.name).split("/")[0]!;
+    try {
+      // Into an empty repository the folder is the project; into a folder of one, it keeps its name.
+      if ((await stageFiles(await filesFromPick(files, { keepTop: !!head }), into, `Import ${top}`)) && !head) await nameAfter(top);
+    } catch (e) {
+      fail(e);
+    }
+  },
+  async files(into = "") {
+    const files = await pick({ multiple: true });
+    if (!files.length) return;
+    try {
+      await stageFiles(await filesFromPick(files, { keepTop: true }), into, files.length === 1 ? `Add ${files[0]!.name}` : `Add ${files.length} files`);
+    } catch (e) {
+      fail(e);
+    }
+  },
+  async bundle() {
+    const [file] = await pick({ accept: ".bundle,.git" });
+    if (!file) return;
+    say(`Importing ${file.name}…`, 0);
+    try {
+      await repo.importBundle(new Uint8Array(await file.arrayBuffer()));
+      setShownBranch(await repo.defaultBranch());
+      moveTo(await repo.head(branch));
+      await nameAfter(file.name);
+      const n = (await repo.branches()).length;
+      say(`Imported ${n} ${n === 1 ? "branch" : "branches"} with their history.`);
+      await render();
+    } catch (e) {
+      fail(e);
+    }
+  },
+};
+
+export async function downloadBundle() {
+  try {
+    const bytes = await repo.exportBundle();
+    if (!bytes) return say("Commit something first.");
+    const file = `${slugOf(meta.name)}.bundle`;
+    download(file, bytes);
+    say(`Saved ${file}. Clone it with: git clone ${file}`, 6000);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+/** Before an upload replaces files with changes not committed yet: replace them, keep both, or upload nothing. */
+export function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => void }) {
+  const one = paths.length === 1;
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && answer("cancel")}>
+      <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{one ? showMarks(`Replace your changes to ${baseName(paths[0]!)}?`) : `Replace your changes to ${paths.length} files?`}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="grid gap-2">
+              <p>{one ? "This file has changes you haven't committed. The upload would replace them." : "These files have changes you haven't committed. The upload would replace them."}</p>
+              {!one && (
+                <ul className="max-h-40 overflow-y-auto font-mono text-meta">
+                  {paths.map((p) => (
+                    <li key={p} className="truncate">
+                      {showMarks(p)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p>{`Keep both puts the upload beside ${one ? "it" : "each"}, named "(copy)".`}</p>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="outline" onClick={() => answer("both")}>
+            Keep both
+          </AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={() => answer("replace")}>
+            Replace
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

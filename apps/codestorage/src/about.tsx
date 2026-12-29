@@ -1,0 +1,146 @@
+import { Button, cn, Textarea } from "alto-ui";
+import { BookOpen, Cloud, GitBranch, History, Laptop, Pencil, Users } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { type Activity, type LanguageBytes } from "../shared/git";
+import { ContributorsList, LanguageBar } from "./insights";
+import { Boundary } from "alto-ui/boundary";
+import { showMarks } from "alto-ui/hidden-marks";
+import { plural } from "./ui";
+import { head } from "./committed";
+import { cloneUrl, repo, server } from "./main";
+import { go, openHistory, openView } from "./navigation";
+import { render } from "./render";
+import { fail } from "./say";
+import { branchNames, canWrite, editingDescription, setEditingDescription } from "./state";
+import { BADGE, IconButton, NOTE } from "./ui";
+
+// --- Code: About, beside the root
+
+export function About({ readmePath }: { readmePath?: string }) {
+  const at = head;
+  const [desc, setDesc] = useState<string>();
+  const [editingDesc, setEditingDesc] = useState(editingDescription);
+  const [activity, setActivity] = useState<Activity | null>();
+  const [langs, setLangs] = useState<LanguageBytes[] | null>();
+  useEffect(() => {
+    void repo.description().then(setDesc, () => setDesc(""));
+    if (!at) return;
+    void repo.activity(at).then(setActivity, () => setActivity(null));
+    void repo.languages(at).then(setLangs, () => setLangs(null));
+  }, [at]);
+  const edit = (on: boolean) => (setEditingDescription(on), setEditingDesc(on));
+  const save = async (text: string) => {
+    try {
+      await repo.setDescription(text);
+      setEditingDescription(false);
+      await render();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const counting = (got: unknown, ready: ReactNode) => (!at ? <p className={NOTE}>Counted from the first commit.</p> : got === null ? <p className={NOTE}>Couldn't count them.</p> : got === undefined ? <p className={NOTE}>Counting…</p> : ready);
+  const fact = "flex items-center gap-2 text-muted-foreground [&_svg]:size-4";
+  const people = activity?.contributors ?? [];
+  return (
+    <aside aria-label="About" className="grid content-start gap-6 lg:border-l lg:border-foreground/[0.06] lg:pl-8">
+      <section className="grid gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-title">About</h2>
+          {canWrite && <IconButton icon={Pencil} label="Edit the description" onClick={() => edit(true)} />}
+        </div>
+        {editingDesc ? (
+          <form
+            className="grid gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save((e.currentTarget.elements.namedItem("description") as HTMLTextAreaElement).value);
+            }}
+          >
+            <Textarea
+              autoFocus
+              name="description"
+              aria-label="Description"
+              maxLength={350}
+              rows={3}
+              placeholder="What this repository is"
+              defaultValue={desc}
+              onKeyDown={(e) => {
+                if (composing(e)) return;
+                if (e.key === "Enter" && !e.shiftKey && !commitFirst(e)) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                } else if (escapes(e)) void go(() => setEditingDescription(false));
+              }}
+            />
+            <span className="flex justify-end gap-1.5">
+              <Button type="button" variant="ghost" size="sm" onClick={() => void go(() => setEditingDescription(false))}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm">
+                Save
+              </Button>
+            </span>
+          </form>
+        ) : (
+          <p className="text-message">{(desc && showMarks(desc)) || <span className="text-muted-foreground">{desc === undefined ? "" : canWrite ? "No description yet." : "No description."}</span>}</p>
+        )}
+        <ul className="grid gap-1.5">
+          {readmePath && (
+            <li>
+              <button type="button" className={cn(fact, "hover:text-foreground")} onClick={() => document.querySelector("[aria-label=README]")?.scrollIntoView({ block: "start" })}>
+                <BookOpen />
+                Readme
+              </button>
+            </li>
+          )}
+          <li>
+            <button type="button" className={cn(fact, "hover:text-foreground")} onClick={() => openHistory()}>
+              <History />
+              {activity ? `${activity.commits.toLocaleString("en")}${activity.more ? "+" : ""} ${activity.commits === 1 ? "commit" : "commits"}` : "Commits"}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={cn(fact, "hover:text-foreground")} onClick={() => openView("branches")}>
+              <GitBranch />
+              {plural(branchNames.length, "branch", "branches")}
+            </button>
+          </li>
+          <li>
+            <button type="button" className={cn(fact, "hover:text-foreground")} onClick={() => openView("insights")}>
+              <Users />
+              {activity ? plural(people.length, "contributor") : "Contributors"}
+            </button>
+          </li>
+          <li className={fact}>
+            {server ? <Cloud /> : <Laptop />}
+            {server ? (cloneUrl() ? "On the server: git clones and pushes it" : "On the server") : "On this device only"}
+          </li>
+        </ul>
+      </section>
+      <section className="grid gap-3 border-t border-foreground/[0.06] pt-5">
+        <h2 className="text-title">Languages</h2>
+        <Boundary of={langs}>{counting(langs, langs && <LanguageBar langs={langs} />)}</Boundary>
+      </section>
+      <section className="grid gap-3 border-t border-foreground/[0.06] pt-5">
+        <h2 className="flex items-center gap-2 text-title">
+          Contributors
+          {activity && <span className={BADGE}>{people.length}</span>}
+        </h2>
+        {counting(
+          activity,
+          activity && (
+            <>
+              <ContributorsList people={people} total={activity.commits} limit={8} />
+              {people.length > 8 && (
+                <Button variant="link" size="sm" className="justify-self-start px-0" onClick={() => openView("insights")}>
+                  {`and ${people.length - 8} more`}
+                </Button>
+              )}
+            </>
+          ),
+        )}
+      </section>
+    </aside>
+  );
+}

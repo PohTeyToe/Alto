@@ -1,0 +1,277 @@
+import { Button, cn, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "alto-ui";
+import { Copy, Download, Pencil, Trash2 } from "lucide-react";
+import { type ReactNode } from "react";
+import { asText, formatSize, imageType, imageUrl } from "../shared/content";
+import { highlight } from "alto-ui/highlight";
+import { beside } from "../shared/versions";
+import { Boundary } from "alto-ui/boundary";
+import { hasMarks, showMarks } from "alto-ui/hidden-marks";
+import { plural } from "./ui";
+import { BranchPicker } from "./branch-picker";
+import { baseName, head, parentDir, statusOf } from "./committed";
+import { Crumbs } from "./crumbs";
+import { download } from "./import-export";
+import { LatestLine } from "./latest-line";
+import { began, bytesOf, changes, countEdit, keepEdit, keptEdit, put, stage, stageText, undo } from "./main";
+import { isMarkdown, Markdown } from "./markdown-view";
+import { openPath } from "./navigation";
+import { render } from "./render";
+import { copy, fail } from "./say";
+import { branch, canWrite, editing, raw, setEditing, setRaw, setSource, source, type Status } from "./state";
+import { BADGE, Box, BOX_BODY, Dot, Empty, Grow, IconButton, Marks, META, NOTE, PAGE, STATUS_BADGE, TOOLBAR } from "./ui";
+
+export const SHOW_MAX = 2 * 1024 * 1024;
+const HIGHLIGHT_MAX = 512 * 1024;
+
+export const NotHere = ({ p }: { p: string }) => (
+  <Empty>
+    <p>{showMarks(`There is no ${p} on ${branch}.`)}</p>
+    <Button variant="link" onClick={() => openPath("", false)}>
+      Go to the top of the repository
+    </Button>
+  </Empty>
+);
+
+// --- Code: a file
+
+const codeLines = (text: string) => (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
+
+function CodeBlock({ text: written, html }: { text: string; html?: string }) {
+  const text = showMarks(written);
+  const lines = codeLines(text);
+  return (
+    <div className="flex overflow-x-auto font-mono text-meta leading-5">
+      <pre aria-hidden className="sticky left-0 shrink-0 bg-background py-3 pr-3 pl-4 text-right text-muted-foreground/70 select-none dark:bg-[color-mix(in_oklch,var(--background),var(--foreground)_2%)]">
+        {lines.map((_, i) => i + 1).join("\n")}
+      </pre>
+      {html !== undefined ? <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${showMarks(html)}</code>` }} /> : <pre className="flex-1 py-3 pr-4"><code>{text}</code></pre>}
+    </div>
+  );
+}
+
+/** A text box for a file: ⌘S keeps it, Tab types a tab. */
+export function Editor({
+  text,
+  label,
+  placeholder,
+  onDone,
+  onInput,
+  autoFocus = true,
+  ref,
+}: {
+  text: string;
+  label: string;
+  placeholder?: string;
+  onDone: (text: string) => Promise<void>;
+  onInput?: (text: string) => void;
+  autoFocus?: boolean;
+  ref?: React.Ref<HTMLTextAreaElement>;
+}) {
+  return (
+    <Textarea
+      ref={ref}
+      autoFocus={autoFocus}
+      defaultValue={text}
+      onInput={onInput && ((e) => onInput(e.currentTarget.value))}
+      spellCheck={false}
+      aria-label={label}
+      placeholder={placeholder}
+      className="field-sizing-fixed min-h-[60vh] resize-y rounded-none border-0 px-4 py-3 font-mono text-meta leading-5 focus-visible:ring-0 dark:bg-transparent"
+      onKeyDown={(e) => {
+        const area = e.currentTarget;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          void onDone(area.value);
+        } else if (e.key === "Tab" && !e.shiftKey) {
+          e.preventDefault();
+          // As typed, so Undo takes it back; setRangeText where the browser has no insertText.
+          if (!document.execCommand("insertText", false, "\t")) area.setRangeText("\t", area.selectionStart, area.selectionEnd, "end");
+        }
+      }}
+    />
+  );
+}
+
+export async function fileView(p: string): Promise<ReactNode> {
+  const st = await statusOf(p);
+  const data = await bytesOf(p);
+  return (
+    <div className={PAGE}>
+      <div className={TOOLBAR}>
+        <BranchPicker />
+        <Crumbs p={p} file />
+        <IconButton icon={Copy} label="Copy the path" onClick={() => void copy(p, "path")} />
+      </div>
+      {data === undefined ? (
+        <NotHere p={p} />
+      ) : (
+        <>
+          {st !== "added" && (
+            <Box
+              head={
+                <Boundary of={head} instead={<span className={NOTE}>This couldn't be shown.</span>}>
+                  <LatestLine target={p} file />
+                </Boundary>
+              }
+            />
+          )}
+          {await fileBox(p, data, st)}
+        </>
+      )}
+    </div>
+  );
+}
+
+export const Editing = ({ children }: { children: ReactNode }) => <span className="flex items-center gap-2 text-muted-foreground [&_svg]:size-4">{children}</span>;
+
+async function fileBox(p: string, data: Uint8Array | null, st: Status | undefined): Promise<ReactNode> {
+  if (data === null)
+    return (
+      <Box
+        label={showMarks(p)}
+        head={
+          <>
+            <span className={cn(BADGE, STATUS_BADGE.deleted)}>deleted</span>
+            <Grow />
+            <Button variant="outline" size="sm" onClick={() => void undo(p)}>
+              Restore
+            </Button>
+          </>
+        }
+      >
+        <p className={cn(BOX_BODY, "text-muted-foreground")}>Deleted in your changes. Commit to delete it, or restore it.</p>
+      </Box>
+    );
+  const text = asText(data);
+  /** The branch this editor is of: another may be picked while it is still there. */
+  const on = branch;
+  // An edit left open when Alto put the tab to sleep (or the page went): its editor again, with what was typed.
+  const left = keptEdit(p);
+  if (text !== undefined && left && canWrite) setEditing(true);
+  if (text !== undefined && editing) {
+    let area: HTMLTextAreaElement | null = null;
+    const from = () => (area && began.get(area)?.path === p ? began.get(area)!.text : text.replace(/\r\n?/g, "\n"));
+    const done = async (value: string) => {
+      // Back at the text it began from (a text box reads CRLF as LF): nothing to stage, and a save still finishing
+      // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
+      if (value === from()) countEdit();
+      else {
+        // Theirs from another window or device, come in while this was typed: it stays, beside this one.
+        const other = changes.get(p);
+        const its = other && new TextDecoder().decode(other).replace(/\r\n?/g, "\n");
+        if (other && its !== from() && its !== value) put(beside(p, "other device", changes), other, null);
+        if (!(await stageText(p, value, data))) return;
+      }
+      keepEdit(on, p);
+      setEditing(false);
+      await render();
+    };
+    return (
+      <Box
+        label={showMarks(p)}
+        head={
+          <>
+            <Editing>
+              <Pencil />
+              <span>
+                Editing <strong className="text-foreground">{showMarks(baseName(p))}</strong>
+              </span>
+            </Editing>
+            <Grow />
+            {left && left.was !== text.replace(/\r\n?/g, "\n") && <span className={NOTE}>The file changed since you began this edit.</span>}
+            <Button variant="ghost" size="sm" onClick={() => (countEdit(), keepEdit(on, p), setEditing(false), void render())}>
+              Cancel
+            </Button>
+            <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text).catch(fail)}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        {hasMarks(left?.text ?? text) && <Marks>{"This has hidden characters that change the order it reads in. They can't be shown while you edit it."}</Marks>}
+        <Editor
+          ref={(e) => {
+            area = e;
+            if (e && began.get(e)?.path !== p) began.set(e, { path: p, text: left?.was ?? text.replace(/\r\n?/g, "\n") });
+          }}
+          text={left?.text ?? text}
+          label={showMarks(`Edit ${p}`)}
+          onDone={(value) => done(value).catch(fail)}
+          onInput={(value) => keepEdit(on, p, { was: from(), text: value })}
+        />
+      </Box>
+    );
+  }
+  const show = text !== undefined && data.length <= SHOW_MAX;
+  const md = show && isMarkdown(p) && !!text;
+  const lines = text ? codeLines(text) : [];
+  const loc = lines.filter((l) => l.trim()).length;
+  const remove = async () => {
+    await stage(p, null);
+    if (st === "added") return openPath(parentDir(p), false);
+    await render();
+  };
+  let body: ReactNode;
+  if (show && !text) body = <p className={cn(BOX_BODY, "text-muted-foreground")}>This file is empty.</p>;
+  else if (md && !source) body = <Markdown text={text!} p={p} />;
+  else if (show && raw) body = <pre className="overflow-x-auto px-4 py-3 font-mono text-meta leading-5">{showMarks(text!)}</pre>;
+  else if (show) {
+    const html = data.length <= HIGHLIGHT_MAX ? await highlight(text!, p).catch(() => undefined) : undefined;
+    body = <CodeBlock text={text!} html={html} />;
+  } else if (imageType(p)) {
+    const url = imageUrl(p, data)!;
+    body = (
+      <div className="grid place-items-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
+        <img className="max-h-[70vh] max-w-full" src={url} alt={showMarks(p)} onLoad={() => URL.revokeObjectURL(url)} onError={() => URL.revokeObjectURL(url)} />
+      </div>
+    );
+  } else body = <p className={cn(BOX_BODY, "text-muted-foreground")}>{text === undefined ? "A binary file." : "Too large to show here."}</p>;
+  return (
+    <Box
+      label={showMarks(p)}
+      head={
+        <>
+          {md && (
+            <span role="group" aria-label="Show as" className={SEGMENTS}>
+              {(
+                [
+                  ["Preview", false],
+                  ["Code", true],
+                ] as const
+              ).map(([label, on]) => (
+                <button key={label} type="button" aria-pressed={source === on} className={cn(SEGMENT, source === on && SEGMENT_ON)} onClick={() => (setSource(on), void render())}>
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
+          <span className={META}>
+            {show && (
+              <>
+                {`${plural(lines.length, "line")} (${loc.toLocaleString("en")} loc)`}
+                <Dot />
+              </>
+            )}
+            {formatSize(data.length)}
+          </span>
+          {st && <span className={cn(BADGE, STATUS_BADGE[st])}>{st}</span>}
+          <Grow />
+          <span className="flex items-center gap-0.5">
+            {show && (!md || source) && (
+              <Button variant="ghost" size="sm" aria-pressed={raw} title="Show it as plain text" className="aria-pressed:bg-muted" onClick={() => (setRaw(!raw), void render())}>
+                Raw
+              </Button>
+            )}
+            {show && <IconButton icon={Copy} label="Copy the file" onClick={() => void copy(text!, "file")} />}
+            <IconButton icon={Download} label="Download" onClick={() => download(baseName(p), data)} />
+            {canWrite && show && <IconButton icon={Pencil} label="Edit this file" onClick={() => (setEditing(true), void render())} />}
+            {canWrite && <IconButton icon={Trash2} label="Delete this file" className="hover:text-destructive" onClick={() => void remove().catch(fail)} />}
+          </span>
+        </>
+      }
+    >
+      {show && hasMarks(text!) && (!md || source) && <Marks />}
+      <Boundary of={body}>{body}</Boundary>
+    </Box>
+  );
+}
