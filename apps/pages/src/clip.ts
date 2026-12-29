@@ -67,7 +67,7 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   if (close < 0) return undefined;
   const held = (from: number, to: number) => lines.slice(from + 1, to).join("\n");
   const path = SANDBOX.exec(lines[i]!)?.[1];
-  // A grid is a fence a box: one right after another are a row, and an empty line starts the next row.
+  // Adjacent fences share a row. One blank line starts a new row and two start a new grid.
   if (CELL.test(lines[i]!)) {
     const rows: Cell[][] = [[]];
     let end = close;
@@ -86,8 +86,10 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
       rows.at(-1)!.push({ name, html: held(at, shuts) });
       end = shuts;
       at = end + 1;
-      while (at < lines.length && !lines[at]!.trim()) at++;
-      if (at > end + 1) rows.push([]);
+      if (at < lines.length && !lines[at]!.trim()) {
+        at++;
+        rows.push([]);
+      }
     }
     return { block: { kind: "grid", text: gridText(rows) }, end };
   }
@@ -349,7 +351,7 @@ const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### "
 /** A table as Markdown: its headings between bars, a line of dashes, and a line a row. */
 const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---"), ...rows.slice(1)].map((row, i) => `| ${row.map((cell) => (i === 1 ? cell : toCell(cell))).join(" | ")} |`).join("\n");
 
-/** Blocks as Markdown, with an empty line between those that aren't rows of one list. */
+/** Blocks as Markdown, with one blank line between blocks, two between grids and none between list items. */
 export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
@@ -368,6 +370,7 @@ export function toText(blocks: Loose[]): string {
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
       const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
       const next = blocks[i + 1];
+      if (b.kind === "grid" && next?.kind === "grid") return line + "\n\n\n";
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");
     })
     .join("");

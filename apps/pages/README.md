@@ -28,7 +28,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   columns. The alert gives the table's starting line so you can split it and try again.
   The same goes for any block over 20,000 characters, as the page's file counts
   them: a table with the quotes around its cells, a sandbox with all its files.
-- **HTML grids.** If the name after `html grid` exceeds 80 UTF-16 code units,
+- **HTML grids.** In Markdown, adjacent `html grid` fences form columns in one
+  row. One blank line starts a new row. Two or more start a new grid.
+  If the name after `html grid` exceeds 80 UTF-16 code units,
   Pages stops the Markdown import or plain-text paste and shows which line
   to edit. An emoji can count as more than one unit.
 - **Subpages and links.** A page can be inside another (its `parent`), and a
