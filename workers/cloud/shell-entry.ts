@@ -739,7 +739,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const hashes = a < 0 || b < 0 ? undefined : await (logPath[1] === "inclusion" ? recovery.inclusion(a, b) : recovery.consistency(a, b));
       return hashes ? json({ hashes }, 200, open) : fail("bad-request", "The log has no such tree or entry.", 400);
     }
-    // Mint's public files (workers/cloud/apps/publishing/mint-store.ts): its apps' DID documents and feeds, and each store's catalog. Public like
+    // Mint's public files (MintStore): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
     // there for whoever is given its link (Mint's page and CLI print it), and nothing in Alto reads it.
     // On the host their DIDs name alone, never alto-os.com.

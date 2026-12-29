@@ -30,7 +30,7 @@
 //   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
 //   SignInRenewals  one: sign-in renewals in flight, and installed apps' sign-in hand-offs (renewals.ts)
 //   OAuthClients    one: registered OAuth clients and their rate limits (oauth/clients.ts)
-//   MintStore       one per Mint store (mint-store.ts)
+//   MintStore       one per Mint store
 //   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)
 //   AgentbaseHost   one per Agentbase host, a person's machine that runs agents for them: its socket and its
 //                   sessions' state (agentbase.ts)

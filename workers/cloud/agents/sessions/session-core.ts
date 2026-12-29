@@ -1172,7 +1172,7 @@ export class SessionCore {
         refusal = (JSON.parse(text) as typeof refusal | null) ?? {};
       } catch {}
       // The runner's own refusals, in words for the session page.
-      // no-mcp: the runner's, for a build that doesn't declare alto.mcp. no-onmcp: the runtime's (runtime.ts), for one
+      // no-mcp: the runner's, for a build that doesn't declare alto.mcp. no-onmcp: the runtime's, for one
       // that declares it with no onMcp in its backend.
       if (refusal.error === "no-onmcp") throw refused(`${f.name}'s app declares agent tools (alto.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
       if (refusal.error === "no-mcp") throw refused(`${f.name}'s app serves no agent tools (it doesn't declare alto.mcp), so it can't be opened in a session.`);

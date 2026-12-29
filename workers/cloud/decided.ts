@@ -24,7 +24,7 @@ export const DOUBT_MS = 10_000;
 
 /**
  * When the person made the grant change a PUT …/apps carries, on the cloud's clock. Two rules decide which stands
- * (decided.ts), and each needs its own answer: one device's changes go in the order of its clicks (decidedBy, a number
+ * (stands), and each needs its own answer: one device's changes go in the order of its clicks (decidedBy, a number
  * that only grows), and different devices' by the time of the click, this, with the no winning while the two are too
  * close to tell. The device sends when it was made (?at=) and its clock as it sends (?now=), both on its own clock, so
  * only their difference counts, its age, and a device's clock that runs ahead or behind changes nothing. The age is
@@ -38,7 +38,7 @@ export function decidedAt(request: Request, now = Date.now()): number {
   return now - Math.min(Math.max(sent - at, 0), DECIDED_AGE_MAX_MS);
 }
 
-/** The device a change was made on (?device=) and the click's place on its clock (?seq=), for decided.ts; none from an older page. */
+/** The device a change was made on (?device=) and the click's place on its clock (?seq=), for stands; none from an older page. */
 export function decidedBy(request: Request): By | undefined {
   const q = new URL(request.url).searchParams;
   const device = q.get("device") ?? "";

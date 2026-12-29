@@ -28,7 +28,7 @@ declare module "cloudflare:workers" {
   }
   export interface FacetStub {
     fetch(request: Request): Promise<Response>;
-    // RPC methods of the wrapped app class (workers/cloud/runtime/facet/platform.ts).
+    // RPC methods of the wrapped app class (wrap).
     [method: string]: any;
   }
   export interface DurableObjectId {
