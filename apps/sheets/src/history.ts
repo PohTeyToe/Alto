@@ -12,14 +12,15 @@ import { addrAfter, asChange, bounds, inputAfter, movesSince, parseRange, sameCe
  *            someone changed since, or whose row is gone or was sorted, is left as it is
  *   sort     where the rows are, the cells the sort changed as they were, and every cell in its rows as it left them;
  *            taken back whole or not at all (a sort undone isn't redone: sort again from the menu)
- *   insert   rows put in before `row` (from 1); taken back only while they are empty
+ *   insert   rows put in before `row` (from 1); taken back only while they are empty, and made again by putting
+ *            those rows back
  *   delete   rows deleted from `row`, with their cells (`gone`) and the formulas that read them (`mend`), which go
  *            back together
  */
 export type Step =
   | { kind: "cells"; before: Snapshot; after: Snapshot; n: number }
   | { kind: "sort"; range: string; before: Snapshot; rows: Cells; n: number }
-  | { kind: "insert"; row: number; count: number; n: number }
+  | { kind: "insert"; row: number; count: number; n: number; mend?: Mend }
   | { kind: "delete"; row: number; count: number; gone: Cells; mend: Mend; n: number };
 
 type Send = Statewire.CommandsProxy<Commands>;
@@ -57,8 +58,11 @@ export function replaying(step: Step, back: boolean, sheet: { cells: Cells; move
   }
   // Undoing an insert, or redoing a delete, deletes; the other two put rows in.
   if (step.kind === "insert") {
-    if (back) return { run: (commands) => commands.deleteRows(step.row, step.count, step.n, true).then((done) => ({ kind: "insert", row: done.row, count: step.count, n: done.moves })) };
-    return { run: (commands) => commands.insertRows(step.row, step.count, step.n).then((done) => ({ kind: "insert", row: done.row, count: step.count, n: done.moves })) };
+    if (back) return { run: (commands) => commands.deleteRows(step.row, step.count, step.n, true).then((done) => ({ kind: "insert", row: done.row, count: step.count, mend: done.mend, n: done.moves })) };
+    // The rows the undo deleted go back, as deleted rows do (they were empty), and the formulas that read them read
+    // them again (`mend`): the delete and this leave no trace, so what was typed in them before the undo is found
+    // there again by the steps that follow. Fresh rows put in by a plain insert would be other rows to the file.
+    return { run: (commands) => commands.restoreRows(step.row, step.count, {}, step.mend ?? {}, step.n).then((done) => ({ kind: "insert", row: done.row, count: step.count, n: done.moves })) };
   }
   if (back) {
     return {

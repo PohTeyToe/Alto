@@ -130,7 +130,8 @@ type Waiting =
   | { do: "sort"; descending: boolean }
   | { do: "format"; change: Change }
   | { do: "replay"; back: boolean }
-  | { do: "paste"; text: string; id: string };
+  | { do: "paste"; text: string; id: string }
+  | { do: "cut"; g: Range; id: string; n: number };
 /** How long the grid waits for the file to answer a row move before it gives up on what was done meanwhile, in milliseconds. */
 const ROWS_WAIT = 5000;
 /**
@@ -731,7 +732,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     else if (w.do === "sort") sort(w.descending);
     else if (w.do === "format") format(w.change);
     else if (w.do === "replay") replay(w.back);
-    else pasteText(w.text, w.id);
+    else if (w.do === "paste") pasteText(w.text, w.id);
+    else {
+      // The cells that were cut, where they are now: emptied, and what is on the clipboard pastes as a cut. If their
+      // rows aren't together any more, they stay, and the clipboard holds a copy.
+      const since = movesSince(moves, w.n);
+      const g = since && rangeAfter(w.g, since);
+      if (!g) return;
+      if (copied.current?.id === w.id) copied.current.cut = true;
+      perform(clearing(cells, g));
+    }
   }
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
@@ -760,9 +770,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData(COPY_ID, id);
     e.preventDefault();
-    // A cut while the grid waits for rows copies, and clears nothing.
-    copied.current = { id, g, cells: block, cut: cut && canEdit && !waits() };
-    if (cut && canEdit && !waits()) perform(clearing(cells, g));
+    // The clipboard is filled now, with the event. While the grid waits for rows, a cut's cells are emptied in its turn.
+    const later = cut && canEdit && hold({ do: "cut", g, id, n: moves.n });
+    copied.current = { id, g, cells: block, cut: cut && canEdit && !later };
+    if (cut && canEdit && !later) perform(clearing(cells, g));
   }
 
   /**
@@ -812,7 +823,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   async function importCsv(file: File) {
-    if (!canEdit || waits() || !commit()) return;
+    if (!canEdit) return;
+    if (waits()) return setProblem("Your rows are still on their way to the file, so the CSV wasn't imported. Import it again in a moment.");
+    if (!commit()) return;
     if (file.size > MAX_FILE_BYTES) return setProblem(`That file is ${(file.size / 1e6).toFixed(1)} MB; a sheet takes a CSV of up to ${MAX_FILE_BYTES / 1e6} MB.`);
     const rows = parseRows(await file.text(), ",");
     const h = rows.length;
@@ -886,6 +899,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget || composing(e)) return;
+    // What the grid leaves to the browser goes to it at once: ⌘C, ⌘X and ⌘V, which come back as copy, cut and paste
+    // (those wait in their own way), and its own shortcuts.
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !["z", "y", "b", "a"].includes(e.key.toLowerCase())) return gridKey(e);
     // This page's rows are on their way: the key waits for them, behind what was done before it.
     if (hold({ do: "key", key: { key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, preventDefault: () => undefined } })) return e.preventDefault();
     gridKey(e);
