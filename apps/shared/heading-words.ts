@@ -24,15 +24,19 @@ const words = new Words();
 
 /** How much of a heading is read: far more than a title shows, and little enough for marked, which reads marks inside marks by calling itself. */
 const SOURCE_MAX = 2000;
+/** The address of a picture written into the text: longer than any words, so it goes before the text is cut. */
+const PICTURE = /([(<])data:image\/[\w.+;=-]*,[^\s)>]*/gi;
 
-/** The words of a heading's `text`, on one line, read by the `lexer` that found it; "" when it has none. One that can't be read stays as it is written. */
+/** The words of a heading's `text`, on one line, read by the `lexer` that found it; "" when it has none. */
 export function headingWords(lexer: Lexer, text: string): string {
-  const source = text.slice(0, SOURCE_MAX);
-  let title = source;
+  // An address that a cut left open, here or before, is ended: it would be read as words.
+  const source = text.replace(PICTURE, "$1data:").slice(0, SOURCE_MAX).replace(/\]\([^)]*$/, "](#)");
+  let title: string;
   try {
     title = parser.parseInline(lexer.inlineTokens(source), words);
   } catch {
-    // Its marks stay in the title.
+    // It can't be read: as it is written, without its marks and addresses.
+    title = source.replace(/!?\[|\]\([^)]*\)?|[\]*_~`]/g, "");
   }
   return title.replace(/\s+/g, " ").trim();
 }
