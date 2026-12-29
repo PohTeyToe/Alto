@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Order, type SortBy } from "./files";
+import { type Order, type SortBy } from "./facets";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 export const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);

@@ -2,7 +2,8 @@ import { DashboardSquareAddIcon, FileAddIcon, FolderAddIcon, HardDriveIcon, Uplo
 import { Plate } from "alto-ui/app-info";
 import { Avatar, Icon, Item, Line, Sub, useNarrow } from "alto-ui/kit";
 import { Fragment } from "react";
-import { filters, makesApps, NO_FILTER, type Choices, type Filter } from "./files";
+import { filters, NO_FILTER, type Choices, type Filter } from "./facets";
+import { makesApps } from "./files";
 import { WIDE, VIEWS, placeIcon, type Browse, useBrowse } from "./browse-context";
 
 // --- The menus. The bar has New and one Filter menu, of the look, the order and the filter; a right press on the page all of them; a right press on a thing, and the

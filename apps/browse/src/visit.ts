@@ -1,4 +1,5 @@
-import { ASKS, NO_FILTER, samePlace, type Filter, type Place } from "./files";
+import { ASKS, NO_FILTER, type Filter } from "./facets";
+import { samePlace, type Place } from "./files";
 import { type Had } from "./browse-context";
 
 /**

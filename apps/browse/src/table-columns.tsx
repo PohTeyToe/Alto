@@ -5,7 +5,8 @@ import { type ListedApp, type Told } from "alto-ui/app-info/says";
 import { Icon, Tip } from "alto-ui/kit";
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { daysLeft } from "alto-ui/files";
-import { appsOf, fromOf, hasLink, saysFrom, saysTools, says, updateWord, type Entry, type FilterBy, type SortBy, listsApps } from "./files";
+import { updateWord, type FilterBy, type SortBy } from "./facets";
+import { appsOf, fromOf, hasLink, saysFrom, saysTools, says, type Entry, listsApps } from "./files";
 import { type Browse } from "./browse-context";
 import { SharedWith, ToolGroup, EventGroup, StartPage, Says, Packages, Connected, Permitted, Author, openedOf, sizeOf, whatOf } from "./entry-parts";
 

@@ -17,7 +17,8 @@ import { type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk
 import { type ListedApp } from "alto-ui/app-info/says";
 import { type AnyIcon } from "alto-ui/kit";
 import { createContext, useContext, type HTMLAttributes } from "react";
-import { type sortsOf, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type Shape } from "./files";
+import { type Choices, type Filter, type Order, type Shape, type sortsOf } from "./facets";
+import { type Entry, type FileEntry, type Place } from "./files";
 import { type TableColumns, type PageSize } from "./table-columns";
 
 /** `cards`: the Default view, with a tab for each kind of thing. */

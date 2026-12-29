@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
-import { groupsOf, type Entry } from "./files";
+import { groupsOf } from "./facets";
+import { type Entry } from "./files";
 import { useBrowse } from "./browse-context";
 
 /** Things in the groups their order makes, each under its name. What Search found is best match first, so it has none. */

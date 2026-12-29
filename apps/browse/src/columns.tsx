@@ -1,7 +1,8 @@
 import { Icon, ScrollFade } from "alto-ui/kit";
 import { useEffect, useRef } from "react";
 import { pathTo } from "alto-ui/files";
-import { folderInOrder, hostLabel, placeName, type Entry } from "./files";
+import { folderInOrder } from "./facets";
+import { hostLabel, placeName, type Entry } from "./files";
 import { useBrowse } from "./browse-context";
 import { Glyph, Name, SharedMark } from "./entry-parts";
 import { useOption, leadOf } from "./use-option";

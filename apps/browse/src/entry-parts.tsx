@@ -11,7 +11,8 @@ import { drivePicture, folderPicture } from "alto-ui/folder";
 import { type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { daysLeft, fileKind, formatSize, isDraft } from "alto-ui/files";
-import { appAwaited, appUnlisted, changedAt, opensInTrash, countIn, pinsIn, filesOf, hasLink, isCounted, items, peopleIn, holderOf, ROLES, whereIs, authorIn, type Entry } from "./files";
+import { authorIn, ROLES } from "./facets";
+import { appAwaited, appUnlisted, changedAt, opensInTrash, countIn, pinsIn, filesOf, hasLink, isCounted, items, peopleIn, holderOf, whereIs, type Entry } from "./files";
 import { placeIcon, type Browse, useBrowse } from "./browse-context";
 import { MenuItems } from "./entry-menu";
 
