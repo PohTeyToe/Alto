@@ -34,7 +34,7 @@ import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, 
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
-import { BLOB_LIMITS, BlobError, Blobs, deleteAllUnder, r2Objects, type BlobInfo, type BlobRoom } from "../../files/storage/blobs";
+import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../integrations/connections/connections";
@@ -51,6 +51,7 @@ import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { FileGone } from "./runner-errors";
+import { RunnerBlobs } from "./runner-blobs";
 import { RunnerExport } from "./runner-export";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
@@ -4561,74 +4562,34 @@ export class AppRunner extends DurableObject<Env> {
     return this.#blobStore;
   }
 
-  // --- More room for files
+  readonly #blobApi = new RunnerBlobs({
+    blobs: () => this.#blobs(),
+    charge: () => this.#budget.charge(),
+    purging: () => this.#meta()?.purging,
+    storage: () => this.#running()?.storage,
+    indexRoom: (meta) => this.#index(meta, "room"),
+    saved: () => this.#saved("attachment"),
+    tellStored: () => this.#tellStored(),
+  });
 
+  #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
+    return this.#blobApi.storageCall(request, meta, call, isOwner);
+  }
 
-  /**
-   * The shell's _storage { bytes }: Alto's prompt gave this file room for that many bytes of blobs, or App info took
-   * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
-   * a frame (the shell's relay refuses it, packages/protocol/src/shell-calls.ts shellOnlyCall). More room needs a build that declares
-   * alto.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
-   */
-  async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    if (request.method !== "POST") return fail("method", "POST.", 405);
-    if (!isOwner) return fail("forbidden", "Only the file's owner gives it room.", 403);
-    if (call.via || call.agent) return fail("forbidden", "Only Alto's own prompt gives a file room.", 403);
-    const body = (await jsonBody(request)) as { bytes?: unknown } | null;
-    const bytes = body?.bytes;
-    if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
-    const blobs = await this.#blobs();
-    const previousBytes = blobs.room().bytes;
-    if (bytes > previousBytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare alto.storage.", 409);
-    let room: BlobRoom;
-    try {
-      room = blobs.setRoom(bytes);
-    } catch (e) {
-      if (e instanceof BlobError) return json({ error: e.code, message: e.message, most: blobs.room().most }, 409);
-      throw e;
-    }
-    if (room.bytes > previousBytes) this.#saved("attachment");
-    await this.#index(meta, "room");
-    log("storage", { app: meta.app, class: meta.className, bytes: room.bytes });
-    return json({ storage: room });
-  }
-  async #blobCall<T>(fn: (b: Blobs) => T | Promise<T>): Promise<T> {
-    this.#budget.charge();
-    try {
-      return await fn(await this.#blobs());
-    } catch (e) {
-      // A plain Error with the code in front: what crosses to the app's isolate is its message.
-      if (e instanceof BlobError) throw new Error(`${e.code}: ${e.message}`);
-      throw e;
-    }
-  }
-  async platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
-    // Sent before the app ended (#purge): it would stay in the bucket after everything else is gone.
-    if (this.#meta()?.purging) throw new FileGone();
-    try {
-      const put = await this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
-      this.#saved("attachment");
-      return put;
-    } finally {
-      // Smaller than before, or it failed after it was counted.
-      void this.#tellStored();
-    }
+  platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
+    return this.#blobApi.put(key, bytes, options);
   }
   platformBlobHead(key: unknown) {
-    return this.#blobCall((b) => b.head(key));
+    return this.#blobApi.head(key);
   }
-  async platformBlobPart(key: unknown, n: unknown): Promise<ArrayBuffer | null> {
-    const part = await this.#blobCall((b) => b.part(key, n));
-    return part ? (part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) as ArrayBuffer) : null;
+  platformBlobPart(key: unknown, n: unknown): Promise<ArrayBuffer | null> {
+    return this.#blobApi.part(key, n);
   }
-  async platformBlobDelete(key: unknown) {
-    const deleted = await this.#blobCall((b) => b.delete(key));
-    if (deleted) this.#saved("attachment");
-    void this.#tellStored();
-    return deleted;
+  platformBlobDelete(key: unknown) {
+    return this.#blobApi.delete(key);
   }
   platformBlobList(options: unknown) {
-    return this.#blobCall((b) => b.list((options ?? {}) as { after?: unknown; limit?: unknown }));
+    return this.#blobApi.list(options);
   }
 
   platformSchedule(at: unknown, data: unknown, options?: unknown): Promise<string> {
