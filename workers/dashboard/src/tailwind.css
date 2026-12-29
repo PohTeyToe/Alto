@@ -1,6 +1,6 @@
 /*
  * The shell's styles: Tailwind v4, through @tailwindcss/vite. Its pages and components are drawn with utilities in
- * their class names (workers/dashboard/design.md); this file is the theme they name, and what utilities don't express.
+ * their class names (workers/dashboard/DESIGN.md); this file is the theme they name, and what utilities don't express.
  * Utilities are made for the words in the shell's own code and in @assistant-ui/trajectory's transcript
  * (TrajectoryTranscript, which AgentTranscript draws). Colours are the shell's tokens, under shadcn's names where it
  * has one; dark is <html data-theme="dark">. No global preflight: the shell relies on the browser's defaults where it
@@ -268,7 +268,7 @@ pre:where(:not(.explore-page *)) {
 :root {
   /* This sheet applied (src/shell/shell-styles.ts checks it as the page starts). */
   --alto-shell-css: 1;
-  /* The Alto design system's tokens (Base, src/styles/tokens.json, its os- set; design.md): corners, then colours;
+  /* The Alto design system's tokens (Base, src/styles/tokens.json, its os- set; DESIGN.md): corners, then colours;
      type is above. Every rule takes its corner from this scale, and nothing is heavier than 500. */
   --radius-xs: 5px;
   --radius-sm: 7px;
