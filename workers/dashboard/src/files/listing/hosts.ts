@@ -1,7 +1,7 @@
 import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
-import type { AppSummary } from "../../apps/records/model";
+import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
@@ -33,15 +33,7 @@ export interface CloudListed extends Listed {
 }
 
 /** Runs `list` for each app that may have LiveWorkers (apps from a URL have none). */
-const eachApp = (apps: AppSummary[], list: (app: AppSummary, full: ReturnType<typeof backendApp> | undefined) => Promise<unknown>) =>
-  Promise.all(
-    apps
-      .filter((a) => !a.remote)
-      .map(async (a) => {
-        const full = await getApp(a.id);
-        await list(a, full && backendApp(full));
-      }),
-  );
+const eachApp = (apps: AppSummary[], list: (app: AppSummary) => Promise<unknown>) => Promise.all(apps.filter((a) => !a.remote).map(list));
 
 const NO_TREE: CloudTreeSoFar = { files: [], folders: [], trash: [], sessions: [], apps: new Set(), waiting: new Set(), silent: new Set() };
 
@@ -132,14 +124,16 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
   };
   const answer = Promise.all([
     reading.then((read) => read?.whole.catch(() => {})),
-    eachApp(apps, async (a, full) => {
-      const there = full && (await inTree(a.bundleId));
+    eachApp(apps, async (a) => {
+      const there = await inTree(a.bundleId);
       if (there) {
         own.set(a.id, there);
         if (!there.unread) void rememberHome(a.bundleId, CLOUD, there.entries.find((e) => e.home)?.id).catch(() => {});
         return got?.();
       }
       // One the tree doesn't have, or with no tree, is asked for by itself: that also has the cloud note it, for the tree to have it from then on.
+      const record = listedTo && (await getApp(a.id));
+      const full = record && record.bundleId === a.bundleId && sameInstall(record, a) && backendApp(record);
       const [listed, trash] = full ? await Promise.all([listLiveWorkers(full, []), listTrash(full)]) : [{ entries: [], missing: [] }, []];
       own.set(a.id, { entries: listed.entries, trash: trash ?? [], unread: listed.missing.length > 0 || !trash });
       got?.();
@@ -172,8 +166,9 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
   const stop = new AbortController();
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
-  const asked = eachApp(apps, async (a, full) => {
-    const list = await (full ? host.list(full, stop.signal) : Promise.resolve([])).catch((e: unknown) => {
+  const asked = eachApp(apps, async (a) => {
+    const full = await getApp(a.id);
+    const list = await (full ? host.list(backendApp(full), stop.signal) : Promise.resolve([])).catch((e: unknown) => {
       // A refusal is an answer (its status); no answer isn't.
       unread ||= typeof (e as { status?: unknown }).status !== "number";
       return [];
