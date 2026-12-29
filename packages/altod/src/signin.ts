@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { validateHeaderValue } from "node:http";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, clocksDiffer, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
-import { cors, readCapped, seeOther } from "./http.ts";
+import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, cors, readCapped, seeOther } from "./http.ts";
 import { HOST_API, SIGN_IN_ENDED, cookieOf } from "./kit.ts";
 import { AUTHORIZE_PATH, approvePage, errorPage, loginPage, page } from "./pages.ts";
 import { checkPassword, lockout } from "./password.ts";
@@ -23,11 +23,9 @@ const CODE_MS = 60_000;
 const PASSWORD_CHANGED = "The password changed just now. Type the new one.";
 const PENDING_MS = 10 * 60_000;
 const CLIENT_CACHE_MS = 5 * 60_000;
-export const CLIENT_DOC_BYTES = 16 * 1024;
 const CLIENT_FETCH_MS = 5_000;
-/** Client documents kept at once, and fetched at once: what anyone who can reach the page can make the host hold or ask. */
+/** Client documents kept at once. */
 const MAX_CLIENTS = 100;
-export const MAX_CLIENT_FETCHES = 4;
 
 interface SignInOptions {
   store: Store;
