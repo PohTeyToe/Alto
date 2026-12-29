@@ -398,6 +398,15 @@ export async function land({ name, check, landed, argv = process.argv.slice(2), 
     phase("install", "the lockfile moved");
   }
 
+  /** Stops land when HEAD is no longer `sha`: a branch switched, or a commit made, in this worktree while land ran. */
+  async function stillAt(sha) {
+    const now = (await git(["rev-parse", "HEAD"])).trim();
+    if (now === sha) return;
+    // The builder's to fix, not a failed land.
+    step = "";
+    throw new Error(`land: HEAD moved from ${sha.slice(0, 8)} to ${now.slice(0, 8)} while land ran (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
+  }
+
   /** The repo's own check of the branch, on main as it was last fetched. */
   async function checkBranch() {
     if (!check) return;
@@ -474,10 +483,7 @@ export async function land({ name, check, landed, argv = process.argv.slice(2), 
     step = "";
     await refuseUnlandable(main, start);
     // What it rebases is what it was started on: a checkout switched or committed to during the fetch stops it.
-    const now = (await git(["rev-parse", "HEAD"])).trim();
-    if (now !== start) {
-      throw new Error(`land: HEAD moved from ${start.slice(0, 8)} to ${now.slice(0, 8)} while land fetched (a branch switch or a commit); nothing was rebased or pushed. Run pnpm land again.`);
-    }
+    await stillAt(start);
     step = "trace";
     await carryTraces(main, start);
     await rebase(main);
@@ -495,25 +501,19 @@ export async function land({ name, check, landed, argv = process.argv.slice(2), 
     for (let attempt = 1; ; attempt++) {
       // What this attempt pushes is what it rebased (and installed and checked): a checkout switched or committed to
       // meanwhile stops it, never rebases or lands in its place.
-      const before = (await git(["rev-parse", "HEAD"])).trim();
-      if (before !== prepared) {
-        step = "";
-        throw new Error(`land: HEAD moved from ${prepared.slice(0, 8)} to ${before.slice(0, 8)} while land ran (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
-      }
+      await stillAt(prepared);
       const oldMain = main;
       step = "fetch";
       main = await fetchMain();
       if (main !== oldMain) {
-        const after = (await git(["rev-parse", "HEAD"])).trim();
-        if (after !== before) {
-          step = "";
-          throw new Error(`land: HEAD moved from ${before.slice(0, 8)} to ${after.slice(0, 8)} while land fetched (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
-        }
+        await stillAt(prepared);
+        const before = prepared;
         await rebase(main);
         prepared = (await git(["rev-parse", "HEAD"])).trim();
         phase("rebase", `onto ${main.slice(0, 8)}`);
         await installIfMoved(before, "HEAD");
         await checkBranch();
+        await stillAt(prepared);
       }
       await lookOver(main, prepared);
       const result = await push(prepared);
