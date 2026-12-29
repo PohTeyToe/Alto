@@ -81,6 +81,8 @@ interface PartProps {
   resetOn?: unknown;
   /** What the notice's button does, where the shell can open it again. The notice goes once the part shows again. */
   again?: { label: string; run: () => void };
+  /** Which one it is, where several of the name are mounted, as each open file's: its notice is its own, and goes as this one no longer shows. */
+  of?: string;
   /** Whether it shows now, for one that is mounted while closed. */
   shows?: boolean;
   /** Shown until its code is here. */
@@ -89,13 +91,11 @@ interface PartProps {
   onFail?: () => void;
   children: ReactNode;
 }
-/** What the notice of each part that can be opened again said. */
-const said = new Map<PartName, string>();
 /** In such a part: it is drawn, so it is back. */
-function Back({ name, shows }: { name: PartName; shows: boolean }) {
+function Back({ notice, shows }: { notice: string; shows: boolean }) {
   useEffect(() => {
-    if (shows) noticeAway(said.get(name) ?? "");
-  }, [name, shows]);
+    if (shows) noticeAway(notice);
+  }, [notice, shows]);
   return null;
 }
 /**
@@ -104,24 +104,26 @@ function Back({ name, shows }: { name: PartName; shows: boolean }) {
  * by itself, so it can't fail in a loop: only as it is mounted anew, or `resetOn` changes. What the person typed in it isn't the
  * app's under it, so the keyboard goes to nobody. One whose code didn't load offers a reload (stale-chunks.ts).
  */
-export function LazyPart({ name, title, resetOn, again, shows, loading = null, onFail, children }: PartProps) {
+export function LazyPart({ name, title, resetOn, again, of, shows = true, loading = null, onFail, children }: PartProps) {
+  const its = `part/${name} ${of ?? ""}`;
+  useEffect(() => (of !== undefined && shows ? () => noticeAway(its) : undefined), [of, shows, its]);
   const failed = (error: unknown) => {
     keepsFocus();
     onFail?.();
     const stale = isStaleChunk(error);
     if (!stale) fileShellError(`part/${name}`, reportMessage(error));
     // Closed, as one is drawn right after it failed, nobody saw it go: the notice there is, with how it was, stays.
-    if (!title || shows === false) return;
+    if (!title || !shows) return;
     if (stale) return void offerCurrent(error);
     const words = `${title} closed because something went wrong.`;
-    if (again) said.set(name, words);
-    notice(words, again ?? { label: "OK", run: () => {} }, !!again);
+    if (again) notice(words, again, true, its);
+    else notice(words, { label: "OK", run: () => {} });
   };
   return (
     <ErrorBoundary resetOn={resetOn} fallback={() => null} onError={failed}>
       <Suspense fallback={loading}>
         {children}
-        {again && <Back name={name} shows={shows ?? true} />}
+        {again && <Back notice={its} shows={shows} />}
       </Suspense>
     </ErrorBoundary>
   );

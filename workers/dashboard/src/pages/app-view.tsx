@@ -1000,7 +1000,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       {/* A draft made without an account says so itself (GuestDraft). */}
       {app && liveFile && !liveFile.guest && !liveFile.unmade && !error && !access && (
         // It goes alone: the draft goes on under it, and its notice saves in its place, as the key does.
-        <LazyPart name="save-bar" title="The Save bar" again={{ label: "Save", run: () => void saveTab(id) }} resetOn={active}>
+        <LazyPart name="save-bar" of={id} title={`The Save bar of ${liveFileTitle(liveFile, app)}`} again={{ label: "Save", run: () => void saveTab(id) }} resetOn={active} shows={active}>
           <SaveBar id={id} />
         </LazyPart>
       )}

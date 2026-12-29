@@ -15,20 +15,20 @@ export const OPEN_CURRENT = "Open the current version";
 /** The same page in a new tab, which is the current version: what is open in this one stays. */
 export const openCurrent = () => void window.open(location.href, "_blank", "noopener");
 
-/** What is shown now, by its words: each notice once, however often it is asked for, with the button it was asked for with last. */
-const shown = new Map<string, { acts: (action: { label: string; run: () => void }) => void; away: () => void }>();
-/** Takes the notice with these words away, if it is there: what it says is no longer so. */
-export const noticeAway = (words: string): void => shown.get(words)?.away();
+/** What is shown now, by its key: each notice once, however often it is asked for, with the words and the button it was asked for with last. */
+const shown = new Map<string, { says: (words: string, action: { label: string; run: () => void }) => void; away: () => void }>();
+/** Takes the notice with this key away, if it is there: what it says is no longer so. */
+export const noticeAway = (key: string): void => shown.get(key)?.away();
 let stack: HTMLElement | undefined;
 
 /**
  * A notice of the shell's own at the bottom of the page: `words` and a button (Reload, unless `action` says another),
  * until it is pressed; or, where it can be `dismissed`, Dismiss, which does nothing else. Several stand above each other. Styled only here, inline: it also shows when the stylesheet
- * didn't load (shell-styles.ts). It looks like the shell's other notices.
+ * didn't load (shell-styles.ts). It looks like the shell's other notices. `key`: what it is about, where its words alone don't say.
  */
-export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }, dismissed = false) {
-  const there = shown.get(words);
-  if (there) return there.acts(action);
+export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }, dismissed = false, key = words) {
+  const there = shown.get(key);
+  if (there) return there.says(words, action);
   if (!stack?.isConnected) {
     stack = document.createElement("div");
     stack.style.cssText =
@@ -43,19 +43,19 @@ export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: ()
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
-  text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
   const away = () => {
     box.remove();
-    shown.delete(words);
+    shown.delete(key);
   };
-  const acts = ({ label, run }: typeof action) => {
+  const says = (words: string, { label, run }: typeof action) => {
+    text.textContent = words;
     button.textContent = label;
     button.onclick = () => (away(), run());
   };
-  acts(action);
-  shown.set(words, { acts, away });
+  says(words, action);
+  shown.set(key, { says, away });
   box.append(text);
   if (dismissed) {
     const dismiss = document.createElement("button");
