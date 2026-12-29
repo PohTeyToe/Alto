@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { on } from "node:events";
-import { lstatSync, mkdirSync, statSync, watch } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
@@ -13,7 +12,7 @@ import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
 import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
-import { checkPlace, databaseExists, openStore, storePath } from "./store.ts";
+import { checkPlace, databaseExists, openStore, storePath, waitForCreation } from "./store.ts";
 import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -95,27 +94,6 @@ const defaultData = () => {
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";
-
-// Another init can have created altod.sqlite (one byte on exFAT) without writing its first page yet.
-// Give it the same second openStore gives a writer, then check the file as an existing database.
-async function waitForCreation(db: string) {
-  if (basename(db) !== "altod.sqlite") return;
-  const starting = () => {
-    const size = lstatSync(db, { throwIfNoEntry: false })?.size;
-    return size === 0 || size === 1;
-  };
-  if (!starting()) return;
-  checkPlace(db);
-  const watcher = watch(db, { signal: AbortSignal.timeout(1_000) });
-  try {
-    const changes = on(watcher, "change", { close: ["close"] });
-    while (starting()) {
-      if ((await changes.next()).done) break;
-    }
-  } finally {
-    watcher.close();
-  }
-}
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];

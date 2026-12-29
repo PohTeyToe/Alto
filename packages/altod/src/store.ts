@@ -1,6 +1,7 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
+import { on } from "node:events";
 import {
   constants as fsConstants,
   accessSync,
@@ -13,6 +14,7 @@ import {
   readSync,
   rmSync,
   statSync,
+  watch,
   writeFileSync,
 } from "node:fs";
 import { open } from "node:fs/promises";
@@ -526,6 +528,26 @@ export function holdFolder(dataDir: string): DatabaseSync {
   }
 }
 
+/** A database that openStore may take for a new one: another init made it and hasn't written its first page yet. */
+const justMade = (path: string, size: number | undefined) =>
+  basename(path) !== OLD_DB && size !== undefined && size <= NEW_DB_BYTES;
+
+/** Gives another init the same second to write its first page that openStore gives a writer. */
+export async function waitForCreation(path: string) {
+  const starting = () => justMade(path, lstatSync(path, { throwIfNoEntry: false })?.size);
+  if (!starting()) return;
+  checkPlace(path);
+  const watcher = watch(path, { signal: AbortSignal.timeout(1_000) });
+  try {
+    const changes = on(watcher, "change", { close: ["close"] });
+    while (starting()) {
+      if ((await changes.next()).done) break;
+    }
+  } finally {
+    watcher.close();
+  }
+}
+
 /**
  * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only where it exists. Other callers
  * pass their error for a missing host. A command waits up to a second for another process's write. The running host
@@ -544,10 +566,9 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
       `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices")} --data '<copy>'`,
     );
   }
-  // Two init commands can both start with no database. One can see the other's file before its first write.
   const creating = !ifMissing && basename(path) !== OLD_DB;
   const existing = old ?? current;
-  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && existing.size <= NEW_DB_BYTES))
+  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && justMade(path, existing.size)))
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
     );
