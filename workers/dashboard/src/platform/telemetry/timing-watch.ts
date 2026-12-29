@@ -1,9 +1,9 @@
-// The page's side of timings.ts: how long the shell takes to load, to answer a press, a key or a scroll, and to open an app, a
+// The page's side of the shell's timings: how long the shell takes to load, to answer a press, a key or a scroll, and to open an app, a
 // file or a page, every time. Presses and keys are told by the browser (Event Timing), so nothing of this waits on a
-// frame or reads the layout while someone presses; opens are told by the route (layout.tsx) and the app's pane (app-view.tsx).
+// frame or reads the layout while someone presses; opens are told by the route and the app's pane.
 //
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
-// under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
+// under a native dialog (wasAway), nor one the computer slept through (waited).
 import { composing } from "alto-ui/keys";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { SHELL_PAGES } from "../../shell/pages";
@@ -16,7 +16,7 @@ const PAGE: Readonly<Record<string, string>> = { "": "home", ...Object.fromEntri
 
 const tabPlace = (id: string) => (id === NEW_TAB_ID ? "new-tab" : isStartId(id) ? "start-page" : appPlace(getTabInfo(id)?.app?.did));
 
-/** Where a path is, in timings.ts's words. */
+/** Where a path is, in the timings' words. */
 function placeOf(pathname: string): string {
   const id = tabAt(pathname)?.id;
   if (id) return tabPlace(id);
@@ -101,7 +101,7 @@ const leave = (now = performance.now()) => {
 /** Where the address is: an app's tab, or a path. */
 const here = () => tabAt(location.pathname)?.id ?? location.pathname;
 
-/** App tab `id` is to open (opening.ts openAt): the wait counts from its act on, also when they leave before its route shows. */
+/** App tab `id` is to open (openAt): the wait counts from its act on, also when they leave before its route shows. */
 export function asked(id: string): void {
   if (id === here()) return;
   const by = actFor(id);
@@ -153,20 +153,20 @@ export function shown(where: string, app?: { did: string; ready: number }): void
   );
 }
 
-/** Pages that go on to an app by themselves (pages/browse-open.tsx, chat-open.tsx, store-open.tsx): what they show meanwhile isn't it. */
+/** Pages that go on to an app by themselves: what they show meanwhile isn't it. */
 const GO_ON = ["library", "chat", "explore"];
-/** The route's page `where` is drawn (layout.tsx). Explore, where it is the page itself, says so (pages/explore.tsx). */
+/** The route's page `where` is drawn. Explore, where it is the page itself, says so. */
 export function pageShown(where: string): void {
   if (where.startsWith("/") && GO_ON.includes(placeOf(where))) going(where);
   else shown(where);
 }
 
-/** What `where` was to open can't: there is no time to tell (error-filing.ts tells of the failure). */
+/** What `where` was to open can't: there is no time to tell (the shell's error filing tells of the failure). */
 export function refused(where: string): void {
   if (going(where)) end();
 }
 
-/** An input this long is a clock that ran on (slow-spots.ts MAX_FRAME_MS). */
+/** An input this long is a clock that ran on (MAX_FRAME_MS). */
 const MAX_INPUT_MS = 30_000;
 /** How often a page that stays in front sends what it has. */
 const EVERY_MS = 5 * 60_000;
@@ -321,7 +321,7 @@ export function watchTimings(spots: { wasAway: typeof away; largestPaint: () => 
   document.addEventListener("visibilitychange", (e) => document.visibilityState === "hidden" && hide(e));
 }
 
-/** The connection, in timings.ts's words. */
+/** The connection, in the timings' words. */
 export function netNow(): (typeof NETS)[number] {
   const rtt = (navigator as Navigator & { connection?: { rtt?: number } }).connection?.rtt;
   return rtt === undefined ? "unknown" : rtt < 75 ? "near" : rtt < 200 ? "mid" : "far";

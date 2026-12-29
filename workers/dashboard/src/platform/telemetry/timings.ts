@@ -1,5 +1,5 @@
-// How long the shell takes, every time and not only when it is slow (perf-reports.ts has the slow spots): page loads,
-// presses, keys, scrolls and opens, counted in the page (timing-watch.ts) by what was timed, where in the shell, and how long,
+// How long the shell takes, every time and not only when it is slow (the perf reports have the slow spots): page loads,
+// presses, keys, scrolls and opens, counted in the page by what was timed, where in the shell, and how long,
 // in steps 9% apart (stepOf), so any number of pages add up to percentiles. No single event is sent.
 //
 // Every word on the wire is one of the lists here: what was timed, the place (a page of the shell's, or a first-party
@@ -10,7 +10,7 @@
 // most MAX_TIMINGS_BYTES → 202 { kept }. Each request is one "shell-timings" line in the Worker's log, which nomOS adds
 // up by day and build (`nomos perf shell`).
 //
-// Pure: the page's side is timing-watch.ts, its sending error-filing.ts.
+// Pure: the page's side is the timing watch, its sending the error filing's.
 import { firstPartyDids, newApp } from "../../../app-moves.ts";
 import { SHELL_PAGES } from "../../shell/pages.ts";
 import own from "../../../own-apps.json" with { type: "json" };
@@ -80,7 +80,7 @@ const MOST: Record<What, number> = { "first-byte": 1, "first-paint": 1, "largest
 const MOST_MS = 50 * 60_000;
 /** A step's shortest time. */
 const fromMs = (step: number) => (step ? FIRST_MS * 2 ** ((step - 1) / 8) : 0);
-/** As a build is named in index.html (error-filing.ts shellBuild). */
+/** As a build is named in index.html (shellBuild). */
 const BUILD = /^(?:[0-9a-f]{12}|dev)$/;
 const whole = (v: unknown, max: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
 const among = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v);
