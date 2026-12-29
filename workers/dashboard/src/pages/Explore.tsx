@@ -21,7 +21,7 @@ import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { addedByPerson } from "../lib/first-open";
 import { FOR_GUESTS } from "../lib/public-apps";
-import { failed } from "../lib/say";
+import { failed, say } from "../lib/say";
 import { signIn } from "../account/sign-in/sign-in";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useStore } from "../apps/catalog/use-store";
@@ -48,13 +48,27 @@ export function Explore() {
   const member = useAccount().status === "signed-in";
   const { named, signInLabel } = useCloudSignIn();
   const store = useStore();
-  const toHome = ({ did }: App) => {
-    void (async () => {
+  /** The apps a guest is adding now, by their DIDs. */
+  const [toHomeNow, setToHomeNow] = useState<string[]>([]);
+  const adding = (app: App) => (store ? store.adding(app) : toHomeNow.includes(app.did));
+  const toHome = async ({ did, name }: App) => {
+    if (toHomeNow.includes(did)) return;
+    const at = window.location.href;
+    setToHomeNow((dids) => [...dids, did]);
+    say(`Adding ${name}…`);
+    try {
       const app = copyOf(await listApps(), did) ?? (await storeApp(catalogEntry(FOR_GUESTS.find((e) => e.id === did)!)!));
       // Theirs from now on, also when a link had brought it here; and back on Home, where they had hidden it.
       await addedByPerson(app.id);
       await showOnHome([app.id]);
-    })().then(() => navigate("/"), failed);
+      say(`${name} added`);
+      // Not over a person who went elsewhere meanwhile.
+      if (window.location.href === at) navigate("/");
+    } catch (e) {
+      failed(e);
+    } finally {
+      setToHomeNow((dids) => dids.filter((d) => d !== did));
+    }
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */
   const [wanted, setWanted] = useState<App>();
@@ -97,14 +111,14 @@ export function Explore() {
         data-theme={dark ? "dark" : "light"}
       >
         <PlacesHere value={places}>
-          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, menu: store && { open: menu?.app.did, show: (app, button) => setMenu({ app, button }) }, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome: (app) => void toHome(app), adding, needsAccount: setWanted, store, menu: store && { open: menu?.app.did, show: (app, button) => setMenu({ app, button }) }, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
         </PlacesHere>
       </div>
       <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
         {info && (
           <ErrorBoundary resetOn={info.did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
             <Suspense>
-              <ExploreInfo shown={info} add={(app) => (store ? store.add(app) : GUEST_APPS.has(app.did) ? toHome(app) : setWanted(app))} adding={(app) => store?.adding(app) === true} onShow={show} />
+              <ExploreInfo shown={info} add={(app) => (store ? store.add(app) : GUEST_APPS.has(app.did) ? void toHome(app) : setWanted(app))} adding={adding} onShow={show} />
             </Suspense>
           </ErrorBoundary>
         )}

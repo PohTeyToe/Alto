@@ -71,8 +71,10 @@ export interface InShell {
   setDark: (dark: boolean) => void;
   /** To a page of the shell; `replace`: in this one's place. */
   go: (path: string, replace?: boolean) => void;
-  /** Goes Home, with one of the apps Home has for everyone back on it if it was taken off. */
+  /** Signed out: adds one of the apps a guest may have, puts it on Home and goes there. */
   toHome: (app: App) => void;
+  /** An app is being added now: its button waits. */
+  adding: (app: App) => boolean;
   /** What an app's row opens: its info, beside the page. */
   details: (app: App) => void;
   /** The DID of the app whose info is open. */
@@ -84,7 +86,7 @@ export interface InShell {
    * here. `more`: what is listed for this person and not for everyone, among the rest. `catalog`: where the list is as
    * data, once it was read.
    */
-  store?: { more: App[]; catalog?: string; has: (app: App) => boolean; /** It is being added now: its button waits. */ adding: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
+  store?: { more: App[]; catalog?: string; has: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
   /** Signed in: the menu of an app that is the person's. */
   menu?: AppMenu;
 }
@@ -121,7 +123,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const closeDetails = () => setDetailed(false);
   /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
   const added = (app: App) => shell?.store?.has(app) === true;
-  const adding = (app: App) => shell?.store?.adding(app) === true;
+  const adding = (app: App) => shell?.adding(app) === true;
   const [ownDark, setDark] = useState(() => !shell && theme() === "dark");
   const dark = shell ? shell.dark : ownDark;
   // Which of the page's own pages this is (pages.ts), and which page of the docs.

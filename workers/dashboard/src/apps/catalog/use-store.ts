@@ -17,7 +17,7 @@ import { useOpenApp } from "../../lib/use-open-app";
  * is here has a menu (ExploreMenu.tsx). Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
  * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (apps/catalog/store-lists.ts).
  */
-export function useStore(): (NonNullable<InShell["store"]> & { /** The person's own copy of it. */ copy: (app: App) => AppSummary | undefined }) | undefined {
+export function useStore(): (NonNullable<InShell["store"]> & { /** It is being added now: its button waits. */ adding: (app: App) => boolean; /** The person's own copy of it. */ copy: (app: App) => AppSummary | undefined }) | undefined {
   const signedIn = useAccount().status === "signed-in";
   const { launch } = useOpenApp(failed);
   const [catalog, setCatalog] = useState<CatalogApp[]>();
