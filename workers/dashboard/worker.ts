@@ -64,8 +64,6 @@ import { HASHED_FILE } from "./built-files";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** Which uploaded version of the Worker this is. */
-  VERSION?: { id: string };
   CLOUD?: DbatCloud & DiscordCloud & GuestCloud & {
     fetch(request: Request): Promise<Response>;
     /** The record of sign-in renewals (workers/cloud/integrations/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
@@ -1488,11 +1486,11 @@ async function keptFile(request: Request, env: Env, pathname: string): Promise<R
     console.warn("built file: the bucket didn't answer:", e instanceof Error ? e.message : String(e));
     return "unread" as const;
   });
-  if (file === "unread") return new Response("Try again in a moment\n", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
+  if (file === "unread") return new Response("Try again in a moment\n", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   if (!file) return undefined;
   if (request.method === "HEAD") void file.body.cancel();
   return new Response(request.method === "HEAD" ? null : (file.body as BodyInit), {
-    headers: { "Content-Type": file.httpMetadata?.contentType ?? "application/octet-stream", ETag: file.httpEtag, ...(env.VERSION && { "Alto-Version": env.VERSION.id }) },
+    headers: { "Content-Type": file.httpMetadata?.contentType ?? "application/octet-stream", ETag: file.httpEtag },
   });
 }
 
@@ -1694,11 +1692,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       res = NOT_FOUND();
     }
     // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never
-    // kept, so no browser stores the page as the chunk. It says which version answered: a file
-    // missing from one is told from a machine still running another.
-    // First from the bucket every deploy's files are in: a version newer or older than this one has it.
+    // kept, so no browser stores the page as the chunk. First from the bucket every deploy's files are in: a version newer or older than this one has it.
     if (isHashed(pathname) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
-      res = (res.ok && (await keptFile(request, env, pathname))) || new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...(env.VERSION && { "Alto-Version": env.VERSION.id }) } });
+      res = (res.ok && (await keptFile(request, env, pathname))) || new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     }
   }
   const out = new Response(res.body, res);
