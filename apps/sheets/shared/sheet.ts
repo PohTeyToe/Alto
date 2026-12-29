@@ -781,8 +781,8 @@ export function keysAfter<T>(byKey: Record<string, T>, since: RowMove[]): Record
 
 export const MOVED = "Rows were inserted, deleted or sorted while this change was on its way, so it wasn't made. Look at the sheet and make it again.";
 
-/** The cells a formula reads, as written: each reference a range (B3 is B3:B3). None for an input that isn't a formula, or can't be read. */
-export function references(input: string): Range[] {
+/** The cells a formula reads, each reference a range. With `rangesOnly`, B3:B3 counts but B3 doesn't. */
+export function references(input: string, rangesOnly = false): Range[] {
   if (!isFormula(input)) return [];
   let toks: Token[];
   try {
@@ -792,7 +792,7 @@ export function references(input: string): Range[] {
   }
   const out: Range[] = [];
   for (const t of toks) {
-    if (t.t !== "ref") continue;
+    if (t.t !== "ref" || (rangesOnly && !t.b)) continue;
     const n = refNode(t);
     out.push(n.k === "ref" ? { r1: n.r, c1: n.c, r2: n.r, c2: n.c } : (n as Extract<Node, { k: "range" }>).g);
   }
@@ -1551,9 +1551,9 @@ export function sortArea(cells: Cells, sel: Range, col: number): { g: Range; tot
       const p = isFormula(cell.input) ? parseAddr(key) : undefined;
       if (p && p.c >= c1 && p.c <= c2) formulas.set(p.r, [...(formulas.get(p.r) ?? []), cell.input]);
     }
-    // A total reads a range that starts at the rows sorted (or above) and ends above its own row.
-    const total = (r: number) => (formulas.get(r) ?? []).some((input) => references(input).some((g) => g.r1 <= r1 && g.r2 > g.r1 && g.r2 < r));
-    while (r2 - 1 > r1 && total(r2)) {
+    // A total reads an explicit range that includes the first data row and ends above its own row.
+    const total = (r: number) => (formulas.get(r) ?? []).some((input) => references(input, true).some((g) => g.r1 <= r1 && g.r2 >= r1 && g.r2 < r));
+    while (r2 > r1 && total(r2)) {
       r2--;
       totals++;
     }
