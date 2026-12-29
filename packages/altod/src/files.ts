@@ -1167,15 +1167,7 @@ function appAnswer(res: Response, method: string): Response {
       changed = true;
     }
   }
-  let body = res.body;
-  if (method === "HEAD" && body) {
-    // No body follows a HEAD: cancelled here, the app's stream doesn't stay open in the box (Hono before 4.13.28 only dropped it).
-    void body.cancel().catch(() => {});
-    body = null;
-    changed = true;
-  }
-  if (!changed) return res;
-  return new Response(body, { status: res.status, statusText: res.statusText, headers });
+  return changed ? new Response(res.body, { status: res.status, statusText: res.statusText, headers }) : res;
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
