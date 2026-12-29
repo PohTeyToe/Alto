@@ -39,7 +39,7 @@ export function Film({ src, poster, label, name }: { src: string; poster: string
   }, [video]);
   return (
     // The arrow keys are the scrubber's here, not the cards'.
-    <div className="film" {...playerProps} onKeyDown={(e) => e.stopPropagation()}>
+    <div className="film" {...playerProps} onKeyDown={(e) => /^(Arrow|Home$|End$)/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && e.stopPropagation()}>
       <video src={src} poster={poster} aria-label={label} {...videoProps} />
       <div className="film-over film-play" inert={playing}>
         <Glass className="film-glass film-round">
