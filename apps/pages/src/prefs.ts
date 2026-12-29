@@ -16,13 +16,7 @@ export const WIDTHS = [
 export type Prefs = {
   size: (typeof SIZES)[number]["value"];
   width: (typeof WIDTHS)[number]["value"];
-  /** What shows beside the writing: the headings at its side, the others' carets, and the comments' marks. */
-  rail: boolean;
-  carets: boolean;
-  marks: boolean;
   spell: boolean;
-  /** Markdown typed at a line's start or around words turns into what it stands for. */
-  markdown: boolean;
   glass: boolean;
 };
 const PREFS = "pages.prefs";
@@ -37,11 +31,7 @@ function prefsKept(): Prefs {
   return {
     size: SIZES.find((s) => s.value === kept.size)?.value ?? "default",
     width: WIDTHS.find((w) => w.value === kept.width)?.value ?? (kept.wide === true ? "full" : "default"),
-    rail: kept.rail !== false,
-    carets: kept.carets !== false,
-    marks: kept.marks !== false,
     spell: kept.spell !== false,
-    markdown: kept.markdown !== false,
     glass: kept.glass === true,
   };
 }

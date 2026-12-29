@@ -512,9 +512,9 @@ export class Editor {
       editor.registerCommand(REDO_COMMAND, () => (this.undo(true), true), COMMAND_PRIORITY_HIGH),
       editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => this.#updated(tags, dirtyElements.size > 0 || dirtyLeaves.size > 0)),
       () => stop.abort(),
-      () => this.shortcuts(false),
+      // Markdown that is typed turns into what it stands for.
+      registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]),
     );
-    this.shortcuts(true);
     editor.update(() => this.#build([START]), { tag: REMOTE, discrete: true });
     editor.setRootElement(root);
     // The first row has its element only now: it is dressed here, or an empty page's line would never say what it is for.
@@ -533,14 +533,6 @@ export class Editor {
     if (can === this.#editable && this.#editor.isEditable() === can) return;
     this.#editable = can;
     this.#editor.setEditable(can);
-  }
-
-  #shortcuts?: () => void;
-  /** Whether Markdown that is typed turns into what it stands for. */
-  shortcuts(on: boolean) {
-    if (on === !!this.#shortcuts) return;
-    this.#shortcuts?.();
-    this.#shortcuts = on ? registerMarkdownShortcuts(this.#editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]) : undefined;
   }
 
   #block(id: string): Block | undefined {

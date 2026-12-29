@@ -104,14 +104,10 @@ export function Settings({ size, page, facts, canEdit, prefs, onEdit, onPrefs, o
             <ChoiceField label="Width" value={prefs.width} options={[...WIDTHS]} onChange={(width) => onPrefs({ width })} />
           </Named>
         </div>
-        <On name="Headings at the side" on={prefs.rail} onChange={(rail) => onPrefs({ rail })} />
-        <On name="Other people's cursors" on={prefs.carets} onChange={(carets) => onPrefs({ carets })} />
-        <On name="Comments on the page" on={prefs.marks} onChange={(marks) => onPrefs({ marks })} />
       </Part>
       {canEdit && (
         <Part name="Writing">
           <On name="Check spelling" on={prefs.spell} onChange={(spell) => onPrefs({ spell })} />
-          <On name="Markdown as you type" on={prefs.markdown} onChange={(markdown) => onPrefs({ markdown })} />
         </Part>
       )}
       <Part name="Look" about={canEdit ? "Reading, Writing and Look are only yours, on this device." : "These are only yours, on this device."}>

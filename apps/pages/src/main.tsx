@@ -1350,7 +1350,6 @@ function CalloutMark({ block, onPick }: { block: Block; onPick?: (icon: string) 
  * person. `color`: theirs among those who have it open now; without one they haven't.
  */
 type Person = { id: string; name?: string; image?: string; color?: string; write: boolean; owner?: boolean; me: boolean };
-const NO_CURSORS: Cursor[] = [];
 /** Some of the page's people, by name, each with what they can do. */
 const PeopleList = ({ name, people }: { name: string; people: Person[] }) =>
   people.length > 0 && (
@@ -1497,7 +1496,6 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const { icon, cover } = kept.current;
   const [prefs, setPrefs] = usePrefs();
   useLayoutEffect(() => void paper(state.look), [state.look.paper]);
-  useEffect(() => held.current?.shortcuts(prefs.markdown));
   /** The panel at the page's right: its settings, its people, or its comments. One at a time. */
   const [side, setSide] = useState(() => openKept().side);
   /**
@@ -2269,12 +2267,12 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             )}
           </Fold>
           {/* The other people on the page: their carets, their names and what they have selected. */}
-          <Peers root={root} el={(block) => editor?.el(block)} cursors={prefs.carets ? cursors : NO_CURSORS} />
+          <Peers root={root} el={(block) => editor?.el(block)} cursors={cursors} />
           {/* The comments on the page itself: the marked words, the faces beside them, and the card of the open thread or the new comment. */}
           <Marks
             root={root}
             el={(block) => editor?.el(block)}
-            threads={firsts.filter((c) => (prefs.marks && !c.resolved) || c.id === opened?.id)}
+            threads={firsts.filter((c) => !c.resolved || c.id === opened?.id)}
             about={about}
             active={opened?.id}
             who={who}
@@ -2318,7 +2316,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
-      {prefs.rail && heads.length > 0 && !panel && !coding && (
+      {heads.length > 0 && !panel && !coding && (
         <Outline
           heads={heads}
           reading={reading}
