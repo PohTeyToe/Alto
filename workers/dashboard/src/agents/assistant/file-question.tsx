@@ -2,7 +2,7 @@
 // an app's names are others' words, so they come as names alone.
 import { AltoFace } from "../../components/alto-face";
 import { AppIcon } from "../../components/app-icon";
-import { Dialog, dialogActions } from "../../components/dialog";
+import { Dialog, dialogActions, dialogActionsMany } from "../../components/dialog";
 import { noticeLine } from "../../components/looks";
 import { useArmed } from "../../components/use-armed";
 import { answerFileQuestion, type Answer, type FileQuestion } from "./file-access";
@@ -25,7 +25,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
       : both
         ? [
             `Let Alto work in ${file.name} and in ${read} together?`,
-            `${viewer ? "" : `${file.name} is shared: others can see changes there at once. `}What others write in ${file.name} can influence what Alto does in ${read}.`,
+            `${viewer ? "" : `${file.name} is shared: others see changes there at once, and what Alto read in ${read} may end up in it. `}What others write in ${file.name} can influence what Alto does in ${read}.`,
           ]
         : yes
           ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others may be able to open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
@@ -35,7 +35,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
     <Dialog onClose={() => answer()} heading={heading} icon={file ? <AppIcon name={file.app} icon={file.icon} appKey={file.appKey} /> : <AltoFace size={20} />} description={file && <p>{file.app}. {file.publisher}</p>}>
       <p className={noticeLine}>{words}</p>
       {sends && <blockquote className="m-0 mt-2 px-3 py-2 rounded-md bg-muted max-h-60 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]" tabIndex={0}>{sends.tool}{"\n"}{sends.what}</blockquote>}
-      <div className={dialogActions}>
+      <div className={two || (always && !sends) ? dialogActionsMany : dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer()}>
           Not now
         </button>

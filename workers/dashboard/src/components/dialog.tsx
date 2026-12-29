@@ -10,6 +10,8 @@ export const dialogSurface = "dialog [--bg:var(--popover)] [--dialog-gutter:24px
 
 /** A dialog's footer: its native buttons are Button's pill; a ghost one is the quiet pill, a danger one the red. */
 export const dialogActions = "dialog-actions flex flex-wrap justify-end items-center gap-2 mt-5 [&>button:where(:not(.button))]:inline-flex [&>button:where(:not(.button))]:items-center [&>button:where(:not(.button))]:justify-center [&>button:where(:not(.button))]:gap-1.5 [&>button:where(:not(.button))]:min-h-8 [&>button:where(:not(.button))]:h-auto [&>button:where(:not(.button))]:py-1.5 [&>button:where(:not(.button))]:px-4 [&>button:where(:not(.button))]:border-0 [&>button:where(:not(.button))]:rounded-full [&>button:where(:not(.button))]:text-ui [&>button:where(:not(.button))]:leading-ui [&>button:where(:not(.button))]:font-book [&>button:where(:not(.button))]:bg-solid [&>button:where(:not(.button))]:text-background [&>button:where(:not(.button)):hover:not(:disabled)]:bg-foreground [&>button.danger]:bg-danger-soft [&>button.danger]:text-danger [&>button.danger:hover:not(:disabled)]:bg-[color-mix(in_srgb,var(--danger-solid)_10%,transparent)] [&>button.ghost]:bg-muted [&>button.ghost]:text-inherit [&>button.ghost:hover:not(:disabled)]:bg-muted [&>button.ghost:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)]";
+/** The row for three buttons or more: on a phone they stand below each other at full width, where a row would wrap. */
+export const dialogActionsMany = `${dialogActions} max-sm:flex-col max-sm:items-stretch`;
 
 type DialogProps = Omit<ComponentPropsWithoutRef<"dialog">, "open" | "onClose" | "onClick"> & {
   ref?: RefObject<HTMLDialogElement | null>;

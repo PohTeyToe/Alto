@@ -110,11 +110,11 @@ function more(talk: Chat) {
 }
 /**
  * `talk` has read file `id`. The one place that says whether a file it read is the person's alone: it is only while every read of it
- * found it so. Once others could open it, what it holds may be theirs, whatever becomes of the file. Returns whether that changed anything.
+ * found it so. Once others could open it, what it holds may be theirs, whatever becomes of the file. `name`: as it is called now. Returns whether that changed anything.
  */
 function read(talk: Chat, id: string, name: string, alone: boolean): boolean {
   const was = talk.reads[id];
-  const now = { name: was?.name ?? name, alone: alone && (was?.alone ?? true) };
+  const now = { name, alone: alone && (was?.alone ?? true) };
   if (was && was.name === now.name && was.alone === now.alone) return false;
   talk.reads[id] = now;
   return true;
@@ -142,7 +142,7 @@ export function merge(talk: Chat, of: string, from: Chat): boolean {
   const rev = from.rev ?? 0;
   // Told the same again: nothing changes, also where names of its files were folded away here since.
   if (typeof was === "object" && was.at === from.at && was.rev === rev && was.unnamed === unnamed) return false;
-  for (const [id, { name, alone }] of Object.entries(from.reads)) if (id !== MORE) read(talk, id, name, alone);
+  for (const [id, { name, alone }] of Object.entries(from.reads)) if (id !== MORE) read(talk, id, talk.reads[id]?.name ?? name, alone);
   if (from.reads[MORE] && (typeof was === "object" ? was.unnamed : was) !== unnamed) more(talk);
   delete told[of];
   told[of] = { at: from.at, rev, unnamed };
