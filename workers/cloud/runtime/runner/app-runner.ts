@@ -53,6 +53,7 @@ import { NO_STORE, fail, json } from "../../answers";
 import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
+import { FileGone } from "./runner-errors";
 import { RunnerExport } from "./runner-export";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
@@ -120,13 +121,6 @@ class BuildRefused extends Error {
   constructor(refusal: KeysRefusal) {
     super(refusal.message);
     this.refusal = refusal;
-  }
-}
-
-/** The file may not run (AppRunner #mayRun): it is in Trash, purged, never made, or a fork still being copied. */
-class FileGone extends Error {
-  constructor() {
-    super("This file was deleted.");
   }
 }
 
