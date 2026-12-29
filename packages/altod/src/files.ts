@@ -154,7 +154,7 @@ async function checkBoxPages(
   } catch (e) {
     if (!(e instanceof WalTooBig)) throw e;
     throw boxRefused(
-      "is cut short, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
+      "is cut short, and its -journal or -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
     );
   }
 }
@@ -777,7 +777,7 @@ function openFile(o: FilesOptions) {
       if (!record.backend?.classes.includes(row.className))
         throw new FileError("no-class", `This app's backend has no class ${row.className}.`, 404);
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
-      // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
+      // A rollback journal can repair a short database: check() reads whether this one does. The box opens SQLite before it accepts its first call.
       const recovering = !!row.ran && rollsBack(boxDb);
       if (recovering) boxDatabaseFile(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
@@ -793,7 +793,7 @@ function openFile(o: FilesOptions) {
         : undefined;
       const firstTry = updating && !saved;
       const check = () => checkBoxPages(boxDb, o.storageBytes, updating ? "retry" : "start");
-      if (row.ran && !recovering && !firstTry) await check();
+      if (row.ran && (recovering || !firstTry)) await check();
       // Take the baseline before the box can write. If the read fails, retry it with the start.
       seenCommits ??= commitsOf(boxDb);
       const extra = firstTry

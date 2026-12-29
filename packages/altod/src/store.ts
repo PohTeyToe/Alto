@@ -300,7 +300,8 @@ async function boxPages(path: string, most: number, measure: boolean) {
     }
   }
   // A commit may shrink the database. If it grew, the log must actually hold the pages beyond the main file.
-  if ((short || wal?.pageCount) && !wal?.holdFrom(whole + 1)) return;
+  const held = wal?.holdFrom(whole + 1) || (short && rollsBack(path) && (await boxJournalRestores(path, pageSize, whole + 1, most)));
+  if ((short || wal?.pageCount) && !held) return;
   return { header, pageSize, whole, pages, walPages: wal?.pageCount };
 }
 
@@ -353,7 +354,7 @@ async function boxWal(path: string, pageSize: number, most: number) {
 /** Why a -wal or -journal didn't open: none, a link, a socket. Any other error says nothing about the database. */
 const noSidecar = (e: unknown) => ["ENOENT", "ELOOP", "ENXIO"].includes((e as NodeJS.ErrnoException).code ?? "");
 
-/** A box's -wal is bigger than altod reads. */
+/** A box's -wal or -journal is bigger than altod reads. */
 export class WalTooBig extends Error {}
 
 const WAL_HEADER = 32;
@@ -485,6 +486,30 @@ function journalRestores(path: string, pageSize: number, first: number): boolean
     return step.value;
   } finally {
     closeSync(fd);
+  }
+}
+
+/** journalRestoring for a box's database: the app writes the journal, so altod reads no more than `most` bytes of it, and other work goes on between its pages. */
+async function boxJournalRestores(path: string, pageSize: number, first: number, most: number): Promise<boolean> {
+  const journal = await open(`${path}-journal`, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | fsConstants.O_NOFOLLOW).catch((e: unknown) => {
+    if (noSidecar(e)) return undefined;
+    throw e;
+  });
+  if (!journal) return false;
+  try {
+    const file = await journal.stat();
+    if (!file.isFile() || file.nlink !== 1) return false;
+    const steps = journalRestoring(pageSize, file.size, first);
+    let step = steps.next();
+    while (!step.done) {
+      const [at, length] = step.value;
+      if (at + length > most) throw new WalTooBig();
+      const piece = Buffer.alloc(length);
+      step = steps.next(piece.subarray(0, (await journal.read(piece, 0, length, at)).bytesRead));
+    }
+    return step.value;
+  } finally {
+    await journal.close();
   }
 }
 
