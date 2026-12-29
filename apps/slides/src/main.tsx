@@ -8,6 +8,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
+import { onPageAway } from "alto-ui/on-page-away";
 import { lay } from "alto-ui/lay";
 import { holds, kept } from "alto-ui/rebase";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
@@ -408,16 +409,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
     track();
   }
 
-  useEffect(() => {
-    // A phone ends a hidden page without a word.
-    const hidden = () => document.visibilityState === "hidden" && flush();
-    addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", hidden);
-    };
-  });
+  useEffect(() => onPageAway(flush));
 
   // A deck emptied while it was shown (by someone else): nothing left to present.
   useEffect(() => {

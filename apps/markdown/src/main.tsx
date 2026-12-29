@@ -10,6 +10,7 @@ import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
 import { cn, copyText, Button } from "alto-ui";
 import { useCanWrite } from "alto-ui/live";
+import { onPageAway } from "alto-ui/on-page-away";
 import { lay } from "alto-ui/lay";
 import { isQuick, tooMuch, unkerned } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
@@ -426,9 +427,7 @@ document.addEventListener("drop", (e) => {
   void importFile(file);
 });
 
-addEventListener("pagehide", () => void flush());
-// A phone ends a hidden page without a word.
-document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void flush());
+onPageAway(flush);
 // Alto wants to restart the page: what is typed is saved first.
 alto.onRestart(async () => {
   await flush();
