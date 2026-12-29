@@ -67,15 +67,16 @@ function rangeIn(row: HTMLElement, after: () => Iterable<HTMLElement>, quote: st
   if (!words.length) return undefined;
   const like = new RegExp(words.join("\\s+"), "g");
   let { text, parts } = wordsOf(row);
+  /** The words begin in the comment's own block: what begins after it is another place. */
+  const own = text.length;
   const nearest = () => {
     let found: { index: number; long: number } | undefined;
-    for (const { 0: match, index } of text.matchAll(like)) if (!found || Math.abs(index - from) < Math.abs(found.index - from)) found = { index, long: match.length };
+    for (const { 0: match, index } of text.matchAll(like)) if (index < own && (!found || Math.abs(index - from) < Math.abs(found.index - from))) found = { index, long: match.length };
     return found;
   };
   let found = nearest();
   if (!found) {
     // Over more than this block: the next ones, as many as the quote can reach into.
-    const first = text.length;
     const most = inked(quote);
     let more = 0;
     parts = [...parts];
@@ -87,10 +88,7 @@ function rangeIn(row: HTMLElement, after: () => Iterable<HTMLElement>, quote: st
       text += own.text;
       more += inked(own.text);
     }
-    // It begins in the comment's own block.
-    from = Math.min(from, first);
     found = nearest();
-    if (found && found.index >= first) found = undefined;
   }
   return found && rangeOf(parts, found.index, found.index + found.long);
 }
