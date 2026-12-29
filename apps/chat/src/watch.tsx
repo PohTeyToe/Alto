@@ -46,7 +46,7 @@ const Words = ({ part }: { part: TextPart }) => (
 const More = ({ message: { more } }: { message: Message }) => !!more && <Notice title="Too long to show whole">{more === 1 ? "One more part of it is on the computer." : `${more} more parts of it are on the computer.`}</Notice>;
 
 function Said({ message }: { message: Message }) {
-  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Words key={i} part={part as TextPart} />)}<More message={message} /></li>;
+  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Words key={i} part={part} />)}<More message={message} /></li>;
   // Calls in a row are one trace.
   const groups: Message["children"][] = [];
   for (const part of message.children) {
@@ -59,8 +59,8 @@ function Said({ message }: { message: Message }) {
     <li className="chat-answer">
       {groups.map((group, i) => {
         const [first] = group;
-        if (first!.type === "text") return <Words key={i} part={first as TextPart} />;
-        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><Words part={first as TextPart} /></TraceStep></Trace>;
+        if (first!.type === "text") return <Words key={i} part={first!} />;
+        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><Words part={first!} /></TraceStep></Trace>;
         if (first!.type === "error") return <Notice key={i} tone="problem" title="The agent ran into a problem">{first!.message}</Notice>;
         if (first!.type === "call") return <Trace key={i}>{group.map((part) => part.type === "call" && <Call key={part.id} call={part} />)}</Trace>;
         return null;
