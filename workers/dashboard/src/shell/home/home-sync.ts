@@ -1,6 +1,6 @@
 // The person's Home, the same on all their devices. Home always shows this browser's own copy (apps.ts), at once and
 // offline. Here, for the account signed in, what the person changes in it becomes records (home-records.ts), which wait
-// in this browser until the account has them (workers/cloud/home-layout.ts); and what their other devices changed comes
+// in this browser until the account has them (workers/cloud/files/drive/home-layout.ts); and what their other devices changed comes
 // into the copy. Every tab changes the copy, an older Alto's too, and the one the person sees syncs it.
 //
 // A browser's first sync with an account joins two Homes: the account's is how Home is once the person arranged it since

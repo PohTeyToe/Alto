@@ -1,5 +1,5 @@
 /**
- * `alto drive …`: the person's file tree in the Alto cloud (workers/cloud/drive.ts), on the CLI's
+ * `alto drive …`: the person's file tree in the Alto cloud (workers/cloud/files/drive/tree.ts), on the CLI's
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
@@ -119,7 +119,7 @@ async function trashFile(host: string, which: string): Promise<DriveFile> {
   return file;
 }
 
-/** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/drive.ts restore). */
+/** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/files/drive/tree.ts restore). */
 async function restoreFile(host: string, which: string): Promise<{ file: DriveFile; name: string }> {
   const file = findFile(await readDrive(host), which, true);
   const answer = (await fileCall(host, file, "_restore", {})) as { title?: unknown } | null;

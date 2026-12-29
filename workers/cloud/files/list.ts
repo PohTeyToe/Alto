@@ -5,7 +5,7 @@
 import { errorKind, twice } from "../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../identity/did/did-alias";
 import type { AppStore } from "../app-store";
-import { ROOT, type DriveFile } from "../drive";
+import { ROOT, type DriveFile } from "./drive/tree";
 import { addressPath } from "../../dashboard/src/lib/address";
 import { bundleUrl } from "../../dashboard/src/lib/bundle-url";
 import type { Drive } from "./drive/owner";

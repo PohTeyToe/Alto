@@ -25,7 +25,7 @@ const JSON_BYTES = 1024 * 1024 - 1024;
 const PART = 1024 * 1024;
 const PREVIEW_BYTES = 500 * PART;
 const AT_ONCE = 4;
-/** The longest name a file has (workers/cloud/drive.ts). A longer one loses its start, not its extension. */
+/** The longest name a file has (workers/cloud/files/drive/tree.ts). A longer one loses its start, not its extension. */
 const MAX_NAME = 120;
 
 /** A call to the file being filled: a method of its LiveWorker, or bytes put at a path. Throws the host's refusal. */

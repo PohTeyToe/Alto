@@ -741,7 +741,7 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
   return run;
 }
 
-/** A folder in the person's cloud files (workers/cloud/drive.ts). `parent` is "" at the top. */
+/** A folder in the person's cloud files (workers/cloud/files/drive/tree.ts). `parent` is "" at the top. */
 export interface CloudFolder {
   id: string;
   name: string;
@@ -1067,7 +1067,7 @@ export async function resolvePath(path: string): Promise<{ app: string; id: stri
   return at;
 }
 
-/** One change to the person's cloud files (workers/cloud/drive.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */
+/** One change to the person's cloud files (workers/cloud/files/drive/tree.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */
 export async function driveChange(op: Record<string, unknown>): Promise<{ file?: { name: string; folder: string }; folder?: CloudFolder }> {
   dropTree();
   try {

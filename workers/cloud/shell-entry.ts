@@ -35,10 +35,10 @@ import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
-import { ROOT, fileAtAddress, filesOnceAt } from "./drive";
+import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
 import { filePeople } from "./files/people";
 import { filesAsTheyCome, listFiles } from "./files/list";
-import { homeWrites } from "./home-layout";
+import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/platform/telemetry/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
@@ -1039,7 +1039,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
+   * The person's file tree (workers/cloud/files/drive/tree.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
    * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir.
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
@@ -1431,10 +1431,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
-    // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
+    // The person's file tree (workers/cloud/files/drive/tree.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
-    // Their Home, the same on all their devices (workers/cloud/home-layout.ts), for the shell alone: POST /home sends a
+    // Their Home, the same on all their devices (workers/cloud/files/drive/home-layout.ts), for the shell alone: POST /home sends a
     // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes, and
     // {"t":"say","text"}, Alto's own word on something they did (Drive say).
     if (path === "/home" && request.method === "POST") {

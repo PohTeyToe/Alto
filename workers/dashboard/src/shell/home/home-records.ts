@@ -1,4 +1,4 @@
-// Home as records the person's account keeps (workers/cloud/home-layout.ts), so it is the same on all their devices, and
+// Home as records the person's account keeps (workers/cloud/files/drive/home-layout.ts), so it is the same on all their devices, and
 // this browser's Home (apps.ts SavedHome, HomePin) as made from them. Each record says one thing of one icon, so two
 // devices' changes meet icon by icon:
 //

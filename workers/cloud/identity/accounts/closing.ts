@@ -4,7 +4,7 @@
 // their email and name back. Done keeps the account's id, the dates and who ran it, so a restored object can be found
 // and deleted again, for KEEP_MS (forgetOld). Only an operator reopens it before (reopen), for someone who wants to start
 // over with an empty account; after it, whoever signs in with that account starts empty by themselves.
-import type { Sql } from "../../drive";
+import type { Sql } from "../../files/drive/tree";
 
 /** How long after it was asked for an account may be deleted. */
 export const GRACE_MS = 30 * 24 * 3600_000;

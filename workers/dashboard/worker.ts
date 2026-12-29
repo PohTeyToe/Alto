@@ -1050,7 +1050,7 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
  *   POST /api/cloud/cli/token { app | url }   the CLI's accounts access token
  *     (a bearer) for an app token marked via: "cli"; the cloud verifies it.
  *   /api/cloud/cli/relay[/<id>/pull|ack|later] a personal host's side of the webhook relay (workers/cloud/agents/relay/relay.ts)
- *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/drive.ts), as /api/cloud/drive
+ *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/files/drive/tree.ts), as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/mint/*                       Mint (workers/cloud/mint.ts), as the person
  *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/admin-changes.ts)
@@ -1088,7 +1088,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
     return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  // The webhook relay's host side (workers/cloud/agents/relay/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
+  // The webhook relay's host side (workers/cloud/agents/relay/relay.ts), the person's file tree (workers/cloud/files/drive/tree.ts), a file's address
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents|agentbase|admin)(\/|$)/.test(url.pathname)) {
     if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });

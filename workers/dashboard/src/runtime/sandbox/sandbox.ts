@@ -595,7 +595,7 @@ async function cloudRequest(
       let title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
       // Someone else's file goes by its owner's name for it.
       if (!liveFile || !title || (await getLiveFile(liveFile.id))?.theirs) return {};
-      // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/drive.ts). Anyone else's: no-file.
+      // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/files/drive/tree.ts). Anyone else's: no-file.
       // Not one made to try the app on, which goes by its name (try-files.ts).
       if (liveFile.actor && parseLiveWorkerId(liveFile.actor)?.host === "cloud" && !isTryFile(liveFile.actor)) {
         const named = await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => undefined);

@@ -1,4 +1,4 @@
-// What leaves a device of an icon on Home, for the shell and the cloud alike (home-records.ts, workers/cloud/home-layout.ts).
+// What leaves a device of an icon on Home, for the shell and the cloud alike (home-records.ts, workers/cloud/files/drive/home-layout.ts).
 // Files on a person's own host are stored there, not with us, as the privacy policy says: so one on Home, or a folder
 // there, stays on the device it was put on. And of an icon that was removed the account keeps a mark that says nothing
 // of what it was. Pure.

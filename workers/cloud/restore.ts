@@ -24,7 +24,7 @@ import { typedSegments } from "../dashboard/src/lib/address";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { appRunner, storageDid, type StorageDid } from "./identity/did/did-alias";
 import type { Deployed } from "./deploy";
-import { fileAt } from "./drive";
+import { fileAt } from "./files/drive/tree";
 import { instanceName } from "./routing";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";

@@ -25,7 +25,7 @@
 // as agreed.
 //
 // The privacy policy says this under "Apps made by others" (workers/dashboard/explore/legal/privacy.md): change both.
-import type { Sql } from "../../drive";
+import type { Sql } from "../../files/drive/tree";
 
 /** A person as one app may know them. */
 export interface AppPerson {

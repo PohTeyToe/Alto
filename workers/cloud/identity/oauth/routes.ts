@@ -50,7 +50,7 @@ import {
   type Via,
 } from "./oauth";
 import { readJson, readRequestCapped } from "../../bodies";
-import { fileAt } from "../../drive";
+import { fileAt } from "../../files/drive/tree";
 import { CLIENT_IP_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import {
   AUTHZ_REQUEST_TYPE,

@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { appStore, keptDid } from "../../identity/did/did-alias";
-import { DriveError, ROOT, Tree, type Departure, type DriveFile, type Folder } from "../../drive";
-import { HomeRecords, type HomeAnswer, type HomeWrite } from "../../home-layout";
+import { DriveError, ROOT, Tree, type Departure, type DriveFile, type Folder } from "./tree";
+import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import type { Env } from "../../platform/config";
 
 // (home-layout.ts), with a socket for each of their browsers that hears when it changed.

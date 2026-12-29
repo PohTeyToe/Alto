@@ -19,7 +19,7 @@ import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fail, json } from "../../answers";
 import { randomId, timingSafeEqual } from "../../b64";
 import { sha256B64 } from "../../identity/oauth/oauth";
-import { ROOT } from "../../drive";
+import { ROOT } from "../drive/tree";
 import { TOKEN_LIFETIME_S, isJkt, mintAppToken, type SigningKey } from "../../identity/auth/token";
 import { jsonBody } from "../../runtime/requests";
 import { log } from "../../platform/log";

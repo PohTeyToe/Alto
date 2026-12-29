@@ -25,7 +25,7 @@
 // page may open in either. The state names the Alto account that started it, and the callback takes it only from a
 // browser signed in as that same account (the dashboard checks the session), so nobody can link their Discord to someone
 // else's account, nor someone's Discord to theirs, with a link they send. PKCE (S256) binds the code to the flow too.
-import type { Sql } from "./drive";
+import type { Sql } from "./files/drive/tree";
 
 /** On a request from the dashboard: the Discord gate is on (its value "1"). Only the dashboard's binding reaches the cloud. */
 export const DISCORD_GATE = "x-alto-discord-gate";

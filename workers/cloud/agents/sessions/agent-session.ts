@@ -16,7 +16,7 @@ import type { AgentView } from "../../files/sharing/agent-grants";
 import type { ClientKind, Via } from "../../identity/oauth/oauth";
 import { textAnswer } from "../../connections";
 import { toRunner } from "../../runtime/runner/runner-reset";
-import { ROOT } from "../../drive";
+import { ROOT } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../../../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "../../alarm-error";

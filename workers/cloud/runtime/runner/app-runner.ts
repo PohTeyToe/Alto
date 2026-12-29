@@ -42,7 +42,7 @@ import { mintCall } from "../../mint";
 import { MintError } from "../../mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../connections";
 import { providerOf } from "../../providers";
-import { ROOT, type DriveFile } from "../../drive";
+import { ROOT, type DriveFile } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { appSealKey } from "../../seal-key";
 import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "../../identity/oauth/sign-in";
