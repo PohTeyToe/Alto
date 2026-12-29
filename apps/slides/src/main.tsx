@@ -10,7 +10,7 @@ import { Button } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Unsaved } from "alto-ui/unsaved";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { titleOf } from "../shared/deck";
@@ -43,12 +43,20 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const canEdit = useCanWrite(worker);
   const [editing, setEditing] = useState(false);
   const [presenting, setPresenting] = useState<number>();
+  const thumbnails = useRef<HTMLOListElement>(null);
+  const focusOnExit = useRef<number>(undefined);
   const ed = useDeckEditor({ state, commands, connection, canEdit, editing });
 
   // A deck emptied while it was shown (by someone else): nothing left to present.
   useEffect(() => {
     if (!ed.slides.length) setPresenting(undefined);
   }, [ed.slides.length]);
+
+  useLayoutEffect(() => {
+    const at = focusOnExit.current;
+    focusOnExit.current = undefined;
+    if (at !== undefined) thumbnails.current?.children[at]?.querySelector("button")?.focus();
+  }, [presenting]);
 
   if (!state) {
     return (
@@ -97,6 +105,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
         onExit={(at) => {
           setPresenting(undefined);
           if (editing) ed.focusSlide(at);
+          else focusOnExit.current = at;
         }}
       />
     );
@@ -180,7 +189,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
         <Offline connection={connection} unsaved={canEdit} className="pt-3" />
         {ed.problem && <p className="pt-3 text-meta text-destructive">{ed.problem}</p>}
         {ed.slides.length ? (
-          <ol className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-4 gap-y-5 py-4">
+          <ol ref={thumbnails} className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-4 gap-y-5 py-4">
             {ed.slides.map((slide, i) => (
               <Thumbnail key={i} text={slide} number={i + 1} onOpen={() => setPresenting(i)} />
             ))}
