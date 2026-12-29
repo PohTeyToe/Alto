@@ -1,16 +1,13 @@
 // PR Summaries' LiveWorker (alto.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
-// key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while Alto has no
-// GitHub), sealed with the file's vault: never readable at rest, and only its owner reads it, in the app's own page.
+// key of its own in the file's storage. It keeps no GitHub token: the page reads GitHub through Alto.
 // The page writes each summary (it reads the PR and runs Claude); agents read them at the file's address + /mcp, which
 // the manifest declares (alto.mcp) and the platform hands to onMcp():
 //
 //   Tools   list_summaries {}    anyone on the file: every summary, newest first, without its Markdown
 //           get_summary { ref }  anyone on the file: one PR's summary, whole (owner/repo#123 or its link)
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { tool } from "statewire/mcp";
 import { mcpTools } from "../../shared/mcp.ts";
-import { ownerInApp, type Caller } from "../../shared/owner-in-app.ts";
-import { Vault } from "../../shared/google/vault.ts";
 import { parsePrRef } from "../vendor/src/github.ts";
 import { MAX, newer, sameRef, type Saved } from "../shared/saved.ts";
 
@@ -21,9 +18,6 @@ const at = (key: string) => `summary:${key}`;
 type Env = {
   alto: {
     identity: { roles: readonly string[] };
-    caller?: () => Caller | undefined;
-    instance: { name: string };
-    sealKey?: () => Promise<string | undefined>;
   };
 };
 
@@ -36,7 +30,11 @@ const isSaved = (s: unknown): s is Saved => {
 };
 
 export class Summaries extends DurableObject<Env> {
-  #vault = Vault.kept(() => Vault.forApp(undefined, this.env.alto, this.env.alto.instance.name, "appos-prsummary-vault-v1" /* a salt from before the Alto rename: it stays */));
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // A GitHub token pasted before Dec 29, 2026, when files kept one: gone as the file wakes. Remove this on Mar 1, 2027.
+    ctx.storage.kv.delete(TOKEN);
+  }
 
   #order(): string[] {
     return this.ctx.storage.kv.get<string[]>(ORDER) ?? [];
@@ -76,28 +74,6 @@ export class Summaries extends DurableObject<Env> {
     this.ctx.storage.kv.delete(at(key));
     this.ctx.storage.kv.put(ORDER, this.#order().filter((k) => k !== key));
     return this.list();
-  }
-
-  #owner() {
-    if (!ownerInApp(this.env.alto.caller?.())) throw new Error("Only the file's owner has its GitHub token, in the PR Summaries app.");
-  }
-
-  /** The owner's pasted GitHub token, "" when none. */
-  async token(): Promise<string> {
-    this.#owner();
-    const sealed = this.ctx.storage.kv.get<string>(TOKEN);
-    if (!sealed) return "";
-    return (await (await this.#vault())?.open(TOKEN, sealed)) ?? "";
-  }
-
-  /** Keeps the owner's GitHub token, sealed ("" forgets it). Refused on a host that can't seal it. */
-  async setToken(token: unknown): Promise<void> {
-    this.#owner();
-    if (typeof token !== "string" || token.length > 1000) throw new Error("A GitHub token is a short string.");
-    if (!token) return void this.ctx.storage.kv.delete(TOKEN);
-    const vault = await this.#vault();
-    if (!vault) throw new Error("This host can't keep a token sealed, so this app won't keep it.");
-    this.ctx.storage.kv.put(TOKEN, await vault.seal(TOKEN, token));
   }
 
   /** The file's name. */

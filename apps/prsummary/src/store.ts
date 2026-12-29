@@ -1,9 +1,7 @@
-// Where PR Summaries keeps the person's summaries and the GitHub token they pasted (the fallback while Alto has no
-// GitHub): their file's LiveWorker on their host, the token sealed there. This origin's storage is
+// Where PR Summaries keeps the person's summaries: their file's LiveWorker on their host. This origin's storage is
 // only a cache (Safari wipes it at every quit), so Alto moves a file on this device to the person's host as soon as one
 // takes it, and what this browser kept from before moves into it, then leaves here. Signed out, the
-// summaries stay in this browser's localStorage, and a token pasted then is kept in memory only: a secret is never
-// kept in plain storage.
+// summaries stay in this browser's localStorage.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
 import { MAX, newer, sameRef, type Saved } from "../shared/saved";
@@ -21,8 +19,6 @@ export interface Store {
   /** Keeps `entry` in place of its PR's, unless a later read's is there (not `replacing`). Answers the list. */
   put(entry: Saved, replacing?: Saved): Promise<Saved[]>;
   remove(key: string): Promise<Saved[]>;
-  token(): Promise<string>;
-  setToken(token: string): Promise<void>;
   /** Calls `onChange` with the list when another window changes it; answers the unsubscribe. */
   watch(onChange: (list: Saved[]) => void): () => void;
 }
@@ -36,9 +32,8 @@ function kept(): Saved[] {
   }
 }
 
-/** Signed out: the summaries in this browser, the token in memory for this launch (an old one kept here is read). */
+/** Signed out: the summaries in this browser. */
 function browserStore(): Store {
-  let token = localStorage.getItem(TOKEN) ?? "";
   const change = (fn: (list: Saved[]) => Saved[]) => {
     const next = fn(kept()).slice(0, MAX);
     localStorage.setItem(SUMMARIES, JSON.stringify(next));
@@ -48,8 +43,6 @@ function browserStore(): Store {
     summaries: async () => kept(),
     put: async (entry, replacing) => change((list) => (list.some(newer(entry, replacing)) ? list : [entry, ...list.filter((p) => !sameRef(p.ref, entry.ref))])),
     remove: async (key) => change((list) => list.filter((p) => p.key !== key)),
-    token: async () => token,
-    setToken: async (t) => void (token = t),
     watch(onChange) {
       const listener = (e: StorageEvent) => e.key === SUMMARIES && onChange(kept());
       window.addEventListener("storage", listener);
@@ -69,8 +62,6 @@ function fileStore(worker: LiveWorker): Store {
     summaries: () => worker.call<Saved[]>("list"),
     put: async (entry, replacing) => said(await worker.call<Saved[]>("put", entry, replacing && { key: replacing.key, at: replacing.at })),
     remove: async (key) => said(await worker.call<Saved[]>("remove", key)),
-    token: () => worker.call<string>("token"),
-    setToken: (t) => worker.call<void>("setToken", t),
     watch(onChange) {
       const changed = () => void worker.call<Saved[]>("list").then(onChange, () => {});
       channel.addEventListener("message", changed);
@@ -123,16 +114,10 @@ export const MOVE_WORDS: MoveWords = {
   elsewhere: { text: "Some summaries you made signed out may still be only on this device", detail: "To finish, open the file they were moving into in this browser." },
 };
 
-/** A token kept here goes into the file, sealed, which only its owner reads; then it leaves here. */
-async function moveToken(store: Store) {
-  const token = localStorage.getItem(TOKEN);
-  if (!token) return;
-  if (!(await store.token())) await store.setToken(token);
-  localStorage.removeItem(TOKEN);
-}
-
 /** The store of the file this frame runs: its LiveWorker once it's on a host, else this browser. */
 export async function openStore(): Promise<Store> {
+  // A GitHub token an old version of this page kept in this browser: gone. Remove this on Mar 1, 2027.
+  localStorage.removeItem(TOKEN);
   let file;
   try {
     file = await alto.liveFile();
@@ -144,8 +129,5 @@ export async function openStore(): Promise<Store> {
   const actor = file?.actor;
   if (!actor) return browserStore();
   const worker = await alto.liveWorkers.open(actor);
-  const store = fileStore(worker);
-  // Only the owner has the file's token. The summaries move once the page shows.
-  if (worker.roles.includes("owner")) await moveToken(store).catch((e: unknown) => console.error("[prsummary] couldn't move this browser's GitHub token into the file; it stays here:", e));
-  return store;
+  return fileStore(worker);
 }
