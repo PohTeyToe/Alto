@@ -31,7 +31,7 @@ import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, t
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "./deck";
+import { leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "../../shared/deck";
 
 /**
  * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,

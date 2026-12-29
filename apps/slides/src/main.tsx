@@ -17,7 +17,7 @@ import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
-import { isTitle, slideAt, split, titleOf } from "../backend/src/deck";
+import { isTitle, slideAt, split, titleOf } from "../shared/deck";
 import type { Commands, State } from "../backend/src/host";
 import { conflicts, lineRanges, rebase, restore, shiftRanges, slideAfter, type Range } from "./merge";
 
