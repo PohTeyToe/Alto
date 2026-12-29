@@ -154,11 +154,16 @@ const HELD = "Someone else edited this part too. ⌘S keeps your version.";
 
 /** Saves what is waiting to be saved; `now`: saves the text whether or not a save waits. True once the text is saved. */
 async function flush(now = false): Promise<boolean> {
+  if (held) {
+    clearTimeout(saveTimer);
+    clearTimeout(retryTimer);
+    saveTimer = retryTimer = undefined;
+    return say(HELD, 0), false;
+  }
   if (!waits() && !now) return true;
   clearTimeout(saveTimer);
   clearTimeout(retryTimer);
   saveTimer = retryTimer = undefined;
-  if (held) return say(HELD, 0), false;
   writes++;
   try {
     return await write();
@@ -167,20 +172,24 @@ async function flush(now = false): Promise<boolean> {
   }
 }
 
-/** Writes `sent` into the file over revision `over`: its bytes as the body, so what a document may hold always fits the request. */
-async function put(to: LiveWorker, sent: string, over: number): Promise<Partial<Doc> & { rev: number }> {
-  const n = saves.send(sent);
-  const res = await to.fetch(`/text?rev=${over}&page=${saves.page}&n=${n}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
+/**
+ * Writes `sent` into the file over revision `over`: its bytes as the body, so what a document may hold always fits the request.
+ * `n`: its number (saves), for the text box's own text alone. What is typed is laid over the save the file took last, so one
+ * with more in it than the text box had would read as taken out there.
+ */
+async function put(to: LiveWorker, sent: string, over: number, n?: number): Promise<Partial<Doc> & { rev: number }> {
+  const res = await to.fetch(`/text?rev=${over}&page=${saves.page}${n === undefined ? "" : `&n=${n}`}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
   if (res.ok) {
     const answer = (await res.json()) as Partial<Doc> & { rev: number };
     // With a text it wasn't taken: that is what the file has instead. Unless it came there twice, and was the first time.
+    if (n === undefined) return answer;
     if (answer.text === undefined) saves.landed(n);
     else if (answer.took !== n) saves.refused(n);
     return answer;
   }
   const said = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
   const failed = new CloudError(said.error ?? "error", said.message ?? `The file answered ${res.status}.`, res.status);
-  if (!isRetryable(failed)) saves.refused(n);
+  if (n !== undefined && !isRetryable(failed)) saves.refused(n);
   throw failed;
 }
 
@@ -193,7 +202,7 @@ async function write(): Promise<boolean> {
   if (worker) {
     const sent = text;
     const over = rev;
-    const r = await put(worker, sent, over).catch((e: unknown) => {
+    const r = await put(worker, sent, over, saves.send(sent)).catch((e: unknown) => {
       stored = false;
       if (isRetryable(e)) return;
       refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : e instanceof Error ? e.message : String(e);
