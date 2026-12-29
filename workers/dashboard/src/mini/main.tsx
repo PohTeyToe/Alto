@@ -37,7 +37,7 @@ import { holds } from "../apps/updates/release-app-tabs";
 import { startWork, workInFlight } from "../lib/work";
 import { failed } from "../lib/say";
 import { cleanAppPath } from "../shell/tabs/navigation/location";
-import { miniAt, ownPage, readAddress, writeAddress } from "./apps";
+import { miniAt, miniOf, ownPage, readAddress, writeAddress } from "./apps";
 import { keepLast, lastFile } from "./last";
 import { askServerNext, signInHere } from "./kept-page";
 import { chromeWanted, onChromeWanted, OPEN_HERE, wantMenu, watchWanted } from "./wanted";
@@ -193,7 +193,8 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
     void (async () => {
       const { liveFile, installed, grants: read } = await readPaneRecord(open.id);
       if (over) return;
-      if (!liveFile || !installed) return onGone();
+      // Only this app's own files open here, whatever the address or what was kept names: the name and icon on the window are this app's.
+      if (!liveFile || !installed || miniOf(installed.bundleId) !== app) return onGone();
       const base = liveFile.kind === "cloud" && liveFile.actor && !liveFile.actors ? await appForHostFile(installed, liveFile.actor) : installed;
       const ready = await appForOpen(liveFile.app, base);
       if (!ready || over) return;
