@@ -1398,14 +1398,16 @@ export function sorting(cells: Cells, g: Range, col: number, descending = false)
  * fewer than two rows.
  */
 export function sortArea(cells: Cells, sel: Range, col: number): { g: Range; totals: number } | undefined {
+  const picked = sel.r2 > sel.r1 && !(sel.r1 === 0 && sel.r2 === MAX_ROWS - 1);
   const where = new Columns(Object.keys(cells));
   const filled = (g: Range) => g.r2 >= g.r1 && where.each(g, () => true) === true;
   const lastRow = (c1: number, c2: number) => {
     let last = -1;
-    where.each({ r1: 0, c1, r2: MAX_ROWS - 1, c2 }, (r) => void (last = Math.max(last, r)));
+    where.each({ r1: 0, c1, r2: MAX_ROWS - 1, c2 }, (r, c) => {
+      if (r > last && (picked || cells[addr(r, c)]?.input)) last = r;
+    });
     return last;
   };
-  const picked = sel.r2 > sel.r1 && !(sel.r1 === 0 && sel.r2 === MAX_ROWS - 1);
   let [c1, c2] = sel.c1 === 0 && sel.c2 === MAX_COLS - 1 ? [0, MAX_COLS - 1] : [Math.min(sel.c1, col), Math.max(sel.c2, col)];
   const r1 = picked ? sel.r1 : 1;
   let r2 = picked ? Math.min(sel.r2, lastRow(0, MAX_COLS - 1)) : lastRow(c1, c2);
