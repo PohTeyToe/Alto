@@ -330,7 +330,7 @@
       "id": "did:web:alto-os.com:apps:chat",
       "name": "Chat",
       "category": "agents",
-      "description": "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+      "description": "Ask anything, and it answers. Say what you want to make, and it makes the app.",
       "needs": "your Anthropic key, in Settings \u2192 AI & voice",
       "icon": "chat/icon.svg",
       "publisher": "alto-os.com",
