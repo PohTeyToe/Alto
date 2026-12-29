@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at e069b8f0e9aaec31a2fc26c1f760a3755223b954: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -94,19 +94,11 @@ export function channelAllowlisted(dir = managedSettingsDir()): boolean {
 }
 
 /**
- * Whether Claude Code has board-channel@agentbase installed, on or off (its plugins' record, plugins/installed_plugins.json
- * in its folder, with the plugin still where the record says). A copy loaded by --plugin-dir is board-channel@inline,
- * which no allowlist entry for agentbase lets in: the allowlist needs this one.
- */
-export function channelInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;
-  const installs = record?.plugins?.[CHANNEL_PLUGIN_ID];
-  return Array.isArray(installs) && installs.some((i: unknown) => typeof (i as { installPath?: unknown })?.installPath === "string" && existsSync(join((i as { installPath: string }).installPath, ".claude-plugin", "plugin.json")));
-}
-
-/**
- * The program the installed board-channel@agentbase runs as its channel server (its plugin.json's `command`), which
- * Claude Code starts on the allowlist route whichever CLI named it. Undefined when that can't be read.
+ * The program the board-channel@agentbase that Claude Code has installed (on or off: its plugins' record,
+ * plugins/installed_plugins.json in its folder) runs as its channel server: its plugin.json's `command`, `board` or
+ * `alto`. Claude Code starts that one on the allowlist route, whichever CLI named the plugin, so the route is taken only
+ * where it is this CLI (agent.ts channelRoute). Undefined: not installed, or its file doesn't say. A copy loaded by
+ * --plugin-dir is board-channel@inline, which no allowlist entry for agentbase lets in: the allowlist needs this one.
  */
 export function installedChannelRuns(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;
@@ -120,16 +112,6 @@ export function installedChannelRuns(env: NodeJS.ProcessEnv = process.env): stri
     if (typeof command === "string") return command;
   }
   return undefined;
-}
-
-/**
- * What a --channels launch says when the installed plugin runs another CLI than this one: that program follows the
- * boards attached in it, so a board attached only here isn't heard through the channel, and nothing else would say so.
- */
-export function otherChannelLine(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const runs = installedChannelRuns(env);
-  if (!runs || runs === edition.cli) return undefined;
-  return `${cmd("agent")} --channels: Claude Code starts the installed ${CHANNEL_PLUGIN_ID}, which runs \`${runs} channel\`, not \`${cmd("channel")}\`. That one hears the boards attached with ${runs}: a board attached only with ${edition.cli} isn't heard through the channel.`;
 }
 
 /** Claude Code's file of MCP servers that failed, when it names the channel's: it skips that server without a word. */

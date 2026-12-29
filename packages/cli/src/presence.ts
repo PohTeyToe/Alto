@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/presence.ts at e069b8f0e9aaec31a2fc26c1f760a3755223b954: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/presence.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * An agent's presence (AUI-447; the owner, Nov 27: "the agents when disconnecting should disappear", "how to allow
  * graceful disconnect"). Connected is its `board stream` open (the plugin's monitor, for the session's whole life);

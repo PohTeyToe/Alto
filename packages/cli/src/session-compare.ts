@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session-compare.ts at e069b8f0e9aaec31a2fc26c1f760a3755223b954: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session-compare.ts at 2eaccc19cccd8ccc5932ca989dca1da5b73d4d4c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A lane read from its board, compared row by row with what its agent's Alto session brings (session-lane.ts,
  * `compare`), before the session takes over. Counted in `session-compare.json` beside boards.json, by board, with the
