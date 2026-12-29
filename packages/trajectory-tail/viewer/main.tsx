@@ -1,5 +1,5 @@
 // The viewer: the host's session, live, in @assistant-ui/trajectory's transcript. The host converts the session to the
-// transcript tree and colors its code (host.ts), so this page only draws: it reads no trace and loads no highlighter.
+// transcript tree and colors its code (publisher.ts), so this page only draws: it reads no trace and loads no highlighter.
 // It shows the session's own trajectory from the last few sealed chunks on (CHUNKS_SHOWN, more as the page scrolls near
 // its top), plus the live tail, so a session of tens of thousands of steps draws only what is on the page. A step the
 // host didn't change is the same node from one update to the next (Statewire applies the host's statepatch and keeps
@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { StatewireHttp } from "statewire/http";
-import type { ChunkRef, Commands, State } from "../src/host.ts";
+import type { ChunkRef, Commands, State } from "../src/wire.ts";
 
 const CHUNKS_SHOWN = 2;
 /** How near the top (px) the page loads earlier chunks. */
