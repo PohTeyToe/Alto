@@ -27,6 +27,7 @@ import { getLogs, runningApps } from "../../runtime/sandbox/logs";
 import { OPEN_DRAFT, type DraftShown } from "../../shell/shell-actions";
 import { normalizePath } from "../../../../../packages/app-bundle/src/pack";
 import { cleanText, shownName } from "../../../../../packages/protocol/src/shown-name";
+import type { ShellRequestReply as Reply } from "../../../../../packages/sdk/src/page/shell-request-shapes";
 
 /** The most drafts one app may have here at once. */
 const MAX_DRAFTS = 50;
@@ -88,7 +89,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
       return (await createDevApp(name, "empty", { files, madeBy: app.bundleId })).id;
     });
     if (looking()) show({ id, by: app.bundleId, made: true });
-    return { draft: id };
+    return { draft: id } satisfies Reply<"alto:drafts-create">;
   }
   // `draft`, not `id`: that names the request its reply answers.
   const id = typeof msg.draft === "string" ? msg.draft : "";
@@ -96,19 +97,19 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
   if (!draft || !mayChange(app, draft)) throw noDraft();
   switch (msg.type) {
     case "alto:drafts-read":
-      return { files: draft.files };
+      return { files: draft.files } satisfies Reply<"alto:drafts-read">;
     case "alto:drafts-write": {
       const files = filesOf(msg.files, true);
       await writing(id, app.bundleId, () => writeFiles(id, files, (after) => (still(), fits(after))));
-      return {};
+      return {} satisfies Reply<"alto:drafts-write">;
     }
     case "alto:drafts-open":
       show({ id, by: app.bundleId });
-      return {};
+      return {} satisfies Reply<"alto:drafts-open">;
     default: {
       await startNow(id);
       if (!runningApps().includes(id)) throw new CloudError("not-running", "This draft isn't open in this window, so it logs nothing here.");
-      return { logs: getLogs(id, { since: typeof msg.since === "number" ? msg.since : 0 }).map(({ seq, level, text }) => ({ seq, level, text })) };
+      return { logs: getLogs(id, { since: typeof msg.since === "number" ? msg.since : 0 }).map(({ seq, level, text }) => ({ seq, level, text })) } satisfies Reply<"alto:drafts-logs">;
     }
   }
 }
