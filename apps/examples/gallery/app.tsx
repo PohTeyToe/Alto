@@ -13,7 +13,7 @@ import { PageOptions, Sidebar } from "./sidebar.tsx";
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
 const AltoApp = lazy(async () => ({ default: (await import("@alto-os/host/react")).AltoApp }));
 const Source = memo(lazy(() => import("./source.tsx")));
-const Transcript = memo(lazy(() => import("./Transcript.tsx")));
+const Transcript = memo(lazy(() => import("./transcript.tsx")));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
 // "#/ai/host/src/host.tsx"), #/<slug>/project for the download, or #/<slug>/source for the agent run.
