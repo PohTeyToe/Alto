@@ -181,6 +181,11 @@ function dataAt(path: string): string | undefined {
   return `${s.dev}:${s.ino}`;
 }
 
+/** Even if the catalogue predates the first start, the host wrote its first page before the box could write its own. */
+function expectsHostDb(dataDir: string, { id, ran }: FileRow) {
+  return !!ran || !!dataAt(join(boxDir(dataDir, id), BOX_DATABASE));
+}
+
 /**
  * Makes a file's sealing key before its first start, where it has none, or one an altod from before Dec 26, 2026 was cut
  * off writing. Only while nothing else was ever kept for the file: whatever else is there may be sealed with the key it
@@ -407,12 +412,11 @@ export async function armSchedules(
   file: FileRow,
   timeoutMs?: number,
 ): Promise<void> {
-  const { id, ran } = file;
+  const { id } = file;
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
   // As in checkData, don't let SQLite create a new database here.
   if (!dataAt(path)) {
-    // One that never ran has none yet.
-    if (!ran) return;
+    if (!expectsHostDb(o.dataDir, file)) return;
     throw new Error(
       `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${HOST_DATABASE}. Schedules wait until the file's data is restored.`,
     );
@@ -511,17 +515,19 @@ function logFailure(wake: WakeDetail | undefined, reason: string, log: () => voi
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. Every altod has made all
- * three before it recorded `ran`, so neither a crash nor a file from an older one brings this. One that hasn't run is
- * refused for its sealing key alone, where makeSealKey didn't dare make another. Refuses one whose databases aren't the
- * ones in `open` (by dataAt) as well: what it has open is no longer the file's.
+ * three before it recorded `ran`. With neither `ran` nor a box database, only the sealing key is required here,
+ * after makeSealKey had a chance to create it. A file whose databases differ from the ones in `open` must reopen.
  */
 export function checkData(
   o: Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">,
-  { id, ran }: FileRow,
+  file: FileRow,
   open?: DatabaseIdentities,
 ) {
+  const { id, ran } = file;
   const own = hostDir(o.dataDir, id);
-  const dbPaths = ran ? [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE)] : [];
+  const dbPaths = expectsHostDb(o.dataDir, file)
+    ? [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE)]
+    : [];
   const identities = dbPaths.map(dataAt);
   const missing = dbPaths.filter((_, i) => !identities[i]);
   const [box, host] = identities;
@@ -545,6 +551,8 @@ type OpenOptions = Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">;
 
 /** Only for a closed file. Reading a header here could drop SQLite's locks on an open database. */
 export function checkColdData(o: OpenOptions, file: FileRow) {
+  // A first start may still need openFile to make the sealing key.
+  if (!expectsHostDb(o.dataDir, file)) return;
   const [box, host] = checkData(o, file);
   if (host && shortWithoutRecovery(host)) throw openError(o, file.id, shortPageError(host));
   if (box && shortWithoutRecovery(box)) throw shortBoxPage();
