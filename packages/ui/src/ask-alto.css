@@ -36,6 +36,12 @@
   border-width: 1.5px;
 }
 
+/* A length, so that ask-alto.tsx reads it in pixels. */
+@property --chat-aside {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .chat {
   position: absolute;
   right: calc(var(--chat-aside, 0px) + 16px);

@@ -43,7 +43,8 @@ function inBlock(row: HTMLElement, words: RegExp): { place: Place; before: strin
 /** `onClose`: it can be put away, as in a narrow bar. Without it, it only lets go of its words. */
 export function Find({ root, blocks, el, onClose }: { root: { current: HTMLElement | null }; blocks: Block[]; el: (block: string) => HTMLElement | null | undefined; onClose?: () => void }) {
   const [words, setWords] = useState("");
-  const [current, setCurrent] = useState(0);
+  /** The one asked for: a new object each time, so that the page is drawn again, and goes there, also for the one it is on. */
+  const [{ current }, setCurrent] = useState({ current: 0 });
   const [hits, setHits] = useState<SearchHit[]>([]);
   const places = useRef<Place[]>([]);
   /** The person asked for another one: the page goes to it. What somebody else writes meanwhile moves nothing. */
@@ -79,7 +80,7 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
   const ask = (to: string) => {
     going.current = true;
     setWords(to);
-    setCurrent(0);
+    setCurrent({ current: 0 });
   };
   return (
     <div ref={self} className="bar-find">
@@ -89,7 +90,7 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
         hits={hits}
         current={at}
         onChange={ask}
-        onCurrent={(to) => ((going.current = true), setCurrent(to))}
+        onCurrent={(to) => ((going.current = true), setCurrent({ current: to }))}
         onClose={onClose ?? (words ? () => setWords("") : undefined)}
       />
     </div>

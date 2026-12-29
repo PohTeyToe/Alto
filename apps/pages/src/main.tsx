@@ -391,12 +391,11 @@ const paper = (look: PageLook) => (look.paper ? (document.documentElement.datase
 const OPEN = "pages.open";
 function openKept(): Open {
   try {
-    // `listing`: how the pages' panel was kept before the left side held either of two; `wide`: the app's info, before the others had a width too.
-    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open> & { listing?: boolean; wide?: number };
+    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open>;
     return {
-      left: kept.left === "pages" || kept.left === "about" ? kept.left : kept.listing === true ? "pages" : undefined,
+      left: kept.left === "pages" || kept.left === "about" ? kept.left : undefined,
       side: kept.side === "settings" || kept.side === "people" || kept.side === "comments" ? kept.side : undefined,
-      widths: Object.fromEntries(Object.entries({ about: kept.wide, ...kept.widths }).filter(([name, n]) => name in PANELS && Number.isFinite(n))),
+      widths: Object.fromEntries(Object.entries(kept.widths ?? {}).filter(([name, n]) => name in PANELS && Number.isFinite(n))),
     };
   } catch {
     return {};

@@ -36,7 +36,7 @@ Open the page title at the top left and choose **Download → Markdown**. On a b
 
 ## Work at the same time
 
-To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) beside the page name while the page is still open.
+To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) in the menu under the page’s name while the page is still open.
 
 Pages combines edits to different parts of a paragraph. **If you change the same words**, you may see two versions, one below the other. Suppose you change *nine* to *ten* on the train while a friend changes it to *eleven*. When you [reconnect](../01-start-here/04-devices.md#if-you-go-offline), check the meeting time together and keep the right line.
 
