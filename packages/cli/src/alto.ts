@@ -9,22 +9,18 @@
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { OWN } from "./edition.ts";
-import { SignedOut, bearer } from "./auth.ts";
-import { agentAt, callToolsWith, followLanesWith } from "./client.ts";
-import type { BoardEntry } from "./config.ts";
+import { SignedOut } from "./auth.ts";
+import { callToolsWith, followLanesWith } from "./client.ts";
 import { main as board } from "./cli.ts";
 import { boardCommand } from "./mcp/board-app.ts";
 import { runMcp } from "./mcp/app.ts";
-import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
-import { attached } from "./boards.ts";
+import { ITEM_ID } from "./agent-inbox.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { AntigravityError, CodexError, migrateConfig, offerSetup, setup, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
-import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
-import { agentHostCommand } from "./agent-host.ts";
-import { DRIVE_HELP, driveCommand } from "./drive.ts";
+import { Refused, refusedByCaller, type Out } from "./host.ts";
+import { APPS, COMMANDS, groupHelp } from "./commands.ts";
 import { markInUse, startUpdate, updateNews } from "./self-update.ts";
-import { SESSION_HELP, sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/lane.ts";
 
@@ -35,40 +31,6 @@ followLanesWith(followOverMcp);
 callToolsWith({ call: callTool, caps: toolCaps, direct: callDirect, read: readLane });
 
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
-
-/** The apps' commands this CLI has built in. */
-const APPS = new Set(["board"]);
-
-type HelpGroup = "files" | "hosts";
-type Command = {
-  run: (args: string[], io: Out) => number | Promise<number>;
-  quiet?: true | { subcommand: string };
-} & ({ group: HelpGroup; help: string } | { alias: string } | { hidden: true });
-
-const COMMANDS = new Map<string, Command>([
-  ["files", { group: "files", run: listFiles, help: `  alto files [--json]             The files attached here that aren't boards (alto board boards lists those).` }],
-  ["headers", {
-    group: "files",
-    run: headersCommand,
-    quiet: true,
-    help: `  alto headers <name> [--board <PREFIX>]
-                                  The headers that sign a program on this machine in to that file's MCP server, as
-                                  one JSON object (harness-launcher's headersCommand). board: your workspace, or
-                                  the board --board names.`,
-  }],
-  ["inbox", { group: "files", run: inboxCommand, help: `  alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.` }],
-  ["dismiss", { group: "files", run: dismissCommand, help: `  alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.` }],
-  ["host", { group: "hosts", run: hostCommand.bind(null, "host"), help: HOST_HELP }],
-  ["hosts", { alias: "host", run: hostCommand.bind(null, "hosts") }],
-  // Not in the help yet: the Alto site serves no Alto Agent Host release so far.
-  ["agent-host", { hidden: true, run: agentHostCommand }],
-  ["drive", { group: "hosts", run: driveCommand, help: DRIVE_HELP }],
-  ["session", { group: "hosts", run: sessionCommand, help: SESSION_HELP, quiet: { subcommand: "headers" } }],
-]);
-
-function groupHelp(group: HelpGroup): string {
-  return [...COMMANDS.values()].flatMap((cmd) => ("group" in cmd && cmd.group === group ? [cmd.help] : [])).join("\n");
-}
 
 export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 
@@ -325,50 +287,5 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   };
   saveFiles({ ...all, [command]: entry });
   io.out(`Attached it as ${command}. Its tools: alto ${command} --help`);
-  return 0;
-}
-
-/**
- * `alto headers <name>`: what signs another program here in to a file's MCP server (its app token, and this agent under
- * the host's sign-in agent where it has one), as one JSON object. `board`: the Board module's mcp-headers (the
- * workspace, or `--board <PREFIX>`'s board).
- */
-async function headersCommand(argv: string[], io: Out): Promise<number> {
-  const parsed = parseArgs(argv);
-  const name = parsed._[0];
-  if (!name) throw new Usage("Usage: alto headers <name> [--board <PREFIX>] (alto files lists the names; board: your boards).");
-  // Every word but the name, flags before it too (--board AUI board): the name is the first word no flag takes as its value.
-  const at = argv.findIndex((word, i) => word === name && !(i > 0 && argv[i - 1] === "--board"));
-  if (APPS.has(name)) return board(["mcp-headers", ...argv.filter((_, i) => i !== at)], io);
-  const file = files()[name];
-  if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
-  const entry: BoardEntry = { url: file.url, name };
-  // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.
-  const agent = process.env.BOARD_AGENT;
-  const there = agent ? agentAt(entry, agent) : undefined;
-  io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
-  return 0;
-}
-
-function listFiles(argv: string[], io: Out): number {
-  const all = Object.values(files());
-  if (argv.includes("--json")) io.out(JSON.stringify({ files: all }));
-  else if (!all.length) io.out("No files attached here but boards (alto board boards lists those).");
-  else for (const f of all) io.out(`${f.command}  ${f.surface}  ${f.url}`);
-  return 0;
-}
-
-async function inboxCommand(rest: string[], io: Out): Promise<number> {
-  const { found, more } = await inboxOf(attached());
-  io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
-  return 0;
-}
-
-async function dismissCommand(rest: string[], io: Out): Promise<number> {
-  const [id, ...why] = rest;
-  if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: alto dismiss <item> '<why it needs nothing>' (alto inbox lists the items).");
-  const board = await dismiss(attached(), id, why.join(" ").trim());
-  if (!board) throw new Usage(`No item ${id} waits on you on your boards (handled already, or another agent's).`);
-  io.out(`Dismissed ${id} on ${board.prefix}: its owner sees why.`);
   return 0;
 }
