@@ -1,5 +1,5 @@
 import { AlertCircleIcon, Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { useCopy } from "../use-copy";
+import { useCopy } from "../input/use-copy";
 import { IconButton } from "./controls/icon-button";
 
 /** A button that copies and shows whether it did: its tooltip closes on the press, and touch has none. */

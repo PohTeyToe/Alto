@@ -1,6 +1,6 @@
 import { ArrowUp02Icon, Mic01Icon } from "@hugeicons/core-free-icons";
 import { memo, useRef, useState, type ReactNode } from "react";
-import { composing } from "../keys";
+import { composing } from "../input/keys";
 import { IconButton } from "./controls/icon-button";
 import "./prompt-box.css";
 

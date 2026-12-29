@@ -1,6 +1,6 @@
 // An agent's edit of a document made of blocks (Docs, Pages, and the assistant in Pages): it goes only over the blocks it
 // read. read gives each block's rev; a block it puts in place of one carries that, and `revs` has it for those it removes.
-import type { Unread } from "./as-seen";
+import type { Unread } from "../storage/as-seen";
 
 /** What an agent sends beside the edit itself: the rev each block of `put` was read at, and `revs` for the ids of `remove`. */
 type Sent = { put?: unknown; revs?: unknown } | null | undefined;

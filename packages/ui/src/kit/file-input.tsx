@@ -2,7 +2,7 @@ import { Alert02Icon, RefreshIcon, Tick02Icon, Upload01Icon } from "@hugeicons/c
 import { FileInput as Root, FileInputDropzone, FileInputItem, FileInputItemRemove, FileInputList, FileInputTrigger, formatFileSize, type FileRejection } from "@ui-sdk/react/file-input";
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress";
 import { useEffect, useState } from "react";
-import { fileIcon } from "../file-icon";
+import { fileIcon } from "../files/file-icon";
 import { useName } from "./field";
 import { Icon } from "./icons";
 import { IconButton } from "./controls/icon-button";

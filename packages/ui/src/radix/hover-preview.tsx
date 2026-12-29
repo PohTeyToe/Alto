@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive, Slot } from "radix-ui"
-import { cn } from "./cn"
+import { cn } from "../cn"
 import { Popover, PopoverContent } from "./popover"
 
 /**

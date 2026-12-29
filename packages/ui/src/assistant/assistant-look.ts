@@ -1,10 +1,10 @@
 // How Ask Alto is set in an app on this device, whichever file it is open on: the model that answers and how long it
 // thinks, whether it may change what it is about, and where its card is and how large.
 import { useSyncExternalStore } from "react";
-import type { LogoMark } from "./kit/icons";
-import { ClaudeIconLogo, GeminiLogo, OpenaiLogo } from "./kit/logos";
+import type { LogoMark } from "../kit/icons";
+import { ClaudeIconLogo, GeminiLogo, OpenaiLogo } from "../kit/logos";
 import { CLAUDE, GPT, modelNow, type SharedModel } from "./models";
-import { keep, kept } from "./storage/kept";
+import { keep, kept } from "../storage/kept";
 
 const ABLE: Record<SharedModel, number> = { "claude-opus-5-6": 10, "claude-sonnet-5-6": 8, "claude-haiku-5-5": 5, "openai/gpt-6.2-sol": 10, "openai/gpt-6-luna": 6 };
 /**

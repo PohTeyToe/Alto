@@ -1,8 +1,8 @@
 // How a folder looks (alto-ui/folder): its color, and an icon on it or none, chosen under a picture of it.
 import { UnavailableIcon } from "@hugeicons/core-free-icons";
 import { useId, type ReactNode } from "react";
-import { FOLDER_COLORS, FOLDER_ICONS, folderPicture, type FolderLook } from "../folder";
-import { radioKeys } from "../keys";
+import { FOLDER_COLORS, FOLDER_ICONS, folderPicture, type FolderLook } from "../files/folder";
+import { radioKeys } from "../input/keys";
 import { Icon } from "./icons";
 import { Tip } from "./overlays/tip";
 import "./folder-look.css";

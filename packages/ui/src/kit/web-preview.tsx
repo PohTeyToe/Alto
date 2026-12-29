@@ -1,7 +1,7 @@
 // A small browser: tabs, a bar and the page under them. After Base's WebPreview.
 import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Copy01Icon, CursorRectangleSelection01Icon, Globe02Icon, ReloadIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { composing } from "../keys";
+import { composing } from "../input/keys";
 import { cx } from "./cx";
 import { IconButton } from "./controls/icon-button";
 import { selectAll } from "./controls/fields";

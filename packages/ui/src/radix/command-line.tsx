@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Button } from "./button";
-import { cn } from "./cn";
-import { copyText } from "./clipboard";
+import { Button } from "../button";
+import { cn } from "../cn";
+import { copyText } from "../input/clipboard";
 
 /**
  * A shell line for the person to paste into a terminal (an app's CLI: alto.cliLine), with Copy. The whole line selects

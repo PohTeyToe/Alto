@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cva } from "class-variance-authority"
-import { cn } from "./cn"
+import { cn } from "../cn"
 
 // The field of assistant-cloud's Select (apps/web/components/ui/select.tsx): a faint fill, the input's border and a
 // muted chevron. Under a phone's width the text is 16px, as an Input's, so iOS doesn't zoom the page into it.

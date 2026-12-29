@@ -9,7 +9,7 @@
 // Which is newer is told by their times, which a clock set back doesn't turn round. A record without one is by a build from
 // before it had any, and newer than a copy made over another: load gives each its time. Where that couldn't be written (a full
 // disk), the copy says which record it was made over.
-import { markOf } from "../as-seen";
+import { markOf } from "./as-seen";
 
 /** `at`: when it was written. */
 type Kept = { id: string; at?: number };

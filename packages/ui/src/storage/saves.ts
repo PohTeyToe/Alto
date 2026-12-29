@@ -1,7 +1,7 @@
 // The saves a page sent of one text and heard nothing of yet. A save can reach the file although its answer is lost, and
 // what is typed on is then changed from that save's text, not from the one before it. The page names itself and numbers its
 // saves, and the file says which one it took last (alto-ui/saves-host).
-import { holds } from "../rebase";
+import { holds } from "../text/rebase";
 
 export class SentSaves {
   /** This page's name with its saves: random, one per opening. */

@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { commitFirst, composing, escapes } from "../../keys";
+import { commitFirst, composing, escapes } from "../../input/keys";
 import { useInField, useName } from "../field";
 import { Icon, type AnyIcon } from "../icons";
 import { Menu, Item } from "../overlays/menu";

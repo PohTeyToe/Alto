@@ -4,9 +4,9 @@ import { Add01Icon, Delete02Icon, Folder01Icon, PencilEdit02Icon } from "@hugeic
 import { alto, type AppFile } from "@alto-os/sdk";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AppName, useAppName } from "./app-name";
-import { errorText } from "./error-text";
+import { errorText } from "../input/error-text";
 import type { HerePerson } from "./here";
-import { Bar, Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "./kit";
+import { Bar, Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "../kit";
 
 /** `file`: its LiveWorker's id. `items`: the app's own in the menu, for what is in the file. `run` does something and says why if it couldn't. */
 type Open = { file: string; canEdit: boolean; people: HerePerson[]; run: (work: () => Promise<unknown>) => Promise<boolean>; items: (name: string) => ReactNode };

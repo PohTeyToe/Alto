@@ -1,6 +1,6 @@
 import { ArrowUp02Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { commitFirst, composing } from "../keys";
+import { commitFirst, composing } from "../input/keys";
 import { IconButton } from "./controls/icon-button";
 import "./ask-bar.css";
 

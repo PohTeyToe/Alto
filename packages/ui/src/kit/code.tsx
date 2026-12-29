@@ -1,7 +1,7 @@
 // Code in color, with a button that copies it. Each language's grammar is loaded the first time it is needed, from the app's
-// own files (../highlight.ts). An entry of its own, so an app without code doesn't load the highlighter.
+// own files (alto-ui/highlight). An entry of its own, so an app without code doesn't load the highlighter.
 import { useEffect, useState } from "react";
-import { highlightFence } from "../highlight";
+import { highlightFence } from "../markdown/highlight";
 import { CopyButton } from "./copy-button";
 import { cx } from "./cx";
 

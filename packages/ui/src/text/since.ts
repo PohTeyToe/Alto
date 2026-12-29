@@ -1,7 +1,7 @@
 // What a page still has for a file, held against what others did to the file since (alto-ui/begun's queue): a change goes in
 // only where the file is as it was before it, or as the page's own changes left it. Where somebody else changed the same,
 // theirs stays, and words written here are put beside it.
-import type { Sent } from "./storage/begun";
+import type { Sent } from "../storage/begun";
 import { layAgain } from "./lay";
 
 /** One thing in a file, by its id: only what a person changes of it. */

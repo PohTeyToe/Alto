@@ -2,8 +2,8 @@
 // while its person types, laid together with theirs (lay.ts), and what they typed is saved with the words it was changed
 // from, so the file can lay it together too.
 import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent } from "react";
-import { Base, lay, layInto, layOn, type Kept, type Save } from "./lay";
-import { onPageAway } from "./storage/on-page-away";
+import { Base, lay, layInto, layOn, type Kept, type Save } from "../text/lay";
+import { onPageAway } from "./on-page-away";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 

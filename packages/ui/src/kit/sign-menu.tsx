@@ -4,8 +4,8 @@
 import type { Linkable } from "@alto-os/sdk";
 import { DashboardSquare01Icon, Message01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, isValidElement, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { fileIcon } from "../file-icon";
-import { commitFirst, composing, escapes } from "../keys";
+import { fileIcon } from "../files/file-icon";
+import { commitFirst, composing, escapes } from "../input/keys";
 import { Icon, type AnyIcon } from "./icons";
 import { ScrollFade } from "./scroll-fade";
 

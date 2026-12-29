@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./alert-dialog"
-import { Toasts } from "./kit/toasts"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../radix/alert-dialog"
+import { Toasts } from "../kit/toasts"
 import type { Moved } from "./move-in"
 
 /**

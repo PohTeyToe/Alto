@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
-import { copyText } from "./clipboard"
-import { Notice } from "./kit/notice"
+import { copyText } from "../input/clipboard"
+import { Notice } from "../kit/notice"
 
 /**
  * What a page says over a document whose last changes its file refused: that they are only here, why, and the two ways

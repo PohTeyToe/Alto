@@ -1,6 +1,6 @@
 import { ArrowDown01Icon, ArrowUp01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { composing, escapes } from "../keys";
+import { composing, escapes } from "../input/keys";
 import { Icon } from "./icons";
 import { IconButton } from "./controls/icon-button";
 import "./conversation-search.css";

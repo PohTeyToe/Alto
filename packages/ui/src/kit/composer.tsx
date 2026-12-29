@@ -2,7 +2,7 @@
 // is asked with. After Agentbase's. For one line at the foot of a page there is AskBar.
 import { Add01Icon, ArrowUp02Icon, AudioWave01Icon, File01Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type FormEvent, type ReactNode, type Ref, type RefObject } from "react";
-import { commitFirst, composing } from "../keys";
+import { commitFirst, composing } from "../input/keys";
 import { ComposerTools, Remove, type ComposerTool } from "./composer-tools";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";

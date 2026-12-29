@@ -1,7 +1,7 @@
 // The tags of a thing. From Pages.
 import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useState, type CSSProperties } from "react";
-import { commitFirst, composing } from "../keys";
+import { commitFirst, composing } from "../input/keys";
 import { Icon } from "./icons";
 import "./tags.css";
 

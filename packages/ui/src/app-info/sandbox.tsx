@@ -5,7 +5,7 @@
 import { ArrowRight01Icon, Folder01Icon, ReloadIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
-import { formatSize } from "../files";
+import { formatSize } from "../files/files";
 import { keep, kept } from "../storage/kept";
 import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "../kit";
 import { CopyButton } from "../kit/copy-button";

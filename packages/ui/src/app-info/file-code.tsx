@@ -2,7 +2,7 @@
 // each grammar is a chunk of the bundle, loaded the first time a file needs it. A build's file can be a megabyte on one
 // line, so it is colored as far as the person has scrolled, a little at a time, and only what is near has its colors in
 // the page. The rest is plain.
-import { languageOf, readerOf, readTo, runsOf, type Reader } from "../code-colors";
+import { languageOf, readerOf, readTo, runsOf, type Reader } from "../markdown/code-colors";
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /** A part of the file, in one run with the ones around it. `reader`: once it has come past it, while it is near. */

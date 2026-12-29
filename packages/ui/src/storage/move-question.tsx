@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Dialog } from "./kit";
+import { Dialog } from "../kit";
 import type { MoveQuestion as Question } from "./move-in";
 
 /** The question before what this browser kept goes into a file (useMoveIn), in a page drawn with the kit. Closed without an answer, it stays here. */

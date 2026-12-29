@@ -1,9 +1,9 @@
 import { alto, CloudError, LiveWorker } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
 import { markOf } from "./as-seen";
-import { carriedOut, errorText, refusedAs } from "./error-text";
-import { shownInside } from "./here";
-import type { Toast } from "./kit/toasts";
+import { carriedOut, errorText, refusedAs } from "../input/error-text";
+import { shownInside } from "../files/here";
+import type { Toast } from "../kit/toasts";
 
 // What a person made in this browser (signed out, or on a file still on this device), on its way into a file of theirs.
 // It leaves this browser once the file has said yes to all of it. A move cut short goes on the next time the same file

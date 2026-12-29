@@ -5,9 +5,9 @@
 // diffing. What a page knows of a change before it diffs it is alto-ui/diff-counts'.
 import { diffWordsWithSpace, structuredPatch } from "diff";
 import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { cn } from "./cn";
+import { cn } from "../cn";
 import { tooLargeToDiff } from "./diff-counts";
-import { hasMarks, MARKS_NOTE, showMarks } from "./hidden-marks";
+import { hasMarks, MARKS_NOTE, showMarks } from "../hidden-marks";
 
 export interface DiffLine {
   kind: "hunk" | "add" | "del" | "same";

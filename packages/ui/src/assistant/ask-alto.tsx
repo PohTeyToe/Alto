@@ -8,16 +8,16 @@ import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, HandGrabIcon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
-import { agoShort } from "./ago";
-import { useAppName } from "./app-name";
+import { agoShort } from "../input/ago";
+import { useAppName } from "../files/app-name";
 import { assistantLook, MAKERS, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
-import { errorText } from "./error-text";
-import { commitFirst, composing, escapes } from "./keys";
-import { AgentDots, Bubbles, ComposerFiles, cx, Glass, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, StripeMeter, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
-import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
-import { useFoot } from "./use-foot";
+import { errorText } from "../input/error-text";
+import { commitFirst, composing, escapes } from "../input/keys";
+import { AgentDots, Bubbles, ComposerFiles, cx, Glass, Icon, IconButton, Item, keep, Line, Menu, Notice, PanelSize, StripeMeter, Sub, Tip, Trace, TraceStep, type ComposerFile } from "../kit";
+import { Float, linkIcon, menuKey, useAt, type SignRow } from "../kit/sign-menu";
+import { useFoot } from "../input/use-foot";
 import "./ask-alto.css";
 
 /** The highest the field gets before it scrolls. */
@@ -412,7 +412,7 @@ function useWriting(turns: Turn[]): boolean {
 }
 
 /** What draws Markdown is a good part of an app's code, so it comes once the chat is open. Until then, and without it, words are drawn as they were written. */
-const markdown = () => import("./markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
+const markdown = () => import("../markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
 const Markdown = lazy(markdown);
 const Plain = ({ text }: { text: string }) => (
   <div className="prose">
