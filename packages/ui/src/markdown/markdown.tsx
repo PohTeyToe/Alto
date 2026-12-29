@@ -4,7 +4,7 @@
 import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent, type ReactElement } from "react";
 import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Boundary } from "./boundary";
+import { Boundary } from "../controls/boundary";
 import { cn } from "../controls/cn";
 import { addressed, bounded, isQuick, tooMuch, unkerned } from "./markdown-limits";
 import { ownPicture } from "./own-picture";
