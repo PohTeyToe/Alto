@@ -1,5 +1,5 @@
 import { frameVisibility } from "./frame-visibility";
-import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS } from "./picture";
+import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS, quietAnswer } from "./picture";
 import { openSettings } from "../../shell/settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
@@ -275,9 +275,10 @@ async function cloudRequest(
   picture = false,
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
-  // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
+  // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
   if (embed?.role === "viewer" && !READ_ONLY_ASKS.has(String(msg.type))) {
-    if (msg.type === "alto:set-title") return {};
+    const quiet = quietAnswer(msg);
+    if (quiet) return quiet;
     throw new CloudError("read-only", READ_ONLY);
   }
   const readCurrent = () => (loadCurrent ? loadCurrent() : getApp(app.id).then((a) => a ?? app));
@@ -938,7 +939,7 @@ interface LaunchOptions {
    * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
    * src/lib/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
    * and shell actions, shell-actions.ts: tabs, pickers, dialogs, sign-in, Alto's delete and fork questions), so pointing at an app never asks anything. Such a call waits;
-   * one a grant already answers doesn't. A frame stopped unseen ends the waits: each is refused ("closed"), so its
+   * one a grant already answers doesn't, but AI, the microphone and connections, which wait even where they are allowed. A frame stopped unseen ends the waits: each is refused ("closed"), so its
    * awake hold goes too. Default: seen.
    */
   seen?: Promise<void>;
@@ -2219,8 +2220,6 @@ export function launch(
               const grant = (await grantsOf(a.bundleId))[provider];
               if (grant === "denied") throw denied;
               if (grant === "unread") throw new ConnectionError("unavailable", UNREACHABLE);
-              const policy = p.apps[a.bundleId];
-              if (grant !== "granted" || !declared![provider]!.scopes.every((s) => policy?.scopes.includes(s))) await seen;
               if (!(await requestPermission(a, provider))) throw denied;
             }
             reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) });

@@ -34,6 +34,15 @@ const DRAWS: ReadonlySet<string> = new Set([
 
 export const NOT_IN_PICTURE = { error: "unavailable", message: "Not here: this page is only a picture of the file. Open the file to use it." } as const;
 
+/**
+ * What an app does by itself as it opens, with nobody asking: in a page only to see it changes nothing, and no error says
+ * so, which would be the app's each time it is drawn. For any file another page shows (sandbox.ts cloudRequest), a
+ * picture or not. Undefined: not one of these.
+ */
+export const quietAnswer = (msg: Record<string, unknown>): Record<string, unknown> | undefined => (msg.type === "alto:set-title" ? {} : undefined);
+/** And in a picture alone: no newer build is looked for, and there are no connections. */
+const quietHere = (msg: Record<string, unknown>) => quietAnswer(msg) ?? (msg.type === "alto:check-update" ? { status: "none" } : msg.type === "alto:connections" && msg.op === "list" ? { connections: [] } : undefined);
+
 /** Whether a picture's message goes on to the shell. One that doesn't is answered here, where its page waits for an answer. */
 export function drawsWith(type: string, data: Record<string, unknown>, ports: readonly MessagePort[], post: (message: unknown) => void): boolean {
   if (DRAWS.has(type)) return true;
@@ -44,7 +53,7 @@ export function drawsWith(type: string, data: Record<string, unknown>, ports: re
     ports[0]?.postMessage({ event: "end" });
   } else if (typeof data.id === "string")
     // What it may do is asked without a question: as before anybody answered, so its page takes it for no kept no.
-    post({ type: `${type}:reply`, id: data.id, ...(type === "alto:permission" && !data.request ? { state: "prompt" } : NOT_IN_PICTURE) });
+    post({ type: `${type}:reply`, id: data.id, ...(type === "alto:permission" && !data.request ? { state: "prompt" } : (quietHere({ ...data, type }) ?? NOT_IN_PICTURE)) });
   return false;
 }
 
