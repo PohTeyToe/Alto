@@ -72,7 +72,7 @@ function useGuides(on: boolean): { guides: Doc[]; coming: boolean; failed: boole
 
 /**
  * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
- * match first. Search lists it, and so does a new tab's page (start/NewTabPane.tsx), under its own field.
+ * match first. Search lists it, and so does a new tab's page (shell/tabs/NewTabPane.tsx), under its own field.
  * With it, what there is to say of what couldn't be listed (`missing`), and whether what is found is all
  * there is: some may still be on its way (`waiting`), or not listed (`partly`).
  */

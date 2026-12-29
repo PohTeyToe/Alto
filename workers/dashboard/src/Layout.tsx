@@ -508,7 +508,7 @@ export function Layout() {
            (.app-host) and the panels start under it. It is one row, of what is open: the sidebar's toggle; Back and
            Forward (HistoryButtons.tsx; a phone has its own); Home, as a tab that is always there and has no
            Close (HomeTab); the open apps' tabs, the shell's own pages among them (tabs/tab-ids.ts PAGE_TABS); after the last
-           one a new tab, whose page is where one goes from and searches (start/NewTabPane.tsx), so the pages have no links
+           one a new tab, whose page is where one goes from and searches (shell/tabs/NewTabPane.tsx), so the pages have no links
            here beside their own tabs; and at its end, while there are any, Update (a new version waits), the agents pinned
            to it (PinnedAgents) and Home's Tips; then Search (QuickOpen.tsx), all tabs (AllTabs.tsx) and More, a menu of panels (MorePanel.tsx), as one group. It has,
            with a keyboard, no button for the assistant: over an open app its keys open it (agents/assistant/assistant.ts);

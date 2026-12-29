@@ -1,4 +1,4 @@
-// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (start/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
+// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (shell/tabs/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
 // Apps' button, whose panel is beside the page, as Pages has its own (Panels.tsx UnderPanel), and has every app there is. An app's start page has
 // panels of its own too, which share the card. On a phone the card is a sheet over the page. Search and Customize are in
 // the top bar (Layout.tsx, MorePanel.tsx).
@@ -510,7 +510,7 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, children
   );
 }
 
-/** Where Customize has what is of the page in front (MorePanel.tsx), for a page that draws that itself (start/NewTabPane.tsx); undefined while Customize isn't open. */
+/** Where Customize has what is of the page in front (MorePanel.tsx), for a page that draws that itself (shell/tabs/NewTabPane.tsx); undefined while Customize isn't open. */
 export const CustomizeSlot = createContext<HTMLElement | null>(null);
 
 /** Home's bar and panels, in the layer over the page (Layout.tsx). */

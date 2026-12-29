@@ -1,4 +1,4 @@
-// What the person said to Chat elsewhere in Alto (a new tab's field, start/NewTabPane.tsx), from there until Chat has it
+// What the person said to Chat elsewhere in Alto (a new tab's field, shell/tabs/NewTabPane.tsx), from there until Chat has it
 // in its box. It is theirs alone: under who they are, in this browser tab, so it outlives a reload and a sign-in, and it
 // goes as they sign out (cloud.ts signOut). While Chat hasn't taken it, a toast has it, to copy (shell/panels/Said.tsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";

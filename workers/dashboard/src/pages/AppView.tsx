@@ -79,7 +79,7 @@ import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { tabNavigation } from "../tabs/navigation/navigation";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
-import { NewTabPane } from "../start/NewTabPane";
+import { NewTabPane } from "../shell/tabs/NewTabPane";
 import { stepTo } from "../start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../fork/ForkButton";

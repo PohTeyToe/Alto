@@ -1,6 +1,6 @@
 // One of Home's backgrounds (src/lib/theme.ts), to pick: its colours, still, in the theme's look, over its name. A radio,
 // so in a group the arrow keys move the choice, and it shows at once. A new tab's page has them in the panel that
-// changes it (start/NewTabPane.tsx).
+// changes it (shell/tabs/NewTabPane.tsx).
 import { useSyncExternalStore } from "react";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { background, onThemeChanged, setBackground, shellScheme, type BACKGROUNDS } from "../../lib/theme";

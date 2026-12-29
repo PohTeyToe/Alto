@@ -16,7 +16,7 @@ import { Wallpaper } from "../shell/home/Wallpaper";
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.Explore })));
 const Trash = lazy(() => import("../pages/Trash").then((m) => ({ default: m.Trash })));
-const NewTabPane = lazy(() => import("../start/NewTabPane").then((m) => ({ default: m.NewTabPane })));
+const NewTabPane = lazy(() => import("../shell/tabs/NewTabPane").then((m) => ({ default: m.NewTabPane })));
 
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();

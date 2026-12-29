@@ -25,7 +25,7 @@ export const startAppId = (id: string) => id.slice(START_PREFIX.length);
 /** A draft's id (dev-store.ts): no tab, but the side window shows one beside the assistant (Layout.tsx). */
 export const isDraftId = (id: string) => id.startsWith("dev-");
 
-/** The new tab's page (src/start/NewTabPane.tsx): the tab the strip's plus opens, one at a time, until something is picked there. */
+/** The new tab's page (src/shell/tabs/NewTabPane.tsx): the tab the strip's plus opens, one at a time, until something is picked there. */
 export const NEW_TAB_ID = "new-tab";
 
 /**
