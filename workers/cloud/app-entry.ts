@@ -7,7 +7,7 @@ import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
+import { shellOnlyCall } from "../../packages/protocol/src/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";

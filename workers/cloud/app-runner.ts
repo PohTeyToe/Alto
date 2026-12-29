@@ -51,7 +51,7 @@ import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
-import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
+import { shellOnlyCall } from "../../packages/protocol/src/shell-calls";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";

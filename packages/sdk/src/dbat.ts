@@ -6,7 +6,7 @@
 // (backend.fetch) go only to the host of what they reach (callTarget), never to one the shell names.
 import { loopback, webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
 import { CLOUD, parseLiveWorkerId } from "../../../workers/dashboard/src/lib/live-workers/model.ts";
-import { shellOnlyCall } from "../../../workers/dashboard/src/lib/shell-calls.ts";
+import { shellOnlyCall } from "../../protocol/src/shell-calls.ts";
 
 export interface BrokerInfo {
   /** The broker's frame name in the shell. */
