@@ -95,9 +95,9 @@ export async function forkStep(app: FileApp, id: string, body: { app?: string; h
 export async function newLiveWorker(
   app: BackendApp,
   name: string,
-  { home = false, host, title, folder, draft = false, once }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string; draft?: boolean; once?: string } = {},
+  { home = false, host, title, folder, draft = false, exact = false, once }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string; draft?: boolean; exact?: boolean; once?: string } = {},
 ): Promise<LiveWorkerEntry & { host: string }> {
-  const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder, draft, once });
+  const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder, draft, exact, once });
   const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;
   if (!res.ok || !body) throw refusal(res, body);
   dropLiveWorkersCache(app.did);

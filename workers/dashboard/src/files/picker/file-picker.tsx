@@ -5,7 +5,8 @@ import { Dialog, dialogActions } from "../../components/dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { AppIcon } from "../../components/app-icon";
-import { ChoiceField, field, fieldInput, fieldLabel } from "../../components/choice-field";
+import { CloudError } from "../../platform/cloud/request";
+import { ChoiceField, field, fieldInput, fieldLabel, fieldProblem, invalid, shake } from "../../components/choice-field";
 import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import type { InstalledApp } from "../../apps/records/model";
@@ -121,6 +122,9 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The name is taken `at` that place, till either changes. */
+  const [refused, setRefused] = useState<{ why: string; at: typeof place }>();
+  const taken = refused?.at === place ? refused?.why : undefined;
   const { multiple, kind } = pick;
 
   useEffect(() => {
@@ -273,15 +277,20 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     if (!app || !at || busy) return;
     setBusy(true);
     setError(null);
+    setRefused(undefined);
     try {
       const folder = keepsFolders(at.host) ? at.folder : "";
       const named = name.trim() || app.name;
-      const id = await newOnHost(app, at.host, kind, { name: named, ...(folder ? { folder } : {}) });
+      const id = await newOnHost(app, at.host, kind, { name: named, exact: true, ...(folder ? { folder } : {}) });
       remember(at);
       // The naming rule of where the file was made (Create on server makes it on the server while the device shows).
       answer([id], at.host === CLOUD ? named : undefined, true);
     } catch (e) {
-      setError(why(e));
+      if (e instanceof CloudError && e.code === "name-taken") {
+        setRefused({ why: e.message, at: place });
+        shake(nameField.current!.parentElement!);
+        nameField.current!.select();
+      } else setError(why(e));
       setBusy(false);
     }
   };
@@ -463,7 +472,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             )}
             <label className="flex flex-col gap-1.5">
               <span className={fieldLabel}>Name</span>
-              <span className={`${field} relative cursor-text has-disabled:text-kit-ink-2 has-disabled:cursor-default`}>
+              <span className={`${field} ${invalid} relative cursor-text has-disabled:text-kit-ink-2 has-disabled:cursor-default`}>
                 <input
                   ref={nameField}
                   className={fieldInput}
@@ -472,7 +481,8 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
                   maxLength={120}
                   autoComplete="off"
                   spellCheck={false}
-                  onChange={(e) => (setName(e.target.value), setRenamed(true))}
+                  aria-invalid={taken ? true : undefined}
+                  onChange={(e) => (setName(e.target.value), setRenamed(true), setRefused(undefined))}
                 />
                 {app?.extension && (
                   // The app's extension, just after the name as typed: the name again, unseen, then the extension, dimmed.
@@ -481,6 +491,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
                   </span>
                 )}
               </span>
+              {taken && <span className={fieldProblem} role="alert">{taken}</span>}
               {!keepsNames && place && <span className="text-caption text-muted-foreground">{hostLabel(place.host)} names new files after their app for now.</span>}
             </label>
             {mode === "new" && hosts.length > 1 && place && (

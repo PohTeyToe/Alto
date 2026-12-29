@@ -5,7 +5,8 @@ import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "./listing/cloud-cache";
 import { newLiveFile } from "./livefile/create";
-import { updateLiveFile } from "./livefile/records";
+import { liveFileTitle } from "./livefile/names";
+import { liveFilesOf, updateLiveFile, type LiveFile } from "./livefile/records";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass } from "./picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts/drafts";
 import { startId } from "../shell/tabs/tab-ids";
@@ -74,10 +75,12 @@ export interface NewFileAt {
   name: string;
 }
 
-/** New with the place and the name given already (apps/start/new-file-panel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. The live file id, as newOf's. */
-export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt): Promise<string | null> {
+/** New with the place and the name given already (apps/start/new-file-panel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. `exact`: the person typed the name, so one that is taken is refused ("name-taken"), not numbered. The live file id, as newOf's. */
+export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt, { exact = false } = {}): Promise<string | null> {
   const found = looksUp();
   if (host === DEVICE) {
+    const same = (g: LiveFile) => !g.actor && !g.actors && liveFileTitle(g, app).toLowerCase() === name.toLowerCase();
+    if (exact && name && (await liveFilesOf(app.id)).some(same)) throw new CloudError("name-taken", `There's already "${name}" here.`);
     const id = await newFile(app);
     if (name && id !== startId(app.id)) await updateLiveFile(id, { title: name });
     return found(id);
@@ -85,7 +88,7 @@ export async function makeFile(app: InstalledApp, { host, folder, name }: NewFil
   rememberPlace(app.bundleId, { host, folder });
   if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
   const named = name || app.name;
-  const id = await newOnHost(app, host, undefined, { name: named, folder });
+  const id = await newOnHost(app, host, undefined, { name: named, folder, exact });
   dropCloudTreeCache();
   return found(await liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined));
 }

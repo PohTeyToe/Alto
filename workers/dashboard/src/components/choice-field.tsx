@@ -8,6 +8,14 @@ import { Skeleton } from "./skeleton-reveal";
 export const fieldLabel = "text-ui leading-ui text-kit-ink-2";
 /** Larger words for a finger, or an iPhone enlarges the page around it. */
 export const field = "flex items-center gap-2 w-full h-8 min-w-0 m-0 py-0 px-[9px] border-0 rounded-[10px] bg-kit-surface text-kit-ink text-ui leading-ui [font-family:inherit] font-normal text-left outline-none [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--fg)_12%,transparent)] pointer-coarse:text-[length:16px]";
+/** What such a field's value is refused with, under it, and the look of the field meanwhile (`aria-invalid`), as the kit's ErrorShake has them (packages/ui/src/kit/motion.css). */
+export const fieldProblem = "m-0 text-[12px] leading-[16px] text-(color:--kit-danger-ink) [animation:field-error-in_250ms_var(--kit-ease)_both] motion-reduce:[animation:none]!";
+export const invalid = "[&&]:[&:is([aria-invalid],:has([aria-invalid]))]:bg-kit-danger-soft [&&]:[&:is([aria-invalid],:has([aria-invalid]))]:text-(color:--kit-danger-ink) [&:is([aria-invalid],:has([aria-invalid]))]:[box-shadow:inset_0_0_0_1px_var(--kit-danger-ink)]! [&_[aria-invalid]]:text-inherit!";
+/** Shakes a field once: what is in it was refused. */
+export function shake(field: HTMLElement) {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) field.animate([0, -8, 8, -6, 6, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 400, easing: "ease-in-out" });
+}
+
 /** The input in a field that has more than it: a click anywhere in the field types. */
 export const fieldInput = "flex-1 min-w-0 h-full m-0 p-0 border-0 rounded-none bg-transparent text-inherit [font:inherit] outline-none placeholder:text-kit-ink-2";
 

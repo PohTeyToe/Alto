@@ -22,8 +22,8 @@ export interface FileWidget {
   key: string;
   /** Its size (shell/home/layout.ts HomePin): a larger one shows the file larger. */
   size: "small" | "medium" | "large";
-  /** What the frame runs: the file's app here, and the live file it runs as (none: the app's own start page). Rejects when the file can't be shown. */
-  show: () => Promise<{ appId: string; liveFile?: LiveFile }>;
+  /** What the frame runs: the file's app here, and the live file it runs as (none: the app's own start page, or with `path` that page of it). Rejects when the file can't be shown. */
+  show: () => Promise<{ appId: string; liveFile?: LiveFile; path?: string }>;
 }
 
 /** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */
@@ -69,7 +69,7 @@ export function useLiveFile(box: RefObject<HTMLElement | null>, key: string, sho
     };
     void latest.current
       .show()
-      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: (why) => say(why === NOT_DRAWN ? "still" : "failed") }))
+      .then(({ appId, liveFile, path }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: (why) => say(why === NOT_DRAWN ? "still" : "failed") }, { path }))
       .then(
         (off) => (gone ? off() : (stop = off)),
         () => say("failed"),

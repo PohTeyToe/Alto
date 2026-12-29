@@ -31,6 +31,7 @@ import { NO_STORE, fail, json } from "./answers";
 import type { AppPerson } from "./identity/accounts/people";
 import type { AppStore, KeysRefusal } from "./apps/store/app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
+import type { Drive } from "./files/drive/owner";
 import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./files/guests/guest-id";
 import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
@@ -355,8 +356,15 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // so no file is ever left unnamed.
       const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
       const draft = url.searchParams.has("draft") && !url.searchParams.has("home");
+      const title = baseName(url.searchParams.get("name"), instance.className);
+      const folder = url.searchParams.get("folder") ?? ROOT;
       try {
-        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined);
+        const drive = this.ctx.exports.Drive.getByName(claims.sub);
+        // ?exact: the name as a person typed it in New, which is refused when it is taken. Without it the next free one is made: "Plan (2)".
+        if (url.searchParams.has("exact") && !draft) {
+          const { error }: ReturnType<Drive["change"]> = await drive.change({ op: "new", app, id, name: title, folder });
+          if (error) return fail(error.code, error.message, error.status);
+        } else await drive.add(app, id, title, folder, draft ? { draft: true } : undefined);
       } catch {
         log("drive-add-failed", { app: claims.aud });
         return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);

@@ -1,4 +1,5 @@
 import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { CloudError } from "../../platform/cloud/request";
 import { Link, useNavigate } from "react-router";
 import { FileName, extOf } from "../../components/file-name";
 import { AppIcon } from "../../components/app-icon";
@@ -116,7 +117,7 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
 
 /** Remove in that toolbar, an icon button in the design system's destructive colours (kit.css .send.is-stop): dark red on the lightest red. */
-const barRemove = "[&&]:bg-kit-danger-soft [--bar-icon:var(--kit-danger-ink)] [&&]:[&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_6%)]";
+const barRemove = "[&&]:bg-kit-danger-soft [--bar-icon:var(--kit-danger-ink)] [--bar-hover:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_6%)] [--bar-press:color-mix(in_srgb,var(--kit-danger-soft),var(--danger-solid)_12%)] [&&]:focus-visible:bg-(color:--bar-hover)";
 
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -381,14 +382,15 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     panels.slide(false);
   };
 
-  const run = (open: () => Promise<string | null>, skip?: boolean, path?: string) => {
+  /** Why nothing opened stands over the page. `taken` hears it in its place when all it takes is another name. */
+  const run = (open: () => Promise<string | null>, skip?: boolean, path?: string, taken?: (why: string) => void) => {
     setBusy(true);
     setFailed(null);
     open().then(
       (file) => (file ? show(file, skip, path) : (setBusy(false), setStays(true))),
       (e) => {
         setStays(true);
-        setFailed(why(e));
+        (taken && e instanceof CloudError && e.code === "name-taken" ? taken : setFailed)(why(e));
         setBusy(false);
       },
     );
@@ -539,7 +541,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
               {
                 id: "new",
                 label: "New file",
-                body: <NewFilePanel app={app} hosts={where === DEVICE ? [DEVICE] : [where, ...newHosts().filter((h) => h !== where && (h !== CLOUD || account.status === "signed-in"))]} folders={folders} busy={busy} onMake={(at) => run(() => makeFile(app, at))} onOpen={where === DEVICE ? undefined : () => openOne(app)} onClose={panels.close} />,
+                body: <NewFilePanel app={app} hosts={where === DEVICE ? [DEVICE] : [where, ...newHosts().filter((h) => h !== where && (h !== CLOUD || account.status === "signed-in"))]} folders={folders} busy={busy} onMake={(at, taken) => run(() => makeFile(app, at, { exact: true }), false, undefined, taken)} onOpen={where === DEVICE ? undefined : () => openOne(app)} onClose={panels.close} />,
               } as const,
             ]
           : []),
@@ -716,6 +718,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
                 <TemplateCards
                   app={app}
                   templates={starts}
+                  live={active && !drawn}
                   disabled={busy || !where}
                   onStart={(t) =>
                     needsAccount

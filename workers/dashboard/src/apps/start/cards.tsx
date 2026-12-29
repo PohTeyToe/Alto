@@ -1,9 +1,12 @@
 // A card on an app's start page (start-pane.tsx): a tile with a page on it, over a name and a line about it. The app's
 // files are these, and what a new file can start from (the manifest's alto.templates).
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Carousel } from "alto-ui/kit/carousel";
 import { AppIcon } from "../../components/app-icon";
+import { Skeleton } from "../../components/skeleton-reveal";
+import { useLiveFile, WIDGET_SCALE, type WidgetState } from "../../files/browser/file-widgets";
 import type { InstalledApp } from "../records/model";
+import { cleanAppPath } from "../../shell/tabs/navigation/location";
 import type { AppTemplate } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 /** The cards, side by side: as many as fit, two across on a phone. */
@@ -25,8 +28,47 @@ export function CardPage({ app, children }: { app: InstalledApp; children: React
   );
 }
 
+/** How a live page is laid over a tile: small, as a file's own is (files/browser/file-widgets.tsx). */
+const livePage = "absolute z-1 top-0 inset-x-0 aspect-[7/5] overflow-hidden rounded-widget bg-popover pointer-events-none opacity-0 [transition:opacity_400ms_ease] data-shown:opacity-100 motion-reduce:[transition:none]! [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0]";
+
+/** A template as its app draws it, over its card's tile from when the card is first in sight. `onState`: as FileWidgets tells of a file. */
+function TemplatePage({ app, template, onState }: { app: InstalledApp; template: AppTemplate; onState: (state: WidgetState | undefined) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useLiveFile(box, `${app.bundleHash} ${template.path}`, async () => ({ appId: app.id, path: cleanAppPath(template.path) }), onState) === "shown";
+  return <div ref={box} aria-hidden className={livePage} style={{ "--k": WIDGET_SCALE.small } as CSSProperties} data-shown={shown || undefined} />;
+}
+
+/** `live`: the page is there to be seen, so its card shows the template itself. */
+function TemplateCard({ app, template, live, disabled, onStart }: { app: InstalledApp; template: AppTemplate; live: boolean; disabled: boolean; onStart: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  const [state, setState] = useState<WidgetState>();
+  useEffect(() => {
+    const sees = new IntersectionObserver((told) => told.some((e) => e.isIntersecting) && (setSeen(true), sees.disconnect()));
+    sees.observe(card.current!);
+    return () => sees.disconnect();
+  }, []);
+  return (
+    // `isolate`: the row's arrows stay over the page.
+    <div ref={card} className={`${cardItem} isolate`}>
+      <button type="button" className={cardButton} disabled={disabled} aria-label={`New file from ${template.name}`} onClick={onStart}>
+        <span className={cardTile}>
+          {live && state !== "failed" && state !== "still" ? (
+            !state && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
+          ) : (
+            <CardPage app={app}>{template.name}</CardPage>
+          )}
+        </span>
+      </button>
+      {live && seen && <TemplatePage app={app} template={template} onState={setState} />}
+      <span className={cardName}>{template.name}</span>
+      <span className={cardMeta}>Template</span>
+    </div>
+  );
+}
+
 /** What a new file can start from, in one row whose cards are as wide as the files' under it. A press makes one that opens at the template's page, where the app fills it in. */
-export function TemplateCards({ app, templates, disabled, onStart }: { app: InstalledApp; templates: readonly AppTemplate[]; disabled: boolean; onStart: (template: AppTemplate) => void }) {
+export function TemplateCards({ app, templates, live, disabled, onStart }: { app: InstalledApp; templates: readonly AppTemplate[]; live: boolean; disabled: boolean; onStart: (template: AppTemplate) => void }) {
   const row = useRef<HTMLDivElement>(null);
   /** As many at a time as cardGrid has across: its narrowest card and its gap. */
   const [show, setShow] = useState(4);
@@ -42,15 +84,7 @@ export function TemplateCards({ app, templates, disabled, onStart }: { app: Inst
     <div ref={row} className="mt-6 [--foot:48px] [&_.glass-btn>button]:p-0 [&_.glass-btn>button]:border-0 [&_.glass-btn>button]:bg-transparent [&_.glass-btn>button]:text-kit-ink">
       <Carousel label="Templates" show={show} over>
         {templates.map((t) => (
-          <div key={t.path} className={cardItem}>
-            <button type="button" className={cardButton} disabled={disabled} aria-label={`New file from ${t.name}`} onClick={() => onStart(t)}>
-              <span className={cardTile}>
-                <CardPage app={app}>{t.name}</CardPage>
-              </span>
-            </button>
-            <span className={cardName}>{t.name}</span>
-            <span className={cardMeta}>Template</span>
-          </div>
+          <TemplateCard key={t.path} app={app} template={t} live={live} disabled={disabled} onStart={() => onStart(t)} />
         ))}
       </Carousel>
     </div>

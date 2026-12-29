@@ -315,8 +315,8 @@ export class Tree {
     return f;
   }
 
-  /** A new file: the first free name from `base` at the top (or in `folder`), or an unsaved draft (`draft` true). The same file again keeps its entry. `named`: a person gave it that name. */
-  add(app: string, id: string, base: string, now: number, folder = ROOT, { draft = false, named = false }: { draft?: boolean; named?: boolean } = {}): DriveFile {
+  /** A new file: the first free name from `base` at the top (or in `folder`), or an unsaved draft (`draft` true). The same file again keeps its entry. `named`: a person gave it that name. `exact`: that name or none, so a taken one is refused. */
+  add(app: string, id: string, base: string, now: number, folder = ROOT, { draft = false, named = false, exact = false }: { draft?: boolean; named?: boolean; exact?: boolean } = {}): DriveFile {
     const had = this.get(app, id);
     if (had) return had;
     // Theirs again: the address it had here is no other file's.
@@ -326,7 +326,10 @@ export class Tree {
       return this.get(app, id)!;
     }
     if (folder !== ROOT && !this.#folder(folder)) folder = ROOT;
-    const name = freeName(baseName(base), this.#taken(folder, { app, id }));
+    const taken = this.#taken(folder, { app, id });
+    const wanted = baseName(base);
+    if (exact && taken.has(key(wanted))) throw this.#nameTaken(folder, wanted, folder === ROOT ? "here" : "there");
+    const name = freeName(wanted, taken);
     this.sql.exec(`INSERT INTO files (app, id, folder, name, named, created, since) VALUES (?, ?, ?, ?, ?, ?, ?)`, app, id, folder, name, named ? 1 : null, now, this.#step());
     return this.get(app, id)!;
   }

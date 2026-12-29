@@ -186,7 +186,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
           const { appId, liveFile } = await fileShown(f);
           // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
           box.inert = !liveFile.actor;
-          return showFileIn(box, appId, liveFile, on, true);
+          return showFileIn(box, appId, liveFile, on, { reads: true });
         }
         if (isBrowseApp(app.bundleId) && address.startsWith(PICTURE)) return pictureIn(box, address.slice(PICTURE.length), on);
         if (isBrowseApp(app.bundleId) && address.startsWith(UNDER)) {
@@ -394,9 +394,9 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
    * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
    * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
    * alone, kept nowhere, so showing a file doesn't open it; none for an app's own start page (alto.startPage). It only draws (picture.ts). `reads`: the person may press and
-   * scroll in it (Info), so `box` is as its caller sets it. Answers what takes the frame away.
+   * scroll in it (Info), so `box` is as its caller sets it. `path`: a page of the app's own with no file, as a template's (alto.templates), which the app draws. Answers what takes the frame away.
    */
-  async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile | undefined, on: { loaded(on: boolean): void; fail(why: string): void }, reads = false): Promise<() => void> {
+  async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile | undefined, on: { loaded(on: boolean): void; fail(why: string): void }, { reads = false, path }: { reads?: boolean; path?: string } = {}): Promise<() => void> {
     const app = await appForLaunch(appId);
     if (!app) {
       on.fail("Its app is gone.");
@@ -407,10 +407,10 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
       return () => {};
     }
     const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };
-    if (reads) return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true });
+    if (reads) return frameIn(box, app, embed, on, { liveFile, startPath: path, persist: false, picture: true });
     // No press is meant for it, nor a key.
     box.inert = true;
-    return frameIn(box, app, embed, on, { liveFile, persist: false, picture: true, untouched: true });
+    return frameIn(box, app, embed, on, { liveFile, startPath: path, persist: false, picture: true, untouched: true });
   }
 
   return { embedShell, showAssistant, tryApp, showFileIn };
