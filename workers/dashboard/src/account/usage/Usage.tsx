@@ -1,6 +1,6 @@
 import { UsageRingButton } from "alto-ui/kit/usage-ring";
 import { lazy, useRef, useState } from "react";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../session";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { Tooltip } from "../../components/Tooltip";
 import { useUsage } from "./use-usage";

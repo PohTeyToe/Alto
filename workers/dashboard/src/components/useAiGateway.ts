@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { aiGatewayName } from "../lib/ai-instead";
 import { onAppsChanged } from "../lib/apps";
-import { useAccount } from "../lib/cloud";
+import { useAccount } from "../account/session";
 import { onRolesChanged } from "../account/roles-account";
 
 /** Its name; null when Alto serves the calls itself (signed out always); undefined while that isn't known. */

@@ -17,7 +17,7 @@ import { limited } from "../../lib/answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
 import type { HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { randomId } from "../../../../cloud/b64";
-import { loadAccount } from "../../lib/cloud";
+import { loadAccount } from "../session";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../platform/storage/kept";
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
