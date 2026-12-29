@@ -31,6 +31,7 @@ import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } fro
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop } from "../shared/chat";
 import type { Commands } from "../backend/src/host";
+import type { Place } from "./pick";
 import { markOf } from "alto-ui/as-seen";
 import { useHosts, type Host } from "./agents";
 import { answer, isCut, type Progress } from "./assistant";
@@ -40,7 +41,8 @@ import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks,
 import { MODES, modeOf, type Mode } from "./modes";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
-import { Watch } from "./watch";
+import { BROWSER, placesOf, StartOn, Watch } from "./watch";
+import { Picker } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
@@ -539,7 +541,14 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const [old, setOld] = useState<{ here: Here[]; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
   /** This browser has some that nobody's account is known for (old.ts HereNow): whether they are this person's is asked. */
   const [unsure, setUnsure] = useState(false);
-  const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
+  /** What is shown in a conversation's place: one of Alto's earlier chat, or (experimental, agents.ts) the agent on a computer of the person's. One state, so whatever takes the person to a conversation leaves both. */
+  type Reading = { chat: OldChat; messages?: Message[]; failed?: string };
+  const [beside, setBeside] = useState<Reading | { host: string }>();
+  const reading = beside && "chat" in beside ? beside : undefined;
+  const watched = beside && "host" in beside ? beside.host : undefined;
+  /** An answer that comes late changes the earlier chat it is for, and nothing while something else is shown. */
+  const setReading = (to: Reading | undefined | ((now: Reading | undefined) => Reading | undefined)) => setBeside((now) => (typeof to !== "function" ? to : now && "chat" in now ? to(now) : now));
+  const setWatched = (host: string) => setBeside({ host });
   /** Which messages the open one's original has, once it is known. */
   const [covers, setCovers] = useState<{ of: string; messages: ReadonlySet<string> }>();
   const moved = head?.original !== undefined ? head.id : undefined;
@@ -622,10 +631,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, []);
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
-  const [watched, setWatched] = useState<string>();
   const watching = hosts.find((h) => h.id === watched);
-  useEffect(() => void (open && (setReading(undefined), setWatched(undefined))), [open]);
-  useEffect(() => void (reading && setWatched(undefined)), [reading]);
+  /** The computer a new conversation would run on, in place of this browser. */
+  const [place, setPlace] = useState<string>();
+  const placed = hosts.find((h) => h.id === place && h.online);
+  const told = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
+  useEffect(() => void (open && setReading(undefined)), [open]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
   useEffect(() => {
     for (const { text, links, ...m } of unsent())
@@ -795,18 +806,18 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? (fresh ? placesOf(hosts) : [BROWSER]) : undefined} onPlace={setPlace} />
   );
   return (
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <><span>{watching.name}</span><small className="view-only">View only</small></> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watching?.id} onWatch={(id) => (setReading(undefined), go(undefined), setWatched(id))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), setWatched(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), setWatched(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <span>{watching.name}</span> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watching?.id} onWatch={(id) => (go(undefined), setWatched(id))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching ? (
-            <Watch key={watching.id} host={watching} />
+            <Watch key={watching.id} host={watching} onProblem={told} />
           ) : reading ? (
             <>
               <Thread
@@ -827,6 +838,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
                 onDrop={() => void drop([{ id: reading.chat.id, at: reading.chat.at }])}
               />
             </>
+          ) : fresh && placed ? (
+            <StartOn key={placed.id} hosts={hosts} host={placed} onPlace={setPlace} onStarted={() => (setPlace(undefined), setWatched(placed.id))} onProblem={told} />
           ) : fresh ? (
             <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
@@ -1497,7 +1510,10 @@ function atEnd(box: TagBox) {
   return box;
 }
 
-function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace }: {
+  /** Experimental (agents.ts), for a person with computers of their own: where a conversation can run, this browser first, and what picks another. The model's menu then lists them too. */
+  places?: Place[];
+  onPlace: (host: string) => void;
   /** Another one: what is kept of the box may be another. */
   known: number;
   chat: string;
@@ -1697,11 +1713,18 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         }
         tray={
           <>
-            <Menu label="Model" side="top" width={280} trigger={<TrayButton on icon={asked.gateway ? OpenaiLogo : ClaudeLogo} label={asked.name} />}>
+            {places ? (
+              <Picker
+                places={places}
+                providers={[{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS }] : [])]}
+                value={{ place: BROWSER.id, provider: asked.gateway ? "openai" : "claude", model }}
+                onChange={(to) => (to.place !== BROWSER.id ? onPlace(to.place) : to.model ? onModel(to.model) : onModel((to.provider === "openai" ? GPT_MODELS : CLAUDE_MODELS)[0]!.id))}
+              />
+            ) : <Menu label="Model" side="top" width={280} trigger={<TrayButton on icon={asked.gateway ? OpenaiLogo : ClaudeLogo} label={asked.name} />}>
               {CLAUDE_MODELS.map((m) => <Item key={m.id} icon={ClaudeLogo} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
               {gateway && <Line />}
               {gateway && GPT_MODELS.map((m) => <Item key={m.id} icon={OpenaiLogo} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-            </Menu>
+            </Menu>}
             <Menu label="Mode" tip="Mode" side="top" width={260} trigger={<TrayButton icon={modeOf(mode).icon} label={modeOf(mode).label} aria-label={`Mode: ${modeOf(mode).label}`} />}>
               {modes}
             </Menu>

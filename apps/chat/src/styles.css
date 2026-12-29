@@ -252,3 +252,131 @@
 .menu.you-menu {
   width: var(--anchor-width);
 }
+
+/* The menu of what a message is asked with (pick.tsx): where it runs, the provider, its model, its effort, side by side.
+   Its widths are fixed, so nothing moves as another is picked; the models take what a missing column leaves. */
+.pop.pick {
+  width: min(600px, 100vw - 16px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.pick-cols {
+  display: flex;
+  height: 264px;
+}
+.pick-cols > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.pick-cols > div + div {
+  border-left: 1px solid var(--line);
+}
+.pick-places {
+  flex: none;
+  width: 180px;
+}
+.pick-rail {
+  flex: none;
+  align-items: center;
+}
+.pick-models {
+  flex: 1;
+  min-width: 0;
+}
+.pick-effort {
+  flex: none;
+  width: 156px;
+}
+.pick-find {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.pick-find > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.pick-find > input::placeholder {
+  color: var(--ink-3);
+}
+.pick-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.pick-head > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--ink-3);
+}
+.pick-back {
+  color: var(--ink-2);
+}
+.pick-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.pick-foot > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  outline: none;
+}
+/* In the button the place gives way before the model does. */
+.tray-btn > .pick-what {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .pop.pick {
+    width: min(320px, 100vw - 16px);
+  }
+  .pick-cols {
+    height: 300px;
+  }
+  .pick-places,
+  .pick-effort {
+    flex: 1;
+    width: auto;
+  }
+}
+/* A provider that can't start there now is grey, and says why when pointed at or reached. */
+.pick-rail .ib[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.tray-btn:has(> .pick-what) {
+  max-width: 320px;
+}

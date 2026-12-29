@@ -1,11 +1,15 @@
-// Experimental, and off: the agents on the person's own computers, to watch from Chat. Alto's shell will give Chat, as
-// the person's assistant, their computers and a line to one, on which Statewire Query answers "thread": the newest
-// conversation there, a document that grows as the agent writes. Until the shell has that, the only source is a made-up
+// Experimental, and off: the agents on the person's own computers, to read and write to from Chat. Alto's shell will
+// give Chat, as the person's assistant, their computers and a line to one, on which Statewire Query answers "agents"
+// (what can be started there) and "thread": the newest conversation there, a document that grows as the agent writes.
+// Starting one, writing to it and stopping it are calls to the shell, which checks the person's own press and signs:
+// Chat never signs, and never confirms anything itself. Until the shell has that, the only source is a made-up
 // one (agents-made-up.ts), for a page whose address asks for it (?agents=made-up); for everybody else nothing here shows.
 //
 // A transcript can hold words a stranger wrote (a web page the agent read, a file, a tool's output). So what is read here
 // is drawn as plain text and nothing else (watch.tsx): no picture, preview or link is loaded from it. And it stays in
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
+import type { ExperimentalHost } from "../../../packages/sdk/src/experimental-hosts";
+import { keep, kept } from "alto-ui/kept";
 import { useEffect, useState } from "react";
 
 /** One answer from the model, one thing a person wrote, or one thing the agent's program put in. @assistant-ui/trajectory's, by its readers: read from there once it is released with it. */
@@ -40,32 +44,84 @@ export interface ErrorPart {
   message: string;
 }
 
-/** A computer of the person's, by a name Alto made for this app. */
-export interface Host {
+/** A computer of the person's, by an id Alto made for this app. */
+export type Host = ExperimentalHost;
+/** An agent on a computer. `signedIn` false: it is there, but a start would fail. `models`: none where it didn't say. `problem`: why none can start on it there now, in words for people. */
+export interface Agent {
+  harness: string;
+  name: string;
+  signedIn: boolean;
+  models?: Model[];
+  problem?: string;
+}
+export interface Model {
   id: string;
   name: string;
-  online: boolean;
+  default?: true;
+  /** How hard it can think, lowest first; empty for a model without levels. `effort`: the one it takes when none is named, where the agent says it. */
+  efforts: string[];
+  effort?: string;
 }
 export interface Thread {
+  id: string;
   title: string;
+  harness: string;
+  model?: string;
+  effort?: string;
   status: "idle" | "running" | "waiting" | "ended";
+  /** What it takes now: the box is there for `send`, Stop for `interrupt`, and its model and effort change for `model`. */
+  can: { send: boolean; interrupt: boolean; answer: boolean; model: boolean };
+  /** How it runs, chosen in Alto's own window as it starts. */
+  mode: "acts on its own" | "asks first";
   messages: Message[];
 }
 /**
- * A query's answer as it is now: what @statewire/query's useStatewireQuery(client, "thread", …) gives, so that hook takes
- * the place of useThread below as it is. offline: the line to the computer is away, and `data` is what was read last.
- * ended: Chat may read it no more, and `data` is gone; `reason` is the host's code, or why the line stopped: "account"
- * when somebody else signed in to Alto here, anything else when reading was taken from Chat.
+ * A query's answer as it is now: what @statewire/query's useStatewireQuery(client, name, …) gives, so that hook takes
+ * the place of the two below as it is. offline: the line to the computer is away, and `data` is what was read last.
+ * ended: Chat may read it no more, and `data` is gone; `message` says why in Alto's own words (somebody else signed in,
+ * another app is the assistant now, the computer sent more than Alto passes on), which is what the person is told.
  */
-export type Watched = { status: "loading"; data?: undefined } | { status: "live" | "offline"; data: Thread } | { status: "ended"; data?: undefined; reason: string };
+export type Answer<Data> = { status: "loading"; data?: undefined } | { status: "live" | "offline"; data: Data } | { status: "ended"; data?: undefined; reason: string; message?: string };
+export type Watched = Answer<Thread>;
 
-/** Where they come from. Each tells now and at every change, until what it gives back is called. */
+/** What the person wrote, under an id of Chat's own, which the message keeps on the computer: so what stands at once is replaced in its place. Only their words: nothing of Chat's own goes along. */
+export interface Sent {
+  id: string;
+  text: string;
+}
+/** Why a call failed, as the `code` of its error. "cancelled": the person closed Alto's window, and nothing is said. */
+export type AgentError = "cancelled" | "no-press" | "offline" | "not-paired" | "signed-out" | "no-agent" | "ended" | "idle" | "no-access";
+
+/** Where they come from. A query tells now and at every change, until what it gives back is called. */
 export interface Source {
   hosts(tell: (hosts: Host[]) => void): () => void;
+  /** `asking`: the agents there are being asked and none has answered yet, which takes some seconds the first time. */
+  agents(host: string, tell: (now: Answer<{ agents: Agent[]; asking?: true }>) => void): () => void;
   thread(host: string, tell: (now: Watched) => void): () => void;
+  /** Alto asks the person in its own window, then the agent starts with their first message: the conversation's id. */
+  start(host: string, how: { harness: string; model?: string; effort?: string; message: Sent }): Promise<{ thread: string }>;
+  /** Done once the computer has it; the agent may read it only after its turn. */
+  send(host: string, thread: string, message: Sent): Promise<void>;
+  /** Stops the turn that runs: the answer it cut says so. */
+  interrupt(host: string, thread: string): Promise<void>;
+  /** Another model or effort for a conversation that runs, from its next turn on. */
+  set(host: string, thread: string, to: { model?: string; effort?: string }): Promise<void>;
 }
 
 const source: Promise<Source> | undefined = new URLSearchParams(location.search).get("agents") === "made-up" ? import("./agents-made-up").then((m) => m.madeUp) : undefined;
+
+/** A query of the source, as it is now. */
+function useAnswer<Data>(ask: (source: Source, tell: (now: Answer<Data>) => void) => () => void, key: string): Answer<Data> {
+  const [now, setNow] = useState<Answer<Data>>({ status: "loading" });
+  useEffect(() => {
+    let end: (() => void) | undefined;
+    let gone = false;
+    setNow({ status: "loading" });
+    void source?.then((s) => !gone && (end = ask(s, setNow)));
+    return () => ((gone = true), end?.());
+  }, [key]);
+  return now;
+}
 
 /** The person's computers; none while this is off, or before they are known: then nothing of it shows. */
 export function useHosts(): Host[] {
@@ -78,16 +134,33 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
-
+/** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there. */
+export function useAgents(host: string): Agent[] | undefined {
+  const { data } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => s.agents(host, tell), host);
+  const known = data && !(data.asking && !data.agents.length) ? data.agents : undefined;
+  useEffect(() => void (known && keep(`agents:${host}`, known)), [known, host]);
+  return known ?? kept<Agent[]>(`agents:${host}`);
+}
 /** The newest conversation on `host`, live. */
-export function useThread(host: string): Watched {
-  const [now, setNow] = useState<Watched>({ status: "loading" });
-  useEffect(() => {
-    let end: (() => void) | undefined;
-    let gone = false;
-    setNow({ status: "loading" });
-    void source?.then((s) => !gone && (end = s.thread(host, setNow)));
-    return () => ((gone = true), end?.());
-  }, [host]);
-  return now;
+export const useThread = (host: string): Watched => useAnswer<Thread>((s, tell) => s.thread(host, tell), host);
+
+/** The calls, each from the person's own press. */
+export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> = {
+  set: async (...how) => (await source!).set(...how),
+  start: async (...how) => (await source!).start(...how),
+  send: async (...how) => (await source!).send(...how),
+  interrupt: async (...how) => (await source!).interrupt(...how),
+};
+
+/** What to say when a call failed, or nothing where the person said no themselves. */
+export function failed(e: unknown, host: Host): string | undefined {
+  const code = (e as { code?: AgentError } | null)?.code;
+  if (code === "cancelled" || code === "idle") return undefined;
+  if (code === "offline") return `${host.name} is offline. Open Alto on that computer, then send it again.`;
+  if (code === "not-paired") return `This browser can't write to agents on ${host.name} yet. Set it up once on Alto's Agents page.`;
+  if (code === "signed-out") return `That agent is signed out on ${host.name}. Sign in to it there, then send it again.`;
+  if (code === "no-agent") return `That agent or model isn't on ${host.name} any more. Pick another.`;
+  if (code === "ended") return "This conversation has ended, so nothing more can be sent to it.";
+  if (code === "no-access") return "Chat can't reach your computers' agents any more.";
+  return "Chat couldn't do that. Try again.";
 }
