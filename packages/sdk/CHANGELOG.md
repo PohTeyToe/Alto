@@ -8,6 +8,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `alto.shareFile(data)` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
+  person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
+  answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.
+
 - `alto.experimental.assistant` (experimental: it may change or go at any time): `offer({ tools, starters })` says what the
   person's assistant may use in the file the page shows, each tool with a name, a description, a JSON Schema and an
   `execute` that runs in the page, as the person. `open()` opens the assistant's panel at a press. Alto asks the person

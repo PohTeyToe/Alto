@@ -85,7 +85,7 @@ For the available options and refusal codes, see [Permissions, AI and voice](#/s
 | `alto:live-file` and `alto:live-file:reply` | Connect the active live file over a port and return its URL, or report `not-live`. |
 | `alto:new-grain` and `alto:open-grain` | Create or open a file of this app. The older name `grain` still appears in the protocol. |
 | `alto:share-sheet` | Ask Alto to show sharing controls for the file. |
-| `alto:share-file` | Create or retrieve a live text link. Creating one takes a signed-in person. The result can include a URL and whether it was created. Treat the URL as private. |
+| `alto:share-file` | Retrieve the live text link of a file that has one. No new link is made: any other file gets `no-new-links`. Treat the URL as private. |
 | `alto:storage` | Ask for additional storage for the current file. |
 | `alto:server-fetch` | The service worker hands an app server request to the page runtime over a port. This is separate from a hosted file’s backend. |
 

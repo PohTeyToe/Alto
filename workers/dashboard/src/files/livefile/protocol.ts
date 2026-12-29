@@ -21,8 +21,6 @@
 export const FILE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 /** The link's secret: 16 random bytes, base64url (22 characters, 128 bits). */
 export const FILE_KEY_RE = /^[A-Za-z0-9_-]{22}$/;
-export const FILE_ID_BYTES = 8;
-export const FILE_KEY_BYTES = 16;
 
 /** The WebSocket subprotocol a live file answers with. */
 export const FILE_PROTOCOL = "appos-file"; // pages still on the previous build ask for it, so its "appos" stays
@@ -42,6 +40,8 @@ const CREATES_PER_HOUR = 30;
 const CREATES_PER_DAY = 200;
 /** A file nobody opened for this long is deleted. */
 export const GC_DAYS = 90;
+/** None is made any more. What whoever still asks for one hears, for the person to read: an app built for it (alto.shareFile), or an Alto page from before. */
+export const NO_NEW_LINKS = "Alto no longer makes links that anyone can edit. To share this file, use Share in Alto and invite people.";
 export const GC_MS = GC_DAYS * 24 * 60 * 60 * 1000;
 /** People with one file open at once. */
 export const MAX_PEERS = 50;

@@ -14,7 +14,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./identity/auth/accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";
-import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./files/live/livefile";
+import { liveFileRoute } from "./files/live/livefile";
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./identity/recovery/restore";
 import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";
@@ -71,7 +71,7 @@ import { overBuilds } from "./platform/quota";
 import { platformKeys } from "./identity/keys";
 import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../../packages/protocol/src/cloud-headers";
-import { ipBucket } from "../dashboard/src/files/livefile/protocol";
+import { ipBucket, NO_NEW_LINKS } from "../dashboard/src/files/livefile/protocol";
 import { guestCookie, guestOf, isGuest } from "./files/guests/guest-id";
 import { handOverRoute } from "./files/sharing/hand-over";
 import { guestApp, guestBusy, guestRoute, guestToken } from "./files/guests/guest";
@@ -1379,7 +1379,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // Their handle (workers/cloud/identity/accounts/handles.ts), claimed from their email's local part the first time.
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
-    if (path === "/files" && request.method === "POST") return user ? createLiveFile(request, this.ctx.exports) : fail("signed-out", SHARE_SIGNED_IN, 401);
+    if (path === "/files" && request.method === "POST") return fail("no-new-links", NO_NEW_LINKS, 410);
     // People without an account (guest.ts): these, and an app token for their drafts. All else below is for who is signed in.
     if (path === "/guest" || path.startsWith("/guest/")) return guestRoute(request, path, user, this.env, this.ctx.exports);
     if (!user && path === "/token" && request.method === "POST" && request.headers.get(GUEST_HEADER)) {

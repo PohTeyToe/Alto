@@ -4,7 +4,6 @@ import type { InstalledApp } from "../../../apps/records/model";
 import { authorLine } from "../../../lib/publisher";
 import { backendApp } from "../../backend/app";
 import { uploadedBuild } from "../../backend/builds";
-import { appHash } from "../../../apps/bundles/bytes";
 import { accountNow, loadAccount } from "../../../account/session";
 import { CloudError } from "../../../platform/cloud/request";
 import { driveChange } from "../../../files/listing/cloud-cache";
@@ -28,7 +27,7 @@ import { requestStorage } from "../../../lib/storage";
 import { agentsCall, appDids, type AgentsWatch } from "../../../agents/sessions/agent-start";
 import { listDevApps } from "../../../developer/dev-store";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../../shell/shell-actions";
-import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../../../files/livefile/protocol";
+import { NO_NEW_LINKS, liveFileUrl } from "../../../files/livefile/protocol";
 import { updateNow } from "../../../apps/updates/updates";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
 import { type Press, unpressed } from "../../../lib/first-open";
@@ -48,7 +47,6 @@ import { openHomeFile } from "../../../files/opening/open-file";
 import { beginsInPage, signInFrom } from "../../../files/drafts/guest-files";
 import { moveToHost } from "../../../files/move-to-host";
 import { newOf } from "../../../files/create";
-import { createLiveText } from "../../../files/livefile/cloud";
 import { filesUnread } from "../../../files/listing/unread";
 
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
@@ -435,25 +433,12 @@ export async function cloudRequest(
       return {};
     }
     case "alto:share-file": {
-      // Moves this file to the cloud as a live file: no owner, the link is
-      // the key. Already live: its link.
+      // A link anyone edits by, with no owner (alto.shareFile): none is made any more. A file that has one answers it.
       if (!liveFile) throw new CloudError("no-file", "This app runs no file to share.");
-      const fileId = liveFile.id;
-      // One share of a file at a time, in every window of the shell: a second asks after the first made its cloud
-      // file, and gets that one's link, not a second cloud copy that edits apart from it.
-      const once = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`alto:share-file:${fileId}`, fn) : fn());
-      return once(async () => {
-        const now = await getLiveFile(fileId);
-        if (!now) throw new CloudError("no-file", "This file is gone.");
-        if (now.kind === "cloud") throw new CloudError("bad-request", "Shared live files share with alto.share().");
-        if (now.live) return { url: liveFileUrl(location.origin, now.live.id, now.live.key), created: false };
-        const data = typeof msg.data === "string" ? msg.data : undefined;
-        if (data === undefined) throw new CloudError("bad-request", "share-file needs the file's data as text.");
-        if (byteLength(data) > MAX_FILE_BYTES) throw new CloudError("too-big", `Shared files are capped at ${MAX_FILE_BYTES / 1024} KB.`);
-        const live = await createLiveText(did, data, await appHash(current));
-        await updateLiveFile(now.id, { live });
-        return { url: liveFileUrl(location.origin, live.id, live.key), created: true };
-      });
+      const now = await getLiveFile(liveFile.id);
+      if (!now) throw new CloudError("no-file", "This file is gone.");
+      if (now.live) return { url: liveFileUrl(location.origin, now.live.id, now.live.key), created: false };
+      throw new CloudError("no-new-links", NO_NEW_LINKS);
     }
     case "alto:sign-in": {
       // Read afresh: a tab open since its sign-in ended still holds "signed-in", and would never go sign in.

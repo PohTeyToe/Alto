@@ -1585,8 +1585,8 @@ function onAccess(fn: (change: AccessChange) => void): () => void {
 // --- Shared by link: a live file whose data lives in the Alto cloud
 //
 // No owner: the file's link (/f/<id>#k=<key>) is the capability, and anyone
-// who has it can open and edit the file, with no sign-in. Making one takes a
-// sign-in (shareFile). The data is
+// who has it can open and edit the file, with no sign-in. Alto makes no new
+// one any more (shareFile); those there are work as before. The data is
 // one text value in the app's own format; a write replaces it and the last one
 // wins, but for one that names what it was typed over (saveOver). The shell holds the connection and the key. The cloud says when it
 // stored each text (LiveText.at), on its own clock.
@@ -1798,11 +1798,9 @@ async function liveText(): Promise<LiveText | undefined> {
 }
 
 /**
- * Moves the file this frame runs to the Alto cloud as a live file holding
- * `data` (text, at most 512 KB), and returns its link. Anyone with the link
- * opens the file and edits it live, with no sign-in. Making it takes one: signed
- * out, it rejects with code "signed-out". Already live: its link.
- * Afterwards alto.liveText() connects to it.
+ * The link of the file this frame runs, when it was shared by one before: anyone with the link opens the file and edits
+ * it live, with no sign-in, and alto.liveText() connects to it. Alto makes no new link of this kind any more: for any
+ * other file it rejects with code "no-new-links", and a message for the person. Share with alto.share() instead.
  */
 async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
   return ask<{ url: string; created: boolean }>("alto:share-file", { data }, 30_000);

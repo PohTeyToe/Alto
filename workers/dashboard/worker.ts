@@ -968,7 +968,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
 }
 
 /** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
-async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string, string> = {}): Promise<Response> {
+async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
   // A build's files, as a sandbox asks for those it lacks: public, no session or cookies.
@@ -1021,7 +1021,6 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   const headers = pickHeaders(request, ["content-type", "content-length", DESKTOP_APP, PERSON_HEADER, ...(upgrade ? SOCKET_HEADERS : [])]);
   const unshared = url.pathname === "/api/cloud/actors/people" && request.headers.get(UNSHARED_APPS);
   if (unshared) headers.set(UNSHARED_APPS, unshared);
-  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
   // Someone without an account, by their cookie (guest.ts), never by what the page sent. A token is the account's once there is one.
   if (takesGuest(url.pathname)) {
@@ -1611,8 +1610,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/api/cloud/")) {
-    // A new live file is counted per network as well (workers/cloud/files/live/livefile.ts).
-    res = await cloud(request, env, ctx, pathname === "/api/cloud/files" ? { [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "unknown" } : {});
+    res = await cloud(request, env, ctx);
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
   } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {

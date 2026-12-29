@@ -2,8 +2,6 @@
 // SHA-256 the cloud keeps, offered on a WebSocket in a subprotocol.
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 
-export const randomToken = (n: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(n)));
-
 export async function hashKey(key: string): Promise<string> {
   return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
 }
