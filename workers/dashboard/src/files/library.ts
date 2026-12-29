@@ -41,7 +41,7 @@ import { loadCloudConnections } from "../account/connections/connections-account
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../lib/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { storeOpen } from "../lib/catalog";
+import { storeOpen } from "../apps/catalog/catalog";
 import { say, sayWhile } from "../lib/say";
 import { fileName } from "../lib/shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "../tabs/tab-ids";

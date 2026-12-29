@@ -12,31 +12,31 @@
 // to anyone else, and Home shows the App Store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
-import { copyOf } from "../../app-moves";
-import { getApp, listApps, type AppSummary, type Opened } from "./apps";
-import { accountNow, loadAccount, useAccount } from "./cloud";
-import { deviceStore } from "./device-store";
-import { openApp } from "./files";
-import { addedByPerson } from "./first-open";
-import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "./hosted";
-import { appIcon, type HomeApp } from "../shell/home/home-records";
-import { alreadyOffered, offered } from "./offered";
-import { getSalt } from "./origins";
-import { personHere } from "./person-here";
-import { prioritizeApp } from "./pwa";
-import { OPENING_MS, hostSilent } from "./read-hosted";
-import { DEV_ORIGINS } from "./remote-apps";
-import { untilRemoved } from "./remove-app";
-import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
-import { BUNDLES_ORIGIN, bundleUrl } from "./bundle-url";
-import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
-import { STORE_NAME } from "../name";
-import { startStoreBoot } from "./store-boot";
-import { isStartId } from "../tabs/tab-ids";
-import { looksUp } from "./timing-watch";
-import { storeChecked } from "../apps/updates/updates";
-import { cloudWord } from "./live-workers/hosts";
+import { copyOf } from "../../../app-moves";
+import { getApp, listApps, type AppSummary, type Opened } from "../../lib/apps";
+import { accountNow, loadAccount, useAccount } from "../../lib/cloud";
+import { deviceStore } from "../../lib/device-store";
+import { openApp } from "../../lib/files";
+import { addedByPerson } from "../../lib/first-open";
+import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "../../lib/hosted";
+import { appIcon, type HomeApp } from "../../shell/home/home-records";
+import { alreadyOffered, offered } from "../../lib/offered";
+import { getSalt } from "../../lib/origins";
+import { personHere } from "../../lib/person-here";
+import { prioritizeApp } from "../../lib/pwa";
+import { OPENING_MS, hostSilent } from "../../lib/read-hosted";
+import { DEV_ORIGINS } from "../../lib/remote-apps";
+import { untilRemoved } from "../../lib/remove-app";
+import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
+import type { McpTool } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";
+import { BUNDLES_ORIGIN, bundleUrl } from "../../lib/bundle-url";
+import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
+import { STORE_NAME } from "../../name";
+import { startStoreBoot } from "../../lib/store-boot";
+import { isStartId } from "../../tabs/tab-ids";
+import { looksUp } from "../../lib/timing-watch";
+import { storeChecked } from "../updates/updates";
+import { cloudWord } from "../../lib/live-workers/hosts";
 
 const CATALOG_URL = "/apps/catalog.json";
 const UNPUBLISHED_URL = "/apps/unpublished.json";
@@ -211,7 +211,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
     if (listed) return storeApp(listed, opened);
     // From a URL, it opens from there.
     if (c.away.url) {
-      const { openRemoteApp } = await import("./remote-apps");
+      const { openRemoteApp } = await import("../../lib/remote-apps");
       return (await getApp((await openRemoteApp(c.away.url)).app))!;
     }
   }
@@ -238,7 +238,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
     }
   }
   // Asked beside the feed, for the install that follows (hosted.ts installFrom).
-  const moved = import("./did-moves").then((m) => m.movedApp(c.id));
+  const moved = import("../../lib/did-moves").then((m) => m.movedApp(c.id));
   moved.catch(() => {});
   const build = await newestBuild(c);
   // A feed that doesn't answer now is still the app's: it follows its address only where it has none. Else the record has

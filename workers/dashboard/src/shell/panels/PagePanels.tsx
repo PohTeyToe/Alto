@@ -8,7 +8,7 @@ import { FileName } from "../../components/FileName";
 import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../../lib/apps";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { mine } from "../../lib/brought";
-import { useStoreAccess } from "../../lib/catalog";
+import { useStoreAccess } from "../../apps/catalog/catalog";
 import { openApp } from "../../lib/files";
 import { removeAppsConfirm } from "../../lib/live-files";
 import { appPin } from "../../lib/pinned";

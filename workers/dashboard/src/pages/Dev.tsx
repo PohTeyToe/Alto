@@ -8,7 +8,7 @@ import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
-import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../lib/catalog";
+import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { setTabInfo } from "../tabs/tabs";
 import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
 import { newFile, openHomeFile } from "../lib/files";

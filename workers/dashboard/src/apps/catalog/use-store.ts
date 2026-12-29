@@ -4,7 +4,7 @@ import type { InShell } from "../../../explore/Explore";
 import type { App } from "../../../explore/AppDetails";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
 import { mine as added } from "../../lib/brought";
-import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "../../lib/catalog";
+import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
 import { useAccount } from "../../lib/cloud";
 import { addedByPerson } from "../../lib/first-open";
 import { failed, say } from "../../lib/say";

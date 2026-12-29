@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
-import { catalogEntry, storeApp } from "./catalog";
+import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { isUnread, loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "./did-moves";
 import type { BROWSE_ENTRY } from "./public-apps";

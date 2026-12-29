@@ -17,7 +17,7 @@ import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question"
 import { fromDidFeeds } from "../../lib/app-source";
 import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { mine } from "../../lib/brought";
-import { loadCatalog, newestBuild } from "../../lib/catalog";
+import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../../lib/did-moves";
 import { openApp } from "../../lib/files";
 import { addedByPerson, type Press } from "../../lib/first-open";

@@ -3,7 +3,7 @@
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { listApps } from "./apps";
-import type { CatalogApp } from "./catalog";
+import type { CatalogApp } from "../apps/catalog/catalog";
 import { CloudError, askOffered, ownCloudFile, type Invite } from "./cloud";
 import type { FileAt } from "./embed-file";
 import { cloudWord, type AppRef } from "./live-workers/hosts";

@@ -36,7 +36,7 @@ import { startStoreBoot } from "../lib/store-boot";
 import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
-import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
 import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
@@ -597,7 +597,7 @@ export function Dashboard() {
     const f = await pinnedFile(pin);
     if (!f) {
       if (!copyOf(homeApps, CANVAS_ENTRY.id) && (leaving(CANVAS_ENTRY.id) || saved.hidden?.includes(starterKey(CANVAS_ENTRY.id)))) throw new Error("Canvas was removed.");
-      // Its sandbox starts beside the download, as at a press on Open (lib/catalog.ts openStoreApp).
+      // Its sandbox starts beside the download, as at a press on Open (apps/catalog/catalog.ts openStoreApp).
       const cancel = copyOf(homeApps, CANVAS_ENTRY.id) ? () => {} : startStoreBoot(CANVAS_ENTRY.id, box);
       const liveFile = await welcomeFile(pin).catch((e: unknown) => {
         cancel();

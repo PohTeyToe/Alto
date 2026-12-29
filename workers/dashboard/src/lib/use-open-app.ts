@@ -3,7 +3,7 @@
 // however often it is clicked.
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { openStoreApp, type CatalogApp } from "./catalog";
+import { openStoreApp, type CatalogApp } from "../apps/catalog/catalog";
 import { openApp } from "./files";
 import { openAt, type OpenAt } from "./opening";
 import { markOpenStart } from "../sandbox/sandbox";

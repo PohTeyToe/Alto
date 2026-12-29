@@ -5,7 +5,7 @@
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, type InstalledApp } from "../lib/apps";
 import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../lib/backend";
-import { loadCatalog, loadUnpublished, storeApp } from "../lib/catalog";
+import { loadCatalog, loadUnpublished, storeApp } from "../apps/catalog/catalog";
 import { CloudError, driveChange, dropCloudTreeCache } from "../lib/cloud";
 import { addedByPerson } from "../lib/first-open";
 import { classesOf } from "../files/picker/picker";

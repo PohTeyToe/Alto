@@ -74,7 +74,7 @@ export function mintUrls(origin: string, store: string, app: string) {
   };
 }
 
-/** The store's catalog, the App Store's format (workers/dashboard/src/lib/catalog.ts): its apps in production. */
+/** The store's catalog, the App Store's format (workers/dashboard/src/apps/catalog/catalog.ts): its apps in production. */
 export const catalogUrl = (origin: string, store: string) => `${origin}/mint/${store}/catalog.json`;
 
 

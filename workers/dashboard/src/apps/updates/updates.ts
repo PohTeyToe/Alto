@@ -1014,7 +1014,7 @@ async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
   // A build installed without a feed (an old one whose manifest named none): the feed its DID document lists now, else
   // the App Store's for its DID. Kept as the app's update URL; the build it installs names its own.
   if (!feedUrl(app)) {
-    const found = (await didFeeds(app.bundleId).catch(() => []))[0] ?? (await (await import("../../lib/catalog")).loadCatalog().catch(() => [])).find((c) => c.id === app.bundleId)?.feed;
+    const found = (await didFeeds(app.bundleId).catch(() => []))[0] ?? (await (await import("../catalog/catalog")).loadCatalog().catch(() => [])).find((c) => c.id === app.bundleId)?.feed;
     if (found) {
       await updateApp(app.id, { updateUrl: found });
       app = (await getApp(app.id)) ?? app;

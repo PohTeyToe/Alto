@@ -3,7 +3,7 @@
 import { copyOf } from "../../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { getApp, getHomeLayout, hideFromHome, listApps, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "../../lib/apps";
-import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "../../lib/catalog";
+import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "../../lib/cloud";
 import { addedByPerson } from "../../lib/first-open";
 import { hostedListing, readBuild } from "../../lib/hosted";

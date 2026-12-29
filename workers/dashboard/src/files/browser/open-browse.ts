@@ -3,7 +3,7 @@
 // opening one adds it again. Trash has a page of the shell's own too (pages/Trash.tsx).
 import { copyOf } from "../../../app-moves";
 import { listApps } from "../../lib/apps";
-import { catalogEntry, storeApp } from "../../lib/catalog";
+import { catalogEntry, storeApp } from "../../apps/catalog/catalog";
 import { openApp } from "../../lib/files";
 import type { OpenAt } from "../../lib/opening";
 import { BROWSE_ENTRY } from "../../lib/public-apps";
