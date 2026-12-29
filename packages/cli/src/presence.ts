@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/presence.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/presence.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * An agent's presence (AUI-447; the owner, Nov 27: "the agents when disconnecting should disappear", "how to allow
  * graceful disconnect"). Connected is its `board stream` open (the plugin's monitor, for the session's whole life);
@@ -127,6 +127,8 @@ export async function rename(session: string | undefined, identity: Identity, na
       else throw error;
     }
   }
+  // Kept here only once a board took it: a name every board refused would be sent again at the next start.
+  if (boards.length && !took.length) return { agent, boards: took, refused };
   const state = session ? sessionState(session) : undefined;
   if (session && state) updateSessionState(session, (now) => ({ ...(now ?? state), name }));
   // A named agent's name is kept in named.json (join.ts), so its next sessions keep it.

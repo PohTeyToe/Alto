@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/settled.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/settled.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether an open step's reason already went away, read before a task moves to another board (AUI-118: a review ask on
  * a PR closed 12 hours before was carried over, and read as new there). Only a step that is about one PR: a pr step, or

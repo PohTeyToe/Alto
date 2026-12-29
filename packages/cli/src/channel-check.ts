@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 7fc7ec6fb9fd5c8c688ad69bb970165b24c142e8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -94,24 +94,15 @@ export function channelAllowlisted(dir = managedSettingsDir()): boolean {
 }
 
 /**
- * The program the board-channel@agentbase that Claude Code has installed (on or off: its plugins' record,
- * plugins/installed_plugins.json in its folder) runs as its channel server: its plugin.json's `command`, `board` or
- * `alto`. Claude Code starts that one on the allowlist route, whichever CLI named the plugin, so the route is taken only
- * where it is this CLI (agent.ts channelRoute). Undefined: not installed, or its file doesn't say. A copy loaded by
- * --plugin-dir is board-channel@inline, which no allowlist entry for agentbase lets in: the allowlist needs this one.
+ * Whether Claude Code has board-channel@agentbase installed, on or off (its plugins' record, plugins/installed_plugins.json
+ * in its folder, with the plugin still where the record says). A copy loaded by --plugin-dir is board-channel@inline,
+ * which no allowlist entry for agentbase lets in: the allowlist needs this one. It comes from this repository's
+ * marketplace alone, and runs `board channel`.
  */
-export function installedChannelRuns(env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function channelInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
   const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;
   const installs = record?.plugins?.[CHANNEL_PLUGIN_ID];
-  if (!Array.isArray(installs)) return undefined;
-  for (const i of installs) {
-    const path = (i as { installPath?: unknown })?.installPath;
-    if (typeof path !== "string") continue;
-    const servers = (jsonAt(join(path, ".claude-plugin", "plugin.json")) as { mcpServers?: Record<string, { command?: unknown }> } | undefined)?.mcpServers;
-    const command = servers && Object.values(servers).find((x) => typeof x?.command === "string")?.command;
-    if (typeof command === "string") return command;
-  }
-  return undefined;
+  return Array.isArray(installs) && installs.some((i: unknown) => typeof (i as { installPath?: unknown })?.installPath === "string" && existsSync(join((i as { installPath: string }).installPath, ".claude-plugin", "plugin.json")));
 }
 
 /** Claude Code's file of MCP servers that failed, when it names the channel's: it skips that server without a word. */
