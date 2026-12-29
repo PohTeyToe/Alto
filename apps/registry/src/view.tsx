@@ -4,7 +4,7 @@ import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
 import { componentsOf, examplePage } from "../../shared/sandbox/react";
-import { Frame } from "../../shared/sandbox/Frame";
+import { Frame } from "../../shared/sandbox/frame";
 import { EXAMPLE, type SandboxFile } from "../shared/item";
 import type { GlassNote } from "./frame-glass";
 import { useGlass } from "./glass";

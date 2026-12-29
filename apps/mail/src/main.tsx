@@ -8,7 +8,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { Button, Input } from "alto-ui";
-import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { gmail } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
 import { ago } from "alto-ui/ago";

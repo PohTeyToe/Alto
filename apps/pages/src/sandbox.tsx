@@ -10,8 +10,8 @@ import { SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
 import { MAX, sandboxText } from "../shared/doc";
 import { filesOf } from "./clip";
 import { appOf, reactPage, waiting } from "../../shared/sandbox/react";
-import { FileEditor } from "../../shared/sandbox/FileEditor";
-import { Frame } from "../../shared/sandbox/Frame";
+import { FileEditor } from "../../shared/sandbox/file-editor";
+import { Frame } from "../../shared/sandbox/frame";
 import "./sandbox.css";
 
 /** What a file is served as, by how its path ends: for the ones a page names as a picture or an icon. */

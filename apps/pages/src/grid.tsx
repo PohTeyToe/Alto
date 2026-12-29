@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GRID, gridText, MAX, type Cell } from "../shared/doc";
 import { gridIn } from "./clip";
 import { PIECES } from "./pieces";
-import { Frame } from "../../shared/sandbox/Frame";
+import { Frame } from "../../shared/sandbox/frame";
 import { Tabs } from "./sandbox";
 import "./grid.css";
 

@@ -10,7 +10,7 @@ import type { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../shared/sandbox/files";
-import { FileEditor } from "../../shared/sandbox/FileEditor";
+import { FileEditor } from "../../shared/sandbox/file-editor";
 import type { Commands, State } from "../backend/src/host";
 import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../shared/item";
 import type { Desk } from "./assistant";

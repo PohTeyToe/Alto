@@ -9,7 +9,7 @@ import type { SandboxFile } from "../../shared/sandbox/files";
 import { MAX } from "../shared/doc";
 import { CodeField } from "../../shared/sandbox/code-field";
 import { examplePage } from "../../shared/sandbox/react";
-import { Frame } from "../../shared/sandbox/Frame";
+import { Frame } from "../../shared/sandbox/frame";
 import { Tabs } from "./sandbox";
 import "./example.css";
 

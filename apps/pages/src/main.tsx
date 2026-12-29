@@ -105,7 +105,7 @@ import { reach } from "./reach";
 import { unsaved } from "../../shared/sandbox/code-field";
 import { Example, type Ran } from "./example";
 import { componentsOf } from "../../shared/sandbox/react";
-import { FileEditor } from "../../shared/sandbox/FileEditor";
+import { FileEditor } from "../../shared/sandbox/file-editor";
 import { Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
 import { sayDay, TagMenu, useOffers, useTags, type Tag, type TagSources } from "./tagging";

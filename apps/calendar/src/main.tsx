@@ -6,7 +6,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { Button } from "alto-ui";
-import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { googleCalendar } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
 import { useCallback, useEffect, useRef, useState } from "react";
