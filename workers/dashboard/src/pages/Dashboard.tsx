@@ -1,4 +1,4 @@
-import { watchListing } from "../files/partial-results";
+import { watchListing } from "../files/listing/partial-results";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shownExtension } from "alto-ui/file-kinds";
 import { extOf } from "../components/FileName";

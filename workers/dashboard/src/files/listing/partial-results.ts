@@ -1,4 +1,4 @@
-import type { FileTree } from "./listing/tree";
+import type { FileTree } from "./tree";
 
 /** How long an answer that is still missing parts waits for them before it is shown without. */
 export const SO_FAR_MS = 700;
