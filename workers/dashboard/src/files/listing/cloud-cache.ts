@@ -1,4 +1,5 @@
 import { CloudError, cloudJson } from "../../platform/cloud/request";
+import { withKeepalive } from "../../../../../packages/protocol/src/keepalive";
 import type { CloudFolder, TreeRead } from "./cloud-tree";
 
 export const CLOUD_TREE_TTL_MS = 5_000;
@@ -55,8 +56,9 @@ type DriveChanged<Op extends string> = Op extends "rename" | "move" | "save" ? {
 export async function driveChange<Op extends DriveOp>(op: Op): Promise<DriveChanged<Op["op"]>> {
   dropTree();
   try {
-    // keepalive: the browser sends it to its end though the page closes meanwhile. A change is a few hundred bytes, far under what that takes (64 kB).
-    const said = await cloudJson<{ file?: unknown; folder?: unknown }>("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op), keepalive: true });
+    // As a keepalive request, which the browser sends to its end though the page closes meanwhile, while the page's budget for those has room.
+    const body = JSON.stringify(op);
+    const said = await withKeepalive(body, (keepalive) => cloudJson<{ file?: unknown; folder?: unknown }>("/drive", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive }));
     const has = op.op === "rmdir" ? true : op.op === "mkdir" || op.op === "folder" ? !!said.folder : !!said.file;
     if (!has) throw new CloudError("unreachable", "Alto Cloud didn't say what it changed, so the change may or may not be in. Look at your files before you try again.");
     return said as DriveChanged<Op["op"]>;

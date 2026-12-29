@@ -1,5 +1,6 @@
 // Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports next to nothing.
 import { SIGNED_IN_COOKIE } from "../../../../../packages/protocol/src/cloud-headers";
+import { withKeepalive } from "../../../../../packages/protocol/src/keepalive";
 import { noteSigningOut } from "./signing-out";
 
 /** In this tab: what the person said to Chat, until Chat has it. */
@@ -198,7 +199,8 @@ function handOff(back: string) {
   setTimeout(() => (leaving = false), LEAVING_MS);
   const h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const here = inDesktop() ? `${HANDOFF_PAGE}/failed?return=${encodeURIComponent(back)}` : `/api/auth/login?return=${encodeURIComponent(back)}`;
-  const started = fetch(`${HANDOFF_PAGE}/start`, { method: "POST", keepalive: true, credentials: "same-origin", body: new URLSearchParams({ h, return: back, ...(inDesktop() && { desktop: "1" }) }) });
+  const body = new URLSearchParams({ h, return: back, ...(inDesktop() && { desktop: "1" }) });
+  const started = withKeepalive(body.toString(), (keepalive) => fetch(`${HANDOFF_PAGE}/start`, { method: "POST", keepalive, credentials: "same-origin", body }));
   location.href = `x-safari-${location.origin}${HANDOFF_PAGE}/open?h=${h}`;
   started.then(
     (res) => location.assign(res.ok ? HANDOFF_PAGE : here),
