@@ -16,12 +16,19 @@ import {
   SortingAZ01Icon,
   TickDouble01Icon,
 } from "@hugeicons/core-free-icons";
-import { Icon, IconButton } from "alto-ui/kit";
+import { Icon, IconButton, type AnyIcon } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { escapes } from "alto-ui/keys";
 import { nameMatch } from "alto-ui/find";
 import { useRef, useState, type DragEvent } from "react";
 import { MAX_STEPS, type Step } from "../shared/model";
+
+type Action<K extends Step["kind"]> = {
+  title: string;
+  icon: AnyIcon;
+  initial: Extract<Step, { kind: K }>;
+  hint: string;
+};
 
 export const actions = {
   split: { title: "Split text", icon: GitBranchIcon, initial: { kind: "split", by: "commas" }, hint: "Separate a note into items. “1,5” stays one" },
@@ -37,7 +44,7 @@ export const actions = {
   links: { title: "Clean links", icon: Link01Icon, initial: { kind: "links" }, hint: "Remove trackers from web links" },
   extract: { title: "Extract details", icon: Mail01Icon, initial: { kind: "extract", what: "emails" }, hint: "Pull out emails, #tags, @mentions or numbers" },
   ai: { title: "Ask AI", icon: AiMagicIcon, initial: { kind: "ai", prompt: "" }, hint: "Change items with an instruction" },
-} as const;
+} as const satisfies { [K in Step["kind"]]: Action<K> };
 
 export type DragAction = (event: DragEvent, action: Step | number) => void;
 
@@ -46,7 +53,7 @@ export const groups = [
   { title: "Filter & change", kinds: ["filter", "replace", "template"] },
   { title: "Extract", kinds: ["tasks", "links", "extract"] },
   { title: "AI", kinds: ["ai"] },
-] as const;
+] as const satisfies readonly { title: string; kinds: readonly Step["kind"][] }[];
 
 export function Actions({ add, drag }: { add?: (step: Step) => void; drag: DragAction }) {
   const { closeSheet } = usePanels();
