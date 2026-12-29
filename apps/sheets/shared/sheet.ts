@@ -540,8 +540,14 @@ function parse(src: string): Node {
   return node;
 }
 
-/** Formulas as read, by their text: the same text reads the same wherever it is (its references are where it says). */
+/**
+ * Formulas as read, by their text: the same text reads the same wherever it is (its references are where it says).
+ * Kept up to 10,000 formulas and PARSED_CHARS characters of them, then started again: a formula as read takes about
+ * fifty times its text, and the LiveWorker's memory is shared with other files.
+ */
 const parsed = new Map<string, Node | ReadError>();
+const PARSED_CHARS = 250_000;
+let parsedChars = 0;
 
 function read(input: string): Node | ReadError {
   let node = parsed.get(input);
@@ -552,8 +558,12 @@ function read(input: string): Node | ReadError {
       if (!(e instanceof ReadError)) throw e;
       node = e;
     }
-    if (parsed.size >= 10_000) parsed.clear();
+    if (parsed.size >= 10_000 || parsedChars + input.length > PARSED_CHARS) {
+      parsed.clear();
+      parsedChars = 0;
+    }
     parsed.set(input, node);
+    parsedChars += input.length;
   }
   return node;
 }
@@ -1121,11 +1131,12 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
           spend(run);
           return see(run.at(r, c), true);
         });
-      else
-        for (const [r, c] of run.rows.inRows(g)) {
-          spend(run);
-          if ((out = see(run.at(r, c), true))) break;
-        }
+      else {
+        // Putting the cells in rows is work on all of them, even when the text is full after a few.
+        const cells = run.rows.inRows(g);
+        spend(run, cells.length);
+        for (const [r, c] of cells) if ((out = see(run.at(r, c), true))) break;
+      }
     } else out = n.k === "ref" ? see(run.at(n.r, n.c), true) : see(scalar(n, run), false);
     if (out) return out;
   }

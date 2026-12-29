@@ -478,8 +478,15 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       for (let c = g.c1; c <= g.c2; c++) row.push(cells[addr(r, c)]);
       block.push(row);
     }
+    // Text that starts like a formula (=, +, -, @) stays text where it is pasted, as in the CSV export.
     const text = formatRows(
-      block.map((row, i) => row.map((cell, j) => (cell ? display(cell, values(addr(g.r1 + i, g.c1 + j))) : ""))),
+      block.map((row, i) =>
+        row.map((cell, j) => {
+          if (!cell) return "";
+          const v = values(addr(g.r1 + i, g.c1 + j));
+          return typeof v === "string" ? asText(display(cell, v)) : display(cell, v);
+        }),
+      ),
       "\t",
     );
     if (!e.clipboardData) return;
