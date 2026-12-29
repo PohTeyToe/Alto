@@ -43,6 +43,10 @@ export interface AssistantGrants {
 export interface Chat {
   reads: Record<string, { name: string; alone: boolean }>;
   went: Record<string, string[]>;
+  /** How often files it can't name any more were added to what it read: each time is news to whoever was allowed to go on before. */
+  unnamed?: number;
+  /** The conversations whose words it has, as copies or linked in it, by their names: how often each had added unnamed files when it was told last. */
+  told?: Record<string, number>;
   at: number;
 }
 /** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. `shared`: others can open the file it would begin to work in. */
@@ -70,8 +74,14 @@ export class AssistantFiles {
     if (files.length > FILES_MAX) g.files = Object.fromEntries(files.sort((a, b) => b[1].at - a[1].at).slice(0, FILES_MAX));
     this.#kv.put("assistant-files", g);
   }
-  chat(id: string): Chat {
-    return this.#kv.get<Chat>(`assistant-chat:${id}`) ?? { reads: {}, went: {}, at: 0 };
+  /**
+   * A conversation's record. `worked`: the assistant says it has worked in files. Then one without a record has lost it, and what it
+   * read isn't known: it counts as files nobody can name. There is no other way to read a record, so no reader forgets this.
+   */
+  talk(id: string, worked: boolean): Chat {
+    const talk = this.#kv.get<Chat>(`assistant-chat:${id}`) ?? { reads: {}, went: {}, at: 0 };
+    if (!talk.at && worked) more(talk);
+    return talk;
   }
   putChat(id: string, chat: Chat) {
     const fresh = chat.at === 0;
@@ -85,6 +95,7 @@ export class AssistantFiles {
 /** Files nobody can name any more stand in `talk` for one more than before: where the person let it go on with the others, they are asked again. */
 function more(talk: Chat) {
   talk.reads[MORE] = OTHER_FILES;
+  talk.unnamed = (talk.unnamed ?? 0) + 1;
   for (const [to, from] of Object.entries(talk.went)) talk.went[to] = from.filter((id) => id !== MORE);
 }
 /** Keeps at most READS_MAX of what it read by name: the first ones count as files that others can open. */
@@ -94,16 +105,30 @@ function fold(talk: Chat) {
     more(talk);
   }
 }
+/** How many conversations one remembers being told of: of an older one it is told as if for the first time. */
+const TOLD_MAX = 200;
 /**
- * `talk` has read what `from` had, as its copy or as that one was linked in it. A file counts as the person's alone only if
- * both say so; and what `from` can't name any more is news to `talk`, whatever it was allowed with its own before.
+ * `talk` has read what conversation `of` had, whose record is `from`: as its copy, or as that one was linked in it. A file counts
+ * as the person's alone only if both say so; and what `from` can't name any more is news to `talk`, whatever it was allowed
+ * with its own before. Told the same again, nothing changes: `talk` keeps how far it was told of each.
  */
-export function merge(talk: Chat, from: Chat) {
-  for (const [id, read] of Object.entries(from.reads)) {
-    if (id === MORE) more(talk);
-    else talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
-  }
+export function merge(talk: Chat, of: string, from: Chat) {
+  for (const [id, read] of Object.entries(from.reads)) if (id !== MORE) talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
+  const told = (talk.told ??= {});
+  const unnamed = from.unnamed ?? 0;
+  if (from.reads[MORE] && (told[of] === undefined || unnamed > told[of])) more(talk);
+  delete told[of];
+  told[of] = unnamed;
+  for (const old of Object.keys(told).slice(0, -TOLD_MAX)) delete told[old];
   fold(talk);
+}
+/** Conversation `to` has what was said in `from`. `worked`, `toWorked`: the assistant's word that each has worked in files. */
+export function copied(kept: Pick<AssistantFiles, "talk" | "putChat">, from: string, to: string, worked: boolean, toWorked: boolean): void {
+  const was = kept.talk(from, worked);
+  if (!Object.keys(was.reads).length) return;
+  const now = kept.talk(to, toWorked);
+  merge(now, from, was);
+  kept.putChat(to, now);
 }
 
 /** The file as it is now, to its person. `alone`: it is theirs, in an app of Alto's, and nobody else can open it. */
@@ -134,16 +159,10 @@ type How = "file" | "always" | "on";
 type Asked = { chat: string; app: string; file: string; name: string; appName: string; how?: How } & Worked;
 /** `worked`: the assistant says this conversation has worked in files before. Without a record of it here, what it read isn't known. */
 type Worked = { worked?: boolean };
-/** The conversation's record, which stands for files nobody can name where it is gone and the conversation worked in some. */
-export function talkOf(kept: Pick<AssistantFiles, "chat">, chat: string, worked: boolean | undefined): Chat {
-  const talk = kept.chat(chat);
-  if (!talk.at && worked) more(talk);
-  return talk;
-}
 /** Whether the call may go, by what stands now. With a yes that covers it, and with one just given, the file counts as read. */
-export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "chat" | "putChat">, now: Look, { chat, file, name, appName, how, worked }: Asked): AssistantMay {
+export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "putChat">, now: Look, { chat, file, name, appName, how, worked }: Asked): AssistantMay {
   const grants = kept.grants();
-  const talk = talkOf(kept, chat, worked);
+  const talk = kept.talk(chat, worked === true);
   const own = now.role === "owner";
   // "Always" is for what is theirs alone: `alone` says so only of an owner's file in an app of Alto's.
   const mayAlways = own && now.alone && isAltoApp(now.app);
@@ -168,8 +187,8 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "chat" | "p
   return { ok: true };
 }
 /** The same for the first app a conversation makes, or changes. */
-export function decideDraft(kept: Pick<AssistantFiles, "chat" | "putChat">, chat: string, said: boolean, worked?: boolean): AssistantMay {
-  const talk = talkOf(kept, chat, worked);
+export function decideDraft(kept: Pick<AssistantFiles, "talk" | "putChat">, chat: string, said: boolean, worked?: boolean): AssistantMay {
+  const talk = kept.talk(chat, worked === true);
   const ids = Object.keys(talk.reads);
   if (said) {
     talk.went[DRAFTS] = ids;
@@ -182,7 +201,7 @@ export function decideDraft(kept: Pick<AssistantFiles, "chat" | "putChat">, chat
 /**
  * GET: what the person allowed. POST { do }: "may" a call go ({ chat, app, file, name, appName, how? }), may a conversation make an app
  * ("draft" { chat, said? }), or it was copied ("copied" { from, to }); each with `worked`, the assistant's word that the conversation
- * (the one copied from) has worked in files. DELETE { file } or { app } takes a yes back.
+ * (the one copied from) has worked in files, and "copied" with `toWorked` for the one copied to. DELETE { file } or { app } takes a yes back.
  */
 export async function assistantFilesRoute(request: Request, user: string, exports: any, readBody: () => Promise<Record<string, unknown>>): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
@@ -201,7 +220,7 @@ export async function assistantFilesRoute(request: Request, user: string, export
   if (body.do === "copied") {
     const to = word(body.to, CHAT);
     if (!to) return fail("bad-request", "Name the copy.", 400);
-    await workspace.assistantCopied(chat, to, body.worked === true);
+    await workspace.assistantCopied(chat, to, body.worked === true, body.toWorked === true);
     return json({ ok: true });
   }
   if (body.do === "draft") return json(await workspace.assistantDraft(chat, body.said === true, body.worked === true));

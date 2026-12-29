@@ -97,5 +97,5 @@ export async function mayMake(chat: string, worked: boolean, said: Said, signal:
   if (!(await ask(may.ask, signal))) return refused(said, signal);
   return "ok" in (await post({ ...call, said: true })) ? undefined : CANT_CHECK;
 }
-/** Conversation `to` is a copy of `from`. `worked`: of `from`. */
-export const noteCopy = async (from: string, to: string, worked: boolean): Promise<undefined> => void (await post({ do: "copied", from, to, ...(worked && { worked }) }));
+/** Conversation `to` is a copy of `from`. `worked`, `toWorked`: of each. */
+export const noteCopy = async (from: string, to: string, worked: boolean, toWorked: boolean): Promise<undefined> => void (await post({ do: "copied", from, to, ...(worked && { worked }), ...(toWorked && { toWorked }) }));

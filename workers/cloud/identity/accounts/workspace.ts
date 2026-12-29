@@ -8,7 +8,7 @@ import { listedHolders, type RoleName, type RolesState } from "../../../../packa
 import { loggedAlarm } from "../../alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "../../files/storage/storage-warning";
 import { PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type StorageKind, type StorageUse } from "../../files/storage/person-storage";
-import { AssistantFiles, decide, decideDraft, merge, talkOf, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
+import { AssistantFiles, copied, decide, decideDraft, type AssistantGrants, type AssistantMay } from "../../agents/assistant-files";
 import { log } from "../../platform/log";
 import { type Env, LIMITS } from "../../platform/config";
 
@@ -305,12 +305,8 @@ export class Workspace extends DurableObject<Env> {
     return decideDraft(new AssistantFiles(this.ctx.storage.kv), chat, said, worked);
   }
   /** Conversation `to` has what was said in `from`, as its copy or as it was linked there: it has read what that one had. */
-  assistantCopied(from: string, to: string, worked?: boolean): void {
-    const kept = new AssistantFiles(this.ctx.storage.kv);
-    const [was, now] = [talkOf(kept, from, worked), kept.chat(to)];
-    if (!Object.keys(was.reads).length) return;
-    merge(now, was);
-    kept.putChat(to, now);
+  assistantCopied(from: string, to: string, worked?: boolean, toWorked?: boolean): void {
+    copied(new AssistantFiles(this.ctx.storage.kv), from, to, worked === true, toWorked === true);
   }
   assistantForget({ file, app }: { file?: string; app?: string }): AssistantGrants {
     const kept = new AssistantFiles(this.ctx.storage.kv);

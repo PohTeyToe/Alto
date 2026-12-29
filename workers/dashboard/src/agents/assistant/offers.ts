@@ -274,7 +274,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     say(no ? { done: id, error: { code: "denied", message: no } } : { done: id });
   };
   return {
-    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "message" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>, /** For a `begin`, read as it arrived. */ loose?: Promise<TurnPress | undefined>) {
+    hear(m: Partial<Record<"making" | "copied" | "from" | "to" | "watch" | "begin" | "of" | "chat" | "worked" | "toWorked" | "message" | "ask" | "turn" | "tool" | "input" | "drop", unknown>> | FromAssistant, press: Promise<Press | undefined>, /** For a `begin`, read as it arrived. */ loose?: Promise<TurnPress | undefined>) {
       if ("watch" in m) {
         watching = true;
         sent = undefined;
@@ -289,7 +289,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
         void now.then((t) => say({ begun: id, ok: !!t }));
       }
       else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, saidFor(m.message), signal));
-      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true));
+      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true, m.toWorked === true));
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
     },
     end() {
