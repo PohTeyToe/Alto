@@ -1,6 +1,6 @@
 // A picture made from a person's words, new or out of the one that is here: one call of a model (@alto-os/sdk aiCall),
-// whose answer the page takes in as a file like any other. Google's and OpenAI's models are the AI Gateway app's to call
-// (apps/aigateway), with the person's own key. Claude makes no pixels: it draws an SVG, also when Alto has it answer for one of the others.
+// whose answer the page takes in as a file like any other. Google's and OpenAI's models are the AI Gateway app's to call,
+// with the person's own key. Claude makes no pixels: it draws an SVG, also when Alto has it answer for one of the others.
 import { aiCall, CloudError, type StreamPart } from "@alto-os/sdk";
 import { ClaudeIconLogo, GeminiLogo, OpenaiLogo } from "alto-ui/kit/logos";
 import type { Size } from "../shared/picture";

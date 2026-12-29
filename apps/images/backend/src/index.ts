@@ -1,7 +1,7 @@
 // Images' LiveWorker (alto.actors.Images): one picture and what was done to it. Its doors:
 //
-//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
-//     (host.ts); GET and PUT /parts/<id>/<n>, the original's bytes, a part of at most 1 MB at a time (alto-ui/original-host)
+//   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands;
+//     GET and PUT /parts/<id>/<n>, the original's bytes, a part of at most 1 MB at a time (alto-ui/original-host)
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp().
 //

@@ -1,5 +1,5 @@
 // The work on single pixels that a canvas can't do: a background taken away (cutOut), and a hole closed over from what is
-// around it (fillIn). It runs in a worker (pixels-worker.ts). The same picture and settings give the same pixels on
+// around it (fillIn). It runs in a worker. The same picture and settings give the same pixels on
 // every page, so only the settings are kept in the file.
 import type { Cut, Points } from "../shared/picture";
 

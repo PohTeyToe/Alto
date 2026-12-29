@@ -1,17 +1,17 @@
 // Images' Statewire host: the file's state for the page, its commands, and its MCP server for agents, all one instance,
 // served by @alto-os/sdk/statewire's statewireFile (imagesHost). The original's bytes go beside it, part by part
-// (alto-ui/original-host); everything done to it is kept as what was done (edits.ts), and each page draws the picture from
+// (alto-ui/original-host); everything done to it is kept as what was done, and each page draws the picture from
 // both. So no command changes a pixel, and any of them comes off again.
 //
-//   State   { picture, versions, look, strokes, marks, threads, drawn, here }   shared/picture.ts says what each is. versions: this
-//           picture and the ones before it. drawn: which state of the picture a page last drew for agents (shared/agent.ts drawnAs)
+//   State   { picture, versions, look, strokes, marks, threads, drawn, here }   The picture's types say what each is. versions: this
+//           picture and the ones before it. drawn: which state of the picture a page last drew for agents (drawnAs)
 //   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which goes on with that picture and keeps the one before
 //           it, with all that was done to it, for show; the rest by its name
 //   Tools   below: each says itself what it does and takes
 //   Events  changed     the picture, or something on it, from the page or an agent
 //           commented   a comment or an answer
 //
-// Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as
+// Hooks come from "react", which this package's build and `pnpm app:stub` read as
 // tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -74,7 +74,7 @@ const KEEP = { count: 20, bytes: 200 * PART };
 /** How long an agent that looks waits for an open page to draw what was just changed. */
 const DRAW_MS = 8000;
 
-/** The file as the host reads and writes it. Images (index.ts) gives it. */
+/** The file as the host reads and writes it. Images gives it. */
 interface ImagesFile {
   store: Store;
   edits: Edits;

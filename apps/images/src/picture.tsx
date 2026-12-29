@@ -1,4 +1,4 @@
-// The picture on the page: its original as it comes, painted by render.ts as what is done to it changes, and drawn on a
+// The picture on the page: its original as it comes, painted as what is done to it changes, and drawn on a
 // canvas as sharp as it is seen.
 import type { LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";

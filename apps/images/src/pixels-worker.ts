@@ -1,4 +1,4 @@
-// The worker behind work.ts: one piece of work on pixels (pixels.ts) after another.
+// The worker behind work(): one piece of work on pixels after another.
 import type { Cut, Points } from "../shared/picture";
 import { cutOut, fillIn, type Pixels } from "./pixels";
 

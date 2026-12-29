@@ -1,4 +1,4 @@
-/* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Images' own. */
+/* The look is the kit's (alto-ui/kit, .claude/skills/alto-app/design.md). Below is only Images' own. */
 @import "alto-ui/kit.css";
 
 /* One button that is all of its pill. */
@@ -564,7 +564,7 @@ button.pin:is(:hover, :focus-visible, [data-open]) {
   flex: 1;
 }
 
-/* Ask Alto (alto-ui/ask-alto.css): level with the tools, and the picture makes room for it once it is open. */
+/* Ask Alto (alto-ui/ask-alto): level with the tools, and the picture makes room for it once it is open. */
 body .chat-bubble {
   bottom: 28px;
 }
@@ -637,7 +637,7 @@ body .chat-bubble {
   }
 }
 
-/* Inside another page (main.tsx): the picture alone, as large as there is room. */
+/* Inside another page: the picture alone, as large as there is room. */
 :root[data-shown] :is(.bar, .dock, .chat-bubble, .pin-at) {
   display: none;
 }

@@ -24,7 +24,7 @@ function brush(ctx: CanvasRenderingContext2D, stroke: Stroke, style: string | Ca
   ctx.stroke(new Path2D(strokePath(stroke, [1, 0, 0, 1, 0, 0])));
 }
 
-/** `plain`, `gone`: of the background that was taken away (pixels.ts cutOut). */
+/** `plain`, `gone`: of the background that was taken away (cutOut). */
 export type Painted = { picture: Drawn; key: string; plain?: boolean; gone?: number };
 
 /** One original with its strokes and without its background. It keeps what it made, so that one more stroke is only that stroke. */
@@ -123,7 +123,7 @@ export class Painter {
     const room = Math.max(48, r - l, b - t);
     const [x, y] = [Math.max(0, Math.floor(l - room)), Math.max(0, Math.floor(t - room))];
     const is = { w: Math.min(w, Math.ceil(r + room)) - x, h: Math.min(h, Math.ceil(b + room)) - y };
-    // Farther than 2 pixels from the brush it is see-through (pixels.ts fillIn).
+    // Farther than 2 pixels from the brush it is see-through (fillIn).
     const [left, top] = [Math.max(0, Math.floor(l - 2) - x), Math.max(0, Math.floor(t - 2) - y)];
     const own = { w: Math.min(is.w, Math.ceil(r + 2) - x) - left, h: Math.min(is.h, Math.ceil(b + 2) - y) - top };
     // A stroke beside the picture.

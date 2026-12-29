@@ -1,6 +1,6 @@
 // Ask Alto in Images (alto-ui/assistant): Alto's model, on the person's own account, over the picture. It sees it as it is
 // with each message, and for who can change the file it edits, touches up, draws and comments through the page's own
-// commands, each a step that Undo takes back. It speaks of places as agents do (shared/agent.ts).
+// commands, each a step that Undo takes back. It speaks of places as agents do.
 import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
 import { DRAW, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../shared/agent";
