@@ -6,6 +6,7 @@ const ref = process.argv[2] ?? "HEAD";
 const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
+const dashboard = "workers/dashboard/src";
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {
@@ -34,7 +35,7 @@ function violation(file, spec) {
   if (file.startsWith(cloud + "/") && target === cloud + "/worker") return "Import the service directly instead of the Worker entry.";
 }
 
-function* dependencies(file, source) {
+function* dependencies(file, source, staticOnly = false) {
   const { module, errors } = parseSync(file, source);
   if (errors.length) throw new Error(file + ": " + errors[0].message);
   for (const { entries, moduleRequest, start } of module.staticImports) {
@@ -45,6 +46,7 @@ function* dependencies(file, source) {
   for (const { entries } of module.staticExports) {
     for (const entry of entries) if (entry.moduleRequest && !entry.isType) yield entry.moduleRequest.value;
   }
+  if (staticOnly) return;
   for (const { moduleRequest } of module.dynamicImports) {
     const name = source.slice(moduleRequest.start, moduleRequest.end);
     if (/^(['"`])[^'"`]+\1$/.test(name) && !name.includes("${")) yield name.slice(1, -1);
@@ -52,7 +54,7 @@ function* dependencies(file, source) {
 }
 
 // Read the pushed blobs in one process, including when the working tree is ahead of the push.
-const tree = execFileSync("git", ["ls-tree", "-rz", ref, "--", "apps", protocol, kit, cloud], { encoding: "utf8", maxBuffer: 8 << 20 });
+const tree = execFileSync("git", ["ls-tree", "-rz", ref, "--", "apps", protocol, kit, cloud, dashboard], { encoding: "utf8", maxBuffer: 8 << 20 });
 const files = [];
 for (const row of tree.split("\0")) {
   const tab = row.indexOf("\t");
@@ -62,6 +64,7 @@ for (const row of tree.split("\0")) {
   files.push({ file, id: row.slice(0, tab).split(" ")[2] });
 }
 const blobs = execFileSync("git", ["cat-file", "--batch"], { input: files.map((e) => e.id + "\n").join(""), maxBuffer: 64 << 20 });
+const imports = new Map();
 let offset = 0;
 for (const { file, id } of files) {
   const start = blobs.indexOf(10, offset) + 1;
@@ -69,6 +72,10 @@ for (const { file, id } of files) {
   if (hash !== id || type !== "blob") throw new Error("Cannot read " + file);
   const source = blobs.toString("utf8", start, start + Number(size));
   offset = start + Number(size) + 1;
+  if (file.startsWith(dashboard + "/")) {
+    imports.set(file, new Set(dependencies(file, source, true)));
+    continue;
+  }
   for (const spec of new Set(dependencies(file, source))) {
     const reason = violation(file, spec);
     if (reason) {
@@ -77,3 +84,34 @@ for (const { file, id } of files) {
     }
   }
 }
+
+function dashboardTarget(file, spec) {
+  if (!spec.startsWith(".") || spec.includes("?")) return;
+  const path = join(dirname(file), spec);
+  if (imports.has(path)) return path;
+  const base = path.replace(/\.jsx?$/, "");
+  for (const dir of [base, join(base, "index")]) {
+    for (const ext of [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx"]) {
+      if (imports.has(dir + ext)) return dir + ext;
+    }
+  }
+}
+
+const stack = new Set();
+const visited = new Set();
+function visit(file) {
+  if (stack.has(file)) {
+    const path = [...stack];
+    console.error("Dashboard import cycle: " + [...path.slice(path.indexOf(file)), file].join(" -> "));
+    process.exit(1);
+  }
+  if (visited.has(file)) return;
+  visited.add(file);
+  stack.add(file);
+  for (const spec of imports.get(file)) {
+    const target = dashboardTarget(file, spec);
+    if (target) visit(target);
+  }
+  stack.delete(file);
+}
+for (const file of imports.keys()) visit(file);
