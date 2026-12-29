@@ -11,10 +11,11 @@ import {
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { showMarks } from "alto-ui/hidden-marks";
 import { baseName, committed, head, moveTo, oidAt, parentDir } from "./committed";
-import { changes, draftSoon, message, put, repo, setMessage, slugOf } from "./main";
+import { changes, draftSoon, message, put, setMessage, slugOf } from "./main";
 import { go } from "./navigation";
 import { render } from "./render";
 import { NEW_NAME, rename } from "./repo-name";
+import { repo } from "./repository";
 import { fail, say } from "./say";
 import { type Answer, branch, meta, redraw, setAsking, setCreating, setEditing, setIsFile, setPath, setShownBranch, setView } from "./state";
 

@@ -5,7 +5,8 @@ import { showMarks } from "alto-ui/hidden-marks";
 import { head } from "./committed";
 import { startWithReadme } from "./folder-view";
 import { imports } from "./import-export";
-import { cloneUrl, repo } from "./main";
+import { cloneUrl } from "./main";
+import { repo } from "./repository";
 import { branch, canWrite, meta } from "./state";
 import { Box, NOTE, PAGE_TITLE } from "./ui";
 

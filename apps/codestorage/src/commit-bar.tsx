@@ -20,13 +20,13 @@ import {
   oneLine,
   openWeb,
   readAuthor,
-  server,
   setComposingIn,
   setMessage,
   there,
   undo,
 } from "./main";
 import { openPath } from "./navigation";
+import { server } from "./repository";
 import { bar, branch, canWrite, editingAuthor, redraw, setBar, setEditingAuthor, type Status } from "./state";
 import { LINK, Mark, META, NOTE } from "./ui";
 

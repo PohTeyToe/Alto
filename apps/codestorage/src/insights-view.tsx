@@ -7,7 +7,7 @@ import { showMarks } from "alto-ui/hidden-marks";
 import { dayOf, fullDate, isTime } from "./ui";
 import { BranchPicker } from "./branch-picker";
 import { head } from "./committed";
-import { repo } from "./main";
+import { repo } from "./repository";
 import { branch } from "./state";
 import { Box, BOX_BODY, Empty, Grow, NOTE, PAGE, PAGE_TITLE, TOOLBAR } from "./ui";
 

@@ -18,18 +18,16 @@
 // file, counts) fill in as they come.
 import "../shared/buffer";
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError } from "@alto-os/sdk";
 import { Button, cn, ConfirmButton, confirm, Input, Popover, PopoverContent, PopoverTrigger } from "alto-ui";
 import { ChevronDown, Code, Copy, Download, KeyRound, LoaderCircle, RotateCcw, Terminal } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { onPageAway } from "alto-ui/on-page-away";
-import { type RepoFs } from "../shared/fs";
-import { Repo, type Author, type Entry } from "../shared/git";
+import { type Author, type Entry } from "../shared/git";
 import { ownKept, type Own } from "alto-ui/own-kept";
-import { bringIn, MoveFailed } from "./move";
-import { ServerRepo, type GitToken } from "./server";
-import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta } from "./store";
+import { type GitToken } from "./server";
+import { channel, deleteRepo, getMeta, loadFiles } from "./store";
 import { together } from "./there";
 import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, since, unclaimed, write, type Kept, type Staged } from "./staged";
 import { same } from "../shared/versions";
@@ -43,7 +41,8 @@ import { Header, Notice, Someones } from "./header";
 import { downloadBundle, UploadAsk } from "./import-export";
 import { openPath, openView, setScroller } from "./navigation";
 import { Broken, render } from "./render";
-import { nameFile, NEW_NAME, rename, typedName } from "./repo-name";
+import { nameFile } from "./repo-name";
+import { id, local, openRepository, otherHost, repo, server, worker } from "./repository";
 import { copy, fail, say } from "./say";
 import {
   branch,
@@ -59,12 +58,9 @@ import {
   setEditingAuthor,
   setIsFile,
   setMeta,
-  setOpenFailed,
   setPage,
   setPath,
-  setShownBranch,
   setSomeones,
-  setStarted,
   shown,
   started,
   subscribe,
@@ -75,18 +71,8 @@ import { Box, BOX, BOX_BODY, IconButton, ITEM, LIST, META, NARROW, NOTE, PAGE_TI
 const AUTHOR_KEY = "codestorage:author";
 
 export const enc = (s: string) => new TextEncoder().encode(s);
-
-export let id = "dev";
-export let repo: Repo<RepoFs> | ServerRepo;
-/** A repository on this device (git over IndexedDB). */
-let local: Repo<RepoFs> | undefined;
-/** A repository on the server: its LiveWorker holds it. */
-export let server: ServerRepo | undefined;
-let worker: LiveWorker | undefined;
 /** Open to git from the web (alto.requestOpenWeb()), and its address once it has one. */
 export let openWeb: { url?: string; since: number } | null = null;
-/** On a host other than the Alto cloud, which has no addresses yet. */
-let otherHost = false;
 /** A token just made: shown once. */
 let freshToken: string | undefined;
 export let changes: Staged = new Map();
@@ -147,7 +133,7 @@ function takeMessage(next: string): boolean {
 }
 
 /** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. `committed`: as staged.ts has it. */
-function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {
+export function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {
   clearTimeout(draftTimer);
   const at = slot();
   const of = era;
@@ -257,9 +243,9 @@ addEventListener("online", () => started && togetherSoon());
 
 /** It moved here from this device as they opened it, so its changes are theirs. */
 let adopted = false;
-const setAdopted = (next: typeof adopted) => void (adopted = next);
+export const setAdopted = (next: typeof adopted) => void (adopted = next);
 /** The page has the changes of who it is now: what it has from before that was known goes along, never to somebody else. */
-async function followStaged() {
+export async function followStaged() {
   const now = own.who();
   // Nobody's are the page's alone: whoever isn't signed in next may be somebody else.
   if (local || now === undefined || now === "nobody" || now === whose) return;
@@ -595,7 +581,7 @@ export const keepEdit = (on: string, p: string, edit?: Omit<KeptEdit, "branch" |
     return [...(edit ? [{ branch: on, path: p, ...edit }] : []), ...all.filter((k) => k !== was)];
   });
 /** Goes to the file last typed in, unless they have gone to another one. An edit of a file that isn't there now waits for it. */
-async function reopen(): Promise<boolean> {
+export async function reopen(): Promise<boolean> {
   const at = path;
   for (const left of listOf(own.kept<KeptEdits>(editKey()))) {
     if (left.branch !== branch || (path && left.path !== path)) continue;
@@ -614,31 +600,6 @@ async function reopen(): Promise<boolean> {
  * draft can change the file under an editor whose text stays as it was.
  */
 export const began = new WeakMap<HTMLTextAreaElement, { path: string; text: string }>();
-
-// --- On the server, or on this device
-
-/**
- * This file, just moved to the server and empty there, takes in the repository this device kept for it: its history,
- * name and description (its draft stays this file's). The copy here is deleted only once the server's reads back whole
- * (bringIn); if anything fails, it stays as it was, the next open tries again, and Alto hears of it.
- */
-async function adopt() {
-  const was = await getMeta(id);
-  const named = was && was.name !== NEW_NAME ? was.name : undefined;
-  try {
-    await bringIn(await Repo.open(await openFs(id)), server!);
-    if (named) await server!.setName(named);
-  } catch (e) {
-    // Only which step failed goes to Alto: an error's words can name a branch.
-    alto.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
-    return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
-  }
-  // Nothing of it stays on this device; its file says where it went (moved in place: it is this file).
-  await deleteRepo(id, true);
-  setAdopted(true);
-  say(`Moved ${named ?? "the repository"} to the server.`, 4000);
-  if (named) await rename(named);
-}
 
 // --- Clone
 
@@ -882,15 +843,6 @@ function Opening({ failed }: { failed?: string }) {
   );
 }
 
-function openRepository() {
-  setOpenFailed(undefined);
-  redraw();
-  start().catch((e: unknown) => {
-    setOpenFailed(e instanceof Error ? e.message : String(e));
-    redraw();
-  });
-}
-
 alto.onLiveFileRemoved(async (ids) => {
   for (const gone of ids) await deleteRepo(gone).catch(() => {});
 });
@@ -926,66 +878,6 @@ document.addEventListener("visibilitychange", () => {
     await render();
   })().catch(() => {});
 });
-
-async function start() {
-  let file: Awaited<ReturnType<typeof alto.liveFile>>;
-  try {
-    file = await alto.liveFile();
-    id = file?.id ?? "primary";
-  } catch {
-    id = "dev";
-  }
-  const had = await getMeta(id);
-  setMeta(had ?? { id, name: NEW_NAME });
-  // Alto moves a file on this device to the person's host as soon as one takes it (signed in), keeping its id: the
-  // repository this origin kept for it moves into it below. Signed out, it stays here.
-  // A file in the Alto cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
-  if (file?.kind === "cloud" && file.actor) {
-    worker = await alto.liveWorkers.open(file.actor);
-    server = new ServerRepo(worker);
-    repo = server;
-    otherHost = !file.actor.startsWith("cloud-");
-    await readOpenWeb();
-    const refs = await server.refs();
-    setCanWrite(refs.role !== "viewer");
-    const typed = typedName(file.title);
-    if (refs.name) setMeta({ ...meta, name: refs.name });
-    else if (typed && meta.name === NEW_NAME) {
-      // Made through New with a name: the repository takes it, rather than renaming the file "New repository".
-      setMeta({ ...meta, name: typed });
-      if (canWrite) await server.setName(typed).catch(() => {});
-    }
-    await putMeta(meta);
-    // Only into the person's own, empty repository, never one shared with them. The copy here goes once the server's
-    // reads back whole, so a move cut short runs again on the next open.
-    if (!Object.keys(refs.branches).length && worker.roles.includes("owner")) {
-      if (had && !had.movedTo && (await hasRepo(id))) await adopt();
-    }
-  } else {
-    // v1, a repository on this device. Remove this path on Jan 12, 2027 (fs.ts, store.ts's git and moves,
-    // adopt, move.ts, the Moved screen, Repo's bundle and pack code): until then, each one moves itself to the server
-    // the first time it is opened (below).
-    if (!had) await putMeta(meta);
-    local = await Repo.open(await openFs(id));
-    repo = local;
-  }
-  const names = await repo.branches();
-  let remembered: string | null = null;
-  try {
-    remembered = localStorage.getItem(`codestorage:branch:${id}`);
-  } catch {
-    /* none */
-  }
-  setShownBranch(remembered && names.includes(remembered) ? remembered : await repo.defaultBranch());
-  moveTo(await repo.head(branch));
-  // A person's once it is known who it is (followStaged).
-  await saveStaged();
-  void nameFile();
-  setStarted(true);
-  await followStaged();
-  await reopen();
-  await render();
-}
 
 createRoot(document.getElementById("root")!).render(<Forge />);
 openRepository();

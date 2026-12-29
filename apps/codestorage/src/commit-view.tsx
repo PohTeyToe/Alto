@@ -9,8 +9,8 @@ import { isSubmodule, madeBy, type Commit, type FileChange } from "../shared/git
 import { Boundary } from "alto-ui/boundary";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, plural, When, whoOf } from "./ui";
-import { repo } from "./main";
 import { go, openCommit } from "./navigation";
+import { repo } from "./repository";
 import { copy } from "./say";
 import { setShownCommit } from "./state";
 import { BOX, Box, BOX_HEAD, Grow, hint, IconButton, LINK, Mark, META, PAGE, Rows, SHA, TOOLBAR } from "./ui";

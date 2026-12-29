@@ -5,8 +5,8 @@ import { madeBy, type Activity, type Commit } from "../shared/git";
 import { showMarks } from "alto-ui/hidden-marks";
 import { Avatar, When, whoOf } from "./ui";
 import { head } from "./committed";
-import { repo } from "./main";
 import { openCommit, openHistory } from "./navigation";
+import { repo } from "./repository";
 import { branch } from "./state";
 import { Dot, Grow, LINK, META, SHA, summary } from "./ui";
 

@@ -1,7 +1,8 @@
 import { alto } from "@alto-os/sdk";
 import { putMeta } from "./store";
-import { openWeb, readOpenWeb, server } from "./main";
+import { openWeb, readOpenWeb } from "./main";
 import { render } from "./render";
+import { server } from "./repository";
 import { meta, redraw, setMeta } from "./state";
 
 export const NEW_NAME = "New repository";

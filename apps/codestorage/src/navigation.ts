@@ -1,7 +1,7 @@
 import { baseName, moveTo, parentDir } from "./committed";
 import { listing } from "./folder-view";
-import { id, repo } from "./main";
 import { render } from "./render";
+import { id, repo } from "./repository";
 import { say } from "./say";
 import { branch, setCreating, setEditing, setIsFile, setPath, setRaw, setShownBranch, setShownCommit, setSource, setView, type View } from "./state";
 

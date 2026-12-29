@@ -1,5 +1,6 @@
 import { type Entry } from "../shared/git";
-import { changes, repo } from "./main";
+import { changes } from "./main";
+import { repo } from "./repository";
 import { type Status } from "./state";
 
 export let head: string | undefined;

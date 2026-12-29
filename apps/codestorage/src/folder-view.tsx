@@ -12,9 +12,10 @@ import { Crumbs } from "./crumbs";
 import { NotHere, SHOW_MAX } from "./file-view";
 import { imports } from "./import-export";
 import { LatestLine } from "./latest-line";
-import { bytesOf, changes, CloneMenu, draftSoon, enc, put, repo } from "./main";
+import { bytesOf, changes, CloneMenu, draftSoon, enc, put } from "./main";
 import { isMarkdown, Markdown, Plain } from "./markdown-view";
 import { go, openCommit, openPath, openView } from "./navigation";
+import { repo } from "./repository";
 import { branchNames, canWrite, meta, setCreating, setEditing, setIsFile, setPath, type Status } from "./state";
 import { Box, Grow, hint, IconButton, ITEM_CLICK, LINK, LIST, Marks, NOTE, PAGE, Rows, STATUS_TEXT, StatusWord, TOOLBAR } from "./ui";
 
