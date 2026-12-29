@@ -112,7 +112,6 @@ export interface LiveWorkerHost {
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(signal?: AbortSignal): Promise<HostFile[]>;
-  fileListing?(signal?: AbortSignal): Promise<HostListing>;
   /** A host that just ran out of time isn't asked for its files again for a while: this ends that (Try again). */
   askAgain(): void;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;

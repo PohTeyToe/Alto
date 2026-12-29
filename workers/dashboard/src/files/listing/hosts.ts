@@ -1,5 +1,6 @@
 import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile, type HostListing } from "../../runtime/live-workers/hosts";
+import { LiveWorkerHostClient } from "../../runtime/live-workers/host-client";
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
@@ -167,6 +168,7 @@ export function cloudWith(keys: readonly string[], apps: AppSummary[]): Promise<
 /** A host that doesn't answer lists nothing, and one that doesn't for one app isn't all read; one that predates GET /files still lists each app's. */
 export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promise<Listed> {
   const stop = new AbortController();
+  const client = host instanceof LiveWorkerHostClient ? host : undefined;
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
   const read = (byApp?: HostListing["byApp"]) => eachApp(apps, async (a) => {
@@ -175,7 +177,7 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
       actors.push([a.id, group ?? []]);
       return;
     }
-    const app = host.fileListing ? { did: a.bundleId } : await getApp(a.id).then((full) => full && backendApp(full));
+    const app = client ? { did: a.bundleId } : await getApp(a.id).then((full) => full && backendApp(full));
     const list = await (app ? host.list(app, stop.signal) : Promise.resolve([])).catch((e: unknown) => {
       // A refusal is an answer (its status); no answer isn't.
       unread ||= typeof (e as { status?: unknown }).status !== "number";
@@ -183,9 +185,9 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
     });
     actors.push([a.id, list]);
   });
-  const asked = host.fileListing ? undefined : read();
+  const asked = client ? undefined : read();
   try {
-    const { files, byApp }: HostListing = host.fileListing ? await host.fileListing(stop.signal) : { files: await host.files(stop.signal) };
+    const { files, byApp }: HostListing = client ? await client.fileListing(stop.signal) : { files: await host.files(stop.signal) };
     await (asked ?? read(byApp));
     const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
     await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
