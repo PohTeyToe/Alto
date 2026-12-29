@@ -46,9 +46,9 @@ export function csp(apps: string, issuer?: string, broker?: string, formTo?: str
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",
     // Install from URL fetches bundles from anywhere over https. Hosts are
-    // https, or http on this computer (hostOrigin, src/lib/live-workers/
+    // https, or http on this computer (hostOrigin, src/runtime/live-workers/
     // host-client.ts). The voice capability streams to ElevenLabs' realtime
-    // socket (src/lib/capabilities).
+    // socket (src/runtime/capabilities).
     `connect-src 'self' https: http://localhost:* http://127.0.0.1:* wss://api.elevenlabs.io ${apps}`,
     `frame-src ${apps}${broker ? ` ${broker}` : ""} ${REMOTE_BROKERS}`,
     "worker-src 'self' blob:",

@@ -21,7 +21,7 @@ import { useMediaQuery } from "./ui/use-media-query";
 
 /** Quiet time after the last change before saving: where only the view moved, or writing it out takes long. */
 const SAVE_DEBOUNCE_MS = 500;
-/** And after an edit: WebKit saves nothing more as a page goes, so it is kept before anyone gets to leave. */
+/** And after an edit: a page can end without a pagehide, and a design over MOST (storage.ts) isn't saved as it goes. */
 const EDIT_SAVE_MS = 30;
 
 type Status = { kind: "loading" } | { kind: "ready"; editor: Editor } | { kind: "error"; raw: string };

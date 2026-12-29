@@ -399,8 +399,8 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
 
 /**
  * Opens a sandbox boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with
- * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
- * and @alto-os/host (copies.ts).
+ * the first message whose type is in `until` (an alto:error rejects). Shared by the dashboard and
+ * @alto-os/host.
  *
  * A stale boot page's refusal (staleBootPage) opens the frame once more, a second later, and `start` sends again to
  * the fresh page (to the stale one its transfers were copies, so they still hold). Any other page's is the answer.

@@ -1,4 +1,4 @@
-// What a board is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page takes it without
+// What a board is, for its host (../backend/src/host.ts) and its page (../src/main.tsx) alike. Plain, so the page takes it without
 // the host's code.
 import { lay, layAgain } from "alto-ui/lay";
 

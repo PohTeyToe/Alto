@@ -8,8 +8,8 @@
 // (https://alto-os.com/apps/<app>/feed.json for an app moved to alto-os.com, else
 // https://appos.assistant-ui.workers.dev/apps/<app>/updates.json), and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
 // Before it is signed, the build's page is loaded in a stand-in for the shell's frame (scripts/check-app-load.mjs): one
-// that throws, shows an SDK sheet, renders nothing or never asks for its backend, or whose LiveWorker does not start in
-// workerd (check-app-backend.mjs), releases nothing.
+// that throws, shows an SDK sheet, renders nothing, never asks for its backend or doesn't finish in time, or whose LiveWorker
+// fails in workerd (check-app-backend.mjs says when), releases nothing.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app>
 // (and, moved, did:web:alto-os.com:apps:<app>: workers/dashboard/app-moves.ts) and lists that feed, so /a/<DID>/… links
 // find the app on devices that don't have it.

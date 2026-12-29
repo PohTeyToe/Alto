@@ -294,7 +294,7 @@ export declare function isPrivateAddress(addr: string): boolean;
  */
 export declare function fetchDidDocument(url: URL, fetcher?: (input: string, init?: RequestInit) => Promise<Response>): Promise<Response>;
 
-// --- Actors (workers/dashboard/src/lib/live-workers/model.ts, hosts.ts)
+// --- Actors (workers/dashboard/src/lib/live-workers/model.ts, src/runtime/live-workers/hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];
 export type Role = "owner" | "editor" | "viewer";
 export interface LiveWorkerRef {
@@ -926,7 +926,7 @@ export declare function cookieOf(header: string | null, name: string): string | 
 /** A page for the person when there is no shell to send them back to. */
 export declare function callbackPage(outcome: string): Response;
 
-// --- Agent sessions (workers/cloud/agents/sessions/session-core.ts, agents.ts, custom-connections.ts). Kit 33.
+// --- Agent sessions (workers/cloud/agents/sessions/session-core.ts, files/sharing/agent-grants.ts, integrations/connections/custom.ts). Kit 33.
 /** The `app` a session's OAuth codes, refresh tokens and access tokens name (never a DID). */
 export declare const SESSION_APP: "agent-session";
 /** A session's id: "as_" and 16 random bytes. */

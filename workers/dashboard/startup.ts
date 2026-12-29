@@ -7,7 +7,7 @@ declare global {
   }
 }
 
-/** Only time the wait for session headers. An unanswered renewal is retried immediately (cloud.ts signedInFetch). */
+/** Only time the wait for session headers. An unanswered renewal is retried immediately (src/platform/cloud/request.ts signedInFetch). */
 export const SESSION_ANSWER_MS = 3_000;
 
 /** Where the shell keeps its Light / Dark choice (src/lib/theme.ts); none is System. */
@@ -26,7 +26,7 @@ export const BACKGROUND_KEY = "alto:background";
 // Mar 15, 2027.
 // First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
 // permits its exact hash.
-// Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until cloud.ts takes
+// Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until src/account/session.ts takes
 // the account channel, a change of sign-in in another tab discards both answers.
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.

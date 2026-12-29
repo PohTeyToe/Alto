@@ -29,7 +29,7 @@
 // but the few it has only by listing them (LISTED_ONLY).
 // "alto.roles" names the OS roles the app can fill, "ai-gateway" or "assistant" (packages/app-bundle/src/app-roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
-// "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
+// "alto.startPage": true says a file-based app draws its own start page (workers/dashboard/src/apps/start): opened without a file, it runs.
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
 // such a file to a host (workers/dashboard/src/files/move-to-host.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.

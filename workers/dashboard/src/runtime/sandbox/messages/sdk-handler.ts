@@ -148,7 +148,7 @@ export async function cloudRequest(
       // A page another app shows (src/runtime/sandbox/embeds.ts): which app, and what is selected there now.
       // A file's (alto.embedFile) runs as a viewer at most (`role`): @alto-os/sdk caps its own calls with it too.
       ...(embed ? { embedded: { app: embed.by, ...(embed.role ? { role: embed.role } : {}) }, selection: embed.selection.get() } : {}),
-      // DBAT: where this host's broker is (src/runtime/dbat/remote.ts), for the app's own token (backend.token()). A file on
+      // DBAT: where this host's broker is (src/runtime/dbat/shell.ts), for the app's own token (backend.token()). A file on
       // another host gets its host's broker only when the app first needs it (alto:dbat-broker): looking it up costs
       // that host a request, and most apps never make a direct call.
       ...(onShellHost(liveFile?.actor) && brokerHello() ? { dbat: brokerHello() } : {}),
@@ -312,7 +312,7 @@ export async function cloudRequest(
         if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
         const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
         if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
-        // No `expect`: an app can't know what Delete does to a file, so the shell always asks about its delete (files-app.ts).
+        // No `expect`: an app can't know what Delete does to a file, so the shell always asks about its delete (files/library.ts).
         msg = { ...msg, key: file.key, expect: undefined, ...(folder !== undefined ? { folder } : {}) };
       }
       return filesChange(did, msg, {

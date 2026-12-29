@@ -1,6 +1,6 @@
 // A sandbox in a page: a small web page in files, shown running over them. Its head has two tabs, Preview and Code.
 // Code is the files as a tree beside the text of the one that is open, as Library shows an app's code, but to type in
-// (code-field.tsx); Preview is the files' page drawn in a frame, or the React app they are (react.ts). What it holds is
+// (apps/shared/sandbox/code-field.tsx); Preview is the files' page drawn in a frame, or the React app they are (apps/shared/sandbox/react.ts). What it holds is
 // the block's text (doc.ts's sandboxText), which main.tsx hands it and takes back whole at every change.
 import { ArrowLeft02Icon, ArrowRight02Icon, CursorRectangleSelection02Icon, Globe02Icon, MoreHorizontalIcon, PlayIcon, ReloadIcon, SourceCodeIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Item, Line, Menu, Segments } from "alto-ui/kit";

@@ -628,7 +628,7 @@ body {
   }
 }
 
-/* What an address's #part goes to (docs.tsx toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
+/* What an address's #part goes to (doc-list.ts toHeading) stops under the bar over the page: the shell's header, or the landing page's own (ds NavBar). */
 :is(.ex-explore, .ex-doc) [id] {
   scroll-margin-top: calc(var(--header-h, 60px) + var(--space-12));
 }

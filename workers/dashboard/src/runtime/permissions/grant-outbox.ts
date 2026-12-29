@@ -324,7 +324,7 @@ export function flush(): Promise<void> {
         taken = await send(op);
       } catch (e) {
         const error = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
-        // Only a no the account said is one: a failed fetch, a deploy or an outage isn't (cloud-refusal.ts). Such a change
+        // Only a no the account said is one: a failed fetch, a deploy or an outage isn't (cloud/refusal.ts). Such a change
         // may have been taken all the same, and sent again it is the same click, which changes nothing (decided.ts).
         const { code, answered: refused = false } = e as { code?: unknown; answered?: boolean };
         await update((ops) => ops.map((o) => (o.id === op.id ? { ...o, error, refused } : o)));

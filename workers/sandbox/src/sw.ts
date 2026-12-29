@@ -359,7 +359,7 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
     try {
       const next = await checkIdentity(identity.id, identity.signers);
       // A floor the DID document raised (identity.ts buildFloorFromDidDocument), kept in the copy's own record as the
-      // boot page keeps it (boot.ts keepFloor): a running build below it stops until the app updates.
+      // boot page keeps it (floor.ts keepFloor): a running build below it stops until the app updates.
       await keepFloor((f) => raiseFloor(database, f), next, build === undefined ? undefined : { build });
       await writeIdentity(database, checked, next);
     } catch (error) {

@@ -33,7 +33,7 @@ own trace read as a trajectory, or for a run without one, its log made into one.
   killed after 5 minutes by a timer the run can't reach, since a run's files can make one wait for good (a git filter's
   command on `git add`). A run someone stopped (`cancel`) is stopped at its next `log` or `progress` call, which answers
   `stop`. `bakeoff-runner copy <from> <to>` copies one file's ended runs into another.
-- **Tests** (`backend/src/store.ts`, TESTS): a build run can be labeled a test, and its page and row say which.
+- **Tests** (`shared/runs.ts`, TESTS): a build run can be labeled a test, and its page and row say which.
   Install path: does an agent set the product up the way our docs say when the prompt names that path? Its
   assistant-ui chat starts from Run 68 (create-next-app's app, dependencies installed) with a prompt naming
   `npx assistant-ui@latest setup --unattended` and OpenAI. Discoverability: the bare prompt ("build me a small chat

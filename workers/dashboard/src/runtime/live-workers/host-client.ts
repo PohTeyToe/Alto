@@ -97,7 +97,7 @@
 //   DELETE /logins/<id>           ends one at once
 //   *    /agents…, /connections/custom…
 //                                 (no x-alto-app) agent sessions, on a host whose metadata says
-//                                 alto_agent_sessions: the cloud's Agents calls (agent-sessions.ts)
+//                                 alto_agent_sessions: the cloud's Agents calls (sessions/session-client.ts)
 //   PUT  /bundles/<hash>          the signed bundle (.wbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it

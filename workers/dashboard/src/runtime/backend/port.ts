@@ -12,7 +12,7 @@
 //   - Data calls and sockets from an app built on @assistant-ui/appos 0.0.34 or older, before the direct calls, relayed as
 //     before (socket.ts).
 //
-// The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
+// The direct calls get only the build they name from the shell (uploadedBuild, messages/sdk-handler.ts's alto:dbat-build).
 
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
 import type { BackendApp } from "./app";

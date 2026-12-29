@@ -132,7 +132,7 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
   if (!name.trim()) throw new Usage("Give the new name: alto drive rename <file> <new name>.");
   const from = findFile(await readDrive(host), which);
   try {
-    // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
+    // The cloud answers { file } (workers/cloud/files/drive/owner.ts Drive.change).
     const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) })) as { file?: DriveFile } | null;
     if (!answer?.file || typeof answer.file.name !== "string") throw new Refused("bad-answer", `${host} renamed it but didn't say to what: alto drive ls shows it.`);
     return { from, to: answer.file };

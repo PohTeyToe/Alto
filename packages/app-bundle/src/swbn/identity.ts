@@ -35,7 +35,7 @@
 //   <label>-companion), so they never equal a hash label. Every label is the
 //   whole hash: until AUI-941 a copy's was its first 26 characters (130 bits),
 //   and a verifier accepts any chain, so two labels could be made to collide in
-//   about 2^65 hashes (workers/sandbox/src/move.ts moves those copies' data).
+//   about 2^65 hashes. Copies on those labels open nowhere: apps start fresh.
 //
 // Keys over time
 //   Every bundle must be signed by a key the DID lists now, and nothing

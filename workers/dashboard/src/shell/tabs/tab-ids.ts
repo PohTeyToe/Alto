@@ -11,7 +11,7 @@ export const STORE_PATH = "/explore";
 /** Its icon on Home and in search. */
 export const STORE = { name: STORE_NAME, icon: "/icons/store.svg", appKey: STORE_ID };
 
-/** A file-based app's start page (src/start): the shell's tab for an app opened without a file, until a file is picked. */
+/** A file-based app's start page (src/apps/start): the shell's tab for an app opened without a file, until a file is picked. */
 const START_PREFIX = "start-";
 
 export const isStartId = (id: string) => id.startsWith(START_PREFIX);

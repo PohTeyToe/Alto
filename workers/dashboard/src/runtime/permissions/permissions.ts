@@ -2,18 +2,18 @@
 // shell holds every grant, keyed by the app's DID, so a reinstall or update
 // keeps it and the app can never widen it. An app asks by capability type
 // ("ai", "microphone"), never for a provider; which provider serves it is
-// the user's choice in Settings (src/lib/capabilities/).
+// the user's choice in Settings (src/runtime/capabilities).
 //
 // Unset means "ask": the first request shows the shell's own prompt
 // (PermissionPrompts). Grants are revoked in Settings and
 // App info. Camera and location slot in as more entries of CAPABILITIES.
 //
-// "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). Alto asks
-// as an app that lists it in alto.apis opens, or from its notice in the avatar's menu, and only signed in: the
+// "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (messages/capabilities.ts). Alto asks
+// as an app that lists it in alto.apis opens, or from its notice in Notifications, and only signed in: the
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
-// "agents" is asked by alto.agents' first call alone (sandbox.ts), never through alto.permissions, and kept on this
+// "agents" is asked by alto.agents' first call alone (messages/sdk-handler.ts), never through alto.permissions, and kept on this
 // device: each start still takes the person's pick in Alto's own sheet (src/agents/sessions/agent-start.ts).
-// "names" is asked by alto.files.links() alone (sandbox.ts), the same way.
+// "names" is asked by alto.files.links() alone (messages/sdk-handler.ts), the same way.
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once

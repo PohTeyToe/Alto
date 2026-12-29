@@ -3,7 +3,7 @@ import { fileName } from "../../lib/shown-name";
 import { CloudError, cloudJson } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";
 
-/** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
+/** A file someone shared with this person that waits on their answer (workers/cloud/files/sharing/inbox.ts Invite). */
 export interface Invite {
   app: string;
   id: string;

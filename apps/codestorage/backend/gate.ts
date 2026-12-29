@@ -190,7 +190,7 @@ export const heavy = new Gate();
 
 /**
  * The isolate's places for pushes in hand. Each lasts as long as what's left of its push may: as each part of its body
- * is waited for, it's renewed to the most that wait may last (index.ts, Deadline.onWait), then its wait for a turn and
+ * is waited for, it's renewed to the most that wait may last (body.ts, Deadline.onWait), then its wait for a turn and
  * its turn. So one whose LiveWorker is aborted as its body comes (its file deleted) is free again within
  * HEAVY.idleMs + waitMs + leaseMs (70 s) of its last byte, sooner as it falls behind HEAVY.minRate, where it was held
  * HEAVY.bodyMs + waitMs + leaseMs (21 minutes) from when it was taken; and never later than that.

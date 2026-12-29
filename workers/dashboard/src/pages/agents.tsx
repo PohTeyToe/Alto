@@ -161,7 +161,7 @@ const UNNAMED = "Agent session";
 const READ_MS = 10_000;
 /** And while something is on its way, such as an agent that starts, or waits for a yes on its computer. */
 const SOON_MS = 3_000;
-/** What `read` answers (agent-sessions.ts, whose reads end by themselves, also after sleep), read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
+/** What `read` answers (sessions/session-client.ts, whose reads end by themselves, also after sleep), read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
 function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => false): { now?: T; error?: string; code?: string } {
   const [state, setState] = useState<{ now?: T; error?: string; code?: string }>({});
   useEffect(() => {

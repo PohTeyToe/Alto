@@ -1,4 +1,4 @@
-// alto.files.fork(key, { into }) for the Files app (files-app.ts): which copies of a file the shell offers and makes.
+// alto.files.fork(key, { into }) for the Files app (files/library.ts): which copies of a file the shell offers and makes.
 // A duplicate stays with the file's app. A copy into another app goes only to a fork of the file's app that the person
 // made on this device, and only once Alto itself asked the file's owner, naming that app: the Files app only asks.
 //

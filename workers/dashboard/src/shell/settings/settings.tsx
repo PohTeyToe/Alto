@@ -122,7 +122,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
     </Fragment>
   );
   return (
-    // Settings: Search's dialog, as wide, a little taller and in the middle. Its field goes across the top with Close
+    // Settings, in the middle of the window. Its field goes across the top with Close
     // at its end; under it the panes' names and the pane on its card, a handle to drag between them
     // (react-resizable-panels). On a phone the names run across, over the pane.
     <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className={`settings-dialog open:flex [&.settings-dialog]:backdrop:bg-[#0000004d] [--dialog-width:760px] [&.settings-dialog]:[--bg:light-dark(#e9e7e8,#2b2b2c)] ${findTokens} flex-col [&.settings-dialog]:p-0 overflow-hidden [&.settings-dialog]:[box-shadow:inset_0_0_0_1px_var(--find-edge),0_0_0_0.5px_#0000001a,0_4px_4px_#0000000a,0_8px_12px_#00000003] [&.settings-dialog]:text-ui [&.settings-dialog]:leading-ui [&.settings-dialog]:[--dialog-line:var(--find-tile-2)] h-[min(560px,var(--vv-height,100dvh)_-_32px_-_var(--safe-top)_-_var(--safe-bottom))] [&.settings-dialog]:max-h-none m-auto [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:text-[length:inherit] [&_:is(.settings-hint,_.settings-row,_.grant-list_li)]:leading-[inherit]`} aria-label="Settings">

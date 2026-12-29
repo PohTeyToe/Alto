@@ -145,7 +145,7 @@ export function Layout() {
   phoneNow.current = sidebar.phone;
   const dockNow = useRef(sidebar.dock);
   dockNow.current = sidebar.dock;
-  // Alto's own sidebar, in a panel under the header at the window's start: where to go (nav-sidebar.tsx).
+  // Alto's own sidebar, from the window's top at its start: where to go (nav-sidebar.tsx).
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
   /** The assistant's button in the corner, whoever it is. */
   const face = { className: "p-0 border-0 outline-none", "aria-expanded": sidebar.popup, onClick: sidebar.toggle };
@@ -197,7 +197,7 @@ export function Layout() {
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      // Browse opens the store by its id, as when it was a tab, and Alto's pages by their tabs'.
+      // Browse opens the store and Alto's own pages by the ids they had as tabs.
       if (id === STORE_ID) return void navigate(STORE_PATH);
       if (Object.hasOwn(PAGE_PATHS, id)) return void navigate(PAGE_PATHS[id]!);
       if (id === NEW_TAB_ID) return openTab(id), void navigate(`/apps/${id}`);
@@ -550,7 +550,7 @@ export function Layout() {
         {/* On a phone, Home pulls down to load again, drawn by Home itself (components/use-pull-to-refresh.ts), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
-           pages/dashboard.tsx), not every .home: an agent's session (pages/agents.tsx) is a .home too, and a pull
+           pages/dashboard.tsx), not every .home: Agents has one too (pages/agents.tsx), and a pull
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
         {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (all-tabs.tsx). */}

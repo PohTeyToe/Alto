@@ -1,4 +1,4 @@
-// Close to the web, from the Files app (files-app.ts closeOpenWebOf): the one cloud call it makes, for the one file it
+// Close to the web, from the Files app (files/library.ts closeOpenWebOf): the one cloud call it makes, for the one file it
 // names. The cloud closes a file by its app's DID alone, app on this device or not; this picks that file's DID and
 // LiveWorker, and nothing else, so a key can never reach another file.
 import type { HomeFile } from "../listing/entries.ts";

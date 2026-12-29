@@ -38,7 +38,7 @@ export type Wrote = { rev: number; text?: string };
 export type Commands = {
   /**
    * Replaces the text. `base`: the revision it was written over (State.rev). When the text changed since, nothing is
-   * saved, and the page lays what it has over the answer and saves that (lay.ts). Without one (a page from
+   * saved, and the page lays what it has over the answer and saves that (alto-ui/lay). Without one (a page from
    * before revisions, still open) it wins, as it did then. `page` and `n`: the page's id, and which of its saves this is.
    * It sends one at a time, and one whose answer never came again as it was: one that went in is answered as it was then.
    */

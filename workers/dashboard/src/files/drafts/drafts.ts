@@ -25,7 +25,7 @@ export const startsAsDraft = (app: InstalledApp): boolean => !!app.extension && 
 
 /**
  * The tabs whose files were drafts when last read, or were just made as one (files/create.ts newOf), kept on this device: such
- * a page has its Save from its first paint, before its file or the cloud is read. The newest MOST of them. Every window
+ * a page has its Save once its file is read here, before the cloud answers. The newest MOST of them. Every window
  * of Alto writes it, so it is read afresh each time, and a change in one is heard in the others (`storage`).
  */
 const KEPT = "alto:drafts";

@@ -2,8 +2,8 @@
 // node apps/docs/base.mjs <a checkout of Base>: Docs' copy of the Base design system (github.com/aiellie/base), in
 // src/base/. Base is an app that holds its components, not a package, so Docs keeps the ones it draws with:
 //
-//   - PARTS and every file they import, as they are in Base's src/components.
-//   - Icon.tsx with only the glyphs those files and Docs' own (src/*.tsx) name, so the bundle carries no others.
+//   - PARTS and every file they import, from Base's src/components, under kebab-case names (PARTS and ALTO have Base's own).
+//   - icon.tsx with only the glyphs those files and Docs' own (src/*.tsx) name, so the bundle carries no others.
 //   - base.css: Base's Alto tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css (its name in Base) whose
 //     classes those files use. Docs' src/styles.css loads it after UI SDK's layer.css, as Base's main.tsx does.
 //

@@ -433,7 +433,7 @@ const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ id
 
 /** The app id this origin's label matched with the key, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
-/** On a salted origin, the chain it matched on (labelInChain), recorded for the app's proof (sw.ts PROOF_PATH). */
+/** On a salted origin, the chain it matched on (labelInChain), recorded for the app's proof (config.ts PROOF_PATH). */
 let boundChain: string | undefined;
 
 /**

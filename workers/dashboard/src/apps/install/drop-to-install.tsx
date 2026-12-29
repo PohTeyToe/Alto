@@ -56,7 +56,7 @@ function leftWindow(e: DragEvent) {
 export function DropToInstall() {
   const [dragging, setDragging] = useState(false);
   // The drop being opened: `from`, the place in history it was dropped at. The overlay stays over the way from there: the
-  // app's start page, which goes on to a new file, and that file's tab until its app has painted.
+  // app's start page, or its file's tab until the app has painted.
   const [opening, setOpening] = useState<{ from: string; words: string }>();
   const depth = useRef(0);
   const navigate = useNavigate();

@@ -113,7 +113,7 @@ export function firstClass(app: InstalledApp): string | undefined {
 /** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
 export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));
 
-/** What says how an app is tried: its record here, or its build's manifest for one that isn't here (files-app.ts sandboxOf). */
+/** What says how an app is tried: its record here, or its build's manifest for one that isn't here (files/library.ts sandboxOf). */
 export type Tried = Pick<InstalledApp, "bundleId" | "remote" | "movesIn" | "placement" | "manifest" | "bundle">;
 /**
  * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says

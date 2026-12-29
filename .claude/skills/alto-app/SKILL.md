@@ -42,7 +42,7 @@ on a page drawn with the kit. Read the files below before you change them, then 
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
 | `src/assistant.ts` | Ask Alto: what it is told about the file, and the tools it changes it with, over the page's commands |
 | `src/note.tsx` | a note's card, with its small picture |
-| `src/moves.ts`, `backend/src/order.ts` | dragging a note to another place on the wall |
+| `src/moves.ts`, `shared/order.ts` | dragging a note to another place on the wall |
 | `src/bar.tsx` | the bar: the file's name with its menu, who is here, Share. A `--single` app has one file, so take New, Open, Rename and Delete out |
 | `manifest.json` | name, description, the Alto APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |

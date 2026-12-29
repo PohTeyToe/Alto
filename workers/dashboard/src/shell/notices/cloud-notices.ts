@@ -1,6 +1,6 @@
 import { cloudJson } from "../../platform/cloud/request";
 
-/** A notice from the cloud (workers/cloud/worker.ts Notice): `path`, a file's address, opens it when tapped. */
+/** A notice from the cloud (workers/cloud/files/sharing/inbox.ts Notice): `path`, a file's address, opens it when tapped. */
 export interface CloudNotice {
   app: string;
   title: string;

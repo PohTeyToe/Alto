@@ -1,7 +1,7 @@
 // Letting go of an app for a moment, in every tab and window of this browser. An app that moves to another DID
 // (did-moves.ts) runs on another origin after, and its old copy hands its data over only while no page of it is open
 // (workers/sandbox/src/carry.ts). A person who keeps an app open all day would never move, so each frame of it says
-// here how it goes and comes back: a tab's pane (AppView), a page another app shows and a widget on Home (sandbox.ts).
+// here how it goes and comes back: a tab's pane (AppView), a page another app shows and a widget on Home (inline-frames.ts).
 //
 //   freeEverywhere(app)   asks whether each frame of it is one nobody would miss, and takes nothing: before anything is
 //                         fetched for the move. A frame is, once nothing in it waits (build-moves.ts, in-use.ts) and

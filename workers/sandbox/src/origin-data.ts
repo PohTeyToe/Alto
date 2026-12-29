@@ -1,6 +1,6 @@
 // A copy's data, read from its origin and stored on another: the app's IndexedDB databases (not the sandbox's own
-// records), localStorage and its origin private file system. Both moves use it: a copy's label growing to 52 characters
-// (move.ts, AUI-941) and an app moving to another DID (carry.ts, AUI-1063). Not Cache Storage (the sandbox's copies of
+// records), localStorage and its origin private file system. An app moving to another DID uses it
+// (carry.ts, AUI-1063). Not Cache Storage (the sandbox's copies of
 // the app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage.
 import { DB_NAME, openStore } from "./store";
 

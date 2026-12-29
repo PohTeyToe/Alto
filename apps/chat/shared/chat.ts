@@ -1,4 +1,4 @@
-// What Chat's file keeps, for its host (host.ts) and its page (../../src) alike. Plain, so the page takes it without the
+// What Chat's file keeps, for its host (../backend/src/host.ts) and its page (../src) alike. Plain, so the page takes it without the
 // host's code.
 
 /** The draft a conversation is about: its id (alto.drafts), which only the browser that made it knows, and its name. */

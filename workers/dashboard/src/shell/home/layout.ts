@@ -142,7 +142,7 @@ export async function putHidden(meta: IDBObjectStore, keys: string[], as: "shown
 }
 
 /**
- * A file or a folder on Home (Browse's Add to Home, files-app.ts): an icon among the apps', which a drag moves as
+ * A file or a folder on Home (Browse's Add to Home, files/library.ts): an icon among the apps', which a drag moves as
  * any other. It names what it stands for and never holds it: a file gone from its host opens nothing.
  */
 export interface HomePin {

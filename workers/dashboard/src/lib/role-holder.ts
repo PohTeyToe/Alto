@@ -1,4 +1,4 @@
-// The app that holds one of the person's roles (roles.ts), as the shell needs it at once and everywhere: the one they picked
+// The app that holds one of the person's roles (app-roles.ts), as the shell needs it at once and everywhere: the one they picked
 // in Settings, or the one that comes with Alto (`own`, public-apps.ts), which a press adds. The assistant (assistant.ts) and
 // the store (store-role.ts) are each one of these.
 import { useSyncExternalStore } from "react";

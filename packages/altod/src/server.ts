@@ -845,7 +845,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   http.post("/api/cloud/cli/token", (c) => agents.token(c.req.raw));
   http.all(`${AGENT_API}/*`, (c) => agentCall(c.req.raw));
   // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names, at the
-  // path the shell takes as a signed bundle (files.ts bundlePath).
+  // path the shell takes as a signed bundle (workers/dashboard/src/files/file-app.ts bundlePath).
   http.get("/apps/:file", async (c) => {
     const m = /^(.+)\.wbn$/.exec(c.req.param("file"));
     const bundle = m && (await bundleForDownload({ store, dataDir }, m[1]!));

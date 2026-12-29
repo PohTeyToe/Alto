@@ -148,7 +148,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
    * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
    * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
    * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
-   * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, small (PICTURE), or an app to try (TRY). Browse is Alto's own, by
+   * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, small (PICTURE), also behind its own page (UNDER), or an app to try (TRY). Browse is Alto's own, by
    * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
    * A page that didn't show goes to `app`'s log.
    */

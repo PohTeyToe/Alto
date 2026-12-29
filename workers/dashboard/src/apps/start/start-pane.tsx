@@ -336,7 +336,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       return onPick(file);
     }
     become(id, file, navigate, skip);
-    // Its pane is there a moment longer (app-view.tsx LINGER_MS), and is this page again when Back comes in that time.
+    // Its pane is there a moment longer (leave-frame.ts LINGER_MS), and is this page again when Back comes in that time.
     setBusy(false);
     panels.slide(false);
   };

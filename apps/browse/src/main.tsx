@@ -1,5 +1,5 @@
 // Browse, which people know as Library: the person's files on every host, as a file manager shows them. One page, with everything
-// they have, and the folders opened from it: as icons, a list, a table, columns or a gallery, in groups of days or kinds when in that
+// they have, and the folders opened from it: in the Default view, by tabs of kinds, or as icons, a list, a table, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
 // host's Trash where it has one, which is the last tab here and a page of Alto's own. Anyone else leaves it.

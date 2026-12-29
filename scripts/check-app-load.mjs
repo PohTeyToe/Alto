@@ -3,8 +3,8 @@
 // is signed or uploaded (scripts/app-publish.mjs runs it; the board repo's Docs and Board run their own copies of the
 // idea: apps/docs/scripts/dev.mjs calls this one, apps/board/scripts/host-frame-check.mjs is the Board's). It fails
 // when the page throws (an uncaught error or rejection in its frame), shows one of the SDK's sheets, renders nothing,
-// or, for an app with a LiveWorker (dist/backend.js), never asks for its backend; or when that LiveWorker, started as the
-// cloud starts it, throws (check-app-backend.mjs). It is a load check, not a test: a
+// or, for an app with a LiveWorker (dist/backend.js), never asks for its backend; when it doesn't finish in time; or when that LiveWorker, started as
+// the cloud starts it, fails as check-app-backend.mjs says. It is a load check, not a test: a
 // build can call something the SDK or shell no longer has and still build (Alto 35970478 removed alto.setName; the
 // Board's and Docs' builds passed and threw at load, and only the Board's host-frame-check caught it).
 //

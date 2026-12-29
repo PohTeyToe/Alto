@@ -1,5 +1,5 @@
 // A component somebody added, running from its files as they are given. It is code this app doesn't trust, so it runs in
-// Pages' sandboxed frame (apps/pages/src/sandbox.tsx), and only once a person asked for it.
+// the shared sandboxed frame (apps/shared/sandbox/frame.tsx), and only once a person asked for it.
 import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";

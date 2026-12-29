@@ -119,7 +119,7 @@ export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   return { state: shown ? state : undefined, connection, edit, problem: "", moved };
 }
 
-/** A file with no host yet. Serialize edits across tabs and always read the latest copy inside the lock. */
+/** A file with no host yet. Edits across tabs take turns by a lock, and each reads the latest copy; one saved as the page is left can't wait for it. */
 export function useDevice(id: string, local: Library) {
   const [state, setState] = useState(local);
   const [problem, setProblem] = useState("");
@@ -142,7 +142,7 @@ export function useDevice(id: string, local: Library) {
     return () => window.removeEventListener("storage", onStorage);
   }, [id]);
 
-  /** `leaving`: the page is going, and what waits for the lock is never carried out. */
+  /** `leaving`: the page is hidden or going and may never come back, so its save can't wait for the lock. */
   async function edit(input: Edit, leaving = false) {
     // Show each keystroke before the lock is granted. The last writer picks up other tabs' edits too.
     setState(edited(state, input));

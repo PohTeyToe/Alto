@@ -1415,7 +1415,7 @@ button.callout-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [
   border-radius: 16px;
   box-shadow: none;
 }
-/* The colors words are written in (--tx) and stand on (--bg), by their names (inline.ts's COLORS), light and dark:
+/* The colors words are written in (--tx) and stand on (--bg), by their names (shared/doc.ts's COLORS), light and dark:
    the editor puts them on its text as these variables, so a page follows the theme it is read in. clip.ts's HUES
    has the light ones again, for HTML that leaves the page. */
 :root {

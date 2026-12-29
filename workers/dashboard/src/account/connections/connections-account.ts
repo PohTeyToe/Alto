@@ -34,7 +34,7 @@ import { SIGN_IN_ENDED } from "../../lib/live-workers/model";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 
-/** What every call here throws: the account's refusal or no answer (cloud-refusal.ts), or the shell's own no. */
+/** What every call here throws: the account's refusal or no answer (cloud/refusal.ts), or the shell's own no. */
 export { ConnectionError };
 
 const connections = accountResource<CloudConnections>("connections");

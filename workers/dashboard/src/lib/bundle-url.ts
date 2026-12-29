@@ -17,7 +17,7 @@ export const bundleUrl = (did: string, hash: string) => `${BUNDLES_ORIGIN}/${enc
 
 /**
  * A build's old address on the dashboard, /api/cloud/bundles/<DID>/<hash>: it redirects to bundleUrl. Remove on
- * Jan 12, 2027, with keptBundle's second pattern (workers/cloud/worker.ts): installs from before AUI-868 may store it.
+ * Jan 12, 2027, with keptBundle's second pattern (workers/cloud/apps/store/bundles.ts): installs from before AUI-868 may store it.
  */
 export const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/([^/]+)\/((?:[0-9a-f]{64}){1,2})$/;
 

@@ -47,8 +47,8 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   const names = iconNames(apps);
   const saved = renamed(kept, names);
   const keyOf = (id: string) => names.get(id) ?? id;
-  /** The ones in that list: it has no Chat, or whichever app is the assistant. */
   const listedIds = new Set(ids);
+  /** The ones in that list: it has no Chat, or whichever app is the assistant. */
   const inList = apps.filter((a) => listedIds.has(a.id));
   const before = new Set([...saved.order, ...(saved.dock ?? [])]);
   const none = new Set([...(saved.hidden ?? []), ...TUCKED, ...apps.filter((a) => a.bundleId === CHAT_ENTRY.id).map((a) => a.id)]);

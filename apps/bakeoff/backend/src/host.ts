@@ -9,9 +9,9 @@
 //              get { id, include?, path? }           anyone: one run with the parts include names (log, files, commits,
 //                                                    trace, craft; all but trace if none), path: files holds only it
 //              start { prompt?, agent?, model?, effort?, base?, test? }   owner, editor: queues a run, from an empty
-//                                                    repository or from base (store.ts RunBase: { url, ref?, path? }, a
+//                                                    repository or from base (shared/runs.ts RunBase: { url, ref?, path? }, a
 //                                                    public git repository over https, or { run }, an ended run's
-//                                                    files), labeled test (store.ts Test); with test and no prompt,
+//                                                    files), labeled test (shared/runs.ts Test); with test and no prompt,
 //                                                    TESTS' prompt and base for it; answers its id. start, craft
 //                                                    and play refuse past LIMITS.queued of the caller's runs waiting,
 //                                                    or LIMITS.runs queued or running in the file

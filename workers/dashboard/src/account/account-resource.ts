@@ -124,7 +124,7 @@ export function accountResource<T>(prefix: string) {
     return cached;
   };
   const resource = {
-    /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud-refusal.ts). Nothing here hands out a bare fetch. */
+    /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud/refusal.ts). Nothing here hands out a bare fetch. */
     call: <A = unknown>(again: Again, path: string, init?: RequestInit): Promise<A> =>
       init?.signal ? answeredJson<A>(again, send(path, init)) : limited(init?.method ? "change" : "read", () => new RefusalError("unavailable", noAnswer(again)), (signal, heard) => answeredJson<A>(again, send(path, { ...init, signal }).then((res) => (heard(), res)))),
     /** call(), with the ok answer's body still to read. */

@@ -34,7 +34,7 @@ function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonl
 
 /**
  * What opening an app (from Home, Apps, the App Store or an install link) does: the tab id to go
- * to. A file-based app (alto.extension) goes to its open tab, else its start page (src/start), where the person picks
+ * to. A file-based app (alto.extension) goes to its open tab, else its start page (src/apps/start), where the person picks
  * or makes a file. Any other app opens its home file (alto.home), else its last-used file or workspace, else a new one.
  * Undefined when the person said not now to a question about it (goWithout): nothing opens, and nothing went wrong.
  */

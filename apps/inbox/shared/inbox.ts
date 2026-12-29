@@ -1,4 +1,4 @@
-// What an inbox is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page takes it without
+// What an inbox is, for its host (../backend/src/host.ts) and its page (../src/main.tsx) alike. Plain, so the page takes it without
 // the host's code.
 
 /**

@@ -62,7 +62,7 @@ export const leaveAsk = (title: string) => ({
 });
 
 /**
- * What the question said, sent with the delete (files-app.ts): what Delete does to the file and, for one on this
+ * What the question said, sent with the delete (files/library.ts): what Delete does to the file and, for one on this
  * device, when it was last opened. When that's no longer so (shared or unshared meanwhile, or a new file took its id),
  * nothing is deleted and the shell says why.
  */

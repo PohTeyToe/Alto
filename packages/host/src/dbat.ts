@@ -1,6 +1,6 @@
 // DBAT (DID-Bound App Tokens) on a site that embeds apps: the site is their shell, and the person's Alto host hands
 // each app a short token of its own (backend.token(), backend.fetch()) through one frame of the host's on this
-// page, the broker (the spec's Section 4; workers/dashboard/dbat.ts is the host's end, workers/dashboard/src/runtime/dbat/remote.ts
+// page, the broker (the spec's Section 4; workers/dashboard/dbat.ts is the host's end, workers/dashboard/src/runtime/dbat/shell.ts
 // Alto's own shell's). This page:
 //   - reads the host's /.well-known/openid-configuration for its broker (dbat_frame_endpoint) and sign-in
 //     (dbat_signin_endpoint), both on the host's origin;

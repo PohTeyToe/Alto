@@ -1020,7 +1020,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           {isStore && <StoreInstead onPress={instead} />}
         </div>
       ) : access === "needs-account" && app ? (
-        // Its start page after, which goes on to a new file or the app's own.
+        // Its start page after, which stays for a file-based app; any other goes on to its own file.
         <div className={appMessage} role="status">
           <h2>{app.name}</h2>
           <p>{accountNeeded(app)}</p>
@@ -1218,7 +1218,7 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
 }
 
 /**
- * An installed app whose build is below the floor its DID document sets now (boot.ts keepFloor, code "below-floor"), or
+ * An installed app whose build is below the floor its DID document sets now (workers/sandbox/src/floor.ts keepFloor, code "below-floor"), or
  * whose build can't be verified (code "verify": changed after it was signed, a bad signature, or signed before signed
  * file lists), which any newer build fixes (`floor` false). When any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
  * person updates it (installed, then opened). When every source answered and none does, a copy that can't be checked

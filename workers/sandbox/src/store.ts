@@ -58,7 +58,7 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
 export interface OriginBinding {
   parent?: string;
   bound?: string;
-  /** On a salted origin (labelInChain, identity.ts), the chain `bound` runs on: what the app shows to prove it (sw.ts PROOF_PATH). */
+  /** On a salted origin (labelInChain, identity.ts), the chain `bound` runs on: what the app shows to prove it (config.ts PROOF_PATH). */
   chain?: string;
 }
 

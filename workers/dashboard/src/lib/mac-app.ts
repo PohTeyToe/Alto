@@ -70,7 +70,7 @@ export const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchP
 export const MAC_PAGE = "/mac";
 
 export const COMING_SOON = "Alto for Mac is coming soon";
-/** What someone with no computer to run agents on can do about it; undefined while it's read. `mayAdd`: they may connect one (agent-sessions.ts readHosts). */
+/** What someone with no computer to run agents on can do about it; undefined while it's read. `mayAdd`: they may connect one (sessions/session-client.ts readHosts). */
 export function useSetUpWords(mayAdd: boolean | undefined): string | undefined {
   const app = useMacApp();
   if (mayAdd === undefined) return undefined;

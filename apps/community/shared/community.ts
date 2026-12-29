@@ -1,4 +1,4 @@
-// What a community is, for its host (host.ts) and its page (../../src/main.tsx) alike. Plain, so the page takes it
+// What a community is, for its host (../backend/src/host.ts) and its page (../src/main.tsx) alike. Plain, so the page takes it
 // without the host's code.
 
 /** The person's role on the file, as Alto grants it: the owner, an editor (a member or an admin), a viewer (a guest). */

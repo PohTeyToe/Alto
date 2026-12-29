@@ -1,6 +1,6 @@
 // HTML in a page: a box of it, and more beside it and in rows under it as they are added, each a cell with its name and two tabs, what it looks like and its HTML to
 // change. What it holds is the block's text (doc.ts's gridText), which main.tsx hands it and takes back whole at every
-// change. A cell is drawn as a sandbox's page is (sandbox.tsx's Frame), with the kit's styles in it.
+// change. A cell is drawn as a sandbox's page is (apps/shared/sandbox/frame.tsx), with the kit's styles in it.
 import { Add01Icon, ArrowAllDirectionIcon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, InsertColumnLeftIcon, InsertColumnRightIcon, InsertRowDownIcon, InsertRowUpIcon, MoreHorizontalIcon, PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Item, Line, Menu, Sub } from "alto-ui/kit";
 import kit from "alto-ui/kit/all.css?inline";

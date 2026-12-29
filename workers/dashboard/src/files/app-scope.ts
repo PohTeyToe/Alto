@@ -104,7 +104,7 @@ export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.def
 const START_RECENT = 8;
 
 /**
- * An app's start page (src/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
+ * An app's start page (src/apps/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
  * All files, by name. In each, a home file (alto.home) comes first.
  */
 export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {

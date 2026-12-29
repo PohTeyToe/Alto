@@ -799,7 +799,7 @@ function owned(f: HomeFile, what: string): string {
 /**
  * alto.files.rename / move / delete / share / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
  * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
- * `own`: any other app, on one of its own files (src/runtime/sandbox/sandbox.ts gives its key): rename, move, delete and share alone.
+ * `own`: any other app, on one of its own files (src/runtime/sandbox/messages/sdk-handler.ts gives its key): rename, move, delete and share alone.
  */
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);

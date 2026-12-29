@@ -24,7 +24,7 @@ const inShell =
 const loose =
   "[--shadow-card:var(--kit-shadow-menu)] [&_.suggest-dots]:w-max [&_.suggest-dots]:mx-auto [&_.suggest-dots]:mt-2 [&_.suggest-dots]:py-1.5! [&_.suggest-dots]:px-2.5 [&_.suggest-dots]:rounded-full [&_.suggest-dots]:bg-kit-surface [&_.suggest-dots]:[box-shadow:var(--kit-shadow-pill)]";
 
-/** The invite a notice is about, by its key (workers/cloud/worker.ts inviteNoticeKey). */
+/** The invite a notice is about, by its key (workers/cloud/files/sharing/inbox.ts inviteNoticeKey). */
 function inviteOf(n: Note): { app: string; id: string } | undefined {
   const at = n.own && n.key?.startsWith("invite ") ? n.key.slice("invite ".length) : undefined;
   const cut = at?.indexOf(" ") ?? -1;

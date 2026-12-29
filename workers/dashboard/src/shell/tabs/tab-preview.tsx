@@ -1,6 +1,6 @@
 // What is on a tab, under it while the pointer rests on it in the strip: the kit's PreviewCard, as beside a row of the
 // sidebar, whose pictures here roll sideways from one tab to the next, over the tab's whole name, which the strip may
-// cut. A page of the shell's rolls as it is (shell/sidebar/row-picture.tsx); an app's tab as its icon, and once it is in
+// cut. The new tab's page rolls as it is (shell/sidebar/row-picture.tsx); an app's tab as its icon, and once it is in
 // front its own content is over that, live (shell/tabs/live-tab.tsx). A tab whose app sleeps wakes for it, as a hover on
 // any tab wakes its app (lib/opening.ts), and has its icon until the app has painted. None for what is on the page
 // already, nor for a finger.

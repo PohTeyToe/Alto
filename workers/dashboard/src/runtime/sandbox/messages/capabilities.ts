@@ -40,7 +40,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
   };
 
   async function ai(port: MessagePort | undefined) {
-    // A shell capability (src/lib/capabilities): a port per call. The
+    // A shell capability (src/runtime/capabilities): a port per call. The
     // permission check, and its prompt, run on the first request.
     if (!port) return;
     return ports.connect(port, async () => {

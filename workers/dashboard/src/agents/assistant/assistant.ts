@@ -1,4 +1,4 @@
-// The person's assistant: the app that holds the "assistant" role (roles.ts), picked in Settings under Roles. Alto opens
+// The person's assistant: the app that holds the "assistant" role (app-roles.ts), picked in Settings under Roles. Alto opens
 // it in a panel beside what is open (shell/sidebar/sidebar.tsx): from the corner, the top bar and a key. With none picked,
 // signed out, or where the app isn't on this device, it is Chat, which comes with Alto (public-apps.ts CHAT_ENTRY).
 import { useMemo } from "react";

@@ -4,7 +4,7 @@ import { CloudError } from "../../platform/cloud/request";
 
 /**
  * What to say when an answer needs what is on the hosts that didn't answer (`missing`, LiveWorkerList), or that refused this
- * shell's sign-in: it names them, for Alto's own pages only. An app gets other words (sandbox.ts told).
+ * shell's sign-in: it names them, for Alto's own pages only. An app gets other words (messages/sdk-handler.ts told).
  */
 export const filesUnread = (missing: readonly string[] = [CLOUD]) => {
   const signedOut = missing.filter(signedOutOf);

@@ -163,7 +163,7 @@ export const glass = "bg-[color-mix(in_srgb,var(--bg)_var(--glass,62%),transpare
  */
 export const pageGrows = "self-start min-h-full";
 
-/** Home's page, and an agent session's, which is a Home too: a column under the bar, its icons sized in Customize. */
+/** Home's page, and Agents' panel for other computers: a column under the bar, its icons sized in Customize. */
 export const homeLook = "home w-full relative pt-6 px-4 pb-[var(--corner-room)] flex flex-col desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px]";
 
 /** A name's field in a dialog: a pill, whose edge says when the name is refused. */

@@ -43,5 +43,5 @@ export async function newFileIn(folder: string): Promise<string | undefined> {
   return made ? liveFileForLiveWorker(made.app, made.id, "new", made.title) : undefined;
 }
 
-/** Whether the person may rename it, as files-app.ts's rename has it: a file on this device, or their own in the cloud. */
+/** Whether the person may rename it, as files/library.ts's rename has it: a file on this device, or their own in the cloud. */
 export const canRename = (f: HomeFile) => !f.workspace && (f.liveWorker ? f.host === CLOUD && f.role === "owner" : !!f.liveFile);

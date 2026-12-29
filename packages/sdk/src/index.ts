@@ -1753,7 +1753,7 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
   return ask<{ url: string; created: boolean }>("alto:share-file", { data }, 30_000);
 }
 
-// --- Shell capabilities: permissions, AI, voice (workers/dashboard/src/lib/capabilities)
+// --- Shell capabilities: permissions, AI, voice (workers/dashboard/src/runtime/capabilities)
 //
 // The app asks for a capability type; the shell picks the provider the user
 // set up (their own key, a device model, later a gateway), holds the keys

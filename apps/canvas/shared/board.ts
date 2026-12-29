@@ -1,4 +1,4 @@
-// What a board is, for its host (host.ts) and its page (../../src) alike: its items, its settings, what each may be,
+// What a board is, for its host (../backend/src/host.ts) and its page (../src) alike: its items, its settings, what each may be,
 // and how a command changes it. Plain, so the page takes it without the host's code, and the host, the page's own
 // guess at a command it hasn't heard back about, and a board kept in this browser all change a board the same way.
 

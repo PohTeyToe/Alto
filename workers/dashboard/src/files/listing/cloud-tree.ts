@@ -130,7 +130,6 @@ function startTree(user: string): TreeRead {
       },
     ),
   };
-  // One that failed isn't kept: the next caller asks again.
   return read;
 }
 

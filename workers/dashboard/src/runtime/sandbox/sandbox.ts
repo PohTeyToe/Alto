@@ -197,7 +197,7 @@ export interface LaunchOptions {
   early?: StoreBoot;
   /** Land on this path instead of the primary document. */
   startPath?: string;
-  /** Remember what the sandbox holds (installed apps only). Default true. */
+  /** The frame counts as an opening of the app, and what the sandbox holds is remembered (installed apps only). Default true. */
   persist?: boolean;
   /** Whoever opens it draws what needs-account and needs-start say over the frame, with their button. Without it neither is found while the app waits for its first press, and a browser that isn't sure of one keeps asking (askStarted). A file request refused as signed out finds needs-account either way. */
   covers?: boolean;
@@ -205,7 +205,7 @@ export interface LaunchOptions {
   liveFile?: LiveFile;
   /** The frame is a page another app shows (src/runtime/sandbox/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
-  /** The frame only draws (picture.ts): whatever else its app asks for isn't there. */
+  /** The frame only draws (picture.ts): whatever else its app asks for isn't there. The copy the boot page checked is kept all the same. */
   picture?: boolean;
   /** Nor does it keep the keyboard. */
   untouched?: boolean;
@@ -583,7 +583,7 @@ export function launch(
     // A stale boot page's refusal never gets here: the frame opens it once more (sandbox-frame.ts staleBootPage).
     let moved = false;
     const code = data.code;
-    // Gone from its host, or below the floor its publisher's DID document sets now (boot.ts keepFloor): its newest build.
+    // Gone from its host, or below the floor its publisher's DID document sets now (workers/sandbox/src/floor.ts keepFloor): its newest build.
     // One that doesn't move shows AppView's TooOld, whose Update asks again.
     if (code === "gone" || code === "below-floor") {
       // Off the boot page first: the relaunch on the new build sets the same URL, which wouldn't load it again.

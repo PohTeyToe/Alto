@@ -1,4 +1,4 @@
-/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the files and their code Pages' (its sandbox.css),
+/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the files and their code the shared editor's (apps/shared/sandbox/editor.css),
    the rest the kit's (alto-ui/kit.css). */
 @import "../../kit/src/styles.css";
 

@@ -48,7 +48,7 @@ export interface InstalledApp {
    */
   fromLink?: "new" | "pressed";
   /**
-   * It is only opened, not added: a link or another app brought it, and the person hasn't pressed Add (brought.ts). It has
+   * It is only opened, not added: a link, another app or a preview of a file (as a "try") brought it, and the person hasn't pressed Add (brought.ts). It has
    * its tab and is in Recents, but isn't on Home or among their apps. Missing once they add it, and on one a link
    * brought before Dec 24, 2026, which is on Home.
    */
@@ -91,7 +91,7 @@ export interface InstalledApp {
   multiple?: true;
   /** The signed manifest's alto.extension: shown after its files' names, never part of them. An app without one may keep files too (files/livefile/names.ts isAppItself). */
   extension?: string;
-  /** The signed manifest's alto.startPage: it draws its own start page, so without a file it runs (src/start). */
+  /** The signed manifest's alto.startPage: it draws its own start page, so without a file it runs (src/apps/start). */
   startPage?: true;
   /** The signed manifest's alto.placement: "server" when its files work best on an always-on host (the New dialog warns on a device). */
   placement?: "server";

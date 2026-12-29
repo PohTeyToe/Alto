@@ -36,7 +36,7 @@ const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gat
 
 /** Which question the person is to be asked about the calling app, if any (packages/app-bundle/src/app-roles.ts AI_INSTEAD_PATH). */
 const INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
-/** The person's answers for the calling app, on each of its calls: "google,!openai" (roles.ts AI_INSTEAD_HEADER). */
+/** The person's answers for the calling app, on each of its calls: "google,!openai" (packages/app-bundle/src/app-roles.ts AI_INSTEAD_HEADER). */
 const ALLOWED = "ai-gateway-instead";
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];

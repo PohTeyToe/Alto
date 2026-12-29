@@ -2,7 +2,8 @@
 // another app (alto.embedFile): a calendar in a plan, live. The shell runs it, not the
 // app that shows it: the page is a frame of its own app, booted and served as any of that app's frames are (its own
 // origin, storage, files and grants), laid over the slot the showing app keeps for it. So the showing app never holds
-// the other app's frame (it can't navigate it, read it or cover it), and the other app sees nothing of the showing
+// the other app's frame (it can't navigate it, read it or cover it; only Alto's own Library has pictures behind its page,
+// which no press reaches), and the other app sees nothing of the showing
 // app's but the selection it hands over (alto.setSelection), stamped with who it came from.
 //
 // The showing app's side (its frame, `host`), over postMessage:

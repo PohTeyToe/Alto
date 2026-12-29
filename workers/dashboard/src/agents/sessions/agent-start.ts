@@ -18,15 +18,15 @@
 //   end     only a session started from this file (startedBy), which goes to Trash: "no-session" for one that
 //           isn't among list's (it ended, or isn't the person's), "forbidden" for one of list's it didn't start.
 //   watch   list's sessions as they change: the frame hears `alto:agents` with them all each time they differ, while it
-//           watches (watchAgents): as a host says a session's state changed (agent-sessions.ts onSessionsChanged).
+//           watches (watchAgents): as a host says a session's state changed (sessions/session-client.ts onSessionsChanged).
 //   show    one of list's sessions, on its page in Agents (OPEN_AGENT_SESSION), from the person's click in the app.
 //
-// Each call needs the "agents" grant first (sandbox.ts asks it once per app). The sheet remembers the last host and
+// Each call needs the "agents" grant first (messages/sdk-handler.ts asks it once per app). The sheet remembers the last host and
 // folder picked, on this device, to offer them first.
 //
 // The file is the one the frame runs, or in a frame that runs none (alto dev's), the one the page names (`file`: the
 // LiveWorker it opened): then only a file of this app counts, and the cloud opens one only where the person has a
-// role on it in this app's store (agent-sessions-routes.ts fileToOpen).
+// role on it in this app's store (workers/cloud/agents/sessions/open-file.ts fileToOpen).
 import { movedFromOf, type InstalledApp } from "../../apps/records/model";
 import { authorLine } from "../../lib/publisher";
 import { CloudError } from "../../platform/cloud/request";
@@ -262,7 +262,7 @@ export function watchAgents(file: AgentsFile, first: AppAgentSession[], tell: (s
   return onSessionsChanged(() => void read());
 }
 
-/** What a frame's alto.agents.watch starts and stops (sandbox.ts launch): it posts to that frame alone. */
+/** What a frame's alto.agents.watch starts and stops (messages/watches.ts): it posts to that frame alone. */
 export interface AgentsWatch {
   watch(file: AgentsFile, first: AppAgentSession[]): void;
   unwatch(): void;

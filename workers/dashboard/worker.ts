@@ -327,7 +327,7 @@ async function withConfirmed(request: Request, env: Env, res: Response, setCooki
 
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 async function authRoute(asked: Request, env: Env, ctx: Ctx): Promise<Response | null> {
-  // The page's own sign-out (src/lib/cloud-headers.ts): a logout in all, but for its answer.
+  // The page's own sign-out (packages/protocol/src/cloud-headers.ts): a logout in all, but for its answer.
   const ends = new URL(asked.url).pathname === END_SIGN_IN;
   const request = ends ? new Request(new URL("/api/auth/logout", asked.url), asked) : asked;
   const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? [], (p) => ctx.waitUntil(p));
@@ -820,7 +820,7 @@ async function landingPage(request: Request, env: Env): Promise<Response> {
 
 /**
  * A sign-in refused as no member's now still reaches the cloud once, in the background: the cloud keeps what each
- * sign-in says of membership (workers/cloud/worker.ts #person), and an agent's refresh is asked against that, so a
+ * sign-in says of membership (workers/cloud/shell-entry.ts #person), and an agent's refresh is asked against that, so a
  * record from when they were one must not outlive this. The cloud's /me records it, then refuses it too.
  */
 function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
@@ -838,7 +838,7 @@ function noteRefusedSignIn(request: Request, session: { accessToken: string }, e
 async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
-  // A build over 32 MB comes in parts (workers/cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
+  // A build over 32 MB comes in parts (workers/cloud/shell-entry.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
   const remove = request.method === "DELETE" && !parts;
   if (request.method !== "POST" && !(parts && request.method === "PUT") && !remove) return Response.json({ error: "method" }, { status: 405 });

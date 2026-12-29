@@ -1,5 +1,4 @@
-// What a plain file is (a picture, a PDF, a video), by its name and else its type: Preview picks its viewer by it and tells
-// agents, and every list of files draws one as what it is (file-icon.ts, files.ts).
+// What a plain file is (a picture, a PDF, a video), by its name and else its type: Preview picks its viewer by it and tells agents.
 
 export type Kind = "pdf" | "video" | "audio" | "image" | "table" | "text" | "other";
 

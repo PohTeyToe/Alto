@@ -50,7 +50,7 @@ export interface AppRef {
   name?: string;
   /** Where to get it: its signed bundle (.wbn) or its update feed (JSON). Relative to the host. */
   src: string;
-  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/apps/bundles/bytes.ts). */
+  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/apps/bundles/hosted.ts). */
   bundle?: string;
 }
 
@@ -137,7 +137,7 @@ export function liveWorkerHosts(): LiveWorkerHost[] {
   return [...hosts.values()];
 }
 
-/** What an error calls the Alto Cloud account that is missing: by its name for someone who has an account on another host (accounts.ts useCloudSignIn). */
+/** What an error calls the Alto Cloud account that is missing: by its name for someone who has an account on another host (identity/host-accounts.ts useCloudSignIn). */
 export const cloudWord = (): string => (hosts.size ? CLOUD_NAME : "Alto");
 export const cloudSignIn = (): string => (hosts.size ? `Sign in to ${CLOUD_NAME}` : "Sign in");
 

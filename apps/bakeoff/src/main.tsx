@@ -240,7 +240,7 @@ type KeptRun = { prompt: string; job: Job; target: string; base?: string; test?:
 /**
  * The composer: the job, the prompt, growing with it, and under it the agent, model and effort pickers (for a craft
  * run, a web address to study and the mode; it runs here, `on`) and the send button. While it's empty, Bakeoff's tests
- * (store.ts TESTS) and example prompts to start from; a test fills in its prompt and base, and the run is labeled with it.
+ * (shared/runs.ts TESTS) and example prompts to start from; a test fills in its prompt and base, and the run is labeled with it.
  */
 const NewRun = (props: { client: Client; from?: Run }) => <RunForm key={useTurn()} {...props} />;
 function RunForm({ client, from }: { client: Client; from?: Run }) {

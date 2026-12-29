@@ -40,7 +40,7 @@ export async function moveLiveFileTo(id: string, actor: string, guest = false): 
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
   const moved = owned({ ...g, kind: "cloud", actor, unmade: undefined, ...(guest && { guest: true as const }) });
   await putLiveFile(moved);
-  // Home finds it by its id here too (files-app.ts); Pinned by its key alone.
+  // Home finds it by its id here too (files/library.ts); Pinned by its key alone.
   movePin(id, actor);
   notifyLiveFilesChanged();
   return moved;

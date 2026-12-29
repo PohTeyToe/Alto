@@ -26,17 +26,17 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
 export const SERVER_REDIRECT_HEADER = "x-alto-server-redirect";
 
 /**
- * On the shell's own calls to a LiveWorker (src/runtime/live-workers/calls.ts actorCall), never on an app frame's, whose x-alto-*
+ * On the shell's own calls to a LiveWorker (workers/dashboard/src/runtime/live-workers/calls.ts actorCall), never on an app frame's, whose x-alto-*
  * headers the shell drops: the cloud changes who a file is shared with, or joins a link, only on these (Call.shell).
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";
 /**
  * A cookie the page reads: somebody signed in here, by whichever way (the page's own, or one a server began), and no page
- * has read yet who (src/lib/sign-in.ts signingIn). It says nothing of them, and goes once one has.
+ * has read yet who (workers/dashboard/src/account/sign-in/sign-in.ts signingIn). It says nothing of them, and goes once one has.
  */
 export const SIGNED_IN_COOKIE = "alto.signed-in";
 /**
- * On each change the shell's page makes to the account (src/lib/next-person.ts): the user id it is made for. The cloud
+ * On each change the shell's page makes to the account (workers/dashboard/src/account/identity/next-person.ts): the user id it is made for. The cloud
  * refuses it, "other-user", when someone else is signed in by then. Absent: a page from before this, or a CLI.
  */
 export const PERSON_HEADER = "x-alto-person";
@@ -46,14 +46,14 @@ export const PERSON_HEADER = "x-alto-person";
  * accounts' sign-in too. An address of its own, so that a server from before it answers 404 and has ended nothing.
  */
 export const END_SIGN_IN = "/api/auth/end-sign-in";
-/** On every call the shell makes to a LiveWorker in the cloud: which browser it is (src/lib/account-resource.ts deviceId). */
+/** On every call the shell makes to a LiveWorker in the cloud: which browser it is (workers/dashboard/src/account/account-resource.ts deviceId). */
 export const DEVICE_HEADER = "x-alto-device";
 
 /**
  * On an app frame's call to a LiveWorker, from the frame of a file another app shows (alto.embedFile), set by the shell
  * on what it carries and by @alto-os/sdk on the frame's own calls: the call runs as a viewer at most, whatever the
  * person's role (the only value is "viewer"). It can only lower a role, so a host (the cloud, altod) takes it from any
- * caller. A WebSocket names it as ROLE_CAP_PARAM, since a browser's socket carries no headers.
+ * caller. On a call to an app's own server it means GET and HEAD only, and no AI. A WebSocket names it as ROLE_CAP_PARAM, since a browser's socket carries no headers.
  */
 export const ROLE_CAP_HEADER = "x-alto-role-cap";
 export const ROLE_CAP_PARAM = "alto_cap";

@@ -548,7 +548,7 @@ export function startHomeSync(): void {
     ws.onmessage = (e) => {
       const said = JSON.parse(String(e.data)) as { t?: unknown; rev?: unknown; text?: unknown };
       if (said.t === "home") soon(Number(said.rev), 0);
-      // Alto's own word on what someone just did, from the cloud (workers/cloud/worker.ts Drive say).
+      // Alto's own word on what someone just did, from the cloud (workers/cloud/files/drive/owner.ts Drive say).
       else if (said.t === "say" && typeof said.text === "string") say(said.text, true);
     };
     // What changed before it was open.
