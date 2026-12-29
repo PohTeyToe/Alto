@@ -10,11 +10,11 @@ import { asQueued, isDevBuild, sourceLabel, type AppSummary, type InstalledApp, 
 import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
 import { launch, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
-import { primeSalt, runsOn } from "../lib/origins";
+import { runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
 import { LINGER_MS, leaveFrame } from "../runtime/sandbox/leave-frame";
-import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { followEntry } from "../files/browser/drive-entry";
+import { grantsToOpen, markOpened, readPaneRecord } from "../files/opening/pane-record";
 import { signIn } from "../account/sign-in/sign-in";
 import { isIos } from "../lib/pwa";
 import { linkedPage } from "../shell/shell-paths";
@@ -59,7 +59,7 @@ import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { going, refused, shown as tellShown } from "../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../components/skeleton-reveal";
-import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, shownHere, updateLiveFile, type LiveFile } from "../files/livefile/records";
+import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../files/livefile/records";
 import { isAppItself, liveFileTitle } from "../files/livefile/names";
 import { removeAppConfirm } from "../files/livefile/remove";
 import { NEW_TAB_ID, STORE_PATH, isBuiltinId, isStartId, startId } from "../shell/tabs/tab-ids";
@@ -93,52 +93,6 @@ import { launchLinks } from "../files/sharing/open-share";
 import { type Account, loadAccount, useAccount } from "../account/session";
 import { Name, Marked, type Question } from "../components/file-name";
 
-/** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
-async function readPaneRecord(id: string): Promise<{
-  liveFile?: LiveFile;
-  installed?: InstalledApp;
-  grants: Grants;
-}> {
-  const tx = await transaction([LIVE_FILES, APPS, META], "readonly");
-  return new Promise((resolve, reject) => {
-    let liveFile: LiveFile | undefined;
-    let installed: InstalledApp | undefined;
-    let allPerms: Record<string, Grants> | undefined;
-    let storedSalt: unknown;
-    let saltKept: unknown;
-    tx.onerror = () => reject(tx.error);
-    // Aborted without a request's error (the browser's own): it settles too.
-    tx.onabort = () => reject(tx.error ?? new Error("Couldn't read this app's data on this device."));
-    tx.oncomplete = () => {
-      primeSalt(storedSalt, saltKept);
-      const grants = (installed?.bundleId ? allPerms?.[installed.bundleId] : undefined) ?? {};
-      void shownHere(liveFile).then((file) => resolve({ liveFile: file, installed, grants }), reject);
-    };
-    const meta = tx.objectStore(META);
-    const permsReq = meta.get("permissions");
-    permsReq.onsuccess = () => {
-      allPerms = permsReq.result as Record<string, Grants> | undefined;
-    };
-    const saltReq = meta.get("origin-salt");
-    saltReq.onsuccess = () => {
-      storedSalt = saltReq.result;
-    };
-    const keptReq = meta.get("origin-salt-kept");
-    keptReq.onsuccess = () => {
-      saltKept = keptReq.result;
-    };
-    const fileReq = tx.objectStore(LIVE_FILES).get(id);
-    fileReq.onsuccess = () => {
-      liveFile = fileReq.result as LiveFile | undefined;
-      if (!liveFile) return;
-      const appReq = tx.objectStore(APPS).get(liveFile.app);
-      appReq.onsuccess = () => {
-        installed = appReq.result as InstalledApp | undefined;
-      };
-    };
-  });
-}
-
 const LiveWorkerOpen = lazy(() => import("./live-worker-open").then((m) => ({ default: m.LiveWorkerOpen })));
 
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
@@ -169,15 +123,6 @@ function TabRoute({ id }: { id?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   return null;
-}
-
-/** File `id` showed (its tab selected, or beside in the side window): Home's recent files and opening its app come back to it. */
-export function markOpened(id: string) {
-  // Built-in tabs (start pages) are not live files.
-  if (isBuiltinId(id)) return;
-  void getLiveFile(id).then((g) => {
-    if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
-  });
 }
 
 /** What the tab of `shown`, open on `liveFile`, says; `all`: this device's live files. */
@@ -597,16 +542,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         }
         const readyApp = base ? await appForOpen(g.app, base) : undefined;
         if (cancelled) return;
-        let finalGrants = initialGrants;
-        if (readyApp && readyApp.bundleId !== base?.bundleId) {
-          finalGrants = await grantsOf(readyApp.bundleId);
-        }
-        if (readyApp?.permissions?.includes("local-network")) {
-          await requestPermission(readyApp, "local-network");
-          if (cancelled) return;
-          finalGrants = await grantsOf(readyApp.bundleId);
-          if (cancelled) return;
-        }
+        const finalGrants = readyApp ? await grantsToOpen(readyApp, base!, initialGrants) : initialGrants;
+        if (cancelled) return;
         const onNetwork = await fileOnLocalNetwork(g.actor);
         if (cancelled) return;
         setFileNetwork(onNetwork);
