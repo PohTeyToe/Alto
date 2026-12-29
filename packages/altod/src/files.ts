@@ -21,7 +21,7 @@ import {
 } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { finished } from "node:stream";
 import { ReadableStream } from "node:stream/web";
@@ -116,6 +116,9 @@ const HOST_DATABASE = "host.sqlite";
 const LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
 const SQLITE_READONLY = 8;
+const SQLITE_CANTOPEN = 14;
+const SQLITE_READONLY_ROLLBACK = 776;
+const SQLITE_IOERR_DELETE = 2570;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -266,6 +269,30 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
+/** SQLite gets the first read with a journal. Only a denied operation needed for rollback merits a permission retry. */
+function scheduleOpenError(path: string, error: unknown) {
+  const code = (error as { errcode?: number })?.errcode;
+  if (code !== SQLITE_CANTOPEN && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE)
+    return error;
+  try {
+    if (!rollsBack(path)) return error;
+    const journal = `${path}-journal`;
+    const log = lstatSync(journal);
+    const db = lstatSync(path);
+    if (!log.isFile() || log.size <= MIN_PAGE_BYTES || !db.isFile() || db.size < MIN_PAGE_BYTES)
+      return error;
+    if (code === SQLITE_CANTOPEN) {
+      accessSync(path, constants.R_OK);
+      accessSync(journal, constants.R_OK | constants.W_OK);
+    } else if (code === SQLITE_READONLY_ROLLBACK) accessSync(path, constants.W_OK);
+    else accessSync(dirname(path), constants.W_OK);
+  } catch (e) {
+    const { code, syscall } = e as NodeJS.ErrnoException;
+    if (syscall === "access" && (code === "EACCES" || code === "EPERM")) return e;
+  }
+  return error;
+}
+
 function setDeleteJournal(db: DatabaseSync) {
   // No WAL, as it had until Dec 24, 2026: its log stays beside the database when that is removed while it is open or
   // altod is killed, and SQLite would write it into a copy restored there. So too, a write to a removed one is refused.
@@ -380,7 +407,12 @@ export async function armSchedules(
       `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${path}. Schedules wait until the file's data is restored.`,
     );
   }
-  const db = openHostDb(path, timeoutMs);
+  let db: DatabaseSync;
+  try {
+    db = openHostDb(path, timeoutMs);
+  } catch (e) {
+    throw scheduleOpenError(path, e);
+  }
   try {
     try {
       settleBuild(db, o, file);
