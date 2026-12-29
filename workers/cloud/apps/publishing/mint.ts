@@ -482,9 +482,7 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
         throw new MintError("no-person", `Name the person by their handle (@name), not ${JSON.stringify(i.member)}.`, 400);
       }
       // Whose key it is comes first: nobody else hears whether somebody has the handle.
-      const key: { owner: boolean } | null = await held.heldOf(user);
-      if (!key) throw notHeld(did);
-      if (!key.owner) throw notOwner(did);
+      await unwrap(held.heldOwned(user, did));
       const member: string | null | Refused = await exports.Directory.getByName("all").userOf(handle, false, user);
       if (member && typeof member === "object") throw new MintError(member.error.code, member.error.message, member.error.status);
       if (!member) throw new MintError("no-person", `No one has the handle @${handle}.`, 404);
@@ -1156,6 +1154,11 @@ export class MintStore extends DurableObject<MintEnv> {
     else kv.put("held", { ...h, owner: did === "left" ? h.owner : did === "passed" ? to! : "", members: did === "passed" ? members.filter((m) => m !== to) : members } satisfies Held);
     console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-owner-left", did: h.did, key: did }));
     return did;
+  }
+
+  /** Refuses whoever heldShare would, for a caller that asks before it looks the person up. */
+  heldOwned(user: string, did: string): Promise<Answer<true>> {
+    return answer(() => (this.#owned(user, did), true as const));
   }
 
   heldShare(user: string, did: string, member: string, add: boolean): Promise<Answer<unknown>> {
