@@ -16,10 +16,18 @@
 //      another run's back whole (undoneBy): an old tree committed over a newer main (read-tree, reset or checkout of an
 //      old commit) is an ordinary edit to git, and rebases without a conflict. A git revert goes through by itself;
 //      anything else meant that way with pnpm land --undo "<why>", which each landed commit keeps as an `Undo:` trailer.
-//   4. push what it rebased to main (HEAD moved meanwhile, by a branch switch or a commit, stops it). Main having moved
+//   4. take this machine's turn for the repository (below), then push what it rebased to main (HEAD moved meanwhile, by
+//      a branch switch or a commit, stops it). Main having moved
 //      meanwhile: fetch, rebase, look at the files and push again, up to 5 times, checking again only what came in
 //      touches, and whatever wasn't checked before. The pre-push hook's notes ("pre-push: note: …") are passed on
 //   5. say which landed files .github/CODEOWNERS gives to someone else, and to whom (noteOwners); it stops nothing
+// Turns: with many lands on one machine, main moved under each push and five refused pushes ended a land. So the last
+// part, from a fetch of main to the push, is one land at a time for a repository (its origin), first come first
+// served: a land waits in a line (a file each, by its time, in ~/.local/state/alto/land-turns/<origin>/) and goes when
+// it is the first whose process still runs, saying meanwhile who is ahead. The turn ends with the push or the process.
+// LAND_FIRST=1 puts a land at the front of those waiting (one that holds Alto's cloud turn already).
+// What is slow before it (the first rebase, an install, the checks) is done outside the turn; main as it is when the
+// turn comes is fetched inside it. A push from elsewhere can still move main: that is what the tries are left for.
 // A land that fails at a step (fetch, rebase, install, the check, push) leaves a line in the machine's failure log,
 // ~/.local/state/alto/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
 // first line. It never stashes, force-pushes or skips the pre-push hook.
@@ -32,7 +40,8 @@
 //   run(list)               checks them; throws with what failed
 //   names(list)             the units, as one line
 import { execFile, execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -166,12 +175,61 @@ export function ownedByOthers(codeowners, files, login) {
   return others;
 }
 
+const STATE = () => join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "alto");
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+
+/**
+ * This machine's turn to land in the repository whose origin is `origin`: resolves when it is this process's, first
+ * come first served, with `release()` (also run when the process ends). `who` is what the others read of it; `say`
+ * gets a line whenever who is ahead changes. A turn whose process is gone is nobody's.
+ */
+export async function turn(origin, who, say = () => {}) {
+  const dir = join(STATE(), "land-turns", createHash("sha256").update(origin).digest("hex").slice(0, 16));
+  mkdirSync(dir, { recursive: true });
+  // By the time it came, then by its process: two that come in the same millisecond still have one order. One that goes
+  // first (LAND_FIRST: a landing that holds another turn already, Alto's cloud turn) counts as come at the beginning.
+  const mine = `${String(process.env.LAND_FIRST ? 0 : Date.now()).padStart(15, "0")}-${String(process.pid).padStart(8, "0")}`;
+  const [waits, holds] = [join(dir, `wait-${mine}`), join(dir, `hold-${mine}`)];
+  const release = () => (rmSync(waits, { force: true }), rmSync(holds, { force: true }));
+  process.on("exit", release);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(130));
+  writeFileSync(waits, who);
+  /** The others' files of a kind whose process still runs, in order; one whose process is gone is removed. */
+  const others = (kind) =>
+    readdirSync(dir)
+      .sort()
+      .filter((name) => name.startsWith(kind) && !name.endsWith(mine) && (running(Number(name.split("-")[2])) || (rmSync(join(dir, name), { force: true }), false)));
+  for (let said; ; await new Promise((r) => setTimeout(r, 200))) {
+    // Whoever has the turn keeps it, also from one that goes first; then whoever came before.
+    let ahead = others("hold-")[0] ?? others("wait-").find((name) => name < `wait-${mine}`);
+    if (!ahead) {
+      // Two that took it at once see each other's now: the earlier keeps it.
+      writeFileSync(holds, who);
+      ahead = others("hold-").find((name) => name < `hold-${mine}`);
+      if (!ahead) return release;
+      rmSync(holds, { force: true });
+    }
+    let holder = "another land";
+    try {
+      holder = readFileSync(join(dir, ahead), "utf8") || holder;
+    } catch {}
+    if (holder !== said) say((said = holder));
+  }
+}
+
 /** One line, with its time, in the machine's land failure log; never throws. Not under tests. */
 function appendFailure(line) {
   if (process.env.NOMOS_NO_REPORT || process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === "test" || process.env.VITEST) return;
   try {
     const home = process.env.HOME || homedir();
-    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "alto");
+    const dir = STATE();
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, "land-failures.log"), `${new Date().toISOString()} ${home && home !== "/" ? line.split(home).join("~") : line}\n`);
   } catch {}
@@ -423,51 +481,60 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
       phase(checks.step, `${checks.names(checkedList)}${first.why ? ` (${first.why})` : ""}`);
     }
 
+    // From here to the push, one land at a time on this machine. Main as it is now first: what landed while this one
+    // waited is rebased onto here, not found out by a refused push.
+    step = "turn";
+    const origin = (await git(["remote", "get-url", "origin"])).trim();
+    const release = await turn(origin, `${runId ?? "a land"} in ${ROOT}`, (ahead) => console.log(`land: waiting for its turn behind ${ahead}`));
+    phase("turn");
     for (let attempt = 1; ; attempt++) {
       // What this attempt pushes is what it rebased (and installed and checked): a checkout switched or committed to
-      // meanwhile stops it, never lands in its place.
-      const head = (await git(["rev-parse", "HEAD"])).trim();
-      if (head !== prepared) {
+      // meanwhile stops it, never rebases or lands in its place.
+      const before = (await git(["rev-parse", "HEAD"])).trim();
+      if (before !== prepared) {
         step = "";
-        throw new Error(`land: HEAD moved from ${prepared.slice(0, 8)} to ${head.slice(0, 8)} while land ran (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
+        throw new Error(`land: HEAD moved from ${prepared.slice(0, 8)} to ${before.slice(0, 8)} while land ran (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
       }
-      await lookOver(main, head);
-      const result = await push(head);
-      if (result === "landed") {
-        phase("push", attempt > 1 ? `try ${attempt}` : "");
-        await noteOwners(main, head);
-        console.log(`land: landed ${head}`);
-        break;
-      }
-      phase("push", `main moved (try ${attempt} of ${TRIES})`);
-      if (attempt === TRIES) throw new Error(`land: main kept moving; ${TRIES} pushes refused. Run pnpm land again.`);
-      const before = head;
       const oldMain = main;
       step = "fetch";
       main = await fetchMain();
-      // As on the first attempt: a checkout switched or committed to during the fetch stops it, never rebases in its place.
-      const after = (await git(["rev-parse", "HEAD"])).trim();
-      if (after !== before) {
-        step = "";
-        throw new Error(`land: HEAD moved from ${before.slice(0, 8)} to ${after.slice(0, 8)} while land fetched (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
+      if (main !== oldMain) {
+        const after = (await git(["rev-parse", "HEAD"])).trim();
+        if (after !== before) {
+          step = "";
+          throw new Error(`land: HEAD moved from ${before.slice(0, 8)} to ${after.slice(0, 8)} while land fetched (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
+        }
+        await rebase(main);
+        prepared = (await git(["rev-parse", "HEAD"])).trim();
+        phase("rebase", `onto ${main.slice(0, 8)}`);
+        await installIfMoved(before, "HEAD");
+        if (checks) {
+          // What the commits can break on the new main (what came in may have made another program read them), checked
+          // again where what came in touches it too, and wherever it wasn't checked before.
+          const tree = await checks.readers();
+          const now = (await checks.affected(await changedFiles(main, "HEAD", ROOT), tree)).list;
+          const touched = (await checks.affected(await changedFiles(oldMain, main, ROOT), tree)).list;
+          const again = now.filter((p) => touched.some((c) => c.name === p.name) || !checkedList.some((c) => c.name === p.name));
+          checkedList = now;
+          if (again.length) {
+            step = checks.step;
+            await checks.run(again);
+            phase(checks.step, checks.names(again));
+          }
+        }
       }
-      await rebase(main);
-      prepared = (await git(["rev-parse", "HEAD"])).trim();
-      phase("rebase", `onto ${main.slice(0, 8)}`);
-      await installIfMoved(before, "HEAD");
-      if (!checks) continue;
-      // What the commits can break on the new main (what came in may have made another program read them), checked
-      // again where what came in touches it too, and wherever it wasn't checked before.
-      const tree = await checks.readers();
-      const now = (await checks.affected(await changedFiles(main, "HEAD", ROOT), tree)).list;
-      const touched = (await checks.affected(await changedFiles(oldMain, main, ROOT), tree)).list;
-      const again = now.filter((p) => touched.some((c) => c.name === p.name) || !checkedList.some((c) => c.name === p.name));
-      checkedList = now;
-      if (again.length) {
-        step = checks.step;
-        await checks.run(again);
-        phase(checks.step, checks.names(again));
+      await lookOver(main, prepared);
+      const result = await push(prepared);
+      if (result === "landed") {
+        release();
+        phase("push", attempt > 1 ? `try ${attempt}` : "");
+        await noteOwners(main, prepared);
+        console.log(`land: landed ${prepared}`);
+        break;
       }
+      // Only a push from elsewhere does this now.
+      phase("push", `main moved (try ${attempt} of ${TRIES})`);
+      if (attempt === TRIES) throw new Error(`land: main kept moving; ${TRIES} pushes refused. Run pnpm land again.`);
     }
   } catch (e) {
     console.error(e.message);
