@@ -3,16 +3,14 @@
 // this signs, on the chain the Agents page signs on too (agent-commands.ts, one lock for all tabs), and the computer alone checks.
 //
 // An agent acts on its own there, so each is worth a command on that computer. A start is confirmed in Alto's own sheet
-// (start-sheet.tsx), which names the computer and the folder. Words and a stop go at once, one for each press, and Alto
-// says itself which words went.
+// (start-sheet.tsx), which names the computer and the folder. Words and a stop go at once, one for each press.
 import type { InstalledApp } from "../../apps/records/model";
 import { deviceCode } from "../../account/identity/device-key";
 import { authorLine } from "../../lib/publisher";
 import { promptQueue } from "../../lib/prompt-queue";
 import { shownName } from "../../lib/shown-name";
-import { plainly } from "../../lib/plainly";
-import { failed, say, saySent } from "../../lib/say";
-import { cantStart, isChoice, MESSAGE_MAX, PROVIDER_NAMES, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
+import { say } from "../../lib/say";
+import { cantStart, isChoice, MESSAGE_MAX, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
 import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessions/agent-commands";
 import { endSession, listHosts, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
 import type { Asker } from "../../files/trash/delete-question";
@@ -125,7 +123,7 @@ async function start(app: InstalledApp, host: string, { harness, model, effort, 
         return await threadOf(host, made.id, waits, gone);
       } catch (e) {
         // Closed while it was starting, or a yes there may still come: it shouldn't run unseen.
-        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it on the Agents page.`, true));
+        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it in Settings, under Agents.`, true));
         throw e;
       }
     },
@@ -162,8 +160,6 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
   }
 }
 
-/** The words as a notice has room for, and how many there are where it hasn't. */
-const firstOf = (text: string) => (text.length > 140 ? `${text.slice(0, 140)}… (${text.length.toLocaleString("en-US")} characters)` : text);
 /** Signs `own` for the agent of conversation `thread`, and waits until the computer has it. */
 async function command(host: string, thread: unknown, own: Own, over: AbortSignal): Promise<void> {
   const h = await writable(host);
@@ -172,18 +168,7 @@ async function command(host: string, thread: unknown, own: Own, over: AbortSigna
   const { kid, key } = await deviceCode();
   if (!h.hello!.devices?.includes(kid) && s.writer !== key) throw NOT_PAIRED(h);
   if (over.aborted) throw NO_ACCESS();
-  const sent = await sendCommand(s.id, host, own);
-  // Alto says itself what went, over the app's page: words the person didn't write don't go unseen.
-  if (own.event === "message" && sent.answer?.state !== "refused") {
-    const agent = `${PROVIDER_NAMES[s.provider] ?? s.provider} on ${h.name}`;
-    saySent({
-      text: sent.error ? `Goes to ${agent} once Alto reaches it` : `Sent to ${agent}`,
-      words: firstOf(plainly(own.text).replace(/\s+/g, " ").trim()),
-      // The agent and not its turn: words that wait would be read right after the turn that is cut.
-      action: { label: "Stop the agent", run: () => void endSession(undefined, s.id).then(() => say(`Alto ended ${agent}.`), failed) },
-    });
-  }
-  const now = await answered(s.id, host, sent, over);
+  const now = await answered(s.id, host, await sendCommand(s.id, host, own), over);
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
   if (code === "begin-again") throw new CallError(code, `${h.name} lost its record of what you sent, so it takes nothing more until you start over with it: in Alto's Settings, open Agents, then this conversation, and press "Start over with it".`);

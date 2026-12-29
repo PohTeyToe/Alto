@@ -1,4 +1,4 @@
-// Words somebody is asked about, or told they went, shown so that none of them hide (agents/assistant/start-sheet.tsx, host-calls.ts).
+// Words somebody is asked about, shown so that none of them hide (agents/assistant/start-sheet.tsx).
 import { undrawn } from "./shown-name.ts";
 
 const numberOf = (c: string) => [...c].map((one) => `[U+${one.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`).join("");
