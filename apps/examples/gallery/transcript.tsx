@@ -3,6 +3,7 @@
 // and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a popover.
 // No timings per step; the run's totals close it. The run is a trajectory (@assistant-ui/trajectory's types; trajectory.ts names
 // a call and adds up its cost); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
+import "./styles/transcript.css";
 import type { Action, TrajectoryDocument } from "@assistant-ui/trajectory";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";

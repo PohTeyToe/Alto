@@ -1,5 +1,5 @@
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
+import { Boundary } from "alto-ui/boundary";
 import { DownloadProject } from "./download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
@@ -157,11 +157,11 @@ export function App() {
       </nav>
       {doc ? (
         <main className="content" key={doc.slug}>
-          <ErrorBoundary fallback={() => (
+          <Boundary instead={
             <p role="alert">Couldn’t open {doc.title}. <button onClick={() => location.reload()}>Reload</button></p>
-          )}>
+          }>
             <doc.Page section={docSection} />
-          </ErrorBoundary>
+          </Boundary>
         </main>
       ) : (
         <main className="content example-content" key={example.slug}>
@@ -245,11 +245,11 @@ function Panel({ id, active, children }: { id: string; active: boolean; children
   return (
     <div className="pane-slot" role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={!active}>
       {visited && (
-        <ErrorBoundary fallback={() => (
+        <Boundary instead={
           <p role="alert" className="pad">Couldn’t open this example. <button onClick={() => location.reload()}>Reload</button></p>
-        )}>
+        }>
           <Suspense fallback={<p role="status" className="muted pad">Loading…</p>}>{children}</Suspense>
-        </ErrorBoundary>
+        </Boundary>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 // Both readers use the same build-time Markdown and interactive examples.
 // Explore also decorates code blocks and headings with its controls.
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
-import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
+import { Boundary } from "alto-ui/boundary";
 
 import { ArrivalsExample } from "./arrivals-example";
 import { Tour } from "./tour";
@@ -22,18 +22,18 @@ export function ArticleBody({ html, enhance }: { html: string; enhance?: (elemen
       }
       if (el.hasAttribute("data-bundle-example")) {
         return (
-          <ErrorBoundary
+          <Boundary
             key={i}
-            fallback={() => (
+            instead={
               <div className="wbn-pending" role="alert">
                 This example didn’t open. <button onClick={() => location.reload()}>Reload</button>
               </div>
-            )}
+            }
           >
             <Suspense fallback={<div className="wbn-pending">Reading hello.wbn…</div>}>
               <FileFormat />
             </Suspense>
-          </ErrorBoundary>
+          </Boundary>
         );
       }
       return enhance?.(el, i) ?? <div className="doc-block" key={i} dangerouslySetInnerHTML={{ __html: el.outerHTML }} />;
