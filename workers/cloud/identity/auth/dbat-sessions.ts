@@ -1,6 +1,7 @@
 // The cloud's check of the sign-in behind each DBAT token (workers/cloud/identity/auth/dbat.ts DbatStore, ShellEntry.dbatMint): the
 // kit's checkingSessions, with what the cloud can know of an accounts session.
-import { checkingSessions, type DbatStoreLike } from "./dbat-record.ts";
+import { isOldObject } from "../../runtime/runner/runner-reset.ts";
+import { checkingSessions, type DbatStoreLike, type MintError } from "./dbat-record.ts";
 
 /**
  * How long a sign-in proved live counts as live for a broker in another site's shell, whose requests carry no sign-in
@@ -10,12 +11,17 @@ import { checkingSessions, type DbatStoreLike } from "./dbat-record.ts";
  */
 export const DBAT_SEEN_MS = 24 * 60 * 60 * 1000;
 
+/** One use of a refresh cookie (its family, its secret's hash) or a broker cookie (its hash, the family it starts). */
+export type CookieUse = { via: "refresh" | "broker"; hash: string; family: string; next: string; shell: string; ownShell: boolean };
+type Used = { ok: true } | { ok: false; error: MintError };
+
 /** A person's DbatStore, as cloudDbatStore needs it. */
 export type SeenStore = DbatStoreLike & {
   sidOf(kind: "broker" | "family", key: string): string | null | Promise<string | null>;
   endSession(sid: string): void | Promise<void>;
   seen(sid: string): void | Promise<void>;
   seenAt(sid: string): number | null | Promise<number | null>;
+  useOf(current: string | null | undefined, use: CookieUse): Used | Promise<Used>;
 };
 
 /**
@@ -27,6 +33,25 @@ export type SeenStore = DbatStoreLike & {
  * is refused (login_required) without ending; one never seen (a broker from before this record) counts as live.
  */
 export function cloudDbatStore(store: SeenStore, current: string | null | undefined, now = () => Date.now()): DbatStoreLike {
+  const steps = inSteps(store, current, now);
+  // The check and the use in one call; in steps while a deploy still has the person's object on the version before.
+  const use = async (u: CookieUse, old: () => Used | Promise<Used>): Promise<Used> => {
+    try {
+      return await store.useOf(current, u);
+    } catch (e) {
+      if (!isOldObject(e)) throw e;
+      return old();
+    }
+  };
+  return {
+    ...steps,
+    useRefresh: (family, hash, next, shell, ownShell) => use({ via: "refresh", family, hash, next, shell, ownShell }, () => steps.useRefresh(family, hash, next, shell, ownShell)),
+    useBroker: (hash, family, next, shell, ownShell) => use({ via: "broker", family, hash, next, shell, ownShell }, () => steps.useBroker(hash, family, next, shell, ownShell)),
+  };
+}
+
+/** The same check, then the use, as calls of their own. */
+function inSteps(store: SeenStore, current: string | null | undefined, now: () => number): DbatStoreLike {
   if (current !== undefined)
     return checkingSessions(store, async (sid) => {
       if (current !== sid) return false;

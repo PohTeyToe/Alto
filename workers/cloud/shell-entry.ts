@@ -651,8 +651,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult> {
     if (!shellOrigins(this.env).includes(input.issuer)) return { ok: false, error: "invalid_request" };
     const { current, ...mint } = input;
+    // What the token needs besides the person's own record, read at once: nothing here uses the cookie or makes a token.
+    const key = this.#dbatKey();
+    key.catch(() => {});
+    // Where the app's data is kept: read again below if this fails.
+    const kept = "did" in input.requester ? storageDid(this.ctx.exports, input.requester.did).catch(() => {}) : undefined;
     // An app's token names the person by their id in that app (people.ts).
     const idIn = async (sub: string, did: string) => {
+      await kept;
       const store = await this.#storeOf(did);
       for (let tries = 1; ; tries++) {
         try {
@@ -666,7 +672,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (sub && (await this.#closing(sub))) return { ok: false, error: "login_required" };
     let r: MintResult;
     try {
-      r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await this.#dbatKey()).signing, mint, undefined, idIn);
+      r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await key).signing, mint, undefined, idIn);
     } catch (e) {
       // No token rather than one naming the account: the broker asks again from its own cookie.
       log("dbat-error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) });

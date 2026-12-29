@@ -3,6 +3,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { importVerifyingKey, type VerifyingKey } from "./token";
 import { BROKER_MS, DBAT_TABLES, DbatRecord, type MintError } from "./dbat-record";
+import { DBAT_SEEN_MS, type CookieUse } from "./dbat-sessions";
 
 export * from "./dbat-record";
 export * from "./dbat-sessions";
@@ -89,6 +90,25 @@ export class DbatStore extends DurableObject {
   seenAt(sid: string): number | null {
     const [row] = this.#sql.exec(`SELECT at FROM dbat_seen WHERE sid = ?`, sid).toArray();
     return row ? Number(row.at) : null;
+  }
+  /**
+   * A use of a cookie, after the check of the sign-in it was made from (cloudDbatStore says what `current` is): both here,
+   * so no sign-out comes between them.
+   */
+  useOf(current: string | null | undefined, use: CookieUse, now = Date.now()): { ok: true } | { ok: false; error: MintError } {
+    const sid = use.via === "refresh" ? this.sidOf("family", use.family) : this.sidOf("broker", use.hash);
+    if (sid !== null) {
+      if (current === undefined) {
+        const at = this.seenAt(sid);
+        if (at !== null && now - at >= DBAT_SEEN_MS) return { ok: false, error: "login_required" };
+      } else if (current !== sid) {
+        this.endSession(sid);
+        return { ok: false, error: "login_required" };
+      } else this.seen(sid, now);
+    }
+    return use.via === "refresh"
+      ? this.useRefresh(use.family, use.hash, use.next, use.shell, use.ownShell, now)
+      : this.useBroker(use.hash, use.family, use.next, use.shell, use.ownShell, now);
   }
   approve(origin: string, now = Date.now()): void {
     this.#record.approve(origin, now);
