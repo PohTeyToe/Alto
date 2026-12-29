@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react";
+
+/** How long the pointer rests on a playing video before its bar leaves. A mouse that goes off the video takes it at once. */
+const REST_MS = 1200;
+
+/** Seconds as m:ss. */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+type Phone = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+/**
+ * How Alto's own video player works, for whoever draws one: Help's dialog (AltoVideo.tsx) and Explore's first card
+ * (../../explore/Film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
+ * bar, there while the pointer moved a moment ago (not `resting`) or the keyboard is in it. Paused,
+ * one round Play is in the middle. What isn't there is to be inert.
+ */
+export function useFilm() {
+  const player = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const play = useRef<HTMLButtonElement>(null);
+  // Playing until it says otherwise, so Play never shows for a moment before the video starts.
+  const [playing, setPlaying] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [speed, setSpeed] = useState(1);
+  /** What it goes back to from no sound at all. */
+  const loud = useRef(1);
+  const [full, setFull] = useState(false);
+  const [at, setAt] = useState(0);
+  const [length, setLength] = useState(0);
+  const [resting, setResting] = useState(false);
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const stir = () => {
+    setResting(false);
+    clearTimeout(rest.current);
+    rest.current = setTimeout(() => setResting(true), REST_MS);
+  };
+  const leave = () => {
+    clearTimeout(rest.current);
+    setResting(true);
+  };
+  useEffect(() => () => clearTimeout(rest.current), []);
+
+  // It starts by itself; where the browser won't let it, it waits under Play.
+  useEffect(() => void video.current?.play().catch(() => setPlaying(false)), []);
+
+  // As it plays or pauses, the keyboard goes from what leaves to what comes: to Play in the middle, or to the bar's first
+  // button. On a control that stays it stays too.
+  useEffect(() => {
+    const now = document.activeElement;
+    if (player.current?.contains(now) && !now!.closest("[inert]")) return;
+    (playing ? bar.current?.querySelector("button") : play.current)?.focus({ preventScroll: true });
+  }, [playing]);
+
+  // While it plays the scrubber moves with the picture, a frame at a time (timeupdate comes four times a second).
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function tick() {
+      setAt(video.current?.currentTime ?? 0);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === player.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  const toggle = () => {
+    const v = video.current;
+    if (v?.paused) void v.play().catch(() => {});
+    else v?.pause();
+  };
+  const seek = (t: number) => {
+    if (video.current) video.current.currentTime = t;
+    setAt(t);
+  };
+  const mute = () => {
+    const v = video.current;
+    if (!v) return;
+    v.muted = !(v.muted || !v.volume);
+    if (!v.muted && !v.volume) v.volume = loud.current;
+  };
+  /** From 0 to 1. An iPhone leaves it to its own buttons. */
+  const turnTo = (to: number) => {
+    const v = video.current;
+    if (!v) return;
+    v.volume = to;
+    v.muted = !to;
+    if (to) loud.current = to;
+  };
+  const goAt = (to: number) => {
+    if (video.current) video.current.playbackRate = to;
+  };
+  const fullScreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else if (player.current?.requestFullscreen) void player.current.requestFullscreen().catch(() => {});
+    // An iPhone fills its screen with a video alone, in its own player.
+    else (video.current as Phone | null)?.webkitEnterFullscreen?.();
+  };
+
+  return {
+    playing, muted, volume: muted ? 0 : volume, speed, full, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen,
+    /** For the element around the video and its controls, which is what fills the screen. */
+    playerProps: {
+      ref: player,
+      "data-playing": playing || undefined,
+      "data-resting": resting || undefined,
+      onPointerMove: stir,
+      onPointerLeave: (e: { pointerType: string }) => void (e.pointerType === "mouse" && leave()),
+    },
+    videoProps: {
+      ref: video,
+      playsInline: true,
+      onClick: toggle,
+      onPlay: () => {
+        setPlaying(true);
+        stir();
+      },
+      onPause: () => setPlaying(false),
+      onDurationChange: (e: { currentTarget: HTMLVideoElement }) => setLength(e.currentTarget.duration),
+      onTimeUpdate: (e: { currentTarget: HTMLVideoElement }) => setAt(e.currentTarget.currentTime),
+      onRateChange: (e: { currentTarget: HTMLVideoElement }) => setSpeed(e.currentTarget.playbackRate),
+      onVolumeChange: (e: { currentTarget: HTMLVideoElement }) => {
+        setMuted(e.currentTarget.muted);
+        setVolume(e.currentTarget.volume);
+      },
+    },
+  };
+}

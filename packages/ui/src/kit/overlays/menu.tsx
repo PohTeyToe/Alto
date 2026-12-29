@@ -100,18 +100,19 @@ export function Item({ icon, media, end, shortcut, checked, danger, soon, disabl
   );
 }
 
-/** A row that opens another menu beside it. */
-export function Sub({ icon, label, width, className, children }: { icon?: AnyIcon; label: string; width?: number; className?: string; children: ReactNode }) {
+/** A row that opens another menu beside it. `end`: what is picked in it now. `up`: it is over something with an end, so it opens to the start and upward. */
+export function Sub({ icon, label, end, up, width, className, children }: { icon?: AnyIcon; label: string; end?: ReactNode; up?: boolean; width?: number; className?: string; children: ReactNode }) {
   return (
     <MenuSub>
       <MenuSubTrigger className="mi">
         {icon && <Icon name={icon} size={16} />}
         <span className="mi-text">{label}</span>
+        {end !== undefined && <span className="mi-end">{end}</span>}
         <span className="mi-end">
           <Icon name="chevron-right" size={16} />
         </span>
       </MenuSubTrigger>
-      <MenuSubContent className={cx("menu", className)} sideOffset={11} aria-label={label} style={width ? { width } : undefined}>
+      <MenuSubContent className={cx("menu", className)} sideOffset={11} {...(up && { side: "left", align: "end" })} aria-label={label} style={width ? { width } : undefined}>
         {children}
       </MenuSubContent>
     </MenuSub>

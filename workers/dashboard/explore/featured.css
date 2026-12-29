@@ -75,6 +75,34 @@
 .story-art:has(.art-wall, .art-file) {
   justify-items: center;
 }
+/* The video keeps its own shape, so none of it is cut off, and the words have the rest. */
+.story-film > .story-words {
+  flex: 1 1 0;
+}
+.story-video {
+  position: relative;
+  flex: 0 1 auto;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+}
+.story-video > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.story-length {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--kit-surface);
+  color: var(--kit-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
 /* The stage covers the picture's place, whatever that one's shape. */
 .story-art > div {
   position: relative;
@@ -391,6 +419,16 @@
 .art-home small {
   font-size: 0.85em;
 }
+/* Not wide enough for the words beside a whole video: while it plays it has the card. */
+@container (640px < width < 836px) {
+  .story-film:has(video) > .story-words {
+    display: none;
+  }
+  .story-film > .story-video:has(video) {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+}
 /* Narrow: the picture over the words. */
 @container (max-width: 640px) {
   /* Here the column is the screen but for its margins, so a swipe goes to the screen's edges. */
@@ -405,6 +443,14 @@
   .story-words {
     flex: 0 0 168px;
     padding: 18px 20px;
+  }
+  .story-film > .story-words {
+    flex: 1;
+  }
+  /* Under the face, not on it. */
+  .film-round {
+    width: 44px;
+    height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

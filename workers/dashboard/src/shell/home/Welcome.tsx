@@ -5,7 +5,7 @@ import { Button, IconButton, pillButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { Icon, type IconName } from "../../components/Icon";
 import { guestDraftsOn } from "../../lib/guest";
-import { ALTO_VIDEO } from "../../name";
+import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../../name";
 
 /** What Alto is, for somebody who never heard of it: what to do here, what is special, and what trying it takes. True for a guest, or it says what needs an account. */
 const LINES: { icon: IconName; title: string; text: string }[] = [
@@ -13,9 +13,6 @@ const LINES: { icon: IconName; title: string; text: string }[] = [
   { icon: "file-01", title: "Every app is a file", text: "Send an app the way you send a photo. It opens like a website, with nothing to install." },
   { icon: "user", title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
 ];
-/** The video's first picture, in public/static/, and how long it is. Only the picture loads before the press. */
-const POSTER = "/static/welcome-video-2.jpg";
-const LENGTH = "2:54";
 
 /** On a phone, for a finger. */
 const wide = "max-xs:w-full max-xs:[&.button]:min-h-11 max-xs:[&.button]:text-body";
@@ -44,12 +41,12 @@ export function Welcome() {
       <h2 id="welcome-title" tabIndex={-1} autoFocus className="m-0 text-title-lg leading-[30px] font-medium outline-none">
         Welcome to Alto <span className="sidebar-badge ml-1 inline-block align-middle">Developer preview</span>
       </h2>
-      <button type="button" data-video={ALTO_VIDEO} aria-label={`Play the video about Alto, ${LENGTH}`} className="relative block w-full h-auto mt-5 p-0 border-0 rounded-lg overflow-hidden aspect-[16/9] bg-muted">
-        <img src={POSTER} alt="" className="block w-full h-full object-cover" />
+      <button type="button" data-video={ALTO_VIDEO} aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} className="relative block w-full h-auto mt-5 p-0 border-0 rounded-lg overflow-hidden aspect-[16/9] bg-muted">
+        <img src={ALTO_VIDEO_POSTER} alt="" className="block w-full h-full object-cover" />
         <span className="absolute inset-0 m-auto size-14 grid place-items-center rounded-full bg-kit-surface text-kit-ink shadow-kit-pill">
           <Icon name="play" size={22} />
         </span>
-        <span className="absolute right-2.5 bottom-2.5 px-2 rounded-full bg-kit-surface text-kit-ink text-caption leading-[20px] tabular-nums">{LENGTH}</span>
+        <span className="absolute right-2.5 bottom-2.5 px-2 rounded-full bg-kit-surface text-kit-ink text-caption leading-[20px] tabular-nums">{ALTO_VIDEO_LENGTH}</span>
       </button>
       <ul className="list-none mt-5 mx-0 mb-0 p-0 grid gap-4">
         {LINES.map(({ icon, title, text }) => (

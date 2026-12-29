@@ -1,17 +1,22 @@
 // The top of Explore: what Alto is for, on wide cards in the kit's Carousel, after the App Store's stories. A card's words are at
-// its side and its picture beside them (./FeaturedArt.tsx), and a press on it goes to the page that is about it. The kit's
+// its side and its picture beside them (./FeaturedArt.tsx), and a press on it goes to the page that is about it. The first is Alto's video, which plays in its place. The kit's
 // styles are kept inside .explore-top (./scoped-css.ts), as the page around it is drawn in another design system's, and named
 // here one by one, as the shell takes none by itself.
 import "alto-ui/kit/shared.css?scoped=explore-top";
 import "alto-ui/kit.css?scoped=explore-top";
+import "alto-ui/kit/controls.css?scoped=explore-top";
+import "alto-ui/kit/motion.css?scoped=explore-top";
 import "alto-ui/kit/glass.css?scoped=explore-top";
 import "alto-ui/kit/glass-bar.css?scoped=explore-top";
 import "alto-ui/kit/carousel.css?scoped=explore-top";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { Carousel } from "alto-ui/kit/carousel";
-import type { MouseEvent, ReactNode } from "react";
+import { Glass } from "alto-ui/kit/glass";
+import { useState, type MouseEvent, type ReactNode } from "react";
+import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../src/name";
 import type { App } from "./AppDetails";
 import { AppsArt, AgentArt, FilesArt, MacArt, MakeArt, TogetherArt } from "./FeaturedArt";
+import { Film, PlayGlass } from "./Film";
 import type { Strings } from "./strings";
 import "./featured.css";
 
@@ -29,11 +34,45 @@ const STORIES: Story[] = [
   { about: "Alto for Mac", title: "Alto in your Dock", text: "A window of its own, with the same apps and files.", to: "/mac", bg: "slate", art: (apps) => <MacArt apps={apps} /> },
 ];
 
+/** Alto's video, the one Welcome has (../src/shell/home/Welcome.tsx). `site`: a page of Alto's, whose files these are: the Explore app is on another address. */
+function VideoStory({ site }: { site: string }) {
+  const [open, setOpen] = useState(false);
+  const file = (path: string) => new URL(path, new URL(site, location.href)).href;
+  return (
+    <article className="story story-film" style={{ background: bgGradient(bgColors("slate", true)) }}>
+      {!open && <button type="button" className="story-open" aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} onClick={() => setOpen(true)} />}
+      <div className="story-words">
+        <span>Watch the video</span>
+        <h2>Meet Alto</h2>
+        <p>Apps you can send like files. See how it works in under three minutes.</p>
+      </div>
+      <div className="story-video">
+        {open ? (
+          <Film src={file(ALTO_VIDEO)} poster={file(ALTO_VIDEO_POSTER)} label="The video about Alto" name="Meet Alto.mp4" />
+        ) : (
+          <>
+            <img src={file(ALTO_VIDEO_POSTER)} alt="" draggable={false} />
+            <div className="film-over film-play">
+              <Glass className="film-glass film-round">
+                <span className="film-face">
+                  <PlayGlass />
+                </span>
+              </Glass>
+            </div>
+            <span className="story-length">{ALTO_VIDEO_LENGTH}</span>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
 /** `shelves`: goes to the apps under the cards. */
 export function Featured({ apps, t, link, shelves, onDetails }: { apps: App[]; t: Strings; link: LinkTo; shelves: () => void; onDetails: (app: App) => void }) {
   return (
     <div className="explore-top" lang="en">
       <Carousel label={t.featured} large>
+        <VideoStory key="video" site={link("/explore").href} />
         {STORIES.map(({ about, title, text, to, bg, art }) => (
           // The wallpaper's dark colors in both themes, for the white words on it.
           <article key={title} className="story" style={{ background: bgGradient(bgColors(bg, true)) }}>
