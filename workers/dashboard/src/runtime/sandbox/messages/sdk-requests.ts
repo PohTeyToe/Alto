@@ -2,8 +2,6 @@ import type { InstalledApp } from "../../../apps/records/model";
 import type { ShellRequestName } from "../../../../../../packages/protocol/src/shell-requests";
 import { declares, notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
 
-type AnsweredApart = "alto:backend" | "alto:live-file" | "alto:restart" | "alto:permission" | "alto:connections" | "alto:open-settings" | "alto:open-external" | "alto:sign-in-redirect";
-
 interface SdkRequest {
   /** The manifest API it needs. */
   api: Api | "none";
@@ -22,6 +20,12 @@ interface SdkRequest {
   needsClick: string | false;
   /** What an app asks for a file with: alto.files.open() and create(), and alto.newLiveFile(). */
   wantsFile: boolean;
+}
+
+/** A request whose checks and answer are its own code's, not this table's. */
+interface OwnRules {
+  rules: "its own";
+  inPicture: boolean;
 }
 
 /** The SDK requests the shell accepts. */
@@ -72,10 +76,23 @@ export const SDK_REQUESTS = {
   "alto:drafts-write": { api: "drafts", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
   "alto:drafts-open": { api: "drafts", readOnly: false, shellAction: "always", beforePress: true, inPicture: false, needsClick: "alto.drafts.open shows a draft only from the person's click or key press in the app, within a few seconds of it.", wantsFile: false },
   "alto:drafts-logs": { api: "drafts", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
-} as const satisfies Record<Exclude<ShellRequestName, AnsweredApart>, SdkRequest>;
-export type SdkRequestName = keyof typeof SDK_REQUESTS;
+  "alto:backend": { rules: "its own", inPicture: true },
+  "alto:live-file": { rules: "its own", inPicture: true },
+  "alto:restart": { rules: "its own", inPicture: false },
+  "alto:permission": { rules: "its own", inPicture: false },
+  "alto:connections": { rules: "its own", inPicture: false },
+  "alto:open-settings": { rules: "its own", inPicture: false },
+  "alto:open-external": { rules: "its own", inPicture: false },
+  "alto:sign-in-redirect": { rules: "its own", inPicture: false },
+} as const satisfies Record<ShellRequestName, SdkRequest | OwnRules>;
+export type SdkRequestName = { [K in ShellRequestName]: (typeof SDK_REQUESTS)[K] extends SdkRequest ? K : never }[ShellRequestName];
 
-export const sdkRequest = (type: string): SdkRequest | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as SdkRequestName] : undefined);
+const row = (type: string): SdkRequest | OwnRules | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as ShellRequestName] : undefined);
+export const sdkRequest = (type: string): SdkRequest | undefined => {
+  const found = row(type);
+  return found && "api" in found ? found : undefined;
+};
+export const inPicture = (type: string): boolean | undefined => row(type)?.inPicture;
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
 export function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api | "none", refuse: (message: string) => E): void {
