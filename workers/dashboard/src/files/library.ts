@@ -13,7 +13,7 @@ import { accountsOf } from "../account/identity/host-accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "../apps/fork/fork";
 import { worksOutside } from "../lib/works-outside";
-import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "../lib/hosted";
+import { appFileText, builtListing, builtFiles, type BuiltFile } from "../lib/hosted";
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
 import { callByDid, fileCopy } from "../lib/backend";
 import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, ownCloudFolders, peopleComing, loadAccount } from "../lib/cloud";
@@ -49,6 +49,7 @@ import { mine } from "../lib/brought";
 import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "../apps/updates/updates";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import type { UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
+import { servesMcp } from "../apps/install/app-manifest";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
@@ -742,7 +743,6 @@ export async function closeOpenWebOf(key: string): Promise<boolean> {
   if (target !== "closed") await callByDid(target.did, target.liveWorker, "_openweb", { open: false }, "POST", "this file may still be open to the web").finally(dropCloudTreeCache);
   return true;
 }
-
 
 /** What Browse opens a thing in Trash by, before its key: one `opens` in alto.files.trash() says can be. */
 export const IN_TRASH = "trashed:";

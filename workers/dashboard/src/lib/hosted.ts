@@ -26,6 +26,7 @@ import { packedFiles } from "../../../../packages/app-bundle/src/pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
+import { appManifest } from "../apps/install/app-manifest";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -36,21 +37,6 @@ export function servedFrom(url: string): boolean {
   const u = checkUpdateUrl(url, DEV_ORIGINS);
   return typeof u !== "string" && !isStorePath(u.pathname);
 }
-
-/** The app's signed manifest: kept on the record for an app its host serves, else read from its bundle. */
-export function appManifest(app: Pick<InstalledApp, "manifest" | "bundle"> & Partial<Pick<InstalledApp, "network">>): ManifestInfo {
-  if (app.manifest) return app.manifest;
-  try {
-    return readManifest(innerBundle(new Uint8Array(app.bundle)));
-  } catch {
-    // A bundle this shell can't read (a .swbn, before it moves: updates.ts moveFromSwbn): what its record kept of it, so
-    // its next build's hosts are compared with the ones it had, not with none.
-    return app.network ? { network: app.network } : {};
-  }
-}
-
-/** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
-export const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
 
 /** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {

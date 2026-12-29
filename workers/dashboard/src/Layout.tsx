@@ -14,7 +14,7 @@ import { serviceWorkers } from "../../sandbox/src/service-worker";
 import { signInProblem } from "./account/sign-in/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./shell/tabs/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./shell/windows/windows";
-import { appManifest } from "./lib/hosted";
+import { appManifest } from "./apps/install/app-manifest";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./shell/panels/PagePanels";
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";

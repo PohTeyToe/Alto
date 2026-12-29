@@ -12,7 +12,7 @@ import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerE
 import { asTheyCome } from "../partial-results";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "../../lib/backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../lib/live-files";
-import { appManifest } from "../../lib/hosted";
+import { appManifest } from "../../apps/install/app-manifest";
 import { mayListFiles } from "../../lib/public-apps";
 import { dropTryFile } from "../../lib/try-list";
 import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, ownCloudFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "../../lib/cloud";

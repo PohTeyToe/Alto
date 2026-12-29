@@ -9,7 +9,7 @@ import { authorLine } from "../../lib/publisher";
 import type { InstalledApp } from "../../lib/apps";
 import { backendApp, shareCall } from "../../lib/backend";
 import { CloudError, myHandle } from "../../lib/cloud";
-import { appManifest } from "../../lib/hosted";
+import { appManifest } from "../../apps/install/app-manifest";
 import { askOwner } from "../../lib/owner-prompts";
 
 /** Since when a file is open, and its address plus .git (none while it has no address). */

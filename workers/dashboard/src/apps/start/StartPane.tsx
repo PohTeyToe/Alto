@@ -39,7 +39,7 @@ import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";
 import { useOpenApp } from "../../lib/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";
-import { servesMcp } from "../../lib/hosted";
+import { servesMcp } from "../install/app-manifest";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../../files/use-files";
 import { LazyPart } from "../../components/ErrorBoundary";

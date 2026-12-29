@@ -20,7 +20,7 @@ import { addChat, front as newFront, useGlance, type Assistant, type Glance } fr
 import { useAccount } from "../../lib/cloud";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
-import { appManifest } from "../../lib/hosted";
+import { appManifest } from "../../apps/install/app-manifest";
 import { focusFrame, letGo, opening } from "../../runtime/sandbox/frame-focus";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import { showAssistant } from "../../runtime/sandbox/sandbox";

@@ -7,7 +7,7 @@ import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
 import { CloudError } from "./cloud";
 import { gb } from "../../../cloud/files/storage/blobs";
-import { appManifest } from "./hosted";
+import { appManifest } from "../apps/install/app-manifest";
 import { askOwner } from "./owner-prompts";
 
 /** A file's room for blobs, as its host answers it in `_info`: what it may keep now, and the most the host gives one. */

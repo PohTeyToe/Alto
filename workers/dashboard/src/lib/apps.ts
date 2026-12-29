@@ -14,7 +14,7 @@ import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { tabMemo } from "../shell/tabs/tab-memo";
 import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
-import { appBytes, appManifest, installFrom } from "./hosted";
+import { appBytes, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "../apps/install/app-source";
 import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
@@ -25,6 +25,7 @@ import { canPublish } from "./publisher";
 import { removalLock, removalOf } from "./remove-app";
 import { say } from "./say";
 import { STORE_ID } from "../shell/tabs/tab-ids";
+import { appManifest } from "../apps/install/app-manifest";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -359,7 +360,6 @@ function readMetaOrThrow(bundle: Uint8Array) {
     );
   }
 }
-
 
 /**
  * The sandbox's install checks (verifyBundle, swbn/verify.ts), run by the shell on a signed bundle before it is stored
