@@ -1,3 +1,4 @@
+import { addressHeader } from "../../store";
 import { cookieOf, cookiePairs } from "../../../cloud/identity/auth/cookies";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "../aui.json";
@@ -203,4 +204,4 @@ export const dbatSession = (s: { accessToken: string; principal: { sessionId?: s
   s?.principal.sessionId ? { accessToken: s.accessToken, sid: s.principal.sessionId } : null;
 
 /** Members-only's extra members, for the cloud's own check of a sign-in; undefined when anyone may sign in. */
-export const extraMembers = (env: Env) => (membersOnly(env) ? (env.STORE_EXTRA_MEMBERS ?? "") : undefined);
+export const extraMembers = (env: Env) => (membersOnly(env) ? addressHeader(env.STORE_EXTRA_MEMBERS) : undefined);

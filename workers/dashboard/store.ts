@@ -51,9 +51,21 @@ export function isStorePath(pathname: string) {
 }
 
 /**
+ * The addresses a list in a secret names: whole addresses by commas or whitespace (a line each is fine), any case. The one
+ * reader of every such list (STORE_EXTRA_MEMBERS, ALTO_TEST_MEMBERS), so each is matched the same way wherever it is used.
+ */
+export const addresses = (list: string | null | undefined): string[] => (list ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+
+/**
+ * Such a list as a header's value, for the cloud: one line of plain characters by commas, whatever the secret was typed as
+ * (a line break in a header throws). An entry with other characters is left out, and matches no address then.
+ */
+export const addressHeader = (list: string | null | undefined): string => addresses(list).filter((m) => /^[\x21-\x7e]+$/.test(m)).join(",");
+
+/**
  * A member: the access token's email is verified and either at
  * @assistant-ui.com (exactly that domain, not a subdomain or a look-alike) or
- * one that `extraMembers` (comma separated, any case) lists exactly; or
+ * one that `extraMembers` (addresses) lists exactly; or
  * accounts' `staff` claim is set. Organization membership doesn't count:
  * outside collaborators can be members.
  */
@@ -79,6 +91,6 @@ export function isMember(who: { staff: boolean; email: string | null | undefined
   if (at <= 0) return false;
   return (
     email.slice(at + 1) === STORE_EMAIL_DOMAIN ||
-    extraMembers.split(",").some((m) => m.trim().toLowerCase() === email)
+    addresses(extraMembers).includes(email)
   );
 }

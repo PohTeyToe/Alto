@@ -27,6 +27,7 @@
 // browser signed in as that same account (the dashboard checks the session), so nobody can link their Discord to someone
 // else's account, nor someone's Discord to theirs, with a link they send. PKCE (S256) binds the code to the flow too.
 import type { Sql } from "../files/drive/tree";
+import { addresses } from "../../dashboard/store";
 
 /** On a request from the dashboard: the Discord gate is on (its value "1"). Only the dashboard's binding reaches the cloud. */
 export const DISCORD_GATE = "x-alto-discord-gate";
@@ -36,13 +37,13 @@ export const DISCORD_GATE = "x-alto-discord-gate";
  */
 export const DISCORD_GATE_LISTED = "x-alto-discord-gate-listed";
 /**
- * Whether an account passes the gate with no Discord account: its confirmed address is one `list` names (whole addresses
- * by commas or spaces, any case; no patterns, no domains). For our own test accounts, which have no Discord account. It
+ * Whether an account passes the gate with no Discord account: its confirmed address is one `list` names (store.ts
+ * addresses; no patterns, no domains). For our own test accounts, which have no Discord account. It
  * lets them in as a member is, and gives no other right. An empty or missing list names nobody.
  */
 export function listed(who: { email: string | null | undefined; emailVerified: boolean }, list: string | null | undefined): boolean {
   const email = who.emailVerified ? (who.email?.trim().toLowerCase() ?? "") : "";
-  return email !== "" && !!list && list.split(/[\s,]+/).some((m) => m.toLowerCase() === email);
+  return email !== "" && addresses(list).includes(email);
 }
 /** Alto's Discord server. */
 export const DISCORD_GUILD = "1584485721329106996";

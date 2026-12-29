@@ -31,7 +31,7 @@ export interface Env {
   ALTO_MOVED_TO?: string;
   /** "1": first-party apps' old DID documents say AltoMovedTo their alto-os.com DIDs. Simon's to set. */
   ALTO_APPS_MOVED?: string;
-  /** More emails that see the App Store once verified, comma separated (a secret). */
+  /** More emails that see the App Store once verified, by commas or whitespace (a secret; store.ts addresses). */
   STORE_EXTRA_MEMBERS?: string;
   /** "1": only App Store members load the shell or use the signed-in cloud routes. */
   ALTO_MEMBERS_ONLY?: string;
