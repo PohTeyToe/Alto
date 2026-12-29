@@ -320,33 +320,16 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
   const { pathname } = useLocation();
   const newTab = `/apps/${NEW_TAB_ID}`;
   const onNewTab = pathname === newTab;
-  const page = pages.find((p) => p.selected)?.href;
-  const selection = useRef<HTMLSpanElement>(null);
-  const picked = useRef<Element | null>(null);
-  // Follow the link the router selected. A single fill can reverse mid-slide without moving a row.
-  useLayoutEffect(() => {
-    const fill = selection.current!;
-    const link = fill.parentElement!.querySelector("a[aria-current]");
-    fill.toggleAttribute("data-slide", !!link && link === picked.current && !fill.hidden);
-    picked.current = null;
-    fill.hidden = !link;
-    if (link) fill.style.transform = `translateY(${link.parentElement!.offsetTop}px)`;
-  }, [onHome, onNewTab, page]);
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string, go: () => void = () => void navigate(href)) => ({
     href,
-    onClick: (e: MouseEvent) => {
-      if (!plain(e)) return;
-      picked.current = e.detail > 0 && !("pointerType" in e.nativeEvent && e.nativeEvent.pointerType === "touch") ? e.currentTarget : null;
-      go();
-    },
+    onClick: (e: MouseEvent) => plain(e) && go(),
   });
   return (
     <Sidebar
       label={PRODUCT_NAME}
       nav={
-        <div className="relative isolate [&_a[aria-current]]:bg-transparent! [&_a[aria-current]]:transition-none! no-hover:[&_a:not(:focus-visible)]:bg-transparent! motion-reduce:[&_a]:transition-none! contrast-more:[&_a[aria-current]]:underline! forced-colors:[&_a[aria-current]]:underline!">
-          <span ref={selection} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-1 h-8 rounded-[14px] bg-kit-hover motion-safe:can-hover:data-slide:[transition:transform_220ms_var(--kit-ease)]" />
+        <>
           <SidebarItem media={<Icon name="home-01" />} selected={onHome} preview={pageOf("/", <Icon name="home-01" />)} {...to("/", () => onPage("/"))}>
             Home
           </SidebarItem>
@@ -358,7 +341,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
               {p.name}
             </SidebarItem>
           ))}
-        </div>
+        </>
       }
       last={
         <>

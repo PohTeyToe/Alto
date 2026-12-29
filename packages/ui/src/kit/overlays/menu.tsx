@@ -26,7 +26,7 @@ export function useBack() {
 
 /**
  * A menu and the control that opens it. `trigger` is an element that passes its props to a button; give it a tooltip with
- * `tip`. `refocus`: where the focus goes once it closes, when that isn't where it was (useBack).
+ * `tip`. `width`: in px, or "trigger" for as wide as that is, as an account's at a sidebar's foot is. `refocus`: where the focus goes once it closes, when that isn't where it was (useBack).
  */
 export function Menu({ trigger, disabled, tip, side = "bottom", align = "start", offset = 7, shift = 0, width, label, className, refocus, onOpenChange, children }: {
   trigger: ReactElement;
@@ -36,7 +36,7 @@ export function Menu({ trigger, disabled, tip, side = "bottom", align = "start",
   align?: "start" | "center" | "end";
   offset?: number;
   shift?: number;
-  width?: number;
+  width?: number | "trigger";
   label?: string;
   className?: string;
   refocus?: () => HTMLElement | null;
@@ -56,7 +56,7 @@ export function Menu({ trigger, disabled, tip, side = "bottom", align = "start",
       }}
     >
       {tip ? <Tip label={tip}>{button}</Tip> : button}
-      <MenuContent className={cx("menu", className)} side={side} align={align} sideOffset={offset} alignOffset={shift} aria-label={label ?? tip} style={width ? { width } : undefined} finalFocus={to}>
+      <MenuContent className={cx("menu", className)} side={side} align={align} sideOffset={offset} alignOffset={shift} aria-label={label ?? tip} style={width ? { width: width === "trigger" ? "var(--anchor-width)" : width } : undefined} finalFocus={to}>
         {children}
       </MenuContent>
     </MenuRoot>

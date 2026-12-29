@@ -92,13 +92,39 @@ export function Sidebar({ label, name, end, nav, last, foot, children }: { label
             {end}
           </div>
         )}
-        {nav && <div className="sidebar-nav">{nav}</div>}
+        {nav && <Pages>{nav}</Pages>}
         <ScrollFade className="sidebar-list">{children}</ScrollFade>
         {last && <div className="sidebar-nav">{last}</div>}
         {foot && <div className="sidebar-foot">{foot}</div>}
       </nav>
       {card}
     </PreviewsHere>
+  );
+}
+
+/** The pages, over one fill that is under the open one: it slides there from the one before after a press of the mouse, and is just there however else the page came. */
+function Pages({ children }: { children: ReactNode }) {
+  const fill = useRef<HTMLSpanElement>(null);
+  const pressed = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    const it = fill.current!;
+    const row = it.parentElement!.querySelector<HTMLElement>(".sidebar-item > [aria-current]");
+    const at = row ? `translateY(${row.parentElement!.offsetTop}px)` : "";
+    if (it.hidden === !row && it.style.transform === at) return;
+    it.toggleAttribute("data-slide", !!row && row === pressed.current && !it.hidden);
+    pressed.current = null;
+    it.hidden = !row;
+    it.style.transform = at;
+  });
+  const press = (e: MouseEvent) => {
+    const mouse = e.detail > 0 && !("pointerType" in e.nativeEvent && e.nativeEvent.pointerType === "touch") && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    pressed.current = mouse ? (e.target as Element).closest(".sidebar-item > :is(a, button)") : null;
+  };
+  return (
+    <div className="sidebar-nav" onClickCapture={press}>
+      <span ref={fill} className="sidebar-fill" aria-hidden hidden />
+      {children}
+    </div>
   );
 }
 

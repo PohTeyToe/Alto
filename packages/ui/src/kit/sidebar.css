@@ -39,6 +39,21 @@
 .sidebar-nav:last-child {
   padding-bottom: 8px;
 }
+/* The pages' own nav (sidebar.tsx Pages): one fill for all of its rows, under the open one. */
+.sidebar-nav:has(> .sidebar-fill) {
+  position: relative;
+  isolation: isolate;
+}
+.sidebar-fill {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  inset-inline: 8px;
+  height: 32px;
+  border-radius: 14px;
+  background: var(--kit-hover);
+  pointer-events: none;
+}
 .sidebar-list {
   flex: 1;
   padding: 0 8px 8px;
@@ -144,6 +159,32 @@
 }
 .sidebar-item > [aria-current] {
   background: var(--kit-hover) !important;
+}
+.sidebar-fill ~ .sidebar-item > [aria-current] {
+  background: none !important;
+  transition: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sidebar-fill[data-slide] {
+    transition: transform 220ms var(--kit-ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-fill ~ .sidebar-item > :is(a, button) {
+    transition: none;
+  }
+}
+/* A tapped row keeps no hover beside the fill. */
+@media (hover: none) {
+  .sidebar-fill ~ .sidebar-item > :is(a, button):not(:focus-visible) {
+    background: none !important;
+  }
+}
+/* There the fill is hard to see, or not drawn. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .sidebar-fill ~ .sidebar-item > [aria-current] {
+    text-decoration: underline;
+  }
 }
 /* A folder (SidebarFolder): its picture, and in its place a chevron while the pointer or the keyboard is on the row. */
 .sidebar-swap {

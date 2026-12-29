@@ -950,7 +950,7 @@ function ChannelList({ categories, inCategory, open, unread, mentions, isAdmin, 
       nav={isAdmin && <GooeyPlus label="Add" actions={[{ icon: HashtagIcon, label: "Channel", onSelect: () => onNew(null) }, { icon: FolderAddIcon, label: "Category", onSelect: onNewCategory }]} />}
       foot={
         me && (
-          <Menu label="You" side="top" width={240} trigger={<SidebarAccount name={me.name ?? "You"} detail={RANK_WORDS[rank]} image={me.image} />}>
+          <Menu label="You" side="top" width="trigger" trigger={<SidebarAccount name={me.name ?? "You"} detail={RANK_WORDS[rank]} image={me.image} />}>
             <Item icon={UserGroupIcon} onSelect={() => toggle("right")}>
               Members
             </Item>
