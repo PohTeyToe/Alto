@@ -146,24 +146,26 @@ const forgetLeft = async (written?: Promise<void>) => {
   if ((apps.length || waits) && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries: waits ? left.tries : tries, apps, ...theirs } satisfies Left));
   else localStorage.removeItem(LEFT);
 };
+/** What the press needs: the look for unsaved work, and the question's own part. */
+const pressParts = () => Promise.all([import("./left-in-apps"), import("../../runtime/permissions/permission-prompts")]);
 /**
- * Signs out, as the person pressed: what open apps still save goes first. The part that looks for unsaved work is kept
- * in the browser ahead of the press (keepAhead); where it still can't be had (no network, and never loaded here), nobody is
- * signed out without that look: it is said, and the press does nothing more.
+ * Signs out, as the person pressed: what open apps still save goes first. The parts it needs are kept
+ * in the browser ahead of the press (keepAhead); where they still can't be had (no network, and never loaded here), nobody is
+ * signed out without that look or its question: it is said, and the press does nothing more.
  */
 export const signOutPressed = (): void =>
-  void import("./left-in-apps").then(
-    (m) => m.signOutOnceSaved().catch(signOut),
+  void pressParts().then(
+    ([m]) => void m.signOutOnceSaved(),
     () => say("Alto can't sign you out right now: a part of it didn't load, so it can't check for unsaved work. Check your connection and try again.", true),
   );
 
-/** The parts the press needs (the look for unsaved work, and the question's own), asked for once the page is quiet, for somebody signed in: there when the network isn't. */
+/** Asks for the parts of the press once the page is quiet, for somebody signed in: there when the network isn't. */
 function keepAhead(): void {
   let asked = false;
   const ask = () => {
     if (asked || accountNow().status !== "signed-in") return;
     asked = true;
-    const load = () => void Promise.all([import("./left-in-apps"), import("../../runtime/permissions/permission-prompts")]).catch(() => (asked = false));
+    const load = () => void pressParts().catch(() => (asked = false));
     if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 10_000 });
     else setTimeout(load, 3_000);
   };
@@ -171,13 +173,13 @@ function keepAhead(): void {
   onAccountChanged(ask);
 }
 
-/** Where the windows of this browser ask each other for unsaved work as one of them signs out (left-in-apps.ts owedElsewhere). */
+/** Where the windows of this browser ask each other for unsaved work as one of them signs out (left-in-apps.ts workElsewhere). */
 export const UNSAVED_ASK = "alto-sign-out-unsaved";
 /** This window, among them: its own question comes back to it on that channel, and isn't its to answer. */
 export const THIS_WINDOW = crypto.randomUUID();
 /** Held by every window of Alto while it is open: how many there are to hear from. */
 export const WINDOW_LOCK = "alto-window";
-/** Answers another window that signs out: whether an app open here has something that isn't saved. */
+/** Answers another window that signs out: whether the work in the apps open here is saved. */
 function answerUnsaved(): void {
   if (navigator.locks) void navigator.locks.request(WINDOW_LOCK, { mode: "shared" }, () => new Promise<never>(() => {})).catch(() => {});
   if (typeof BroadcastChannel !== "function") return;
@@ -185,8 +187,11 @@ function answerUnsaved(): void {
   others.onmessage = (e: MessageEvent<{ ask?: unknown; from?: unknown }>) => {
     const ask = e.data?.ask;
     if (typeof ask !== "string" || e.data.from === THIS_WINDOW) return;
-    // Where it can't be told, nothing is answered: the one that asks goes by what this window's pages kept as they were hidden.
-    void import("./left-in-apps").then((m) => m.owedHere()).then((unsaved) => others.postMessage({ answer: ask, unsaved }), () => {});
+    // `unsaved` is for one of the version before, which hears nothing else: not known is a yes to it, so it asks too.
+    void import("./left-in-apps")
+      .then((m) => m.workHere())
+      .catch(() => "unknown" as const)
+      .then((work) => others.postMessage({ answer: ask, work, unsaved: work !== "saved" }));
   };
 }
 /** This page is on its way out of a sign-in. */

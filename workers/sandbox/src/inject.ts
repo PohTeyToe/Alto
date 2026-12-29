@@ -617,7 +617,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
 
   // The shell has a newer build for this frame: what the page still holds (in-use.ts), and whether the app wants a say
   // (`asks`: alto.onRestart, which leaves its answer at "alto:on-restart"). Then, once nothing else waits, its word:
-  // `saved` true or false, or none when it threw or left it to Alto.
+  // `saved` true or false, or none when it left it to Alto or threw (`threw`).
   const inUse = use(() => paintSent);
   const onRestart = () => (window as unknown as Record<string, unknown>)["alto:on-restart"];
   window.addEventListener("message", (e) => {
@@ -628,10 +628,10 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), ...(holds && { keys: true }), loading: undefined, asks: typeof onRestart() === "function" });
     if (d && d.type === "alto:may-restart" && typeof d.id === "string") {
       const { id } = d;
-      const answer = (saved?: unknown) => post({ type: "alto:may-restart:reply", id, ...(typeof saved === "boolean" && { saved }) });
+      const answer = (said: { saved?: boolean; threw?: true }) => post({ type: "alto:may-restart:reply", id, ...said });
       void Promise.resolve()
         .then(() => (onRestart() as () => unknown)())
-        .then(answer, () => answer());
+        .then((saved) => answer(typeof saved === "boolean" ? { saved } : {}), () => answer({ threw: true }));
     }
   });
 
