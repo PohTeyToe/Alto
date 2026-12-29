@@ -1,4 +1,4 @@
-// What every screen of Blueprints' page draws with (main.tsx, reviews.tsx): the file's LiveWorker, links that route
+// What every screen of Blueprints' page draws with: the file's LiveWorker, links that route
 // inside the page, times, the header, lists of rows, and the foot every screen shares: its review bar and the Board's
 // composer. The look is alto-ui's, as nomOS's and the Board's.
 import { alto, type LiveWorker } from "@alto-os/sdk";

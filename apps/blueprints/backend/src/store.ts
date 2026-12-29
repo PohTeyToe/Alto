@@ -28,6 +28,7 @@
 //                 replies (pending again) or withdraws it.
 import { notDone } from "alto-ui/as-seen";
 import { merge3 } from "./diff";
+import { CONSTRAINT_LINE, ID, MAX_RULE, codeOf, idOf, noteOf, oneLine, reasonOf, refuse, ruleOf, ruleText, summaryOf, textOf, tidy, titleOf, type Source } from "./validate";
 
 const KINDS = ["philosophy", "spec"] as const;
 type Kind = (typeof KINDS)[number];
@@ -37,19 +38,11 @@ export const STATUSES = ["pending", "returned", "applied", "acknowledged", "reje
 export type Status = (typeof STATUSES)[number];
 
 /** Technical caps, so a runaway agent can't fill the file. A blueprint is meant to be short; this is far past that. */
-const MAX_TEXT = 100_000;
-const MAX_REASON = 200;
-const MAX_NOTE = 4_000;
-const MAX_BY = 60;
 const MAX_BLUEPRINTS = 500;
-/** A constraint is one rule in a line. */
-const MAX_RULE = 500;
 const MAX_CONSTRAINTS = 50;
 /** Open proposals (pending or returned) per blueprint. */
 const MAX_OPEN = 20;
 const MAX_GARDEN = 16_000;
-const MAX_REPOS = 10;
-const MAX_PATHS = 50;
 /** The most rows of what writers add without the owner (changes, notes, reviews) a file keeps, far past real use: a writer in a loop would otherwise grow it to its quota, and then every member's writes fail. */
 const MAX_ROWS = { proposals: 20_000, notes: 100_000, reviews: 20_000 };
 /** Change feed rows kept (a host reads them within minutes). */
@@ -57,14 +50,6 @@ const KEEP_CHANGES = 2_000;
 /** How far back a blueprint's reads count. */
 const READS_DAYS = 7;
 const DAY = 86_400_000;
-export const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-
-interface Source {
-  /** owner/name on GitHub. */
-  repo: string;
-  /** Paths in it: folders or files. */
-  paths: string[];
-}
 
 /** One of a blueprint's constraints: a hard rule the owner made. */
 export interface Constraint {
@@ -166,105 +151,9 @@ export interface Change {
 /** A SQL call as a Durable Object's `ctx.storage.sql.exec(...).toArray()` makes it. */
 export type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** A refusal with its HTTP status and a code a client can act on. */
-export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-const refuse = (status: number, code: string, message: string): never => {
-  throw new Refusal(status, code, message);
-};
-
-/** A text as kept: one newline style, no trailing space at line ends, one final newline. */
-const tidy = (text: string) =>
-  `${text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((l) => l.replace(/[ \t]+$/, ""))
-    .join("\n")
-    .replace(/^\n+/, "")
-    .replace(/\n+$/, "")}\n`;
-
-/** The first `# ` heading; a closing run of #s goes only after a space (`# Build C#` keeps its #). */
-export const titleOf = (text: string): string | undefined => /^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(text)?.[1]?.trim() || undefined;
-
 /** Why a new text for a blueprint that is there is refused where it names no version: with the text there is, or to be read. */
 const noBase = (bp: Blueprint): string =>
   notDone({ what: bp.id, named: undefined, now: bp.version, by: "version", text: bp.text, why: `${bp.id} is there already, and this names no version it was written from (base).` });
-
-/** A line that names itself a constraint (a list item too): how constraints were written before they were records. */
-const CONSTRAINT_LINE = /^[ \t]*(?:[-*+][ \t]+)?Constraint:[ \t]+(.*)$/gm;
-
-/** A blueprint's id from its title: lowercase words and dashes. */
-const idOf = (title: string) =>
-  title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/[^a-z0-9-]/g, "")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
-
-export const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-
-/** Who an agent says it is: a short name on one line ("gardener", "nom"). */
-export function byOf(v: unknown, fallback: string): string {
-  const s = typeof v === "string" ? oneLine(v).replace(/[\p{Cc}\p{Cf}]/gu, "") : "";
-  return (s || fallback).slice(0, MAX_BY);
-}
-
-function textOf(v: unknown): string {
-  if (typeof v !== "string" || !v.trim()) refuse(400, "empty", "Send the blueprint's whole text.");
-  const text = tidy(v as string);
-  if (text.length > MAX_TEXT) refuse(413, "too-big", `A blueprint is at most ${MAX_TEXT.toLocaleString("en-US")} characters, and it should be far shorter.`);
-  if (new RegExp(CONSTRAINT_LINE.source, "m").test(text))
-    refuse(400, "constraint-line", "A constraint is never a line of a blueprint's text: it is a record in the blueprint's constraints list, and only the owner makes one. Take the Constraint: line out, and propose the constraint on its own (propose_constraint, POST /constraints).");
-  return text;
-}
-
-/** A constraint's rule: one line. */
-function ruleOf(v: unknown): string {
-  const rule = typeof v === "string" ? oneLine(v) : "";
-  if (!rule) refuse(400, "empty", "Write the constraint: one rule, in a line.");
-  if (rule.length > MAX_RULE) refuse(400, "too-long", `A constraint is one rule of at most ${MAX_RULE} characters.`);
-  return rule;
-}
-
-function reasonOf(v: unknown): string {
-  const reason = typeof v === "string" ? oneLine(v) : "";
-  if (!reason) refuse(400, "no-reason", "Say why in one line (reason): the owner reads it next to the change.");
-  if (reason.length > MAX_REASON) refuse(400, "bad-reason", `A reason is one line of at most ${MAX_REASON} characters.`);
-  return reason;
-}
-
-function noteOf(v: unknown, what: string): string {
-  const text = typeof v === "string" ? v.trim() : "";
-  if (!text) refuse(400, "empty", `Write the ${what}.`);
-  if (text.length > MAX_NOTE) refuse(400, "too-long", `A ${what} is at most ${MAX_NOTE} characters.`);
-  return text;
-}
-
-export const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
-const PATH = /^[\w.@+*\-/]{1,300}$/;
-
-/** The code a blueprint describes, as an agent sends it: repositories on GitHub and paths in each. */
-function codeOf(v: unknown): Source[] {
-  if (!Array.isArray(v) || v.length > MAX_REPOS) refuse(400, "bad-code", `code is a list of up to ${MAX_REPOS} { repo: "owner/name", paths: [...] } (an empty list unbinds it).`);
-  return (v as unknown[]).map((s) => {
-    const o = (s ?? {}) as { repo?: unknown; paths?: unknown };
-    const repo = typeof o.repo === "string" ? o.repo.trim() : "";
-    if (!REPO.test(repo)) refuse(400, "bad-code", `A repo is owner/name on GitHub ("assistant-ui/alto"), not "${String(o.repo).slice(0, 100)}".`);
-    const paths = Array.isArray(o.paths) ? o.paths.map((p) => (typeof p === "string" ? p.trim().replace(/^\.?\//, "") : "")) : [];
-    if (!paths.length || paths.length > MAX_PATHS || paths.some((p) => !PATH.test(p) || p.split("/").includes(".."))) refuse(400, "bad-code", `${repo}'s paths are 1 to ${MAX_PATHS} folders or files from its root (apps/harvest).`);
-    return { repo, paths };
-  });
-}
 
 const json = (v: unknown) => JSON.stringify(v);
 export const parse = <T>(v: unknown, fallback: T): T => {
@@ -277,9 +166,6 @@ export const parse = <T>(v: unknown, fallback: T): T => {
 
 /** What waits for the owner: a proposal to decide, or an edit he hasn't looked at. */
 const WAITING = `(status = 'pending' OR (edit = 1 AND status = 'applied'))`;
-
-/** What a constraint's change reads as in a diff: its rule as a line of text. */
-export const ruleText = (rule: string) => (rule ? `${rule}\n` : "");
 
 export class Store {
   readonly #sql: Sql;
@@ -1001,21 +887,6 @@ export class Store {
 
 /** The revision the owner last looked at, from a change's notes: the one he acknowledged or commented on (0: none). */
 export const seenOf = (notes: Note[]) => Math.max(0, ...notes.filter((n) => n.who === "owner").map((n) => n.revision));
-
-/** What the list shows under each blueprint, on one line: its Goal, else the first paragraph after the title. */
-function summaryOf(text: string): string {
-  const goal = /^Goal:[ \t]+(.+)$/m.exec(text)?.[1];
-  if (goal) return clip(oneLine(goal.replace(/[`*_]/g, "")));
-  for (const block of text.split(/\n\s*\n/)) {
-    const b = block.trim();
-    if (!b || b.startsWith("#") || b.startsWith("```")) continue;
-    if (b.split("\n").every((l) => /^[A-Z][\w /-]{0,30}:\s/.test(l))) continue;
-    return clip(oneLine(b.replace(/^[-*+]\s+/gm, "").replace(/[`*_]/g, "")));
-  }
-  return "";
-}
-
-const clip = (line: string) => (line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line);
 
 function blueprintOf(r: Record<string, unknown>): Blueprint {
   const garden = parse<Garden | undefined>(r.garden, undefined);

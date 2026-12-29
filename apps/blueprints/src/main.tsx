@@ -10,7 +10,7 @@
 //   /b/<id>              a blueprint, read whole; ?p=<n> puts that change in front, as its diff (blueprint-screen.tsx)
 //   /b/<id>/history      its versions (who made each, why, when), what wasn't taken, and removing or restoring it (history-screen.tsx)
 //   /b/<id>/v/<n>        version n, as its diff from the one before (history-screen.tsx)
-//   /r                   hunch reviews: trust per principle, the philosophy edits waiting, the reviews (reviews.tsx)
+//   /r                   hunch reviews: trust per principle, the philosophy edits waiting, the reviews
 //   /r/<n>               one review: its hunches, your agree or disagree on each, and the hunches it missed
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
@@ -24,7 +24,8 @@ import { useStatewire } from "statewire";
 import { BlueprintScreen } from "./blueprint-screen";
 import { HistoryScreen, VersionScreen } from "./history-screen";
 import { Header, liveWorker, onNavigate, Page, plural, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
-import { ReviewRow, ReviewScreen, ReviewsScreen } from "./reviews";
+import { ReviewScreen } from "./review-detail";
+import { ReviewRow, ReviewsScreen } from "./review-list";
 import { load, routeOf, type Listed, type Shown, type Summary } from "./routes";
 import { bindScreen, flushMissed, initKept, refresh, setReread, setShown, withKept } from "./state";
 

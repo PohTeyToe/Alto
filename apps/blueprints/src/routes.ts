@@ -4,9 +4,10 @@ import type { ReviewSummary } from "../backend/src/reviews";
 import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/store";
 import { call } from "./page";
 
-/** A blueprint's id in a path, as the backend's store.ts ID has it. */
+/** A blueprint's id in a path, as the backend's ID has it. */
 const ID = "[a-z0-9][a-z0-9-]{0,39}";
-import { loadReview, loadReviews, type ReviewData, type ReviewsData } from "./reviews";
+import { loadReview, type ReviewData } from "./review-detail";
+import { loadReviews, type ReviewsData } from "./review-list";
 
 export type Listed = Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string };
 type Removed = Pick<Blueprint, "id" | "title" | "kind" | "version" | "updated">;

@@ -46,7 +46,8 @@ import { useEffect } from "react";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { Refusal, STATUSES, byOf, type Change, type Proposal, type Status, type Store, type VersionMeta } from "./store";
+import { STATUSES, type Change, type Proposal, type Status, type Store, type VersionMeta } from "./store";
+import { Refusal, byOf } from "./validate";
 import { REVIEW_SCHEMA, type Review, type Reviews } from "./reviews";
 
 /** The file as the MCP server reads and writes it. Blueprints (index.ts) gives it. */
