@@ -1414,7 +1414,6 @@ export async function liveSessions(exports: any, user: string): Promise<{ sessio
   };
 }
 
-/** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
 /**
  * The session that last ended in `conversation` on `host`, with the agent and the folder Alto noted for it: what an agent
  * that goes on there works as, and where. Undefined: none that may go on (AgentbaseHost.endedIn), or Alto noted nothing of it.
@@ -1425,6 +1424,7 @@ export async function endedSession(exports: any, user: string, host: string, con
   return session !== null && was?.host === host ? { session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) } : undefined;
 }
 
+/** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
 export async function hostViews(exports: any, user: string): Promise<HostView[]> {
   const ids: string[] = await exports.Workspace.getByName(user).agentbaseHosts();
   const views = await Promise.all(ids.map((id) => exports.AgentbaseHost.getByName(id).view(user) as Promise<HostView | null>));
