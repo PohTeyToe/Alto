@@ -112,9 +112,9 @@ function isRefresh(init?: RequestInit) {
 
 /**
  * The fetch a host's sign-in renews through. aui-auth forgets the stored login when a renewal is answered twice with a
- * 4xx that names an OAuth error, whichever (`invalid_client` as much as `invalid_grant`); one that names none (a proxy's
- * page, a route lost in a deploy) keeps it. And accounts revokes every one of the person's logins with this host when a
- * spent refresh token comes back after its 60-second grace. So:
+ * 4xx that authical's `isAccessDenied` reads as the end of a login, and that takes in errors that say nothing of the
+ * refresh token (`invalid_client`). And accounts revokes every one of the person's logins with this host when a spent
+ * refresh token comes back after its 60-second grace. So:
  * - only an OAuth refusal (400 or 401 with `invalid_grant`, `invalid_token` or `access_denied`) reads as one; any other
  *   4xx (the host's own client refused, a route lost in a deploy, a proxy's page) answers as a 503, which keeps the login;
  * - a renewal that got no answer, or a 5xx, is tried once more a second later: inside the grace the same refresh token
