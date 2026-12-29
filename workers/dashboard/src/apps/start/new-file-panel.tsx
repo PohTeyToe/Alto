@@ -13,7 +13,7 @@ import { PanelCover, panelRows, panelFoot } from "../../shell/panels/page-panels
 import type { InstalledApp } from "../records/model";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import { beginsInPage } from "../../files/drafts/guest-files";
-import { useAccount } from "../../account/session";
+import { isUnread, useAccount } from "../../account/session";
 import { DRAFT_LASTS } from "../../lib/guest";
 import type { NewFileAt } from "../../files/create";
 import { isServerHost } from "../../runtime/live-workers/hosts";
@@ -21,6 +21,9 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";
 import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
 import { AppCover, CardPage } from "./cards";
+
+/** Said of a new file while the cloud can't be reached, for an app whose files begin in their page. */
+const NOT_YET = "Alto can't reach the cloud right now. The file is saved there once it can. Keep its page open until then.";
 
 /** `hosts`: where it can be kept, the likeliest first; this device alone for an app that keeps none elsewhere. */
 export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClose }: { app: InstalledApp; hosts: string[]; folders: { id: string; path: string }[]; busy: boolean; /** `taken` hears that the name is. */ onMake: (at: NewFileAt, taken: (why: string) => void) => void; /** Opens files that are there already, on a host. */ onOpen?: () => void; onClose: () => void }) {
@@ -37,8 +40,10 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClos
   // Only the cloud and this device name a file as it is made; another host names it after its app.
   const named = host === CLOUD || host === DEVICE;
   // Without an account, what would be this device's is a draft in the cloud for a few apps, once something is on it.
-  const signedOut = useAccount().status === "signed-out";
-  const drafts = host === DEVICE && signedOut && beginsInPage(app);
+  const account = useAccount();
+  const drafts = host === DEVICE && account.status === "signed-out" && beginsInPage(app);
+  // The same while Alto can't read who is signed in (files/create.ts begunInstead): it is whoever's that is, once it can.
+  const waits = host === DEVICE && isUnread(account) && beginsInPage(app);
   const unnamed = host === CLOUD && !folder && startsAsDraft(app) ? "Untitled" : app.name;
   return (
     <form
@@ -77,7 +82,7 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClos
               </span>
             </SettingsRow>
           )}
-          <SettingsRow label="Keep it on" about={drafts ? DRAFT_LASTS : app.placement === "server" && !isServerHost(host) ? `${app.name} works best on a server. Agents reach it only while ${host === DEVICE ? "this device" : hostInSentence(host)} is awake.` : undefined}>
+          <SettingsRow label="Keep it on" about={drafts ? DRAFT_LASTS : waits ? NOT_YET : app.placement === "server" && !isServerHost(host) ? `${app.name} works best on a server. Agents reach it only while ${host === DEVICE ? "this device" : hostInSentence(host)} is awake.` : undefined}>
             {hosts.length > 1 ? (
               <RowChoice label="Keep it on" media={<HostIcon host={host} size={16} />} text={hostLabel(host)}>
                 {hosts.map((h) => (
@@ -88,8 +93,8 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake, onOpen, onClos
               </RowChoice>
             ) : (
               <span className="flex items-center gap-1.5 text-kit-ink-2">
-                <HostIcon host={drafts ? CLOUD : host} size={16} />
-                {drafts ? "Alto cloud, as a draft" : hostLabel(host)}
+                <HostIcon host={drafts || waits ? CLOUD : host} size={16} />
+                {drafts ? "Alto cloud, as a draft" : hostLabel(waits ? CLOUD : host)}
               </span>
             )}
           </SettingsRow>

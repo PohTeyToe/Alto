@@ -31,9 +31,12 @@ export async function actorCall(app: FileApp, id: string, call: string, method: 
   return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
 }
 
-/** A host's refusal, as a CloudError: its JSON error, else its status, which is in its details either way. */
-export function refusal(res: Response, out: { error?: string; message?: string } | null): CloudError {
-  return new CloudError(out?.error ?? "error", out?.message ?? `Something went wrong (${res.status}). Try again.`, { status: res.status });
+/**
+ * A host's refusal, as a CloudError: its JSON error, else its status, which is in its details either way. `unsent` there:
+ * it was said here before the call went out (runtime/backend/cloud.ts sendToCloud), so nothing was done.
+ */
+export function refusal(res: Response, out: { error?: string; message?: string; unsent?: boolean } | null): CloudError {
+  return new CloudError(out?.error ?? "error", out?.message ?? `Something went wrong (${res.status}). Try again.`, { status: res.status, ...(out?.unsent === true && { unsent: true }) });
 }
 
 /**

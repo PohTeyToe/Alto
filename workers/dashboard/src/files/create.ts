@@ -4,7 +4,7 @@ import { backendApp } from "../runtime/backend/app";
 import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "./listing/cloud-cache";
-import { newLiveFile } from "./livefile/create";
+import { createLiveFile, newLiveFile } from "./livefile/create";
 import { liveFileTitle } from "./livefile/names";
 import { liveFilesOf, updateLiveFile, type LiveFile } from "./livefile/records";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass } from "./picker/picker";
@@ -23,6 +23,23 @@ import { beginsInPage } from "./drafts/guest-files";
 export const keepsFilesOnHosts = (app: InstalledApp): boolean => !app.remote && !app.movesIn && !!firstClass(app);
 
 /**
+ * Whether the cloud was never asked for a new file, so made none: who is signed in, or the app's token, couldn't be read
+ * (said before the call went out: calls.ts refusal's `unsent`), or this browser has no network at all. A call that went out
+ * and got no answer may have made one.
+ */
+const unasked = (e: unknown): boolean => e instanceof CloudError && ((e.code === "unreachable" && e.details.unsent === true) || (e.code === "cloud-unavailable" && !navigator.onLine));
+
+/**
+ * The new file the cloud couldn't be asked for (`e`), for an app whose files begin in their page (beginsInPage): it
+ * begins there, and is made at the first change to it once the cloud answers (move-to-host.ts makeBegun): for whoever was
+ * signed in last, and them alone; where nobody was, for whoever is then. Its page says that it isn't saved yet. `title`: its name, else New's for a file on this device. Throws `e` for anything else.
+ */
+async function begunInstead(app: InstalledApp, e: unknown, title?: string): Promise<string> {
+  if (!unasked(e) || !beginsInPage(app)) throw e;
+  return (await createLiveFile(app, { from: "new", unmade: true, ...(title && { title }) })).id;
+}
+
+/**
  * New: a LiveWorker on `host` (the default one) when the app has LiveWorkers, else a file on this device. Returns the live
  * file id; signed out, for an app that keeps files on hosts alone, its start page's.
  */
@@ -35,7 +52,7 @@ export async function newFile(app: InstalledApp, host?: string): Promise<string>
     if (e instanceof CloudError && e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
     // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app, beginsInPage(app))).id;
-    throw e;
+    return begunInstead(app, e);
   }
 }
 
@@ -58,7 +75,12 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
   if (place === CLOUD && startsAsDraft(app)) {
     const blank = await takeBlank(app);
     if (blank) return found(blank);
-    const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
+    let made: { id: string };
+    try {
+      made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
+    } catch (e) {
+      return found(await begunInstead(app, e, "Untitled"));
+    }
     dropCloudTreeCache();
     const id = await liveFileForLiveWorker(app, made.id, "new", "Untitled");
     noteDraft(id);
@@ -88,7 +110,14 @@ export async function makeFile(app: InstalledApp, { host, folder, name }: NewFil
   rememberPlace(app.bundleId, { host, folder });
   if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
   const named = name || app.name;
-  const id = await newOnHost(app, host, undefined, { name: named, folder, exact: exact && !!name });
+  let id: string;
+  try {
+    id = await newOnHost(app, host, undefined, { name: named, folder, exact: exact && !!name });
+  } catch (e) {
+    if (host !== CLOUD) throw e;
+    // It keeps its name. Where it starts as a draft (makeBegun), its folder is asked again as it is saved.
+    return found(await begunInstead(app, e, name));
+  }
   dropCloudTreeCache();
   return found(await liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined));
 }

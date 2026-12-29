@@ -31,6 +31,8 @@ export async function makeBegun(app: InstalledApp, id: string): Promise<string> 
     const account = await loadAccount();
     if (account.status !== "signed-in" && account.status !== "signed-out") throw new CloudError("unreachable", "Alto can't reach the cloud right now.");
     const guest = account.status === "signed-out";
+    // Read before who is signed in was: one that somebody began (LiveFile.unmade) is made for them alone.
+    if (g.of && (account.status !== "signed-in" || account.user.id !== g.of)) throw new CloudError("no-file", "This file is no longer here.");
     // Nobody could be told apart from the next visitor: said, not made for nobody.
     if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
     const once = await onceFor(g);

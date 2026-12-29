@@ -1,7 +1,7 @@
 import type { InstalledApp } from "../../apps/records/model";
 import { loadAccount } from "../../account/session";
 import { LIVE_FILES, committed, req, store } from "../../lib/db";
-import { personKnown } from "../../lib/person-here";
+import { personHere, personKnown } from "../../lib/person-here";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, inCloud, unowned, whose, owned, sortRecent, unhide } from "./records";
 
 type NewLiveFile = {
@@ -49,6 +49,8 @@ export async function findOrCreateLiveFile(
   }
   const first = !all.some((g) => g.app === app.id || g.id === app.id);
   const kind = opts.kind ?? "local";
+  // One that begins in its page with somebody signed in, or last known to be, is theirs alone until it is made (whose).
+  const person = kind === "local" && opts.unmade ? personHere() : undefined;
   const liveFile = owned({
     id: first ? app.id : crypto.randomUUID(),
     app: app.id,
@@ -57,7 +59,7 @@ export async function findOrCreateLiveFile(
     ...(opts.guest ? { guest: true as const } : {}),
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
-    ...(kind === "local" && opts.unmade ? { unmade: true as const } : {}),
+    ...(kind === "local" && opts.unmade ? { unmade: true as const, ...(person && { of: person }) } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),

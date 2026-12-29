@@ -43,7 +43,11 @@ export interface LiveFile {
   guest?: true;
   /** It was one, and is `of`'s now: what its pages kept here of it goes once somebody else signs in. */
   drafted?: true;
-  /** Of a file on this device: it began in its page, and is made at the first change to it (files/move-to-host.ts makeBegun). */
+  /**
+   * Of a file on this device: it began in its page, and is made at the first change to it (files/move-to-host.ts makeBegun).
+   * With `of`: somebody signed in began it while the cloud couldn't be asked (files/create.ts begunInstead). It is theirs alone,
+   * with what its page keeps of it here: shown and made only while they are signed in.
+   */
   unmade?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
@@ -112,6 +116,8 @@ export async function whose(): Promise<(g: LiveFile) => "ours" | "others" | "uns
   const only = user === undefined || (await onlyPersonHere(user));
   if (user) drafts.clear();
   return (g) => {
+    // Begun by somebody signed in, and not made yet: nobody else's, nor a visitor's.
+    if (g.unmade && g.of) return g.of === user ? "ours" : "others";
     if (g.guest && user === null) drafts.add(g.id);
     if (user === null && drafts.has(g.id)) return "ours";
     // Somebody is signed in, and hasn't taken it.

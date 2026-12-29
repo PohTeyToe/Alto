@@ -14,7 +14,7 @@ import { guestDrafts } from "./cloud-drafts";
 
 /**
  * Whether a new file of this app that no host has begins in its page, and is made at the first change to it (makeBegun):
- * a draft without an account (guest.ts), behind its switch.
+ * a draft without an account (guest.ts), or one the cloud couldn't be asked for (files/create.ts begunInstead), behind the switch.
  */
 export const beginsInPage = (app: InstalledApp): boolean => guestDraftsOn() && !app.remote && isGuestApp(app.bundleId) && !!firstClass(app);
 
