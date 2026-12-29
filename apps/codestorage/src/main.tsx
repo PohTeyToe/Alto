@@ -155,6 +155,7 @@ let changes: Staged = new Map();
 /** What each changed path was (its blob id, or null: none) on the head it was first changed on: put() notes it. */
 let bases = new Map<string, string | null>();
 let message = "";
+const setMessage = (next: typeof message) => void (message = next);
 /** Where Code is: a folder ("" is the top), or a file. */
 let path = "";
 let isFile = false;
@@ -194,6 +195,29 @@ let openFailed: string | undefined;
 let asking: { paths: string[]; answer: (a: Answer) => void } | undefined;
 type Answer = "replace" | "both" | "cancel";
 
+const setMeta = (next: typeof meta) => void (meta = next);
+const setShownBranch = (next: typeof branch) => void (branch = next);
+const setBranchNames = (next: typeof branchNames) => void (branchNames = next);
+const setDefaultBranch = (next: typeof defaultBranch) => void (defaultBranch = next);
+const setCanWrite = (next: typeof canWrite) => void (canWrite = next);
+const setView = (next: typeof view) => void (view = next);
+const setPath = (next: typeof path) => void (path = next);
+const setIsFile = (next: typeof isFile) => void (isFile = next);
+const setCreating = (next: typeof creating) => void (creating = next);
+const setEditing = (next: typeof editing) => void (editing = next);
+const setRaw = (next: typeof raw) => void (raw = next);
+const setSource = (next: typeof source) => void (source = next);
+const setEditingAuthor = (next: typeof editingAuthor) => void (editingAuthor = next);
+const setEditingDescription = (next: typeof editingDescription) => void (editingDescription = next);
+const setSomeones = (next: typeof someones) => void (someones = next);
+const setShownCommit = (next: typeof shownCommit) => void (shownCommit = next);
+const setStatus = (next: typeof status) => void (status = next);
+const setPage = (next: typeof page) => void (page = next);
+const setBar = (next: typeof bar) => void (bar = next);
+const setStarted = (next: typeof started) => void (started = next);
+const setOpenFailed = (next: typeof openFailed) => void (openFailed = next);
+const setAsking = (next: typeof asking) => void (asking = next);
+
 const snapshot = () => ({ status, naming, view, page, bar, started, openFailed, asking, someones, name: meta?.name ?? "", branches: branchNames.length, moved: !!meta?.movedTo });
 let shown = snapshot();
 const redraws = new Set<() => void>();
@@ -203,10 +227,10 @@ function redraw() {
 }
 
 function say(text: string, ms = 2400) {
-  status = showMarks(text);
+  setStatus(showMarks(text));
   redraw();
   clearTimeout(statusTimer);
-  if (ms) statusTimer = setTimeout(() => ((status = ""), redraw()), ms);
+  if (ms) statusTimer = setTimeout(() => (setStatus(""), redraw()), ms);
 }
 /** An error stays until the next note: the server's words say what to do, and take more than a glance. */
 const fail = (e: unknown) => say(e instanceof Error ? e.message : String(e), 0);
@@ -252,6 +276,7 @@ function moveTo(next: string | undefined) {
 // --- Going places
 
 let scroller: HTMLElement | null = null;
+const setScroller = (next: typeof scroller) => void (scroller = next);
 
 /** Changes where the page is, then shows it from the top. */
 async function go(change: () => void) {
@@ -262,19 +287,20 @@ async function go(change: () => void) {
 
 function openPath(p: string, file: boolean) {
   void go(() => {
-    view = "code";
-    path = p;
-    isFile = file;
-    creating = undefined;
-    editing = false;
-    raw = false;
-    source = false;
+    setView("code");
+    setPath(p);
+    setIsFile(file);
+    setCreating(undefined);
+    setEditing(false);
+    setRaw(false);
+    setSource(false);
   });
 }
 
 /** A path from a link: a folder or a file, whichever the repository has there. */
 /** The section a followed link named, for the Markdown at its path (or its folder's README) to scroll to once shown. */
 let linkedSection: { path: string; section: string } | undefined;
+const setLinkedSection = (next: typeof linkedSection) => void (linkedSection = next);
 
 async function openLinked(p: string, section?: string) {
   linkedSection = section === undefined ? undefined : { path: p, section };
@@ -285,12 +311,12 @@ async function openLinked(p: string, section?: string) {
   openPath(p, !row.folder);
 }
 
-const openCommit = (oid: string) => void go(() => ((view = "history"), (shownCommit = oid)));
+const openCommit = (oid: string) => void go(() => (setView("history"), setShownCommit(oid)));
 
 function openHistory(p?: string, file = false) {
   void go(() => {
-    view = "history";
-    shownCommit = undefined;
+    setView("history");
+    setShownCommit(undefined);
     historyPath = p || undefined;
     historyIsFile = file;
   });
@@ -298,22 +324,22 @@ function openHistory(p?: string, file = false) {
 
 function openView(v: View) {
   void go(() => {
-    view = v;
-    shownCommit = undefined;
+    setView(v);
+    setShownCommit(undefined);
     if (v === "history") historyPath = undefined;
     // Code goes to the repository's top, as its name does.
     if (v === "code") {
-      path = "";
-      isFile = false;
-      creating = undefined;
-      editing = false;
+      setPath("");
+      setIsFile(false);
+      setCreating(undefined);
+      setEditing(false);
     }
   });
 }
 
 /** Shows the branch `next` from now on, and when the repository opens again (with the draft, which commits to it). */
 function setBranch(next: string) {
-  branch = next;
+  setShownBranch(next);
   try {
     localStorage.setItem(`codestorage:branch:${id}`, branch);
   } catch {
@@ -323,8 +349,8 @@ function setBranch(next: string) {
 
 async function switchBranch(next: string) {
   setBranch(next);
-  shownCommit = undefined;
-  editing = false;
+  setShownCommit(undefined);
+  setEditing(false);
   moveTo(await repo.head(branch));
   await render();
 }
@@ -356,6 +382,7 @@ onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept.at, { ch
 
 /** The commit message's box while an input method composes in it. One that was drawn anew since isn't on the page. */
 let composingIn: HTMLInputElement | undefined;
+const setComposingIn = (next: typeof composingIn) => void (composingIn = next);
 /** The box has one line. */
 const oneLine = (text: string) => text.replaceAll("\n", " ");
 /**
@@ -472,7 +499,7 @@ async function bringTogether() {
       if (code === "another-person") return;
       if (code === "forbidden" && canWrite) {
         // Made a viewer while this was open.
-        canWrite = (await server!.refs(true).catch(() => undefined))?.role !== "viewer";
+        setCanWrite((await server!.refs(true).catch(() => undefined))?.role !== "viewer");
         if (!canWrite) return (togetherSoon(1000), await render());
       }
       sayThere("offline");
@@ -487,6 +514,7 @@ addEventListener("online", () => started && togetherSoon());
 
 /** It moved here from this device as they opened it, so its changes are theirs. */
 let adopted = false;
+const setAdopted = (next: typeof adopted) => void (adopted = next);
 /** The page has the changes of who it is now: what it has from before that was known goes along, never to somebody else. */
 async function followStaged() {
   const now = own.who();
@@ -514,7 +542,7 @@ async function askWhose(who: string) {
   const ids = canWrite ? await unclaimed(id, who) : [];
   if (who !== whose) return;
   asked = ids;
-  someones = ids.length ? "ask" : undefined;
+  setSomeones(ids.length ? "ask" : undefined);
 }
 /** They said whether those are theirs. */
 async function answerWhose(mine: boolean | "undo") {
@@ -530,7 +558,7 @@ async function answerWhose(mine: boolean | "undo") {
     await askWhose(who);
   } else {
     await notTheirs(id, who, ids, mine === false);
-    if (who === whose) someones = mine === false ? "no" : "ask";
+    if (who === whose) setSomeones(mine === false ? "no" : "ask");
   }
   await render();
 }
@@ -556,6 +584,7 @@ const named = (paths: string[]) => showMarks(paths.length > 3 ? `${paths.slice(0
 
 /** Counts edits kept, undone or dropped: one finishing after a later one (a slow ⌘S, then another) stages nothing. */
 let edits = 0;
+const countEdit = () => ++edits;
 
 async function stage(p: string, data: Uint8Array | null) {
   const committedFile = await isCommitted(p);
@@ -588,7 +617,7 @@ async function undo(p: string) {
   changes.delete(p);
   draftSoon();
   if (path === p) {
-    editing = false;
+    setEditing(false);
     // An added file is gone with its change: show its folder.
     if (isFile && !(await isCommitted(p).catch(() => false))) return openPath(parentDir(p), false);
   }
@@ -604,7 +633,7 @@ function discard() {
   changeEdits((all) => all.filter((k) => !typed.some((d) => isOf(d.branch, d.path)(k))));
   changes = new Map();
   message = "";
-  editing = false;
+  setEditing(false);
   draftSoon();
   void render();
 }
@@ -651,11 +680,11 @@ async function commit(typed?: { name: HTMLInputElement; email: HTMLInputElement 
     const [staged, said] = [new Map(changes), message];
     const oid = await repo.commit({ branch, message: said, author, changes: staged, expect: tip ?? null });
     own.keep(AUTHOR_KEY, author);
-    editingAuthor = false;
+    setEditingAuthor(false);
     // What was staged or written meanwhile, here or in another window, isn't in it.
     changes = new Map([...changes].filter(([p, data]) => !staged.has(p) || !same(staged.get(p), data)));
     if (message === said) message = "";
-    editing = false;
+    setEditing(false);
     // One of them changed again, here or there, was changed on this commit: at the next, nobody else has changed it since.
     const blobs = new Map(await Promise.all([...staged].map(async ([p, data]) => [p, data && (await blobId(data))] as const)));
     for (const [p, blob] of blobs) if (changes.has(p)) bases.set(p, blob);
@@ -699,14 +728,14 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLengt
 /** Asks whether an upload replaces `paths`, files with changes not committed yet, goes beside them, or doesn't happen. */
 function ask(paths: string[]): Promise<Answer> {
   return new Promise((resolve) => {
-    asking = {
+    setAsking({
       paths,
       answer: (a) => {
-        asking = undefined;
+        setAsking(undefined);
         redraw();
         resolve(a);
       },
-    };
+    });
     redraw();
   });
 }
@@ -750,15 +779,15 @@ async function stageFiles(files: Map<string, Uint8Array>, into: string, label: s
   // All of them or none: a folder that can't be read throws before the first is staged.
   const was = new Map(await Promise.all([...at.keys()].map(async (p) => [p, await oidAt(p)] as const)));
   for (const [p, data] of at) put(p, data, was.get(p) ?? null);
-  if (!message) message = label;
+  if (!message) setMessage(label);
   draftSoon();
   say(`${files.size} ${files.size === 1 ? "file" : "files"} ready to commit.`);
   await go(() => {
-    view = "code";
-    path = into;
-    isFile = false;
-    creating = undefined;
-    editing = false;
+    setView("code");
+    setPath(into);
+    setIsFile(false);
+    setCreating(undefined);
+    setEditing(false);
   });
   return true;
 }
@@ -805,7 +834,7 @@ const imports = {
     say(`Importing ${file.name}…`, 0);
     try {
       await repo.importBundle(new Uint8Array(await file.arrayBuffer()));
-      branch = await repo.defaultBranch();
+      setShownBranch(await repo.defaultBranch());
       moveTo(await repo.head(branch));
       await nameAfter(file.name);
       const n = (await repo.branches()).length;
@@ -862,7 +891,7 @@ async function rename(name: string) {
   if (!next || next === meta.name) return;
   // On the server the name is the repository's (its file's title everywhere).
   if (server) await server.setName(next);
-  meta = { ...meta, name: next };
+  setMeta({ ...meta, name: next });
   await putMeta(meta);
   // The file's name is in its address: the clone URL follows it.
   await nameFile();
@@ -1149,7 +1178,7 @@ function AddMenu({ dir }: { dir: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-52">
-        <DropdownMenuItem onSelect={() => void go(() => (creating = dir))}>
+        <DropdownMenuItem onSelect={() => void go(() => setCreating(dir))}>
           <FilePlus />
           Create new file
         </DropdownMenuItem>
@@ -1440,7 +1469,7 @@ function Markdown({ text, p }: { text: string; p: string }) {
   useEffect(() => {
     const linked = linkedSection;
     if (!drawn || !ref.current || !linked || (linked.path !== p && linked.path !== parentDir(p))) return;
-    linkedSection = undefined;
+    setLinkedSection(undefined);
     scrollToSection(ref.current, linked.section);
   }, [drawn]);
   return (
@@ -1472,7 +1501,7 @@ async function readmeBox(p: string): Promise<ReactNode> {
             README
           </span>
           <Grow />
-          {canWrite && <IconButton icon={Pencil} label={showMarks(`Edit ${baseName(p)}`)} onClick={() => void go(() => ((path = p), (isFile = true), (editing = true)))} />}
+          {canWrite && <IconButton icon={Pencil} label={showMarks(`Edit ${baseName(p)}`)} onClick={() => void go(() => (setPath(p), setIsFile(true), setEditing(true)))} />}
         </>
       }
     >
@@ -1496,9 +1525,9 @@ async function startWithReadme() {
   put("README.md", enc(`# ${meta.name}\n`), await oidAt("README.md"));
   draftSoon();
   void go(() => {
-    path = "README.md";
-    isFile = true;
-    editing = true;
+    setPath("README.md");
+    setIsFile(true);
+    setEditing(true);
   });
 }
 
@@ -1525,11 +1554,11 @@ function About({ readmePath }: { readmePath?: string }) {
     void repo.activity(at).then(setActivity, () => setActivity(null));
     void repo.languages(at).then(setLangs, () => setLangs(null));
   }, [at]);
-  const edit = (on: boolean) => ((editingDescription = on), setEditingDesc(on));
+  const edit = (on: boolean) => (setEditingDescription(on), setEditingDesc(on));
   const save = async (text: string) => {
     try {
       await repo.setDescription(text);
-      editingDescription = false;
+      setEditingDescription(false);
       await render();
     } catch (e) {
       fail(e);
@@ -1566,11 +1595,11 @@ function About({ readmePath }: { readmePath?: string }) {
                 if (e.key === "Enter" && !e.shiftKey && !commitFirst(e)) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
-                } else if (escapes(e)) void go(() => (editingDescription = false));
+                } else if (escapes(e)) void go(() => setEditingDescription(false));
               }}
             />
             <span className="flex justify-end gap-1.5">
-              <Button type="button" variant="ghost" size="sm" onClick={() => void go(() => (editingDescription = false))}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => void go(() => setEditingDescription(false))}>
                 Cancel
               </Button>
               <Button type="submit" size="sm">
@@ -1752,20 +1781,20 @@ const own: Own = ownKept({
       kept = { at: nothing() };
       // Nor a page that says what they staged.
       if (changes.has(path)) {
-        path = "";
-        isFile = false;
-        page = { place: "", node: null };
+        setPath("");
+        setIsFile(false);
+        setPage({ place: "", node: null });
       }
-      creating = undefined;
+      setCreating(undefined);
       changes = new Map();
       bases = new Map();
       message = "";
-      someones = undefined;
+      setSomeones(undefined);
       asked = [];
     }
     // At once: until the page is made again, a key could still go into theirs.
-    if (editing) page = { place: "", node: null };
-    editing = false;
+    if (editing) setPage({ place: "", node: null });
+    setEditing(false);
     redraw();
     void render();
   },
@@ -1803,8 +1832,8 @@ async function reopen(): Promise<boolean> {
     const data = await bytesOf(left.path).catch(() => undefined);
     if (path !== at) return false;
     if (!data) continue;
-    path = left.path;
-    isFile = true;
+    setPath(left.path);
+    setIsFile(true);
     return true;
   }
   return false;
@@ -1841,14 +1870,14 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
   const on = branch;
   // An edit left open when Alto put the tab to sleep (or the page went): its editor again, with what was typed.
   const left = keptEdit(p);
-  if (text !== undefined && left && canWrite) editing = true;
+  if (text !== undefined && left && canWrite) setEditing(true);
   if (text !== undefined && editing) {
     let area: HTMLTextAreaElement | null = null;
     const from = () => (area && began.get(area)?.path === p ? began.get(area)!.text : text.replace(/\r\n?/g, "\n"));
     const done = async (value: string) => {
       // Back at the text it began from (a text box reads CRLF as LF): nothing to stage, and a save still finishing
       // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
-      if (value === from()) edits++;
+      if (value === from()) countEdit();
       else {
         // Theirs from another window or device, come in while this was typed: it stays, beside this one.
         const other = changes.get(p);
@@ -1857,7 +1886,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
         if (!(await stageText(p, value, data))) return;
       }
       keepEdit(on, p);
-      editing = false;
+      setEditing(false);
       await render();
     };
     return (
@@ -1873,7 +1902,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             </Editing>
             <Grow />
             {left && left.was !== text.replace(/\r\n?/g, "\n") && <span className={NOTE}>The file changed since you began this edit.</span>}
-            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(on, p), (editing = false), void render())}>
+            <Button variant="ghost" size="sm" onClick={() => (countEdit(), keepEdit(on, p), setEditing(false), void render())}>
               Cancel
             </Button>
             <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text).catch(fail)}>
@@ -1933,7 +1962,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
                   ["Code", true],
                 ] as const
               ).map(([label, on]) => (
-                <button key={label} type="button" aria-pressed={source === on} className={cn(SEGMENT, source === on && SEGMENT_ON)} onClick={() => ((source = on), void render())}>
+                <button key={label} type="button" aria-pressed={source === on} className={cn(SEGMENT, source === on && SEGMENT_ON)} onClick={() => (setSource(on), void render())}>
                   {label}
                 </button>
               ))}
@@ -1952,13 +1981,13 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           <Grow />
           <span className="flex items-center gap-0.5">
             {show && (!md || source) && (
-              <Button variant="ghost" size="sm" aria-pressed={raw} title="Show it as plain text" className="aria-pressed:bg-muted" onClick={() => ((raw = !raw), void render())}>
+              <Button variant="ghost" size="sm" aria-pressed={raw} title="Show it as plain text" className="aria-pressed:bg-muted" onClick={() => (setRaw(!raw), void render())}>
                 Raw
               </Button>
             )}
             {show && <IconButton icon={Copy} label="Copy the file" onClick={() => void copy(text!, "file")} />}
             <IconButton icon={Download} label="Download" onClick={() => download(baseName(p), data)} />
-            {canWrite && show && <IconButton icon={Pencil} label="Edit this file" onClick={() => ((editing = true), void render())} />}
+            {canWrite && show && <IconButton icon={Pencil} label="Edit this file" onClick={() => (setEditing(true), void render())} />}
             {canWrite && <IconButton icon={Trash2} label="Delete this file" className="hover:text-destructive" onClick={() => void remove().catch(fail)} />}
           </span>
         </>
@@ -1986,9 +2015,9 @@ function NewFile({ dir }: { dir: string }) {
     put(p, enc(text), null);
     draftSoon();
     await go(() => {
-      creating = undefined;
-      path = p;
-      isFile = true;
+      setCreating(undefined);
+      setPath(p);
+      setIsFile(true);
     });
   };
   return (
@@ -2024,7 +2053,7 @@ function NewFile({ dir }: { dir: string }) {
               {`New file${dir ? ` in ${showMarks(dir)}/` : ""}`}
             </Editing>
             <Grow />
-            <Button variant="ghost" size="sm" onClick={() => void go(() => (creating = undefined))}>
+            <Button variant="ghost" size="sm" onClick={() => void go(() => setCreating(undefined))}>
               Cancel
             </Button>
             <Button size="sm" title="Keep it with your changes (Ctrl/Cmd+S)" onClick={() => void create(area.current?.value ?? "").catch(fail)}>
@@ -2184,7 +2213,7 @@ async function commitView(oid: string): Promise<ReactNode> {
   return (
     <section aria-label="Commit" className={PAGE}>
       <div className={TOOLBAR}>
-        <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => void go(() => (shownCommit = undefined))}>
+        <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => void go(() => setShownCommit(undefined))}>
           <ChevronLeft />
           Commits
         </Button>
@@ -2338,7 +2367,7 @@ async function branchesView(): Promise<ReactNode> {
               onClick={async () => {
                 setBranch(b);
                 moveTo(await repo.head(b));
-                await go(() => ((view = "code"), (path = ""), (isFile = false)));
+                await go(() => (setView("code"), setPath(""), setIsFile(false)));
               }}
             >
               {showMarks(b)}
@@ -2648,11 +2677,11 @@ async function reposView(): Promise<ReactNode> {
 // --- The commit bar
 
 async function readBar() {
-  if (!changes.size) return void (bar = undefined);
+  if (!changes.size) return void setBar(undefined);
   const paths = [...changes.keys()].sort().slice(0, 50);
   // Whatever can't be read, the bar is there: to commit them, or to drop them.
   const items = await Promise.all(paths.map(async (p) => ({ path: p, status: (await statusOf(p).catch(() => "modified" as const))! })));
-  bar = { n: (bar?.n ?? 0) + 1, items };
+  setBar({ n: (bar?.n ?? 0) + 1, items });
 }
 
 /** What the bar says of where they are. Nothing while they are on the server too. */
@@ -2725,12 +2754,12 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
               aria-label="Commit message"
               className="h-control-lg min-w-48 flex-1"
               onChange={(e) => {
-                message = e.target.value;
+                setMessage(e.target.value);
                 draftSoon(300);
               }}
-              onCompositionStart={(e) => (composingIn = e.currentTarget)}
+              onCompositionStart={(e) => setComposingIn(e.currentTarget)}
               onCompositionEnd={() => {
-                composingIn = undefined;
+                setComposingIn(undefined);
                 draftSoon(300);
               }}
               onKeyDown={enter}
@@ -2749,7 +2778,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
               <span className={META}>
                 <Avatar name={author.name} email={author.email} />
                 {`as ${author.name}`}
-                <Button variant="link" size="xs" className="px-1" onClick={() => ((editingAuthor = true), void readBar().then(redraw))}>
+                <Button variant="link" size="xs" className="px-1" onClick={() => (setEditingAuthor(true), void readBar().then(redraw))}>
                   Change
                 </Button>
               </span>
@@ -2792,8 +2821,8 @@ async function render() {
   if (!started) return;
   const mine = ++renderSeq;
   if (meta.movedTo) {
-    bar = undefined;
-    page = { place: "moved", node: <Moved /> };
+    setBar(undefined);
+    setPage({ place: "moved", node: <Moved /> });
     return redraw();
   }
   await Promise.all([readHeader(), readBar()]);
@@ -2814,16 +2843,16 @@ async function render() {
     node = <Broken why={e instanceof Error ? e.message : String(e)} />;
   }
   if (mine === renderSeq) {
-    page = { place: JSON.stringify([view, branch, path, isFile, creating, editing, shownCommit, historyPath, historyIsFile]), node };
+    setPage({ place: JSON.stringify([view, branch, path, isFile, creating, editing, shownCommit, historyPath, historyIsFile]), node });
     redraw();
   }
 }
 
 async function readHeader() {
   const names = await repo.branches();
-  defaultBranch = await repo.defaultBranch();
+  setDefaultBranch(await repo.defaultBranch());
   if (!names.includes(branch)) names.push(branch);
-  branchNames = names.sort();
+  setBranchNames(names.sort());
 }
 
 // --- On the server, or on this device
@@ -2846,7 +2875,7 @@ async function adopt() {
   }
   // Nothing of it stays on this device; its file says where it went (moved in place: it is this file).
   await deleteRepo(id, true);
-  adopted = true;
+  setAdopted(true);
   say(`Moved ${named ?? "the repository"} to the server.`, 4000);
   if (named) await rename(named);
 }
@@ -3221,7 +3250,7 @@ function Forge() {
       </Boundary>
       {v.started && local && !v.moved && <Notice />}
       {v.someones && <Someones said={v.someones} />}
-      <main ref={(e) => void (scroller = e)} className="min-h-0 flex-1 overflow-y-auto">
+      <main ref={(e) => void setScroller(e)} className="min-h-0 flex-1 overflow-y-auto">
         {/* Each place is a page of its own: nothing typed on one stays on the next. */}
         {v.page.node ? (
           <div key={v.page.place} className="contents">
@@ -3268,10 +3297,10 @@ function Opening({ failed }: { failed?: string }) {
 }
 
 function openRepository() {
-  openFailed = undefined;
+  setOpenFailed(undefined);
   redraw();
   start().catch((e: unknown) => {
-    openFailed = e instanceof Error ? e.message : String(e);
+    setOpenFailed(e instanceof Error ? e.message : String(e));
     redraw();
   });
 }
@@ -3292,7 +3321,7 @@ channel.addEventListener("message", async (e: MessageEvent<{ type: string; id: s
     // Another window kept or committed this person's changes: they come here, beside what this one hasn't kept yet.
     if (await saveStaged()) await render();
   } else if (e.data?.id === id && e.data.type === "meta") {
-    meta = (await getMeta(id)) ?? meta;
+    setMeta((await getMeta(id)) ?? meta);
     void nameFile();
     if (meta.movedTo) await render();
   } else if (view === "repos" && e.data?.type === "meta") await render();
@@ -3321,7 +3350,7 @@ async function start() {
     id = "dev";
   }
   const had = await getMeta(id);
-  meta = had ?? { id, name: NEW_NAME };
+  setMeta(had ?? { id, name: NEW_NAME });
   // Alto moves a file on this device to the person's host as soon as one takes it (signed in), keeping its id: the
   // repository this origin kept for it moves into it below. Signed out, it stays here.
   // A file in the Alto cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
@@ -3332,12 +3361,12 @@ async function start() {
     otherHost = !file.actor.startsWith("cloud-");
     await readOpenWeb();
     const refs = await server.refs();
-    canWrite = refs.role !== "viewer";
+    setCanWrite(refs.role !== "viewer");
     const typed = typedName(file.title);
-    if (refs.name) meta = { ...meta, name: refs.name };
+    if (refs.name) setMeta({ ...meta, name: refs.name });
     else if (typed && meta.name === NEW_NAME) {
       // Made through New with a name: the repository takes it, rather than renaming the file "New repository".
-      meta = { ...meta, name: typed };
+      setMeta({ ...meta, name: typed });
       if (canWrite) await server.setName(typed).catch(() => {});
     }
     await putMeta(meta);
@@ -3361,12 +3390,12 @@ async function start() {
   } catch {
     /* none */
   }
-  branch = remembered && names.includes(remembered) ? remembered : await repo.defaultBranch();
+  setShownBranch(remembered && names.includes(remembered) ? remembered : await repo.defaultBranch());
   moveTo(await repo.head(branch));
   // A person's once it is known who it is (followStaged).
   await saveStaged();
   void nameFile();
-  started = true;
+  setStarted(true);
   await followStaged();
   await reopen();
   await render();
