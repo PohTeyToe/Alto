@@ -1,18 +1,18 @@
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
-import { DownloadProject } from "./Download.tsx";
+import { DownloadProject } from "./download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
 import { goToPlace } from "./arrival.ts";
 import { slugNow } from "./doc-names.ts";
 import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
-import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
-import { PageOptions, Sidebar } from "./Sidebar.tsx";
+import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./docs.tsx";
+import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./reference.tsx";
+import { PageOptions, Sidebar } from "./sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
 const AltoApp = lazy(async () => ({ default: (await import("@alto-os/host/react")).AltoApp }));
-const Source = memo(lazy(() => import("./Source.tsx")));
+const Source = memo(lazy(() => import("./source.tsx")));
 const Transcript = memo(lazy(() => import("./Transcript.tsx")));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",

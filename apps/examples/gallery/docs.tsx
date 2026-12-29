@@ -2,11 +2,11 @@
 import { useEffect, useLayoutEffect, useState, type ComponentType } from "react";
 import { apiPagePath, guides, iconName, mapPages, render, type DocAssets } from "./doc-pages.ts";
 import { goToPlace } from "./arrival.ts";
-import { ArticleBody } from "./Article.tsx";
+import { ArticleBody } from "./article.tsx";
 import { examples } from "./examples.ts";
-import { DownloadProject, useDownload } from "./Download.tsx";
+import { DownloadProject, useDownload } from "./download.tsx";
 import { starters, timetable } from "./published.ts";
-import { REFERENCE_SLUG, ReferencePage } from "./Reference.tsx";
+import { REFERENCE_SLUG, ReferencePage } from "./reference.tsx";
 
 export type DocSection = "concepts" | "examples" | "api" | "spec";
 

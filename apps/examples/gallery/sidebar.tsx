@@ -1,7 +1,7 @@
 // Use the same groups and reading order for the sidebar links and the phone picker.
 // Only the Code tab needs to load a file tree.
 import { useLayoutEffect, useRef } from "react";
-import { API, CONCEPTS, type DocSection } from "./Docs.tsx";
+import { API, CONCEPTS, type DocSection } from "./docs.tsx";
 import { examples } from "./examples.ts";
 
 type Section = Exclude<DocSection, "spec">;

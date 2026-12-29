@@ -1,7 +1,7 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { escapes } from "alto-ui/keys";
-import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
+import { ArticleBody } from "../../../apps/examples/gallery/article.tsx";
 import docs from "virtual:docs";
 import { FreshDocLink } from "./fresh-doc-link";
 import { type readChapter, useDownload } from "./doc-content";

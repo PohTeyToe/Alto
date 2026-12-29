@@ -3,11 +3,11 @@
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/error-boundary.tsx";
 
-import { ArrivalsExample } from "./ArrivalsExample";
-import { Tour } from "./Tour";
-import { CompareExample } from "./CompareExample";
+import { ArrivalsExample } from "./arrivals-example";
+import { Tour } from "./tour";
+import { CompareExample } from "./compare-example";
 
-const FileFormat = lazy(() => import("./FileFormat"));
+const FileFormat = lazy(() => import("./file-format"));
 
 export function ArticleBody({ html, enhance }: { html: string; enhance?: (element: Element, key: number) => ReactNode }) {
   return useMemo(() => {
