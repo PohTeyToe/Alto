@@ -5,7 +5,7 @@ import { getApp, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp } from "../backend/app";
-import { serveBackend } from "../../lib/backend";
+import { serveBackend } from "../backend/port";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
@@ -758,7 +758,7 @@ export function launch(
 
   const connectBackend = (event: MessageEvent, post: FramePost) => {
     // The backend handle: a port the frame made. Its requests carry the
-    // token only from here on (src/lib/backend.ts).
+    // token only from here on (src/runtime/backend/port.ts).
     const port = event.ports[0];
     const id = (event.data as { id?: unknown }).id;
     if (!port) return;

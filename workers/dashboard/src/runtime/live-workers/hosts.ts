@@ -1,7 +1,7 @@
 // The shell's hosts. An app asks for an
 // LiveWorker; the shell picks the host it runs on and routes every request to it.
 //
-// Requests arrive on the backend handle (src/lib/backend.ts) as paths:
+// Requests arrive on the backend handle (src/runtime/backend/port.ts) as paths:
 //   GET  /actors              the user's LiveWorkers on every host
 //   POST /actors/<Name>       a new LiveWorker, on the default host
 //   *    /actor/<id>/<rest>   one LiveWorker, on the host its id names

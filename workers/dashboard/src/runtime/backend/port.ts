@@ -14,20 +14,20 @@
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 
-import { CloudError } from "../platform/cloud/request";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { routeLiveWorker } from "../runtime/live-workers/hosts";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
-import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
-import { controlCall } from "../../../../packages/sdk/src/dbat";
-import { ensureUploaded } from "../apps/install/cloud-bundles";
-import { type BackendApp, buildOf, uploadOf } from "../runtime/backend/app";
-import { backendUrl, pathOf, checkSignedIn, token, signed, jsonError, sendToCloud, cloudSide } from "../runtime/backend/cloud";
-import { allowBuildNetwork } from "../runtime/backend/builds";
-import { dropWarmedInfo, takeWarmedInfo } from "../runtime/backend/warm-info";
-import { dropLiveWorkersCache } from "../runtime/live-workers/listing";
-import { shareCallOf, joinedByShell } from "../runtime/live-workers/sharing";
-import { aiRefusedSince, type Access, liveWorkerOf, accessOf } from "../runtime/backend/access";
+import { CloudError } from "../../platform/cloud/request";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { routeLiveWorker } from "../live-workers/hosts";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
+import { shellOnlyCall } from "../../../../../packages/protocol/src/shell-calls";
+import { controlCall } from "../../../../../packages/sdk/src/dbat";
+import { ensureUploaded } from "../../apps/install/cloud-bundles";
+import { type BackendApp, buildOf, uploadOf } from "./app";
+import { backendUrl, pathOf, checkSignedIn, token, signed, jsonError, sendToCloud, cloudSide } from "./cloud";
+import { allowBuildNetwork } from "./builds";
+import { dropWarmedInfo, takeWarmedInfo } from "./warm-info";
+import { dropLiveWorkersCache } from "../live-workers/listing";
+import { shareCallOf, joinedByShell } from "../live-workers/sharing";
+import { aiRefusedSince, type Access, liveWorkerOf, accessOf } from "./access";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
