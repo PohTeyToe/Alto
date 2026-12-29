@@ -851,6 +851,8 @@ export function launch(
         return watches.gateway(app);
       case "alto:said":
         return watches.conversation(app, data);
+      case "alto:chats":
+        return watches.history(app, data);
       case "alto:installed":
         return watches.installed(app, data);
       case "alto:assistant-key":

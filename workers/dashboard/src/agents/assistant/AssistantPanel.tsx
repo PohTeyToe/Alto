@@ -18,6 +18,7 @@ import { alone, appLoading, appMessage, panelTitle } from "../../components/look
 import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/PlaceGone";
 import { addRoleApp } from "../../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../../lib/public-apps";
+import { HistoryButton } from "./HistoryButton";
 import { front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../account/session";
 import type { AppAgentSession } from "../sessions/agent-start";
@@ -273,6 +274,14 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
       <div className="assistant-head flex-none flex items-center gap-2 h-12 pl-3 pr-2 [--icon:20px] [box-shadow:inset_0_-1px_var(--border)]">
         {assistant.own ? <AltoFace size={20} /> : app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
         <span className={`${panelTitle} px-0! flex-1`}>{name}</span>
+        <HistoryButton
+          history={front.history}
+          onPick={() => {
+            const frame = box.current?.querySelector("iframe");
+            if (frame) focusFrame(frame);
+          }}
+          onLeave={() => !docked && onClose()}
+        />
         {onDock && <IconButton icon="sidebar-right" label="Open in side panel" tip="Open in side panel" size="sm" onClick={onDock} />}
         <IconButton icon={docked ? "sidebar-right" : "cancel-01"} label={`Close ${name}`} tip="Close" size="sm" onClick={onClose} />
       </div>

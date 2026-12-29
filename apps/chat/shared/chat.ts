@@ -8,6 +8,29 @@ export type Head = { id: string; title: string; at: number; rev: number; made?: 
 /** Conversations, the one added to last first. */
 export type State = { chats: Head[] };
 
+/** The conversations as Alto's panel lists them under History (../src/panel.ts). `chats`: none until they are known, the one added to last first. `open`: the one that shows, a new one without. */
+export type Listed = {
+  chats?: { id: string; title: string; at: number; /** It is being answered. */ running?: true }[];
+  open?: string;
+  /** This browser has some from Alto's earlier chat too, which only Chat's own page lists. */
+  earlier?: true;
+};
+
+/** "Today", "Yesterday", or the day: how a list groups conversations. */
+export function dayOf(at: number): string {
+  const day = new Date(at).setHours(0, 0, 0, 0);
+  const today = new Date().setHours(0, 0, 0, 0);
+  if (day === today) return "Today";
+  if (day >= today - 90_000_000) return "Yesterday";
+  return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+/** These by day, the newest first. */
+export function byDay<Chat extends { at: number }>(chats: Chat[]): [day: string, chats: Chat[]][] {
+  const days = new Map<string, Chat[]>();
+  for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
+  return [...days];
+}
+
 /** What a message links to: `to` is a file's or an app's address in Alto, or the id of a conversation here. `icon`: an app's own, a data: address, and `color` the one it is known by. */
 export type Linked = { kind: "file" | "app" | "chat"; to: string; app?: { did: string; name: string; ext?: string }; icon?: string; color?: string };
 /** A picture (a data: address) or a text file, as it was attached, or something linked, with what the assistant may know of it as its text. */

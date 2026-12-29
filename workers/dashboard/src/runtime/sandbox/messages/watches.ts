@@ -74,6 +74,12 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     said = giveTold(front ? undefined : liveFile?.id, (what) => !signal.aborted && post({ type: "alto:said", ...what }));
   }
 
+  function history(app: InstalledApp, data: Record<string, unknown>) {
+    // Chat's alone, in the assistant's panel: its conversations, for the panel's head (agents/assistant/history.ts).
+    if (embed || !front || app.bundleId !== CHAT_ENTRY.id) return;
+    front.history.told(data, post);
+  }
+
   function installed(app: InstalledApp, data: Record<string, unknown>) {
     // alto.onInstalled: only the person's store is told anything (app-install.ts). `dids` missing: it stops listening.
     if (embed || typeof data.id !== "string") return;
@@ -96,11 +102,13 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
     context,
     gateway,
     conversation,
+    history,
     installed,
     dispose() {
       agentsWatch.unwatch();
       offSelection?.();
       offFront?.();
+      front?.history.left(post);
       offGateway?.();
       said?.stop();
       for (const off of watches.values()) off();

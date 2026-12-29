@@ -28,7 +28,7 @@ import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
-import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../shared/chat";
+import { byDay, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop } from "../shared/chat";
 import type { Commands } from "../backend/src/host";
 import { markOf } from "alto-ui/as-seen";
 import { answer, isCut, type Progress } from "./assistant";
@@ -36,6 +36,7 @@ import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { MODES, modeOf, type Mode } from "./modes";
+import { useHistory } from "./panel";
 import { onSaid } from "./said";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -733,12 +734,21 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     keep("model", id);
     setPicked(id);
   };
+  /** The list has a part for Alto's earlier chat. */
+  const earlier = !!old && (old.asked || !onlyHere.length);
+  const answering = Object.keys({ ...others, ...runs }).sort().join(" ");
+  // In Alto's panel the list is its head's History, and this page has none.
+  const listed = useMemo((): Listed => {
+    const ids = new Set(answering.split(" "));
+    return { ...(!loading && { chats: state.chats.map(({ id, title, at }) => ({ id, title, at, ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
+  }, [state.chats, loading, answering, open, earlier]);
+  const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   return (
     <>
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} /> }}
-        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} fresh={fresh && !reading} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} fresh={fresh && !reading} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {reading ? (
@@ -828,15 +838,6 @@ const sameModel = (asked: string, answered: string) => {
 
 const conversations = (n: number) => `${n} ${n === 1 ? "conversation" : "conversations"}`;
 
-/** "Today", "Yesterday", or the day: how the sidebar groups conversations. */
-function dayOf(at: number): string {
-  const day = new Date(at).setHours(0, 0, 0, 0);
-  const today = new Date().setHours(0, 0, 0, 0);
-  if (day === today) return "Today";
-  if (day >= today - 90_000_000) return "Yesterday";
-  return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 /** Where a conversation of Alto's earlier chat is, besides in this browser: nowhere, in the account with long steps cut and big pictures smaller, there but not as it is here now, there in a version that differs both ways, there but for its title or draft, there in one that nobody compared with this, whole with more besides, or whole. */
 type Kept = "here" | "part" | "older" | "apart" | "title" | "unknown" | "more" | "whole";
 
@@ -923,15 +924,13 @@ const ListWait = ({ n }: { n: number }) =>
 
 function List({ old, chats, loading, open, running, onOpen, onNew, fresh, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** A new conversation is what shows. */ fresh: boolean; foot?: ReactNode }) {
   const { closeSheet } = usePanels();
-  const days = new Map<string, Head[]>();
-  for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
   return (
     <Sidebar label="Conversations" foot={foot} nav={onNew && <SidebarItem icon={Add01Icon} selected={fresh} onClick={() => (onNew(), closeSheet())}>New conversation</SidebarItem>}>
       <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
         {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
-        {[...days].map(([day, some]) => (
+        {byDay(chats).map(([day, some]) => (
           <SidebarGroup key={day} label={day}>
             {some.map((c) => (
               <SidebarItem key={c.id} selected={c.id === open} note={running[c.id] ? "…" : undefined} onClick={() => (onOpen(c.id), closeSheet())}>

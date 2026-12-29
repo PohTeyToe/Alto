@@ -11,6 +11,7 @@ import { plainName } from "../../lib/shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID } from "../../shell/tabs/tab-ids";
 import { STORE_NAME } from "../../name";
 import { useTabInfo, useTabSelection } from "../../shell/tabs/tabs";
+import { history, type History } from "./history";
 
 /** What the role is called inside a sentence ("your assistant"). */
 export const ROLE_WORD = ROLES.assistant.title.toLowerCase();
@@ -92,6 +93,8 @@ export interface Front {
   get(): Glance;
   set(next: Glance | null): void;
   subscribe(fn: () => void): () => void;
+  /** And what Chat says there of the conversations it has. */
+  history: History;
 }
 export function front(): Front {
   let now = NOTHING;
@@ -106,5 +109,6 @@ export function front(): Front {
       heard.add(fn);
       return () => void heard.delete(fn);
     },
+    history: history(),
   };
 }
