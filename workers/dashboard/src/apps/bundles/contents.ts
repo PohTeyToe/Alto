@@ -3,9 +3,8 @@ import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integri
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, verifyHead } from "../../../../../packages/app-bundle/src/swbn/range";
-import { readWbn } from "../../../../../packages/app-bundle/src/swbn/wbn";
+import { packedFiles, readWbn } from "../../../../../packages/app-bundle/src/swbn/wbn";
 import { hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { packedFiles } from "../../../../../packages/app-bundle/src/pack";
 import { appManifest } from "./manifest";
 import { appBytes } from "./bytes";
 
@@ -55,9 +54,8 @@ const SHOWN_BYTES = 1 << 20;
 /** Every file of the build the app runs, or of the newest of one that isn't here, as its publisher built them. */
 export async function builtFiles(app: Parameters<typeof appBytes>[0]): Promise<BuiltFile[]> {
   const utf8 = new TextDecoder("utf-8", { fatal: true });
-  return packedFiles(readWbn(innerBundle(new Uint8Array(await appBytes(app))))).map(({ path: at, body }) => {
+  return packedFiles(readWbn(innerBundle(new Uint8Array(await appBytes(app))))).map(({ path: at, body: bytes }) => {
     const path = at.slice(1);
-    const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
     const ext = path.split(".").at(-1)!.toLowerCase();
     const type = PICTURES[ext] ?? FONTS[ext];
     if (type) return { path, size: bytes.length, ...(bytes.length <= SHOWN_BYTES ? { [PICTURES[ext] ? "image" : "font"]: `data:${type};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""))}` } : {}) };

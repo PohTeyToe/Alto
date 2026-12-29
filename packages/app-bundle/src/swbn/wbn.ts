@@ -102,3 +102,11 @@ export function wbnText({ byPath }: Pick<ReturnType<typeof readWbn>, "byPath">):
     return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
   };
 }
+
+/** The files packFiles was given for a .wbn it wrote: its responses minus reserved sandbox paths and directory aliases. */
+export function packedFiles({ responses, byPath }: Pick<WbnReader, "responses" | "byPath">) {
+  const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
+  return responses
+    .filter((r) => r.status === 200 && !r.path.startsWith("/__alto/") && !alias(r.path))
+    .map((r) => ({ path: r.path, body: r.body }));
+}

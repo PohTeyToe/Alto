@@ -181,14 +181,6 @@ export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<str
   };
 }
 
-/** The files packFiles was given for a .wbn it wrote: its responses minus reserved sandbox paths and directory aliases. */
-export function packedFiles({ responses, byPath }: Pick<ReturnType<typeof readWbn>, "responses" | "byPath">): PackFile[] {
-  const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
-  return responses
-    .filter((r) => r.status === 200 && !r.path.startsWith("/__alto/") && !alias(r.path))
-    .map((r) => ({ path: r.path, body: r.body }));
-}
-
 /** The manifest's alto.build in a .wbn, when it has a manifest with one. */
 export function ownBuild(wbn: Uint8Array): number | undefined {
   return readBootManifest(wbn).build;

@@ -1,11 +1,11 @@
 import { committed, done, req } from "../platform/storage/db";
 import { forkedManifest, forkWbn, type ForkedFrom } from "../apps/fork/fork-bundle";
-import { normalizePath, packedFiles, packFiles } from "../../../../packages/app-bundle/src/pack";
+import { normalizePath, packFiles } from "../../../../packages/app-bundle/src/pack";
 import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "../apps/install/signing";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
+import { packedFiles, readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "../runtime/permissions/permissions";
 import { forgetKept } from "../platform/storage/use-kept";
