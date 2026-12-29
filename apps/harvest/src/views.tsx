@@ -15,7 +15,7 @@ export const FILTERS: { state: State; label: string; empty: string; agent?: true
   { state: "invalid", label: "Invalid", empty: "Nothing invalid.", agent: true },
 ];
 
-export const SOURCE_TABS: { source: Source; label: string }[] = [
+const SOURCE_TABS: { source: Source; label: string }[] = [
   { source: "review", label: "Review" },
   { source: "error", label: "Errors" },
   { source: "perf", label: "Perf" },

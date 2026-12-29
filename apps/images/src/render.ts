@@ -181,7 +181,7 @@ export function compose(canvas: HTMLCanvasElement, painted: Painted, look: Look,
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
-export function colored({ data, width, height }: ImageData, color: Look["color"]): ImageData {
+function colored({ data, width, height }: ImageData, color: Look["color"]): ImageData {
   const [a, b, c, d, e, f, g, h, i, j, k, l] = colorMatrix(color) as [number, number, number, number, number, number, number, number, number, number, number, number];
   const out = new ImageData(width, height);
   const to = out.data;
@@ -195,7 +195,7 @@ export function colored({ data, width, height }: ImageData, color: Look["color"]
   return out;
 }
 
-export const FACE = '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+const FACE = '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 /** Where each line of a mark's words stands: the middle of its foot. */
 export function linesOf(mark: Mark, m: Matrix): { size: number; lines: { text: string; x: number; y: number }[] } {
   const [x, y] = at(m, mark.points[0]!, mark.points[1]!);

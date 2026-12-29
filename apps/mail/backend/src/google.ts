@@ -35,7 +35,7 @@ function decodeBody(data: string, contentType: string | undefined): string {
 }
 
 /** The message's text and HTML bodies (the first of each that isn't a file), and its files. */
-export function bodiesOf(root: Part | undefined) {
+function bodiesOf(root: Part | undefined) {
   let text: string | undefined;
   let html: string | undefined;
   const attachments: MailMessage["attachments"] = [];

@@ -36,7 +36,7 @@ export function thinned(points: Points, off: number): Points {
 }
 
 /** Where a mark is in the shown picture's pixels: its line, or about what its words take. */
-export function boxOf(mark: Mark, m: Matrix): { x: number; y: number; w: number; h: number } {
+function boxOf(mark: Mark, m: Matrix): { x: number; y: number; w: number; h: number } {
   if (mark.kind === "text") {
     const [x, y] = at(m, mark.points[0]!, mark.points[1]!);
     const lines = (mark.text ?? "").split("\n");

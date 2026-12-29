@@ -43,9 +43,9 @@ export const SIZES = [0.004, 0.009, 0.018];
 /** SIZES' names, in order. */
 export const SIZE_NAMES = ["Thin", "Medium", "Thick"];
 export const MAX_POINTS = 4000;
-export const MAX_STROKES = 5000;
+const MAX_STROKES = 5000;
 /** The most points (as MAX_POINTS counts them) a board's strokes hold in all: its LiveWorker parses them all at start. */
-export const MAX_BOARD_POINTS = 1_000_000;
+const MAX_BOARD_POINTS = 1_000_000;
 /** How far a point may be from the board's top left, in board widths, either way (validStroke). */
 export const EDGE = { min: -0.5, max: 10 };
 
@@ -59,7 +59,7 @@ export function strokeOf(s: unknown): Stroke | undefined {
 }
 
 /** True for a stroke the backend accepts. */
-export function validStroke(s: unknown): s is Stroke {
+function validStroke(s: unknown): s is Stroke {
   const v = s as Stroke | null;
   return (
     !!v &&

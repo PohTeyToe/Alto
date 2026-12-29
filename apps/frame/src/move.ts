@@ -11,7 +11,7 @@ const BATCH_OPS = 2000;
 const BATCH_BYTES = 512 * 1024;
 
 /** The design this device kept, each node followed by all that is inside it (a node goes in after the frame or group it is inside). */
-export function designToMove(json: string): { nodes: SceneNode[]; viewport: Viewport } | undefined {
+function designToMove(json: string): { nodes: SceneNode[]; viewport: Viewport } | undefined {
   const parsed = parseDoc(json);
   if (!parsed.ok) return undefined;
   const inside = new Map<string | null, SceneNode[]>();
@@ -31,7 +31,7 @@ export function designToMove(json: string): { nodes: SceneNode[]; viewport: View
  * with nothing in it (transact). Only one too large for a request is cut, after something that isn't a group, and the rest
  * is placed by what is there (shiftOf).
  */
-export function createBatches(nodes: readonly SceneNode[]): SceneNode[][] {
+function createBatches(nodes: readonly SceneNode[]): SceneNode[][] {
   const batches: SceneNode[][] = [];
   /** The outermost group each node is in, or is. */
   const groups = new Map<string, string>();

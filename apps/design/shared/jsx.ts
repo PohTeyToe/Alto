@@ -10,7 +10,7 @@ export const syntax = 'Paste expanded Paper JSX with layer-name and inline style
 
 type Resources = { assets?: Style; tokens?: Style; fonts?: Style };
 
-export function parseJsx(input: string, resources: Resources = {}): Layer[] {
+function parseJsx(input: string, resources: Resources = {}): Layer[] {
   if (typeof input !== "string" || input.length > limits.edit) throw new Error("Send up to " + limits.edit + " characters of JSX.");
   let at = 0;
   let count = 0;

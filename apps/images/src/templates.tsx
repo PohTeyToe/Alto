@@ -9,7 +9,7 @@ import type { Shape } from "./make";
 
 /** `shape`: the one it is best in, by its name. `tint`: about the picture's own ground. */
 export type Template = { id: string; name: string; shape: Shape["name"]; tint: string; prompt: string };
-export const TEMPLATES: Template[] = [
+const TEMPLATES: Template[] = [
   { id: "poster", name: "Poster", shape: "Portrait", tint: "#d98a5b", prompt: "A poster with one strong picture and large, clear type. Keep the layout simple enough to read from across a room, and use only the wording given." },
   { id: "interior", name: "Interior design", shape: "Landscape", tint: "#cfa9d6", prompt: "A room, shown as a finished interior. Keep the furniture in proportion and the light believable, and follow the style, size and budget described." },
   { id: "logo", name: "Logo", shape: "Square", tint: "#c9d6df", prompt: "A logo mark that stays recognizable small and large. Use flat shapes and at most two colors, and spell any name exactly as given." },

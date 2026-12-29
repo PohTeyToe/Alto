@@ -32,7 +32,7 @@ export interface CalendarEvent {
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 /** An event id: what Google's look like, nothing that changes the path. */
 const ID = /^[A-Za-z0-9@._+-]{1,1024}$/;
-export const MAX_EVENTS = 250;
+const MAX_EVENTS = 250;
 
 function toEvent(e: Record<string, any>): CalendarEvent {
   const allDay = !!e.start?.date && !e.start?.dateTime;

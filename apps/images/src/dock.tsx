@@ -7,7 +7,7 @@ import { keep, kept } from "alto-ui/kept";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { INKS, type Ink } from "../shared/picture";
 
-export const TOOLS = [
+const TOOLS = [
   { tool: "markup", label: "Markup", icon: HighlighterIcon },
   { tool: "comment", label: "Comment", icon: CommentAdd01Icon },
   { tool: "cut", label: "Remove BG", icon: AiBackgroundEraserIcon },

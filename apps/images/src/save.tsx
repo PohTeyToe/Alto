@@ -8,7 +8,7 @@ import type { Kind } from "./render";
 
 export type Wish = { kind: Kind; by: 0.5 | 1 | 2; marks: boolean };
 const USUAL: Wish = { kind: "png", by: 1, marks: true };
-export const canCopy = () => typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
+const canCopy = () => typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 
 /** `marks`: something is drawn on it, which can be left out. `clear`: some of it is see-through. */
 export function Save({ size, marks, clear, onSave, onCopy }: { size: Size; marks: boolean; clear: boolean; onSave: (wish: Wish) => void; onCopy: (wish: Wish) => void }) {

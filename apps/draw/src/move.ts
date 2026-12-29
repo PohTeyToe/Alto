@@ -10,7 +10,7 @@ import type { Stroke } from "../shared/board";
 const BATCH_BYTES = 256 * 1024;
 
 /** `strokes` in batches, each within what one request carries. */
-export function batches(strokes: readonly Stroke[]): Stroke[][] {
+function batches(strokes: readonly Stroke[]): Stroke[][] {
   const all: Stroke[][] = [];
   let batch: Stroke[] = [];
   let bytes = 0;

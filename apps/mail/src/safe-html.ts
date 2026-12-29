@@ -17,7 +17,7 @@ const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,/i;
 const SAFE_LINK = /^(https?:|mailto:)/i;
 
 /** CSS with nothing that fetches: url()s other than data: images and @import gone. */
-export function quietCss(css: string): { css: string; removed: number } {
+function quietCss(css: string): { css: string; removed: number } {
   let removed = 0;
   const out = css
     .replace(/@import[^;]*;?/gi, () => (removed++, ""))

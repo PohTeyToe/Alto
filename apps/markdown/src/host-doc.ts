@@ -9,7 +9,7 @@ import { SentSaves } from "alto-ui/saves";
 import { channel, deleteDoc, loadDoc } from "./store";
 
 /** What the LiveWorker says it has: `text` with `rev`, and the last save of this page it took (none said: one from before it counted them). */
-export type Doc = { text: string; rev: number; took?: number };
+type Doc = { text: string; rev: number; took?: number };
 
 export const HELD = `Someone else edited this part too. ${keys("mod+s")} keeps your version.`;
 
