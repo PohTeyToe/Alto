@@ -77,7 +77,7 @@ export const COMPONENTS: Pieces = [
   ["ask-bar", "Ask bar", "Where people ask an assistant. The microphone becomes Send once there are words, and Stop while the answer comes."],
   ["suggestions", "Suggestions", "What an assistant offers to do. Press a card for the next one, and its arrow to open it. Swipe it away, or close it, when it is no use."],
   ["voice-bar", "Voice bar", "A spoken conversation that goes on while people do other things. The orb swells with the voice, and a press on it goes back to the conversation."],
-  ["agent-dots", "Agent dots", "An assistant as two eyes. They follow the pointer, blink, look down while it writes and shimmer while it speaks."],
+  ["agent-dots", "Agent dots", "An assistant as two eyes. They hold still, look down while it writes and shimmer while it speaks."],
   ["conversation-search", "Conversation search", "Finds words in a conversation. The rail marks where each one is. Enter goes to the next."],
   ["image-generation", "Image generation", "A picture on its way, with how far it is. It comes into focus when it is done."],
   ["assistant-home", "Assistant home", "How an assistant opens on a phone: a greeting, what it suggests, where to ask, and the app's places.", "page"],

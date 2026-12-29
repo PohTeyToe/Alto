@@ -192,7 +192,7 @@ function tips(touch: boolean): Tip[] {
       art: (
         // Ask Alto: its eyes, and what it asks.
         <span className={`${tipArt} tip-alto gap-2`}>
-          <AgentDots pill still label="Alto" />
+          <AgentDots pill label="Alto" />
           <span className="tip-bubble h-7 py-0 px-3 rounded-full bg-kit-surface shadow-kit-pill text-caption leading-[28px] [transform-origin:0_50%] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.9] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_200ms_var(--kit-ease)_600ms_both]">What do you want to make?</span>
         </span>
       ),

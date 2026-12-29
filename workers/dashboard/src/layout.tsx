@@ -660,7 +660,7 @@ export function Layout() {
                   <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} />
                 </button>
               ) : (
-                <AgentDots pill still glass={clear.ask} label={askName(assistant)} {...face} />
+                <AgentDots pill glass={clear.ask} label={askName(assistant)} {...face} />
               )
             }
           >

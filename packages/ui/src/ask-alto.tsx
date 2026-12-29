@@ -59,7 +59,7 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
   if (!open)
     return (
       <Tip label={busy ? "Alto is working" : "Ask Alto"} side="left">
-        <AgentDots ref={bubble} pill still looking={busy} className="chat-bubble" label={busy ? "Ask Alto: working" : news ? "Ask Alto: answered" : "Ask Alto"} onClick={() => assistant.set({ open: true, news: false })}>
+        <AgentDots ref={bubble} pill looking={busy} className="chat-bubble" label={busy ? "Ask Alto: working" : news ? "Ask Alto: answered" : "Ask Alto"} onClick={() => assistant.set({ open: true, news: false })}>
           {(busy || news) && <span className="chat-news">{busy && <span className="spin chat-spin" />}</span>}
         </AgentDots>
       </Tip>
