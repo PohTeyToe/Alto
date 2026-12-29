@@ -1,16 +1,17 @@
 // Shiplog's page: a repository's commits, drawn as GitHub's commit list is (a timeline, a dot per commit, grouped by
 // day, subject over person and how long ago), newest or oldest first, everyone's or one person's. It opens on the
-// index in the person's home file (backend/index.ts) and brings it up to date from GitHub (src/sync.ts), through
+// index in the person's home file and brings it up to date from GitHub, through
 // Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { Button, Select } from "alto-ui";
 import { ago } from "alto-ui/ago";
+import { errorText } from "alto-ui/error-text";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "./commits";
-import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "./sync";
+import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "../shared/commits";
+import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "../shared/sync";
 
 const REPO = "assistant-ui/alto";
 /** Where each person's index of it is kept: the repo's name when the index was made, before the rename (Dec 17). A stored key never changes. */
@@ -47,7 +48,7 @@ function problemText(e: unknown): string {
   if (e instanceof CloudError && (e.code === "not-connected" || e.code === "reconnect")) return "Connect GitHub in Alto Settings → Connections, then try again.";
   if (e instanceof CloudError && e.code === "denied") return "GitHub is off for this app. Turn it on in App info.";
   if (e instanceof CloudError && e.code === "no-shell") return "Open this app from Alto.";
-  return e instanceof Error ? e.message : String(e);
+  return errorText(e);
 }
 
 /** The person's home file (or the file Alto opened the app on): its LiveWorker keeps the index. */
@@ -65,7 +66,7 @@ function App() {
   const [person, setPerson] = useState("");
   const [order, setOrder] = useState<Order>("newest");
 
-  // Run again by Try again: the index keeps where a sync stopped (sync.ts), so it goes on from there.
+  // Run again by Try again: the index keeps where a sync stopped, so it goes on from there.
   const run = useCallback(() => {
     setProblem(undefined);
     openIndex()

@@ -8,7 +8,7 @@ const short = (sha) => String(sha).slice(0, 8);
 const onMain = (run) => !(run.prepush && !run.confirmedAt);
 
 /**
- * The checks to post for `record` (runner.mjs deploy), asked for by `reasons`: { sha, conclusion, title, summary } each.
+ * The checks to post for `record` (the runner's deploy), asked for by `reasons`: { sha, conclusion, title, summary } each.
  * `recent`: the runs before it, newest first; `state`: the commit live now (`deployed`) and the one that failed last
  * (`failed`). `times`: how long the run took, and its phases as a table.
  */

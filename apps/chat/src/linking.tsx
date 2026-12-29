@@ -1,14 +1,18 @@
 // The "@" of Chat's box: the person's files and apps, by the names Alto gives once they said yes (alto.files.links()), and
 // their other conversations here. A pick is a tag in the words, and goes with the message: of a conversation what was said
-// in it, as it is then; of a file or an app its name and address, which is all Chat may know.
-import { alto, CloudError, type Linkable } from "@alto-os/sdk";
+// in it, as it is then; of a file or an app its name and address, which is all Chat may know. A new tab's field in Alto has
+// the same (workers/dashboard/src/shell/tabs/new-tab-links.tsx), by the names Alto has itself: so nothing here calls the SDK.
+import type { Linkable } from "@alto-os/sdk";
 import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import { errorText } from "alto-ui/error-text";
 import { plainKind } from "alto-ui/file-kinds";
-import { type AnyIcon, byTags, Icon, type Tag } from "alto-ui/kit";
+import { nameMatch } from "alto-ui/find";
+import { Icon, type AnyIcon } from "alto-ui/kit/icons";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
+import { byTags, type Tag } from "alto-ui/kit/tag-field";
+import { ownPicture } from "alto-ui/own-picture";
 import { useEffect, useState, type CSSProperties } from "react";
-import type { Attached, Head, Linked, Message } from "../backend/src/chat";
+import type { Attached, Head, Linked, Message } from "../shared/chat";
 
 const TABS = ["All", "Files", "Apps", "Chats"] as const;
 type Tab = (typeof TABS)[number];
@@ -27,7 +31,10 @@ export type LinkRow = SignRow & { link?: Linked };
 export const iconOf = (link: Linked, name: string): AnyIcon => linkIcon({ kind: link.kind, name, app: { did: "", name: "", ...link.app } });
 
 /** A link as it stands in words: its app's icon, or what it is, and its name in that icon's color. */
-export const tagOf = ({ name, link }: Named): Tag => ({ name, icon: link.icon ? <img src={link.icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" });
+export const tagOf = ({ name, link }: Named): Tag => {
+  const icon = ownPicture(link.icon);
+  return { name, icon: icon ? <img src={icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" };
+};
 
 /** The name a thing gets in `words` as it is linked: its own, the one it has there already, or, where another thing of its name is there, "Untitled (2)", or "report (2).pdf" for a plain file, which is known by its extension. */
 export function nameFor(name: string, link: Linked, words: string, named: Named[]): string {
@@ -97,30 +104,31 @@ const rowOf = (name: string, link: Linked): LinkRow => ({
 
 const linkedOf = ({ kind, url, app: { icon, ...app } }: Linkable): Linked => ({ kind, to: url, app, ...(icon && icon.length < MAX_ICON && { icon, ...(colors.get(icon) && { color: colors.get(icon) }) }) });
 
-/** What the menu offers for what was `typed` after the "@" (undefined: it is closed), by the tab it is on. All has the first few of each. */
-export function useLinks(typed: string | undefined, chats: Head[]) {
+/** What the menu offers for what was `typed` after the "@" (undefined: it is closed), by the tab it is on. All has the first few of each. `load`: the names, asking the person for them where that may be (`ask`). `chats`: the conversations, where they aren't among those. */
+export function useLinks(typed: string | undefined, load: (ask: boolean) => Promise<Linkable[]>, chats?: Pick<Head, "id" | "title">[]) {
   const [tab, setTab] = useState<Tab>("All");
   /** `ask`: Alto hasn't asked the person yet, and may only once they press for it. */
-  const [names, setNames] = useState<{ all?: Linkable[]; ask?: boolean; problem?: string }>();
+  const [names, setNames] = useState<{ all?: Linkable[]; chats?: Pick<Head, "id" | "title">[]; ask?: boolean; problem?: string }>();
   const read = (ask: boolean) =>
-    void alto.files.links({ ask }).then(
+    void load(ask).then(
       (all) => {
-        setNames({ all: all.filter((x) => x.kind !== "chat") });
+        // A conversation's address ends in its id.
+        setNames({ all: all.filter((x) => x.kind !== "chat"), chats: all.flatMap((x) => (x.kind === "chat" ? { id: decodeURIComponent(x.url.slice(x.url.lastIndexOf("/") + 1)), title: x.name } : [])) });
         for (const { app } of all) if (app.icon) readColor(app.icon).catch(() => {});
       },
-      (e: unknown) => setNames((was) => (e instanceof CloudError && e.code === "not-asked" ? { ask: true } : { all: was?.all, problem: errorText(e) })),
+      (e: unknown) => setNames((was) => ((e as { code?: unknown } | null)?.code === "not-asked" ? { ask: true } : { ...was, problem: errorText(e) })),
     );
   useEffect(() => {
     if (typed === undefined) return;
     setTab("All");
     read(false);
   }, [typed === undefined]);
-  const has = (name: string) => name.toLowerCase().includes(typed!);
+  const has = (name: string) => nameMatch(name, typed!) !== undefined;
   const outside = tab === "Files" || tab === "Apps";
   const offers: LinkRow[] = typed === undefined ? [] : [
     ...(names?.all ?? []).filter((x) => has(x.name)).map((x) => rowOf(x.name, linkedOf(x))),
     ...(names?.ask && (!typed || outside) ? [{ kind: "names", label: "Show your files and apps", icon: FolderLibraryIcon, about: "Alto asks once", group: outside ? tab : "Files" }] : []),
-    ...chats.filter((c) => has(c.title)).map((c) => rowOf(c.title, { kind: "chat", to: c.id })),
+    ...(chats ?? names?.chats ?? []).filter((c) => has(c.title)).map((c) => rowOf(c.title, { kind: "chat", to: c.id })),
   ];
   const few = typed ? 6 : 4;
   const rows = tab === "All" ? offers.filter((o, i) => i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab);

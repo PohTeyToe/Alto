@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type EmbedError, type EmbeddedApp } from "@alto-os/host";
-import { AltoApp, type AltoAppProps } from "@alto-os/host/react";
+import { type EmbedError, type EmbeddedApp } from "@alto-os/shell";
+import { AltoApp, type AltoAppProps } from "@alto-os/shell/react";
 
 const SOURCES = [
   { label: "Sunrise", src: "/apps/frame.wbn" },

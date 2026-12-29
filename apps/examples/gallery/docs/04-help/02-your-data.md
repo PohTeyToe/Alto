@@ -15,7 +15,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Chat** keeps conversations and attachments in your account. The provider that answers gets what the app sends, including any attachments. [Check which provider gets a request](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider) if you use AI Gateway. Voice input can send audio to your browser’s speech service or to ElevenLabs. [Check who bills you](../03-ai-and-agents/01-ask-alto.md#which-assistant-am-i-using) and [where you saved your key](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 
-**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page)** keeps its conversation here for your account. Sharing the page doesn’t share the conversation. Even a viewer can ask about the page. The person asking can send the whole page to their AI provider, including code files, comments and resolved threads. Selecting a sentence doesn’t limit that access. Anyone with access to the page sees edits the assistant makes.
+**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page)** keeps its conversation here for your account. Sharing the page doesn’t share the conversation. Even a viewer can ask about the page. The person asking can send the whole page to their AI provider, including code files, comments and resolved threads. Selecting a sentence doesn’t limit that access. Anyone with access to the page sees edits the assistant makes.
 
 **Connections** let apps use services such as GitHub with your permission. To cut off access, [review app permissions and connections](../03-ai-and-agents/02-app-permissions.md). If you pasted a private key into a chat, app or public build, revoke the key with its provider.
 
@@ -25,16 +25,16 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Before you start, use a separate browser profile.** Other people who use the same profile can see work you keep on this device.
 
-**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier, and also what Pages kept here under another host’s sign-in. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, or an app can’t be reached, Alto clears the rest the next time it opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
+**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier, and also what Pages kept here under another host’s sign-in. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, or an app can’t be reached, Alto clears the rest the next time it opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
 
 In [Stickies](../02-projects/00-stickies.md), new guest notes can move into the next person’s empty private board. If you chose **Keep them here**, the notes stay in this browser until someone agrees to move them. Anyone using the same profile can make that choice.
 
-A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, Recents, search and Home. This browser keeps it for when you sign in again.
+A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, the sidebar, search and Home. This browser keeps it for when you sign in again.
 
 1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. For anything still under **This device**, use the app’s own download option if it has one, or copy out the content you need.
-2. If you made an app, open it in **Library → App drafts**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
+2. If you made an app, open it in **Library**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
 3. In **Settings → AI & voice**, choose **Remove from this device** beside your ElevenLabs key or your local Anthropic key. Both can remain after sign-out. Leave other people’s keys alone. **Keep your account key** if you use it on your own devices. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
-4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them in **Manage accounts** too.
+4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of each in **Manage accounts** first.
 5. Close your windows and remove private downloads. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it once you have your copies.
 
 **You don’t need to clear site data to sign out.** Doing so in a shared profile can erase other people’s local work too. [Lending someone your phone?](../01-start-here/04-devices.md#before-you-lend-someone-your-phone) Check what’s still on it first.
@@ -57,6 +57,6 @@ Before you ask for closure, check three things.
 - **Your records.** [Check what you can keep outside Alto](../02-apps-and-files/04-copies-and-trash.md#keep-a-copy-outside-alto) and save your local app drafts. An export is an archive. Uploading it won’t restore a shared file.
 - **Published apps.** [Take down any public page](../05-building-apps/02-publish-an-app.md#take-the-page-down) you want removed. You can do this from Mint even if you lost the draft. People keep their copies. Alto keeps published builds so their files can still run.
 
-Open **Manage accounts → Close account → Write to privacy@assistant-ui.com**. Send the request from your account email. Say if you want to **keep your assistant-ui sign-in** for other products. The team handles requests by hand.
+Open **Manage accounts** and choose your account. Beside **Close account**, choose **Show steps → Write to privacy@assistant-ui.com**. Send the request from your account email. Say if you want to **keep your assistant-ui sign-in** for other products. The team handles requests by hand.
 
 **Can’t sign in?** Write directly to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). See the [privacy policy](https://alto-os.com/privacy) for what Alto keeps and for how long.

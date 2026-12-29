@@ -1,10 +1,10 @@
-// Styles for one place in Alto's shell. Explore's (../src/pages/Explore.tsx imports them with ?scoped; ../vite.config.ts): the landing
+// Styles for one place in Alto's shell. Explore's (its page in the shell imports them with ?scoped): the landing
 // page's own files, as they are, with every rule inside @scope (.explore-page). They draw that page in the shell as they
 // draw the landing page, and reach nothing else of the shell. What a rule says of the document (:root, html, body, #root)
 // it says of the page's element; <main> is its .ex-main; and the theme ([data-theme]) is read from the page's element
 // too. @keyframes, @font-face and @property stay outside: a scope holds no such rule.
-// And the kit's (?scoped=app-info), inside .app-info, for the panel beside Explore, which is Library's
-// (../src/components/ExploreInfo.tsx). An app follows the system's theme, where the shell has its own (<html data-theme>):
+// And the kit's (?scoped=app-info), inside .app-info, for the panel beside Explore, which is Library's,
+// and so on: each ?scoped= import names the class it is kept inside. An app follows the system's theme, where the shell has its own (<html data-theme>):
 // what is for a dark system is there for a dark shell. Its @imports are left out: each file is imported by itself.
 import type { Plugin } from "vite";
 

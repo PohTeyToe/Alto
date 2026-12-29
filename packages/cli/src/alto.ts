@@ -1,7 +1,7 @@
 /**
  * `alto`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
  * commands go by the app's command name: `alto board …` is the Board's tools over MCP through your workspace
- * (board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
+ * (mcp/board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
  * which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on MCP calls its tools
  * (surface.ts, mcp/app.ts).
  *
@@ -9,23 +9,19 @@
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { OWN } from "./edition.ts";
-import { SignedOut, bearer } from "./auth.ts";
-import { agentAt } from "./client.ts";
-import type { BoardEntry } from "./config.ts";
+import { SignedOut } from "./auth.ts";
+import { callToolsWith, followLanesWith } from "./client.ts";
 import { main as board } from "./cli.ts";
 import { boardCommand } from "./mcp/board-app.ts";
 import { runMcp } from "./mcp/app.ts";
-import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
-import { attached } from "./boards.ts";
+import { ITEM_ID } from "./agent-inbox.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { AntigravityError, CodexError, migrateConfig, offerSetup, setup, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
-import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
-import { DRIVE_HELP, driveCommand } from "./drive.ts";
+import { Refused, refusedByCaller, type Out } from "./host.ts";
+import { APPS, COMMANDS, groupHelp } from "./commands.ts";
 import { markInUse, startUpdate, updateNews } from "./self-update.ts";
-import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
-import { callToolsWith, followLanesWith } from "./client.ts";
 import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/lane.ts";
 
 // The boards' and the workspace's events lanes over their MCP servers (mcp/lane.ts), and the writes their tools send
@@ -35,9 +31,6 @@ followLanesWith(followOverMcp);
 callToolsWith({ call: callTool, caps: toolCaps, direct: callDirect, read: readLane });
 
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
-
-/** The apps' commands this CLI has built in. */
-const APPS = new Set(["board"]);
 
 export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 
@@ -55,13 +48,7 @@ Every command:
                                   The first time in a terminal, it asks whether to install the Alto plugin in Claude
                                   Code and a board command too (alto setup installs them at any time). Elsewhere it
                                   only attaches.
-  alto files [--json]             The files attached here that aren't boards (alto board boards lists those).
-  alto headers <name> [--board <PREFIX>]
-                                  The headers that sign a program on this machine in to that file's MCP server, as
-                                  one JSON object (harness-launcher's headersCommand). board: your workspace, or
-                                  the board --board names.
-  alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.
-  alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.
+${groupHelp("files")}
   … --re <item>                   On any command: the write handles that item (the board marks it handled).
   alto detach <name>              Let a file go (a board: alto board detach <PREFIX>).
   alto <name> [--help]            The tools of the file attached as <name>, with their arguments.
@@ -82,16 +69,7 @@ Every command:
                                   Sign in with a file's host (without a URL: each attached board's). Without a URL,
                                   logout and whoami cover every app sign-in kept here; alto host logout ends the
                                   sign-in for host actions.
-${HOST_HELP}
-${DRIVE_HELP}
-  alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
-                                  Your Alto agent sessions (in Alto's Settings, under Agents): one MCP server you
-                                  connect any agent to, and the files you open in it for the agent.
-  alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
-                                  headers (harness-launcher's headersCommand).
-  alto session … --host <host>    The same on a personal host that runs agent sessions (like nomOS), after
-                                  alto session login --host <host> (approved there in person). You open its
-                                  connections and that host's files on its page in Alto.
+${groupHelp("hosts")}
   alto stream                     The attached boards' events, as the plugin's monitor runs it.
   alto events | ping | hook <Event> | skill | connect | rename '<name>' | leave
                                   The Board's commands of these names (alto board help describes each).
@@ -109,9 +87,6 @@ ${DRIVE_HELP}
   alto version | help
 
 Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
-
-/** The commands whose --help is their part of HELP (helpFor). */
-const HELPED = new Set([...OWN, "setup", "files", "headers", "inbox", "dismiss", "host", "hosts", "drive", "session"]);
 
 /** The entries of HELP that name `command` (its first line, `alto <command>` or `| <command>`, and the lines under it); all of it when none does. */
 export function helpFor(command: string): string {
@@ -138,10 +113,8 @@ export function takeRe(argv: string[]): { argv: string[]; re?: string } {
   return { argv: [...argv.slice(0, at), ...argv.slice(at + (argv[at]!.startsWith("--re=") ? 1 : 2))], re };
 }
 
-/** Run by a harness, or for as long as a session: no update starts beside them, and nothing is said (bin/alto.js QUIET has these and READ's too: it can import nothing). */
+/** Run by a harness, or for as long as a session: no update starts beside them, and nothing is said (bin/alto.js QUIET has these and the quiet commands too). */
 const UNATTENDED = new Set(["hook", "stream", "monitor", "events", "mcp", "channel"]);
-/** A program reads what they print, stderr too for some: the news waits for another command. */
-const READ = new Set(["headers", "git-credential"]);
 
 /**
  * What every command does beside its own work, the Board's too, here alone (self-update.ts): starts the CLI's update when
@@ -156,7 +129,8 @@ function besideCommand(argv: readonly string[], io: Out): void {
     return;
   }
   startUpdate();
-  if (READ.has(command) || (command === "session" && rest[0] === "headers") || argv.includes("--json")) return;
+  const quiet = COMMANDS.get(command)?.quiet ?? DEV_COMMANDS.get(command)?.quiet;
+  if (quiet === true || (quiet && rest[0] === quiet.subcommand) || argv.includes("--json")) return;
   const news = updateNews();
   if (news) io.err(news);
 }
@@ -180,8 +154,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   // agent, so only its first one asks this. A -h after -- is an argument, not a question.
   const flags = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
   const asks = command === "agent" ? rest[0] === "--help" || rest[0] === "-h" : flags.includes("--help") || flags.includes("-h");
-  if (asks && HELPED.has(command)) {
-    io.out(helpFor(command === "hosts" ? "host" : command));
+  const local = COMMANDS.get(command);
+  if (asks && ((local && !("hidden" in local)) || command === "setup" || OWN.has(command))) {
+    io.out(helpFor(local && "alias" in local ? local.alias : command));
     return 0;
   }
   switch (command) {
@@ -219,26 +194,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   }
   besideCommand(argv, io);
   try {
-    if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
-    if (command === "drive") return await driveCommand(rest, io);
-    if (command === "session") return await sessionCommand(rest, io);
+    if (local) return await local.run(rest, io);
     if (DEV_COMMANDS.has(command)) return await runDevTool(argv, io);
     if (APPS.has(command)) return await boardCommand(rest, io);
-    if (command === "files") return listFiles(rest, io);
-    if (command === "headers") return await headersCommand(rest, io);
-    if (command === "inbox") {
-      const { found, more } = await inboxOf(attached());
-      io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
-      return 0;
-    }
-    if (command === "dismiss") {
-      const [id, ...why] = rest;
-      if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: alto dismiss <item> '<why it needs nothing>' (alto inbox lists the items).");
-      const board = await dismiss(attached(), id, why.join(" ").trim());
-      if (!board) throw new Usage(`No item ${id} waits on you on your boards (handled already, or another agent's).`);
-      io.out(`Dismissed ${id} on ${board.prefix}: its owner sees why.`);
-      return 0;
-    }
     if (command === "attach") {
       const attached = await attachFile(rest, io);
       if (attached !== undefined) return await afterAttach(attached, io);
@@ -278,7 +236,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 }
 
 /** Names the CLI keeps for itself: never a file's command. */
-const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "headers"]);
+const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS.keys(), ...COMMANDS.keys(), "help", "version", "setup"]);
 
 /**
  * `alto attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its
@@ -331,34 +289,3 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   io.out(`Attached it as ${command}. Its tools: alto ${command} --help`);
   return 0;
 }
-
-/**
- * `alto headers <name>`: what signs another program here in to a file's MCP server (its app token, and this agent under
- * the host's sign-in agent where it has one), as one JSON object. `board`: the Board module's mcp-headers (the
- * workspace, or `--board <PREFIX>`'s board).
- */
-async function headersCommand(argv: string[], io: Out): Promise<number> {
-  const parsed = parseArgs(argv);
-  const name = parsed._[0];
-  if (!name) throw new Usage("Usage: alto headers <name> [--board <PREFIX>] (alto files lists the names; board: your boards).");
-  // Every word but the name, flags before it too (--board AUI board): the name is the first word no flag takes as its value.
-  const at = argv.findIndex((word, i) => word === name && !(i > 0 && argv[i - 1] === "--board"));
-  if (APPS.has(name)) return board(["mcp-headers", ...argv.filter((_, i) => i !== at)], io);
-  const file = files()[name];
-  if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
-  const entry: BoardEntry = { url: file.url, name };
-  // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.
-  const agent = process.env.BOARD_AGENT;
-  const there = agent ? agentAt(entry, agent) : undefined;
-  io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
-  return 0;
-}
-
-function listFiles(argv: string[], io: Out): number {
-  const all = Object.values(files());
-  if (argv.includes("--json")) io.out(JSON.stringify({ files: all }));
-  else if (!all.length) io.out("No files attached here but boards (alto board boards lists those).");
-  else for (const f of all) io.out(`${f.command}  ${f.surface}  ${f.url}`);
-  return 0;
-}
-

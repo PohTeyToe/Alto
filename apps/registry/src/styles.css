@@ -1,11 +1,32 @@
-/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the files and their code Pages' (its sandbox.css),
-   the rest the kit's (alto-ui/kit.css). */
-@import "../../kit/src/styles.css";
+/* Registry's own parts. A piece's cell and the page chrome are Kit's, the files and their code the shared editor's,
+   the rest the kit's (alto-ui/kit). */
+@import "alto-ui/kit.css";
+@import "../../kit/src/styles/layout.css";
+@import "../../kit/src/styles/pieces.css";
+
+@media (max-width: 720px) {
+  /* On a phone the sides are sheets, so the main part needs less room. */
+  .stage.is-layout {
+    height: 280px;
+  }
+}
 
 .lead > code {
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--track);
+}
+/* The registry's name, beside the app's mark. */
+.kit-mark.is-named {
+  gap: 6px;
+  width: auto;
+  max-width: 200px;
+  padding: 0 12px 0 6px;
+}
+.registry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .registry-find {
   width: 240px;
@@ -19,7 +40,7 @@
   color: var(--ink-2);
   text-align: center;
 }
-/* Liquid glass (glass.ts): every background is clear, and each surface is a lens over what is behind it. Glass of the
+/* Liquid glass: every background is clear, and each surface is a lens over what is behind it. Glass of the
    kit's own is clear by itself. */
 @media not (prefers-reduced-transparency: reduce) {
   :root[data-glass] {
@@ -119,6 +140,55 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Icons: small boxes of one size, however many the last row has. */
+.grid.is-svgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
+.cell.is-svg {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-height: 136px;
+  padding-top: 24px;
+}
+.svg-picture {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.stage > .svg-picture,
+.editor-view > .svg-picture {
+  width: 96px;
+  height: 96px;
+}
+.full .stage > .svg-picture {
+  width: min(320px, 60vw);
+  height: min(320px, 60vw);
+}
+.cell.is-svg > h2 {
+  justify-content: center;
+  width: 100%;
+  padding: 0 12px;
+}
+/* The whole box opens it; what is on the box stays over that. */
+.is-svg .cell-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.cell.is-svg > .cell-end {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+}
+@media (hover: hover) {
+  .cell.is-svg:not(:hover, :focus-within) > .cell-end > .ib {
+    opacity: 0;
+  }
+}
 /* A component somebody added, in its frame: as high as what it draws. */
 .view,
 .view-frame {
@@ -138,6 +208,68 @@
   color: var(--ink-2);
   text-align: center;
   text-wrap: pretty;
+}
+/* One over the whole page, Ask Alto's corner too, and under the toasts. */
+.full {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding-top: 46px;
+  background: var(--ground);
+  outline: none;
+  animation: full-in 200ms var(--ease);
+}
+.full[data-out] {
+  animation: full-out 150ms ease-out forwards;
+}
+@keyframes full-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes full-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+.full > .bar {
+  z-index: 1;
+}
+.full > .views {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+.full .stage {
+  place-content: safe center;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+.full .stage.is-layout {
+  align-content: stretch;
+  overflow: hidden;
+}
+.full .stage:has(> .view) {
+  padding: 0;
+}
+.full .source {
+  overflow: auto;
+}
+.full .source pre {
+  max-height: none;
+}
+.full > .command {
+  flex: none;
+}
+@media (max-width: 720px) {
+  .full .looks {
+    display: none;
+  }
 }
 /* Writing one: its words over its files, and how it looks beside them. */
 .editor {
@@ -179,6 +311,18 @@
   .editor-view {
     min-height: 200px;
   }
+  .kit-mark.is-named {
+    width: 32px;
+    padding: 0;
+  }
+  .registry-name,
+  .is-add > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .bar-side:has(> .registry-find) {
     flex: 0 1 auto;
     min-width: 0;
@@ -193,12 +337,5 @@
     justify-content: center;
     width: 32px;
     padding: 0;
-  }
-  .is-add > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }

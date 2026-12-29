@@ -27,7 +27,7 @@ const BUNDLES = "bundles";
  * The builds this copy ran (release.ts RanBuilds). Only goes up; erasing the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
  */
 const HIGHEST_KEY = "highest";
-/** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
+/** An app from a URL: { base } (packages/protocol/src/remote-app-url.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
 
 /** An unsigned bundle from the parent's own URL (alto:load-url). Never alongside a signed one. */
@@ -58,7 +58,7 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
 export interface OriginBinding {
   parent?: string;
   bound?: string;
-  /** On a salted origin (labelInChain, identity.ts), the chain `bound` runs on: what the app shows to prove it (sw.ts PROOF_PATH). */
+  /** On a salted origin (labelInChain, identity.ts), the chain `bound` runs on: what the app shows to prove it (config.ts PROOF_PATH). */
   chain?: string;
 }
 
@@ -209,14 +209,14 @@ export async function matchesBundle(record: StoredResponse, digests: Map<string,
   return expected !== undefined && expected === (await recordDigest(record));
 }
 
-function req<T>(r: IDBRequest<T>): Promise<T> {
+export function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
 }
 
-function done(tx: IDBTransaction): Promise<void> {
+export function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);

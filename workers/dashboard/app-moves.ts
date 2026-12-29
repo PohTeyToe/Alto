@@ -5,8 +5,8 @@
 //     #release, aren't listed there), the same build floor, its feed at feed.json beside it, and the old DID named as
 //     the one it moved from. An app has none there until Mint made its new key (app-new-keys.json);
 //   - on the old host, the old DID's as it is, with AltoMovedTo and the old key's proof once app-moves.json has one for
-//     it (ALTO_APPS_MOVED is "1" in wrangler.jsonc). Landing a proof starts that app's move at the host
-//     (workers/cloud/did-moves.ts), and is Simon's to approve. An app with a set time (workers/cloud/move-times.ts)
+//     it (ALTO_APPS_MOVED is "1" in wrangler.jsonc). Landing a proof starts that app's move at the host,
+//     and is Simon's to approve. An app with a set time
 //     moves for good at the host's first check: taking its proof out cancels nothing. Any other is held 72 hours, and
 //     taking it out while it is pending cancels it. scripts/app-moves.mjs makes the proofs, and its dry-run shows what
 //     landing them changes, and which of the two each app gets.
@@ -32,8 +32,8 @@ export const newDid = (app: string) => `did:web:${NEW_HOST}:apps:${app}`;
 export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
 /**
- * Alto examples was published in a Mint store until it moved here: its old DID, whose document Mint serves
- * (workers/cloud/mint.ts), with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
+ * Alto examples was published in a Mint store until it moved here: its old DID, whose document Mint serves,
+ * with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
  * starts the move, as one in app-moves.json does; taking it out within 72 hours cancels it.
  */
 export const FROM_MINT: { app: string; did: string; proof?: string } = { app: "examples", did: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", proof: "lmMCbEXNtovRzS12t0LEaLDgztHUEbV8R2poMvrVLRZylxJtSfAzxzBrCf-aYF5lsaBa1k4w8w6Q3wmzmWcBnMmXUn_sfz2liXbhDivHqXPHZfIywF1t5Mo2mfQQPmlw" };
@@ -51,7 +51,7 @@ export function firstPartyDids(did: string): string[] {
 
 /**
  * The copy of the app `did` among `apps`: the one that runs as it, else the one on its other first-party DID. Alto's own
- * lists change to the new DIDs at once, and a copy follows its move later (src/lib/did-moves.ts), or not while a host
+ * lists change to the new DIDs at once, and a copy follows its move later, or not while a host
  * holds it back: it is the same app all along, never one to add again.
  */
 export function copyOf<T extends { bundleId?: string }>(apps: Iterable<T>, did: string): T | undefined {

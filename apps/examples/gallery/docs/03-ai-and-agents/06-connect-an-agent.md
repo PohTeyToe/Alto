@@ -28,7 +28,7 @@ In Alto, open the file’s **Share** sheet. Under **Connected agents**, find the
 
 Revoking a connection leaves the person on the file. They can authorize another connection. To stop both the person and their agents, [remove the person](../02-apps-and-files/03-sharing.md#stop-sharing).
 
-To review your connections across files, open **Manage accounts → Agents in your files**.
+To review your connections across files, open **Manage accounts**, choose your account and look under **Agents in your files**.
 
 Disconnect the server in the client as well. Reopen **Share** to check the connection is gone. Earlier edits stay in the file. Revoking access can’t erase data the assistant already copied.
 

@@ -1,0 +1,20 @@
+/* Where things are on the page of an app by itself, and what it says in the app's place. Layout alone: what is drawn is the
+   kit's (its tokens, its pills and its buttons), as small files the page can start with. The shell's own sheet comes with its
+   first menu or dialog (chrome.tsx). */
+@import "alto-ui/kit/shared.css";
+@import "alto-ui/kit/controls.css";
+@import "alto-ui/kit/buttons.css";
+/* The page's ground, as app/index.html has it before anything is drawn. */
+:root { --mini-ground: #ffffff; }
+:root[data-theme="dark"] { --mini-ground: #0a0a0a; }
+.mini { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); font: 13px/18px system-ui, -apple-system, sans-serif; color: var(--kit-ink); background: inherit; }
+.mini button { border: 0; font: inherit; font-weight: 500; cursor: default; outline: none; }
+.mini-page { position: relative; height: 100%; }
+.mini-page iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+/* Over the start of the app's top row, where a kit bar's first pill would be; the app keeps clear of it. */
+.mini-mark { position: absolute; top: 6px; left: 8px; z-index: 2; color: var(--kit-ink); }
+/* Over the frame until it shows. It is covered, not hidden: one that isn't painted tells nobody that it has painted. */
+.mini-cover { position: absolute; inset: 0; z-index: 1; background: var(--mini-ground); }
+.mini-says { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: var(--mini-ground); }
+.mini-says h1 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+.mini-says p { margin: 0 0 4px; max-width: 380px; color: var(--kit-ink-2); overflow-wrap: anywhere; }

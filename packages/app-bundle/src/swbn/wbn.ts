@@ -1,5 +1,5 @@
-// Zero-dependency Web Bundle (version b2) reader on top of cbor.ts.
-// Shared by the sandbox (boot page, service worker), dashboard, @alto-os/host, and Node.
+// Zero-dependency Web Bundle (version b2) reader on top of the CBOR reader.
+// Shared by the sandbox (boot page, service worker), dashboard, @alto-os/shell, and Node.
 import { decodeCbor, readCbor, type CborItem } from "./cbor.ts";
 
 /** A bundle URL's path: what a file is listed and served under. */
@@ -101,4 +101,12 @@ export function wbnText({ byPath }: Pick<ReturnType<typeof readWbn>, "byPath">):
     const res = byPath.get(path);
     return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
   };
+}
+
+/** The files packFiles was given for a .wbn it wrote: its responses minus reserved sandbox paths and directory aliases. */
+export function packedFiles({ responses, byPath }: Pick<WbnReader, "responses" | "byPath">) {
+  const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
+  return responses
+    .filter((r) => r.status === 200 && !r.path.startsWith("/__alto/") && !alias(r.path))
+    .map((r) => ({ path: r.path, body: r.body }));
 }

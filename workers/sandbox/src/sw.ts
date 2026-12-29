@@ -1,70 +1,40 @@
 /// <reference lib="webworker" />
-import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, HANDED_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
-import { agentSource, companionRelayScript, withAgent } from "./inject.ts";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, HANDED_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX } from "./config";
+import { companionRelayScript } from "./inject.ts";
 import {
   bundleDigests,
   clearBundle,
-  forgetRangeHash,
   lookup,
   matchesBundle,
   noteStreamEnded,
-  openStore,
   parseBundle,
-  raiseFloor,
   readOriginMeta,
   readRangeBefore,
   readBundleBytes,
   takeStreamEnded,
   toResponse,
-  writeIdentity,
   type CompanionBundle,
   type OriginMeta,
-  type RangeMeta,
-  type RemoteMeta,
   type StoredResponse,
 } from "./store";
 import { verifyStoredHead } from "../../../packages/app-bundle/src/swbn/verify";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
-import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../../packages/app-bundle/src/swbn/range";
+import { BundleRangeError, keptParts, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type WaitUntil } from "../../../packages/app-bundle/src/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { platformFields } from "../../../packages/app-bundle/src/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../../packages/app-bundle/src/swbn/identity";
-import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../../packages/app-bundle/src/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../../packages/app-bundle/src/swbn/manifest";
 import { compile } from "../../../packages/sdk/src/next/routes";
 import { appPath } from "./app-path";
 import { dispositionName, type SavedFile } from "./downloads";
-import { keepFloor } from "./floor";
-import type { EmptyMessage, EmptyReason } from "../../dashboard/src/lib/empty-reason";
-import { AI_GATEWAY_HOST } from "../../dashboard/src/lib/ai-gateway";
+import type { EmptyReason } from "../../../packages/protocol/src/empty-reason";
+import { AI_GATEWAY_HOST } from "../../../packages/protocol/src/ai-gateway";
+import { getDb, APP_ORIGIN, LABEL, labelFor, originProof, remoteApp } from "./sw/origin";
+import { sourceFor, ranged, rangeApp } from "./sw/range-app";
+import { type Asker, serveRemote, isDocument, serve, text, relayToPage, asFile, emptyPage } from "./sw/answers";
 
 declare const self: ServiceWorkerGlobalScope;
-
-let db: Promise<IDBDatabase> | undefined;
-function getDb() {
-  db ??= openStore().then(
-    (d) => {
-      // Let the store be deleted or upgraded; reopen on the next request.
-      d.onversionchange = () => {
-        d.close();
-        db = undefined;
-      };
-      return d;
-    },
-    (error) => {
-      db = undefined;
-      throw error;
-    },
-  );
-  return db;
-}
-
-/** On an app's companion origin (config.ts), the app's origin: this worker then serves that app's bundle. */
-const APP_ORIGIN = companionApp(self.location.origin);
-/** This origin's label; none on a companion origin, which holds whatever its app vouched for (verifiedBundle). */
-const LABEL = APP_ORIGIN ? undefined : originLabel(self.location.hostname);
 
 /**
  * META (the origin's bundle and binding records) as this worker serves it, one snapshot read in one transaction: read
@@ -77,50 +47,6 @@ let served: OriginMeta | undefined;
 async function servedMeta(database: IDBDatabase, navigate: boolean): Promise<OriginMeta> {
   if (navigate || !served) served = await readOriginMeta(database);
   return served;
-}
-
-/**
- * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: id's own label when this
- * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
- * labelFor; this worker has neither the salt nor the key); else none.
- */
-async function labelFor(id: string, meta: Pick<OriginMeta, "parent" | "bound">): Promise<string | undefined> {
-  const own = await labelIn(id).catch(() => undefined);
-  if (!own || !LABEL) return undefined;
-  if (meta.parent && LABEL === (await labelIn(id, meta.parent).catch(() => ""))) return own;
-  if (meta.bound === id) return own;
-  return undefined;
-}
-
-/**
- * PROOF_PATH: on a salted origin, the app the boot page bound it to and the chain it checked, `{ did, chain }`, once
- * they still hash to this origin's label. The app could write the record, but a record that doesn't hash to the label
- * proves nothing, so it gains nothing by it.
- */
-async function originProof(): Promise<Response> {
-  const none = () => new Response("Not a salted origin.", { status: 404, headers: { "cache-control": "no-store" } });
-  try {
-    const meta = await readOriginMeta(await getDb());
-    if (!LABEL || !meta.bound || !meta.chain || !(await labelOnChain(LABEL, meta.bound, meta.chain))) return none();
-    return new Response(JSON.stringify({ did: meta.bound, chain: meta.chain }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  } catch {
-    return none();
-  }
-}
-
-const COMPANION_ORIGIN = APP_ORIGIN ? undefined : companionOrigin(self.location.origin);
-let cachedAgent: { parent: string | null; script: string } | undefined;
-
-/**
- * The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in, one a page of
- * this origin made, or one the recorded parent opened directly. With it, the responder that hands the app's companion
- * origin its bundle.
- */
-function agent(parent: string | null): string {
-  if (cachedAgent?.parent !== parent) {
-    cachedAgent = { parent, script: agentSource(parent, COMPANION_ORIGIN) };
-  }
-  return cachedAgent.script;
 }
 
 /** The bundle this origin serves, checked: what each of its responses must be (bundleDigests), and its manifest's pages for a companion origin. */
@@ -273,154 +199,10 @@ async function verifiedLookup(database: IDBDatabase, meta: OriginMeta, path: str
   return "tampered";
 }
 
-let remote: { meta: OriginMeta; app: RemoteMeta | undefined } | undefined;
-/**
- * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
- * origin's label (no salt). Checked once per META snapshot (servedMeta).
- */
-async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {
-  if (remote?.meta !== meta) {
-    const r = meta.remote;
-    const parent = meta.parent;
-    const ok = r && LABEL && parent && LABEL === (await labelIn(r.base, parent).catch(() => ""));
-    remote = { meta, app: ok ? r : undefined };
-  }
-  return remote.app;
-}
-
-// --- Range-loaded bundles (packages/app-bundle/src/swbn/range.ts): a signed bundle at a URL,
-// read a file at a time. The host is never trusted: the head was verified
-// like an install (boot.ts), its signatures are checked again here, and every
-// byte is checked against the signed head before the page gets it.
-
-/**
- * One reader per bundle URL and head, so a host without Range support is read whole once. The reader must not
- * outlive its head: it keeps such a host's whole file, and a new version published at the same URL has other bytes.
- */
-const sources = new Map<string, { hash: string; source: HttpRangeSource }>();
-function sourceFor(url: string, hash: string): HttpRangeSource {
-  let held = sources.get(url);
-  if (held?.hash !== hash) sources.set(url, (held = { hash, source: new HttpRangeSource(url) }));
-  return held.source;
-}
-
-/**
- * A bundle's reads, telling this origin's pages (inject.ts, then the shell) when its host no longer has the build: the
- * shell moves the app to its feed's newest (workers/dashboard/src/sandbox/sandbox.ts), as an open session two builds behind needs.
- */
-function tellingGone(source: RangeSource): RangeSource {
-  return {
-    read: (start, end) =>
-      source.read(start, end).catch(async (error: unknown) => {
-        if (error instanceof BundleRangeError && error.code === "gone") {
-          for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "alto:gone" });
-        }
-        throw error;
-      }),
-  };
-}
-
-/**
- * RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache. A miss
- * (the app cleared its caches, or the browser stopped keeping them: range.ts keeping) makes the next open ask the parent
- * for the bundle again (forgetRangeHash), and read it from the cache as it is then.
- */
-const localOnlySource = (hash: string): RangeSource => ({
-  read: async () => {
-    if (ranged?.hash === hash) ranged = undefined;
-    await forgetRangeHash(await getDb(), hash).catch(() => {});
-    throw new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing");
-  },
-});
-
-let rechecking: Promise<void> | undefined;
-/**
- * Offline-first DID key-revocation re-check: runs in event.waitUntil on navigations so opening an app never waits on
- * did.json (both direct opens and boot.html opens). Offline or slow answers keep the cached copy; a DID document that
- * no longer lists the signing key drops the stored bundle for the next open.
- */
-function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => void) {
-  const { identity } = checked;
-  if (rechecking || identity.method === "key" || !self.navigator.onLine) return;
-  const age = Date.now() - identity.verifiedAt;
-  if (age >= 0 && age < KEYS_RECHECK_MS) return;
-  // The build it serves: rangeApp has just set `ranged` to this record's. One without alto.build is build 0.
-  const build = ranged?.hash === checked.hash ? (ranged.bundle.head.list.build ?? 0) : undefined;
-  const job = (async () => {
-    const database = await getDb();
-    if (!(await labelFor(identity.id, await readOriginMeta(database)))) return;
-    // Stops the copies still on screen once the stored build goes. Never interrupts a boot or a new build.
-    const stop = async () => {
-      ranged = null;
-      const pages = await self.clients.matchAll({ type: "window" });
-      if ((await readOriginMeta(database)).range) return;
-      await Promise.allSettled(pages.filter((p) => !new URL(p.url).pathname.startsWith(RESERVED_PREFIX)).map((p) => p.navigate(OPEN_PATH)));
-    };
-    try {
-      const next = await checkIdentity(identity.id, identity.signers);
-      // A floor the DID document raised (identity.ts buildFloorFromDidDocument), kept in the copy's own record as the
-      // boot page keeps it (boot.ts keepFloor): a running build below it stops until the app updates.
-      await keepFloor((f) => raiseFloor(database, f), next, build === undefined ? undefined : { build });
-      await writeIdentity(database, checked, next);
-    } catch (error) {
-      // A confirmed removal stops it too.
-      const stops = error instanceof IdentityError || (error as { code?: unknown } | null)?.code === "below-floor";
-      if (stops && (await clearBundle(database, checked))) await stop();
-    }
-  })()
-    .catch(() => {})
-    .finally(() => {
-      rechecking = undefined;
-    });
-  rechecking = job;
-  waitUntil(job);
-}
-
-let ranged: { hash: string; url: string; bundle: RangeBundle } | null | undefined;
-/**
- * The signed bundle this origin holds (URL-hosted or installed whole), its stored head checked again
- * (signatures, label, identity). Read again on every navigation, so a new
- * version the boot page stored is picked up by the next page.
- */
-async function rangeApp(
-  database: IDBDatabase,
-  navigate: boolean,
-  origin: OriginMeta,
-  waitUntil?: (p: Promise<unknown>) => void,
-): Promise<RangeBundle | undefined> {
-  if (ranged !== undefined && !navigate) return ranged?.bundle;
-  const meta = origin.range;
-  if (!meta || !LABEL) {
-    ranged = null;
-    return undefined;
-  }
-  // The deadline gates opens. A page already running can still read its verified files after this worker restarts.
-  if (navigate && !canOpenCached(meta.identity.id, meta.identity)) return undefined;
-  // The same build opened from another address (or installed whole since) reads from where it is now.
-  if (ranged?.hash === meta.hash && ranged.url === meta.url && ranged.bundle.head.signed.did === meta.identity.id) {
-    if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
-    return ranged.bundle;
-  }
-  try {
-    if (!(await labelFor(meta.identity.id, origin))) throw new Error(`${meta.identity.id} does not run on this origin.`);
-    const head = await verifyStoredHead(meta.block, meta.identity);
-    const source = meta.url ? tellingGone(sourceFor(checkedBundleUrl(meta.url), meta.hash)) : localOnlySource(meta.hash);
-    await migrateRangeCache().catch(() => {});
-    const bundle = new RangeBundle(source, head, cacheStorageBytes(), meta.url ? bundleBatch(checkedBundleUrl(meta.url)) : undefined);
-    ranged = { hash: meta.hash, url: meta.url, bundle };
-    void keepOnly(head).catch(() => {});
-    if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
-  } catch (error) {
-    console.error("[alto] stored range head failed verification", error);
-    ranged = null;
-  }
-  return ranged?.bundle;
-}
-
 let before: { hash: string; bundle: RangeBundle } | undefined;
 /**
  * The build this origin served before its current one, for a page still on it: the shell moves that page once nothing
- * in it waits (workers/dashboard/src/lib/build-moves.ts), and till then it loads the scripts it hasn't yet from its own
+ * in it waits (workers/dashboard/src/apps/updates/build-moves.ts), and till then it loads the scripts it hasn't yet from its own
  * build. Its head is checked as rangeApp checks the current one's.
  */
 async function beforeApp(database: IDBDatabase): Promise<RangeBundle | undefined> {
@@ -432,9 +214,6 @@ async function beforeApp(database: IDBDatabase): Promise<RangeBundle | undefined
   before = { hash: meta.hash, bundle };
   return bundle;
 }
-
-/** Who asks for a file: a fetch event, or a page that saves one (saveFile). */
-type Asker = Pick<FetchEvent, "request" | "clientId" | "resultingClientId" | "waitUntil">;
 
 /** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent, unless `save`d. */
 async function serveRange(
@@ -485,61 +264,6 @@ async function serveRange(
     }
     return text(502, `Alto: ${error instanceof Error ? error.message : String(error)}`);
   }
-}
-
-/**
- * Serves a path of an app from a URL: the same path on its server, read straight from it (fetchOnAppServer: CORS, so
- * the server must send Access-Control-Allow-Origin: *; AUI-889, no proxy). HTML documents get the log/location agent,
- * unless `save`d.
- */
-async function serveRemote(app: RemoteMeta, url: URL, parent: string | null, save = false): Promise<Response> {
-  const upstream = new URL(url.pathname + url.search, app.base);
-  let res: Response;
-  try {
-    res = await fetchOnAppServer(app.base, upstream);
-  } catch (error) {
-    return text(502, `Alto: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  const status = res.status;
-  const type = res.headers.get("content-type") ?? "application/octet-stream";
-  const headers = { "content-type": type, "x-content-type-options": "nosniff" };
-  if (NULL_BODY.has(status)) return new Response(null, { status, headers });
-  if (!save && isDocument(type)) {
-    const page = withAgent(await res.text(), type, headers, { source: agent(parent) });
-    return new Response(page.html, { status, headers: page.headers });
-  }
-  return new Response(res.body, { status, headers });
-}
-
-/**
- * A page that runs the app's scripts, whatever its status (an error page is a page): HTML, or XHTML. Each gets the
- * agent first (inject.ts), which stops it outside the frame its boot page made. (SVG still gets none: frame-policy.md.)
- */
-function isDocument(type: string | undefined): boolean {
-  return /^\s*(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(type ?? "");
-}
-
-/**
- * Serves a stored response. Pages (isDocument) get the log/location agent, or on a companion origin, which has no
- * shell, the relay that lets this worker ask the app for its pin again (inject.ts).
- */
-async function serve(record: StoredResponse, range: string | null, parent: string | null): Promise<Response> {
-  const type = Object.entries(record.headers).find(
-    ([k]) => k.toLowerCase() === "content-type",
-  )?.[1];
-  if (!type || !isDocument(type) || NULL_BODY.has(record.status)) {
-    return toResponse(record, range);
-  }
-  // The app's own Content-Security-Policy headers are kept, each letting the agent's one script run (withAgent).
-  const page = withAgent(new TextDecoder().decode(record.body), type, record.headers, APP_ORIGIN ? { src: COMPANION_RELAY } : { source: agent(parent) });
-  return new Response(page.html, { status: record.status, headers: page.headers });
-}
-
-function text(status: number, body: string) {
-  return new Response(body, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
 }
 
 // --- alto.server: requests for the app's server go to its page
@@ -622,57 +346,6 @@ async function inBundle(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Hands a request to the page that made it (packages/sdk/src/next/page.ts):
- * it sends route handler requests to the app's server Worker through the backend
- * handle, or runs the server module itself, and model calls to the shell's AI.
- * The response streams back over a MessagePort.
- */
-async function relayToPage(event: Asker): Promise<Response> {
-  const request = event.request;
-  const client = event.clientId ? await self.clients.get(event.clientId) : undefined;
-  if (!client || client.type !== "window") return text(503, "Alto: only the app's page can reach its server.");
-  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
-  const { port1, port2 } = new MessageChannel();
-  return new Promise<Response>((resolve) => {
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    let settled = false;
-    const stream = new ReadableStream<Uint8Array>({
-      start: (c) => void (controller = c),
-      cancel: () => {
-        port1.postMessage({ op: "abort" });
-        port1.close();
-      },
-    });
-    const timer = setTimeout(() => finish(text(504, "Alto: the app's page did not answer.")), 60_000);
-    const finish = (res: Response) => {
-      clearTimeout(timer);
-      if (!settled) resolve(res);
-      settled = true;
-    };
-    request.signal?.addEventListener("abort", () => port1.postMessage({ op: "abort" }), { once: true });
-    port1.onmessage = (e) => {
-      const m = e.data as { op: string; status?: number; statusText?: string; headers?: [string, string][]; data?: ArrayBuffer; message?: string };
-      if (m.op === "head") {
-        const status = m.status && m.status >= 200 && m.status <= 599 ? m.status : 502;
-        finish(new Response(NULL_BODY.has(status) ? null : stream, { status, statusText: m.statusText, headers: m.headers }));
-      } else if (m.op === "chunk" && m.data) controller?.enqueue(new Uint8Array(m.data));
-      else if (m.op === "end") {
-        controller?.close();
-        port1.close();
-      } else if (m.op === "error") {
-        if (settled) controller?.error(new Error(m.message));
-        else finish(text(502, `Alto: ${m.message}`));
-        port1.close();
-      }
-    };
-    client.postMessage(
-      { type: "alto:server-fetch", url: request.url, method: request.method, headers: [...request.headers], body },
-      body ? [port2, body] : [port2],
-    );
-  });
 }
 
 // The boot page (self-contained: its script and style are inline) and alto-ui's fonts are served cache-first, then
@@ -795,17 +468,6 @@ self.addEventListener("fetch", (event) => {
 const reading = new Map<string, number>();
 
 /**
- * A navigation to a file of no known type (application/octet-stream): every browser saves one, but WebKit takes that
- * type for HTML when it comes from here, and shows the file as text in the app's place. A type it has no name for it saves.
- */
-function asFile(res: Response): Response {
-  if (!/^application\/octet-stream\b/i.test(res.headers.get("content-type") ?? "")) return res;
-  const headers = new Headers(res.headers);
-  headers.set("content-type", "application/x-download");
-  return new Response(res.body, { status: res.status, headers });
-}
-
-/**
  * A GET goes to the app's server only when the app has server routes and the bundle has no file at its path. Static
  * bundle files always win over server routes, so an in-memory range bundle match bypasses routesOf() immediately.
  */
@@ -860,7 +522,7 @@ async function saveFile(event: ExtendableMessageEvent, clientId: string, href: s
 }
 
 /**
- * A parent's quick open (workers/dashboard/src/sandbox/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
+ * A parent's quick open (workers/dashboard/src/runtime/sandbox/sandbox.ts), with no boot page: OPEN_PATH?bundle=<the build the
  * boot page last told it this origin serves>&path=<a page>. The page opens only if this origin serves that build, as
  * its signed head says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else
@@ -909,15 +571,6 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
     reason = "unreadable";
   }
   return emptyPage(reason);
-}
-
-/** The page that tells a parent to boot the app the long way, and why (empty-reason.ts); opened by itself, it says what index.html does. */
-function emptyPage(reason: EmptyReason): Response {
-  const message = JSON.stringify({ type: "alto:empty", reason } satisfies EmptyMessage);
-  return new Response(
-    `<!doctype html><title>Alto sandbox</title><body><script>if(parent!==window)parent.postMessage(${message},"*");else document.body.textContent="No app is loaded in this sandbox. Open one from Alto."</script>`,
-    { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } },
-  );
 }
 
 /**

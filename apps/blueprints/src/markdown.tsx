@@ -44,7 +44,7 @@ const HEADING = /^#{1,6}\s/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const FACT = /^([A-Z][\w /-]{0,30}):\s+(.+)$/;
 
-/** A block's text and the lines of the source it spans (from 1), which a selection in it is quoted by (page.tsx reportSelection). */
+/** A block's text and the lines of the source it spans (from 1), which a selection in it is quoted by (reportSelection). */
 type Block = { text: string; first: number; last: number };
 
 /**

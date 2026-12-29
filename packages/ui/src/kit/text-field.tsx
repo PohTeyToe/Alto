@@ -3,12 +3,12 @@
 import { CancelCircleIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useInField, useName } from "./field";
-import { Tip } from "./index";
+import { Tip } from "./tip";
 import { Icon, type AnyIcon } from "./icons";
 import { keep } from "./keep";
 import { ErrorShake } from "./motion";
 
-/** How long a word takes to go, and how long after the one before it. As in kit.css. */
+/** How long a word takes to go, and how long after the one before it, matching .field-word. */
 const [GO, AFTER] = [400, 40];
 /** Past this many the words go together, so a long line is gone as soon as a short one. */
 const APART = 8;

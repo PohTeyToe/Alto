@@ -5,23 +5,13 @@
 // and this one leaves out what it doesn't know. Times are in milliseconds, `slow` in seconds. The messages are in order;
 // a thread or a pin whose message was deleted while the copy was made is left out on its way in.
 //
-// A copy comes from anywhere, so each part of it is checked as a member's command is (host.ts), with the same limits.
-import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "./community";
-import { EMOJI, type Person, type Store } from "./host";
-
-export const FORMAT = "alto-community";
-
-/** The most a community may say, in characters, to be copied: on its way in a copy is kept beside the file. */
-export const COPY_CHARS = 32 * 1024 * 1024;
-/** The most a copy's parts may be: what is said, and what is around it. */
-export const PARTS_CHARS = 2 * COPY_CHARS;
+// A copy comes from anywhere, so each part of it is checked as a member's command is, with the same limits.
+import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "../../shared/community";
+import { EMOJI } from "./messages";
+import type { Person, Store } from "./store";
+import { FORMAT, COPY_CHARS, type CopyPart } from "../../shared/copy-format";
 
 type CopyMessage = { id: string; channel: string; thread?: string; kind?: AuthorKind; author: string; text: string; at: number; editedAt?: number; replyTo?: string; reactions?: { emoji: string; users: string[] }[]; files?: { name: string; type: string; size: number }[]; mentions?: Mention[]; deleted?: true };
-
-/** The parts of a copy that are lists, in the order they go in: each names only what came before it. */
-export const LISTS = ["categories", "channels", "members", "threads", "messages", "pins"] as const;
-/** A piece of a copy on its way in: the community itself, or some of one of its lists. */
-export type CopyPart = { of: "community" | (typeof LISTS)[number]; items: unknown[] };
 
 /** Messages in one piece of a copy on its way out: all that is in memory at a time. */
 const PIECE = 200;

@@ -1,6 +1,6 @@
-// The runner's Extension Development Host (extensions/runner/extension.ts): a second workbench, this same page in a frame over
+// The runner's Extension Development Host: a second workbench, this same page in a frame over
 // the editor, as a window of its own, running the extension the runner staged. The page opens, reloads and closes the frame for the runner's
-// commands (registered in options/dev-host.ts), hands it a port to Alto's AI (alto-bridge.ts) for its language model, and
+// commands (registered with the workbench's options), hands it a port to Alto's AI for its language model, and
 // sends its extension host's console back to the runner for the Debug Console.
 import { createAltoBridgePort } from "./alto-bridge";
 import { onSchemeChange, scheme } from "./scheme";
@@ -59,7 +59,7 @@ export function devHostCommands(notify: (event: DevHostEvent) => unknown, takeRu
     }
     const pane = document.createElement("section");
     pane.className = "dev-host";
-    // The frame's own prefers-color-scheme is its element's color-scheme, kept as this page's (scheme.ts).
+    // The frame's own prefers-color-scheme is its element's color-scheme, kept as this page's.
     pane.style.colorScheme = scheme();
     const title = document.createElement("header");
     title.append(

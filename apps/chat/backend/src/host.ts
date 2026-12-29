@@ -9,7 +9,7 @@ import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/state
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import type { Originals } from "./originals";
 import { markOf } from "alto-ui/as-seen";
-import { beganBy, DIFFERS, endOf, ID, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type Saw, type State } from "./chat";
+import { beganBy, DIFFERS, endOf, ID, marked, MAX_CHATS, MAX_MESSAGE, titleOf, type Head, type Made, type Message, type Saw, type State, MAX_FAVORITES, sameFavorite, type Favorite } from "../../shared/chat";
 
 /** A conversation from elsewhere: named, and with the time it was last added to. */
 export type Brought = Pick<Head, "id" | "title" | "at" | "made">;
@@ -24,6 +24,12 @@ export type Commands = {
   write(chat: string, message: Message, how?: { there?: boolean; run?: string; over?: string }): { rev: number };
   /** The draft the conversation is about from now on. `saw`: the id of the one it was about for the page, null for none; another one since stays. */
   about(chat: string, made: Made, saw?: string | null): { rev: number };
+  /** Names, pins or archives one, or takes that back. It is neither read again nor newer for it. */
+  mark(chat: string, as: { title?: string; pinned?: boolean; archived?: boolean }): void;
+  /** Stars a model with where it runs, or takes its star off: one of a place, provider and model, so a starred one gets the effort it is starred with now. */
+  favor(what: Favorite, on: boolean): void;
+  /** A copy of one as it is now, `as` its id, to go on another way from there. Both are about the same draft. */
+  fork(chat: string, as: string): void;
   /** One that went on since it was seen stays. */
   remove(chat: string, saw?: Saw): void;
   /** Takes along a conversation from Alto's own chat, in as many calls as its messages need: it is there once `last` came. One that is there already gets the messages it doesn't have, at its end. */
@@ -37,6 +43,9 @@ type Query = (query: string, ...bindings: unknown[]) => Record<string, unknown>[
 /** How much of a conversation one answer brings: a file's answer has room for a few pictures. */
 const PAGE = 2_000_000;
 
+/** What a conversation has or hasn't (chat.ts Marks), a column each. */
+const MARKS = ["pinned", "archived", "named", "forked"] as const;
+
 /** The file's conversations, in its SQLite. */
 export class Store {
   readonly #sql: Query;
@@ -44,14 +53,27 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, at INTEGER NOT NULL, rev INTEGER NOT NULL, made TEXT)`);
     if (!sql(`PRAGMA table_info(chats)`).some((c) => c.name === "original")) sql(`ALTER TABLE chats ADD COLUMN original INTEGER`);
+    for (const mark of MARKS) if (!sql(`PRAGMA table_info(chats)`).some((c) => c.name === mark)) sql(`ALTER TABLE chats ADD COLUMN ${mark} INTEGER`);
     sql(`CREATE TABLE IF NOT EXISTS messages (n INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, UNIQUE (chat, id))`);
     // Who wrote an answer, and the turns of a conversation in their order (chat.ts Saw).
     if (!sql(`PRAGMA table_info(messages)`).some((c) => c.name === "run")) sql(`ALTER TABLE messages ADD COLUMN run TEXT`);
     sql(`CREATE TABLE IF NOT EXISTS turns (n INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, turn TEXT NOT NULL, UNIQUE (chat, turn))`);
+    // The models the person starred (chat.ts Favorite), in the order they were starred.
+    sql(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)`);
+  }
+
+  favorites(): Favorite[] {
+    return this.#sql(`SELECT body FROM favorites ORDER BY n`).map((r) => JSON.parse(String(r.body)) as Favorite);
+  }
+
+  /** All of them, in place of those there were. */
+  keepFavorites(all: Favorite[]) {
+    this.#sql(`DELETE FROM favorites`);
+    for (const one of all) this.#sql(`INSERT INTO favorites (body) VALUES (?)`, JSON.stringify(one));
   }
 
   heads(only?: string): Head[] {
-    return this.#sql(`SELECT id, title, at, rev, made, original, (SELECT turn FROM turns WHERE chat = chats.id ORDER BY n DESC LIMIT 1) AS turn FROM chats WHERE id = coalesce(?, id) ORDER BY at DESC`, only ?? null).map((r) => ({
+    return this.#sql(`SELECT id, title, at, rev, made, original, pinned, archived, named, forked, (SELECT turn FROM turns WHERE chat = chats.id ORDER BY n DESC LIMIT 1) AS turn FROM chats WHERE id = coalesce(?, id) ORDER BY at DESC`, only ?? null).map((r) => ({
       id: String(r.id),
       title: String(r.title),
       at: Number(r.at),
@@ -59,6 +81,7 @@ export class Store {
       ...(r.made ? { made: JSON.parse(String(r.made)) as Made } : {}),
       ...(r.original != null ? { original: Number(r.original) } : {}),
       ...(r.turn ? { turn: String(r.turn) } : {}),
+      ...Object.fromEntries(MARKS.flatMap((mark) => (r[mark] ? [[mark, true as const]] : []))),
     }));
   }
 
@@ -89,8 +112,8 @@ export class Store {
 
   keep(head: Head) {
     this.#sql(
-      `INSERT INTO chats (id, title, at, rev, made, original) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, at = excluded.at, rev = excluded.rev, made = excluded.made, original = excluded.original`,
-      head.id, head.title, head.at, head.rev, head.made ? JSON.stringify(head.made) : null, head.original ?? null,
+      `INSERT INTO chats (id, title, at, rev, made, original, pinned, archived, named, forked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title, at = excluded.at, rev = excluded.rev, made = excluded.made, original = excluded.original, pinned = excluded.pinned, archived = excluded.archived, named = excluded.named, forked = excluded.forked`,
+      head.id, head.title, head.at, head.rev, head.made ? JSON.stringify(head.made) : null, head.original ?? null, ...MARKS.map((mark) => (head[mark] ? 1 : null)),
     );
   }
 
@@ -114,6 +137,12 @@ export class Store {
     return this.#sql(`SELECT turn FROM turns WHERE chat = ? AND n > coalesce((SELECT n FROM turns WHERE chat = ? AND turn = ?), 0)`, chat, chat, turn).map((r) => String(r.turn));
   }
 
+  /** What was said in `chat`, and its turns, in `as` too. */
+  copy(chat: string, as: string) {
+    this.#sql(`INSERT INTO messages (chat, id, body) SELECT ?, id, body FROM messages WHERE chat = ? ORDER BY n`, as, chat);
+    this.#sql(`INSERT INTO turns (chat, turn) SELECT ?, turn FROM turns WHERE chat = ? ORDER BY n`, as, chat);
+  }
+
   remove(chat: string) {
     this.#sql(`DELETE FROM messages WHERE chat = ?`, chat);
     this.#sql(`DELETE FROM turns WHERE chat = ?`, chat);
@@ -130,7 +159,7 @@ const sameChat = (store: Store, head: Head, { turn, original, own }: Saw) => (he
 const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 
 const ChatHost = resource(({ store, originals }: { store: Store; originals: Originals }) => {
-  const [state] = useStatewireState<State>(() => ({ chats: store.heads() }));
+  const [state] = useStatewireState<State>(() => ({ chats: store.heads(), favorites: store.favorites() }));
 
   /** `id` with `change` made to it, first in the list. */
   const changed = (id: string, change: (head: Head) => void, turn?: string) => {
@@ -170,8 +199,9 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       store.write(chat, message.id, body, run);
       const turn = message.from === "person" ? message.id : run && (message.going ? run : endOf(run));
       return changed(chat, (head) => {
+        if (message.from === "person") delete head.archived;
         // Named by its first message, which may be sent again, worded otherwise, before anything else is said.
-        if (message.from === "person" && store.ids(chat).size === 1) head.title = titleOf(message.text);
+        if (message.from === "person" && !head.named && store.ids(chat).size === 1) head.title = titleOf(message.text);
       }, turn);
     },
     about(chat: string, made: Made, saw?: string | null) {
@@ -222,6 +252,38 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       const head: Head = { ...state.chats.find((c) => c.id === chat)!, original: at };
       store.keep(head);
       state.chats = state.chats.map((c) => (c.id === chat ? head : c));
+    },
+    favor(what: Favorite, on: boolean) {
+      writer(this);
+      const word = (v: unknown, most = 200): v is string => typeof v === "string" && v.length > 0 && v.length <= most;
+      const { place, provider, model, effort, names } = what ?? ({} as Partial<Favorite>);
+      if (![place, provider, model, names?.place, names?.provider, names?.model].every((v) => word(v)) || (effort !== undefined && !(word(effort, 40) && word(names?.effort, 40)))) throw refuse("bad-favorite", "A favorite names a place, a provider and a model.");
+      const one: Favorite = { place: place!, provider: provider!, model: model!, ...(effort !== undefined && { effort }), names: { place: names!.place, provider: names!.provider, model: names!.model, ...(effort !== undefined && { effort: names!.effort }) } };
+      const rest = (state.favorites ?? []).filter((f) => !sameFavorite(f, one));
+      if (on && rest.length >= MAX_FAVORITES) throw refuse("full", `Chat keeps ${MAX_FAVORITES} favorites. Take the star off one to add another.`);
+      const all = on ? [...rest, one] : rest;
+      store.keepFavorites(all);
+      state.favorites = all;
+    },
+    mark(chat: string, { title, pinned, archived }: { title?: string; pinned?: boolean; archived?: boolean }) {
+      writer(this);
+      there(chat);
+      const head: Head = marked(state.chats.find((c) => c.id === chat)!, { title, pinned, archived });
+      store.keep(head);
+      state.chats = state.chats.map((c) => (c.id === chat ? head : c));
+    },
+    fork(chat: string, as: string) {
+      writer(this);
+      there(chat);
+      if (!isId(as)) throw refuse("bad-id", "A conversation has an id.");
+      // Asked again, as its answer was lost.
+      if (state.chats.some((c) => c.id === as)) return;
+      if (state.chats.length >= MAX_CHATS) throw refuse("full", `Chat keeps ${MAX_CHATS} conversations. Delete some to start another.`);
+      const { title, made, turn } = state.chats.find((c) => c.id === chat)!;
+      const head: Head = { id: as, title, at: Date.now(), rev: 1, named: true, forked: true, ...(made && { made: { ...made } }), ...(turn && { turn }) };
+      store.copy(chat, as);
+      store.keep(head);
+      state.chats = [head, ...state.chats];
     },
     remove(chat: string, saw?: Saw) {
       writer(this);

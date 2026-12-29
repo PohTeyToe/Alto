@@ -158,7 +158,7 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
 
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
- * src/fork/fork.ts), every other file and response order preserved. Checked by repacking to the same bytes; undefined
+ * workers/dashboard/src/apps/fork/fork-bundle.ts), every other file and response order preserved. Checked by repacking to the same bytes; undefined
  * for any other bundle or one without a manifest.
  */
 export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<string, unknown>) => Record<string, unknown>) => Uint8Array) | undefined {
@@ -179,14 +179,6 @@ export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<str
     const body = new TextEncoder().encode(`${JSON.stringify(edit(found.manifest as Record<string, unknown>), null, 2)}\n`);
     return writeAppBundle(toExchange(body), primary ?? "/");
   };
-}
-
-/** The files packFiles was given for a .wbn it wrote: its responses minus reserved sandbox paths and directory aliases. */
-export function packedFiles({ responses, byPath }: Pick<ReturnType<typeof readWbn>, "responses" | "byPath">): PackFile[] {
-  const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
-  return responses
-    .filter((r) => r.status === 200 && !r.path.startsWith("/__alto/") && !alias(r.path))
-    .map((r) => ({ path: r.path, body: r.body }));
 }
 
 /** The manifest's alto.build in a .wbn, when it has a manifest with one. */

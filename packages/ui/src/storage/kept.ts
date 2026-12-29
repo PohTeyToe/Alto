@@ -4,6 +4,7 @@
 // It is in the app's own storage (its origin's localStorage), so it comes back when Alto puts a background tab to sleep and
 // later wakes it, or the page reloads. Each is kept a moment after the last change (and at once as the page goes away),
 // until the app drops it. One left behind (its page never opened again) goes after KEEP_DAYS.
+import { onPageAway } from "./on-page-away";
 import { KEPT } from "./kept-names";
 
 const WAIT_MS = 300;
@@ -83,8 +84,7 @@ function flush() {
 }
 
 if (typeof window !== "undefined") {
-  addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+  onPageAway(flush);
   try {
     const old = Date.now() - KEEP_DAYS * 86_400_000;
     for (let i = localStorage.length - 1; i >= 0; i--) {

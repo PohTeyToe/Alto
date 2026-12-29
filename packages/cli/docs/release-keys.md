@@ -8,6 +8,13 @@ An installed Alto CLI updates itself only to a release that one of the keys in `
 
 Until `BACKUP_KEY` is filled in there is no backup, and CLIs trust the first key alone.
 
+The same keys sign Alto Agent Host's release (`alto agent-host`, `src/agent-host.ts`), in a domain of its own, so a
+signature for one never counts for the other. They are pinned a second time, outside this repository: on the `KEYS`
+line of Alto Agent Host's installer (assistant-ui/harness-sdk, `packages/harness-launcher/alto-launcher/install.sh`),
+which checks a release as root for the one-line install and for `alto-agent-host update`. **Every change of keys is
+made in both places**, and Alto Agent Host is packed again with it. Nothing checks yet that the two agree, and the
+site serves no Alto Agent Host release yet: whoever changes the keys here changes that line by hand.
+
 ## Making the backup key
 
 Do this yourself, on a computer no agent runs on (not the Mac that runs the deploys), with 1Password's `op` signed in to
@@ -32,10 +39,14 @@ your own account. Use a vault that no service account and no agent can read.
    ```
 
    It must end with `src/release.ts pins this key.`
-4. Land that change, with the next 0.0.x version of `@alto-os/cli` in `packages/cli-npm/package.json`: npm's package pins
+4. Put the same public half on the `KEYS` line of Alto Agent Host's installer, after the first key and a space, and
+   pack Alto Agent Host from that commit, with the next version: that release is the one to serve from then on. A
+   server takes the new line when its person runs `alto-agent-host update`, and trusts both keys from then on; a server
+   installed afterwards has both from the start.
+5. Land that change, with the next 0.0.x version of `@alto-os/cli` in `packages/cli-npm/package.json`: npm's package pins
    the same keys. The deploy signs the release with the first key as always, and each install that updates to it trusts
    both keys from then on.
-5. Keep a second copy away from 1Password (a USB stick in a safe, say), in case the account is lost.
+6. Keep a second copy away from 1Password (a USB stick in a safe, say), in case the account is lost.
 
 ## When the first key is lost or leaked
 
@@ -46,9 +57,11 @@ on every release must be signed with a key old installs trust: the old backup.
    too. Whoever has the first key still needs to change what alto-os.com serves before a CLI takes anything from
    them, so check who can deploy to it, and both releases it serves: `curl 'https://alto-os.com/alto-cli.json?names=alto-cli'`,
    and `curl https://alto-os.com/appos-cli.json`, the one CLIs before 0.1.5 take. The same key signs both.
-2. Make a new backup key (above, steps 1 and 5, with another title).
+2. Make a new backup key (above, steps 1 and 6, with another title).
 3. In `src/release.ts`, in one commit: `FIRST_KEY` is the old backup's public half, `BACKUP_KEY` the new one's. The old
    first key goes. Fix the comments. Don't land it yet.
+   The installer's `KEYS` line gets the same two keys, without the old first one. Pack Alto Agent Host from that, with
+   the next version: that release is the one to serve from then on, signed with the old backup as the CLI's is.
 4. Give the deploy runner the old backup's private half as `ALTO_CLI_RELEASE_KEY` (`infra/deploy-runner/README.md`,
    Secrets), and restart it with `install.sh`.
 5. Land the commit, with the next 0.0.x version of `@alto-os/cli` in `packages/cli-npm/package.json`: until npm has it,
@@ -66,3 +79,13 @@ What installs do then:
     release anew (`packages/cli-npm/src/alto.ts`).
   - from the site's URL: `npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'`.
 - **With `ALTO_AUTO_UPDATE=0`:** the same as the above, once somebody runs `alto update`.
+
+What servers with Alto Agent Host do then, once the site serves its releases. Nothing there updates by itself, and until one of these is done a server
+goes on trusting the old first key, as root:
+
+- **Installed or updated after the backup was pinned:** `alto-agent-host update`. The installer there trusts the old
+  backup, takes the release it signed, and with it the new `KEYS` line.
+- **From before:** its installer trusts only the old first key and refuses the new release. Run the install line again,
+  `curl -fsSL https://alto-os.com/linux | sh`: it brings the new keys, and its setup goes on where the server was. If
+  the key leaked, do this before any `alto-agent-host update` there, and tell the people who run such
+  servers: whoever has the key and can change what alto-os.com serves could have that update install their program.

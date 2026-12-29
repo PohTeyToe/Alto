@@ -1,16 +1,16 @@
 /**
- * `alto board …`: the Board's tools, over MCP (mcp/app.ts runSpan), through the person's Board workspace attached here
+ * `alto board …`: the Board's tools, over MCP (runSpan), through the person's Board workspace attached here
  * (inbox.json): its own server at `<workspace>/mcp`, and the boards it links (its `boards` tool), each at `<board>/mcp`.
  * A task key names its board (`alto board show AUI-12`), `--board <PREFIX>` names one, a tool that lists across boards
  * (`tasks`) runs on each. No workspace here: the boards attached here (boards.json).
  *
- * What isn't a tool yet runs in the Board module as before (cli.ts): the commands it has itself (its LOCAL: stream,
+ * What isn't a tool yet runs in the Board module as before: the commands it has itself (its LOCAL: stream,
  * hook, session, thread, reply, inbox, agent, routing, …) and `add --message`, told from their words alone, so they
  * never touch the network to be routed; and every command while the Board's files serve no MCP (a build from before
- * alto.mcp, or one that can't be reached: kept a minute, mcp/app.ts spanToolNames). `alto board` alone lists the tools.
+ * alto.mcp, or one that can't be reached: kept a minute, spanToolNames). `alto board` alone lists the tools.
  *
  * Until those are tools, three things the module did around a board's command are done here too: a named date given to
- * `--until` (the workspace's, dates.ts), an agent's ending that names another board's task (moved-ending.ts), and a
+ * `--until` (the workspace's), an agent's ending that names another board's task, and a
  * task the board filed into its person's session (the tool's `_meta["board/session"]`, as the module's session line).
  */
 import { BOOLEANS, parseArgs } from "../args.ts";
@@ -83,7 +83,7 @@ async function intoSession(file: McpFile & { name?: string }, result: { _meta?: 
   }
 }
 
-/** A file of a signed message is checked against the hash its device signed (trust.ts): other bytes are never written. */
+/** A file of a signed message is checked against the hash its device signed: other bytes are never written. */
 async function checkFile(meta: Record<string, unknown> | undefined, sha256: string): Promise<string | undefined> {
   const id = typeof meta?.id === "string" ? meta.id : undefined;
   const hash = id && signedFileHash(id);
@@ -95,7 +95,7 @@ const OPTIONS: SpanOptions = { caller: { name: "alto-cli", version: CLI_VERSION 
 
 /**
  * Whether a command line is the module's whatever the Board's files serve: one of its own commands (LOCAL: hook,
- * stream, session, thread, reply, …; but `attachment get`, a tool now), `add --message` (cli.ts addFromSession), help.
+ * stream, session, thread, reply, …; but `attachment get`, a tool now), `add --message` (addFromSession), help.
  * Told from the words alone, so those commands never touch the network to be routed.
  */
 function moduleOnly(argv: readonly string[]): boolean {
@@ -132,7 +132,7 @@ export async function boardCommand(argv: string[], io: Out): Promise<number> {
   let given = argv;
   if (!argv.includes("--help") && !argv.includes("-h")) {
     const workspace = personalInbox();
-    // A lone `-` is the text on stdin, as in the module's commands (cli.ts main).
+    // A lone `-` is the text on stdin, as in the module's commands.
     given = await withNamedDates(textFromStdin(argv), async () => (workspace ? new WorkspaceClient(workspace, identityOf()).dates() : []));
     const [command, ...rest] = given;
     if (identityOf().agent) {

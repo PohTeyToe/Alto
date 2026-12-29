@@ -1,5 +1,5 @@
 // Google Calendar, read-only (calendar.readonly), through the person's Google account signed in from this file: the
-// sign-in is Alto's apps' one Google sign-in (apps/shared/google/account.ts, Mail's too), with Calendar's scope and API
+// sign-in is Alto's apps' one Google sign-in (Mail's too), with Calendar's scope and API
 // (GOOGLE_CALENDAR). Below: the primary calendar's events, as Calendar shows them.
 import { GoogleError, type GoogleAccount, type GoogleApp } from "../../../shared/google/account";
 import { googleCalendar } from "../../../shared/google/clients";
@@ -32,7 +32,7 @@ export interface CalendarEvent {
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 /** An event id: what Google's look like, nothing that changes the path. */
 const ID = /^[A-Za-z0-9@._+-]{1,1024}$/;
-export const MAX_EVENTS = 250;
+const MAX_EVENTS = 250;
 
 function toEvent(e: Record<string, any>): CalendarEvent {
   const allDay = !!e.start?.date && !e.start?.dateTime;

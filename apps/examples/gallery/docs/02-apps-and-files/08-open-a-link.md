@@ -18,7 +18,7 @@ Others on the file can see your name, handle and picture. Alto leaves out your a
 - **Invitation to your @handle** — [Sign in and check Home](03-sharing.md#open-an-invitation). Check the person and your role, then choose **Accept** or **Decline**.
 - **File address** — It only works if you already have access. Otherwise, ask the owner for an invitation. You may see folder names in the address, but you can’t browse the folder.
 
-To find the file again, open **Library → Shared**.
+To find the file again, open **Library**.
 
 **Can you edit a board without signing in?** An [older Canvas link](03-sharing.md#older-links-made-without-an-account) opens the board directly. Anyone with that link can edit it.
 
@@ -26,6 +26,6 @@ To find the file again, open **Library → Shared**.
 
 | What you received | What to do |
 | --- | --- |
-| An app (`.wbn`) | Choose **+** in the top bar (or **New** in the sidebar on a computer), then **App file → Choose a file**. A copy [sent straight from a draft](06-send-an-app.md#send-a-later-change) won’t update automatically. Ask for the new file. |
+| An app (`.wbn`) | On Home, right-click an empty part, or touch and hold it on a phone, and choose **App file… → Choose a file**. A copy [sent straight from a draft](06-send-an-app.md#send-a-later-change) won’t update automatically. Ask for the new file. |
 | A ZIP from **Export data** | Open `README.txt` inside. It’s an [archive](04-copies-and-trash.md#export-data-zip). You can’t import it as an editable board. Ask the owner to [invite you to edit](03-sharing.md#invite-someone). |
 | A ZIP of app code, usually with `index.html` | [Open the ZIP in the editor](../05-building-apps/03-fork-an-app.md#start-with-a-zip) to make your own app. The sender’s copy stays as it was. |

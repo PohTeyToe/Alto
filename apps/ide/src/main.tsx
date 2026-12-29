@@ -1,49 +1,31 @@
 // IDE's page: a project's files in a sidebar, the open ones as tabs, and the one in front in an editor, live for
-// everyone on the project. The state and the commands are the file's Statewire host's (backend/src/host.ts), over
+// everyone on the project. The state and the commands are the file's Statewire host's, over
 // cloudTransport; an agent's change shows the moment it is made. What is typed is written 600ms after the last key, and
 // kept here until the project has it. A file that changed meanwhile keeps both changes, merged line by line; where both
 // changed the same lines, what is typed stays here and the person picks (useEdits). Which files are open is this page's alone. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { onPageAway, onSaveKey } from "alto-ui/on-page-away";
 import { AppName } from "alto-ui/app-name";
 import { markOf } from "alto-ui/as-seen";
 import { copyText } from "alto-ui/clipboard";
 import { errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Dialog, Field, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, TextField, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Dialog, Field, IconButton, Notice, Sidebar, SidebarItem, TabStrip, TextField, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
-import { Panels, usePanels } from "alto-ui/kit/panels";
+import { Panels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
-import { mergeLines } from "alto-ui/merge-lines";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireSendError, useStatewire, type Statewire } from "statewire";
-import type { Commands, Stale, State } from "../backend/src/host";
+import { useStatewire, type Statewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
+import type { Commands, State } from "../backend/src/host";
 import { Editor, MAX_COLORED } from "./editor";
-
-
-type File = State["files"][number];
-type Folder = { name: string; folders: Folder[]; files: File[] };
-
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-
-/** The files as folders, A to Z: a folder is the part of a path before a slash. */
-function tree(files: File[]): Folder {
-  const root: Folder = { name: "", folders: [], files: [] };
-  for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
-    let at = root;
-    for (const name of file.path.split("/").slice(0, -1)) {
-      let next = at.folders.find((f) => f.name === name);
-      if (!next) at.folders.push((next = { name, folders: [], files: [] }));
-      at = next;
-    }
-    at.files.push(file);
-  }
-  return root;
-}
+import { FileMenu, nameOf, Rows, tree, type File } from "./files-tree";
+import { refusal, useEdits } from "./use-edits";
 
 /**
  * A command as the page shows it before the project answers. Not a write: a file here is always the project's own text at
@@ -58,195 +40,8 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   } else if (command.method === "remove") draft.files = draft.files.filter((f) => f !== file);
 }
 
-/** A command's refusal: its code, and what came with it. */
-const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as { code?: string; payload?: unknown }) : {});
-
-/** What is typed in a file: over `base`, its text at `version`. `clash`: someone else changed the same lines since. `refused`: why the project didn't take it, in its words, until it does. */
-type Edit = { text: string; base: string; version: string; clash?: boolean; refused?: string };
-interface Writes {
-  write: (id: string, text: string, version: string) => Promise<{ version: string }>;
-  /** Writes go unanswered again, while they keep being tried; or none does any longer. Said once each. */
-  late: (yes: boolean) => void;
-  /** Someone else removed a file with text typed in it that the project never had. */
-  removed: (path: string, text: string) => void;
-  /** A new file is gone that the project never made, whatever became of it, and it had text: this is all there is of it. */
-  unmade: (id: string, path: string, text: string) => void;
-}
-
 /** The toast that says saves are still being tried. The others count up from 1. */
 const LATE = 0;
-
-/**
- * What is typed in each file and isn't in the project yet: written 600ms after the last key. Text the project refused
- * stays, so nothing typed is lost, and goes again with the next key or ⌘S. A write whose answer was lost goes again by
- * itself. When the file has changed since the typing began, the two changes are merged and written; where they clash, it
- * waits for the person (keepMine, takeTheirs).
- */
-function useEdits(project: Writes) {
-  // What the page draws from. `edits` stays the same object, so what it answers isn't asked for again by itself.
-  const [shown, show] = useState<Record<string, Edit>>({});
-  const latest = useRef(project);
-  latest.current = project;
-  const [edits] = useState(() => {
-    let typed: Record<string, Edit> = {};
-    const timers = new Map<string, ReturnType<typeof setTimeout>>();
-    /** Each file's writes, one after another: the next is over the text the last one left. */
-    const sending = new Map<string, Promise<boolean>>();
-    /** The files with a write on its way, and the text it brings. */
-    const writing = new Map<string, string>();
-    /** The texts of each file's writes whose answers were lost: the project may have one of them. */
-    const unsure = new Map<string, Set<string>>();
-    /** The files whose writes went unanswered more than once in a row. */
-    const late = new Set<string>();
-    const paths = new Map<string, string>();
-    /** The new files the project hasn't made yet (optimistic, with no version), and what is in each. */
-    const coming = new Map<string, { path: string; text: string }>();
-    /** The files this person removes, whose typing goes with them. */
-    const removing = new Set<string>();
-    const set = (next: Record<string, Edit>) => {
-      typed = next;
-      show(next);
-    };
-    const put = (id: string, edit: Edit) => set({ ...typed, [id]: edit });
-    const drop = (id: string) => {
-      clearTimeout(timers.get(id));
-      timers.delete(id);
-      unsure.delete(id);
-      set(Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id)));
-    };
-    async function write(id: string): Promise<boolean> {
-      let lost = 0;
-      const answered = () => {
-        lost = 0;
-        if (late.delete(id) && !late.size) latest.current.late(false);
-      };
-      for (;;) {
-        const edit = typed[id];
-        if (!edit) {
-          answered();
-          return true;
-        }
-        let version: string;
-        writing.set(id, edit.text);
-        try {
-          ({ version } = await latest.current.write(id, edit.text, edit.version));
-        } catch (e) {
-          writing.delete(id);
-          if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) {
-            // The page is going.
-            if (e instanceof StatewireSendError && "cause" in e.failure && e.failure.cause === "unmount") return false;
-            if (typed[id]) unsure.set(id, new Set(unsure.get(id)).add(edit.text));
-            if (++lost === 2 && late.add(id).size === 1) latest.current.late(true);
-            await new Promise((done) => setTimeout(done, Math.min(1000 * 2 ** (lost - 1), 15_000)));
-            continue;
-          }
-          answered();
-          const { code, payload } = refusal(e);
-          // A file that is gone is keep's to tell.
-          if (code !== "stale") {
-            if (code !== "not-found" && typed[id]) put(id, { ...typed[id], refused: errorText(e) });
-            return false;
-          }
-          const theirs = payload as Stale;
-          const now = typed[id];
-          if (!now) return true;
-          // Their text may be this page's own, by the write whose answer was lost.
-          const own = unsure.get(id)?.has(theirs.text);
-          unsure.delete(id);
-          const both = own ? { text: now.text, clash: false } : mergeLines(now.base, now.text, theirs.text);
-          if (both.clash) {
-            put(id, { ...now, clash: true });
-            return false;
-          }
-          put(id, { text: both.text, base: theirs.text, version: theirs.version });
-          continue;
-        }
-        writing.delete(id);
-        unsure.delete(id);
-        answered();
-        const now = typed[id];
-        // Unless more was typed meanwhile: that goes when its own time comes.
-        if (now?.text === edit.text) drop(id);
-        else if (now) put(id, { text: now.text, base: edit.text, version });
-        return true;
-      }
-    }
-    function send(id: string): Promise<boolean> {
-      clearTimeout(timers.get(id));
-      timers.delete(id);
-      const sent = (sending.get(id) ?? Promise.resolve(true)).then(() => write(id));
-      sending.set(id, sent);
-      return sent;
-    }
-    return {
-      type(file: File, text: string) {
-        const { id } = file;
-        put(id, { ...(typed[id] ?? { base: file.text, version: file.version }), text });
-        clearTimeout(timers.get(id));
-        timers.set(id, setTimeout(() => void send(id), 600));
-      },
-      /** Writes everything typed now. Whether the project took it all. */
-      flush: async () => (await Promise.all(Object.keys(typed).map(send))).every(Boolean),
-      waiting: () => Object.keys(typed).length > 0,
-      /** Whether a new file with something in it isn't in the project yet. */
-      coming: () => [...coming.values()].some(({ text }) => text.trim()),
-      /** Ends a clash with what is typed here on the lines both changed. The rest of their change is kept. */
-      keepMine(file: File) {
-        const edit = typed[file.id];
-        if (!edit) return;
-        put(file.id, { text: mergeLines(edit.base, edit.text, file.text).text, base: file.text, version: file.version });
-        void send(file.id);
-      },
-      /** Ends a clash with the file as the project has it. */
-      takeTheirs: (file: File) => drop(file.id),
-      /** What is in the new file `id`, which wasn't made: whoever takes it here has it from now on, and `unmade` isn't told. */
-      take(id: string): string | undefined {
-        const text = typed[id]?.text ?? coming.get(id)?.text;
-        drop(id);
-        coming.delete(id);
-        return text;
-      },
-      /** Removes a file by `remove`, and what is typed in it. `text`: what the project has; with a write of this page's on its way, it will have that. */
-      async remove(id: string, text: string, remove: (text: string) => Promise<unknown>) {
-        removing.add(id);
-        try {
-          await remove(writing.get(id) ?? text);
-        } finally {
-          removing.delete(id);
-        }
-      },
-      /**
-       * When the project turns out to have a write whose answer was lost, the typing is over that text now. That a file
-       * reads like the typing says nothing else: an undo does too, while the write before it is on its way. What is
-       * typed in a file that is gone goes with it, but is handed over first when someone else removed it.
-       */
-      keep(files: File[]) {
-        for (const file of files) {
-          paths.set(file.id, file.path);
-          if (file.version) coming.delete(file.id);
-          else coming.set(file.id, { path: file.path, text: file.text });
-        }
-        for (const [id, { path }] of [...coming]) {
-          if (files.some((f) => f.id === id)) continue;
-          const text = this.take(id);
-          if (text?.trim() && !removing.has(id)) latest.current.unmade(id, path, text);
-        }
-        for (const [id, edit] of Object.entries(typed)) {
-          const file = files.find((f) => f.id === id);
-          if (file && !writing.has(id) && unsure.get(id)?.has(file.text)) {
-            unsure.delete(id);
-            if (file.text === edit.text) drop(id);
-            else put(id, { text: edit.text, base: file.text, version: file.version });
-          }
-          if (file) continue;
-          drop(id);
-          if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
-        }
-      },
-    };
-  });
-  return { edits, typed: shown };
-}
 
 function Project({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -307,22 +102,13 @@ function Project({ worker }: { worker: LiveWorker }) {
   useEffect(() => {
     if (files) edits.keep(files);
   }, [edits, files]);
-  // ⌘S is Alto's, which saves a draft to a folder and says Saved. With text here still to write it waits for that, and
-  // goes on to Alto only once the project has it. Alto restarting the page waits for it too.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "s" || !edits.waiting()) return;
-      e.preventDefault();
-      const { key, metaKey, ctrlKey } = e;
-      void edits.flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
-    };
-    const leave = () => void edits.flush();
-    document.addEventListener("keydown", onKey);
-    addEventListener("pagehide", leave);
+    const offSave = onSaveKey(() => edits.waiting(), () => edits.flush());
+    const offAway = onPageAway(() => void edits.flush());
     const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !edits.coming() && !loose.size);
     return () => {
-      document.removeEventListener("keydown", onKey);
-      removeEventListener("pagehide", leave);
+      offSave();
+      offAway();
       stop();
     };
   }, [edits]);
@@ -586,41 +372,6 @@ function Project({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** A folder's rows: its folders, each folding, then its files. */
-function Rows({ folder, front, show, menu }: { folder: Folder; front?: string; show: (id: string) => void; menu?: (file: File) => React.ReactNode }) {
-  const { closeSheet } = usePanels();
-  return (
-    <>
-      {folder.folders.map((inside) => (
-        <SidebarSection key={inside.name} label={inside.name}>
-          <div className="folder">
-            <Rows folder={inside} front={front} show={show} menu={menu} />
-          </div>
-        </SidebarSection>
-      ))}
-      {folder.files.map((file) => (
-        // On a phone the sidebar is a sheet: the file takes its place.
-        <SidebarItem key={file.id} selected={file.id === front} onClick={() => (show(file.id), closeSheet())} end={menu?.(file)}>
-          {nameOf(file.path)}
-        </SidebarItem>
-      ))}
-    </>
-  );
-}
-
-function FileMenu({ file, rename, remove }: { file: File; rename: () => void; remove: () => void }) {
-  return (
-    <Menu label={nameOf(file.path)} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
-      <Item icon={Edit02Icon} onSelect={rename}>
-        Rename
-      </Item>
-      <Item icon={Delete02Icon} onSelect={remove}>
-        Remove
-      </Item>
-    </Menu>
-  );
-}
-
 function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   if (worker) return <Project worker={worker} />;
   return (
@@ -630,20 +381,4 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "IDE" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open IDE from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open an IDE file from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void openAppFile("IDE", "Open an IDE file from Alto's Home.").then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

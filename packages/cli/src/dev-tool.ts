@@ -1,16 +1,29 @@
-/**
- * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once Alto's
- * scripts/alto.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
-const LISTED = ["push", "dev", "sign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
-export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
-/** What alto help says of them, beside devCommandsFile(), which it describes. */
-export const DEV_HELP = `alto ${LISTED.join(" | ")} …
+type DevCommand = {
+  optionalTarget?: true;
+  hidden?: true;
+  /** QUIET must also list this command for the fallback launcher. */
+  quiet?: true;
+};
+export const DEV_COMMANDS = new Map<string, DevCommand>([
+  ["push", {}],
+  ["dev", {}],
+  ["sign", {}],
+  ["pack", {}],
+  ["publish", {}],
+  ["promote", {}],
+  ["prune", {}],
+  ["keygen", { optionalTarget: true }],
+  ["origin", {}],
+  ["secrets", {}],
+  ["git-setup", { optionalTarget: true }],
+  ["git-credential", { hidden: true, quiet: true }],
+]);
+const listed = [...DEV_COMMANDS].filter(([, command]) => !command.hidden).map(([name]) => name);
+export const DEV_HELP = `alto ${listed.join(" | ")} …
                                   Build, sign, publish and push apps, or run one in dev mode (alto dev).
                                   alto push --help lists them all. A CLI run from an Alto checkout runs
                                   that checkout's code.`;
@@ -18,7 +31,7 @@ export const DEV_HELP = `alto ${LISTED.join(" | ")} …
 type DevCommands = { devCommand(argv: string[]): Promise<void> };
 
 const here = dirname(fileURLToPath(import.meta.url));
-/** The copy an install ships: the whole CLI as one file, the commands built in (scripts/cli-bundle.ts, scripts/site.mjs). */
+/** The copy an install ships: the whole CLI as one file, the commands built in (bundleCli). */
 const SHIPPED = resolve(here, "../dev-tool/alto.mjs");
 
 /** The commands the one-file CLI has built in (dev/one-file.mjs): it runs those, and looks for no file. */

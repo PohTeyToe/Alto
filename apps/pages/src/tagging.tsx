@@ -4,16 +4,20 @@
 import type { Linkable, LiveWorkerProfile } from "@alto-os/sdk";
 import { FolderLibraryIcon, UserAdd01Icon } from "@hugeicons/core-free-icons";
 import type { Offers } from "alto-ui/ask-alto";
+import { nameMatch } from "alto-ui/find";
 import { Avatar, type AnyIcon } from "alto-ui/kit";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PageMark } from "./glyphs";
 import { linkOf } from "./inline";
 import type { Listed } from "./main";
 import { readPage } from "./reach";
 
 /** The tabs of the "@" menu, and the days it offers, by how far off they are. */
-const TABS = ["All", "People", "Files", "Apps", "Chats"] as const;
+const TABS = ["All", "People", "Files", "Pages", "Apps", "Chats"] as const;
+type Tab = (typeof TABS)[number];
+/** What is outside Pages, which Alto asks the person about once. */
+const OUTSIDE: readonly Tab[] = ["Files", "Apps", "Chats"];
 const DAYS = [["Today", 0], ["Tomorrow", 1], ["Yesterday", -1]] as const;
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 /** A day ("2026-12-26") in the person's own way of writing one. */
@@ -47,9 +51,11 @@ export type Tag = { kind: "tag" | "share" | "names" | "upload"; label: string; i
  * apps' files, their apps, their conversations in Chat, and their pages. All has the first few of each.
  */
 export function useTags(typed: string | undefined, { file, self, members, onMembers, listed, linkable, onLinkable }: TagSources, first: Tag[] = []) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("All");
-  const has = (name: string) => name.toLowerCase().includes(typed!);
-  const outside = tab === "Files" || tab === "Apps" || tab === "Chats";
+  const [tab, setTab] = useState<Tab>("All");
+  /** The tab it opens on next. */
+  const opens = useRef<Tab>("All");
+  const has = (name: string) => nameMatch(name, typed!) !== undefined;
+  const outside = OUTSIDE.includes(tab);
   const offers: Tag[] = typed === undefined ? [] : [
     ...first.filter((k) => has(k.label)),
     ...(members ?? []).filter((m) => m.name && has(m.name)).sort((a, b) => Number(a.id === self) - Number(b.id === self)).map((m): Tag => ({ kind: "tag", label: m.name!, icon: <Avatar name={m.name} image={m.image} size={20} />, about: m.id === self ? "You" : m.role === "viewer" ? "View only" : "Can edit", group: "People", text: `@${m.name}`, href: `person:${m.id}` })),
@@ -72,22 +78,25 @@ export function useTags(typed: string | undefined, { file, self, members, onMemb
     ...(listed.pages ?? []).filter((p) => p.file.actor !== file && has(p.title || "Untitled")).map((p): Tag => ({ kind: "tag", label: p.title || "Untitled", icon: <PageMark icon={p.icon} />, group: "Pages", text: p.title || "Untitled", href: `page:${p.file.actor}`, page: p })),
   ];
   const few = typed ? 6 : 3;
-  const found = tab === "All" ? offers.filter((o, i) => o.group === "People" || i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab || (tab === "Files" && (o.group === "Pages" || !o.group)));
+  const found = tab === "All" ? offers.filter((o, i) => o.group === "People" || i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab || (tab === "Files" && !o.group));
   /** Another tab. Opening one of what is outside Pages is what Alto's question is asked for. */
-  const openTab = (to: (typeof TABS)[number]) => {
+  const openTab = (to: Tab) => {
     setTab(to);
-    if (to !== "All" && to !== "People" && !linkable?.all) onLinkable(true);
+    if (OUTSIDE.includes(to) && !linkable?.all) onLinkable(true);
   };
   useEffect(() => {
     if (typed === undefined) return;
-    setTab("All");
+    setTab(opens.current);
     onMembers();
     listed.reload();
-    onLinkable(false);
+    onLinkable(OUTSIDE.includes(opens.current));
+    opens.current = "All";
   }, [typed === undefined]);
   return {
     tab,
     openTab,
+    /** Its next opening is on this tab. */
+    start: (to: Tab) => void (opens.current = to),
     next: (by: number) => openTab(TABS[(TABS.indexOf(tab) + by + TABS.length) % TABS.length]!),
     /** What the "names" row does. */
     names: () => (outside ? onLinkable(true) : openTab("Files")),

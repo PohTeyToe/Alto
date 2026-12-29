@@ -1,7 +1,7 @@
 // What an agent names a layer by, so that it only replaces or deletes one as it read it (alto-ui/as-seen): its rev, which
 // read answers, and which its ops carry.
 import { markOf, type Unread } from "alto-ui/as-seen";
-import type { NodeProps, Op, SceneNode } from "frame/model";
+import type { NodeProps, Op, SceneNode } from "../../shared/model/types";
 
 type Nodes = Readonly<Record<string, SceneNode>>;
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Alto's deploy runner (README.md): deploys main on every push, from one warm machine.
 //
-// A push reaches it from the relay Worker (relay/worker.ts) over a WebSocket, or as a GitHub webhook POSTed straight
+// A push reaches it from the relay Worker over a WebSocket, or as a GitHub webhook POSTed straight
 // to /github; either way its signature is checked here. A push marks main dirty: when no deploy is running one starts,
 // and pushes during a deploy are one more after it, of the newest main. A poll of main every minute (and each
 // reconnect to the relay) catches a push whose event was lost.
@@ -10,7 +10,7 @@
 // the commit's own scripts/deploy.mjs build, sign and deploy. It deploys
 // newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
-// A push from this Mac starts sooner: Alto's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
+// A push from this Mac starts sooner: Alto's pre-push hook POSTs the commit to /prepush as git
 // starts sending it. Nothing of it is fetched until GitHub says main is that commit, by its push event or an ls-remote
 // every 300 ms, whichever comes first: then it's fetched from the Mac's Alto clone (its .git mounted read-only at
 // /host/alto.git: builder worktrees share its objects), checked out, installed, built, signed and deployed as any
@@ -26,15 +26,15 @@
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
 //   cloudflare_api_token   deploys Alto's Workers (appos, alto, appos-cloud and alto-sandbox)
-//   built_files_r2_token   writes the site's built files to the bucket alto-built-files (scripts/built-files.mjs)
+//   built_files_r2_token   writes the site's built files to the bucket alto-built-files
 //   alto_cli_release_key   signs the CLI's release (only the sign step has it)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log, and a commit's later runs <sha>-2.log and on, so a failed run's stays. A failed
-// deploy's line says "deploy failed", and one that is live unchecked "deploy unchecked": nomOS's error sources read both from the Mac.
+// deploy's line says "deploy failed", and one says "deploy slow" when the last ten took longer than they may (LIMITS): nomOS's error sources read both from the Mac.
 // GET / is the runner's state and last runs, and which of its own files aren't main's (`outdated`); POST /kick deploys main now (even when deployed already, with the pre-push hook's header); GET /main is
-// main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
+// main's head on GitHub (the deploy asks it); GET /reads is what the deployed commit's shell was built from (pnpm land asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
 import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
@@ -74,6 +74,8 @@ const TREES = {
 // What the build makes that the deploy takes: copied, never run (deploy.mjs's own scripts are the deployer's checkout's).
 const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
 const STATE_FILE = join(DATA, "state.json");
+/** What the deployed commit's shell was built from (its build's reads.txt, scripts/deploy.mjs): GET /reads, which pnpm land asks. */
+const READS_FILE = join(DATA, "reads.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/alto.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
@@ -102,7 +104,7 @@ let state = readState();
 
 /**
  * This folder as this runner was installed from it (install.sh, the Dockerfile's /app/installed): each file's git blob
- * id. A file main has otherwise is one install.sh hasn't put live: GET / names it, and watch.mjs says so after an hour.
+ * id. A file main has otherwise is one install.sh hasn't put live: GET / names it, and the watchdog says so after an hour.
  */
 const OWN = Object.fromEntries(
   readdirSync("/app/installed", { withFileTypes: true })
@@ -666,6 +668,12 @@ async function deploy(reasons) {
     current.phase = "copy";
     await stopUser("builder");
     await copyArtifacts(out);
+    // The build's word on what it read, taken as text while builder is stopped; kept once this commit is live.
+    let reads;
+    try {
+      const bytes = plainFile(join(TREES.builder.work, "run", "reads.txt"));
+      if (bytes.length < 4 << 20) reads = bytes.toString().split("\n").filter((line) => line && !line.startsWith("/") && !line.includes(".."));
+    } catch {}
     lap("copy");
     const releaseKey = secret("alto_cli_release_key");
     if (releaseKey) {
@@ -697,6 +705,10 @@ async function deploy(reasons) {
     const files = [...tree.text.matchAll(/^\d+ blob ([0-9a-f]{40})\tinfra\/deploy-runner\/(.+)$/gm)].filter(([, , name]) => name !== "README.md").map(([, id, name]) => [name, id]);
     state = { ...state, deployed: sha, failed: undefined, cli: deployedCli(), ...(files.length && { runnerFiles: Object.fromEntries(files) }) };
     saveState(state);
+    try {
+      if (reads) writeFileSync(READS_FILE, JSON.stringify({ sha, files: reads }));
+      else rmSync(READS_FILE, { force: true });
+    } catch {}
     const liveAt = Date.now();
     // The push of this sha, when its event came: GitHub's pushed_at is whole seconds, so push to live is ±1 s.
     const push = reasons.find((r) => r.after === sha && r.pushedAt);
@@ -705,7 +717,7 @@ async function deploy(reasons) {
     if (record.confirmedAt) record.confirmedToLive = liveAt - Date.parse(record.confirmedAt);
     const since = push ? ` (push to live ${secs(record.pushToLive)})` : record.confirmedAt ? ` (pre-push; on GitHub to live ${secs(record.confirmedToLive)}, seen by ${record.confirmedBy})` : "";
     log(`deployed ${sha.slice(0, 8)} in ${secs(record.total)}${since}: ${Object.entries(times).map(([k, v]) => `${k} ${secs(v)}`).join(", ")}; ${summarize(record.parts)}`);
-    if (deployed.unsure) log(`deploy unchecked: ${sha.slice(0, 8)} is live, but its check couldn't tell whether alto-os.com works: look at it yourself (${deployed.unsure.join("; ")}) (logs/${out})`);
+    keepTime(record);
   } catch (e) {
     if (current && e?.phase) current.phase = e.phase;
     lap(current?.phase ?? "fail");
@@ -730,6 +742,35 @@ async function deploy(reasons) {
 }
 
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
+
+/**
+ * How long each part of a deploy may take, in seconds: what it takes, with some room. A step added to the deploy costs
+ * every deploy after it, and nobody notices one second. One passed on purpose is raised here, in the change that does it.
+ */
+const LIMITS = {
+  "the build": [5, (run) => run.times.build],
+  "the deploy step": [15, (run) => run.times.deploy],
+  "push to live": [20, (run) => run.pushToLive ?? run.confirmedToLive],
+};
+/**
+ * The median of the last ten deploys, for each of LIMITS, against its limit: one line when it is first passed, and the
+ * same after "over: " once it is kept again. Never one per deploy.
+ */
+function keepTime({ times, pushToLive, confirmedToLive }) {
+  const last = [...(state.lastTimes ?? []), { times, pushToLive, confirmedToLive }].slice(-10);
+  const slow = { ...state.slow };
+  for (const [what, [limit, of]] of Object.entries(LIMITS)) {
+    const took = last.map(of).filter((ms) => ms !== undefined).sort((a, b) => a - b);
+    if (took.length < 10) continue;
+    const median = (took[4] + took[5]) / 2;
+    const late = median > limit * 1000;
+    if (late === !!slow[what]) continue;
+    slow[what] = late;
+    log(`${late ? "" : "over: "}deploy slow: ${what}, the median of the last ten (${secs(median)}, limit ${limit}s: runner.mjs LIMITS)`);
+  }
+  state = { ...state, lastTimes: last, slow };
+  saveState(state);
+}
 
 // ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
 // a pre-push's confirmation) to live. Posted as a GitHub App (github_app_id and
@@ -766,7 +807,7 @@ async function checksToken() {
   return appToken.token;
 }
 
-/** The run's check, and one for each push it took the place of (checks.mjs). */
+/** The run's check, and one for each push it took the place of. */
 async function report(record, reasons) {
   if (!appId || !appKey) return;
   const token = await checksToken();
@@ -791,7 +832,7 @@ async function report(record, reasons) {
   const checks = checksOf(record, reasons, { recent, state, times: { live: record.ok && secs(liveAt - at(record.sha)), phases } });
   for (const { sha, conclusion, title, summary } of checks) await post(sha, conclusion, title, summary, sha === record.sha ? liveAt : undefined);
 }
-/** Each part's time, and whether it was unchanged and skipped (deploy-worker.mjs's own line). */
+/** Each part's time, and whether it was unchanged and skipped (the Worker deploy's own line). */
 const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged " : ""}${secs(v.ms)}`).join(", ");
 
 // ---- Events: GitHub's push webhook, straight or through the relay.
@@ -829,7 +870,7 @@ function connectRelay() {
   const ws = new WebSocket(`${RELAY}?key=${key}`);
   ws.onopen = () => {
     relayDown = 0;
-    // The relay checks each delivery's signature with it (relay/worker.ts).
+    // The relay checks each delivery's signature with it.
     ws.send(JSON.stringify({ secret: webhookSecret }));
     log("relay: connected");
     pinger = setInterval(() => {
@@ -871,6 +912,15 @@ const server = createServer((req, res) => {
     res.end(body === undefined ? "" : JSON.stringify(body, null, 2));
   };
   if (req.method === "GET" && req.url === "/") return reply(200, { deployed: state.deployed, running: current ?? false, queued: dirty, relay: RELAY ?? null, outdated: outdated(), recent });
+  if (req.method === "GET" && req.url === "/reads") {
+    try {
+      const body = readFileSync(READS_FILE);
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(body);
+    } catch {
+      return reply(404, { error: "none" });
+    }
+  }
   if (req.method === "GET" && req.url === "/main") {
     remoteHead().then(
       (sha) => (res.writeHead(200, { "content-type": "text/plain" }), res.end(sha)),

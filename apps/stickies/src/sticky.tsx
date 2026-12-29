@@ -1,0 +1,98 @@
+// One sticky on the board: its words, typed into where it is; at its head a handle that moves it by a drag or the
+// arrow keys; and at its foot its color menu and Remove button.
+import { ColorsIcon, Delete02Icon, DragDropHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Icon, IconButton, Item, Menu } from "alto-ui/kit";
+import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { COLORS, MAX_CHARS, place, type Color, type Note } from "../shared/board";
+
+const NAMES: Record<Color, string> = { yellow: "Yellow", pink: "Pink", blue: "Blue", green: "Green", purple: "Purple", gray: "Gray" };
+
+/**
+ * One sticky: its words, typed into where it is; at its head a handle that moves it, by a drag or the arrow keys; and
+ * at its foot its color and Remove. The handle and the foot show under the pointer or the caret. `placed`: it stands
+ * where it was put, and can be moved; in a list it does neither.
+ */
+export function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemove }: {
+  note: Note;
+  canEdit: boolean;
+  placed: boolean;
+  focus: boolean;
+  onWrite: (text: string, from: string) => Promise<Kept>;
+  onPaint: (color: Color) => void;
+  onMove: (x: number, y: number) => Promise<boolean>;
+  onRemove: () => void;
+}) {
+  const draft = useSharedDraft(note.text, onWrite);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    box.current?.focus();
+    box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+  }, [focus]);
+  /** Where it is while it is in hand, and after until the board has it there. */
+  const [held, setHeld] = useState<{ x: number; y: number; dragging: boolean }>();
+  useEffect(() => {
+    if (held && !held.dragging && held.x === note.x && held.y === note.y) setHeld(undefined);
+  }, [held, note.x, note.y]);
+  const at = held ?? note;
+
+  /** Lets it go at `to`: it stays there, unless the board refuses. */
+  const drop = (to: { x: number; y: number }) => {
+    if (to.x === note.x && to.y === note.y) return setHeld(undefined);
+    setHeld({ ...to, dragging: false });
+    void onMove(to.x, to.y).then((moved) => !moved && setHeld(undefined));
+  };
+  function grab(e: PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const from = { px: e.clientX, py: e.clientY, x: at.x, y: at.y };
+    let to = { x: from.x, y: from.y };
+    const move = (ev: globalThis.PointerEvent) => {
+      to = place(from.x + ev.clientX - from.px, from.y + ev.clientY - from.py);
+      setHeld({ ...to, dragging: true });
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      drop(to);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+  /** The arrow keys move it a step, a long one with Shift. */
+  function nudge(e: KeyboardEvent) {
+    const step = e.shiftKey ? 64 : 16;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    drop(place(at.x + by[0]!, at.y + by[1]!));
+  }
+
+  return (
+    <li className={held?.dragging ? "sticky is-held" : "sticky"} data-color={note.color} style={placed ? { left: at.x, top: at.y } : undefined}>
+      {canEdit && placed && (
+        <button type="button" className="sticky-handle" aria-label="Move" onPointerDown={grab} onKeyDown={nudge}>
+          <Icon name={DragDropHorizontalIcon} />
+        </button>
+      )}
+      <textarea ref={box} aria-label="Sticky" placeholder={canEdit ? "Write something" : ""} maxLength={MAX_CHARS} readOnly={!canEdit} {...draft} />
+      {canEdit && (
+        <div className="pill sticky-tools">
+          <Menu label="Color" align="end" side="top" width={160} trigger={<IconButton icon={ColorsIcon} label="Color" />}>
+            {COLORS.map((c) => (
+              <Item key={c} media={<span className="sticky-dot" data-color={c} />} checked={c === note.color} onSelect={() => onPaint(c)}>
+                {NAMES[c]}
+              </Item>
+            ))}
+          </Menu>
+          <IconButton icon={Delete02Icon} label="Remove" onClick={onRemove} />
+        </div>
+      )}
+    </li>
+  );
+}

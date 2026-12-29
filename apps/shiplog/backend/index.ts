@@ -1,11 +1,11 @@
 // Shiplog's LiveWorker (alto.actors.Shiplog), the person's home file: their index of a repository's history, so the
 // page opens on it at once and asks GitHub only for what's new. One row per commit, and per repository the head it was
 // last brought up to, where the backfill has reached (the head it pages from and its last page) and whether it reached
-// the first commit (src/sync.ts).
+// the first commit.
 // The page reads GitHub (alto.github.fetch) and hands the commits here; nothing here calls GitHub.
 import { DurableObject } from "cloudflare:workers";
-import { MAX_NAME, MAX_SUBJECT, type Commit } from "../src/commits.ts";
-import { INDEX_PAGE, type Index, type IndexState } from "../src/sync.ts";
+import { MAX_NAME, MAX_SUBJECT, type Commit } from "../shared/commits.ts";
+import { INDEX_PAGE, type Index, type IndexState } from "../shared/sync.ts";
 
 type Env = { alto: { identity: { roles: readonly string[] } } };
 type Row = Record<string, string | number | null>;
@@ -51,7 +51,7 @@ export class Shiplog extends DurableObject<Env> {
     return { commits, top: state?.top ?? null, cursor: state?.head && state.page ? { head: state.head, page: state.page } : null, done: !!state?.done };
   }
 
-  /** Keeps `commits` (a sha already kept stays as it is), and the state given (src/sync.ts). Answers how many are kept. */
+  /** Keeps `commits` (a sha already kept stays as it is), and the state given. Answers how many are kept. */
   add(repo: unknown, commits: unknown, state: IndexState = {}): number {
     const roles = this.env.alto.identity.roles;
     if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("Only the file's owner and editors add to its index.");

@@ -23,7 +23,7 @@
 // go on with). So what the sweep deletes, of a conversation that is gone, can never be what a later upload writes.
 import { createHash } from "node:crypto";
 import { canWrite } from "@alto-os/sdk/statewire";
-import { ID, PART } from "./chat";
+import { ID, PART } from "../../shared/chat";
 
 /** The part of env.alto.blobs this uses. */
 export interface Blobs {

@@ -2,8 +2,9 @@ import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED,
 import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages/app-bundle/src/swbn/did-fetch";
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
-import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
+import { normalizeAppUrl } from "../../../packages/protocol/src/remote-app-url";
+import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, originLabel } from "./config";
+import { registerAppWorker } from "./service-worker";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { carryIn } from "./carry";
@@ -54,17 +55,17 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    alto:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  alto:error { message, code }
 //   parent -> boot    alto:stage { bundle, apply, current?, trust? }  an update
-//                     (workers/dashboard/src/updates/updates.ts, @alto-os/host's stageApp): the same checks as
+//                     (the shell's stage, @alto-os/shell's stageApp): the same checks as
 //                     alto:load, and the build must be newer than `current` (the release the parent runs,
 //                     { version, build? }) when it sends one; this origin's own record (checkRan) is checked
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No
 //                     navigation.
 //   boot   -> parent  alto:staged { hash, primaryPath, version, build?, identity, applied }
-//   parent -> boot    alto:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
+//   parent -> boot    alto:remote { url, start, path? }  an app from a URL (packages/protocol/src/remote-app-url.ts):
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
 //   parent -> boot    alto:load-url { bundle, url, path? }  an unsigned
-//                     .wbn (@alto-os/host embeds): `url` must be on the parent's
+//                     .wbn (@alto-os/shell embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. alto:open finds it again by hash.
@@ -97,7 +98,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 // alto:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
 // open). A parent that sends none gets nothing from this origin's identity record: every bundle is checked as on a
 // first install. Which builds may run is this origin's own record instead (checkRan): the parent can't roll a copy back.
-// `trust.highest` is the build that runs there: @alto-os/host's stageApp sends it back as alto:stage's `current`, so it
+// `trust.highest` is the build that runs there: @alto-os/shell's stageApp sends it back as alto:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
 // `bundle` is a signed bundle (.wbn). It is stored only after its
@@ -129,7 +130,14 @@ function reply(origin: string, data: unknown) {
  * opened there next never ran.
  */
 let registration: Promise<ServiceWorkerRegistration> | undefined;
-const workerReady = () => (registration ??= navigator.serviceWorker.register(SW_PATH, { scope: "/" }).then(() => navigator.serviceWorker.ready));
+function workerReady() {
+  if (!registration) {
+    registration = registerAppWorker();
+    // Registration runs alongside verification. navigate awaits the same promise if verification succeeds.
+    void registration.catch(() => {});
+  }
+  return registration;
+}
 
 const pageLoaded =
   document.readyState === "complete"
@@ -299,7 +307,7 @@ function fail(origin: string, error: unknown) {
     message = PUBLISHER_UNREACHED;
   }
   say(`Could not load app: ${message}`);
-  // No code means the bundle's host couldn't be read, and only that: @alto-os/host then sends the bundle whole.
+  // No code means the bundle's host couldn't be read, and only that: @alto-os/shell then sends the bundle whole.
   reply(origin, { type: "alto:error", message, code: outage(error) ? undefined : typeof code === "string" ? code : "sandbox" });
 }
 
@@ -425,7 +433,7 @@ const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ id
 
 /** The app id this origin's label matched with the key, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
-/** On a salted origin, the chain it matched on (labelInChain), recorded for the app's proof (sw.ts PROOF_PATH). */
+/** On a salted origin, the chain it matched on (labelInChain), recorded for the app's proof (config.ts PROOF_PATH). */
 let boundChain: string | undefined;
 
 /**
@@ -466,9 +474,7 @@ async function loadRange(
   const url = checkedBundleUrl(raw);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && BUNDLE_HASH.test(pinned) ? pinned : undefined;
-  // Start registering the service worker in parallel while boot.ts reads and verifies directly (connect-src 'self' https:).
-  // navigate() awaits workerReady() before navigating to the app.
-  workerReady().catch(() => {});
+  workerReady();
   const http = new HttpRangeSource(url);
   const source = new KeptSource(http, given);
   const previous = trust?.identity;
@@ -577,7 +583,7 @@ window.addEventListener("message", (event) => {
     parent = frameParent(event.origin, window.parent === window.top);
     if ("refused" in parent) {
       say(parent.refused);
-      // Tell the page why, so it can show it (@alto-os/host does).
+      // Tell the page why, so it can show it (@alto-os/shell does).
       reply(event.origin, { type: "alto:error", message: parent.refused, code: "refused-parent" });
       return;
     }
@@ -622,7 +628,7 @@ async function handle(origin: string, message: unknown) {
   }
 
   if (data?.type === "alto:keep-salt") {
-    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No
+    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/runtime/sandbox/origins.ts). No
     // app runs here.
     try {
       if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");
@@ -684,8 +690,8 @@ async function handle(origin: string, message: unknown) {
   if (data?.type === "alto:remote") {
     // An app from a URL: this origin's label must be the hash of its URL.
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const { url, start } = data as { url?: unknown; start?: unknown };
       const base = normalizeAppUrl(url, DEV_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
@@ -729,8 +735,8 @@ async function handle(origin: string, message: unknown) {
 
   if (data?.type === "alto:open" && typeof data.hash === "string") {
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const db = await openStore();
       const meta = await readOriginMeta(db);
       const stored = meta.range;
@@ -830,8 +836,8 @@ async function handle(origin: string, message: unknown) {
       return;
     }
     busy = true;
-    workerReady().catch(() => {});
     try {
+      workerReady();
       const url = await urlBundleAllowed((data as { url?: unknown }).url, origin);
       const bytes = new Uint8Array(data.bundle);
       if (isSigned(bytes)) throw new Error("This bundle is signed: send it with alto:load, so its signature is checked.");
@@ -859,9 +865,9 @@ async function handle(origin: string, message: unknown) {
     return;
   }
   busy = true;
-  workerReady().catch(() => {});
   let db: IDBDatabase | undefined;
   try {
+    workerReady();
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);

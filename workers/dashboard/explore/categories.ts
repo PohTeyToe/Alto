@@ -1,5 +1,6 @@
-/** The store's categories, by the key the catalog has them by, in the order Explore lists them, in English: Explore's page (strings.ts, which has them in its other languages too) and Library (../src/lib/other-apps.ts) name them by this. */
+/** The store's categories, by the key the catalog has them by, in the order Explore lists them, in English: Explore's page (its strings, which have them in its other languages too) and Library name them by this. */
 export const CATEGORIES = {
+  studio: "Studio",
   write: "Write",
   design: "Design",
   notes: "Notes",
@@ -15,7 +16,7 @@ export const CATEGORIES = {
   review: "Review",
   help: "Help",
 };
-/** The category of each app the catalog doesn't list yet, by its folder in apps/ (scripts/app-icons.ts unpublished): Explore shows those to the team. */
+/** The category of each app the catalog doesn't list yet, by its folder in apps/ (`unpublished`): Explore shows those to the team. */
 export const UNPUBLISHED_CATEGORIES: Record<string, keyof typeof CATEGORIES> = { clock: "planning", ide: "coding", kit: "design", maps: "planning", tips: "help" };
 /** One that isn't among them. */
 export const OTHER_CATEGORY = "Other";

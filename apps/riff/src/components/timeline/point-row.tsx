@@ -1,8 +1,8 @@
 import type { MouseEvent, PointerEvent } from "react";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { formatOffset } from "@/lib/format";
-import type { LaneRow } from "@/lib/lanes";
-import { cn } from "@/lib/utils";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "../ui/hover-card";
+import { cn } from "alto-ui";
+import { formatOffset } from "../../format";
+import type { LaneRow } from "./lanes";
 import { fadeUnlessHovered, LaneGraph, type Lanes, ROW } from "./lane-graph";
 import { PointText } from "./point-text";
 import { ARRIVING } from "./use-arrivals";

@@ -10,7 +10,7 @@ export const THEMES = { light: "github-light", dark: "github-dark-dimmed" } as c
 export const PAGE_BACKGROUND = ":host { --diffs-light-bg: var(--bg); --diffs-dark-bg: var(--bg); }";
 
 /**
- * Loads Shiki, the themes and the grammars of `langs` the build carries (shiki-langs.ts). Diffs draws a file only once
+ * Loads Shiki, the themes and the grammars of `langs` the build carries. Diffs draws a file only once
  * these are in, and nothing before that, so code waits on this to never paint blank. Never rejects: a grammar that
  * fails to load leaves its code plain.
  */

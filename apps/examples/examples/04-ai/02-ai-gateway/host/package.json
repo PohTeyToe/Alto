@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.126",
-    "@alto-os/host": "workspace:*",
+    "@alto-os/shell": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

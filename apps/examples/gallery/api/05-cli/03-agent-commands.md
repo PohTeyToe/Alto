@@ -34,7 +34,7 @@ An Alto agent session gives an MCP client an address where it can reach the file
 
 Use `--json` for machine-readable output on `ls` and `new`. In the browser, check the files, roles and **Agents can open files** setting. Use the session’s MCP URL in your client. [Walk through a review session](#/cli/use-several-files-with-an-agent).
 
-A personal host can support sessions. Use `alto session login --host <host>` and approve there. Specify `--host <host>` on subsequent commands. Open the host’s files and connections from the session page in Alto. Use `alto session logout --host <host>` when finished. Some connected computer sessions can only be managed in the browser.
+A personal host can support sessions. Use `alto session login --host <host>` and approve there. Specify `--host <host>` on subsequent commands. Open the host’s files and connections from the session page in Alto. Use `alto session logout --host <host>` when finished. Some hosts’ sessions can only be managed in the browser.
 
 ## Attach a Board
 
@@ -86,4 +86,4 @@ A task key routes the command to its board. For work without a task key, prefer 
 
 `alto pair <code>` prints a pairing command for the device showing that code. Verify the device first. `alto devices` lists pairings and `alto devices remove <code>` removes one. Keep pairing codes private.
 
-For connection problems, check [your CLI account](01-cli-reference.md#sign-in), the attached board’s prefix and the current help before repeating a write. A Board plugin and Alto’s [connected computer features](#/agents) have separate setup and availability.
+For connection problems, check [your CLI account](01-cli-reference.md#sign-in), the attached board’s prefix and the current help before repeating a write. A Board plugin and Alto’s [agent features](#/agents) have separate setup and availability.

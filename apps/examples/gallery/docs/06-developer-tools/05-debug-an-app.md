@@ -9,9 +9,9 @@ Start by naming the copy that failed. The editor preview, an installed app, a lo
 | A draft in Developer | **Show code** for the files, **Show logs** for console messages. Wait for the preview to reload. |
 | Home | The app’s menu → **App info**. Check the version and publisher. Under **Sandbox → Code** you can inspect the files of a supported bundle. |
 | A link from `alto dev` | Check the terminal for the last successful build. Save a small, visible change and wait for it to appear. |
-| Your own site | Inspect the `.wbn` request in the browser, then the host’s `onVerified`, `onLoad` and `onError` callbacks. [Debug an embed](../08-embedding/01-host-options.md#see-what-loaded). |
+| Your own site | Inspect the `.wbn` request in the browser, then your page’s `onVerified`, `onLoad` and `onError` callbacks. [Debug an embed](../08-embedding/01-embed-options.md#see-what-loaded). |
 
-In a desktop browser, open developer tools. Use the frame selector in the console to inspect the **app**. Switch back to the outer page to see errors in the shell or host. In Network, keep the log across a reload and check the first failed request and its response body.
+In a desktop browser, open developer tools. Use the frame selector in the console to inspect the **app**. Switch back to the outer page to see errors in Alto or your site. In Network, keep the log across a reload and check the first failed request and its response body.
 
 ## The screen is blank
 
@@ -20,7 +20,7 @@ In a desktop browser, open developer tools. Use the frame selector in the consol
 Choose **Reload** in the app. If it fails again, note the error and its location.
 
 1. **Check the installed code.** On Home, right-click the app or touch and hold it. Choose **App info**, scroll to **Sandbox → Code** and open the file named in the error. The draft may already be different.
-2. **Fix the draft.** Open **Library → App drafts**, choose the app and compare the first error in **Show logs** with **Show code**.
+2. **Fix the draft.** Open **Library**, choose the app and compare the first error in **Show logs** with **Show code**.
 3. **Test the preview.** When it works, choose **More → Update home screen app**. Reopen the copy on Home to check it.
 
 **No error message?** Check these common causes.
@@ -30,7 +30,7 @@ Choose **Reload** in the app. If it fails again, note the error and its location
 - **Check startup.** Let the UI show an error when a service fails. If you use `alto.delayShow()`, call the function it returns in a `finally` block. Don’t keep the first screen waiting for a permission prompt or a host that may be offline.
 - **Check the browser.** Try a fresh ordinary profile with storage and service workers available. Keep the original profile intact. Clearing site data can destroy your only copy of a draft.
 
-**Tracing a host?** See how the sandbox [checks whether files are still loading](#/spec/an-error-before-the-first-paint) and [reports an empty frame](#/frame-protocol/session-and-lifecycle).
+**Tracing an embed?** See how the sandbox [checks whether files are still loading](#/spec/an-error-before-the-first-paint) and [reports an empty frame](#/frame-protocol/session-and-lifecycle).
 
 ## An action fails
 
@@ -40,7 +40,7 @@ Choose **Reload** in the app. If it fails again, note the error and its location
 | A denied permission | Explain what the app needs and let the person continue without it. They can change it in **App info**. Some permissions also depend on the browser. |
 | `unsupported` or `unavailable` | Check which host you are in. A website embedding your app usually has fewer services than Alto. |
 | `signed-out`, `sign-in-required` or HTTP 401 | Check the account and the file’s host. A signed bundle doesn’t sign its user in. |
-| `no-broker` | The SDK can’t get a connection to the host. Check sign-in in Alto. For an embed, check the site’s [broker configuration](#/host-loader/experimental-sign-in). |
+| `no-broker` | The SDK can’t get a connection to the host. Check sign-in in Alto. For an embed, check the site’s [broker configuration](#/shell-loader/experimental-sign-in). |
 | `wrong-host` | The broker and the request name different hosts. Check the file address and server configuration. Keep the host check in place. |
 | `no-file` or `not-member` | Confirm the person can still open the file and that it belongs to this app. [Open the right file](#/live-files/open-the-right-file) before calling its backend. |
 | HTTP 403 | Try the same action as a viewer and an editor on disposable data. The host or file backend may be refusing that role. |
@@ -55,6 +55,6 @@ Choose **Reload** in the app. If it fails again, note the error and its location
 
 ## Before sending a report
 
-Reduce the problem to a sample without personal data. Record the SDK, host package and CLI versions, browser, app version and build, how you opened it, and the first error. Include what you expected and what happened. [Report a problem](../04-help/03-troubleshooting.md#report-a-problem).
+Reduce the problem to a sample without personal data. Record the versions of the SDK, `@alto-os/shell` and the CLI, browser, app version and build, how you opened it, and the first error. Include what you expected and what happened. [Report a problem](../04-help/03-troubleshooting.md#report-a-problem).
 
 Don’t include the full `alto dev` link, tokens, headers, API keys, private files or raw network captures.

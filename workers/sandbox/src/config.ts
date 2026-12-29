@@ -28,8 +28,8 @@ export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
  * What the boot page can read, in its alto:ready. Raise it when the boot page learns to read something an older one
  * can't (a bundle format): a service worker serves the boot page from its cache first, so an origin unopened since the
  * change runs the old page once, which then refuses a good build. The frame opens it again on a fresh page, in one
- * place: dashboard sandbox-frame.ts staleBootPage, which createSandboxFrame (every app frame, Alto's and
- * @alto-os/host's) and hiddenBootFrame (the frames that stage and erase copies) follow.
+ * place: staleBootPage, which createSandboxFrame (every app frame, Alto's and
+ * @alto-os/shell's) and hiddenBootFrame (the frames that stage and erase copies) follow.
  */
 // 2: manifests name Alto's fields "alto" (swbn/platform-key.ts); a page from before reads only "appos".
 // 3: salted copy keys arrive in postMessage (`key`) instead of the URL fragment.
@@ -80,7 +80,7 @@ export const WARM_PATH = `${RESERVED_PREFIX}warm`;
 export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
- * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
+ * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/runtime/sandbox/origins.ts). Never an app's: app
  * labels are 52 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep"; // a host name from before the Alto rename: it stays, as the others do

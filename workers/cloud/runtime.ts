@@ -4,11 +4,11 @@
 // requests with the caller the supervisor verified, and adds the
 // __alto* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
-import { AGENT_NAME } from "./auth";
-import { BLOB_LIMITS } from "./blobs";
-import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
-import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
-import { FACET_RESTARTED } from "./runner-reset";
+import { AGENT_NAME } from "./identity/auth/auth";
+import { BLOB_LIMITS } from "./files/storage/blobs";
+import { FIRST_ORIGIN, KEPT_HEADERS } from "./runtime/network/egress";
+import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
+import { FACET_RESTARTED } from "./runtime/runner/runner-reset";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
 /** The compatibility flags an app backend runs with: alto.js imports node:async_hooks (AsyncLocalStorage). */
@@ -44,7 +44,7 @@ export const RESERVED_METHODS = [
 const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
 /**
- * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (worker.ts FacetAttach):
+ * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (entrypoints.ts FacetAttach):
  * attach() makes the supervisor attach it if nothing is, or answer false: its app may not run (app-runner.ts platformAttach). Not a
  * secret's name (those are upper case), and kept out of the env the app's class gets.
  */
@@ -995,7 +995,7 @@ function makeAlto(state) {
           return { ...info, body };
         },
         delete: (key) => p.blobDelete(key),
-        // One page, oldest first: list({ after: <the last blob of a page>, limit }) for the next (workers/cloud/blobs.ts).
+        // One page, oldest first: list({ after: <the last blob of a page>, limit }) for the next (workers/cloud/files/storage/blobs.ts).
         list: (options) => p.blobList(options ?? {}),
       });
     },
@@ -1010,7 +1010,7 @@ function makeAlto(state) {
       const p = platform();
       if (typeof p.hostCall !== "function") return undefined;
       // The caller's ticket goes too (a host acts for whoever's request this is, as with connections). A host that
-      // attaches with hostCalls: "answers" (the cloud: Mint, workers/cloud/mint.ts) answers { ok } or { refused }, since
+      // attaches with hostCalls: "answers" (the cloud: Mint, workers/cloud/apps/publishing/mint.ts) answers { ok } or { refused }, since
       // an error's code doesn't cross RPC: a refusal is thrown here with its code.
       const answers = state.info.hostCalls === "answers";
       return Object.freeze({
@@ -1322,7 +1322,7 @@ function wrap(Base, name) {
           const store = current();
           return (bytes) => sayFull(state, what, false, store, bytes);
         }, () => (state.room ? undefined : state.most), {
-          // A guest's draft writes only what it was given (workers/cloud/guest-id.ts GUEST_COST): may, the rows Cloudflare
+          // A guest's draft writes only what it was given (workers/cloud/files/guests/guest-id.ts GUEST_COST): may, the rows Cloudflare
           // bills since this facet started. A page's command begins by writing down its number (@alto-os/sdk's
           // statewire-serve.ts): there it is let in, if what the largest command on this board writes is left, or refused
           // whole. One that needs more than that all the same ends the facet with nothing of it kept: what a turn wrote is
@@ -1481,7 +1481,7 @@ function wrap(Base, name) {
       const state = this.#state;
       const n = this.__altoWrites();
       const guest = state.most !== undefined;
-      // A guest's messages cost their draft too (workers/cloud/guest-id.ts GUEST_COST), and many rows at once are told at once.
+      // A guest's messages cost their draft too (workers/cloud/files/guests/guest-id.ts GUEST_COST), and many rows at once are told at once.
       state.heard = (state.heard ?? 0) + 1;
       const burst = guest && ((state.billed ?? 0) - (state.toldBilled ?? 0) >= GUEST_BURST_ROWS || state.heard - (state.toldHeard ?? 0) >= GUEST_BURST_MESSAGES);
       if (n === state.writes && !burst) return;
@@ -1735,7 +1735,7 @@ function wrap(Base, name) {
       const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
       return own(call("one", cursor, "one", []), "n");
     }
-    // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/guest-id.ts GUEST_COST).
+    // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/files/guests/guest-id.ts GUEST_COST).
     __altoBilled() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return this.#counts();

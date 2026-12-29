@@ -1,11 +1,11 @@
 // Someone without an account, a guest: what they make in Canvas and Stickies is a draft on the Alto cloud, a few at a time,
-// small, never shared, and deleted 24 hours after it was last open (workers/cloud/guest.ts has the limits). Their browser
-// holds a cookie page scripts can't read (workers/dashboard/guest.ts); the shell knows the guest's id by it (cloud.ts
+// small, never shared, and deleted 24 hours after it was last open (workers/cloud/files/guests/guest.ts has the limits). Their browser
+// holds a cookie page scripts can't read (workers/dashboard/guest.ts); the shell knows the guest's id by it (account/session.ts
 // Account). Such an account stays "signed-out": whatever asks for a sign-in asks as before.
 //
 // A file starts in its page alone: nothing is made, and nothing asked of the cloud, for looking at it. Its app says when
-// something changed, and only then it is made (files.ts makeBegun; alto-ui/begun is the app's side).
-import { CANVAS_ENTRY, STICKIES_ENTRY } from "./public-apps";
+// something changed, and only then it is made (files/move-to-host.ts makeBegun; alto-ui/begun is the app's side).
+import { CANVAS_ENTRY, STICKIES_ENTRY } from "../apps/catalog/public-apps";
 
 /** The switch: whether new files without an account start this way. Off, they start in the browser, as they did. Drafts already made open either way. */
 const ON = false;
@@ -30,7 +30,7 @@ export const isGuestApp = (did: string): boolean => did === CANVAS_ENTRY.id || d
 export const DRAFT_LASTS = "Deleted 24 hours after it was last open. Anyone using this browser can open it.";
 export const DRAFT_GONE = "Drafts made without an account are deleted 24 hours after they were last open.";
 
-/** Why the cloud made no draft, by the live file it was for: said over its page (AppView.tsx), with Sign in, until it is made. */
+/** Why the cloud made no draft, by the live file it was for: said over its page (app-view.tsx), with Sign in, until it is made. */
 export const GUEST_REFUSED = "alto:guest-refused";
 export interface Refused {
   code: string;

@@ -4,7 +4,7 @@
 //
 // Only pages Alto draws are ever served on alto.town (workers/town): no file, script or markup of a person's.
 import { HANDLE_RE } from "../dashboard/src/lib/handles.ts";
-import { SLUG } from "./mint-did.ts";
+import { SLUG } from "./apps/publishing/mint-did.ts";
 
 export const TOWN = "alto.town";
 

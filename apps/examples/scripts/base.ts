@@ -1,7 +1,7 @@
 // An example that an agent made from a base keeps that base in base.json, beside its README: where it is, and, of the
 // base's files, the text of each one the example's app/ changed. The gallery highlights exactly what the agent
-// changed: a file the base doesn't have whole, a file it changed by its lines that differ from the base's
-// (gallery/essentials.ts), and says what the example starts from.
+// changed: a file the base doesn't have whole, a file it changed by its lines that differ from the base's,
+// and says what the example starts from.
 //
 // A base is one of this gallery's own (bases/<name>/, which Bakeoff's runs start from as a run that wrote them), or a
 // folder of a public GitHub repository at a commit (Bakeoff's Start from):

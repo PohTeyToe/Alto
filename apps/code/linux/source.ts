@@ -1,5 +1,5 @@
-// The complete corresponding source of an app's Linux (index.ts), for GPL-2.0 section 3: unkernel's kernel is Linux
-// with unkernel's patches, its base system carries Alpine's static BusyBox, and the app's distro image (image.ts) holds
+// The complete corresponding source of an app's Linux, for GPL-2.0 section 3: unkernel's kernel is Linux
+// with unkernel's patches, its base system carries Alpine's static BusyBox, and the app's distro image holds
 // Alpine packages, some under a GPL. The app's build puts sourceOffer() in the bundle as linux/SOURCE.md, beside the
 // licenses (vite.ts); this script assembles the source it names, the copy the written offer is answered from:
 //
@@ -24,7 +24,7 @@ const APORTS_COMMIT = "b52cea3aa8201f39769a614bd1a3d422eafc8a1c";
 /**
  * An app's Linux, from its linux.json: `name` names its distro image (<name>.erofs) and data disk, `packages` are what
  * the image adds to Alpine and `contact` is the address the written offer of source names. `dir` is the
- * app's folder, where linux-packages.txt, public/linux/ and linux-source/ live.
+ * app's folder, where public/linux/ (the image and its package list) and linux-source/ live.
  */
 export interface LinuxConfig {
   name: string;
@@ -39,8 +39,11 @@ export function readConfig(file: string): LinuxConfig {
   return { name, packages, contact, dir: dirname(resolve(file)) };
 }
 
-/** The app's distro image's packages, written by image.ts. */
-export const packageList = ({ dir }: Pick<LinuxConfig, "dir">) => join(dir, "linux-packages.txt");
+/**
+ * The app's distro image's packages, written by the image's build beside the image, and in the bundle with it: so the
+ * list is always that image's, and a build writes nothing into what is committed.
+ */
+export const packageList = ({ dir, name }: Pick<LinuxConfig, "dir" | "name">) => join(dir, "public/linux", `${name}.packages.txt`);
 
 /** Each file of the source: where it comes from, its SHA-256 where upstream publishes one, and what it is. */
 const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
@@ -69,11 +72,16 @@ const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
 ];
 
 /**
- * The distro image's packages under a GPL (packageList, written by image.ts): each with the aports commit it was built
+ * The distro image's packages under a GPL (packageList, written by the image's build): each with the aports commit it was built
  * from, whose folder for it (APKBUILD, patches) and the upstream sources it names are its source.
  */
 function gplPackages(list: string): { name: string; version: string; origin: string; commit: string; license: string }[] {
-  if (!existsSync(list)) return [];
+  // No image, no packages to name. An image without its list is one from before the list was written beside it.
+  if (!existsSync(list)) {
+    const image = list.replace(/\.packages\.txt$/, ".erofs");
+    if (existsSync(image)) throw new Error(`${image} has no package list beside it (${list}): build the image again, node apps/code/linux/image.ts <app>/linux.json.`);
+    return [];
+  }
   return readFileSync(list, "utf8")
     .split("\n")
     .filter((line) => line && !line.startsWith("#"))
@@ -127,6 +135,8 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 
 function assemble(config: LinuxConfig) {
   checkUnkernel();
+  // The source is the image's: without its list this would name none of Alpine's packages and call that complete.
+  if (!existsSync(packageList(config))) throw new Error(`${packageList(config)} isn't there: build the image first, node apps/code/linux/image.ts <app>/linux.json.`);
   const out = join(config.dir, "linux-source", UNKERNEL_VERSION);
   mkdirSync(out, { recursive: true });
   const sums: string[] = [];

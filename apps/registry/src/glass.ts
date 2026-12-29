@@ -1,10 +1,10 @@
 // Liquid glass, a setting in the bar: every component's background lets through what is behind it, and bends it at its
-// edge where the kit's own glass does (alto-ui/kit's Glass). The styles make the backgrounds clear (styles.css, under
+// edge where the kit's own glass does (alto-ui/kit's Glass). The styles make the backgrounds clear (under
 // data-glass). This finds what has one, in the kit's own CSS, so a new piece needs nothing for it.
 import { BENDS, glassFilter } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
 import { useSyncExternalStore } from "react";
-import { rules } from "./kit-code";
+import { rules } from "./kit-inspector";
 
 const KEY = "glass";
 const SVG = "http://www.w3.org/2000/svg";

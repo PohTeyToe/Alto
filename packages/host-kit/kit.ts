@@ -4,7 +4,7 @@
 // cloud runs them, from one source:
 //
 //   - bundles: verify a signed bundle and read its LiveWorker module out of it,
-//     with the cloud's own deploy checks (workers/cloud/deploy.ts)
+//     with the cloud's own deploy checks (workers/cloud/apps/deployment/deploy.ts)
 //   - the LiveWorker wrapper: the platform module that gives a class env.alto
 //     (workers/cloud/runtime.ts), the same one the cloud loads
 //   - a LiveWorker in a box (box.ts): the modules that run the wrapped class in a
@@ -16,8 +16,8 @@
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../app-bundle/src/swbn/identity";
 import { verifyMove } from "../app-bundle/src/swbn/identity";
-import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
-export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
+import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/apps/deployment/deploy";
+export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/apps/deployment/deploy";
 /** The cap on a signed bundle sent whole, in one request (packages/app-bundle/src/swbn/updates.ts BUNDLE_MAX_BYTES). */
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../app-bundle/src/swbn/updates";
 export { rangeAnswer } from "../app-bundle/src/swbn/range";
@@ -42,8 +42,8 @@ export function bundleManifest(bytes: Uint8Array): ManifestJson | undefined {
 }
 export { FILE_STORAGE_BYTES, RESERVED_METHODS, backendModules, noMethod } from "../../workers/cloud/runtime";
 export { BOX_PLATFORM, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, type BoxAttach, type BoxCaller, type BoxPlatform, type BoxedLiveWorker } from "./box";
-export { CLOUD, ROLES, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
-export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/lib/live-workers/hosts";
+export { CLOUD, ROLES, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../protocol/src/live-workers";
+export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/runtime/live-workers/hosts";
 export {
   APP_HEADER,
   DISCOVERY_PATH,
@@ -61,7 +61,7 @@ export {
   parseHostInput,
   redeemCode,
   revokeHostToken,
-} from "../../workers/dashboard/src/lib/live-workers/host-client";
+} from "../../workers/dashboard/src/runtime/live-workers/host-client";
 export { BUNDLE_HASH, bytesHash, innerBundle, signBundle, webCryptoSigner, type Signer } from "../app-bundle/src/swbn/integrity";
 import { parseSignedBundle } from "../app-bundle/src/swbn/integrity";
 
@@ -98,13 +98,13 @@ export async function committedMove(
 export { sha512Hex } from "../app-bundle/src/swbn/digest";
 export { packFiles } from "../app-bundle/src/pack";
 // Kit 62: the reader of a shell's error reports, the cloud's own: it checks each and takes addresses out of its message.
-export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/lib/error-reports";
+export { readErrorReports, type ErrorReport } from "../protocol/src/error-reports";
 
 // What every Alto host gives a LiveWorker, from one source: schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
 // app tokens (a CLI's token trade), and the routing checks a CLI's requests pass.
-export { NotReached, SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime, type WakeEnd } from "../../workers/cloud/schedules";
-export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../../workers/cloud/auth";
+export { NotReached, SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime, type WakeEnd } from "../../workers/cloud/runtime/schedules/schedules";
+export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../../workers/cloud/identity/auth/auth";
 export {
   TOKEN_LIFETIME_S,
   TokenError,
@@ -118,18 +118,18 @@ export {
   type AppTokenClaims,
   type SigningKey,
   type VerifyingKey,
-} from "../../workers/cloud/token";
+} from "../../workers/cloud/identity/auth/token";
 export { OriginError, bearerOf, checkShell, cliUrlApp } from "../../workers/cloud/routing";
-export { RELAY_LIMITS, RelayExpired, relayClient, type RelayDelivery } from "../../workers/cloud/relay-client";
-export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobLog, type BlobObjects, type BlobRoom } from "../../workers/cloud/blobs";
+export { RELAY_LIMITS, RelayExpired, relayClient, type RelayDelivery } from "../../workers/cloud/agents/relay/relay-client";
+export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobLog, type BlobObjects, type BlobRoom } from "../../workers/cloud/files/storage/blobs";
 export { fileBlobObjects } from "./file-blobs";
-// The cloud Gateway's egress rule (workers/cloud/egress.ts), for a host that sends a box's fetches itself: pass a
+// The cloud Gateway's egress rule (workers/cloud/runtime/network/egress.ts), for a host that sends a box's fetches itself: pass a
 // `lookup` of your own and connect only to the addresses the verdict names, so no second DNS answer is ever used.
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
 // document), which may reach Alto's hosts as a box may not.
-export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/egress";
-// An app's server secrets as its publisher uploads them (workers/cloud/secrets.ts), checked against its DID document.
-export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/secrets";
+export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Network } from "../../workers/cloud/runtime/network/egress";
+// An app's server secrets as its publisher uploads them (workers/cloud/apps/deployment/secrets.ts), checked against its DID document.
+export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/apps/deployment/secrets";
 // How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
 export { fetchDidDocument } from "../app-bundle/src/swbn/did-fetch";
@@ -156,12 +156,12 @@ export {
   type DbatStoreLike,
   type MintResult,
   type Requester,
-} from "../../workers/cloud/dbat-record";
-export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/dbat";
+} from "../../workers/cloud/identity/auth/dbat-record";
+export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/worker/dbat/dbat";
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
-export { shellOnlyCall } from "../../workers/dashboard/src/lib/shell-calls";
-export { cookieOf } from "../../workers/cloud/cookies";
-// Host-owned sign-in (workers/cloud/oauth-signin.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
+export { shellOnlyCall } from "../protocol/src/shell-calls";
+export { cookieOf } from "../../workers/cloud/identity/auth/cookies";
+// Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
 // and the host hands it to the file's runtime (env.alto.oauth, the runtime's __altoOAuth), as the cloud does.
 export {
   FLOW_COOKIE,
@@ -187,27 +187,30 @@ export {
   type FlowStore,
   type KeptClient,
   type OAuthDefinition,
-} from "../../workers/cloud/oauth-signin";
-// Agent sessions (kit 33): the session itself (workers/cloud/session-core.ts SessionCore), as Alto Cloud runs it in a
+} from "../../workers/cloud/identity/oauth/sign-in";
+// Agent sessions (kit 33): the session itself (workers/cloud/agents/sessions/session-core.ts SessionCore), as Alto Cloud runs it in a
 // Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
-// agents' sign-ins (workers/cloud/agents.ts AgentGrants); and the person's custom connections with their MCP sign-in
-// (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
+// agents' sign-ins (workers/cloud/files/sharing/agent-grants.ts AgentGrants); and the person's custom connections with their MCP sign-in
+// (workers/cloud/integrations/connections/custom.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
 // only unless its place has files. Kit 40: a connection's events/poll nextPollMs paces its polls (at least 1 s).
-export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/session-core";
-export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile } from "../../workers/cloud/agent-sessions";
-export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/agents";
-export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
-export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
+export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql, type SwitchesInput } from "../../workers/cloud/agents/sessions/session-core";
+export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile, type ToolAccess } from "../../workers/cloud/agents/sessions/protocol";
+export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/files/sharing/agent-grants";
+export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/integrations/connections/custom";
+export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/integrations/connections/connections";
 
 /** The web shim apps run on (ALTO_SANDBOXES' default): `{key}` is an app's label. */
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
-/** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 66;
+/**
+ * Bumped when the kit's API or wire changes; a host may check it. "Kit N:" in a comment is the version whose code brought
+ * what it describes (git log -S on that code), not the one that first wrote it down.
+ */
+export const KIT_VERSION = 72;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
- * (alto.network "public"). Only the cloud runs one: its Gateway (workers/cloud/egress.ts) and Cloudflare's network keep it off
+ * (alto.network "public"). Only the cloud runs one: its Gateway (workers/cloud/runtime/network/egress.ts) and Cloudflare's network keep it off
  * private addresses, and a host beside a LAN can't promise that, since Node resolves a name again after any check.
  */
 export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
@@ -224,10 +227,10 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
 
 // packages/host-kit/alto-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
 // can't emit one file, so it's kept by hand, and `pnpm typecheck` holds it to this module: it declares exactly the
-// values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
-// field for field and type for type
+// values exported here, each one the kit's export satisfies and names in full (Named: an optional field or argument the
+// types leave out), and the records a host reads or implements match theirs, field for field and type for type
 // (AUI-518: nomOS read record.mcp, which the types left out; alto#211: HostSignIn.alwaysOn). A mismatch fails below.
-import type { AppRunner } from "../../workers/cloud/app-runner";
+import type { AppRunner } from "../../workers/cloud/runtime/runner/app-runner";
 import type { BoxAnswers } from "./box";
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Fields<A, B> = { [K in keyof A | keyof B]-?: K extends keyof A ? (K extends keyof B ? Same<A[K], B[K]> : false) : false };
@@ -240,6 +243,40 @@ type Declared = typeof import("./alto-host-kit");
 type Public<T> = T extends abstract new (...args: infer P) => infer I ? { [K in Exclude<keyof T, "prototype">]: T[K] } & (new (...args: P) => { [K in keyof I]: I[K] }) : T;
 type Satisfies<A, B> = [Public<A>] extends [Public<B>] ? true : false;
 type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Declared[K]> }[keyof Kit & keyof Declared];
+/** Whether a value is a plain object: no text, number, function, list or pattern. */
+type Plain<T> = T extends object ? (T extends ((...args: never[]) => unknown) | (abstract new (...args: never[]) => unknown) | readonly unknown[] | RegExp ? false : true) : false;
+/** A constant with fields (SCHEDULE_LIMITS) has the same ones in both: one the types leave out satisfies them all the same. */
+type FieldsMatch = { [K in keyof Kit & keyof Declared]: Plain<Kit[K]> extends true ? Same<keyof Kit[K], keyof Declared[K]> : true }[keyof Kit & keyof Declared];
+/** What has no names of its own to compare: plain values and the platform's own objects. */
+type Leaf = string | number | boolean | bigint | symbol | null | undefined | void | Request | Response | Headers | URL | Uint8Array | ArrayBuffer | ReadableStream | WebSocket | AbortSignal | Date | RegExp | Error | Map<never, never> | Set<never> | CryptoKey;
+/** A list's own places ("0", "1"): none for one of any length. */
+type Places<T extends readonly unknown[]> = number extends T["length"] ? never : Exclude<keyof T, keyof unknown[]>;
+type Not<B extends boolean> = B extends true ? false : true;
+type Every<T> = [T] extends [true] ? true : false;
+/**
+ * Whether the types name everything the kit has, all the way down: every field of a record, an optional one too, and
+ * every argument, an optional last one too. ValuesSatisfy can't see those: a declaration that leaves an optional field
+ * out is still satisfied. `ToHost`: the kit hands the value to the host (an answer, what the kit calls the host's
+ * function with), so each thing the kit may give needs a declared one with its names; else the host hands it to the kit
+ * (an argument, the answer of the host's own function), so each declared thing needs one of the kit's whose names it
+ * has all of. The types may know more: fewer kinds of argument, more fields than the kit reads. A name that is never
+ * there (what TypeScript adds to the other answers of a function that gives one of several records) doesn't count.
+ */
+type Named<K, D, ToHost extends boolean, Depth extends 0[] = []> = Depth["length"] extends 8 ? true
+  : 0 extends 1 & (K | D) ? true
+  : unknown extends K ? true
+  : unknown extends D ? true
+  : ToHost extends true ? Every<K extends unknown ? (true extends (D extends unknown ? NamedOne<K, D, ToHost, Depth> : never) ? true : false) : never>
+  : Every<D extends unknown ? (true extends (K extends unknown ? NamedOne<K, D, ToHost, Depth> : never) ? true : false) : never>;
+type NamedOne<K, D, ToHost extends boolean, Depth extends 0[]> = K extends Leaf ? (D extends Leaf ? true : false)
+  : D extends Leaf ? false
+  : K extends Promise<infer A> ? (D extends Promise<infer B> ? Named<A, B, ToHost, [...Depth, 0]> : false)
+  : K extends (...args: infer P) => infer A ? (D extends (...args: infer Q) => infer B ? Every<Named<P, Q, Not<ToHost>, [...Depth, 0]> | Named<A, B, ToHost, [...Depth, 0]>> : false)
+  : K extends readonly unknown[] ? (D extends readonly unknown[] ? ([Places<K>] extends [never] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : number extends D["length"] ? Named<K[number], D[number], ToHost, [...Depth, 0]> : Every<{ [P in Places<K>]: P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[Places<K>]>) : false)
+  : Every<{ [P in keyof K]-?: [K[P]] extends [undefined] ? true : P extends keyof D ? Named<K[P], D[P], ToHost, [...Depth, 0]> : false }[keyof K]>;
+/** A class: what making one takes, and the members both declare (the types may leave a method out, never a name of one they have). */
+type NamedValue<K, D> = K extends abstract new (...args: infer P) => infer I ? (D extends abstract new (...args: infer Q) => infer J ? Every<Named<P, Q, false> | Named<Pick<I, keyof I & keyof J>, Pick<J, keyof I & keyof J>, true>> : false) : Named<K, D, true>;
+type Unnamed = { [K in keyof Kit & keyof Declared]: NamedValue<Kit[K], Declared[K]> extends true ? never : K }[keyof Kit & keyof Declared];
 /** What the cloud's AppRunner answers a box's call with. */
 type CloudAnswer<Call extends string> = `platform${Capitalize<Call>}` extends infer M extends keyof AppRunner ? (AppRunner[M] extends (...args: never[]) => infer A ? Awaited<A> : never) : never;
 /** Each call a box's host answers is the cloud's, and its answer too: one left unknown says nothing, and a blob's part may also come as a Uint8Array. */
@@ -250,23 +287,25 @@ export type _KitTypesMatch = [
   Holds<false extends AnswersMatch ? false : true>,
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
-  Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,
-  Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
-  Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
-  Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerHost>>,
-  Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/lib/live-workers/host-client").HostLogin>>,
-  Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/auth").Person>>,
-  Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
-  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
-  Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
+  Holds<false extends FieldsMatch ? false : true>,
+  Holds<[Unnamed] extends [never] ? true : false>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerEntry>>,
+  Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/runtime/live-workers/hosts").AppRef>>,
+  Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/runtime/live-workers/hosts").HostedApp>>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/runtime/live-workers/hosts").LiveWorkerHost>>,
+  Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostLogin>>,
+  Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/identity/auth/auth").Person>>,
+  Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/apps/deployment/deploy").Deployed>>,
+  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/apps/deployment/deploy").DeployResult>>,
+  Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostSignIn>>,
   Holds<AllSame<import("./alto-host-kit").BoxAttach, import("./box").BoxAttach>>,
   Holds<AllSame<import("./alto-host-kit").BoxCaller, import("./box").BoxCaller>>,
   Holds<AllSame<import("./alto-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,
   Holds<AllSame<import("./alto-host-kit").BoxPlatform, import("./box").BoxPlatform>>,
-  Holds<AllSame<import("./alto-host-kit").SessionPlace, import("../../workers/cloud/session-core").SessionPlace>>,
-  Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/session-core").OpenFile>>,
-  Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/session-core").CallRow>>,
-  Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/agents").AgentGrant>>,
-  Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
-  Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
+  Holds<AllSame<import("./alto-host-kit").SessionPlace, import("../../workers/cloud/agents/sessions/session-core").SessionPlace>>,
+  Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/agents/sessions/session-core").OpenFile>>,
+  Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/agents/sessions/session-core").CallRow>>,
+  Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/files/sharing/agent-grants").AgentGrant>>,
+  Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/integrations/connections/custom").CustomPlace>>,
+  Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/integrations/connections/connections").CustomSummary>>,
 ];

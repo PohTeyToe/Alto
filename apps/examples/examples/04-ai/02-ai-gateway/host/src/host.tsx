@@ -1,5 +1,5 @@
-import { aiGateway } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { aiGateway } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 
 // aiGateway sends each of the app's AI calls to this site's backend (api/ai.ts) and streams the answer back.
 const ai = aiGateway({ url: "/api/ai" });

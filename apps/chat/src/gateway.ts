@@ -1,5 +1,5 @@
 // Whether an app holds the person's AI gateway role, which other models than Claude need (models.ts). Alto tells Chat
-// alone, with a message that the SDK doesn't have (workers/dashboard/src/sandbox/sandbox.ts alto:ai-gateway): once asked, now
+// alone, with a message that the SDK doesn't have (workers/dashboard/src/runtime/sandbox/messages/watches.ts alto:ai-gateway): once asked, now
 // and each time it changes.
 import { useEffect, useState } from "react";
 import { keep, kept } from "alto-ui/kept";

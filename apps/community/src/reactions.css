@@ -1,0 +1,44 @@
+/* A message's reactions: a pill for each emoji, tinted where the person's is in it. */
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 2px;
+}
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.reaction[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.reaction:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  background: var(--press);
+}
+.reaction[aria-pressed="true"]:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  background: var(--tint-2);
+}
+.emoji {
+  display: grid;
+  gap: 8px;
+  width: 256px;
+  padding: 8px;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  justify-items: center;
+  gap: 2px;
+}
+.emoji-grid > .ib {
+  font-size: 16px;
+}

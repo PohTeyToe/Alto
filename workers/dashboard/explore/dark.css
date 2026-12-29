@@ -1,5 +1,5 @@
 /* The explore page's dark theme. The design system's tokens are light only, so these values are the page's own:
-   the same roles as ds/tokens.css, turned over. Set by <html data-theme> (strings.ts setTheme). */
+   the same roles as the design system's tokens, turned over. Set by <html data-theme> (setTheme). */
 [data-theme="dark"] {
   color-scheme: dark;
   --selection: color-mix(in oklab, oklch(70.7% 0.165 254.624) 25%, transparent);
@@ -52,7 +52,7 @@
   html:not([data-theme]) body {
     background: #111111;
   }
-  /* The privacy policy and the terms are read without the script too (legal.ts). */
+  /* The privacy policy and the terms are read without the script too. */
   html:not([data-theme]) .ex-legal {
     color: #ededed;
   }

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at e3dd686f7fe2d533ea3e682ee0230b54e091ab0d: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -16,7 +16,8 @@ import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
 import { serveChannel } from "./channel.ts";
 import { channelWatch } from "./channel-check.ts";
-import { AGENT_SUBCOMMANDS, launches, runAgent, type Setup } from "./agent.ts";
+import { AGENT_SUBCOMMANDS, launches, mistaken, runAgent, type Setup } from "./agent.ts";
+import { inboxOf, inboxText as waitingText, unreadWhy } from "./agent-inbox.ts";
 import { leave, rename } from "./presence.ts";
 import { addressOf, keepByCliUrl, pageCliUrl, resolveAddress } from "./address.ts";
 import { AntigravityError, antigravityHearing, installAntigravity } from "./antigravity.ts";
@@ -361,18 +362,18 @@ ${JOIN_HELP}
                                    outside a terminal it says what to run instead.
                                    --channels (Claude Code, a trial): the board's events come through a Claude Code
                                    channel (board channel) instead of the plugin's monitor; Claude Code asks you to
-                                   confirm the development channel at each start, and not with -p. When this
-                                   machine's managed settings allowlist board-channel@agentbase and Claude Code has
-                                   it installed (it may be off: board agent turns it on for that run), it's named to
-                                   Claude Code's --channels instead: no confirmation, -p too. Claude Code's own
-                                   --channels goes after a --.
+                                   confirm the development channel at each start, and not with -p. With the Board's
+                                   own CLI (not alto), when this machine's managed settings allowlist
+                                   board-channel@agentbase and Claude Code has it installed (it may be off: board
+                                   agent turns it on for that run), it's named to Claude Code's --channels instead:
+                                   no confirmation, -p too. Claude Code's own --channels goes after a --.
   board agent register [--name <name>] [--named <id>] [--bosun]   Register this session (the plugin does it at start).
   board rename '<name>'            This session's agent's name on every attached board (a new session gets a random
                                    one), kept for its next sessions.
   board leave                      This session's agent disconnects now (its owner's sessions go to another agent;
                                    a named one holding no task is off each board), and its hooks and stream go quiet
                                    until it joins again (board connect).
-  board agent list | beat | idle | gone
+  board agent list | inbox | beat | idle | gone
   board agent adopt <agent id>     Take the In progress tasks of an agent of yours that went away.
   board agent name [<name>] [--clear]   What you call your own agent, on every page of yours (your workspace's: New
                                    thread's mark, its threads). No name: says it; --clear: pages say "agent".
@@ -485,6 +486,7 @@ const FLAGS: Record<string, readonly string[]> = {
   "run start": ["summary", "run", "board"],
   "agent register": ["name", "named", "bosun", "board"],
   "agent list": ["board"],
+  "agent inbox": ["board"],
   "agent beat": ["agent", "waiting", "board"],
   "agent idle": ["agent", "board"],
   "agent gone": ["agent", "board"],
@@ -2133,7 +2135,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   return 0;
 }
 
-async function agentCommand(io: Out, args: Args): Promise<void> {
+async function agentCommand(io: Out, args: Args): Promise<number | void> {
   const sub = need(args._[0], `an agent command (${AGENT_SUBCOMMANDS.join(", ")})`);
   if (sub === "name") {
     // What the person calls their own agent (AUI-1065): their workspace's, on every page of theirs. None: "agent".
@@ -2183,6 +2185,14 @@ async function agentCommand(io: Out, args: Args): Promise<void> {
     if (named) io.out(`Sessions started in ${process.cwd()} attach as ${named} from now on.`);
     if (named && !session) io.out(`No session id here: set BOARD_AGENT=${named} for the commands of this agent.`);
     return;
+  }
+  if (sub === "inbox") {
+    const { found, more, unread } = await inboxOf(all);
+    // The only board's failure is the command's, as any other command's here: its update line, its exit code.
+    if (all.length === 1 && unread[0]) throw unread[0].error;
+    if (unread.some((u) => isUpdateRequired(u.error))) autoUpdate({ force: true });
+    print(io, args, { items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more, ...(unread.length && { unread: unread.map((u) => ({ board: u.board, error: unreadWhy(u) })) }) }, () => waitingText(found, more, unread, all.length));
+    return unread.length ? 1 : 0;
   }
   if (sub === "list") {
     for (const board of all) {
@@ -2632,8 +2642,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       return await moveTasks(io, args, from, keys, to);
     }
     case "agent":
-      await agentCommand(io, args);
-      return 0;
+      return (await agentCommand(io, args)) ?? 0;
     case "rename": {
       // AUI-447 (presence.ts): the agent's own name, on every attached board.
       const name = need(args._.join(" ").trim() || undefined, `the new name: ${cmd("rename")} '<name>'`);
@@ -3068,10 +3077,18 @@ const NO_NEWS = new Set(["hook", "mcp", "stream", "monitor", "events", "update"]
 /** The commands that read stdin themselves (a hook's input, a server's messages): a `-` among their arguments is theirs. */
 const OWN_STDIN = new Set(["hook", "mcp", "channel"]);
 
+/** The words after `board agent` that name a command, this CLI's or the board's own (HELP's). */
+const AGENT_MISTAKES = new Set([...LOCAL, ...HELP.matchAll(/^ {2}board ([a-z][a-z-]*)/gm)].map((c) => (typeof c === "string" ? c : c[1]!)));
+
 export async function main(given: string[], io: Out = std): Promise<number> {
   // `board agent` with no subcommand of its own is Claude Code with the board plugin: its arguments are claude's. It
   // checks for a newer CLI as it starts, beside claude (self-update.ts).
   if (given[0] === "agent" && launches(given.slice(1))) {
+    const word = mistaken(given.slice(1), AGENT_MISTAKES);
+    if (word !== undefined) {
+      io.err(`There is no ${cmd("agent")} ${word}. Its commands: ${AGENT_SUBCOMMANDS.join(", ")}. What waits on you: ${cmd("agent")} inbox. To start an agent with that word as its prompt: ${cmd("agent")} -- ${word}`);
+      return 2;
+    }
     autoUpdate({ force: true });
     for (const line of [newsLine(), movedLine()]) if (line) io.err(line);
     return runAgent(given.slice(1), io, { usage: usageOf("agent"), setup: agentSetup });

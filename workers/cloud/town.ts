@@ -2,11 +2,11 @@
 // Only what a person published, never whether a handle exists: first handles come from people's emails, so a name
 // answers here only once its person published under it (handles.ts confirm), and until then as one nobody has.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { Holder } from "./handles";
-import type { ShownApp } from "./mint";
-import { SLUG } from "./mint-did";
+import type { Holder } from "./identity/accounts/handles";
+import type { ShownApp } from "./apps/publishing/mint";
+import { SLUG } from "./apps/publishing/mint-did";
 import { isTownName, parseTownPath, TOWN } from "./town-did";
-import type { Env } from "./worker";
+import type { Env } from "./platform/config";
 
 /** A person's page: their name and the apps they offer, or, with `app`, that one alone. `moved`: under their name now. */
 export type TownPage = { name: string; apps: ShownApp[] } | { moved: string };

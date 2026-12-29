@@ -1,9 +1,10 @@
-// Explore, the app: the store's list, an app's info in Alto's panel beside it (in a sheet of its own where Alto has none), and a search over them, in the landing page's own parts
-// (workers/dashboard/explore). The list is there at once from this build, then as alto-os.com has it now. Adding is
+// Explore, the app: the store's list, an app's info in Alto's panel beside it (in a sheet of its own where Alto has none), and a search over them, in the landing page's own parts.
+// The list is there at once from this build, then as alto-os.com has it now. Adding is
 // Alto's: this app names the one the person pressed, and hears which of its list they have.
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { alto, CloudError } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import built from "virtual:store-apps";
 import "../../../workers/dashboard/explore/ds/tokens.css";
 import "../../../workers/dashboard/explore/ds/bundle.css";
@@ -11,16 +12,17 @@ import "../../../workers/dashboard/explore/explore.css";
 import "../../../workers/dashboard/explore/dark.css";
 import "./app.css";
 import { moreRows, onShown, showInfo, stopped, toolsOf } from "./shell";
-import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/AppDetails";
-import { Apps } from "../../../workers/dashboard/explore/Apps";
-import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
+import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/app-details";
+import { Apps } from "../../../workers/dashboard/explore/apps";
+import { AppIcon } from "../../../workers/dashboard/explore/app-icon";
 import { Button, IconButton, SearchDialog } from "../../../workers/dashboard/explore/ds";
-import { AppPreview } from "../../../workers/dashboard/explore/AppPreview";
+import { AppPreview } from "../../../workers/dashboard/explore/app-preview";
 import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 
 const LIST = "https://alto-os.com/explore/list.json";
-const DOCS = { href: "https://alto-os.com/docs", target: "_blank" } as const;
+/** A page of Alto's, in a tab of the browser: this app is in a frame of its own. */
+const link = (path: string) => ({ href: `https://alto-os.com${path}`, target: "_blank" }) as const;
 const words = LANGUAGES.find((l) => l.code === detected)!.strings;
 
 function Explore() {
@@ -69,7 +71,7 @@ function Explore() {
       .catch((e: unknown) => {
         const code = e instanceof CloudError ? e.code : undefined;
         if (code === "not-store") setProblem({ text: `Pick ${STORE_NAME} as your store in Settings, under Roles, to add apps from here.`, settings: true });
-        else if (code !== "declined") setProblem({ text: e instanceof Error ? e.message : String(e) });
+        else if (code !== "declined") setProblem({ text: errorText(e) });
       })
       .finally(() => setAsking((dids) => dids.filter((d) => d !== app.did)));
   };
@@ -98,7 +100,7 @@ function Explore() {
           )}
         </p>
       )}
-      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} docs={DOCS} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} link={link} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
       <SearchDialog
         label={t.searchAlto}
         placeholder={t.searchAlto}

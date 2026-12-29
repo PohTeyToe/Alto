@@ -1,0 +1,221 @@
+/*
+ * A page's parts as a grid: cells split by hairlines, each with its name at its top and what it shows in the rest of it.
+ * The cells of a row share its width, so a row is full however many it holds. The last one's line is cut off: the
+ * window's own edge is there.
+ */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  clip-path: inset(0 1px 0 0);
+}
+/* For rows of words, which need more room than a piece does. */
+.grid.is-roomy {
+  --cell: 400px;
+}
+.cell {
+  display: flex;
+  flex: 1 1 var(--cell, 300px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 200px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+}
+.cell.is-wide {
+  flex-basis: 100%;
+}
+/* About a hundred pieces, all live: one out of sight isn't laid out or drawn until it comes near. */
+.is-pieces > .cell {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 380px;
+}
+.cell-head,
+.cell > :is(h2, h3) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  color: var(--ink-2);
+  font: inherit;
+}
+.cell-head > h2 {
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A name that opens its piece. */
+.cell-name {
+  max-width: 100%;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 80ms ease-out;
+}
+.cell-name:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+/* A piece's tabs are always there. Its other buttons show while the pointer is on its cell or its
+   code is open, and always on a touch screen. */
+.cell-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.cell-end > .ib {
+  transition: opacity 120ms ease-out;
+}
+@media (hover: hover) {
+  .cell:not(:hover, :focus-within, .is-code) > .cell-head > .cell-end > .ib:not([data-open]) {
+    opacity: 0;
+  }
+}
+/* Each tab has a width of its own, so the one in bold moves nothing. */
+:is(.cell-end, .shown-head, .bar-side) > .seg {
+  flex: none;
+  grid-auto-columns: 68px;
+  width: auto;
+  margin-left: 4px;
+}
+:is(.cell-end, .shown-head, .bar-side) > .seg > button {
+  padding: 0;
+}
+/* It floats over the code, at its corner. */
+.views > .source-copy {
+  z-index: 1;
+  place-self: start end;
+  margin: 8px;
+}
+/* The piece and its code, one over the other: a tab changes which is seen, and nothing around them moves much. */
+.views {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage[inert] {
+  visibility: hidden;
+}
+.views > * {
+  grid-area: 1 / 1;
+}
+.cell .stage {
+  background: none;
+}
+.cell .stage.is-layout {
+  border-top: 1px solid var(--line);
+}
+/* In a cell the code scrolls, in the room the piece had or a little more. */
+.cell.is-code > .views {
+  min-height: 316px;
+}
+.cell .source {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.cell .source pre {
+  max-height: none;
+}
+/* A piece's notes (pieces.ts), in their popover. A new line there is one here. */
+.note {
+  width: 260px;
+  max-width: 100%;
+  padding: 12px 14px;
+  white-space: pre-line;
+  text-wrap: pretty;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cell > .about {
+  margin: 0;
+  padding: 0 16px 8px;
+}
+.cell > .rows {
+  padding: 0 6px 8px;
+}
+.cell > .tiles {
+  padding: 12px 16px 20px;
+}
+
+/* A piece in a file of its own: its tabs, over the thing itself or its code. */
+.shown {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.stage {
+  --under: var(--ground);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 144px;
+  padding: 32px 16px;
+  overflow: hidden;
+  background: var(--ground);
+}
+.stage.is-bar {
+  min-height: 160px;
+}
+.stage.is-layout {
+  align-content: stretch;
+  height: 400px;
+  padding: 0;
+}
+.stage.is-page {
+  min-height: 336px;
+}
+.shown-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+/* More room, as it is what the page is. */
+.about + .shown {
+  margin-top: 12px;
+}
+:root:not([data-shown]) .column > section:only-child > .shown .stage:not(.is-layout) {
+  min-height: min(40vh, 320px);
+}
+/* Shown inside another page (main.tsx): the piece alone, over all of it. */
+:root[data-shown] :is(.page + .bar, .column > section > .about, .shown-head, .source, .source-copy) {
+  display: none;
+}
+:root[data-shown] .page {
+  padding: 0;
+  overflow: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-shown] :is(.column, .column > section, .shown, .views, .stage) {
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+}
+/* Whatever shows takes the window, the page and its skeleton alike. */
+#root > .skeleton-reveal {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+#root > .skeleton-reveal > * {
+  height: 100%;
+}
+.page .skeleton + .skeleton {
+  margin-top: 12px;
+}

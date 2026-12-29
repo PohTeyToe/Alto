@@ -23,7 +23,7 @@ import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { canWrite, statewireFile } from "@alto-os/sdk/statewire";
 import { tool, useMcpServer } from "statewire/mcp";
-import { clear, COLORS, commit, EDGE, MAX_POINTS, SIZES, strokeOf, undo, type BoardState, type Stroke } from "../src/board";
+import { clear, COLORS, commit, EDGE, MAX_POINTS, SIZES, strokeOf, undo, type BoardState, type Stroke } from "../shared/board";
 
 /** Where @statewire/cloudflare kept a board's state before. */
 const OLD_SNAPSHOT = "statewire:snapshot";
@@ -144,8 +144,8 @@ const BoardHost = resource((store: Strokes) => {
       if (did === "done") store.add(done);
     },
     /**
-     * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host
-     * (src/move.ts). Those the board doesn't have go in, as the owner's, up to what a board holds.
+     * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host.
+     * Those the board doesn't have go in, as the owner's, up to what a board holds.
      */
     takeIn(sent: Stroke[]) {
       const me = writer(this);
@@ -218,7 +218,7 @@ export class Board extends DurableObject {
     this.#strokes.migrate(this.ctx.storage.kv.get(OLD_SNAPSHOT));
   }
 
-  /** A page of the board's finished strokes, for anyone on it: how a board Draw kept for a file moves into the file's (src/move.ts). */
+  /** A page of the board's finished strokes, for anyone on it: how a board Draw kept for a file moves into the file's. */
   strokes(from = 0) {
     return this.#strokes.page(from);
   }

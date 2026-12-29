@@ -1,4 +1,4 @@
-// Signing and reading signed Alto bundles (sections.ts has the format, AUI-846): a .wbn whose signature section
+// Signing and reading signed Alto bundles (AUI-846): a .wbn whose signature section
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
 import { compressP384, formatKey, parseMultikey, toMultikey, verifySignature, type PublicKey } from "./keys.ts";
@@ -20,7 +20,7 @@ interface BundleSignature {
   signature: Uint8Array;
 }
 
-/** An Alto bundle's head as parseSignedBundle reads it: sections.ts's, and the files it read to find the manifest. */
+/** An Alto bundle's head as parseSignedBundle reads it: AppBundleHead, and the files it read to find the manifest. */
 export interface AppHead extends AppBundleHead {
   /** The responses read (the primary page, the manifest), each checked against its hash, by index position. */
   read: Map<number, DecodedResponse>;
@@ -103,7 +103,7 @@ export const BUNDLE_HASH = /^[0-9a-f]{64}$/;
 
 /**
  * A bundle's hash, hex: what feeds, the cloud, hosts and share links call a build. Its one definition; everything else
- * names it. A signed bundle's is its build hash, the SHA-256 of its integrity section (sections.ts), so signing it again
+ * names it. A signed bundle's is its build hash, the SHA-256 of its integrity section, so signing it again
  * keeps it. Any other bundle's is the SHA-512 of the whole file.
  */
 export async function bytesHash(bytes: Uint8Array): Promise<string> {

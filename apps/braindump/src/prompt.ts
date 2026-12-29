@@ -1,4 +1,4 @@
-// What the model is asked, and how its answer is read (format.ts asks Alto's AI with it).
+// What the model is asked, and how its answer is read (formatting asks Alto's AI with it).
 import type { Kind } from "../backend/src/host.ts";
 
 /** What a dump is and how to read one, whatever is made of it. */
@@ -22,7 +22,7 @@ export const system = (kind: Kind) => [READING, kind === "evaluate" ? THINKING_A
 /** The line shown above the bullets. */
 const IDEA = `In "title", put the main idea of the whole dump, so they see at a glance what it was about: one plain sentence, at most 20 words, that names the topic first and then where they lean or what they are stuck on (the shape of "Naming the product: I like X, but Y gives me doubts"). The items then don't repeat it.`;
 
-export const ASK: Record<Kind, string> = {
+const ASK: Record<Kind, string> = {
   stickies: `Turn this dump into sticky notes: the notes they would have written themselves if they had stopped to think.
 First count the separate points the dump really makes. A few sentences usually make one or two; a long ramble can make up to twelve. Write one note per point and no more: never two notes that say the same thing in different words, never a note that only announces the subject, never a note to fill space. One good note beats four thin ones.
 Each note states the point itself, complete: what they think, with the reason or the detail that makes it theirs (the names, the example, the comparison they made). It must make sense to someone who never saw the dump. One or two sentences, at most 28 words. Most important first.
@@ -44,8 +44,8 @@ Give each note the type that fits how they said it:
 - "questions": the one to three questions whose answers would settle this. "guess" is your best guess at the answer, in a few words.`,
 };
 
-/** What a sticky can be: its colour on the page (styles.css). */
-export const NOTE_TYPES = ["topic", "idea", "want", "concern", "question", "todo"] as const;
+/** What a sticky can be: its colour on the page. */
+const NOTE_TYPES = ["topic", "idea", "want", "concern", "question", "todo"] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
 
 /** A sticky is kept as one string, its type in front: "[question] Is it for developers?". */
@@ -101,10 +101,9 @@ const EVALUATE_SCHEMA = {
 export const schema = (kind: Kind) => (kind === "stickies" ? NOTES_SCHEMA : kind === "evaluate" ? EVALUATE_SCHEMA : TEXT_SCHEMA);
 
 /** What an evaluation is made of, kept as an output's items in order, each with what it is in front: "[take] …". */
-export const EVALUATION_PARTS = ["summary", "thought", "take", "option", "question", "guess"] as const;
-export type EvaluationPart = (typeof EVALUATION_PARTS)[number];
+type EvaluationPart = "summary" | "thought" | "take" | "option" | "question" | "guess";
 
-export type Evaluation = {
+type Evaluation = {
   summary: string;
   thoughts: { thought: string; take: string }[];
   /** A candidate, and after OPTION_SEP what speaks for or against it. */

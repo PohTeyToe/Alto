@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The "Release" check on a commit, as the Mac mini's release job (launchd com.yonom.nomos.alto-app-release) releases
-// it: the same shape and the same poster as the deploy runner's "Deploy" check (infra/deploy-runner/runner.mjs), the
+// it: the same shape and the same poster as the deploy runner's "Deploy" check, the
 // assistant-ui-harvest GitHub App with an installation token of checks: write alone. The job runs it with the App's
 // id and key from nomOS's store: nomos secret run HARVEST_APP_ID HARVEST_APP_PRIVATE_KEY -- node scripts/release-check.mjs …
 //

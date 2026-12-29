@@ -1,4 +1,4 @@
-// Registry's LiveWorker (alto.actors.Registry): one file is a team's registry, the components they added (host.ts).
+// Registry's LiveWorker (alto.actors.Registry): one file is a team's registry, the components they added.
 //
 //   /sw, /mcp            the page and agents, through Alto, signed in
 //   link(name)           the page's call: an address that installs one component, for an hour. The file is private, and
@@ -7,7 +7,7 @@
 //   /r/<name>.json       that address: the component as shadcn's command reads it. Only a signed request gets it.
 import { DurableObject } from "cloudflare:workers";
 import { registryHost, Store } from "./host";
-import { itemOf } from "./item";
+import { itemOf } from "../../shared/item";
 
 type AltoHost = {
   caller(): { roles: string[]; signed?: true } | undefined;

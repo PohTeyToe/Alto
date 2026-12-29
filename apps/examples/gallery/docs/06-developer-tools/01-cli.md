@@ -13,7 +13,7 @@ alto --version
 alto --help
 ```
 
-Use the full name, `@alto-os/cli`. The package named `alto-cli` on the npm registry is unrelated. If the shell can’t find `alto`, check that your Node installation’s global bin directory is on `PATH`.
+Use the full name, `@alto-os/cli`. The package named `alto-cli` on the npm registry is unrelated. If the terminal can’t find `alto`, check that your Node installation’s global bin directory is on `PATH`.
 
 To see the help without adding a global command, use `npx @alto-os/cli --help`. Both methods keep the downloaded release in `~/.local/share/alto-cli` or `$XDG_DATA_HOME/alto-cli`. [Remove the CLI](#/cli-reference/remove-the-command).
 

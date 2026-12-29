@@ -1,7 +1,7 @@
 // The disk esbuild's wasm build reads. esbuild is Go, and Go on js/wasm reaches files through a Node-style `fs` object
 // on the global scope (callbacks and file descriptors). Outside Node there's none, so esbuild-wasm would see only what
 // plugins hand it; with this one it resolves packages, `exports`, `browser` fields and tsconfig paths itself, from the
-// files the runner loaded (build.ts), exactly as it does on a disk.
+// files the runner loaded, exactly as it does on a disk.
 //
 // It has to be on the global scope before esbuild starts (esbuild reads it once), and esbuild's service then takes
 // over fds 0 to 2 as its pipe: it sets `read` and `writeSync` here, which keep serving those fds.

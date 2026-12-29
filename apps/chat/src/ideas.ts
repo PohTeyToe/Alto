@@ -1,15 +1,31 @@
-// What a new conversation offers a few of, by its mode (modes.ts). The apps are each
-// small enough to write in one answer, with no server, and useful once it runs. `label` is the pill; `ask` is what it
-// puts in the box, to read and change before it is sent, with enough said that the first version is the app and not a sketch of it.
-
-import type { Mode } from "./modes";
+// What a new conversation offers a few of: things to ask a general assistant, and among them one app to make, as it
+// can make those too. `label` is the pill; `ask` is what it puts in the box, to read and change before it is sent. An
+// app is small enough to write in one answer, with no server, and useful once it runs, with enough said that the first
+// version is the app and not a sketch of it.
 
 export interface Idea {
   label: string;
   ask: string;
 }
 
-const BUILD: Idea[] = [
+/** Things to ask, write and think through: nothing is made for these. */
+const ASK: Idea[] = [
+  { label: "Plan a weekend away", ask: "Help me plan a weekend away. Ask me where I start from, what I like and what I want to spend, then suggest two places." },
+  { label: "Explain something simply", ask: "Explain how a heat pump works, as you would to a curious twelve-year-old." },
+  { label: "Write a hard email", ask: "Help me write an email that says no to a request without spoiling things between us. Ask me what it is about first." },
+  { label: "Decide between two things", ask: "Help me decide between two options. Ask me what they are and what matters to me, then lay out what I give up with each." },
+  { label: "Sum up what I paste", ask: "I'll paste a text. Give me its main points in five lines, then say what is missing from it." },
+  { label: "Get ready for an interview", ask: "Help me get ready for a job interview. Ask me which job, then ask me its five likeliest questions, one at a time." },
+  { label: "Cook with what I have", ask: "Suggest three dinners from what I have at home. Ask me what is in the fridge first." },
+  { label: "Learn something in a week", ask: "Make me a one-week plan to learn the basics of something. Ask me what, and how much time I have a day." },
+  { label: "Name something", ask: "Help me find a name. Ask me what it is for and what it should feel like, then give me ten, the best three first." },
+  { label: "Check my reasoning", ask: "I'll describe a decision I'm about to make. Tell me what I may be missing, and what would change your mind." },
+  { label: "What can you do here?", ask: "What can you do for me here in Alto, and what can't you?" },
+  { label: "Which app would save me time?", ask: "Ask me a few questions about my days, then tell me which small app would save me the most time." },
+];
+
+/** Apps to make. */
+const APPS: Idea[] = [
   { label: "Habit tracker with streaks", ask: "Make a habit tracker: a list of habits I can add, a row of the last 14 days to tick for each, and the current and longest streak beside it." },
   { label: "Split a bill with friends", ask: "Make a bill splitter: I add people and the items each one had, with tax and tip, and it shows what each person owes and who pays whom." },
   { label: "Weekly meal planner", ask: "Make a weekly meal planner: a grid of seven days by breakfast, lunch and dinner that I fill in, and a shopping list built from the ingredients I note under each meal." },
@@ -36,43 +52,16 @@ const BUILD: Idea[] = [
   { label: "Decision wheel", ask: "Make a decision wheel: I type the options, spin, and it lands on one with a little flourish; it keeps my lists so I can spin the same one again." },
 ];
 
-const EDIT: Idea[] = [
-  { label: "Make it dark", ask: "Add a dark look that follows the device, and check that everything still reads in it." },
-  { label: "Make it work on a phone", ask: "Make the app work well on a phone: nothing cut off, and everything big enough to press." },
-  { label: "Add search", ask: "Add a search field that narrows what is shown as I type." },
-  { label: "Add undo", ask: "Let me undo the last few things I did, with a button and with the usual keys." },
-  { label: "Add keyboard shortcuts", ask: "Add keyboard shortcuts for what I do most in it, and a way to see them." },
-  { label: "Simplify it", ask: "Simplify the app: take out what isn't needed and make what is left clearer. Tell me what you took out." },
-  { label: "Better empty state", ask: "Improve what the app shows while there is nothing in it: one line on what goes here, beside what adds it." },
-  { label: "Fix what is broken", ask: "Look at what the app logs and at its code, and fix what is broken." },
-];
-const PLAN: Idea[] = [
-  { label: "A trip with friends", ask: "Help me plan an app for a trip with friends: days, places and who pays for what. Ask me what you need to know first." },
-  { label: "Running a small shop", ask: "Help me plan an app for a small shop: what is in stock, what sold and what to order. Ask me what you need to know first." },
-  { label: "A household's chores", ask: "Help me plan an app that shares out a household's chores. Ask me what you need to know first." },
-  { label: "Learning a language", ask: "Help me plan an app for learning a language a little every day. Ask me what you need to know first." },
-  { label: "A wedding", ask: "Help me plan an app for a wedding: guests, tables, costs and what is still to do. Ask me what you need to know first." },
-  { label: "Job applications", ask: "Help me plan an app that keeps track of my job applications. Ask me what you need to know first." },
-  { label: "A reading club", ask: "Help me plan an app for a reading club: books, dates and what everybody thought. Ask me what you need to know first." },
-  { label: "My week", ask: "Help me plan an app that gives my week a shape. Ask me what you need to know first." },
-];
-const ASK: Idea[] = [
-  { label: "What can you make?", ask: "What kinds of apps can you make for me, and what can't you make?" },
-  { label: "How do I put an app on Home?", ask: "How do I get an app you made onto Home?" },
-  { label: "What should I make first?", ask: "I have never made an app. What would be a good first one, and why?" },
-  { label: "Which app would save me time?", ask: "Ask me a few questions about my days, then tell me which small app would save me the most time." },
-  { label: "How do I ask for an app?", ask: "What should I tell you about an app so that the first version is close to what I want?" },
-  { label: "What makes an app easy to use?", ask: "What makes a small app easy to use? Give me a few things to look for." },
-  { label: "List or board?", ask: "When is a list better than a board for keeping track of work?" },
-  { label: "Can an app work with no network?", ask: "Can the apps you make work with no network, and what stops working?" },
-];
-const IDEAS: Record<Mode, Idea[]> = { build: BUILD, edit: EDIT, plan: PLAN, ask: ASK };
 
 /** Whether `text` is an idea as it came, with nothing of the person's own in it. */
-export const isIdea = (text: string) => Object.values(IDEAS).some((all) => all.some((idea) => idea.ask === text));
+export const isIdea = (text: string) => [...ASK, ...APPS].some((idea) => idea.ask === text);
 
-/** `count` of the ideas for a mode, a different few each time. */
-export function someIdeas(mode: Mode, count: number): Idea[] {
-  const pool = [...IDEAS[mode]];
+const some = (from: Idea[], count: number) => {
+  const pool = [...from];
   return Array.from({ length: Math.min(count, pool.length) }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]!);
+};
+/** `count` ideas, a different few each time: one of them an app from four on, two from six on, and the rest things to ask. */
+export function someIdeas(count: number): Idea[] {
+  const apps = count >= 6 ? 2 : count >= 4 ? 1 : 0;
+  return [...some(ASK, count - apps), ...some(APPS, apps)];
 }

@@ -1,7 +1,7 @@
 /*
- * The kit's toasts (toasts.tsx Toasts): what went wrong, or is going on, at the top of the page. In the kit's tokens that
- * Alto's shell has too (shared.css --kit-*), so the shell draws the same toasts without the rest of kit.css: its Dismiss
- * and action buttons are drawn here too (as the kit's .ib and .tb), as is a page's p's margin, which kit.css takes away.
+ * The kit's toasts (Toasts): what went wrong, or is going on, at the top of the page. In the shared --kit-* tokens that
+ * Alto's shell has too, so the shell draws the same toasts without the rest of the base kit: its Dismiss
+ * and action buttons are drawn here too (as the kit's .ib and .tb), as is a page's p's margin, which the base kit takes away.
  */
 .toasts {
   top: 57px;
@@ -221,7 +221,7 @@
   margin: 0;
 }
 /* Something on its way (a busy toast, offline), and anywhere else in the kit (Waiting): a ring that turns. Slower for a
-   person who asks for less motion, past kit.css's rule that cuts every animation short. */
+   person who asks for less motion, past the base kit's rule that cuts every animation short. */
 .spin {
   width: 13px;
   height: 13px;

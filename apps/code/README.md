@@ -11,7 +11,7 @@ clones the pinned tag (1.151.1, pinned there) into
 its `.nvmrc` (through fnm) and copies the build, trimmed
 (`apps/code/workbench/trim.ts`), into `apps/code/public/vscode/`
 (gitignored), which `vite build` puts in the bundle. The signed bundle is
-111 MiB, under the 128 MiB the local relay takes (`scripts/relay.ts`), with
+111 MiB, under the 128 MiB the local relay takes (`scripts/dev/relay.ts`), with
 TypeScript's language features, the extension runner's esbuild and the
 terminal's Linux in; Mermaid, HTML's language server, Markdown math, the Agents
 window, tree-sitter and KaTeX are out. The patches apply in name order;
@@ -146,7 +146,7 @@ reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one reads the image whole once,
 checks it against its hash and answers each read from it, and a whole one
 answers Range from the stored file. The build
-also writes `linux-packages.txt`, each package with its license and the
+also writes `code.packages.txt` beside the image (so in the bundle too), each package with its license and the
 aports commit it was built from, and `SOURCE.md` and `node apps/code/linux/source.ts apps/code/linux.json`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
 (installed packages, its home, npm's cache) is kept on a data disk in the app
@@ -161,7 +161,7 @@ downloaded whole the first time the guest reads it, then kept on the device. Bui
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. Alto's release job on the Mac mini builds
 each before it publishes, again only when its source changed. A site's
-embed (`@alto-os/host`), the local dev relay (`alto push`) and `alto dev` take the
+embed (`@alto-os/shell`), the local dev relay (`alto push`) and `alto dev` take the
 bundle whole.
 
 Extensions, built-in ones too, run on the app's companion origin
@@ -180,7 +180,7 @@ frame of the app's page on the app's origin, which the sandbox lets run
 (`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
 too.
 
-Embedded by a site (@alto-os/host), the app opens a workspace the page sends
+Embedded by a site (@alto-os/shell), the app opens a workspace the page sends
 (`src/seed.ts`):
 
 1. The app posts `{ type: "code:ready" }` to its parent.

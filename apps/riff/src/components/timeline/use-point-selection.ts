@@ -1,6 +1,6 @@
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { edgeScrollSpeed } from "@/lib/edge-scroll";
-import type { TimelinePoint } from "@/lib/timeline";
+import type { TimelinePoint } from "./build-timeline";
+import { edgeScrollSpeed } from "./edge-scroll";
 
 /** A drag replaces the selection, or, with Cmd/Ctrl held, adds to it or (started on a selected point) takes away. */
 type DragMode = "replace" | "add" | "remove";

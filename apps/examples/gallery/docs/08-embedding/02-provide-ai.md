@@ -2,7 +2,7 @@
 
 The [reading-time app](../07-app-development/05-ai-and-permissions.md#suggest-a-title) asks for a title. Your site decides whether to allow the request and how to answer it. Start with a local service that streams the first four words of the draft. You can test consent, cancellation and spending limits without a model or a key.
 
-Choose **Download project** to get the app and the site together. With Node.js 22.18 or later and npm, run `npm install` and `npm run dev` in the unzipped folder, then [test the prompt](#test-the-prompt). The app code is in `app/` and the host page is at the top level.
+Choose **Download project** to get the app and the site together. With Node.js 22.18 or later and npm, run `npm install` and `npm run dev` in the unzipped folder, then [test the prompt](#test-the-prompt). The app code is in `app/` and your page is at the top level.
 
 ## Try a local response
 
@@ -21,8 +21,8 @@ Each `text-delta` adds to the title. On success, send both `text-end` to close t
 
 ```jsx main.jsx
 import { createRoot } from "react-dom/client";
-import { AiError } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { AiError } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 
 function pause(signal) {
   return new Promise(resolve => {
@@ -87,24 +87,24 @@ createRoot(document.getElementById("root")).render(
 3. Ask again and press **Stop** after the first word. Expect **Stopped.** The draft stays intact. The app cancels the call and the service’s `signal` ends the wait.
 4. Add `spendLimit={0}` to `<AltoApp>`. Save, reload and allow a request. The app should explain the limit before the service returns a word. Remove this setting when you’re done.
 
-This service only handles the calculator’s text requests and reports zero token usage. For the [request and stream formats](#/host-services/aiservice), see the host reference.
+This service only handles the calculator’s text requests and reports zero token usage. For the [request and stream formats](#/shell-services/aiservice), see the reference.
 
 ## Send calls through your server
 
-When you’re ready for live answers, replace the sample service with `aiGateway` from `@alto-os/host`. This helper calls **your** backend. It doesn’t use the visitor’s AI Gateway app in Alto.
+When you’re ready for live answers, replace the sample service with `aiGateway` from `@alto-os/shell`. This helper calls **your** backend. It doesn’t use the visitor’s AI Gateway app in Alto.
 
 ```jsx
-import { aiGateway } from "@alto-os/host";
+import { aiGateway } from "@alto-os/shell";
 
 const service = aiGateway({ url: "/api/ai" });
 ```
 
 Pass `services={{ ai: service }}`, `permissions={{ ai: "prompt" }}` and a `spendLimit` to `<AltoApp>`. The helper posts JSON containing `options` and an optional `model`. It sends same-origin credentials by default. You can supply headers, for example for your site’s CSRF token.
 
-On the server, use `aiResponse` from `@alto-os/host/server`. The function below is the part of a POST handler that runs **after** your site has authenticated the request, checked its origin, limited its size and checked the caller’s allowance. Supply your configured AI SDK streaming model on the server.
+On the server, use `aiResponse` from `@alto-os/shell/server`. The function below is the part of a POST handler that runs **after** your site has authenticated the request, checked its origin, limited its size and checked the caller’s allowance. Supply your configured AI SDK streaming model on the server.
 
 ```js
-import { aiErrorResponse, aiResponse } from "@alto-os/host/server";
+import { aiErrorResponse, aiResponse } from "@alto-os/shell/server";
 
 export async function reply(request, model) {
   if (!model) {
@@ -127,7 +127,7 @@ Return that response directly so the browser can read the stream. The server cho
 
 ## Test your limits
 
-The page’s [spending limit](#/host-services/spending) defaults to **$5 per app per UTC day** for this visitor on this site. It reserves an estimate before starting. A small budget can block even the first call. The provider’s bill can differ. Requests can also reach your endpoint directly.
+The page’s [spending limit](#/shell-services/spending) defaults to **$5 per app per UTC day** for this visitor on this site. It reserves an estimate before starting. A small budget can block even the first call. The provider’s bill can differ. Requests can also reach your endpoint directly.
 
 - Before using a paid model, return `aiErrorResponse(429, "rate-limited", "Try again later.")` from your server. The app should report the problem and keep the draft.
 - With a small server-side budget, try one short call. Press **Stop** during a second call and check the provider’s usage report. Cancellation can still cost money.

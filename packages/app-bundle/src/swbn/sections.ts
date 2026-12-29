@@ -14,7 +14,7 @@
 // wrong one makes a hash fail, never wrong bytes pass. A later section joins the build by being listed in
 // integrity.sections.
 //
-// Shared by the writer (pack.ts, Mint) and every reader (integrity.ts, range.ts). Synchronous SHA-256 (sha256.ts),
+// Shared by the writer (the packer, Mint) and every reader. Synchronous SHA-256,
 // so the head parses where WebCrypto can't wait.
 import { cborHead, CborError, decodeCbor, encodeCbor, encodeHead, readCbor, type CborValue } from "./cbor.ts";
 import { sha256Sync } from "./sha256.ts";

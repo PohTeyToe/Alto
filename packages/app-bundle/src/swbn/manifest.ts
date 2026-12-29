@@ -3,7 +3,7 @@
 //   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
 // A signed bundle names its app here: its signatures count only if this DID lists their keys.
-// "update" is where Alto looks for newer versions (workers/dashboard/src/updates/updates.ts).
+// "update" is where Alto looks for newer versions (the shell's update checks).
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //
@@ -29,9 +29,10 @@
 // but the few it has only by listing them (LISTED_ONLY).
 // "alto.roles" names the OS roles the app can fill, "ai-gateway" or "assistant" (packages/app-bundle/src/app-roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
-// "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
+// "alto.startPage": true says a file-based app draws its own start page (workers/dashboard/src/apps/start): opened without a file, it runs.
+// "alto.templates" lists what a new file can start from, each a name and a page of the app (AppTemplate).
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
-// such a file to a host (workers/dashboard/src/lib/files.ts moveToHost). Without it the file stays on the device.
+// such a file to a host (workers/dashboard/src/files/move-to-host.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../app-roles.ts";
@@ -98,11 +99,13 @@ export interface ManifestInfo extends BootManifestInfo {
    * files itself (alto.files.list(), open(address), alto.newLiveFile()), where the shell would draw its own page.
    */
   startPage?: true;
+  /** alto.templates: what a new file of the app can start from, in the order its start page shows them (parseTemplates). */
+  templates?: AppTemplate[];
   /** alto.embeddableFiles: true, other apps may show its files inside theirs, read-only (alto.embedFile). */
   embeddableFiles?: true;
   /**
    * alto.movesIn: true when this build moves what its frame kept for a file on this device into the file's
-   * LiveWorker once the file is on a host, so the shell may move the file there (workers/dashboard/src/lib/files.ts moveToHost).
+   * LiveWorker once the file is on a host, so the shell may move the file there (workers/dashboard/src/files/move-to-host.ts moveToHost).
    */
   movesIn?: true;
   /** alto.roles: the OS roles the app can fill (packages/app-bundle/src/app-roles.ts), which the person may give it in Settings. */
@@ -143,7 +146,7 @@ export interface ManifestInfo extends BootManifestInfo {
   /**
    * alto.network: the hosts the LiveWorkers may fetch (https only), or "public" for any public host (an app that
    * fetches URLs its user gives it). Missing means no host: a LiveWorker reaches nothing it did not declare. The
-   * Gateway's rules: workers/cloud/egress.ts.
+   * Gateway's rules: workers/cloud/runtime/network/egress.ts.
    */
   network?: "public" | string[];
 }
@@ -157,14 +160,14 @@ export interface ManifestInfo extends BootManifestInfo {
  *               after Alto's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
  *               files, the Files app's every-file calls), "install" (handing Alto an app to install, which asks
  *               the person itself) and "file-fetch" (env.alto.files.fetch: a LiveWorker calls another file of its
- *               app as the person whose request it serves, workers/cloud/app-runner.ts platformFileFetch), and "drafts"
- *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, workers/dashboard/src/drafts/app-drafts.ts).
+ *               app as the person whose request it serves, workers/cloud/runtime/runner/app-runner.ts platformFileFetch), and "drafts"
+ *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, workers/dashboard/src/apps/drafts/app-drafts.ts).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
- *               opens, signed in; workers/dashboard/src/lib/push.ts), and "agents" (alto.agents: agent sessions on the person's
+ *               opens, signed in; workers/dashboard/src/runtime/capabilities/push.ts), and "agents" (alto.agents: agent sessions on the person's
  *               Agentbase hosts with the app's file open; every start also takes the person's pick in Alto's own sheet,
- *               workers/dashboard/src/lib/agent-start.ts).
+ *               workers/dashboard/src/agents/sessions/agent-start.ts).
  * "notifications", "agents" and "drafts" count only where listed: a manifest from before alto.apis doesn't have them
  * (declares).
  * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
@@ -186,7 +189,7 @@ export function parseApis(v: unknown): Api[] {
  * Whether an app whose manifest lists `apis` (undefined: from before alto.apis: every API but LISTED_ONLY's) may use
  * `api`.
  */
-export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (apis ? apis.includes(api) : !LISTED_ONLY.includes(api));
+export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => Object.hasOwn(APIS, api) && (apis ? apis.includes(api) : !LISTED_ONLY.includes(api));
 /** The APIs an app has only by listing them, whatever its manifest is from. */
 const LISTED_ONLY: readonly Api[] = ["notifications", "agents", "drafts"];
 
@@ -194,9 +197,18 @@ const LISTED_ONLY: readonly Api[] = ["notifications", "agents", "drafts"];
 export const notDeclared = (api: Api): string =>
   `This app's manifest doesn't list "${api}" in alto.apis, so Alto refuses the call. Add "${api}" to alto.apis in its manifest.`;
 
-/** What alto.permissions may list, and the iframe allow feature each delegates. */
-const FRAME_PERMISSIONS = { "local-network": "local-network-access", "clipboard-read": "clipboard-read" } as const;
+/**
+ * What alto.permissions may list: the iframe allow feature each delegates (`allow`), and the capability the person
+ * allows the app first (`ask`, workers/dashboard/src/runtime/permissions/permissions.ts). Chrome keys a delegated
+ * permission on the top-level origin, so after one browser grant every frame whose allow names it would use it
+ * silently, whichever app runs there.
+ */
+const FRAME_PERMISSIONS = {
+  "local-network": { allow: "local-network-access", ask: "local-network" },
+  "clipboard-read": { allow: "clipboard-read", ask: "clipboard" },
+} as const;
 export type FramePermission = keyof typeof FRAME_PERMISSIONS;
+type AskedCapability = (typeof FRAME_PERMISSIONS)[FramePermission]["ask"];
 
 /** alto.permissions: the known names, once each; anything else is ignored (a newer Alto may know it). */
 function parsePermissions(v: unknown): FramePermission[] | undefined {
@@ -277,6 +289,26 @@ function parseEmbeddable(v: unknown): string[] | undefined {
   return out.length ? out : undefined;
 }
 
+/** Something a new file can start from: picked on the app's start page, a new file opens at `path`, where the app fills it in. */
+export interface AppTemplate {
+  name: string;
+  path: string;
+}
+
+/** A template's page: as alto.embeddable's, and with a query. */
+const TEMPLATE_PATH = /^\/(?!\/|\\|__alto\/)[^#\s]{0,255}$/;
+
+/** alto.templates: [{ "name": "Meeting notes", "path": "/?template=notes" }], at most 32; one without a name or a path is ignored. */
+function parseTemplates(v: unknown): AppTemplate[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 32).flatMap((t: unknown): AppTemplate[] => {
+    const { name, path } = (t ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !name.trim() || typeof path !== "string" || !TEMPLATE_PATH.test(path)) return [];
+    return [{ name: name.trim().slice(0, 64), path }];
+  });
+  return out.length ? out : undefined;
+}
+
 /** The longest app description kept from a manifest; the rest is cut. */
 const DESCRIPTION_MAX = 300;
 
@@ -289,19 +321,9 @@ const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
  */
 export const BASE_FRAME_ALLOW = ["clipboard-write", "screen-wake-lock"] as const;
 
-/**
- * Declared permissions the frame gets only once the user allows the app this capability (workers/dashboard/src/permissions/permissions.ts).
- * Chrome keys a delegated permission on the top-level origin, so after one browser grant every frame whose allow
- * names it would use it silently, whichever app runs there.
- */
-const ASKED_FRAME_PERMISSIONS = { "clipboard-read": "clipboard", "local-network": "local-network" } as const satisfies Partial<Record<FramePermission, string>>;
-type AskedCapability = (typeof ASKED_FRAME_PERMISSIONS)[keyof typeof ASKED_FRAME_PERMISSIONS];
-
-/** The allow features for an app's frame: what it declared (FRAME_PERMISSIONS), less what the user hasn't allowed. */
+/** The allow features for an app's frame: what it declared (FRAME_PERMISSIONS), once the person allowed each. A name that isn't in the table gets nothing. */
 export function frameAllow(permissions: readonly FramePermission[] | undefined, allowed: (cap: AskedCapability) => boolean): string[] {
-  return (permissions ?? [])
-    .filter((p) => !Object.hasOwn(ASKED_FRAME_PERMISSIONS, p) || allowed(ASKED_FRAME_PERMISSIONS[p as keyof typeof ASKED_FRAME_PERMISSIONS]))
-    .map((p) => FRAME_PERMISSIONS[p]);
+  return (permissions ?? []).flatMap((p) => (Object.hasOwn(FRAME_PERMISSIONS, p) && allowed(FRAME_PERMISSIONS[p].ask) ? [FRAME_PERMISSIONS[p].allow] : []));
 }
 
 const MODULE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.m?js$/;
@@ -529,6 +551,8 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
     if (fields.embeddableFiles === true) out.embeddableFiles = true;
     if (fields.movesIn === true) out.movesIn = true;
     if (fields.startPage === true) out.startPage = true;
+    const templates = parseTemplates(fields.templates);
+    if (templates) out.templates = templates;
     const connections = parseConnections(fields.connections);
     if (connections) out.connections = connections;
     const roles = parseRoles(fields.roles);

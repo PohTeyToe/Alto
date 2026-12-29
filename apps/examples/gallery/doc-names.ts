@@ -1,5 +1,5 @@
-// How a Docs page (gallery/Docs.tsx) is named: its route from its file, and a heading's id. Plain, so a Node script
-// (scripts/api-coverage.ts, which checks links to the pages) reads them as the page does.
+// How a Docs page is named: its route from its file, and a heading's id. Plain, so a Node script
+// (the one that checks links to the pages) reads them as the page does.
 
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
 export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
@@ -16,7 +16,13 @@ export function apiPagePath(file: string) {
 }
 
 /** Pages under the name they had before, which links out there still have: to the one they have now. */
-const RENAMED: Readonly<Record<string, string>> = { alpha: "developer-preview" };
+const RENAMED: Readonly<Record<string, string>> = {
+  alpha: "developer-preview",
+  "host-api": "shell-api",
+  "host-loader": "shell-loader",
+  "host-services": "shell-services",
+  "host-options": "embed-options",
+};
 export const slugNow = (slug: string): string => (Object.hasOwn(RENAMED, slug) ? RENAMED[slug]! : slug);
 
 export const REFERENCE_SLUG = "spec";

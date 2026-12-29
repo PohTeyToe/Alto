@@ -1,18 +1,18 @@
 // Canvas's Statewire host: the board's state for the page, its commands, and its MCP server for agents, all one
 // instance, served by @alto-os/sdk/statewire's statewireFile (canvasHost). The items, the settings and the pictures'
 // data live in the file's SQLite (Store); the state is what the page shows, read from there when the host is built and
-// kept in step by each command. What an item and a setting may be is board.ts's.
+// kept in step by each command. What an item and a setting may be is the shared board's.
 //
-//   State   { items: [...], settings: {...} }   items lowest first (board.ts)
+//   State   { items: [...], settings: {...} }   items lowest first
 //   Tools   below: each says itself what it does and takes
 //   Events  added   a new item, from the page or an agent
 //
 // A picture's data is not in the state: the page sends it once (the image command) and reads it back by its name
-// (Canvas.image, index.ts), so a board with many pictures still opens at once. The page makes a new item's id, so
+// (Canvas.image), so a board with many pictures still opens at once. The page makes a new item's id, so
 // adding it again (a retry after a lost answer, an undo done twice) adds nothing. Its events live in the file's SQLite
 // too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or upgrades. A command
 // names its caller (`by`), so the MCP session that made an item doesn't hear it back. Hooks come from "react", which
-// this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside
+// this package's build and `pnpm app:stub` read as tap's react-shim, so a hook inside
 // the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -21,8 +21,9 @@ import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { markOf, mayGo, notDone } from "alto-ui/as-seen";
 
-import { endsOf, middle, turn, type Pt } from "../../src/geometry";
-import { addItems, changeItems, COLORS, DEFAULTS, FAR, fieldsOf, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "./board";
+import { endsOf, middle, turn, type Pt } from "../../shared/geometry";
+import { addItems, changeItems, COLORS, FAR, fieldsOf, FILLS, itemOf, KINDS, MAX_BOARD_POINTS, MAX_IMAGE_CHARS, MAX_IMAGES, MAX_ITEMS, MAX_PRESENT, pointsOf, removeItems, settingsOf, SHAPES, type Color, type Item, type LiveBox, type AgentNames, type Patch, type Peer, type Presence, type Settings, type State } from "../../shared/board";
+import type { Store } from "./store";
 
 export type { State };
 export type Commands = {
@@ -89,64 +90,7 @@ function presenceOf(said: Readonly<Record<string, unknown>>, writes: boolean): P
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const PICTURE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 
-type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
-
-/** The board in its SQLite: an item a row, the settings as one, and each picture's data. */
-export class Store {
-  readonly #sql: Sql;
-
-  constructor(sql: Sql) {
-    this.#sql = sql;
-    sql(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, z REAL NOT NULL, item TEXT NOT NULL)`);
-    sql(`CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
-    sql(`CREATE TABLE IF NOT EXISTS board (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
-  }
-
-  /** Lowest first. A row that isn't an item this code knows is left out, and stays in the file. */
-  items(): Item[] {
-    return this.#sql(`SELECT item FROM items ORDER BY z, rowid`).flatMap((r) => {
-      const item = itemOf(JSON.parse(String(r.item)));
-      return typeof item === "string" ? [] : [item];
-    });
-  }
-
-  put(item: Item): void {
-    this.#sql(`INSERT OR REPLACE INTO items (id, z, item) VALUES (?, ?, ?)`, item.id, item.z, JSON.stringify(item));
-  }
-
-  remove(id: string): void {
-    this.#sql(`DELETE FROM items WHERE id = ?`, id);
-  }
-
-  settings(): Settings {
-    const [row] = this.#sql(`SELECT value FROM board WHERE key = 'settings'`);
-    const kept = row ? settingsOf(JSON.parse(String(row.value))) : {};
-    return { ...DEFAULTS, ...(typeof kept === "string" ? {} : kept) };
-  }
-
-  setSettings(settings: Settings): void {
-    this.#sql(`INSERT OR REPLACE INTO board (key, value) VALUES ('settings', ?)`, JSON.stringify(settings));
-  }
-
-  image(id: string): string | undefined {
-    const [row] = this.#sql(`SELECT data FROM images WHERE id = ?`, id);
-    return row ? String(row.data) : undefined;
-  }
-
-  putImage(id: string, data: string): void {
-    this.#sql(`INSERT OR IGNORE INTO images (id, data) VALUES (?, ?)`, id, data);
-  }
-
-  imageIds(): string[] {
-    return this.#sql(`SELECT id FROM images`).map((r) => String(r.id));
-  }
-
-  removeImage(id: string): void {
-    this.#sql(`DELETE FROM images WHERE id = ?`, id);
-  }
-}
-
-/** The file as the host reads and writes it. Canvas (index.ts) gives it. */
+/** The file as the host reads and writes it. Canvas gives it. */
 interface CanvasFile {
   board: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */

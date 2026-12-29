@@ -1,4 +1,4 @@
-/* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only IDE's own. */
+/* The look is the kit's (alto-ui/kit, .claude/skills/alto-app/design.md). Below is only IDE's own. */
 @import "alto-ui/kit.css";
 
 /* The main header: the open files' tabs, then "View only" (the kit's .view-only). With no file open, the words keep to the end. */
@@ -20,7 +20,7 @@
   padding: 8px 12px 0;
 }
 
-/* The editor (editor.tsx): the numbers, then the text, in one scroller. Lines don't wrap, so the two stay level. */
+/* The editor: the numbers, then the text, in one scroller. Lines don't wrap, so the two stay level. */
 .editor {
   flex: 1;
   min-height: 0;

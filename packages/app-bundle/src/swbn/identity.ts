@@ -35,7 +35,7 @@
 //   <label>-companion), so they never equal a hash label. Every label is the
 //   whole hash: until AUI-941 a copy's was its first 26 characters (130 bits),
 //   and a verifier accepts any chain, so two labels could be made to collide in
-//   about 2^65 hashes (workers/sandbox/src/move.ts moves those copies' data).
+//   about 2^65 hashes. Copies on those labels open nowhere: apps start fresh.
 //
 // Keys over time
 //   Every bundle must be signed by a key the DID lists now, and nothing
@@ -45,7 +45,7 @@
 //   log: a key their document lists now signs for them, so a publisher who
 //   changes the key changes it on every device, with the app's data kept.
 //   Identities stored before carry pinnedKeys and keysChanged; asTrust drops
-//   them. A person's pin (workers/dashboard/src/lib/app-source.ts) is the shell's choice of
+//   them. A person's pin (workers/dashboard/src/apps/install/app-source.ts) is the shell's choice of
 //   which builds it installs: it only narrows, and no origin hears of it.
 import {
   base32,
@@ -150,7 +150,7 @@ export async function labelForId(id: string): Promise<string> {
 }
 
 /**
- * The own label of an app served from a URL (workers/dashboard/src/lib/remote.ts), as labelForId
+ * The own label of an app served from a URL (packages/protocol/src/remote-app-url.ts), as labelForId
  * is a DID's: the same hash, of its normalized URL. No origin's since AUI-856. A
  * URL starts with "https:" or "http:", a DID with "did:", so the two never collide.
  */
@@ -176,13 +176,13 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 /**
  * Whether a copy of `id` takes its page's salt (labelInSalted): only a signed app's, named by its DID. An app from a URL
  * or an unsigned bundle runs on labelIn(its URL, the page) even where the page brings a salt. The one rule for the
- * sandbox (boot.ts), Alto (origins.ts) and @alto-os/host (copies.ts).
+ * sandbox (boot.ts), Alto (origins.ts) and @alto-os/shell (copies.ts).
  */
 export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
- * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/lib/origins.ts; any site's
- * `salt`, @alto-os/host): labelInChain on the chain from the page's origin and the app's key from that salt
+ * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/runtime/sandbox/origins.ts; any site's
+ * `salt`, @alto-os/shell): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.
  */
@@ -294,7 +294,7 @@ export async function provesOrigin(origin: string, proof: unknown, sandboxes: st
 }
 
 /**
- * The identity of an unsigned .wbn served at `raw` (@alto-os/host embeds): its
+ * The identity of an unsigned .wbn served at `raw` (@alto-os/shell embeds): its
  * URL without query or fragment. Only https, or http on localhost, *.localhost or 127.0.0.1 for dev (the sandbox's
  * LOCAL_HTTP_HOSTS, and an app's own origin in a local sandbox); its origin label is labelForUrl of it. Undefined if
  * not allowed.
@@ -506,7 +506,7 @@ function publisherUnreachable(id: string): string {
 export interface Trust {
   identity?: VerifiedIdentity;
   /**
-   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/host's copies.ts sends
+   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/shell's copies.ts sends
    * it back as alto:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
    * stageApp learns the running build another way.
    */
@@ -596,9 +596,9 @@ export async function checkIdentity(
 // and the new DID's document must name it back:
 //   { "id": "<new>#moved-from", "type": "AltoMovedFrom", "serviceEndpoint": "<old DID>" }
 // or list it in `alsoKnownAs`. A did:key has no document, so its move is a signed op instead (MoveOp, below), which the
-// host takes when it is posted to it (workers/cloud/did-moves.ts propose); the new document names it back the same way.
-// Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
-// committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
+// host takes when it is posted to it (workers/cloud/identity/did/did-moves.ts propose); the new document names it back the same way.
+// Alto's host (workers/cloud/identity/did/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
+// committed one (workers/dashboard/src/apps/moves/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, a P-384 or Ed25519 signature by one of the old DID's assertion keys over
 // moveStatement(old, new), is required (checkMove): it is the old publisher's own word for the new one, which the app's
 // data and what people allowed it follow, and it lets an old copy check the move after its document is gone, against
@@ -678,12 +678,12 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
  * signed by `key`, which is `did` itself, over the JCS form (RFC 8785) of the op without `sig`; the key's own algorithm
  * (P-384 or Ed25519) decides the signature. The op proves itself, now or years from now, with no document. `at`, when
  * it was signed (ms since 1970), orders one DID's ops: the host takes a move only from an op newer than the one it holds
- * (workers/cloud/did-moves.ts propose), so a captured older op can't redirect a move. It goes verbatim where it is
+ * (workers/cloud/identity/did/did-moves.ts propose), so a captured older op can't redirect a move. It goes verbatim where it is
  * kept: the host's DidMoves, and the committed list.
  *
  * A move to another did:key also carries `ack`: that key's signature over the whole op (ackBytes), its word that it
  * takes the old DID's app, as a document's alsoKnownAs is a did:web's. Only an app made on a device moves so, on that
- * device alone (workers/dashboard/src/lib/device-moves.ts); the host takes no such op (did-moves.ts propose).
+ * device alone (workers/dashboard/src/apps/moves/device-moves.ts); the host takes no such op (did-moves.ts propose).
  */
 export interface MoveOp {
   did: string;

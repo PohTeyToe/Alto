@@ -1,11 +1,12 @@
 // The person's files of this app: one for each piece they opened.
 import { alto, CloudError } from "@alto-os/sdk";
-import { PIECES } from "./pieces";
+import { errorText } from "alto-ui/error-text";
+import { PIECES } from "../shared/pieces";
 
 export const nameOf = (piece: string) => PIECES.find(([file]) => file === piece)?.[1];
 
 /** What to say when Alto refused: its own words, or that this page isn't in Alto. */
-export const refused = (e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? "Open Kit in Alto to open a piece as a file." : e instanceof Error ? e.message : String(e));
+export const refused = (e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? "Open Kit in Alto to open a piece as a file." : errorText(e));
 
 /**
  * Opens the person's file of a piece in its own tab, made the first time. It is found by its name, then asked what it is:

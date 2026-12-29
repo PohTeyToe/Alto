@@ -1,5 +1,5 @@
-// The kit's source as a file of the app's own, /kit-code.json, for its assistant to read (src/kit-code.ts): the files of
-// each of the registry's items, by where they land, by the item's name, and the items it needs. Made from registry.ts, as what installs is.
+// The kit's source as a file of the app's own, /kit-code.json, for its assistant to read: the files of
+// each of the registry's items, by where they land, by the item's name, and the items it needs. Made from the registry, as what installs is.
 // The styles aren't in it: the page has them.
 import type { Plugin } from "vite";
 import { registry } from "./registry.ts";

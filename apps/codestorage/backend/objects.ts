@@ -5,10 +5,10 @@
 // pack's index parsed into a Map of hex ids, every pack's SHA-1 checked over all of it, and every object it made kept
 // until the request is done. Twelve pushes of 11 MB made a clone take a minute here, and raise the runtime's memory by
 // 2 GB. So git_objects keeps, for each object, the pack and place of its entry, its type, how deep in a chain of
-// deltas it is and its delta's base; Repo (src/git.ts) answers isomorphic-git's questions about packs from here; and a
+// deltas it is and its delta's base; Repo (shared/git.ts) answers isomorphic-git's questions about packs from here; and a
 // fetch copies the entries it sends as they're stored (fetch.ts).
 //
-// What a request reads is counted, as taking in a pack is (src/pack.ts), and bounded: every byte inflated, read or
+// What a request reads is counted, as indexPack counts it, and bounded: every byte inflated, read or
 // made from a delta, each time, and OBJECT_COST an object. A chain of deltas is made from the nearest object made
 // already: up to it, then down. An object stored in more than one pack is read from the place it's least deep, so a
 // chain never runs from one pack into another (a pack is stored whole) and is never deeper than DEPTH_MAX. The count
@@ -19,15 +19,17 @@
 // a pack never changes once stored (it's named by its SHA-1), nor does an object.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { unzlibSync } from "fflate";
-import { GITDIR, OBJECT_MAX, type ObjectType, type PackedObjects } from "../src/git";
-import { BLOCK_COST, deltaSizes, EntryReader, entryAt, INFLATE_COST, OBJECT_COST, OFS_DELTA, READ_COST, REF_DELTA, TYPES, type PackEntries } from "../src/pack";
+import { OBJECT_MAX, type PackedObjects } from "../shared/git";
+import { bytesOf, hexOf } from "../shared/hex";
+import { BLOCK_COST, deltaSizes, EntryReader, entryAt, INFLATE_COST, OBJECT_COST, OFS_DELTA, READ_COST, REF_DELTA, TYPES, type ObjectType } from "../shared/pack-format";
+import type { PackEntries } from "../shared/pack-index";
+import { GITDIR, PACKS } from "../shared/refs";
 import { PART, type Sql, type SqlFs } from "./sqlfs";
 
 const MB = 1024 * 1024;
-const PACKS = `${GITDIR}/objects/pack`;
 
 /**
- * The most reading one request may be, counted as PACK_BUDGET is (src/pack.ts): about 3 s of CPU (a request has 5),
+ * The most reading one request may be, counted as PACK_BUDGET is (indexPack): about 3 s of CPU (a request has 5),
  * for a clone reads every commit and tree of the history and sends every object.
  */
 export const READ_BUDGET = 8192 * MB;
@@ -40,7 +42,7 @@ const CHAIN_MAX = 10_000;
 /** Rows whose type their base gives, filled in at a time, and steps of it a request (see #backfill). */
 const TYPE_FILL = { step: 5000, steps: 20 };
 
-/** Reading this request asked for is more work than one request may be. `fatal`: no read takes it for "not there" (src/git.ts). */
+/** Reading this request asked for is more work than one request may be. `fatal`: no read takes it for "not there" (unlessFatal). */
 export class ReadTooMuch extends Error {
   readonly fatal = true;
   constructor(message = "this repository's objects are more work to read than one request may be") {
@@ -49,7 +51,7 @@ export class ReadTooMuch extends Error {
 }
 
 /**
- * An object too big to make whole here: a blob past OBJECT_MAX, which a push may bring (src/git.ts, BLOB_MAX) and a
+ * An object too big to make whole here: a blob past OBJECT_MAX, which a push may bring (shared/git.ts, BLOB_MAX) and a
  * clone gets as it's stored, but the app doesn't show. `fatal`, as ReadTooMuch: it's there, not missing.
  */
 export class TooBigToRead extends Error {
@@ -129,20 +131,6 @@ interface Row {
   base: string | undefined;
 }
 
-const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-const NIBBLE = new Uint8Array(128);
-for (let i = 0; i < 16; i++) NIBBLE["0123456789abcdef".charCodeAt(i)] = i;
-/** A 20-byte id (at `at` of `b`) as hex. */
-export const hexOf = (b: Uint8Array, at = 0) => {
-  let s = "";
-  for (let i = at; i < at + 20; i++) s += HEX[b[i]];
-  return s;
-};
-/** A hex id as its 20 bytes. */
-export const bytesOf = (hex: string, out = new Uint8Array(20), at = 0) => {
-  for (let i = 0; i < 20; i++) out[at + i] = (NIBBLE[hex.charCodeAt(2 * i)] << 4) | NIBBLE[hex.charCodeAt(2 * i + 1)];
-  return out;
-};
 const blob = (v: unknown) => (v == null ? undefined : v instanceof Uint8Array ? v : new Uint8Array(v as ArrayBuffer));
 
 export class PackObjects implements PackedObjects {

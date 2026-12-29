@@ -1,183 +1,30 @@
 // Mail's page: your mail, read-only. Folders and labels, a list, a search, and the message you open with its thread.
-// Everything comes from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which reads your Gmail through its publisher's
+// Everything comes from this app's LiveWorker, called straight from this page, which reads your Gmail through its publisher's
 // Google OAuth client or your own; this page never sees a token. Sign in with Google is the host's
-// (apps/shared/google/SignIn.tsx: liveWorker.oauth(gmail)). Nothing here sends, archives, labels
-// or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
+// (liveWorker.oauth(gmail)). Nothing here sends, archives, labels
+// or marks mail read. What was shown is kept on this device too, so it opens offline.
 // Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import type { LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { Button, Input } from "alto-ui";
-import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { gmail } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
+import { openAppFile } from "../../shared/open-file";
 import { ago } from "alto-ui/ago";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import type { Kept, MailFolder, MailList, MailMessage, MailSummary, Status } from "../backend/src/index";
+import type { Kept, MailFolder, MailList, MailSummary, Status } from "../backend/src/index";
 import { keptClear, keptGet, keptPut } from "./kept";
-import { safeMailHtml } from "./safe-html";
+import { nameOf, Reader, shortDate } from "./reader";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A list's first page, and each Show more's (at most the backend's 50: each message is a Gmail read). */
 const PAGE = 25;
 const MORE = 50;
 
-const shortDate = (iso?: string) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const today = new Date();
-  return d.toDateString() === today.toDateString()
-    ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
-};
-const fullDate = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
-/** "Ann Lee <ann@x.com>" → "Ann Lee". */
-const nameOf = (from: string) => from.replace(/<[^>]*>/, "").replace(/"/g, "").trim() || from;
-
 /** System labels worth a word; a user label's id (Label_123) says nothing, so it isn't shown. */
 const LABEL_NAMES: Record<string, string> = { IMPORTANT: "Important", STARRED: "Starred", CATEGORY_PROMOTIONS: "Promotions", CATEGORY_SOCIAL: "Social", CATEGORY_UPDATES: "Updates", CATEGORY_FORUMS: "Forums", SENT: "Sent", DRAFT: "Draft" };
-
-// ---- A message's body
-
-/** The email's HTML in a shadow root: its styles stay inside, and nothing in it can load or run (safe-html.ts). */
-function MailHtml({ html }: { html: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [blocked, setBlocked] = useState(0);
-  useLayoutEffect(() => {
-    const host = ref.current;
-    if (!host) return;
-    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-    const safe = safeMailHtml(html);
-    setBlocked(safe.blocked);
-    const style = document.createElement("style");
-    style.textContent = ":host{display:block;color:#111;background:#fff;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.mail-body{padding:16px;overflow-x:auto}img{max-width:100%;height:auto}table{max-width:100%}";
-    const body = document.createElement("div");
-    body.className = "mail-body";
-    body.append(safe.body);
-    root.replaceChildren(style, body);
-  }, [html]);
-  return (
-    <>
-      {blocked > 0 && <p className="px-1 pb-2 text-meta text-muted-foreground">{blocked === 1 ? "1 image or style wasn't loaded" : `${blocked} images or styles weren't loaded`}, so the sender can't see you opened it.</p>}
-      {/* contain:paint keeps the email's position:fixed boxes inside. On a light-DOM wrapper: the email's own CSS can
-          restyle the host (:host, !important) but never its ancestors. */}
-      <div className="[contain:paint]">
-        <div ref={ref} className="overflow-hidden rounded-lg border" />
-      </div>
-    </>
-  );
-}
-
-function MessageBody({ message }: { message: MailMessage }) {
-  const [asText, setAsText] = useState(!message.html);
-  return (
-    <div>
-      {message.html && (
-        <div className="flex justify-end pb-1">
-          <Button variant="ghost" size="sm" onClick={() => setAsText(!asText)}>
-            {asText ? "Show formatted" : "Show plain text"}
-          </Button>
-        </div>
-      )}
-      {asText || !message.html ? <pre className="whitespace-pre-wrap font-sans text-body [overflow-wrap:anywhere]">{message.text || "(No text)"}</pre> : <MailHtml html={message.html} />}
-      {message.attachments.length > 0 && (
-        <ul className="pt-3 text-meta text-muted-foreground">
-          {message.attachments.map((a, i) => (
-            <li key={i}>
-              {a.filename}
-              {a.size ? ` · ${Math.max(1, Math.round(a.size / 1024))} KB` : ""}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-// ---- One message and its thread
-
-function useMessage(worker: LiveWorker, id: string | undefined) {
-  const [shown, setShown] = useState<{ id: string; message: MailMessage; at: number; stale?: string }>();
-  const [problem, setProblem] = useState<string>();
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    setProblem(undefined);
-    void keptGet<{ message: MailMessage; at: number }>(worker.id, `message:${id}`).then((k) => live && k && setShown((s) => (s?.id === id ? s : { id, ...k })));
-    callDirect<Kept<{ message: MailMessage }>>(worker, "message", id)
-      .then((r) => {
-        if (!live) return;
-        setShown({ id, message: r.message, at: r.at, ...(r.stale && { stale: r.stale }) });
-        void keptPut(worker.id, `message:${id}`, { message: r.message, at: r.at });
-      })
-      .catch((e) => live && setProblem(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [worker, id]);
-  return { message: shown?.id === id ? shown : undefined, problem };
-}
-
-function Reader({ worker, id, onOpen, onBack }: { worker: LiveWorker; id: string; onOpen: (id: string) => void; onBack: () => void }) {
-  const { message: shown, problem } = useMessage(worker, id);
-  const m = shown?.message;
-  return (
-    <article className="min-w-0 flex-1 overflow-y-auto px-gutter pb-10">
-      <div className="sticky top-0 z-[1] flex items-center gap-2 bg-background py-2 md:hidden">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          Back
-        </Button>
-      </div>
-      {!m && <p className="py-6 text-center text-muted-foreground">{problem ?? "Opening…"}</p>}
-      {m && (
-        <>
-          <h2 className="pt-4 text-title [overflow-wrap:anywhere]">{m.subject || "(No subject)"}</h2>
-          <div className="py-3 text-meta text-muted-foreground">
-            <p className="text-body text-foreground">{m.from}</p>
-            {m.to && <p>To {m.to}</p>}
-            {m.cc && <p>Cc {m.cc}</p>}
-            <p>
-              {fullDate(m.date)}
-              {m.account && ` · ${m.account}`}
-              {m.url && (
-                <>
-                  {" · "}
-                  <a className="underline underline-offset-2" href={m.url} target="_blank" rel="noopener noreferrer">
-                    Open in {m.id.startsWith("microsoft") ? "Outlook" : "Gmail"}
-                  </a>
-                </>
-              )}
-            </p>
-            {shown.stale && <p className="text-destructive">Last updated {ago(shown.at)}. {shown.stale}</p>}
-          </div>
-          <MessageBody key={m.id} message={m} />
-          {m.thread.length > 1 && (
-            <section className="pt-6">
-              <h3 className="pb-1 text-meta font-medium text-muted-foreground">This thread ({m.thread.length})</h3>
-              {m.thread.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`block w-full border-b py-2 text-left ${t.id === m.id ? "font-medium" : "hover:bg-muted"}`}
-                  onClick={() => t.id !== m.id && onOpen(t.id)}
-                  aria-current={t.id === m.id}
-                >
-                  <span className="flex gap-2 text-meta">
-                    <span className="min-w-0 flex-1 truncate">{nameOf(t.from)}</span>
-                    <span className="text-muted-foreground">{shortDate(t.date)}</span>
-                  </span>
-                  <span className="block truncate text-meta text-muted-foreground">{t.snippet}</span>
-                </button>
-              ))}
-            </section>
-          )}
-        </>
-      )}
-    </article>
-  );
-}
 
 // ---- The list
 
@@ -405,22 +252,6 @@ function Message({ text, action }: { text: string; action?: { label: string; run
   );
 }
 
-/** The file Alto opened the app on, or the person's home file. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Mail" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Mail from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open Mail from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) =>
+void openAppFile("Mail", "Open Mail from Alto's Home.").then((shown) =>
   createRoot(document.getElementById("root")!).render(shown.worker ? <App worker={shown.worker} /> : <Message text={shown.problem ?? ""} action={{ label: "Try again", run: () => location.reload() }} />),
 );

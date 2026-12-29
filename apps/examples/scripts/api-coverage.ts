@@ -1,5 +1,5 @@
 // Verifies Alto's Reference (gallery/api/) against the codebase and reports coverage across Alto's public
-// boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
+// boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Shell API (@alto-os/shell), and CLI (alto).
 //
 // Parses the live implementation files with Vite's AST parser to extract `alto:*` protocol identifiers and `/__alto/*`
 // reserved sandbox endpoint, checks coverage across gallery/api/frame-protocol.md and gallery/api/web-sandbox.md,
@@ -27,31 +27,23 @@ const SANDBOX_PAGE = join(API_DIR, "web-sandbox.md");
 
 const PROTOCOL_FILES = [
   "workers/sandbox/src",
-  "packages/host/src",
+  "packages/shell/src",
   "packages/sdk/src/index.ts",
-  "packages/sdk/src/language-model.ts",
-  "packages/sdk/src/parent-origin.ts",
+  "packages/sdk/src/page",
   "packages/sdk/src/next/page.ts",
-  // What an app's page hears through the kit: the shell names the account's changes from a variable (cloud.ts onSignIn).
+  // What an app's page hears through the kit: the shell names the account's changes from a variable (account/session.ts onSignIn).
   "packages/ui/src",
-  "workers/dashboard/src/lib/sandbox-frame.ts",
-  "workers/dashboard/src/sandbox/sandbox.ts",
-  "workers/dashboard/src/sandbox/sdk-requests.ts",
-  "workers/dashboard/src/sandbox/frame-pinch.ts",
-  "workers/dashboard/src/lib/embeds.ts",
-  "workers/dashboard/src/lib/did-moves.ts",
-  "workers/dashboard/src/updates/updates.ts",
-  "workers/dashboard/src/lib/origins.ts",
-  "workers/dashboard/src/lib/store-boot.ts",
+  "workers/dashboard/src/runtime/sandbox",
+  "workers/dashboard/src/apps/moves/did-moves.ts",
+  "workers/dashboard/src/apps/updates/apply.ts",
+  "workers/dashboard/src/apps/updates/open.ts",
+  "workers/dashboard/src/runtime/sandbox/origins.ts",
+  "workers/dashboard/src/apps/install/store-boot.ts",
 ];
 
 // Internal strings used only for database names, dashboard events, Web Locks and localStorage keys.
 const NON_WIRE_STRINGS = new Set([
   "alto:asked",
-  "alto:open-live-file",
-  "alto:open-share",
-  "alto:open-start",
-  "alto:quick-open",
   "alto:running:",
   "alto:version",
 ]);
@@ -281,7 +273,7 @@ function main() {
   const brokenLinks = checkGalleryLinks();
 
   const appSdk = countPackageExports("packages/sdk", "03-app-sdk");
-  const hostApi = countPackageExports("packages/host", "04-host-api");
+  const shellApi = countPackageExports("packages/shell", "04-shell-api");
   const cliDocs = readMarkdownDir(join(API_DIR, "05-cli"));
 
   const ok =
@@ -315,7 +307,7 @@ function main() {
         stale: messages.stale,
       },
       appSdk,
-      hostApi,
+      shellApi,
       cli: { status: cliDocs.length ? "documented" : "planned" },
     },
     brokenLinks,
@@ -346,7 +338,7 @@ function main() {
   }
   console.log(`\nDeveloper reference:`);
   console.log(`  App SDK (@alto-os/sdk):   ${appSdk.covered}/${appSdk.total} exports (${appSdk.status})`);
-  console.log(`  Host API (@alto-os/host): ${hostApi.covered}/${hostApi.total} exports (${hostApi.status})`);
+  console.log(`  Shell API (@alto-os/shell): ${shellApi.covered}/${shellApi.total} exports (${shellApi.status})`);
   console.log(`  CLI (alto):               ${cliDocs.length ? "documented" : "planned"}`);
 
   if (!ok) process.exit(1);

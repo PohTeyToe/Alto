@@ -18,13 +18,20 @@ second “bread” leaves four.
    browser blocks copying, select the text in the preview and copy it manually.
 
 Import takes a snapshot. Paste or import again when the source changes. Switching between **Actions**
-and **Result** preserves the review. Running again resets the checkboxes. Switching shortcuts or
-reloading clears the review.
+and **Result** preserves the review. If a run fails, **Previous run** keeps the last successful list
+and its checkmarks. The next successful run resets the checkboxes. Switching shortcuts or reloading
+clears the review.
 
-**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`, skipping checked tasks
-and fenced code. **Save links** finds HTTP(S) links, removes known tracking keys such as `utm_source`
-and `fbclid`, and keeps other query parameters and fragments. Review links before sharing. They can
-still contain private information.
+**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`.
+Like **Split text**, it treats Unicode line and paragraph separators as line breaks. It skips checked tasks
+and fenced code, including examples inside list items and quotes. A fence indented four or more
+columns past the text around the block stays inside it; where the opening fence is that deep itself,
+count from the opening fence.
+
+**Save links** finds HTTP(S) links even when only a comma or semicolon separates them.
+For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
+`HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
+query parameters and fragments. Review links before sharing. They can still contain private information.
 
 ## Make your own
 
@@ -35,10 +42,31 @@ right panel holds the actions and result.
 
 | Group | Actions |
 |---|---|
-| Text & lists | **Split text** (“1,5 l” and “1,200” stay whole; in a list of numbers, put a space after each comma), **Clean up items** (drops bullets, a list’s numbers and checkboxes, but keeps days such as “3. Oktober”), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
+| Text & lists | **Split text** (“1,5 l” and “1,200” stay whole; in a list of numbers, put a space after each comma), **Clean up items** (drops bullets, a list’s numbers and checkboxes, but keeps days such as “3. Oktober” and “3. OCT”), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
 | Filter & change | **Filter items** (keep or remove matches), **Replace text** (plain text, any case), **Format each item** (`Buy {item}`, with `{n}` for its number and `{date}` for the day) |
 | Extract | **Get unchecked tasks**, **Clean links**, **Extract details** (email addresses, `#tags`, `@mentions`, or numbers and prices) |
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
+
+**Remove duplicates** and **Count repeats** treat `é` and `e` followed by a combining acute accent
+as the same letter, even after **Replace text** or **Format each item**. Both keep the first spelling
+they receive. **Count repeats** ignores case. In **Remove duplicates**, choose **Match case** to keep
+`É` and `é` separate.
+
+In **Extract details**, **Email addresses** keeps addresses such as `नमस्ते@उदाहरण.भारत` and
+`person@example.xn--p1ai` whole. It skips an address if a combining mark starts it or follows
+punctuation. It leaves out a sentence’s final period and skips addresses with unsupported endings,
+such as `person@example.com7` or `person@example.xn--`.
+
+**#Tags** and **@Mentions** keep names with combining marks intact, including `#हिन्दी`,
+`@মিতা` and `@ana@भारत.भारत`.
+
+**Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
+It keeps fractions such as `⅝` and mixed numbers such as `4⅜` as written.
+It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
+It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
+or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
+or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
+With an ordinary space and no currency symbol, `1 200` gives two items.
 
 Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
 **Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the

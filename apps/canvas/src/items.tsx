@@ -1,19 +1,20 @@
 // How each item of a board is drawn: a shape and its words, a sticky note, text, a pen stroke, a line with its heads,
-// a picture. Each is one element on the board's world (board.tsx), placed and turned by its own box; the world's
-// transform pans and zooms them all. Colors are the board's inks (styles.css), so each has its dark sheet.
+// a picture. Each is one element on the board's world, placed and turned by its own box; the world's
+// transform pans and zooms them all. Colors are the board's inks, so each has its dark sheet.
 import { Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { escapes } from "alto-ui/keys";
 import { Base, lay, type Kept, type Save } from "alto-ui/lay";
+import { onPageAway } from "alto-ui/on-page-away";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../backend/src/board";
-import { arrowPath, linePath, shapePath, strokePath, type Pt } from "./geometry";
+import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../shared/board";
+import { arrowPath, linePath, shapePath, strokePath, type Pt } from "../shared/geometry";
 
-export const inkOf = (color: Color) => `var(--c-${color})`;
+const inkOf = (color: Color) => `var(--c-${color})`;
 export const fillOf = (fill: Fill) => (fill === "none" ? "none" : fill === "paper" ? "var(--surface)" : fill.endsWith("-soft") ? `var(--s-${fill.slice(0, -5)})` : `var(--c-${fill})`);
 /** The ink that reads on a fill: the page's own, or over a strong fill the one made for it. */
 const onFill = (fill: Fill) => (fill === "none" || fill === "paper" || fill.endsWith("-soft") ? "var(--ink)" : `var(--on-${fill})`);
-export const fontOf = (font: Font) => (font === "serif" ? "var(--serif)" : font === "mono" ? "var(--mono)" : "var(--font)");
-export const dashOf = (dash: Dash, sw: number) => (dash === "dash" ? `${sw * 3} ${sw * 2.5}` : dash === "dot" ? `0.1 ${sw * 2.2}` : undefined);
+const fontOf = (font: Font) => (font === "serif" ? "var(--serif)" : font === "mono" ? "var(--mono)" : "var(--font)");
+const dashOf = (dash: Dash, sw: number) => (dash === "dash" ? `${sw * 3} ${sw * 2.5}` : dash === "dot" ? `0.1 ${sw * 2.2}` : undefined);
 
 /** A picture's data by its name: from the board's file, once. null: it isn't there. */
 export type Pictures = (id: string) => Promise<string | null>;
@@ -25,7 +26,7 @@ export type Wordy = ShapeItem | NoteItem | TextItem;
  * them. `text` is undefined when nothing was typed since they were last given: the board's own may be someone else's by
  * then. Answers whether the board took them; words it didn't are given again.
  */
-export type Given = "pause" | "hidden" | "left";
+type Given = "pause" | "hidden" | "left";
 /** `from`: the board's words these were changed from; `caret`: where the caret is in them. */
 export type OnText = (id: string, text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>;
 /** Where the caret goes in an item's words as they are next written in, by its id: all of them are picked else. */
@@ -144,7 +145,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     at.given = text;
     const sent = base.sent(text);
     const { begins } = base;
-    // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
+    // Without the least height the item keeps meanwhile: the words' own, and the margins around them.
     void onText(typed ? text : undefined, el ? el.offsetHeight + (item.kind === "text" ? 8 : 32) : 0, how, sent.from, at.caret).then((took) => {
       if (took) base.kept(sent, took);
       else if (at.open) {
@@ -165,11 +166,8 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     at.base.heard(item.text);
     at.waits = undefined;
     at.given = at.text = written();
-    const hidden = () => document.visibilityState === "hidden" && latest.current("hidden");
-    const leave = () => latest.current("hidden");
-    // Before what else hears the page go (capture), which sends or keeps what the board has by then.
-    document.addEventListener("visibilitychange", hidden, true);
-    addEventListener("pagehide", leave, true);
+    // Before what else hears the page go, which sends or keeps what the board has by then.
+    const offAway = onPageAway(() => latest.current("hidden"), undefined, true);
     el.focus({ preventScroll: true });
     const resume = resumeAt.get(item.id);
     resumeAt.delete(item.id);
@@ -180,9 +178,8 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     if (resume !== undefined) setWords(el, at.text, [resume, resume]);
     return () => {
       clearTimeout(pause.current);
-      document.removeEventListener("visibilitychange", hidden, true);
-      removeEventListener("pagehide", leave, true);
-      // Gone from the board while it was written in: its words are given all the same (board.tsx keepWords).
+      offAway();
+      // Gone from the board while it was written in: its words are given all the same (keepWords).
       if (!node.current && at.typed) latest.current("hidden");
       at.open = false;
     };
@@ -277,8 +274,8 @@ function Line({ item, a, b, flat, upTo }: { item: LineItem; a: Pt; b: Pt; flat: 
 }
 
 /**
- * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them (geometry.ts
- * endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1 (draw.ts). `faint`: the eraser is over it.
+ * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them
+ * (endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1. `faint`: the eraser is over it.
  */
 export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, upTo = 1, editing, faint, ready, pictures, onText, onFit }: {
   item: Item;

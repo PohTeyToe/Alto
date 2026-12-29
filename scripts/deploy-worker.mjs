@@ -6,12 +6,16 @@
 //   node scripts/deploy-worker.mjs <wrangler config> promote <plan>  puts what <plan> says live
 //
 // The fingerprint is wrangler's own bundle (a --dry-run, minus its source map and README), the static assets, the
-// config file and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
+// config and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
 // over the API. Anything that can't be read (no token, a split deployment, an API error) deploys.
+// Comments are no part of it: the config is taken as it parses, and the bundle's code as esbuild prints it again
+// without them (the bundle names each file it is made of in one, and keeps those inside classes). So a file that moves,
+// or a comment that changes, deploys nothing. Only that second print decides it, never a search for what looks like a
+// comment: what is inside a string stays, and code that doesn't parse counts as it is.
 //
-// The tag's last 8 characters are the config's alone (the file and wrangler's version). When they match the live
+// The tag's last 8 characters are the config's alone (the config and wrangler's version). When they match the live
 // version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
-// run's bundle is uploaded as a new version as it is, and promoted over the API (promote.mjs). A Worker without static
+// run's bundle is uploaded as a new version as it is, and promoted over the API. A Worker without static
 // assets is uploaded with one API call, each binding inherited by name (`bindings_inherit=strict`), which Cloudflare
 // resolves against the newest uploaded version, not the live one: so only when the newest's tag ends in this config's
 // hash too (a rollback can leave them apart). Else, and for one with assets, `wrangler versions upload --no-bundle`,
@@ -26,8 +30,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
-import { promote, uploadedVersion } from "./promote.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
+import { promote, uploadedVersion } from "./deploy/promote.mjs";
 
 const [configPath, mode = "deploy", planPath] = process.argv.slice(2);
 if (!configPath || !["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !planPath)) {
@@ -77,19 +81,29 @@ async function upload() {
       .filter((e) => e.isFile())
       .map((e) => join(e.parentPath, e.name))
       .sort();
+  const require = createRequire(import.meta.url);
+  const wranglerVersion = require("wrangler/package.json").version;
+  // esbuild as wrangler has it: the one that made the bundle.
+  const esbuild = createRequire(require.resolve("wrangler/package.json"))("esbuild");
+  const withoutComments = async (file) => {
+    const code = readFileSync(file);
+    if (!/\.m?js$/.test(file)) return code;
+    return esbuild.transform(code.toString(), { loader: "js", format: "esm", minifyWhitespace: true, legalComments: "none", charset: "utf8" }).then((printed) => Buffer.from(printed.code), () => code);
+  };
   const hash = createHash("sha256");
   const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
-  const wranglerVersion = createRequire(import.meta.url)("wrangler/package.json").version;
+  const config = Buffer.from(JSON.stringify(rawConfig));
   add("wrangler", wranglerVersion);
-  add("config", readFileSync(configPath));
-  const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(readFileSync(configPath)).digest("hex").slice(0, 8);
+  add("config", config);
+  const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(config).digest("hex").slice(0, 8);
 
   const livePromise = liveVersion();
   const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
   process.on("exit", () => rmSync(out, { recursive: true, force: true }));
   await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
   const bundle = files(out).filter((f) => !f.endsWith(".map") && !f.endsWith("README.md"));
-  for (const f of bundle) add(`bundle/${relative(out, f)}`, readFileSync(f));
+  for (const f of bundle) add(`bundle/${relative(out, f)}`, await withoutComments(f));
+  await esbuild.stop();
   if (rawConfig.assets?.directory) {
     const assets = resolve(dirname(configPath), rawConfig.assets.directory);
     for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));

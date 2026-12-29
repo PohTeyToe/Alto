@@ -1,4 +1,5 @@
 // Pictures: the whole of one to start with, and as large as wanted from there. Dragging moves it.
+import "./media.css";
 import { FitToScreenIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Tools, useKeys, useUrl, useWhole, Zoom, zoomBy, type ViewerProps } from "../viewer";

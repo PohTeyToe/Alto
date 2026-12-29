@@ -2,16 +2,16 @@
  * The Alto CLI keeps itself current from the Alto site. The site serves
  * the package at `/alto-cli.tgz` and which release it is at `/alto-cli.json`, asked as `/alto-cli.json?names=alto-cli`
  * (`/appos-cli.*` before the Alto rename, still served for the CLIs that ask there, and asked here of a site that answers
- * no alto-cli.json): `{ name, version, stamp?, build, sha256, signature }` (scripts/site.mjs writes both as the deploy
+ * no alto-cli.json): `{ name, version, stamp?, build, sha256, signature }` (both written as the deploy
  * builds the site). So a deploy is all it takes to ship a CLI change:
  *   - At most once an hour, and when `alto agent` starts, a command starts `alto update --background` beside itself
- *     (detached: the command never waits for it): any command, the Board's too, from one place (alto.ts besideCommand),
+ *     (detached: the command never waits for it): any command, the Board's too, from one place (besideCommand),
  *     but for hooks and event streams. That asks the site which CLI it serves and installs it when it is
- *     newer than the CLI on disk: by version, then by build stamp (scripts/stamp.mjs: the time of the commit that first
- *     packed this package; a deploy that packs the same package serves the live release again, scripts/site.mjs).
+ *     newer than the CLI on disk: by version, then by build stamp (the time of the commit that first
+ *     packed this package; a deploy that packs the same package serves the live release again).
  *     Never an older one, whatever the site serves.
  *   - Only npm's global install updates itself. A checkout's CLI updates with git pull and a build, and one from
- *     anywhere else (npx) with npm (update.ts installOf).
+ *     anywhere else (npx) with npm (installOf).
  *   - The `alto` command is there throughout, however many agents run it: npm unpacks the release into a folder of its
  *     own (`<prefix>/lib/alto-cli-releases/<build>-…`), it is run once to check it, and only then does
  *     `<prefix>/lib/node_modules/alto-cli` become a link to it, by a rename. A release's folder never changes, so a
@@ -21,8 +21,8 @@
  *   - Quiet: the next command says it in one line on stderr, "alto updated to 0.1.1 (built Nov 27, 2:05 PM)", and nothing
  *     is said otherwise. An install that fails is said once for that CLI, and tried again a day later.
  *   - `alto update` does it now and says what it did. ALTO_AUTO_UPDATE=0 turns the background one off.
- *   - Safety: only a signed release (release.ts), with no way around it. The site says the release's build number and
- *     signature, and the signature must verify, by a key pinned in release.ts, over the exact bytes npm is then given
+ *   - Safety: only a signed release, with no way around it. The site says the release's build number and
+ *     signature, and the signature must verify, by a key this CLI pins, over the exact bytes npm is then given
  *     and the name, version, stamp and build the site said: so neither the site nor its host can put code of its own
  *     on this machine, nor hand back an older release: never one older than this CLI, and never a build below the one
  *     this machine last updated it to (its high-water mark, update-check.json `releases`). One with no signature isn't
@@ -101,7 +101,7 @@ function onDisk(cliDir = CLI_DIR): Cli | undefined {
 
 /**
  * One file of a .tgz, by its path under the package's folder (npm takes the first folder, whatever its name). Only the
- * plain 100-byte tar name is read: scripts/site.mjs, which writes every release this CLI installs, writes no other.
+ * plain 100-byte tar name is read: the deploy, which writes every release this CLI installs, writes no other.
  */
 export function fileIn(tgz: Uint8Array, path: string): Buffer | undefined {
   const tar = gunzipSync(tgz, { maxOutputLength: 4 * MAX_PACKAGE_BYTES });
@@ -135,7 +135,7 @@ export function packageOf(tgz: Uint8Array): (Cli & { name: string }) | undefined
 
 // ── What the site serves ──
 
-/** The site's offer: the package's name, the CLI it serves, the package's URL and, for a release, its build number and signature (release.ts). */
+/** The site's offer: the package's name, the CLI it serves, the package's URL and, for a release, its build number and signature. */
 type Offer = { from: string; name: string; url: string; cli: Cli; build?: number; signature?: string };
 
 const timed = (ms: number): typeof fetch => (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
@@ -149,7 +149,7 @@ async function offerOf(site: string, fetcher: typeof fetch, own: string): Promis
   const url = URL.canParse(site) ? new URL(site) : undefined;
   if (!url || url.username || url.password || !(url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.href)))) return `${site} isn't an https site (or http on this machine): no CLI is taken from it.`;
   // ?names=alto-cli: this CLI takes a package under either name. The site answers a CLI that asks without it (one
-  // before 0.1.5, which takes only appos-cli) with 404, so it asks for appos-cli.json next (workers/dashboard/worker.ts).
+  // before 0.1.5, which takes only appos-cli) with 404, so it asks for appos-cli.json next.
   let name = "alto-cli";
   let response = await fetcher(`${site}/${name}.json?names=${PACKAGE}`, { redirect: "error", headers: { accept: "application/json" } });
   if (!response.ok) {
@@ -252,7 +252,7 @@ const detached = (command: string, args: string[]) => {
  * waits, never throws; true when it started one.
  */
 export function startUpdate(options: { force?: boolean } = {}): boolean {
-  // The Claude Code plugin this package ships, once it differs from the copy Claude Code runs (setup.ts refreshPlugin).
+  // The Claude Code plugin this package ships, once it differs from the copy Claude Code runs (refreshPlugin).
   try {
     if (installOf(CLI_DIR).kind === "npm") {
       refreshPlugin();
@@ -272,7 +272,7 @@ export function startUpdate(options: { force?: boolean } = {}): boolean {
   }
 }
 
-/** What the background update left to say, said once by the next command to read it (alto.ts besideCommand): one line, or undefined. */
+/** What the background update left to say, said once by the next command to read it (besideCommand): one line, or undefined. */
 export function updateNews(): string | undefined {
   const file = newsFile();
   const mine = `${file}.${process.pid}`;
@@ -290,8 +290,8 @@ export function updateNews(): string | undefined {
   return undefined;
 }
 
-// The Board module (cli.ts, a copy) starts an update and says its news around each of its commands, its hooks too, as the
-// Board CLI does. In this CLI the front door does both, once for every command (alto.ts besideCommand), so here only the
+// The Board module (a copy) starts an update and says its news around each of its commands, its hooks too, as the
+// Board CLI does. In this CLI the front door does both, once for every command (besideCommand), so here only the
 // module's forced start is one: alto agent's, and a board's refusal of this CLI as too old.
 export const autoUpdate = (options: { force?: boolean } = {}): boolean => options.force === true && startUpdate(options);
 export const newsLine = (): string | undefined => undefined;
@@ -312,7 +312,7 @@ type Verified = { bytes: Uint8Array; to: Cli; build: number; sha256: string };
 
 /**
  * `alto update`: installs the CLI the site serves when it is newer than the one on disk and a release signed by one
- * of RELEASE_KEYS (release.ts). In the background (`background`) it says nothing itself: it leaves
+ * of RELEASE_KEYS. In the background (`background`) it says nothing itself: it leaves
  * the news for the next command (newsLine), and a CLI that failed to install, or was refused, waits a day before it is
  * tried again.
  */
@@ -409,7 +409,7 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
 }
 
 /**
- * Downloads the site's package and checks it is a release signed by one of RELEASE_KEYS (release.ts) of the package, CLI
+ * Downloads the site's package and checks it is a release signed by one of RELEASE_KEYS of the package, CLI
  * and build the site said, over these exact bytes, newer than this CLI (or, `moving` to the package's new name, no
  * older) and of no earlier build than `mark` (the release this
  * machine last updated to; a build is signed once, so the same build is the same package): the bytes to install, or
@@ -501,7 +501,7 @@ const starts = async (dir: string): Promise<boolean> => {
   return !!cli && runs(dir, cli.version).then(() => true, () => false);
 };
 
-/** Installs a verified release (download's) as `cliDir`: in a folder of its own, checked, then linked (install.ts). */
+/** Installs a verified release (download's) as `cliDir`: in a folder of its own, checked, then linked. */
 async function install_(verified: Verified, prefix: string, cliDir: string): Promise<void> {
   const release = await unpackRelease(verified, prefix, basename(cliDir));
   await linkRelease(prefix, cliDir, release);

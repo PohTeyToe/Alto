@@ -2,7 +2,7 @@
 // Trace. For how long each step took beside the others, `TraceWaterfall`.
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { useId, useState, type ReactNode } from "react";
-import { cx } from "./index";
+import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { Fold } from "./fold";
 import { ShimmerText } from "./shimmer-text";

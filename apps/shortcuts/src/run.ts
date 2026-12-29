@@ -1,6 +1,6 @@
 import { alto, CloudError } from "@alto-os/sdk";
 import { z } from "zod";
-import { MAX_INPUT, type Shortcut } from "./model.ts";
+import { MAX_INPUT, type Shortcut } from "../shared/model.ts";
 
 const MAX_OUTPUT = 100_000;
 /** Room for an answer about as long as MAX_OUTPUT. Without it, Alto stops a call at 4,096 tokens, less than one full note. */
@@ -25,8 +25,9 @@ function cleanLink(link: string) {
   return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
-/** What ends an address in a text: white space, quotes, a table's bar, East Asian punctuation, and a comma before the next one. */
-const linkEnd = /[\s<>"“”„«»‹›`|\\。，、；：）」』】]|['’](?![\p{L}\p{N}])|[,;](?=https?:\/\/)/u;
+/** A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match. */
+const linkEnd =
+  /[\s<>"“”„«»‹›`|\\。，、；：！？）」』】]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
 
 function links(text: string): string[] {
   const source = text.trim();
@@ -40,8 +41,10 @@ function links(text: string): string[] {
     const open: string[] = [];
     for (let i = 0; i < link.length; i++) {
       const char = link[i]!;
-      if (char === "(" || char === "[") open.push(char === "(" ? ")" : "]");
-      else if ((char === ")" || char === "]") && open.pop() !== char) link = link.slice(0, i);
+      if (char === "(") open.push(")");
+      else if (char === "[") open.push("]");
+      else if (char === "{") open.push("}");
+      else if ((char === ")" || char === "]" || char === "}") && open.pop() !== char) link = link.slice(0, i);
     }
     start.lastIndex = at.index + link.length;
     // Alone, or between brackets made for it, a link is whole. In a sentence the punctuation at its end isn't the link's.
@@ -59,16 +62,51 @@ function links(text: string): string[] {
   return found;
 }
 
+function columns(prefix: string) {
+  let width = 0;
+  for (const char of prefix) width += char === "\t" ? 4 - (width % 4) : 1;
+  return width;
+}
+
+/** The unchecked tasks, by the line: Markdown read whole would take an indented list for code. */
 function unchecked(text: string): string[] {
-  let fence = "";
   const tasks: string[] = [];
-  for (const line of text.split(/\r\n?|\n/)) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+  /** How many quote marks the lines before had, the columns where the text of each list item we are in starts, and the open fence. */
+  let quotes = 0;
+  let items: number[] = [];
+  let fence: { marker: string; indent: number; from: number } | undefined;
+  for (const whole of text.split("\n")) {
+    let line = whole;
+    let depth = 0;
+    // A ">" in an open fence is code, but for those of the quote it is in.
+    for (let mark; (!fence || depth < quotes) && (mark = /^\s*>[ \t]?/.exec(line)); depth++) line = line.slice(mark[0].length);
+    if (depth !== quotes) {
+      quotes = depth;
+      items = [];
+      fence = undefined;
+    }
+    if (!line.trim()) continue;
+    const indent = columns(/^\s*/.exec(line)![0]);
+    const list = /^\s*(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}|$))+/.exec(line)?.[0];
     if (fence) {
-      if (marker?.startsWith(fence) && line.trim() === marker) fence = "";
-    } else if (marker) fence = marker;
-    else {
-      const item = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
+      // Another item left of the fence's ends it. The code itself, and its closing fence, people also leave at the margin.
+      if (list && indent < fence.indent) fence = undefined;
+      else {
+        const marker = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+        // Four extra spaces make even a closing fence literal.
+        if (marker?.startsWith(fence.marker) && indent - fence.from < 4) fence = undefined;
+        continue;
+      }
+    }
+    items = items.filter((start) => start <= indent);
+    if (list) items.push(columns(list));
+    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(line.slice(list?.length ?? 0))?.[1];
+    if (marker) {
+      // A fence on a line of its own, four or more columns in from what holds it, closes as deep as it opened.
+      const holds = items.at(-1) ?? 0;
+      fence = { marker, indent: holds, from: !list && indent - holds >= 4 ? indent : holds };
+    } else {
+      const item = /^\s*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
       if (item) tasks.push(item);
     }
   }
@@ -93,11 +131,11 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
-  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)";
+  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
 /** "3. Milk", but not "3. Oktober". */
-const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "u");
+const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
 const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
 
@@ -111,26 +149,137 @@ function withoutMarkers(items: string[]) {
 /** "1,5", "1,200" and "1.234,56": digits with commas that can be one number. "1,2,3" and "2,3.50" can't, so they are a list. */
 const oneNumber = /^(?:\d+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/;
 function splitCommas(text: string) {
-  const held = text.replace(/\d+(?:[.,]\d+)+/g, (digits) => (oneNumber.test(digits) ? digits.replaceAll(",", "\0") : digits));
-  return held.split(/[,\r\n\u2028\u2029]/).map((part) => part.replaceAll("\0", ","));
+  const parts = [""];
+  for (const chunk of text.split(/(\d+(?:[.,]\d+)+)/)) {
+    const [first, ...rest] = oneNumber.test(chunk) ? [chunk] : chunk.split(/[,\n]/);
+    parts[parts.length - 1] += first;
+    for (const part of rest) parts.push(part);
+  }
+  return parts;
 }
 
 /**
  * Numbers are copied as they are written, whole: with their . and , (which is the decimal one depends on the language),
  * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
  */
-const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
-const phone = String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)|\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
-const amount =
-  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?)?(?:(?<![\p{L}\p{N}.])\.)?` +
-  String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])${digit}+(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*` +
-  String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?(?:[ \u00a0\u202f]?[%‰\p{Sc}](?!\d))?(?![\ufe0f\u20e3])`;
+const digit = String.raw`[\d¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]`;
+// A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
+// more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
+// phone number. After “1)” or “(Room 12)” it may.
+const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?[ \u00a0\u202f]?\d[\d.,' \u00a0\u202f]*[%‰\p{Sc}]?\))`;
+// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”.
+const phones = [String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}`, String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*`, String.raw`0\d{2,4} \d{3,}(?:[ -]\d{2,})*`];
+const phone = String.raw`${notAdding}${phones[0]}(?!\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
+const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
+// Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
+// “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
+const lastGroup = /[ ()./-]*\d+\)?$/;
+const amountAhead = /^[ ()./-]*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)/u;
+const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
+const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
+const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
+const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${numberSuffix}`;
+const plain = `${firstDigits}${numberEnd}`;
+const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[+−-]?`;
+const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
+// An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
+// Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
+const areaCode = String.raw`0[1-9]\d (?!\d{4}-\d{2}-\d{2})(?:\d{3}[ -])?\d{4}`;
+const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`;
+const grouped = numberStart + groups;
+// “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
+const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups}|\d+)|\d{3}[–-](?!\d{3})${groups})`;
+const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
+// In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
+const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
+// A sign doesn't follow a word. A plus is none either after another plus or a bracket (“C++11”), or where it adds (notAdding).
+const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
+const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
+const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
+const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
+// Whichever begins first: “€1 000 000” is no phone number from its second group on.
+const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
+// When in doubt it is an amount: a signed number written without spaces that ends in cents (“+1234567,50”, “+1.234.567,89”).
+const withCents = /^\+[\d.]+[.,]\d{1,2}$/;
+const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
+// A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
+const timestamp = new RegExp(
+  String.raw`([\p{L}\p{M}\p{N}_])?(\d{4}-\d{2}-\d{2})[Tt]((?:[\p{L}\p{M}\p{N}_+-]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?!\d{4}-\d{2}-)(?=\d+${offset}(?![\p{L}\p{N}])))*)`,
+  "gu",
+);
+const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?${offset}?$`);
 
+// Phone numbers first, then amounts in what is left: an amount is never read out of half a phone number, nor into one.
+function phonesAndAmounts(text: string) {
+  const found: [at: number, value: string][] = [];
+  let rest = text;
+  phoneOrAmount.lastIndex = 0;
+  for (let match; (match = phoneOrAmount.exec(text)); ) {
+    if (!match.groups!.phone) continue;
+    const at = match.index;
+    // What is no phone number after all is read again from its second character on, for one inside it.
+    phoneOrAmount.lastIndex = at + 1;
+    if (withCents.test(match[0] + (/^,\d{1,2}(?![\d.,:]| \d)/.exec(text.slice(at + match[0].length))?.[0] ?? ""))) continue;
+    let value = match[0];
+    for (let last; value && (last = lastGroup.exec(value)); ) {
+      const before = value.slice(0, last.index);
+      const fits = wholePhone.test(before) && before.replace(/\D/g, "").length > 6;
+      // Its last group is an amount: “+1 234 567 €” is one as a whole, “030 123 4567 €” stays a phone number.
+      if (amountAhead.test(text.slice(at + last.index))) value = fits ? before : value[0] === "+" ? "" : value;
+      // “… 1234567 12,50” ends in a decimal, but in “… 45 67 89,42” the last pair belongs to the phone.
+      else if (fits) {
+        const decimalComma = /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) && !/\b\d{2}\D+\d{2}$/.test(value);
+        if ((decimalComma ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+      }
+      if (value !== before) break;
+    }
+    if (!value) continue;
+    found.push([at, value]);
+    phoneOrAmount.lastIndex = at + value.length;
+    // Where it stood, a word stands for the amounts: a − after it is no sign.
+    rest = rest.slice(0, at) + "x".repeat(value.length) + rest.slice(at + value.length);
+  }
+  for (const match of rest.matchAll(amounts)) found.push([match.index, match[0]]);
+  return found.sort((a, b) => a[0] - b[0]).map(([, value]) => value);
+}
+
+// The same between timestamps. Even a malformed timestamp can otherwise give us its minutes or offset.
+function numbers(text: string) {
+  const found: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(timestamp)) {
+    const [value, prefix, date, time] = match;
+    found.push(...phonesAndAmounts(text.slice(start, match.index)));
+    if (!prefix && z.regexes.date.test(date) && isoTime.test(time)) found.push(value);
+    start = match.index + value.length;
+  }
+  return found.concat(phonesAndAmounts(text.slice(start)));
+}
+
+/**
+ * The marks that belong to the letter or number before them ("हि" is ह with a vowel sign). The two selectors, U+FE0E
+ * (as text) and U+FE0F (as emoji), are none of them: they say how the symbol before them is drawn ("☎︎", "❤️", "1️⃣").
+ */
+const selector = String.raw`[\ufe0e\ufe0f]`;
+const marks = String.raw`(?:(?!${selector})\p{M})*`;
+/** One letter or number, or one of `also`, with its marks: what emails, tags and mentions are made of. */
+const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
+/** Not right after a letter: a tag or mention begins a word. After an emoji it does. */
+const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
+// Don't restart after a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
+const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
+const emailPart = String.raw`(?:${letter()}|[._%+-])+`;
+const emailLocal = String.raw`${emailStart}${emailPart}(?:['’]${emailPart})*`;
+const punycodePrefix = "[Xx][Nn]--";
+const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
+const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+${emailSuffix}`;
+const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
+const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
-  emails: /(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
-  tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
-  mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
-  numbers: new RegExp(`${phone}|${amount}`, "gu"),
+  // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
+  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
+  tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${letter("_")}|-)*`, "gu"),
+  mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
 const none = {
   emails: "No email addresses found.",
@@ -184,6 +333,13 @@ async function ask(items: string[], instruction: string, signal: AbortSignal): P
 
 export type Output = { title: string; items: string[]; counts: number[]; duplicates: number };
 
+/**
+ * One way to write each letter and each line break, at the start and after each step: a Mac may write "ä" as two
+ * characters, which look the same and never match, and a line may end in \r\n, \r, U+2028 or U+2029. Every step then
+ * knows \n alone.
+ */
+const oneWay = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/g, "\n");
+
 /** Runs the steps on `input`, the saved note or the one asked for at this run. */
 export async function run(shortcut: Shortcut, input: string, signal: AbortSignal): Promise<Output> {
   if (input.length > MAX_INPUT) throw new RunError("Shorten the note to 20,000 characters.");
@@ -191,8 +347,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
   const date = today();
   const title = shortcut.title.replaceAll("{date}", date).trim();
   if (!title) throw new RunError("Give your list a title before running.");
-  // One way to write each letter: a Mac may write "ä" as two characters, which look the same and never match.
-  let items = [input.normalize("NFC")];
+  let items = [oneWay(input)];
   let length = items[0]!.length;
   let duplicates = 0;
   const counts: number[] = [];
@@ -207,7 +362,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
     }
     switch (step.kind) {
       case "split": {
-        const by = step.by === "semicolons" ? /[;\r\n\u2028\u2029]/ : /[\r\n\u2028\u2029]/;
+        const by = step.by === "semicolons" ? /[;\n]/ : "\n";
         items = items
           .flatMap((item) => (step.by === "commas" ? splitCommas(item) : item.split(by)))
           .map((s) => s.trim())
@@ -260,7 +415,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         break;
       }
       case "extract":
-        items = items.flatMap((item) => item.match(patterns[step.what]) ?? []);
+        items = items.flatMap((item) => (step.what === "numbers" ? numbers(item) : (item.match(patterns[step.what]) ?? [])));
         if (!items.length) throw new RunError(none[step.what]);
         break;
       case "limit":
@@ -290,14 +445,19 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         items = await ask(items, step.prompt, signal);
         if (!items.length) throw new RunError("The AI answered with an empty list. Change the instruction, then run again.");
         break;
+      default: {
+        const _: never = step;
+        return _;
+      }
     }
     if (!items.length) throw new RunError("No items left. Check the text and separator.");
+    items = items.map(oneWay);
     length = items.reduce((total, item) => total + item.length, 0);
     checkSize(length);
     counts.push(items.length);
   }
   if (items.length > 1000) throw new RunError("Use a smaller note. One list can hold up to 1,000 items.");
-  return { title, items: items.map((item) => item.trim().replace(/[\r\n]+/g, " ")), counts, duplicates };
+  return { title, items: items.map((item) => item.trim().replace(/\n+/g, " ")), counts, duplicates };
 }
 
 /** The list as text: Markdown with the title as a heading, or plain lines for anywhere else. */

@@ -2,8 +2,10 @@
 // HTML shows as text and only http(s), mailto and #anchor links stay links.
 // A remote image would tell its host who read the document and when, so it
 // shows as a link to it; only data: images show inline.
-import { Lexer, Marked, type Token, type Tokens } from "marked";
-import { htmlTooMuch, tooMuch } from "alto-ui/markdown-limits";
+import { Lexer, Marked, type Tokens } from "marked";
+import { htmlTooMuch, isQuick } from "alto-ui/markdown-limits";
+import { withoutPictures } from "alto-ui/markdown-pictures";
+import { cutHeading, headingWords } from "../../shared/heading-words";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -11,17 +13,17 @@ const escape = (s: string) =>
 const SAFE_LINK = /^(https?:|mailto:|#)/i;
 const DATA_IMAGE = /^data:image\/(png|gif|jpeg|webp);/i;
 
+/** A heading's id as GitHub gives it, so a contents list written for GitHub works: "Q & A" is q--a, "Node.js" nodejs. */
 const slug = (text: string) =>
   text
     .toLowerCase()
     .replace(/<[^>]+>/g, "")
     .replace(/&[a-z#0-9]+;/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "") || "section";
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]+/gu, "")
+    .replace(/\s/g, "-") || "section";
 
-/** Undefined for a document that is too much to draw: the page shows its text. */
+/** Undefined for a document that is too much to draw: the page shows its text. A long one is read in a worker. */
 export function render(source: string): string | undefined {
-  if (tooMuch(source)) return undefined;
   /** The ids given so far, and the next suffix to try for each base. */
   const used = new Set<string>();
   const ids = new Map<string, number>();
@@ -75,28 +77,23 @@ export function render(source: string): string | undefined {
   }
 }
 
-/** The document's title: its first H1 as plain text, if it has one. Only that heading's text is read inline. */
+/** The document's title: the first H1 it begins with or soon has, as plain text, if it has one. Only that heading's text is read inline. */
 export function titleOf(source: string): string | undefined {
-  // One that is too much to draw is read at its start; where that is, too, it has none, and the file keeps its name.
-  const read = [source, source.slice(0, 20_000), source.split(/\r?\n[ \t]*\r?\n/, 1)[0]!].find((text) => !tooMuch(text));
-  if (read === undefined) return undefined;
+  // Read as the document is typed, on the page: only as much of it as is quick to read.
+  const { text } = withoutPictures(source);
+  let read = text;
+  for (const length of [10_000, 4000, 1000]) {
+    if (isQuick(read)) break;
+    // To a line's end, or a title would be cut.
+    const end = text.lastIndexOf("\n", length) + 1;
+    read = end ? text.slice(0, end) : cutHeading(text, length);
+  }
   try {
     const lexer = new Lexer({ gfm: true });
     const h1 = lexer.blockTokens(read.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-    const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
+    const title = h1 && headingWords(lexer, h1.text);
     return title || undefined;
   } catch {
     return undefined;
   }
-}
-
-function plain(tokens: Token[]): string {
-  return tokens
-    .map((t) => ("tokens" in t && t.tokens ? plain(t.tokens) : "text" in t ? String(t.text) : ""))
-    .join("")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
 }

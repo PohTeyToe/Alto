@@ -1,0 +1,70 @@
+import { CloudError, cloudJson } from "../../platform/cloud/request";
+import { withKeepalive } from "../../../../../packages/protocol/src/keepalive";
+import type { CloudFolder, TreeRead } from "./cloud-tree";
+
+export const CLOUD_TREE_TTL_MS = 5_000;
+let treeRead: TreeRead | undefined;
+
+/** Counts the drops below: a listing kept from before the last one is no longer how things are (files/listing/hosts.ts currentRound). */
+let treeDrops = 0;
+export const cloudTreeDrops = () => treeDrops;
+
+/** What a file or a folder is called, or where it is, was changed, in any window (driveChange): what goes by the tree reads it again. */
+export const DRIVE_CHANGED = "alto:drive-changed";
+const treeChannel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("alto-cloud-tree");
+function dropTree() {
+  treeDrops++;
+  treeRead = undefined;
+}
+treeChannel?.addEventListener("message", (e: MessageEvent<{ changed: boolean }>) => {
+  dropTree();
+  // A hidden window reads it once it is looked at (drive-entry.ts).
+  if (e.data.changed && document.visibilityState === "visible") window.dispatchEvent(new Event(DRIVE_CHANGED));
+});
+
+/** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change, in every window. */
+export function dropCloudTreeCache(): void {
+  dropTree();
+  treeChannel?.postMessage({ changed: false });
+}
+
+export function recentTree(user: string): TreeRead | undefined {
+  const had = treeRead?.user === user ? treeRead : undefined;
+  return had && (had.at === undefined || Date.now() - had.at < CLOUD_TREE_TTL_MS) ? had : undefined;
+}
+
+/** The reading of the person's tree going on now, or a whole one from the last few seconds; else a new one. */
+export function cachedTree(user: string, begin: (user: string) => TreeRead): TreeRead {
+  const had = recentTree(user);
+  if (had) return had;
+  const read = begin(user);
+  // One that failed isn't kept: the next caller asks again.
+  read.whole.catch(() => {
+    if (treeRead === read) treeRead = undefined;
+  }).finally(() => read.heard.clear());
+  return (treeRead = read);
+}
+
+type DriveOp = { op: "rename" | "move" | "save" | "mkdir" | "folder" | "rmdir" } & Record<string, unknown>;
+/** What the cloud says of a change: the file as it is kept now, the folder, or nothing for a folder that went. */
+type DriveChanged<Op extends string> = Op extends "rename" | "move" | "save" ? { file: { name: string; folder: string } } : Op extends "mkdir" | "folder" ? { folder: CloudFolder } : Record<string, never>;
+
+/**
+ * One change to the person's cloud files (workers/cloud/files/drive/tree.ts): rename, move, save, mkdir, folder, rmdir.
+ * Throws the cloud's refusal, and an answer without the file or folder it changed: nobody goes on with half an answer.
+ */
+export async function driveChange<Op extends DriveOp>(op: Op): Promise<DriveChanged<Op["op"]>> {
+  dropTree();
+  try {
+    // As a keepalive request, which the browser sends to its end though the page closes meanwhile, while the page's budget for those has room.
+    const body = JSON.stringify(op);
+    const said = await withKeepalive(body, (keepalive) => cloudJson<{ file?: unknown; folder?: unknown }>("/drive", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive }));
+    const has = op.op === "rmdir" ? true : op.op === "mkdir" || op.op === "folder" ? !!said.folder : !!said.file;
+    if (!has) throw new CloudError("unreachable", "Alto Cloud didn't say what it changed, so the change may or may not be in. Look at your files before you try again.");
+    return said as DriveChanged<Op["op"]>;
+  } finally {
+    dropTree();
+    treeChannel?.postMessage({ changed: true });
+    window.dispatchEvent(new Event(DRIVE_CHANGED));
+  }
+}

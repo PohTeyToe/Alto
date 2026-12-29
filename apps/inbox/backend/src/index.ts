@@ -1,5 +1,5 @@
 // Inbox's LiveWorker (alto.actors.Inbox): one person's threads with their agent sessions. Its data lives in the
-// LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
+// LiveWorker's own SQLite, and one Statewire host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares (alto.mcp)
@@ -11,7 +11,9 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { inboxHost, SessionEnds, Store } from "./host";
+import { Heard } from "../../../shared/mcp";
+import { inboxHost } from "./host";
+import { Store } from "./store";
 
 /** How long a session's end waits for the host to act on it before the platform is told to try again. */
 const ENDED_WAIT_MS = 10_000;
@@ -20,7 +22,7 @@ export class Inbox extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
   /** The file's MCP events, kept in its SQLite: made with the file, so none is lost before the host is built. */
   #events = fileEvents(this.ctx.storage.sql);
-  #sessionEnds = new SessionEnds();
+  #sessionEnds = new Heard<string>();
   #host: ((request: Request) => Promise<Response>) | undefined;
 
   /** The file's Statewire host, built on its first call (env.alto is ready then). */

@@ -1,5 +1,5 @@
 /**
- * `alto drive …`: the person's file tree in the Alto cloud (workers/cloud/drive.ts), on the CLI's
+ * `alto drive …`: the person's file tree in the Alto cloud (workers/cloud/files/drive/tree.ts), on the CLI's
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
@@ -66,15 +66,19 @@ function folderPath(drive: Drive, id: string): string {
   return names.join("/");
 }
 
+/** What the cloud tells two names apart by: case doesn't count, nor the Unicode form a name is written in (a Mac's is decomposed). This package is packed alone, so the rule is written out here. */
+const nameKey = (name: string) => name.normalize("NFC").toLowerCase().normalize("NFC");
+
 const filePath = (drive: Drive, file: DriveFile) => [folderPath(drive, file.folder), file.name].filter(Boolean).join("/");
 
 const key = (path: string) =>
-  path
-    .split("/")
-    .map((s) => s.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join("/")
-    .toLowerCase();
+  nameKey(
+    path
+      .split("/")
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join("/"),
+  );
 
 /**
  * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path, else its name
@@ -86,7 +90,7 @@ function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
   if (byId) return byId;
   const byPath = live.filter((f) => key(filePath(drive, f)) === key(which));
   if (byPath.length === 1) return byPath[0]!;
-  const byName = live.filter((f) => f.name.toLowerCase() === which.trim().toLowerCase());
+  const byName = live.filter((f) => nameKey(f.name) === nameKey(which.trim()));
   if (byName.length === 1) return byName[0]!;
   if (byName.length > 1) throw new Usage(`${byName.length} of your files are called ${JSON.stringify(which)}: name one by its path or id (${byName.map((f) => f.id).join(", ")}).`);
   throw new Usage(
@@ -119,11 +123,11 @@ async function trashFile(host: string, which: string): Promise<DriveFile> {
   return file;
 }
 
-/** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/drive.ts restore). */
+/** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/files/drive/tree.ts restore). */
 async function restoreFile(host: string, which: string): Promise<{ file: DriveFile; name: string }> {
   const file = findFile(await readDrive(host), which, true);
   const answer = (await fileCall(host, file, "_restore", {})) as { title?: unknown } | null;
-  // Read again: a restore may move it too (to the top, when its folder is gone).
+  // Read again: a restore may move it too (into its deleted folder, which comes back with it).
   const back = (await readDrive(host)).files.find((f) => f.app === file.app && f.id === file.id) ?? file;
   return { file: back, name: typeof answer?.title === "string" ? answer.title : back.name };
 }
@@ -132,7 +136,7 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
   if (!name.trim()) throw new Usage("Give the new name: alto drive rename <file> <new name>.");
   const from = findFile(await readDrive(host), which);
   try {
-    // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
+    // The cloud answers { file } (workers/cloud/files/drive/owner.ts Drive.change).
     const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) })) as { file?: DriveFile } | null;
     if (!answer?.file || typeof answer.file.name !== "string") throw new Refused("bad-answer", `${host} renamed it but didn't say to what: alto drive ls shows it.`);
     return { from, to: answer.file };
@@ -149,7 +153,7 @@ export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
   alto drive rm <file>            Move one of your files to Trash; it is deleted for good after 30 days. To delete it
-                                  now, use Delete forever in Library's Trash.
+                                  now, use Delete forever in Trash.
   alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
   Every drive command takes --host <host> (default: ALTO_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>). Signed in only at its older address, ${OLD_SITE}, it uses that.`;

@@ -1,0 +1,157 @@
+/* The tools: one pill at the foot of the board, in the middle. */
+.cv-tools {
+  position: absolute;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.cv-tools > * {
+  pointer-events: auto;
+}
+/* What is over the selection (StyleBar): it comes in as a popup does. On a phone it sits over the tools, and
+   scrolls sideways when it has more than fits. */
+.cv-style {
+  position: absolute;
+  animation: cv-in 150ms var(--ease);
+}
+@keyframes cv-in {
+  from {
+    opacity: 0;
+  }
+}
+.cv-style.is-narrow {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 40px);
+  left: 50%;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  translate: -50% 0;
+  scrollbar-width: none;
+}
+/* The zoom, as a number that changes: it keeps its width. */
+.cv-zoom {
+  justify-content: center;
+  min-width: 52px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A color as a dot in a button: what is filled with, or as a ring what is drawn with. With none, a stroke across. */
+.cv-dot > span {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.cv-dot.is-ring > span {
+  border: 3px solid currentColor;
+  box-shadow: none;
+}
+[data-none] {
+  background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--ink-3) calc(50% - 0.75px), var(--ink-3) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+.cv-dot.is-ring > [data-none] {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+/* What a popup of looks holds: its parts 12px apart. */
+.cv-pop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 262px;
+  padding: 12px;
+}
+.cv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Two switches side by side in a popup: a pill's spacing with none of its surface. */
+.cv-flat {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+/* Colors to choose from: eleven to a row, so an ink is under its soft sheet. The one in use has a navy ring. */
+.cv-swatches {
+  display: grid;
+  grid-template-columns: repeat(11, 18px);
+  gap: 4px;
+}
+.cv-swatches > button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+}
+.cv-swatches > button > span {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: scale 80ms var(--ease);
+}
+.cv-swatches > button:is(:hover, :focus-visible) > span {
+  scale: 1.14;
+}
+.cv-swatches > button[aria-checked="true"] > span {
+  outline: 1.5px solid var(--navy);
+  outline-offset: 1.5px;
+}
+/* A finger needs more to press: six to a row. */
+@media (pointer: coarse) {
+  .cv-swatches {
+    grid-template-columns: repeat(6, 32px);
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .cv-swatches > button,
+  .cv-swatches > button > span {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* With no tool that draws in hand, the dot that opens its look waits. */
+.cv-dot[aria-disabled="true"] > span,
+.cv-dot:disabled > span {
+  opacity: 0.3;
+}
+
+.cv-gen {
+  display: grid;
+  gap: 10px;
+}
+.cv-gen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cv-gen-chip {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color 80ms var(--ease), color 80ms var(--ease);
+}
+.cv-gen-chip:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.cv-gen-chip:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+  outline: 1.5px solid var(--navy);
+  outline-offset: 1px;
+}

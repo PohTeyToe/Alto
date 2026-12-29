@@ -1,14 +1,18 @@
-// What a file is like, at the top of its Info: the file itself, live in its own app, only to see (pane.tsx LiveFile). On the
+// What a file is like, at the top of its Info: the file itself, live in its own app, only to see. On the
 // colors of its app's icon, as an app's sandbox is (alto-ui/app-info/sandbox).
 import { ReloadIcon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
 import { AppPicture } from "alto-ui/app-info";
-import { Ground, useSeen } from "alto-ui/app-info/sandbox";
+import { useSeen } from "alto-ui/app-info/sandbox";
 import { IconButton } from "alto-ui/kit";
+import { SandboxGround } from "alto-ui/kit/sandbox";
 import { useRef, useState } from "react";
-import { opensHere, roleOf, type FileEntry } from "./files";
-import { Glyph, LiveFile, useBrowse } from "./pane";
+import { roleOf } from "./facets";
+import { opensHere, type FileEntry } from "./files";
+import { useBrowse } from "./browse-context";
+import { Glyph } from "./entry-parts";
+import { LiveFile } from "./live-file";
 
-/** A file as it is now, at `address` (files.ts seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
+/** A file as it is now, at `address` (seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
 export function FilePreview({ entry, address }: { entry: FileEntry; address: string }) {
   const b = useBrowse();
   const { app } = entry.file;
@@ -17,7 +21,7 @@ export function FilePreview({ entry, address }: { entry: FileEntry; address: str
   const seen = useSeen(box);
   return (
     <section className="sandbox" aria-label="Preview">
-      <Ground icon={app.icon} />
+      <SandboxGround icon={app.icon} />
       <div className="sandbox-bar">
         <div className="sandbox-pill sandbox-app">
           <AppPicture app={app} size={18} />

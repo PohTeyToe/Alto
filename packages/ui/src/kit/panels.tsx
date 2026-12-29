@@ -1,12 +1,16 @@
 // Panels: an app's layout. A main area with up to three panels around it (left, right, bottom), each with a 40px header and
 // its own toggle. ⌘B, ⌘I and ⌘J toggle them; a drag past a panel's smallest size snaps it shut. On a narrow page the left and
-// right ones are sheets. Drawn with panels.css. An entry of its own, so an app without it doesn't load the resizing.
+// right ones are sheets. An entry of its own, so an app without it doesn't load the resizing.
+import "./mark-space";
 import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, SidebarBottomIcon, SidebarLeftIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { keep, kept } from "../storage/kept";
-import { cx, IconButton, useBack, useNarrow } from "./index";
+import { cx } from "./cx";
+import { IconButton } from "./icon-button";
+import { useBack } from "./menu";
+import { useNarrow } from "./panel";
 import { usePeek, type Peek } from "./peek";
 
 type Side = "left" | "right" | "bottom";
@@ -44,9 +48,10 @@ export function PanelToggle({ side, close = false }: { side: Side; close?: boole
   return <IconButton {...rest} swap={!close} icon={close ? "close" : open ? shown : closed} label={`${open ? "Hide" : "Show"} ${side} panel`} shortcut={`mod+${key}`} data-open={(open && !close && side !== "left") || undefined} onClick={() => toggle(side)} />;
 }
 
-function Header({ title, start, end, border = false, glass }: { title?: ReactNode; start?: ReactNode; end?: ReactNode; border?: boolean; glass?: boolean }) {
+/** `first`: it is at the window's start, where a shell's own mark may be (--mark-space). */
+function Header({ title, start, end, border = false, glass, first }: { title?: ReactNode; start?: ReactNode; end?: ReactNode; border?: boolean; glass?: boolean; first?: boolean }) {
   return (
-    <header className={cx("panels-head", border && "has-line", glass && "is-glass")}>
+    <header className={cx("panels-head", border && "has-line", glass && "is-glass", first && "is-first")}>
       {start}
       <div className="panels-title">{typeof title === "string" ? <span>{title}</span> : title}</div>
       {end}
@@ -90,7 +95,7 @@ function Sheet({ side, title, border, toggleAt = "end", open, onClose, children 
       <DialogBackdrop className="confirm-scrim" />
       <DialogContent className="panels-sheet" data-at={side} finalFocus={refocus}>
         <DialogTitle className="sr-only">{typeof title === "string" ? title : side === "left" ? "Left panel" : "Right panel"}</DialogTitle>
-        <Header title={title} border={border} {...{ [toggleAt]: <PanelToggle side={side} close /> }} />
+        <Header title={title} border={border} first={side === "left"} {...{ [toggleAt]: <PanelToggle side={side} close /> }} />
         <div className="panels-body">{children}</div>
       </DialogContent>
     </Dialog>
@@ -181,7 +186,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     }, DURATION);
     setOpen((now) => ({ ...now, [side]: !now[side] }));
   }
-  const floating = usePeek(peek && !narrow && !open.left, "[data-peek], [data-peeks]");
+  const floating = usePeek(peek && !narrow && !open.left, "#panel-left, [data-peek], [data-peeks]");
   const control: PanelsControl = { isOpen: (side) => (narrow && side !== "bottom" ? sheet === side : open[side]), toggle, closeSheet: () => setSheet(undefined), onRest: peek && !narrow ? floating.onRest : undefined };
 
   const onKey = useRef<(e: KeyboardEvent) => void>(undefined);
@@ -229,7 +234,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
       <Group className={cx("panels", className)} data-panels data-animating={animating || undefined} {...row} onLayoutChanged={follow(narrow ? [] : ["left", "right"])}>
         {has("left") && (
           <Collapsible side="left" size={size("left")} open={leftOpen} peek={floating.peek}>
-            <Header title={headers.left} border={headerBorder.left} {...{ [toggleAt.left ?? "end"]: <PanelToggle side="left" /> }} />
+            <Header title={headers.left} border={headerBorder.left} first {...{ [toggleAt.left ?? "end"]: <PanelToggle side="left" /> }} />
             {/* On a narrow page it is in its sheet, and not here too. */}
             <div className="panels-body">{!narrow && left}</div>
           </Collapsible>
@@ -241,6 +246,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
                 title={headers.main}
                 border={headerBorder.main}
                 glass={glassHeader}
+                first={!has("left") || !leftOpen}
                 start={shows("left") && !leftOpen && <PanelToggle side="left" />}
                 end={
                   !rightOpen && (

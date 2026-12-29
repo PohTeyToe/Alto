@@ -1,0 +1,244 @@
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --muted: #6b6b6b;
+  --border: #e5e5e5;
+  --surface: #fafafa;
+  --hover: #f0f0f0;
+  --accent: #2563eb;
+  --danger: #dc2626;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #ededed;
+    --muted: #a1a1a1;
+    --border: #262626;
+    --surface: #111111;
+    --hover: #1c1c1c;
+    --accent: #60a5fa;
+    --danger: #f87171;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a {
+  color: var(--accent);
+}
+code {
+  font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+}
+.pad {
+  padding: 16px;
+  margin: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+/* Example pages fill the viewport so the stage takes every pixel under the intro instead of leaving a void below. */
+.layout:has(.view) {
+  height: 100vh;
+  height: 100dvh;
+}
+.top {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.top-pickers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.brand {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.picker {
+  display: none;
+}
+.section-picker {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.section-picker:hover {
+  border-color: color-mix(in srgb, var(--fg) 24%, var(--border));
+}
+.section-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.side {
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 0;
+}
+/* The sidebar (brand header + section dropdown + tree) sticks to the viewport and scrolls its tree inside. */
+.side-inner {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.layout:has(.view) .side-inner {
+  position: static;
+  height: 100%;
+}
+.side-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.agenda summary.agenda-chapter {
+  display: list-item;
+  cursor: pointer;
+}
+.agenda summary::marker {
+  color: var(--muted);
+}
+
+/* Grouped pages, or the chapter list for the specification. */
+.agenda {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 14px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.agenda-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agenda-chapter {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  text-decoration: none;
+}
+.agenda-chapter:hover {
+  background: var(--hover);
+}
+.agenda-chapter[data-active] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.agenda-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+  margin-left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.agenda-item {
+  display: block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-decoration: none;
+}
+.agenda-item:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.agenda-item[data-active],
+.agenda-item[aria-current="page"] {
+  color: var(--accent);
+  font-weight: 500;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.content {
+  padding: 20px 24px 32px;
+  min-width: 0;
+}
+
+/* Phone: the example list and the file tree each as a select, code wrapped instead of scrolled sideways. */
+@media (max-width: 760px) {
+  .layout,
+  .layout:has(.view) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .top {
+    display: flex;
+  }
+  .side {
+    display: none;
+  }
+  .top select {
+    height: 40px;
+  }
+  .top .section-picker {
+    width: auto;
+    flex: none;
+  }
+  .picker {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: inherit;
+  }
+  .content:not(.example-content) {
+    padding: 16px 16px 24px;
+  }
+}

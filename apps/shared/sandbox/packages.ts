@@ -1,5 +1,5 @@
-// The files of the app's own that a sandbox (src/sandbox.tsx) needs, for every app that shows one. Where it is shown, as
-// it is written, and what its React files run on (src/react.ts), which loads when one first runs:
+// The files of the app's own that a sandbox needs, for every app that shows one. Where it is shown, as
+// it is written, and what its React files run on, which loads when one first runs:
 //
 //   /frame.html           frame.html, which says why it isn't built by Vite.
 //   /sandbox-packages.js  react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the
@@ -45,9 +45,12 @@ export function sandboxPackages(more: More = {}): Plugin {
   return {
     name: "alto-sandbox-packages",
     configureServer(server) {
+      const page = resolve(import.meta.dirname, "react-frame.ts");
+      // Vite watches the app's own folder alone.
+      server.watcher.add(page);
       for (const [name, { type, make }] of Object.entries(FILES)) {
         let made: Promise<string> | undefined;
-        if (name.endsWith(".js")) server.watcher.on("change", (path) => [resolve(import.meta.dirname, "react-frame.ts"), more.with].includes(path) && (made = undefined));
+        if (name.endsWith(".js")) server.watcher.on("change", (path) => [page, more.with].includes(path) && (made = undefined));
         server.middlewares.use(`/${name}`, (_req, res, next) => {
           (made ??= make()).then((text) => (res.setHeader("content-type", type), res.end(text)), next);
         });

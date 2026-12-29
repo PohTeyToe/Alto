@@ -2,15 +2,16 @@
 // Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()), or
 // of Alto examples, which builds as a site's app does (its build:app), to
 // the App Store: it builds the app, has Mint sign it (the key Mint holds for the app, which
-// its DID document lists) and uploads it with Mint's upload proof (scripts/app-store.mjs signed). Only Mint signs: when it can't
+// its DID document lists) and uploads it with Mint's upload proof (`signed`). Only Mint signs: when it can't
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
 // dashboard Worker lists it in its feed, the manifest's alto.update that every installed copy checks
 // (https://alto-os.com/apps/<app>/feed.json for an app moved to alto-os.com, else
 // https://appos.assistant-ui.workers.dev/apps/<app>/updates.json), and serves it at /apps/<app>/<app>.wbn. Nothing to commit.
-// Before it is signed, the build's page is loaded in a stand-in for the shell's frame (scripts/check-app-load.mjs): one
-// that throws, shows an SDK sheet, renders nothing or never asks for its backend releases nothing.
+// Before it is signed, the build's page is loaded in a stand-in for the shell's frame: one
+// that throws, shows an SDK sheet, renders nothing, never asks for its backend or doesn't finish in time, or whose LiveWorker
+// fails in workerd (the backend check says when), releases nothing.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app>
-// (and, moved, did:web:alto-os.com:apps:<app>: workers/dashboard/app-moves.ts) and lists that feed, so /a/<DID>/… links
+// (and, moved, did:web:alto-os.com:apps:<app>) and lists that feed, so /a/<DID>/… links
 // find the app on devices that don't have it.
 //
 //   pnpm app publish <app>          the next build, version 0.0.<build>, one above the newest the cloud holds
@@ -26,7 +27,7 @@
 //                                   on main. Without --back an older commit is refused, by hand and by the job alike
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
 //
-// Only a commit that is on main is released: land first. scripts/app-releases.mjs keeps each build's commit.
+// Only a commit that is on main is released: land first. scripts/release/app-releases.mjs keeps each build's commit.
 //
 // An app with a command-line tool names it in its manifest (`alto.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
@@ -38,9 +39,9 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./app-store.mjs";
+import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./release/app-store.mjs";
 import { firstPartyDids } from "../workers/dashboard/app-moves.ts";
-import { NotReleased, releaseFrom } from "./app-releases.mjs";
+import { NotReleased, releaseFrom } from "./release/app-releases.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -76,7 +77,7 @@ const flag = (flagName) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 // --did: built and published as another DID whose document lists the same keys: the app's new DID while it moves
-// (AUI-1063, scripts/app-moves.mjs).
+// (AUI-1063).
 const asDid = flag("--did");
 const did = asDid ?? manifest.alto?.did;
 if (!did) {
@@ -93,7 +94,7 @@ function buildAs(version, build) {
   const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build), ...(asDid ? { [`${ENV}_DID`]: asDid } : {}) };
   if (name === EXAMPLES) {
     execFileSync("pnpm", ["--dir", app, "build:app"], { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
-    // What alto() staged before it packed it (packages/sdk/src/vite.ts STAGE).
+    // What alto() staged before it packed it (STAGE).
     rmSync(join(app, "dist"), { recursive: true, force: true });
     cpSync(join(app, "node_modules/.alto/dist"), join(app, "dist"), { recursive: true });
     return;
@@ -111,7 +112,7 @@ function buildAs(version, build) {
   }
 }
 
-// The manifest's DID is one the host has yet to commit the app's move to: nothing is released as it (app-store.mjs).
+// The manifest's DID is one the host has yet to commit the app's move to: nothing is released as it.
 if (!asDid && (await namedTooEarly(repo, [name])).length) {
   console.error(`app publish ${name}: skipped: its manifest names ${did}, and the host hasn't committed its move there yet. A build of it now would keep its data apart from the app's.`);
   process.exit(1);
@@ -129,8 +130,8 @@ try {
   await releaseFrom({ repo, app: name, newest, back: args.includes("--back") }, async (build) => {
     version = `0.0.${build}`;
     buildAs(version, build);
-    const problems = await checkAppLoad(join(app, "dist"));
-    if (problems.length) throw new Error(`app publish ${name}: its page failed in the shell's frame (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
+    const problems = await checkAppLoad(join(app, "dist"), { timeoutMs: 15_000 });
+    if (problems.length) throw new Error(`app publish ${name}: it failed its load check (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
     return signed(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
   });
 } catch (e) {

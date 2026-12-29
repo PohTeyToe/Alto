@@ -1,0 +1,151 @@
+/* Fields: 32px, radius 16 (so one line is a pill, and more keep its corner), one hairline. */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+button.field:is(:hover, :focus-visible, [data-open]) {
+  background: var(--hover);
+}
+.field > input,
+.field-slot > input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+/* More than one line of words. */
+.field:has(> textarea) {
+  height: auto;
+  padding: 0;
+}
+.field > textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 7px 12px;
+  resize: none;
+  field-sizing: content;
+}
+.field > input::placeholder,
+.field-slot > input::placeholder,
+.field > textarea::placeholder {
+  color: var(--ink-3);
+}
+/* A TextField's: its input, the words that go off to the right as it is cleared, and the button that does it. */
+.field:has(> .field-slot) {
+  gap: 8px;
+}
+.field:has(> .field-clear) {
+  padding-right: 4px;
+}
+.field:has(> .field-slot) > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.field-slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.field-slot > input::placeholder {
+  transition: opacity 250ms ease-in-out;
+}
+.field-slot[data-clearing] > input::placeholder {
+  opacity: 0;
+  transition: none;
+}
+.field-gone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  clip-path: inset(-8px -40px -8px 0);
+  white-space: pre;
+  pointer-events: none;
+}
+.field-gone > span > span {
+  display: inline-block;
+  transform-origin: 0 50%;
+  animation: field-gone 400ms ease-in-out calc(var(--i) * 40ms) both;
+}
+@keyframes field-gone {
+  to {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateX(30px) scaleX(1.5);
+  }
+}
+.field-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--ink-3);
+  transition: opacity 150ms ease-in-out, scale 150ms ease-in-out, color 80ms var(--ease), background-color 80ms var(--ease);
+}
+.field-clear:not([data-shown]) {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+}
+.field-clear:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.field-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-unit {
+  color: var(--ink-2);
+}
+.field > input + .field-unit {
+  margin-inline-start: -3px;
+}
+.field-unit + .field-slot {
+  margin-left: -6px;
+}
+/* An iPhone enlarges the page around a field with smaller words. */
+@media (pointer: coarse) {
+  .field {
+    font-size: 16px;
+  }
+}
+.field-open {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 30px;
+  margin-inline-end: -11px;
+  border-radius: 0 15px 15px 0;
+}
+.field-open:is(:hover, :focus-visible, [data-open]) {
+  background: var(--hover);
+}
+.swatch {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px #0000001f;
+}
+@media (prefers-color-scheme: dark) {
+  .swatch {
+    box-shadow: inset 0 0 0 1px #ffffff3d;
+  }
+}

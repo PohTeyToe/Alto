@@ -1,10 +1,10 @@
-// Starts Code-OSS's workbench (public/vscode/, built by workbench/build.ts) through its embedder API, with the options
-// options.ts collects, on a workspace on this device.
+// Starts Code-OSS's workbench (public/vscode/, built by the workbench's build) through its embedder API, with the options
+// the page collects, on a workspace on this device.
 import type { DevHost } from "./devhost";
 import { type WorkbenchApi, workbenchOptions } from "./options";
 import { READY_COMMAND, SCHEME } from "./store";
 
-/** Where workbench/build.ts puts the workbench in the bundle. */
+/** Where the workbench's build puts the workbench in the bundle. */
 const ROOT = "/vscode/";
 
 /** What the page can do with a started workbench: `run` starts debugging as F5 does and has the dev host run `command`. */

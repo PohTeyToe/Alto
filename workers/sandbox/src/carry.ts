@@ -1,7 +1,7 @@
 // An app's data, carried from a page's copy of it on its old DID's origin to that page's copy on the new DID's
 // (AUI-1063). A DID decides the origin (identity.ts labelIn, labelInChain), so an app that moves to another DID
 // (AltoMovedTo, AltoMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
-// parent asks once the move is committed (workers/dashboard/src/lib/did-moves.ts), before it switches to the new copy:
+// parent asks once the move is committed (workers/dashboard/src/apps/moves/did-moves.ts), before it switches to the new copy:
 //
 //   parent -> new boot page (boot.ts)   alto:carry { from, fromKey?, proof?, op? }
 //   new boot page                       frames CARRY_PATH on the old origin: the parent's copy of `from`
@@ -19,7 +19,7 @@
 // hands its data over only while no other page of its origin is open, the app's own or a boot page (its service
 // worker counts them, sw.ts alto:open-pages), both before it packs and when it is told the data is in: a page that
 // opened in between fails the carry, to be tried again. Alto keeps its own tabs and windows from opening the app while
-// it follows a move (the alto:did-move:<app id> lock, workers/dashboard/src/lib/did-moves.ts), so that is rare.
+// it follows a move (the alto:did-move:<app id> lock, workers/dashboard/src/apps/moves/did-moves.ts), so that is rare.
 // The new copy has never run (the parent switches to it only after this), so it takes an exact copy: what it held from
 // an earlier try goes first, and asking again brings the old copy's data as it is then. So the old copy keeps no mark
 // of having handed its data over: every try gets all of it, and a try that was given up on (an answer too late, a
@@ -172,14 +172,14 @@ async function answer(asker: string, raw: unknown): Promise<void> {
 // --- The new origin's side
 
 /** What a carry brought: what the old copy held, now all here. */
-export interface Carried {
+interface Carried {
   records: number;
   items: number;
   files: number;
 }
 
 /** Its message is a sentence of its own: App info puts "Not moved yet:" or "Not yet:" before it. */
-export class CarryError extends Error {
+class CarryError extends Error {
   constructor(
     message: string,
     readonly code: "carry-refused" | "carry-failed" | "carry-busy",

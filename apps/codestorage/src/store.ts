@@ -5,8 +5,8 @@
 //   git     a repository on this device (v1): its files, [repo, path] → bytes.
 //           A repository on the server keeps nothing here (server.ts).
 //   drafts  changes not yet committed, so closing the tab loses nothing: one record for a repository and a person (staged.ts)
-//   moves   unused since a file moves to the server in place (main.tsx adopt())
-import { RepoFs } from "./fs";
+//   moves   unused since a file moves to the server in place (repository.ts adopt())
+import { RepoFs } from "../shared/fs";
 
 const DB = "codestorage";
 
@@ -15,8 +15,6 @@ export interface RepoMeta {
   name: string;
   /** Moved to the server: the file that holds it now. Nothing of it is left here. */
   movedTo?: string;
-  /** v1: when an older build first offered to move it to a new file on the server. Unused now. */
-  moveAsked?: number;
 }
 
 export interface Draft {
@@ -28,7 +26,25 @@ export interface Draft {
   /** Each changed path's blob id when it was first changed (null: none there). A draft from before them has none. */
   bases?: [string, string | null][];
   message: string;
+  /** Of what a page put down as it went: the message it had read before, which `message` takes the place of (staged.ts retyped). */
+  said?: string;
+  /** What the server had of these when this device last heard (there.ts). None: it never did, or they are of a repository on this device. */
+  sent?: Sent;
 }
+export interface Sent {
+  /**
+   * Each path's version there, with the blob id it had (null: deleted) and its base's (undefined: not known). The id is UNSURE
+   * from before a change of it is sent until the answer: what is there may be either, and it goes again whatever it is here.
+   */
+  files: [string, { v: number; oid: string | null; base?: string | null }][];
+  message: { text: string; v: number; unsure?: boolean };
+  /** The last number it gave then: where it doesn't know it any more, it was taken back to before, and what is missing there isn't gone. */
+  last: number;
+  /** The name this record's saves have on the server until one is answered whole, and the last number one had: it takes none after a later one (drafts.ts). */
+  device?: string;
+  n?: number;
+}
+export const UNSURE = "";
 
 let dbPromise: Promise<IDBDatabase> | undefined;
 /** It, once it is open: a page that goes has no time to wait. */
@@ -99,6 +115,8 @@ export const PARTING = "\r";
 const draftsOf = (id: string) => IDBKeyRange.bound(id, `${id}${PARTING}\uffff`);
 /** The same for a commit message alone, in localStorage: before a draft's id. Moved into the drafts as they are next read. */
 const PARTED = "codestorage:parting:";
+/** And the Draft's `said` with it. */
+const PARTED_SAID = "codestorage:parting-said:";
 /** The keys of those of the repository `id`, whoever's. */
 function partedKeys(id: string): string[] {
   try {
@@ -107,6 +125,11 @@ function partedKeys(id: string): string[] {
     // Storage is blocked: nothing was put there.
     return [];
   }
+}
+
+function forgetParted(k: string) {
+  localStorage.removeItem(k);
+  localStorage.removeItem(PARTED_SAID + k.slice(PARTED.length));
 }
 
 /**
@@ -121,14 +144,14 @@ export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) 
   const parted = partedKeys(id).map((k) => [k, localStorage.getItem(k) ?? ""] as const);
   for (const [k, message] of parted) {
     const at = k.slice(PARTED.length);
-    now.set(at, { ...(was.get(at) ?? { id: at, changes: [] }), message });
+    now.set(at, { ...(was.get(at) ?? { id: at, changes: [] }), message, said: localStorage.getItem(PARTED_SAID + at) ?? undefined });
   }
   const answer = change(now);
   for (const at of was.keys()) if (!now.has(at)) s.delete(at);
   for (const [at, draft] of now) if (was.get(at) !== draft) s.put(draft);
   await done(t);
   // One that its page put anew meanwhile stays.
-  for (const [k, message] of parted) if (localStorage.getItem(k) === message) localStorage.removeItem(k);
+  for (const [k, message] of parted) if (localStorage.getItem(k) === message) forgetParted(k);
   return answer;
 }
 
@@ -140,6 +163,8 @@ export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) 
 export function putParting(draft: Draft) {
   let { message } = draft;
   try {
+    // First: a message without it would go over all that is there.
+    if (message) localStorage.setItem(PARTED_SAID + draft.id, draft.said ?? "");
     if (message) localStorage.setItem(PARTED + draft.id, message);
     message = "";
   } catch {
@@ -163,5 +188,5 @@ export async function deleteRepo(id: string, moved = false) {
   t.objectStore("git").delete(range(id));
   if (!moved) t.objectStore("drafts").delete(draftsOf(id));
   await done(t);
-  if (!moved) for (const k of partedKeys(id)) localStorage.removeItem(k);
+  if (!moved) for (const k of partedKeys(id)) forgetParted(k);
 }

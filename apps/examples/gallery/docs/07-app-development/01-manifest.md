@@ -47,7 +47,7 @@ For a plain HTML app, link it inside `<head>`. A link lets all the tools find th
 | `file-fetch` | A LiveWorker’s `env.alto.files.fetch()` to another file of this app |
 | `sign-in` | A file’s host-managed OAuth flow via `worker.oauth()` |
 | `install` | Offering an app with `alto.install()`. The person confirms installation. |
-| `agents` | [Agent sessions](08-agent-integration.md) on supported computers |
+| `agents` | [Agent sessions](08-agent-integration.md) on supported hosts |
 | `drafts` | `alto.drafts` for the app the person chose as their assistant |
 
 Reading the current file with `alto.liveFile()`, getting the version, setting the title and reporting an error need no entry. Calls such as listing every app’s files are reserved for a system app even if you list `files`.
@@ -73,6 +73,7 @@ Here’s the `alto` object for a shared file app. It needs an actual module expo
 | `actors` | Each file runs a LiveWorker. Name 1–16 exported classes, all in the same bundled `.js` module. |
 | `extension` | Show a suffix on filenames. Use 1–16 lowercase letters or digits without a dot. The app identity determines the file type. |
 | `startPage: true` | Your app handles opening without a file and draws its own file list. Otherwise Alto can show its start page. |
+| `templates` | A new file can start from something ready-made. Your start page in Alto shows each as a card in its **Templates** tab. For example, `[{ "name": "Meeting notes", "path": "/?template=notes" }]`: a new file opens at `path`, where your app fills it in while it’s empty and takes `template` off the address, so a reload doesn’t fill it again. The card opens the same `path` with no file: show the template there. |
 | `home: true` | A single personal file serves as the app’s home, like a board of sticky notes. |
 | `multiple: true` | The app can open several hosted files as a workspace. Read `file.actors`. |
 | `placement: "server"` | The app works best on an always-on host. This is a hint when someone creates a file. |

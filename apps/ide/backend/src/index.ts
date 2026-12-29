@@ -1,5 +1,5 @@
 // IDE's LiveWorker (alto.actors.IDE): one project of text files. Its data lives in the LiveWorker's own SQLite, and
-// one Statewire host per project (host.ts) serves both doors:
+// one Statewire host per project serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the project's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares

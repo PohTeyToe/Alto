@@ -15,6 +15,7 @@
   color: var(--ink-2);
 }
 .settings-section > h3 {
+  margin: 0;
   padding-bottom: 12px;
   font-size: 14px;
   font-weight: 400;
@@ -28,7 +29,8 @@
   padding: 8px 0;
 }
 .settings-section > h3 + div:has(> .settings-row),
-.settings-row + .settings-row {
+.settings-row + .settings-row,
+.settings-row + .fold + .settings-row {
   border-top: 1px solid var(--line);
 }
 .settings-row:has(p) {
@@ -41,7 +43,7 @@
   line-height: 20px;
 }
 .settings-row p {
-  margin-top: 2px;
+  margin: 2px 0 0;
   color: var(--ink-2);
   font-size: 13px;
   line-height: 18px;

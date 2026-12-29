@@ -1,32 +1,30 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
-import {
-  changesOnly,
-  emptyHistory,
-  keepingPlace,
-  record,
-  recordText,
-  redo,
-  settled,
-  transact,
-  treeError,
-  undo,
-  wroteLast,
-  type Doc,
-  type Guide,
-  type History,
-  type Matrix,
-  type Op,
-  type PathPoint,
-  type Rect,
-  type SceneNode,
-  type TextNode,
-  type Vec,
-  type Viewport,
-} from "../model";
+import { changesOnly } from "../../shared/model/apply";
+import type { Matrix } from "../../shared/model/geometry";
+import { treeError } from "../../shared/model/serialize";
+import { transact } from "../../shared/model/transact";
+import type { Doc, Op, PathPoint, Rect, SceneNode, TextNode, Vec, Viewport } from "../../shared/model/types";
+import { emptyHistory, keepingPlace, record, recordText, redo, settled, undo, wroteLast, type History } from "../model/history";
+import type { Guide } from "../model/snapping";
 
 export const VIEW_ONLY = "You can view this design. Only its owner and editors can change it.";
 
-export type Tool = "move" | "frame" | "rect" | "ellipse" | "line" | "pen" | "text" | "hand";
+export const TOOLS = [
+  { tool: "move", label: "Move", key: "V", cursor: "default" },
+  { tool: "frame", label: "Frame", key: "F", cursor: "crosshair" },
+  { tool: "rect", label: "Rectangle", key: "R", cursor: "crosshair" },
+  { tool: "ellipse", label: "Ellipse", key: "O", cursor: "crosshair" },
+  { tool: "line", label: "Line", key: "L", cursor: "crosshair" },
+  { tool: "pen", label: "Pen", key: "P", cursor: "crosshair" },
+  { tool: "text", label: "Text", key: "T", cursor: "text" },
+  { tool: "hand", label: "Hand", key: "H", cursor: "grab" },
+] as const;
+
+export type Tool = (typeof TOOLS)[number]["tool"];
+
+export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key.toLowerCase(), t.tool]));
+
+export const TOOL_CURSORS: Record<Tool, string> = Object.fromEntries(TOOLS.map((t) => [t.tool, t.cursor])) as Record<Tool, string>;
 
 interface TextEdit {
   node: TextNode;

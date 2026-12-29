@@ -5,9 +5,9 @@
 import { AiSparklesIcon, RotateClockwiseIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import type { CSSProperties } from "react";
-import type { Color, Item, Peer } from "../backend/src/board";
-import type { View } from "./board";
-import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "./geometry";
+import type { Color, Item, Peer } from "../shared/board";
+import type { View } from "./viewport";
+import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "../shared/geometry";
 import { paint } from "./pickers";
 
 /** Someone else on the board as this page shows them: `unverified`, an agent whose name is its own word. */
@@ -27,7 +27,7 @@ export type OverlayProps = {
   quiet: boolean;
   /** Other connected tabs/people (excluding this tab): their colored selection outlines and live cursors. */
   peers?: readonly Other[];
-  /** Where the agent that draws a board is (draw.ts). */
+  /** Where the agent that draws a board is. */
   agent?: Pt;
 };
 
@@ -68,7 +68,7 @@ export function Overlay({
         );
       })}
       {guides.map((g, i) => (
-        <span key={i} className="cv-guide" style={g.x !== undefined ? { left: g.x * view.k + view.x, top: g.from * view.k + view.y, width: 1, height: (g.to - g.from) * view.k } : { left: g.from * view.k + view.x, top: g.y! * view.k + view.y, width: (g.to - g.from) * view.k, height: 1 }} />
+        <span key={i} className="cv-guide" style={g.axis === "x" ? { left: g.at * view.k + view.x, top: g.from * view.k + view.y, width: 1, height: (g.to - g.from) * view.k } : { left: g.from * view.k + view.x, top: g.at * view.k + view.y, width: (g.to - g.from) * view.k, height: 1 }} />
       ))}
       {joining && <span className="cv-sel is-join" style={at(joining, joining.rot)} />}
       {band && <span className="cv-band" style={at(band)} />}

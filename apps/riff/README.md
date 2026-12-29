@@ -17,7 +17,7 @@ from `https://alto-os.com/apps/riff/feed.json` (members
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
 needs the person's own Anthropic key in Settings → AI & voice.
 
-A recording's file keeps items (`src/engine/file-state.ts`), each a JSON
+A recording's file keeps items (`shared/file-state.ts`), each a JSON
 text: `line:<i>`, transcript line i (a `Segment`: `{ id, start, end,
 speaker?, text }`, in seconds from the start); `run:<id>`, one agent run
 (`AgentRun`); and `head`, the rest of `SessionState` (`shared/protocol.ts`),
@@ -35,4 +35,4 @@ read-only, that its parent page sends: it posts `{ type: "riff:embed-ready" }`
 to the parent's origin, takes `{ type: "riff:embed", title, segments,
 subjectsText, speakerName? }` from that window only, and answers one it can't
 read with `riff:embed-failed`. It stores nothing and asks the shell nothing.
-nomOS's Calls page uses it (`apps/riff/src/lib/embed.ts`).
+nomOS's Calls page uses it (`apps/riff/src/embed-protocol.ts`).

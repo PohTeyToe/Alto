@@ -1,9 +1,9 @@
 // F5 for a web extension in the workspace (README, "Code"): a built-in extension that gives the workbench what
 // desktop VS Code gets from js-debug and npm, which have no browser builds. It contributes the `extensionHost` debug
 // type with an inline debug adapter that runs the workspace's extension in an Extension Development Host (a second
-// workbench in a frame of the page, src/devhost.ts), and provides `npm: build` as a task that runs the build script in
-// the browser (build.ts). A launch.json written for desktop VS Code works unchanged: Run Without Debugging, with the
-// dev host's console in the Debug Console. A built-in extension (builtins.ts).
+// workbench in a frame of the page), and provides `npm: build` as a task that runs the build script in
+// the browser. A launch.json written for desktop VS Code works unchanged: Run Without Debugging, with the
+// dev host's console in the Debug Console. A built-in extension.
 import * as vscode from "vscode";
 import { DEV_HOST_CLOSE, DEV_HOST_EVENT, DEV_HOST_OPEN, DEV_HOST_SHOW, type DevHostEvent } from "./commands";
 import { runBuild, type Workspace } from "./build";
@@ -128,7 +128,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.debug.registerDebugAdapterDescriptorFactory(DEV_HOST_TYPE, {
       createDebugAdapterDescriptor: () => new vscode.DebugAdapterInlineImplementation(new DevHostAdapter()),
     }),
-    // The page reports the dev host's console and its closing (src/devhost.ts).
+    // The page reports the dev host's console and its closing.
     vscode.commands.registerCommand(DEV_HOST_EVENT, (event: DevHostEvent) => {
       if (event.type === "output") return current?.output(event.text, event.level === "error" || event.level === "warn" ? "stderr" : "stdout");
       current?.terminated();
@@ -149,7 +149,7 @@ function developmentFolder(config: LaunchConfig): vscode.Uri {
   return folder?.uri ?? vscode.Uri.parse(path);
 }
 
-/** `npm: build` for a folder: build.ts on the folder, through the workspace file system. */
+/** `npm: build` for a folder: runBuild on the folder, through the workspace file system. */
 function buildTask(folder: vscode.WorkspaceFolder, wasm: () => Promise<WebAssembly.Module>): vscode.Task {
   const uri = (path: string) => vscode.Uri.joinPath(folder.uri, path);
   const workspace: Workspace = {

@@ -1,7 +1,7 @@
 // What worker.info() answers under pnpm app:stub (scripts/app-stub.mjs), as an app's page gets it from the cloud's runner
-// (workers/cloud/app-runner.ts, "_info").
+// (workers/cloud/runtime/runner/app-runner.ts, "_info").
 import type { LiveWorkerInfo } from "../../packages/sdk/src/index.ts";
-import { grantsFrom, isGrantRole, isRole, type GrantRole } from "../../workers/dashboard/src/lib/live-workers/model.ts";
+import { grantsFrom, isGrantRole, isRole, type GrantRole } from "../../packages/protocol/src/live-workers.ts";
 
 /** Every field of LiveWorkerInfo, one the stub has nothing for as undefined: a new field is a type error here until the stub answers it. */
 type Info = { [K in keyof Required<LiveWorkerInfo>]: LiveWorkerInfo[K] } & {

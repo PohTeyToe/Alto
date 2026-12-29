@@ -12,8 +12,8 @@
  *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
  *     run `board hook`, which would then be alto a second time in every session, so setup takes it out of Claude Code.
  *     While the Board CLI is the `board` on the PATH (a named agent's, a checkout's) the plugin is that CLI's and stays:
- *     it is dormant in a session that hasn't joined it, and a session it runs is one alto leaves alone (join.ts
- *     boardCliSession), so no session runs two streams.
+ *     it is dormant in a session that hasn't joined it, and a session it runs is one alto leaves alone
+ *     (boardCliSession), so no session runs two streams.
  * `setup.json` in the config folder says it ran, or was declined ({ declined: true }), so attach asks once.
  *
  * `alto setup --codex [--codex-home <dir>]` and `alto setup --antigravity` put the same plugin in those harnesses
@@ -21,7 +21,7 @@
  * its hooks in `plugin/hooks/codex-hooks.json`), and `antigravity-plugin/` is Antigravity's. Every hook runs
  * `alto hook <Event> --harness <harness>` through the plugin's `run.sh`, so what a hook does changes with this package
  * and the hooks themselves never do: Codex asks a person to trust each hook (its hash), and setup trusts them once
- * (codex.ts installCodex), as Codex's /hooks would, and only from this package: Codex holding an `alto` marketplace
+ * (installCodex), as Codex's /hooks would, and only from this package: Codex holding an `alto` marketplace
  * from another source is refused, with the command that removes it.
  *
  * Before any of it, the first alto command on a machine that ran the Board CLI copies its config folder (migrateConfig).
@@ -57,7 +57,7 @@ export function migrateConfig(): string | undefined {
   moveConfig();
   const to = configDir();
   const from = join(configHome(), "board");
-  // keys/ is Alto's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.
+  // keys/ is Alto's developer keys, there before this CLI: its folder counts as new without boards.json.
   if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
   try {
     mkdirSync(to, { recursive: true, mode: 0o700 });
@@ -72,7 +72,7 @@ export function migrateConfig(): string | undefined {
 /**
  * The folder was ~/.config/appos before the Alto rename: moved to ~/.config/alto, and a link to it put at the old path,
  * which a CLI from before the rename, and its plugin's hooks, still use. Two renames back to back, so a CLI reading the
- * old path between them is unlikely to find nothing; one that fails leaves the old folder in use (config.ts configDir).
+ * old path between them is unlikely to find nothing; one that fails leaves the old folder in use (configDir).
  * When both are folders (~/.config/alto made beside an old folder that was still in use), ~/.config/alto is the truth:
  * what only the old one has moves in (mergeInto), every file both have stays in ~/.config/appos-left, and the link
  * takes the old folder's place.
@@ -133,7 +133,7 @@ const isLink = (path: string) => {
 /**
  * Moves into folder `to` what only folder `from` has, entry by entry (each a rename, so another alto doing the same at
  * once finds it gone and goes on), folders both have the same way. A file both have stays in `from`: `to`'s is the
- * current one, and an older copy merged in would bring back what was removed since (config.ts: a missing key was).
+ * current one, and an older copy merged in would bring back what was removed since (a missing key was).
  */
 function mergeInto(from: string, to: string): void {
   for (const name of readdirSync(from)) {
@@ -206,7 +206,7 @@ const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Claude Code runs the plugin from a cached copy of the version it installed, which a package update doesn't change.
- * When this package ships another version, the next command (alto.ts besideCommand) has Claude Code read the marketplace
+ * When this package ships another version, the next command (besideCommand) has Claude Code read the marketplace
  * again and update the plugin, in the background, at most once a day for that version. So a CLI that renames a command
  * (appos to alto, AUI-1052) updates the hooks that call it; sessions pick the new copy up when they start.
  * The same for an install under the plugin's ids before the Alto rename (appos@appos), or of a marketplace in another
@@ -230,7 +230,7 @@ export function refreshPlugin(now = Date.now()): void {
 }
 
 /**
- * The appos-cli package's folder beside this one, once this CLI is the alto-cli package (self-update.ts moved it here):
+ * The appos-cli package's folder beside this one, once this CLI is the alto-cli package (the update moved it here):
  * removed at this CLI's first command, as npm would (its `alto` command is this package's now). Never throws.
  */
 export function retireOldPackage(): void {

@@ -1,0 +1,92 @@
+import { baseName, moveTo, parentDir } from "./committed";
+import { listing } from "./folder-view";
+import { render } from "./render";
+import { id, repo } from "./repository";
+import { say } from "./say";
+import { branch, setCreating, setEditing, setIsFile, setPath, setRaw, setShownBranch, setShownCommit, setSource, setView, type View } from "./state";
+
+/** The file or folder Commits lists the history of. */
+export let historyPath: string | undefined;
+export let historyIsFile = false;
+
+// --- Going places
+
+let scroller: HTMLElement | null = null;
+export const setScroller = (next: typeof scroller) => void (scroller = next);
+
+/** Changes where the page is, then shows it from the top. */
+export async function go(change: () => void) {
+  change();
+  await render();
+  if (scroller) scroller.scrollTop = 0;
+}
+
+export function openPath(p: string, file: boolean) {
+  void go(() => {
+    setView("code");
+    setPath(p);
+    setIsFile(file);
+    setCreating(undefined);
+    setEditing(false);
+    setRaw(false);
+    setSource(false);
+  });
+}
+
+/** A path from a link: a folder or a file, whichever the repository has there. */
+/** The section a followed link named, for the Markdown at its path (or its folder's README) to scroll to once shown. */
+export let linkedSection: { path: string; section: string } | undefined;
+export const setLinkedSection = (next: typeof linkedSection) => void (linkedSection = next);
+
+export async function openLinked(p: string, section?: string) {
+  linkedSection = section === undefined ? undefined : { path: p, section };
+  if (!p) return openPath("", false);
+  const rows = await listing(parentDir(p));
+  const row = rows.find((r) => r.name === baseName(p));
+  if (!row) return say(`There is no ${p} on ${branch}.`);
+  openPath(p, !row.folder);
+}
+
+export const openCommit = (oid: string) => void go(() => (setView("history"), setShownCommit(oid)));
+
+export function openHistory(p?: string, file = false) {
+  void go(() => {
+    setView("history");
+    setShownCommit(undefined);
+    historyPath = p || undefined;
+    historyIsFile = file;
+  });
+}
+
+export function openView(v: View) {
+  void go(() => {
+    setView(v);
+    setShownCommit(undefined);
+    if (v === "history") historyPath = undefined;
+    // Code goes to the repository's top, as its name does.
+    if (v === "code") {
+      setPath("");
+      setIsFile(false);
+      setCreating(undefined);
+      setEditing(false);
+    }
+  });
+}
+
+/** Shows the branch `next` from now on, and when the repository opens again (with the draft, which commits to it). */
+export function setBranch(next: string) {
+  setShownBranch(next);
+  try {
+    localStorage.setItem(`codestorage:branch:${id}`, branch);
+  } catch {
+    /* remembered for this visit only */
+  }
+}
+
+export async function switchBranch(next: string) {
+  setBranch(next);
+  setShownCommit(undefined);
+  setEditing(false);
+  moveTo(await repo.head(branch));
+  await render();
+}

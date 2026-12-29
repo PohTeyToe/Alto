@@ -81,11 +81,11 @@ Send the file directly. For a change, sign with the same key and a higher build 
 
 ## Try the first update
 
-1. In a clean Alto profile choose **New → App file → Choose a file**. Open your first signed download. Check the version. Keep this profile.
+1. In a clean Alto profile right-click an empty part of Home and choose **App file… → Choose a file**. Open your first signed download. Check the version. Keep this profile.
 2. Change something visible and set `version` to `"1.0.1"`. Run the same `alto publish` command. Look for build 2 in the feed. Upload the new bundle, then the feed.
 3. On **Home**, open the app’s menu and choose **App info → Check for updates**. Follow any prompts. When you see **Update ready**, close the app tab and reopen from Home. Reading time should say **Version 1.0.1**.
 
-**Open by URL** follows the bundle at that address. Use **App file** to test the feed.
+**Open by URL** follows the bundle at that address. Use **App file…** to test the feed.
 
 `version` is a label. **`build` decides which release is newer.** When you omit `alto.build`, the CLI takes the highest build it finds in the feeds named by your manifest and in `--out`, then adds one. Publish one release at a time.
 

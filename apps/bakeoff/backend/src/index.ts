@@ -13,7 +13,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import { Once } from "alto-ui/once-host";
 import { bakeoffHost, type Blobs } from "./host";
-import { imageKey, imageType } from "./craft";
+import { imageKey, imageType } from "../../shared/craft";
 import { Store, appKey } from "./store";
 
 type Env = { alto?: { blobs?: Blobs & { get(key: string): Promise<{ size: number; body: ReadableStream } | null> }; caller(): { roles: string[] } | undefined } };

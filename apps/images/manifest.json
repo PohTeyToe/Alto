@@ -1,0 +1,34 @@
+{
+  "name": "Images",
+  "short_name": "Images",
+  "description": "Make a picture from words or bring your own, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "alto": {
+    "apis": ["files", "ai", "microphone"],
+    "did": "did:web:alto-os.com:apps:images",
+    "extension": "images",
+    "templates": [
+      { "name": "Poster", "path": "/?template=Poster" },
+      { "name": "Interior design", "path": "/?template=Interior%20design" },
+      { "name": "Logo", "path": "/?template=Logo" },
+      { "name": "Illustration", "path": "/?template=Illustration" },
+      { "name": "Portrait", "path": "/?template=Portrait" },
+      { "name": "Icon set", "path": "/?template=Icon%20set" },
+      { "name": "Product photo", "path": "/?template=Product%20photo" },
+      { "name": "Merch", "path": "/?template=Merch" },
+      { "name": "Infographic", "path": "/?template=Infographic" },
+      { "name": "Flyer", "path": "/?template=Flyer" },
+      { "name": "Book cover", "path": "/?template=Book%20cover" },
+      { "name": "Album cover", "path": "/?template=Album%20cover" },
+      { "name": "Packaging", "path": "/?template=Packaging" },
+      { "name": "Ad", "path": "/?template=Ad" },
+      { "name": "Social post", "path": "/?template=Social%20post" }
+    ],
+    "update": "https://alto-os.com/apps/images/feed.json",
+    "actors": { "Images": { "main": "backend.js" } },
+    "mcp": true,
+    "mcpListing": "mcp.json"
+  }
+}

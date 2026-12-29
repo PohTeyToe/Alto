@@ -24,15 +24,7 @@
   position: relative;
   z-index: 2;
   height: 0;
-  font: 400 15px/24px var(--font);
-}
-.page[data-size="small"] .comment-marks {
-  font-size: 14px;
-  line-height: 22px;
-}
-.page[data-size="large"] .comment-marks {
-  font-size: 17px;
-  line-height: 28px;
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
 }
 /* A thread's face, in the page's right margin on the line of its words. Several threads on one line: how many. */
 .comment-marker {
@@ -87,6 +79,24 @@
     opacity: 0;
     translate: 0 4px;
   }
+}
+/* A new one is its field alone, as the line that asks the assistant is (styles.css, .ask-field): the card is the field's own ground. */
+.comment-card.is-new {
+  padding: 0;
+  border-radius: 16px;
+  box-shadow: var(--shadow-pill);
+}
+.comment-card.is-new > .talk-field {
+  padding: 2px 2px 2px 12px;
+  background: none;
+  box-shadow: none;
+}
+.comment-card.is-new textarea {
+  padding: 5px 0;
+}
+.comment-card.is-new .send {
+  width: 28px;
+  height: 28px;
 }
 /* The thread in it is the kit's (alto-ui/kit/comments), with these of its own. */
 .comment-card > .talk {

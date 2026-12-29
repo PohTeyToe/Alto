@@ -8,13 +8,14 @@
 @import "tailwindcss";
 @import "./radix.css";
 @import "./fonts.css";
+@import "./reading.css";
 @source "./";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   /* The sizes between Tailwind's (xs 12px, sm 14px, base 16px), font size only; new code uses the type tokens below.
-     cn.ts tells cn they're sizes. */
+     cn knows they're sizes. */
   --text-11: 11px;
   --text-13: 13px;
   /*
@@ -148,7 +149,7 @@
   --radius: 0.625rem;
   /* The canvas surfaces float over (they separate by tint, not lines). */
   --sidebar: oklch(0.955 0.003 280);
-  /* A select's chevron (select.tsx), in --muted-foreground: an image can't take a color from the page. */
+  /* A select's chevron (Select), in --muted-foreground: an image can't take a color from the page. */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
@@ -312,7 +313,7 @@
 }
 
 /*
- * The select (select.tsx): its chevron, and in a browser with customizable select (appearance: base-select) its list,
+ * The select (Select): its chevron, and in a browser with customizable select (appearance: base-select) its list,
  * drawn as DropdownMenuContent and its radio rows are, with the check at the end. Other browsers open their own list.
  */
 @layer components {

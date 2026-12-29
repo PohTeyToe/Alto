@@ -16,7 +16,7 @@
 // are its parts in order, each with what it is in front: "[summary] …", "[thought] …" then its "[take] …",
 // "[option] …", "[question] …" then its "[guess] …"). The page makes them with Alto's AI; the host only keeps them.
 // The dump is saved whole, over a revision (Commands.write), so nobody's save takes out what another wrote. Hooks come from "react", which this package's build
-// (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below
+// and `pnpm app:stub` read as tap's react-shim, so a hook inside the resource below
 // runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -28,7 +28,7 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
 import { below } from "alto-ui/lay";
 
-export const KINDS = ["stickies", "bullets", "writeup", "evaluate"] as const;
+const KINDS = ["stickies", "bullets", "writeup", "evaluate"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Output = { id: number; kind: Kind; title: string; items: string[]; at: number };
 /** `rev`: the text's revision, one more with each change; none in a dump kept in a browser before it had one. */
@@ -38,7 +38,7 @@ export type Wrote = { rev: number; text?: string };
 export type Commands = {
   /**
    * Replaces the text. `base`: the revision it was written over (State.rev). When the text changed since, nothing is
-   * saved, and the page lays what it has over the answer and saves that (lay.ts). Without one (a page from
+   * saved, and the page lays what it has over the answer and saves that (alto-ui/lay). Without one (a page from
    * before revisions, still open) it wins, as it did then. `page` and `n`: the page's id, and which of its saves this is.
    * It sends one at a time, and one whose answer never came again as it was: one that went in is answered as it was then.
    */
@@ -56,10 +56,10 @@ export type Commands = {
 };
 
 /** The longest dump, the most outputs a file keeps, and the most and longest items in one. */
-export const MAX_CHARS = 100_000;
-export const MAX_OUTPUTS = 50;
-export const MAX_ITEMS = 40;
-export const MAX_ITEM_CHARS = 4000;
+const MAX_CHARS = 100_000;
+const MAX_OUTPUTS = 50;
+const MAX_ITEMS = 40;
+const MAX_ITEM_CHARS = 4000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -122,7 +122,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. BrainDump (index.ts) gives it. */
+/** The file as the host reads and writes it. BrainDump gives it. */
 export interface BrainDumpFile {
   store: Store;
   once: Once;

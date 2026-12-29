@@ -6,22 +6,22 @@ Run a tool someone else built without giving it direct access to your page or br
 
 ![The Front desk page has a Dark counter checkbox. Inside the dark frame, the counter shows two guests and an Add guest button.](screens/desk.png)
 
-Use `@alto-os/host` on the outer page. The example uses React. You can also [use a plain iframe](#without-react). To build it by hand, start here.
+Use `@alto-os/shell` on the outer page. The example uses React. You can also [use a plain iframe](#without-react). To build it by hand, start here.
 
 ## 1. Make a site
 
-Use Node.js 22.18 or later and npm. Run these in a macOS or Linux shell.
+Use Node.js 22.18 or later and npm. Run these in a terminal on macOS or Linux.
 
 ```sh
 mkdir my-site
 cd my-site
 npm init -y
-npm install @alto-os/host react react-dom
+npm install @alto-os/shell react react-dom
 npm install -D @alto-os/sdk vite@8
 mkdir hello
 ```
 
-If you already have a compatible site and a signed bundle, install `@alto-os/host` and skip to [showing the app](#4-show-it).
+If you already have a compatible site and a signed bundle, install `@alto-os/shell` and skip to [showing the app](#4-show-it).
 
 ## 2. Write the app
 
@@ -103,7 +103,7 @@ Save this as `main.jsx` beside it.
 ```jsx main.jsx
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AltoApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/shell/react";
 
 function Desk() {
   const [dark, setDark] = useState(false);
@@ -140,7 +140,7 @@ Open the local address Vite prints. Under **Front desk**, press **Add guest** tw
 
 Your site sends a theme through `<AltoApp>`. Inside the frame, `hello/index.html` responds to `prefers-color-scheme`. In browsers that pass on the preference, the counter changes color without restarting. The app holds the number in memory, so a refresh resets it to zero.
 
-**Need a lasting count?** Have the app save entries to your backend. A website embed has no Alto file, LiveWorker, Share menu or Alto voice service. Put voice controls on your site if you need them. A site can [offer AI and clipboard access](08-embedding/01-host-options.md#handle-permissions).
+**Need a lasting count?** Have the app save entries to your backend. A website embed has no Alto file, LiveWorker, Share menu or Alto voice service. Put voice controls on your site if you need them. A site can [offer AI and clipboard access](08-embedding/01-embed-options.md#handle-permissions).
 
 This bundle is **unsigned**. Serve it from the page’s own origin, including the port. Its URL without the query and fragment identifies the app. Moving it to another path or switching from unsigned to signed starts a separate copy. Local data won’t follow. [Sign before launch](#serve-a-signed-bundle) if you need to move the URL. Either way, browser storage is a cache.
 
@@ -149,7 +149,7 @@ This bundle is **unsigned**. Serve it from the page’s own origin, including th
 In a page with `<iframe title="Guest counter"></iframe>`, use `embedApp` from a JavaScript module built by your site.
 
 ```js
-import { embedApp } from "@alto-os/host";
+import { embedApp } from "@alto-os/shell";
 
 const frame = document.querySelector("iframe");
 const counter = embedApp(frame, {
@@ -168,7 +168,7 @@ const counter = embedApp(frame, {
 - Support byte ranges. A request for `Range: bytes=0-65535` should return `206 Partial Content` and the original bytes up to that limit. Otherwise the browser may have to download the whole file.
 - Keep each release at a stable URL. The sandbox may read a file later, when someone first opens a particular screen. A cached start doesn’t mean every screen works offline.
 
-**Your site chooses the next release.** An embed doesn’t follow Alto’s update feed. [Point the next open at the new build](08-embedding/01-host-options.md#update-a-signed-app), even if you staged it in advance.
+**Your site chooses the next release.** An embed doesn’t follow Alto’s update feed. [Point the next open at the new build](08-embedding/01-embed-options.md#update-a-signed-app), even if you staged it in advance.
 
 ## If the frame stays blank
 
@@ -178,6 +178,6 @@ const counter = embedApp(frame, {
 
 ## Next
 
-Follow the [host guide](08-embedding/01-host-options.md) to set the theme, handle permissions and show errors. For an AI app, [connect a service](08-embedding/02-provide-ai.md) and enforce usage limits on your server.
+Follow the [embedding guide](08-embedding/01-embed-options.md) to set the theme, handle permissions and show errors. For an AI app, [connect a service](08-embedding/02-provide-ai.md) and enforce usage limits on your server.
 
 See the [plain JavaScript example](#/without-react), [light and dark modes](#/color-scheme), [permission prompts](#/permissions) and [a spend limit](#/spend-limit).

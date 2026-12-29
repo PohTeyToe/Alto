@@ -6,7 +6,7 @@ To try the finished tally, use **Download project** and [open the ZIP in the edi
 
 ## Start from scratch
 
-1. On a computer, open [New in Alto](https://alto-os.com/apps/new-tab) and choose **Start from scratch**.
+1. On a computer, open [Home](https://alto-os.com/). Right-click an empty part and choose **Create…**.
 2. Name it *Pocket tally* and choose **Create**. The starter page runs immediately.
 3. Choose **Show code**. Choose **Show files** if the list is hidden. You’ll edit `index.html` and `main.js`. Keep `kit.css`, `icons.svg` and `style.css` for the starter’s layout and controls.
 
@@ -65,7 +65,7 @@ Choose **Show logs** to see each change. If a button does nothing, compare its `
 
 ## Put it on Home
 
-Choose **More → Add to home screen**. Go to **Home** and choose **Pocket tally** to try the installed copy. The draft is still in **Library → App drafts** in this browser.
+Choose **More → Add to home screen**. Go to **Home** and choose **Pocket tally** to try the installed copy. The draft is still in **Library** in this browser.
 
 For a second version, change the label to *Add two* and `points + 1` to `points + 2`. Check the preview, then choose **More → Update home screen app**. Until you do, the Home copy still adds one.
 

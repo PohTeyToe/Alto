@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 // altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { on } from "node:events";
-import { lstatSync, mkdirSync, statSync, watch } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
-import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
-import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
-import { checkPlace, databaseExists, openStore, storePath } from "./store.ts";
-import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { DEFAULT_STORAGE_MB, checkBoxes, type BoxLimits } from "./files.ts";
+import { printable } from "./log.ts";
+import { closeAfterFailure, createAltod, DEFAULT_LIMITS } from "./server.ts";
+import { checkPlace, databaseExists, openStore, storePath, waitForCreation } from "./store.ts";
+import { cleanText } from "../../protocol/src/shown-name.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 const LISTEN_USAGE = "--listen cannot be blank. Omit it to use the default (127.0.0.1).";
@@ -95,27 +95,6 @@ const defaultData = () => {
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";
-
-// Another init can have created altod.sqlite (one byte on exFAT) without writing its first page yet.
-// Give it the same second openStore gives a writer, then check the file as an existing database.
-async function waitForCreation(db: string) {
-  if (basename(db) !== "altod.sqlite") return;
-  const starting = () => {
-    const size = lstatSync(db, { throwIfNoEntry: false })?.size;
-    return size === 0 || size === 1;
-  };
-  if (!starting()) return;
-  checkPlace(db);
-  const watcher = watch(db, { signal: AbortSignal.timeout(1_000) });
-  try {
-    const changes = on(watcher, "change", { close: ["close"] });
-    while (starting()) {
-      if ((await changes.next()).done) break;
-    }
-  } finally {
-    watcher.close();
-  }
-}
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
@@ -256,31 +235,16 @@ async function main(argv: string[]): Promise<number> {
     const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
     const maxBoxes = int(values["max-boxes"], "--max-boxes", 32);
     const storageMb = int(values["storage-mb"], "--storage-mb", DEFAULT_STORAGE_MB);
-    const limits = { memoryMb, callMs };
     const host = await createAltod({
       dataDir,
       origin,
       alwaysOn: values["always-on"] === true,
       localNetwork: values["local-network"] === true,
-      limits,
+      limits: { memoryMb, callMs },
+      checkBoxes: checkBoxesForStart,
       maxBoxes,
       storageBytes: storageMb * 1024 * 1024,
     });
-    try {
-      await checkBoxes(limits);
-    } catch (e) {
-      await closeAfterFailure(() => host.close());
-      // The check box's other options are fixed, so a refusal of its options is a refusal of the limits.
-      if (e instanceof SandboxError && e.code === "invalid-options")
-        throw new Usage(
-          `the box limits can't be used, so the host won't start (--box-memory-mb sets limits.memoryMb, --call-ms limits.callMs): ${e.message.replace(/^createSandbox: /, "")}`,
-        );
-      const linux = process.platform === "linux" ? `\nOn Linux, see README.md's "Run it on Linux" for bubblewrap and AppArmor.` : "";
-      throw new Error(
-        `an empty box couldn't run on this machine with --box-memory-mb ${memoryMb} and --call-ms ${callMs}, so the host won't start: ${e instanceof Error ? e.message : String(e)}${linux}`,
-        { cause: e },
-      );
-    }
     const server = await listenFetch(
       { fetch: host.fetch },
       { port, host: values.listen ?? "127.0.0.1", log: host.log },
@@ -291,7 +255,7 @@ async function main(argv: string[]): Promise<number> {
     host.start();
     console.error(`[altod] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
     // The shell checks that the host names itself by the address typed, so only this one adds it.
-    console.error(`[altod] Add it in Alto (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
+    console.error(`[altod] Add it in Alto (Manage accounts → Add account → Custom) as: ${host.origin}`);
     let closing = false;
     const close = async () => {
       if (closing) return;
@@ -311,6 +275,26 @@ async function main(argv: string[]): Promise<number> {
     process.on("SIGINT", close);
     process.on("SIGTERM", close);
     return await new Promise<number>(() => {});
+  }
+}
+
+async function checkBoxesForStart(limits: BoxLimits) {
+  try {
+    await checkBoxes(limits);
+  } catch (e) {
+    // The check box's other options are fixed, so a refusal of its options is a refusal of the limits.
+    if (e instanceof SandboxError && e.code === "invalid-options")
+      throw new Usage(
+        `the box limits can't be used, so the host won't start (--box-memory-mb sets limits.memoryMb, --call-ms limits.callMs): ${e.message.replace(/^createSandbox: /, "")}`,
+      );
+    const linux =
+      process.platform === "linux"
+        ? `\nOn Linux, see README.md's "Run it on Linux" for bubblewrap and AppArmor.`
+        : "";
+    throw new Error(
+      `an empty box couldn't run on this machine with --box-memory-mb ${limits.memoryMb} and --call-ms ${limits.callMs}, so the host won't start: ${e instanceof Error ? e.message : String(e)}${linux}`,
+      { cause: e },
+    );
   }
 }
 

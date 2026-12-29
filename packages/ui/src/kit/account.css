@@ -42,20 +42,7 @@
   height: 11px;
   background: var(--line-2);
 }
-/* How much of a plan is left. */
-.usage-ring circle {
-  stroke: currentColor;
-}
-.usage-ring circle:first-child {
-  opacity: 0.25;
-}
-.usage-ring rect {
-  fill: currentColor;
-  opacity: 0.4;
-}
-.usage-ring.is-low {
-  color: var(--danger-ink);
-}
+/* What a UsageRing shows once it is pressed. */
 .usage {
   width: 248px;
   padding: 6px;

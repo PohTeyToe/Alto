@@ -1,7 +1,7 @@
 // The server side of a Next.js app built for Alto: its route handlers
 // behind one WinterTC module, `export default { fetch }`. The Alto cloud
-// runs it as the app's server Worker; without a cloud the page runs it
-// (page.ts). The same file runs in both.
+// runs it as the app's server Worker; without a cloud the page runs it.
+// The same file runs in both.
 //
 // Model strings ("openai/gpt-5") go through the AI SDK's stock gateway
 // provider, as on Vercel. AI_GATEWAY_API_KEY is "alto" unless the app sets
@@ -10,7 +10,7 @@
 // the service worker).
 import { byPriority, compile } from "./routes.ts";
 import { NextRequest } from "./server.ts";
-import { ALTO_GATEWAY_KEY } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { ALTO_GATEWAY_KEY } from "../../../protocol/src/ai-gateway.ts";
 
 type Handler = (request: Request, context: { params: Promise<unknown> }) => unknown;
 type RouteModule = Record<string, unknown>;

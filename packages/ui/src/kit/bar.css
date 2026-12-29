@@ -1,0 +1,109 @@
+/* The bar: pills in two groups over the stage. What is under it has every press that lands between them. It starts after the shell's own mark (--mark-space), where there is one. */
+.bar {
+  position: absolute;
+  inset: 7px 8px auto;
+  padding-inline-start: var(--mark-space, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  pointer-events: none;
+}
+.bar-side {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+.bar-side > * {
+  pointer-events: auto;
+}
+.bar-side > .pill.is-words {
+  flex: 0 1 auto;
+}
+.bar-side:first-child:has(> .is-words) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: 6px;
+}
+/* What is open. */
+.pill-name {
+  max-width: 280px;
+}
+.pill-name > svg:last-child {
+  margin: 0 -4px 0 -2px;
+  color: var(--ink-3);
+}
+.pill > .like {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+/* Who is here, and Share. */
+.pill-share {
+  gap: 0;
+  padding: 0 3px;
+}
+.pill-share > button {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px 0 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-share > button:has(> svg) {
+  padding: 0 6px;
+}
+.pill-share > .pill-faces {
+  padding: 0 4px 0 2px;
+}
+.pill-share > button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--hover);
+}
+.pill-faces > .avatar {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.pill-faces > .avatar + .avatar {
+  margin-inline-start: -5px;
+}
+.pill-faces > small {
+  margin-inline-start: 5px;
+  color: var(--ink-2);
+}
+
+/* Who is here, under their faces. */
+.here {
+  width: 248px;
+  max-height: min(360px, var(--available-height, 360px));
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+.here-title {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.here > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.here li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.here li > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.here small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}

@@ -1,0 +1,157 @@
+/* A picture from words: the composer, in an empty file and at the foot of the page. */
+.maker {
+  width: 100%;
+}
+.dock[data-tool="make"] {
+  width: min(560px, calc(100% - 16px));
+  background: none;
+  box-shadow: none;
+}
+.dock[data-tool="make"] > .dock-in {
+  flex: 1;
+  padding: 0;
+}
+.dock[data-tool="make"] .dock-grip {
+  display: none;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: max(72px, 14vh) 16px 40px;
+  overflow-y: auto;
+}
+.empty > .maker {
+  flex: none;
+  max-width: 560px;
+}
+.yours {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-3);
+}
+.yours > .pill {
+  color: var(--ink);
+}
+/* The templates: a row of cards, each a picture with its name at the foot, and its prompt on the back. */
+.templates {
+  flex: none;
+  width: 100%;
+  max-width: 1080px;
+  margin-top: 20px;
+}
+.template {
+  aspect-ratio: 4 / 5;
+  perspective: 1200px;
+}
+.template-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 500ms var(--ease);
+}
+.flip[data-turned] {
+  transform: rotateY(180deg);
+}
+.flip-front,
+.flip-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  backface-visibility: hidden;
+}
+.flip-front > .template-art {
+  transition: scale 300ms var(--ease);
+}
+.flip-front:is(:hover, :focus-visible) > .template-art {
+  scale: 1.03;
+}
+.flip-front > span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 48px 14px 12px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.6));
+  color: #fff;
+  text-align: start;
+}
+/* A little of the picture's own color. */
+.flip-back {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--tint) 22%, var(--surface));
+  color: var(--ink);
+  cursor: pointer;
+  transform: rotateY(180deg);
+}
+.flip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -4px 0 0;
+}
+.flip-head > h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 500;
+}
+.flip-back > p {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+.flip-back > .solid-btn {
+  justify-content: center;
+  width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip {
+    transition: none;
+  }
+}
+/* On a card of the start page: all of it, on its own ground. */
+.on-card {
+  height: 100dvh;
+}
+.on-card > .template-art {
+  object-fit: contain;
+}
+
+/* One that is being made, in its place. */
+.making {
+  align-self: center;
+  width: min(100%, 640px, calc((100dvh - 200px) * var(--ratio)));
+}
+
+/* The one that shows, while a model changes it: it stays where it is, and what is drawn on it with it. */
+.desk[data-changing] .picture {
+  opacity: 0.45;
+}
+.desk[data-changing] > .stage {
+  pointer-events: none;
+}
+/* Out of sight, but there: the words come back to it where no picture does. */
+.desk[data-changing] > .dock {
+  visibility: hidden;
+}
+.changing {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
+}

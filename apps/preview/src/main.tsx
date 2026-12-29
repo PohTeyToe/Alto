@@ -1,13 +1,14 @@
 // Preview's page: the file's one original, in a viewer made for its kind (viewers/), each loaded when a file needs it.
-// What the original is comes from the file's Statewire host (backend/src/host.ts), so another one put here shows for
-// everyone at once; its bytes come beside that, part by part (parts.ts). Drawn with the kit (alto-ui/kit,
+// What the original is comes from the file's Statewire host, so another one put here shows for
+// everyone at once; its bytes come beside that, part by part (alto-ui/original-parts). Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md): the original on the ground, the controls floating over it.
 import "./styles.css";
 import { ArrowDown01Icon, Download04Icon, File01Icon, Image01Icon, MusicNote01Icon, Pdf01Icon, PencilEdit02Icon, SourceCodeIcon, TableIcon, Upload04Icon, Video01Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
+import { openAppFile } from "../../shared/open-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { kindOf, type Kind } from "alto-ui/file-kinds";
 import { formatSize } from "alto-ui/files";
 import { useCanWrite } from "alto-ui/live";
@@ -15,10 +16,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "../backend/src/store";
-import { Reader, send } from "./parts";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "alto-ui/original";
+import { Reader, send } from "alto-ui/original-parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
-
 
 /** A viewer, loaded when it is first needed. One that doesn't load says so in the file's place. */
 const load = (get: () => Promise<{ default: ComponentType<ViewerProps> }>) =>
@@ -140,46 +140,50 @@ function Preview({ worker }: { worker: LiveWorker }) {
         </div>
       )}
       {over && <div className="drop" aria-hidden />}
-      <header className="bar">
-        <div className="bar-side">
-          {original && canEdit ? (
-            <Menu
-              label="File"
-              trigger={
-                <button type="button" className="pill is-words">
-                  <Icon name={KINDS[kindOf(original.name, original.type)].icon} />
-                  <span>{original.name}</span>
-                  <Icon name={ArrowDown01Icon} size={14} />
-                </button>
-              }
-            >
-              <Item icon={PencilEdit02Icon} onSelect={() => setRenaming(true)}>
-                Rename
-              </Item>
-              <Item icon={Upload04Icon} disabled={!!sending} onSelect={() => picker.current?.click()}>
-                Replace with another file
-              </Item>
-            </Menu>
-          ) : (
-            <h1 className="pill is-words">
-              <Icon name={original ? KINDS[kindOf(original.name, original.type)].icon : File01Icon} />
-              <span>{original?.name ?? "Preview"}</span>
-            </h1>
-          )}
-        </div>
-        <div className="bar-side">
-          {state && !canEdit && (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
-          )}
-          {original && (
-            <div className="pill">
-              <IconButton icon={Download04Icon} label="Download" onClick={() => void download()} />
-            </div>
-          )}
-        </div>
-      </header>
+      <Bar
+        left={
+          <>
+            {original && canEdit ? (
+              <Menu
+                label="File"
+                trigger={
+                  <button type="button" className="pill is-words">
+                    <Icon name={KINDS[kindOf(original.name, original.type)].icon} />
+                    <span>{original.name}</span>
+                    <Icon name={ArrowDown01Icon} size={14} />
+                  </button>
+                }
+              >
+                <Item icon={PencilEdit02Icon} onSelect={() => setRenaming(true)}>
+                  Rename
+                </Item>
+                <Item icon={Upload04Icon} disabled={!!sending} onSelect={() => picker.current?.click()}>
+                  Replace with another file
+                </Item>
+              </Menu>
+            ) : (
+              <h1 className="pill is-words">
+                <Icon name={original ? KINDS[kindOf(original.name, original.type)].icon : File01Icon} />
+                <span>{original?.name ?? "Preview"}</span>
+              </h1>
+            )}
+          </>
+        }
+        right={
+          <>
+            {state && !canEdit && (
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            )}
+            {original && (
+              <div className="pill">
+                <IconButton icon={Download04Icon} label="Download" onClick={() => void download()} />
+              </div>
+            )}
+          </>
+        }
+      />
       {sending && original && (
         <div className="sending card" role="status">
           <p>{sending.name}</p>
@@ -299,20 +303,4 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Preview" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Preview from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a Preview file from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void openAppFile("Preview", "Open a Preview file from Alto's Home.").then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

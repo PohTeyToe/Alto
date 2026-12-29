@@ -4,13 +4,13 @@
 // quit): once it is gone, the old board is still among the person's files.
 import { alto, CloudError } from "@alto-os/sdk";
 import type { MoveIn, MoveWords } from "alto-ui/move-in";
-import type { Stroke } from "./board";
+import type { Stroke } from "../shared/board";
 
 /** About the most bytes one request carries: a file takes at most 1 MB in one. */
 const BATCH_BYTES = 256 * 1024;
 
 /** `strokes` in batches, each within what one request carries. */
-export function batches(strokes: readonly Stroke[]): Stroke[][] {
+function batches(strokes: readonly Stroke[]): Stroke[][] {
   const all: Stroke[][] = [];
   let batch: Stroke[] = [];
   let bytes = 0;

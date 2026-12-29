@@ -20,15 +20,15 @@ Choose **Comments** at the top of the page to see the threads. Open one to jump 
 
 Once you’ve agreed on an entrance, update the sentence. Choose **Resolve** in the thread. To reopen it, expand the resolved threads in **Comments**, open the one you want and choose **Open again**.
 
-## Ask Alto to edit the page
+## Ask Pages to edit the page
 
-Choose the **face at the bottom right** of Pages. If you own the page or can edit it, try *Change the title to Saturday walk in the rain.* This assistant can make the change straight away. Coauthors see the new title. Viewers can ask questions but can’t make edits.
+Choose **Ask Pages**, the eyes at the bottom right of the page. If you own the page or can edit it, try *Change the title to Saturday walk in the rain.* This assistant can make the change straight away. Coauthors see the new title. Viewers can ask questions but can’t make edits.
 
 **Before you send**, check the comments too. Even if you select just one line, your [AI provider](../03-ai-and-agents/03-ai-and-voice.md) can receive the whole page, including code files and other people’s comments and replies. Resolving a thread leaves it available to the assistant.
 
 Your provider bills you. Your chat stays [in this browser for your account](../04-help/02-your-data.md#leave-a-shared-computer). Sharing a page doesn’t include the chat. To stop future requests from Pages, go to [Settings → App permissions](../03-ai-and-agents/02-app-permissions.md#change-your-answer), find **Pages → AI** and choose **Turn off**.
 
-**Want advice without edits?** On a phone, the face beside **+** in Alto’s top bar opens [Chat](../03-ai-and-agents/01-ask-alto.md#give-it-the-right-context) by default. On a computer, press **⌘.** or **Ctrl+.** Open the mode menu beside **+** (initially **Build**) and choose **Ask**. Chat can see the app and file names and any selection the app sends. Paste the lines you want it to review.
+**Want advice without edits?** On a phone, the face beside **+** in Alto’s top bar opens [Chat](../03-ai-and-agents/01-ask-alto.md#give-it-the-right-context) by default. On a computer, press **⌘.** or **Ctrl+.** Ask your question: a question changes nothing. Chat can see the app and file names and any selection the app sends. Paste the lines you want it to review.
 
 ## Save a copy of the writing
 
@@ -36,7 +36,7 @@ Open the page title at the top left and choose **Download → Markdown**. On a b
 
 ## Work at the same time
 
-To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) beside the page name while the page is still open.
+To take back an edit, choose [**Undo**](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit) in the menu under the page’s name while the page is still open.
 
 Pages combines edits to different parts of a paragraph. **If you change the same words**, you may see two versions, one below the other. Suppose you change *nine* to *ten* on the train while a friend changes it to *eleven*. When you [reconnect](../01-start-here/04-devices.md#if-you-go-offline), check the meeting time together and keep the right line.
 
@@ -46,8 +46,8 @@ Type `@` to refer to a person, page or date. A mention by itself won’t notify 
 
 A skill is a set of instructions you can reuse. Suppose you want a short reminder for the group before every walk.
 
-1. Start a blank page and choose **Templates → Skill**. Title it *Walk brief*. The skill name under the title becomes `walk-brief`.
-2. Describe when to use it under the name. Try *Use this to turn walk notes into a reminder.*
+1. Start a blank page and choose **Templates → Make an Alto app**, which is a skill. Change its title to *Walk brief*. The skill name under the title becomes `walk-brief`.
+2. Under the name, replace the description with when to use yours. Try *Use this to turn walk notes into a reminder.*
 3. Replace the sample instructions with your own. For example, *Write three lines for the group. Include where and when to meet, what to bring and what to do if it rains. Ask about missing details before writing.*
 4. Review the instructions, especially if others can edit the page. Open the **page title at the top left** and choose **Download → Skill**.
 
@@ -57,4 +57,4 @@ Send `SKILL.md` to a teammate who uses an assistant that supports skills. The fi
 
 **The download is a copy.** If someone changes a rule, send a fresh copy. To work from the current page instead, [connect an agent to the file](../03-ai-and-agents/06-connect-an-agent.md) and ask it to read and use the skill.
 
-To [change the plan itself](#ask-alto-to-edit-the-page), open that page and use the face at the bottom right.
+To [change the plan itself](#ask-pages-to-edit-the-page), open that page and use the eyes at the bottom right.

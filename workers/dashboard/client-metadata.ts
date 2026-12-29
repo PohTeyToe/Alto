@@ -1,10 +1,10 @@
-/** Where a host's DBCR sign-in sends the tab back to this shell (src/lib/dbcr.ts). */
+/** Where a host's DBCR sign-in sends the tab back to this shell. */
 export const DBCR_CALLBACK = "/dbcr/callback";
 
 /**
  * This shell as an OAuth client (CIMD), at /oauth-client.json, whose URL is its client_id: hosts fetch it to learn its
- * name and where they may send the person back (src/lib/live-workers/host-client.ts).
- * The worker serves it in production, the dev server's plugin (vite.config.ts) locally.
+ * name and where they may send the person back.
+ * The worker serves it in production, the dev server's plugin locally.
  */
 export function clientMetadata(origin: string) {
   return {

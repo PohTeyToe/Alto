@@ -1,6 +1,6 @@
 /**
  * The Alto site this CLI talks to when a command names no host, in one place: https://alto-os.com. The CLI's sign-ins
- * are kept per host (auth.ts), and until 0.1.6 this default was the site's older address, which serves the same site: a
+ * are kept per host, and until 0.1.6 this default was the site's older address, which serves the same site: a
  * machine signed in there alone goes on with that sign-in (signedInSite), so nobody signs in again.
  */
 import { readdirSync } from "node:fs";

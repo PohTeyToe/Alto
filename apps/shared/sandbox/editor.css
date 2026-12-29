@@ -57,6 +57,10 @@ button.tree-row:is(:hover, :focus-visible),
 .tree-add {
   color: var(--ink-3);
 }
+/* As wide as a file's icon, so its words line up with the names. */
+.tree-add > svg {
+  margin: 0 2px;
+}
 .tree-more {
   position: absolute;
   top: 4px;
@@ -99,7 +103,7 @@ button.tree-row:is(:hover, :focus-visible),
   -webkit-user-select: text;
 }
 
-/* The open file (code-field.tsx): its lines' numbers, which stay at its left edge, and its text, in the letters code is
+/* The open file: its lines' numbers, which stay at its left edge, and its text, in the letters code is
    in. It scrolls both ways; the text itself is as high and as wide as it is long. */
 .sandbox-file {
   display: flex;

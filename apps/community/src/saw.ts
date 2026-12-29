@@ -1,6 +1,6 @@
 // What this page names with a change, for one that arrives after somebody else changed the same thing (community.ts Saw):
 // the file leaves theirs, and says so.
-import type { Saw, State } from "../backend/src/community";
+import type { Saw, State } from "../shared/community";
 
 const page = crypto.randomUUID();
 /** The file's count of changes as this page has it, and how far the file's clock is ahead of this one's. */

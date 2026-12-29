@@ -1,17 +1,18 @@
 import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
-import { IconButton } from "./index";
+import { IconButton } from "./icon-button";
 import "./suggestions.css";
 
-export type Suggestion = { id: string; icon: AnyIcon; title: string; about: string };
+/** `media`: a picture in place of the icon. `more`: what is under its words, its answers say. `still`: there is nothing to open, so it has no arrow. `stays`: it can't be put away. */
+export type Suggestion = { id: string; icon?: AnyIcon; media?: ReactNode; title: string; about?: string; more?: ReactNode; still?: boolean; stays?: boolean };
 
-/** How many show, and how far one is dragged before it goes. */
-const [SHOWN, FAR] = [3, 72];
+/** How many show, how far one is dragged before it goes, and the most that have a dot each: more are counted. */
+const [SHOWN, FAR, DOTS] = [3, 72, 8];
 
-/** What an assistant offers to do, one on top of the rest. A press on it brings up the next, round to the first again, and the arrow at its end takes it. With `onDismiss` it can be swiped away, or closed. */
-export function Suggestions({ label = "Suggestions", items: all, onOpen, onDismiss }: { label?: string; items: Suggestion[]; onOpen: (id: string) => void; onDismiss?: (id: string) => void }) {
+/** What an assistant offers to do, one on top of the rest. A press on it brings up the next, round to the first again, and the arrow at its end takes it. With `onDismiss` it can be swiped away, or closed. `whole`: its words show in full, where they are to be read (notifications). */
+export function Suggestions({ label = "Suggestions", items: all, whole, onOpen, onDismiss }: { label?: string; items: Suggestion[]; whole?: boolean; onOpen: (id: string) => void; onDismiss?: (id: string) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const from = useRef<number>(undefined);
   const moved = useRef(false);
@@ -39,7 +40,7 @@ export function Suggestions({ label = "Suggestions", items: all, onOpen, onDismi
   const drag = {
     onPointerDown: (e: PointerEvent) => {
       moved.current = false;
-      if (onDismiss && e.isPrimary && e.button === 0 && !(e.target as Element).closest(".ib, .suggest-close")) from.current = e.clientX;
+      if (onDismiss && !items[0]?.stays && e.isPrimary && e.button === 0 && !(e.target as Element).closest(".ib, .suggest-close, .suggest-more :is(button, a)")) from.current = e.clientX;
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       if (from.current === undefined) return;
@@ -59,26 +60,28 @@ export function Suggestions({ label = "Suggestions", items: all, onOpen, onDismi
   };
   return (
     <div>
-      <div ref={list} className="suggests" role="group" aria-label={label} style={{ "--under": Math.min(items.length, SHOWN) - 1 } as CSSProperties}>
-        {items.slice(0, SHOWN).map(({ id, icon, title, about }, i) => (
+      <div ref={list} className={cx("suggests", whole && "is-whole")} role="group" aria-label={label} style={{ "--under": Math.min(items.length, SHOWN) - 1 } as CSSProperties}>
+        {items.slice(0, SHOWN).map(({ id, icon, media, title, about, more, still, stays }, i) => (
           <div
             key={id}
-            className={cx("suggest", gone?.id === id && "is-gone", i === 0 && by !== 0 && !gone && "is-held")}
+            className={cx("suggest", still && "is-still", gone?.id === id && "is-gone", i === 0 && by !== 0 && !gone && "is-held")}
             style={{ "--i": i, "--x": i ? "0px" : gone ? `${gone.way * 120}%` : `${by}px` } as CSSProperties}
             data-first={i === 0 ? "" : undefined}
             inert={i > 0}
             {...(i === 0 ? drag : undefined)}
           >
-            <button type="button" className="suggest-open" onClick={() => !moved.current && (all.length > 1 ? next() : onOpen(id))}>
-              <Icon name={icon} size={28} />
+            <button type="button" className="suggest-open" onClick={() => !moved.current && (all.length > 1 ? next() : !still && onOpen(id))}>
+              {media ?? (icon && <Icon name={icon} size={28} />)}
               <span>
                 <strong>{title}</strong>
-                <span>{about}</span>
+                {about && <span>{about}</span>}
               </span>
               {all.length > 1 && <span className="sr-only">{`${at + 1} of ${all.length}. Press for the next.`}</span>}
             </button>
-            <IconButton icon={ArrowRight02Icon} label="Open" className="suggest-go" onClick={() => onOpen(id)} />
-            {onDismiss && (
+            {/* New once its card is on top: a yes that waits until it was seen counts from there. */}
+            {more && <div key={i ? "under" : "top"} className="suggest-more">{more}</div>}
+            {!still && <IconButton icon={ArrowRight02Icon} label="Open" className="suggest-go" onClick={() => onOpen(id)} />}
+            {onDismiss && !stays && (
               <button type="button" className="suggest-close" aria-label="Dismiss" onClick={() => dismiss(id, 1)}>
                 <Icon name="close" size={9} />
               </button>
@@ -88,9 +91,7 @@ export function Suggestions({ label = "Suggestions", items: all, onOpen, onDismi
       </div>
       {all.length > 1 && (
         <div className="suggest-dots" aria-hidden>
-          {all.map(({ id }, i) => (
-            <i key={id} className={i === at ? "is-on" : undefined} />
-          ))}
+          {all.length > DOTS ? `${at + 1} of ${all.length}` : all.map(({ id }, i) => <i key={id} className={i === at ? "is-on" : undefined} />)}
         </div>
       )}
     </div>

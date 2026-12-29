@@ -24,7 +24,7 @@ function articles(): Plugin {
   };
 }
 
-/** manifest.json as the page's manifest, with the version, build and DID a release sets (scripts/app-publish.mjs), as our other apps' (apps/static-app.vite.ts). */
+/** manifest.json as the page's manifest, with the version, build and DID a release sets, as our other apps'. */
 function manifest(): Plugin {
   const text = () => {
     const m = JSON.parse(readFileSync(new URL("manifest.json", import.meta.url), "utf8"));
@@ -47,12 +47,12 @@ function manifest(): Plugin {
 
 // `vite build --mode app` (pnpm build:app) builds the gallery as an Alto app instead: one bundle, dist-app/gallery.wbn,
 // with every example's bundle inside (public/apps/), which it embeds as apps inside an app, and the examples' /api
-// routes as its server (gallery/app-server.ts).
+// routes as its server.
 export default defineConfig(({ mode }) => ({
   // app:stub loads this config from the repository root and prints the IPv4 loopback address.
   root: fileURLToPath(new URL(".", import.meta.url)),
   plugins: [react(), docs("downloads"), articles(), exampleRoutes(), manifest(), mode === "app" && alto({ out: "dist-app/gallery.wbn", server: { main: "gallery/app-server.ts", routes: ["/api/[route]"] } })],
-  // The source viewer's grammars: only the examples' languages (gallery/shiki-langs.ts), not all of Shiki's.
+  // The source viewer's grammars: only the examples' languages, not all of Shiki's.
   resolve: { alias: [{ find: /^shiki\/langs$/, replacement: fileURLToPath(new URL("gallery/shiki-langs.ts", import.meta.url)) }] },
   // An example's .gitignore, read raw for its Code tab, would otherwise be a chunk named .gitignore_raw-<hash>.js: a
   // dotfile, which static hosts may skip.

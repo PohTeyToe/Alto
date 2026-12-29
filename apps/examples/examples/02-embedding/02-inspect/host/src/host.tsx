@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { loadBundle } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { loadBundle } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 
 const SRC = "/apps/inspect.wbn";
 

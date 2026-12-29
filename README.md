@@ -2,7 +2,7 @@
 
 Alto is a desktop in your browser, for web apps that are files. An app is one file, a web bundle (`.wbn`), with its page and its backend inside. Send it to somebody and it opens in a sandbox, with nothing to install. What you make in an app is a file as well, with its own data, its own small server and its own list of people who can use it.
 
-**[Open Alto](https://alto-os.com)** and choose **Continue as guest**. You don’t need an account to try it.
+**[Open Alto](https://alto-os.com)**. If you’re asked, choose **Continue as guest**. You don’t need an account to try it.
 
 Alto is a [developer preview](https://alto-os.com/docs/developer-preview): things will break and change, so start with a small project. An account is free for now, and signing in includes joining Alto’s Discord.
 
@@ -11,7 +11,7 @@ Alto is a [developer preview](https://alto-os.com/docs/developer-preview): thing
 - **Embed an app.** [Put a counter on a website](https://alto-os.com/docs/embed-an-app) using React or plain JavaScript.
 - **Read more.** [User guides](https://alto-os.com/docs) · [How apps and files fit together](https://alto-os.com/docs/web-apps-as-files) · [API reference](https://alto-os.com/docs/app-sdk)
 
-**Your own server.** Files are kept in Alto’s cloud, or on a server you run with [altod](packages/altod/README.md). altod is for one person for now, [without sharing, live sockets or notifications](packages/altod/README.md#what-it-doesnt-do-yet).
+**Your own server.** Signed out, your files stay in your browser. Signed in, they’re kept in Alto’s cloud, or on a server you run with [altod](packages/altod/README.md). altod is for one person for now, [without sharing, live sockets or notifications](packages/altod/README.md#what-it-doesnt-do-yet).
 
 **AI** is optional. It runs on [your own key from an AI provider](https://alto-os.com/docs/ai-and-voice#add-your-first-key), who bills you for it.
 
@@ -26,7 +26,7 @@ pnpm dev
 
 Open [Alto](http://localhost:10031) or [the docs](http://localhost:10031/docs). To open apps, also run `pnpm sandbox` in a second terminal. It serves the sandbox on port 10032.
 
-Signing in to a local Alto works for the team only for now. Signed out, you can use Canvas and Stickies on Home. Their data stays in this browser.
+Signing in to a local Alto works for the team only for now. Signed out, you can add Canvas and Stickies from Explore. Their data stays in this browser.
 
 ### Run one app
 
@@ -45,7 +45,7 @@ This is for the team, as the app is published under Alto’s name. To publish an
 
 The [guides](apps/examples/gallery/docs) and [reference](apps/examples/gallery/api) feed the website and the Alto examples app. [How to edit and check the docs](apps/examples/README.md#edit-the-docs).
 
-Workspace apps import [`@alto-os/sdk`](packages/sdk) and [`@alto-os/host`](packages/host) from source. Use `pnpm client:build` and `pnpm host:build` for the compiled packages. The [npm workflow](.github/workflows/npm-publish.yml) publishes new 0.0.x patch versions from main. The [downloadable projects](apps/examples/gallery/published.ts) track published versions separately.
+Workspace apps import [`@alto-os/sdk`](packages/sdk) and [`@alto-os/shell`](packages/shell) from source. Use `pnpm client:build` and `pnpm shell:build` for the compiled packages. The [npm workflow](.github/workflows/npm-publish.yml) publishes new 0.0.x patch versions from main. The [downloadable projects](apps/examples/gallery/published.ts) track published versions separately.
 
 ## Report a problem
 

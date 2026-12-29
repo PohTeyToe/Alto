@@ -1,14 +1,15 @@
-// The board a signed-out Home starts with: Alto's Home has a Canvas file called Welcome on it, under one id
-// (workers/dashboard/src/lib/apps.ts WELCOME_FILE), and the first time that file opens in a browser that has nothing
+// The board a signed-out Home started with until Dec 28, 2026, for whoever has it still: a Canvas file called Welcome,
+// under one id (WELCOME_FILE), and the first time that file opens in a browser that has nothing
 // kept for it, this is the board. It gives someone who has just arrived a few things to try, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
-import { addItems, DEFAULTS, itemOf, type Item, type State } from "../backend/src/board";
+// It is also the first of the boards to start from.
+import { addItems, DEFAULTS, itemOf, type Item, type State } from "../shared/board";
 import { ABOUT, EARLIER, NOTES, notes, ROW, SIDE, STEP, TITLE, WIDE } from "./welcome-words";
 
 /** The Welcome file's id, as Alto's Home names it. */
 export const WELCOME_FILE = "welcome";
 
-/** The Welcome board, as a new one: its words over a row of notes. `draft`: it becomes a draft at the first change to it (welcome-words.ts). */
+/** The Welcome board, as a new one: its words over a row of notes. `draft`: it becomes a draft at the first change to it. */
 export function welcome(draft = false): State {
   const raw: unknown[] = [
     { id: "welcome-title", kind: "text", x: 0, w: WIDE, ...TITLE, bold: true },
@@ -25,7 +26,7 @@ export function welcome(draft = false): State {
   return state;
 }
 
-/** How much taller than it was drawn a page may have made an item for its words (board.tsx onFit). */
+/** How much taller than it was drawn a page may have made an item for its words (onFit). */
 const FITTED = 60;
 /**
  * Whether a board kept in a browser is the Welcome board as Alto drew it, with nothing done to it: the same items, each

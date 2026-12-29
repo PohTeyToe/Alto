@@ -1,6 +1,6 @@
 import { Mic01Icon, MicOff01Icon, VolumeHighIcon, VolumeOffIcon } from "@hugeicons/core-free-icons";
 import type { CSSProperties, ReactNode } from "react";
-import { IconButton } from "./index";
+import { IconButton } from "./icon-button";
 import "./voice-bar.css";
 
 /**

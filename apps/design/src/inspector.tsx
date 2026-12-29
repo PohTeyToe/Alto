@@ -1,12 +1,12 @@
 import { composing, commitFirst } from "alto-ui/keys";
-import { ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
-import { ChoiceField, ColorPicker, Field, Fold, Icon, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
+import { ArrowDown01Icon, ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
+import { ChoiceField, ColorPicker, Field, Fold, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
 import { useSharedDraft } from "alto-ui/shared-draft";
 import { useRef, useState } from "react";
 import { resolve } from "../shared/output";
 import type { LibrarySection } from "./layers";
 import { parts, type Shape } from "../shared/vector";
-import { canLink, make, maxDimension, container, locate, type Design, type Layer, type Op } from "../shared/model";
+import { canLink, filters, make, maxDimension, container, locate, resolveValue, type Design, type Layer, type Op } from "../shared/model";
 
 type Save = (ops: Op[]) => Promise<boolean>;
 type Props = {
@@ -18,16 +18,19 @@ type Props = {
 
 function Value({ name, value, save, placeholder }: { placeholder?: string; name: string; value: string; save: (text: string) => Promise<boolean> }) {
   const base = useRef<string>(undefined);
+  // Somebody else's value, once the field says it is there. Only Enter replaces it: not the caret or the page leaving.
+  const seen = useRef<string>(undefined);
+  const enter = useRef(false);
   const [error, setError] = useState<string>();
   const draft = useDraft(value, async (text) => {
-    if (base.current !== undefined && base.current !== value && text !== value) {
-      base.current = value;
+    if (base.current !== undefined && base.current !== value && text !== value && !(enter.current && seen.current === value)) {
+      seen.current = value;
       setError("Changed to " + (value || "empty") + ". Review and press Enter to replace.");
       return false;
     }
     const kept = text === value || await save(text);
     if (kept) {
-      base.current = undefined;
+      base.current = seen.current = undefined;
       setError(undefined);
     }
     return kept;
@@ -35,7 +38,12 @@ function Value({ name, value, save, placeholder }: { placeholder?: string; name:
   return <TextField label={name} placeholder={placeholder} {...draft} error={error} onChange={(e) => {
     base.current ??= value;
     draft.onChange(e);
-  }} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e) && !commitFirst(e)) e.currentTarget.blur(); }} />;
+  }} onKeyDown={(e) => {
+    if (e.key !== "Enter" || composing(e) || commitFirst(e)) return;
+    enter.current = true;
+    e.currentTarget.blur();
+    enter.current = false;
+  }} />;
 }
 
 function Paint({ name, value, save }: { name: string; value: string; save: (text: string) => Promise<boolean> }) {
@@ -87,12 +95,28 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     const { start, end, value } = range;
     const children = [value.slice(0, start), value.slice(start, end), value.slice(end)].map((part) =>
       make("text", part.trim().slice(0, 60) || "Space", { text: part }));
-    const box: Layer = { ...node, kind: "box", text: "", style: { display: "inline", whiteSpace: "pre-wrap", ...node.style },
+    const box: Layer = { ...node, kind: "box", text: "", style: { display: "inline", ...node.style },
       children: children.filter((run) => run.text) };
     if (await edit([{ type: "remove", id }, { type: "insert", parent: parent.id, index, node: box }])) select(children[1]!.id);
   }
   const multi = (key: string) => selected.some((n) => n.style[key] !== style[key]);
   const effective = resolve(doc, node).style;
+  function effect(key: "filter" | "backdropFilter", part: "blur" | "saturation", label: string) {
+    const values = selected.map((n) => {
+      const raw = n.style[key] ?? (n.source ? locate(doc, n.source).node.style[key] : undefined);
+      return filters(resolveValue(doc.tokens, raw ?? "none"));
+    });
+    const value = filters(effective[key])[part];
+    const change = (v: number) => edit(selected.map((n, i) => {
+      const next = { ...values[i]! };
+      next[part] = Math.round(v);
+      const { blur, saturation } = next;
+      const css = [blur && "blur(" + blur + "px)", saturation !== 100 && "saturate(" + saturation + "%)"].filter(Boolean).join(" ");
+      return { type: "style", id: n.id, style: { [key]: css || (n.source ? "none" : null) } };
+    }));
+    return <SettingsRow label={label}><NumberField label={label} unit={part === "blur" ? "px" : "%"} max={part === "blur" ? 20 : 200}
+      value={values.some((v) => v[part] !== value) ? undefined : value} onChange={(v) => void change(v)} /></SettingsRow>;
+  }
   const firstChild = node.children[0];
   function property(key: string, label: string, color = false) {
     const save = (s: string) => paint(key, s === "" ? null : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s);
@@ -112,7 +136,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     const value = style[key];
     return <SettingsRow label={label}>
       <Value name={label} value={multi(key) ? "" : String(value ?? "")} placeholder={multi(key) ? "Mixed" : "Auto"} save={(v) => paint(key, !v ? null : /^\d+(\.\d+)?$/.test(v) ? Number(v) : v)} />
-      <Menu label={label + " sizing"} tip={label + " sizing"} side="left" trigger={<button type="button" className="ib" aria-label={label + " sizing"}><Icon name="chevron-down" /></button>}>
+      <Menu label={label + " sizing"} side="left" trigger={<IconButton icon={ArrowDown01Icon} label={label + " sizing"} />}>
         <Item onSelect={() => void paint(key, null)}>Auto</Item>
         <Item onSelect={() => void paint(key, "100%")}>Fill parent</Item>
         <Item onSelect={() => void paint(key, "fit-content")}>Fit content</Item>
@@ -133,7 +157,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
         <IconButton label="Move earlier" icon={ArrowUp02Icon} disabled={!index} onClick={() => move(index - 1)} />
         <IconButton label="Move later" icon={ArrowDown02Icon} disabled={index === siblings.length - 1} onClick={() => move(index + 1)} />
       </>}
-      <IconButton label="Duplicate" icon={Copy01Icon} shortcut="⌘D" onClick={duplicate} />
+      <IconButton label="Duplicate" icon={Copy01Icon} shortcut="mod+d" onClick={duplicate} />
       <IconButton label="Delete layer" icon={Delete02Icon} className="is-danger" onClick={remove} />
     </>}>
     {writable && <Segments label="Inspector" value={showing} onChange={change} options={choices.map((value) => ({ label: value, value }))} />}
@@ -235,7 +259,10 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
         {property("borderRadius","Radius")}{property("border","Border")}{property("opacity","Opacity (0 to 1)")}
         {!frame && <SettingsRow label="Rotation"><NumberField label="Rotation" value={parseFloat(String(style.rotate ?? 0))} min={-360} max={360} unit="°" onChange={(v) => void paint("rotate", v + "deg")} /></SettingsRow>}
         {property("boxShadow","Shadow")}
-        <SettingsRow label="Backdrop blur"><NumberField label="Backdrop blur" unit="px" value={Number(String(style.backdropFilter ?? "").match(/\d+/)?.[0] ?? 0)} max={20} onChange={(v) => void paint("backdropFilter", v ? "blur(" + Math.round(v) + "px)" : null)} /></SettingsRow>
+        {effect("filter", "blur", "Layer blur")}
+        {effect("filter", "saturation", "Saturation")}
+        {effect("backdropFilter", "blur", "Backdrop blur")}
+        {effect("backdropFilter", "saturation", "Backdrop saturation")}
         {!many && <div className="design-actions">
           <button type="button" className="muted-btn" onClick={picture}>{node.fill || node.src ? "Replace image" : "Add background image"}</button>
           {node.fill && <button type="button" className="muted-btn" onClick={() => void set({ fill: null })}>Clear image</button>}

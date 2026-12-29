@@ -1,0 +1,19 @@
+/* What the assistant changed (flag.tsx). An app marks it with these: its words in the blue, on a pale ground with a line around it. */
+:root {
+  --flag: var(--blue);
+  --flag-ground: color-mix(in srgb, var(--select), transparent 50%);
+  --flag-line: var(--select);
+}
+.flag {
+  --w: min(312px, 100vw - 16px);
+  left: clamp(8px + var(--w) / 2, var(--x), 100vw - 8px - var(--w) / 2);
+  translate: -50% 0;
+}
+.flag > .is-accept,
+.flag > .is-accept:is(:hover, :focus-visible, :active) {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.flag > .is-accept:is(:hover, :focus-visible) {
+  opacity: 0.88;
+}

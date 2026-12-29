@@ -1,0 +1,340 @@
+// Images' page: the file's one picture on its ground, everything done to it over the original, and the tools for that at
+// its foot. What was done comes from the file's Statewire host, so it shows for everyone at once, an agent's too; each
+// page paints the picture from it. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), with Ask Alto
+// in the corner.
+import "./styles.css";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
+import { AskAlto } from "alto-ui/ask-alto";
+import { errorText } from "alto-ui/error-text";
+import { FileBar } from "alto-ui/file-bar";
+import { shownInside, useHere, useProfiles } from "alto-ui/here";
+import { IconButton, ShimmerText, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { useCanWrite } from "alto-ui/live";
+import { PART } from "alto-ui/original";
+import { templateOnCard } from "alto-ui/templates";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { StatewireSendError, useStatewire } from "statewire";
+import { openAppFile } from "../../shared/open-file";
+import type { Commands, State } from "../backend/src/host";
+import { drawnAs } from "../shared/agent";
+import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Stroke, type Thread } from "../shared/picture";
+import { Arriving, Empty, useArrive } from "./arrive";
+import { PictureAssistant } from "./assistant";
+import { ImageBar } from "./bar";
+import { NewComment, Part, Pins } from "./comments";
+import { Crop } from "./crop";
+import { useHistory, type Went } from "./history";
+import { markEditing, stagePress, useShortcuts, useTools } from "./interact";
+import { shapeOf } from "./make";
+import { Marks, unitOf, Writing } from "./marks";
+import { Picture, usePainted } from "./picture";
+import { glance } from "./render";
+import { Stage, useStage } from "./stage";
+import { TemplateArt, templateNamed, type Template } from "./templates";
+import { ToolDock } from "./tool-dock";
+import { editsOf, optimistic, shownOf } from "./wire";
+
+// Inside another page (a widget on Home, a card in Library) it is the picture alone (:root[data-shown]).
+alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
+
+const NOTHING = { strokes: [] as Stroke[], marks: [] as Mark[], threads: [] as Thread[] };
+
+function Images({ worker }: { worker: LiveWorker }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const self = useRef("");
+  const [shows] = useState(() => optimistic(() => self.current));
+  const { state, getState, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: shows });
+  const canEdit = useCanWrite(worker);
+  const people = useHere(worker, state?.here, setContext);
+  const me = people.find((person) => person.me)?.id;
+  self.current = me ?? "";
+  const picture = state?.picture;
+  const { strokes, marks, threads } = state ?? NOTHING;
+  const names = useProfiles(worker, [...threads.flatMap((thread) => thread.notes.map((note) => note.by.user)), me ?? ""]);
+
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const say = (toast: Omit<Toast, "id">) => {
+    const id = Date.now() + Math.random();
+    const close = () => setToasts((all) => all.filter((one) => one.id !== id));
+    setToasts((all) => [...all.filter((one) => one.text !== toast.text), { id, ...toast }]);
+    setTimeout(close, toast.problem ? 8000 : 5000);
+    return close;
+  };
+  // Their no to a question of Alto's is no problem.
+  const problem = (e: unknown) => void (e instanceof CloudError && e.code === "cancelled" ? 0 : say({ text: errorText(e), problem: true }));
+  /** Whether it worked. If not, the page says why. */
+  const run = (work: () => Promise<unknown>): Promise<boolean> =>
+    work().then(
+      () => true,
+      (e) => (problem(e), false),
+    );
+  /** The file itself said no (a StatewireReject), which it would say again. */
+  const refused = (e: unknown) => e instanceof StatewireSendError && e.failure.fate === "rejected";
+  const went = (work: () => Promise<unknown>): Promise<Went> =>
+    work().then(
+      () => "taken",
+      (e) => (problem(e), refused(e) ? "refused" : "unsent"),
+    );
+  const history = useHistory(went, () => say({ text: "Someone has changed that since", detail: "It stays as they left it." }));
+  const tools = useTools(picture?.id, state?.look.cut, history.clear);
+  const { tool, draft, pen, brush, picked, live, stroke, writing, place, part, showing, pins, own, leave } = tools;
+
+  // The picture
+
+  const mine = useRef<{ id: string; file: File }>(undefined);
+  const look = useMemo((): Look => ({ ...(state?.look ?? PLAIN), ...draft }), [state?.look, draft]);
+  const { shown, working, slow, why, share } = usePainted(worker, picture, mine, strokes, look.cut, problem);
+  const { size, matrix } = useMemo(() => measure(look, picture ? { w: picture.w, h: picture.h } : { w: 4, h: 3 }), [look, picture?.w, picture?.h]);
+  const stage = useStage(picture ? size : undefined, tool === "make");
+  const { frame, zoom, room } = stage;
+  const unit = unitOf(size, matrix);
+  const clear = (!!look.cut || strokes.some(({ kind }) => kind === "erase")) && !look.behind;
+
+  // What is kept, each a step to go back
+
+  const wire = { getState, commands };
+  const { changeLook, paint, unpaint, mark, unmark, toOriginal, swapped } = editsOf(wire, history);
+  const done = () => {
+    if (draft) void run(() => changeLook(draft));
+    leave();
+  };
+  const removePicked = () => {
+    if (!picked) return;
+    void run(() => unmark([picked]));
+    tools.setPicked(undefined);
+  };
+
+  // A picture put here
+
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const { sending, making, busy, start, setStart, generate, toChange, wanted, take } = useArrive({
+    worker,
+    state,
+    picture,
+    shown,
+    why,
+    look,
+    size,
+    clear,
+    canEdit,
+    mine,
+    own,
+    wire,
+    swapped: (before, after) => swapped(own, before, after),
+    say,
+    problem,
+  });
+
+  // Pointer actions, selected mark editing, and keyboard shortcuts
+
+  const handy = canEdit && !!shown && (tool === "markup" || tool === "erase" || tool === "comment");
+  const press = (from: Parameters<typeof stagePress>[1]) =>
+    stagePress({ tools, marks, matrix, size, frame, unit, onPaint: (one) => void run(() => paint(one)), onMark: (one) => void run(() => mark([one])) }, from);
+  const { chosen, wrote, recolor, resize, sizeNow } = markEditing(tools, marks, unit, (one) => void run(() => mark([one])), (id) => void run(() => unmark([id])));
+  useShortcuts({ tools, canEdit, hasPicture: !!picture, busy, history, zoom, done, removePicked });
+
+  // For who can't open the page: agents see what it draws
+
+  const now = useMemo(() => (state?.picture ? drawnAs(state.picture.id, state.look, state.strokes, state.marks) : ""), [state?.picture?.id, state?.look, state?.strokes, state?.marks]);
+  const waits = strokes.filter(({ id }) => shown && !shown.strokes.some((one) => one.id === id));
+  const still = !!shown && shown.painted.key !== "original" && !working && !draft && !waits.length && !outbox.entries.length;
+  useEffect(() => {
+    if (!still || !canEdit || !now || state?.drawn === now || shownInside()) return;
+    // A moment later, and not all pages at once: one is enough.
+    const timer = setTimeout(async () => {
+      const data = await glance(shown!.painted, look, shown!.full, marks);
+      await commands.drawn(now, data.slice(data.indexOf(",") + 1));
+    }, 1200 + Math.random() * 1500);
+    return () => clearTimeout(timer);
+  }, [still, canEdit, now, state?.drawn]);
+
+  const [assistant] = useState(() => new PictureAssistant(worker.id));
+  assistant.desk = {
+    picture: picture && state ? { name: picture.name, look: state.look, full: { w: picture.w, h: picture.h }, strokes, marks, threads } : undefined,
+    look: shown && (() => glance(shown.painted, look, shown.full, marks)),
+    does: canEdit ? { edit: changeLook, paint, unpaint, mark, unmark, make: async (words, change, shape) => generate({ words, from: change ? toChange() : undefined, ...(shape && { shape: shapeOf(shape) }) }), comment: (where, text) => commands.comment(where, crypto.randomUUID(), text, true) } : undefined,
+  };
+
+  const touched = !!state && (JSON.stringify(state.look) !== JSON.stringify(PLAIN) || strokes.length > 0 || marks.length > 0);
+  const open = threads.filter((one) => !one.resolved);
+  const pinned = tool === "comment" ? (showing === "open" ? open : threads.filter((one) => one.resolved)) : !tool && pins ? open : [];
+  const drawn = live && marks.some(({ id }) => id === live.id) ? marks.map((one) => (one.id === live.id ? live : one)) : marks;
+  const cropping = tool === "crop" && !!shown;
+  const beside = place && frame && at(matrix, place.x + (place.w ?? 0), place.y);
+
+  return (
+    <div
+      className="page"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = canEdit && !busy ? "copy" : "none";
+        setOver(canEdit && !busy);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(false);
+        take(e.dataTransfer.files);
+      }}
+    >
+      {!state && connection.degraded ? (
+        <Waiting connection={connection} worker={worker} what="picture" />
+      ) : !state ? (
+        <div className="opening">
+          <Skeleton width="min(560px, 100%)" height="min(420px, 100%)" radius={16} />
+        </div>
+      ) : !picture ? (
+        <Empty canEdit={canEdit} busy={busy} onMake={(ask) => void wanted(ask)} onFiles={(files) => (files ? take(files) : picker.current?.click())} start={start} onStart={setStart} />
+      ) : why ? (
+        <div className="alone" role="alert">
+          <p>{why}</p>
+        </div>
+      ) : (
+        <main className="desk" hidden={cropping} data-changing={making?.change || undefined}>
+          <Stage
+            stage={stage}
+            matrix={matrix}
+            press={handy ? press : undefined}
+            cursor={tool === "erase" ? brush.size * unit * scaleOf(matrix) * (frame?.scale ?? 1) : pen.hand === "text" && tool === "markup" ? "text" : pen.hand === "select" && tool === "markup" ? "default" : "crosshair"}
+            over={place && beside && room && frame && <NewComment x={frame.left + beside[0] * frame.scale} y={frame.top + beside[1] * frame.scale} room={room} me={(me && names[me]) || {}} onSend={(text) => (tools.setPlace(undefined), void run(() => commands.comment(place, crypto.randomUUID(), text)))} onCancel={() => tools.setPlace(undefined)} />}
+          >
+            <SkeletonReveal loading={!shown} skeleton={<Skeleton width="100%" height="100%" radius={16} />}>
+              {shown && frame && <Picture shown={shown} look={look} size={size} scale={frame.scale} label={picture.name} />}
+            </SkeletonReveal>
+            {!shown && share > 0 && picture.size > PART * 4 && <progress className="sr-only" value={share} aria-label={`Opening ${picture.name}`} />}
+            {shown && frame && (
+              <>
+                <Marks marks={drawn} live={live && drawn === marks ? live : undefined} brush={[...waits.map((one) => ({ ...one, waits: true })), ...(stroke ? [stroke] : [])]} matrix={matrix} size={size} scale={frame.scale} picks={tool === "markup" && (pen.hand === "select" || pen.hand === "text")} picked={picked} hidden={writing?.id} />
+                {writing && <Writing key={writing.id} mark={writing} matrix={matrix} scale={frame.scale} onDone={(text) => wrote(writing, text)} />}
+                {part && <Part place={part} matrix={matrix} size={size} drawn />}
+                {place && <Part place={place} matrix={matrix} size={size} drawn />}
+                <Pins
+                  threads={pinned}
+                  matrix={matrix}
+                  size={size}
+                  names={names}
+                  me={me}
+                  talk={
+                    canEdit
+                      ? {
+                          reply: (thread, text) => void run(() => commands.reply(thread, crypto.randomUUID(), text)),
+                          resolve: (thread, resolved) => void run(() => commands.resolve(thread, resolved)),
+                          react: (thread, note, emoji, on) => void run(() => commands.react(thread, note, emoji, on)),
+                          edit: (thread, note, text) => void run(() => commands.edit(thread, note, text)),
+                          drop: (thread, note) => void run(() => commands.drop(thread, note)),
+                        }
+                      : undefined
+                  }
+                />
+              </>
+            )}
+          </Stage>
+          {making?.change && (
+            <div className="pill is-words changing" role="status">
+              <span>
+                <ShimmerText>Changing the picture</ShimmerText>
+              </span>
+              <IconButton icon="close" label="Cancel" onClick={making.stop} />
+            </div>
+          )}
+          {canEdit && shown && (
+            <ToolDock
+              tools={tools}
+              shown={shown}
+              look={look}
+              savedCut={state.look.cut}
+              size={size}
+              chosen={chosen}
+              sizeNow={sizeNow}
+              openCount={open.length}
+              totalThreads={threads.length}
+              hasStrokes={strokes.length > 0}
+              working={working}
+              slow={slow}
+              busy={busy}
+              onColor={recolor}
+              onSize={resize}
+              onRemove={removePicked}
+              onKeepBackground={() => (leave(), void run(() => changeLook({ cut: null, behind: null })))}
+              onMake={(ask) => void wanted(ask)}
+              onDone={done}
+            />
+          )}
+        </main>
+      )}
+      {cropping && <Crop shown={shown} look={state!.look} onProblem={problem} onCancel={leave} onDone={(change) => (leave(), void run(() => changeLook(change)))} />}
+      <Arriving sending={sending} making={making} />
+      {over && <div className="drop" aria-hidden />}
+      <ImageBar
+        worker={worker}
+        state={state}
+        picture={picture}
+        shown={shown}
+        look={look}
+        size={size}
+        marks={marks}
+        clear={clear}
+        canEdit={canEdit}
+        busy={busy}
+        touched={touched}
+        cropping={cropping}
+        people={people}
+        history={history}
+        zoom={zoom}
+        pins={pins}
+        onPins={tools.setPins}
+        onReplace={() => picker.current?.click()}
+        onOriginal={() => (leave(), void run(toOriginal))}
+        onVersion={(id) => (leave(), void run(async () => (await shownOf(wire, own).to(id), swapped(own, picture!.id, id))))}
+        onForget={() => void run(async () => (await commands.forget(), history.clear()))}
+        run={run}
+        say={say}
+      />
+      {state && picture && !cropping && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this picture" : "Ask about this picture"} />}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*,.heic,.heif,.avif,.svg"
+        hidden
+        onChange={(e) => {
+          take([...(e.target.files ?? [])]);
+          e.target.value = "";
+        }}
+      />
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((one) => one.id !== id))} />
+    </div>
+  );
+}
+
+type Opened = { worker?: LiveWorker; problem?: string; template?: Template };
+function Page({ worker, problem, template }: Opened) {
+  if (template)
+    return (
+      <div className="on-card" style={{ background: template.tint }}>
+        <TemplateArt template={template} />
+      </div>
+    );
+  if (worker) return <Images worker={worker} />;
+  return (
+    <>
+      <FileBar />
+      <div className="alone" role="alert">
+        <p>{problem}</p>
+      </div>
+    </>
+  );
+}
+
+/** The file Alto opened the app on, or one the person picks. On a card of the start page, the template alone. */
+async function open(): Promise<Opened> {
+  const template = await templateOnCard(templateNamed);
+  if (template) return { template };
+  return openAppFile("Images", "Open an Images file from Alto's Home.");
+}
+
+void open().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

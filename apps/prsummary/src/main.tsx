@@ -1,15 +1,16 @@
 // PR Summaries' page: a PR link in, pr-summary's one-page summary out, drawn with its review blocks. GitHub comes
-// through Alto's GitHub service (src/github.ts), or a pasted token while Alto has none connected; summaries and the
-// token are kept in the person's file on their host (src/store.ts); Claude runs through Alto (src/agent.ts).
+// through Alto's GitHub service, which the person connects in Alto; summaries are kept in the person's file on their
+// host; Claude runs through Alto.
 import { AppName, useAppName } from "alto-ui/app-name";
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
 import { confirm } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
-import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
+import { ArrowUpRight, GitPullRequest, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ALTO_TOKEN, isUnavailable, routeGithubThroughAlto } from "./github";
@@ -17,18 +18,13 @@ import { MOVE_WORDS, moveOf, openStore, sameRef, type Saved, type Store } from "
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
 
-const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 
-/** GitHub's errors, said as what to do. `viaAlto`: the call went through Alto's GitHub service. */
-function githubProblem(e: unknown, ref: PrRef, viaAlto: boolean): string {
-  const m = message(e);
-  if (viaAlto && /^GitHub 40[34]/.test(m))
+/** GitHub's errors, said as what to do. */
+function githubProblem(e: unknown, ref: PrRef): string {
+  const m = errorText(e);
+  if (/^GitHub 40[34]/.test(m))
     return `GitHub didn't show ${label(ref)} to you through Alto. If it's private, install Alto's GitHub App on ${ref.owner} (Alto Settings → Connections), or check the link.`;
-  if (/^GitHub 401/.test(m)) return "GitHub refused the token. Paste a new one under GitHub token.";
-  if (/^GitHub 40[34]/.test(m)) return `GitHub didn't show ${label(ref)} to your token. Give the token read access to ${ref.owner}/${ref.repo} (Contents and Pull requests), or check the link.`;
   if (/^GitHub rate limit/.test(m)) return "GitHub's rate limit was reached. Try again in a few minutes.";
   const status = /^GitHub (\d{3}) for /.exec(m)?.[1];
   return status ? `GitHub answered ${status}. Try again.` : m;
@@ -41,53 +37,26 @@ const QUIET = "h-9 shrink-0 rounded-md border border-border px-3 text-[13.5px] f
 const INPUT =
   "h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus:border-foreground/30 focus:ring-2 focus:ring-ring/30";
 
-function TokenForm({ store, onSaved, onCancel, why }: { store: Store; onSaved: (token: string) => void; onCancel?: () => void; why?: string }) {
-  const [value, setValue] = useState("");
-  const [problem, setProblem] = useState<string>();
-  const [checking, setChecking] = useState(false);
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    const token = value.trim();
-    if (!token) return;
-    setChecking(true);
-    try {
-      const res = await fetch("https://api.github.com/user", { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } });
-      if (!res.ok) throw new Error(res.status === 401 ? "GitHub doesn't accept this token." : `GitHub answered ${res.status}.`);
-      await store.setToken(token);
-      onSaved(token);
-    } catch (err) {
-      setProblem(message(err));
-    } finally {
-      setChecking(false);
-    }
-  }
+/** Alto has no GitHub to read with for this app: the way to connect it, above the form. Alto asks too, in its own notice. */
+function ConnectGithub({ onCancel }: { onCancel: () => void }) {
   return (
-    <form onSubmit={save} className="mx-auto mt-10 max-w-xl rounded-lg border border-border bg-card p-5" aria-label="GitHub token">
+    <section className="mx-auto mb-6 max-w-3xl rounded-lg border border-border bg-card p-5" aria-label="Connect GitHub">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-        <KeyRound className="size-4" aria-hidden /> GitHub token
+        <GitPullRequest className="size-4" aria-hidden /> Connect GitHub
       </h2>
-      {why && <p className="mt-1.5 text-[13.5px] leading-relaxed">{why}</p>}
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-        Until you connect GitHub in Alto, use your own GitHub token: a{" "}
-        <a href={TOKEN_URL} className="text-brand underline underline-offset-2">
-          fine-grained token
-        </a>{" "}
-        with read access to Contents and Pull requests on your repos, or the output of <code className="font-mono">gh auth token</code>. It's kept encrypted in
-        this app's file. Signed out, it's kept only until you close the app.
+        PR Summaries reads pull requests with your GitHub, which you connect once in Alto. It never holds a token of yours. Connect GitHub in Alto's Settings, then
+        summarize again.
       </p>
       <div className="mt-4 flex gap-2">
-        <input type="password" autoComplete="off" aria-label="Token" placeholder="github_pat_…" value={value} onChange={(e) => setValue(e.target.value)} className={INPUT} />
-        <button type="submit" disabled={!value.trim() || checking} className={BUTTON}>
-          Save
+        <button type="button" onClick={() => void alto.openSettings().catch(() => {})} className={BUTTON}>
+          Connect GitHub
         </button>
-        {onCancel && (
-          <button type="button" onClick={onCancel} className={QUIET}>
-            Cancel
-          </button>
-        )}
+        <button type="button" onClick={onCancel} className={QUIET}>
+          Not now
+        </button>
       </div>
-      {problem && <p className="mt-2 text-[13px] text-rose-600 dark:text-rose-400">{problem}</p>}
-    </form>
+    </section>
   );
 }
 
@@ -112,7 +81,7 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
         <p className="mt-1 text-[15px] leading-snug font-medium">{s.title}</p>
       </header>
       <div className="px-5 py-5 sm:px-6">
-        <Markdown text={s.markdown} />
+        <Markdown key={s.key} text={s.markdown} />
       </div>
       <footer className="flex items-center gap-3 border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground sm:px-6">
         {unsaved ? (
@@ -140,10 +109,6 @@ function SummaryView({ s, onAgain, busy, unsaved, onSave }: { s: Saved; onAgain?
 function App({ store }: { store: Store }) {
   // Whether this person may keep and remove summaries: on a host, as their role says while the page is open.
   const canWrite = useCanWrite(store.worker);
-  // A pasted token, the fallback; used only while Alto has no GitHub for this app (`needToken` says why).
-  const [token, setToken] = useState("");
-  const [needToken, setNeedToken] = useState<string>();
-  const [editingToken, setEditingToken] = useState(false);
   const [saved, setSaved] = useState<Saved[]>([]);
   const [read, setRead] = useState(false);
   // What this browser kept from before the file moved to a host goes into it, into the person's own file only.
@@ -153,13 +118,15 @@ function App({ store }: { store: Store }) {
   const [shown, setShown] = useState<string>();
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  // How the last try ended, when not with a summary: in words, or with no GitHub in Alto for this app ("connect": Connect
+  // GitHub shows above the form). One state, so the two never show together.
+  const [ended, setEnded] = useState<{ words: string } | "connect">();
+  const setProblem = (words: string | undefined) => setEnded(words === undefined ? undefined : { words });
   const [unsaved, setUnsaved] = useState<Unsaved>();
   const abort = useRef<AbortController>(undefined);
 
   useEffect(() => {
-    void store.summaries().then((list) => (setSaved(list), setRead(true)), (e: unknown) => setProblem(`Couldn't read your summaries: ${message(e)}`));
-    void store.token().then(setToken, () => {});
+    void store.summaries().then((list) => (setSaved(list), setRead(true)), (e: unknown) => setProblem(`Couldn't read your summaries: ${errorText(e)}`));
     return store.watch(setSaved);
   }, [store]);
   const name = useAppName();
@@ -176,7 +143,7 @@ function App({ store }: { store: Store }) {
       setSaved(list);
       setShown(list.find((p) => sameRef(p.ref, entry.ref))?.key);
     } catch (e) {
-      setUnsaved({ entry, replacing, why: message(e), retry: isRetryable(e) });
+      setUnsaved({ entry, replacing, why: errorText(e), retry: isRetryable(e) });
       setShown(entry.key);
     }
   }
@@ -197,21 +164,15 @@ function App({ store }: { store: Store }) {
     setLog([]);
     const { signal } = controller;
     const log = (line: string) => setLog((prev) => [...prev, line]);
-    // Alto's GitHub first; a pasted token only when Alto has none to offer (it then shows Connect GitHub itself).
-    let viaAlto = !needToken || !token;
+    // Through Alto's GitHub alone. With none to offer, Connect GitHub shows (and Alto's own notice).
     const read = async () => {
       try {
-        return await fetchPr(ref, viaAlto ? ALTO_TOKEN : token, signal);
+        return await fetchPr(ref, ALTO_TOKEN, signal);
       } catch (e) {
         signal.throwIfAborted();
-        if (!viaAlto || !isUnavailable(e)) throw e;
-        viaAlto = false;
-        if (!token) {
-          setNeedToken("Alto has no GitHub connected for this app. Connect it in Alto Settings → Connections, then summarize again.");
-          return;
-        }
-        setNeedToken("Alto has no GitHub connected for this app, so it uses your pasted token.");
-        return fetchPr(ref, token, signal);
+        if (!isUnavailable(e)) throw e;
+        setEnded("connect");
+        return;
       }
     };
     try {
@@ -232,8 +193,8 @@ function App({ store }: { store: Store }) {
       // one there before this run began never is, whatever the clock said then (store.put).
       await save(entry, existing);
     } catch (e) {
-      if (!signal.aborted) setProblem(githubProblem(e, ref, viaAlto));
-      else if (signal.reason?.name !== "AbortError") setProblem(message(signal.reason));
+      if (!signal.aborted) setProblem(githubProblem(e, ref));
+      else if (signal.reason?.name !== "AbortError") setProblem(errorText(signal.reason));
     } finally {
       controller.abort();
       setBusy(undefined);
@@ -254,23 +215,9 @@ function App({ store }: { store: Store }) {
 
   const current = unsaved && unsaved.entry.key === shown ? unsaved.entry : saved.find((s) => s.key === shown);
 
-  let body: ReactNode;
-  // The token form only when Alto has no GitHub for this app and no token is pasted yet, or to change the token.
-  if ((needToken && !token) || editingToken)
-    body = (
-      <TokenForm
-        store={store}
-        why={needToken}
-        onSaved={(t) => {
-          setToken(t);
-          setEditingToken(false);
-        }}
-        onCancel={token || needToken ? () => (setEditingToken(false), setNeedToken(undefined)) : undefined}
-      />
-    );
-  else
-    body = (
+  const body: ReactNode = (
       <>
+        {ended === "connect" && <ConnectGithub onCancel={() => setEnded(undefined)} />}
         {canWrite ? (
           <form onSubmit={submit} className="mx-auto flex max-w-3xl gap-2" aria-label="Summarize a pull request">
             <input aria-label="Pull request" placeholder="https://github.com/owner/repo/pull/123" value={input} onChange={(e) => setInput(e.target.value)} className={INPUT} />
@@ -281,7 +228,7 @@ function App({ store }: { store: Store }) {
         ) : (
           <p className="mx-auto max-w-3xl text-[13.5px] text-muted-foreground">View only</p>
         )}
-        {problem && <p className="mx-auto mt-4 max-w-3xl rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-300">{problem}</p>}
+        {ended && ended !== "connect" && <p className="mx-auto mt-4 max-w-3xl rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-300">{ended.words}</p>}
         {busy && (
           <section className="mx-auto mt-6 max-w-3xl rounded-lg border border-border bg-card px-4 py-3" aria-label="Progress">
             <div className="flex items-center gap-3 text-[13.5px]">
@@ -321,7 +268,7 @@ function App({ store }: { store: Store }) {
                       aria-label={`Remove ${s.ref}`}
                       onClick={async () =>
                         (await confirm({ title: `Remove the summary of ${s.ref}?`, text: "A new one means summarizing it again.", action: "Remove" })) &&
-                        void store.remove(s.key).then(setSaved, (e: unknown) => setProblem(message(e)))
+                        void store.remove(s.key).then(setSaved, (e: unknown) => setProblem(errorText(e)))
                       }
                       className="-mr-2 grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
@@ -352,11 +299,6 @@ function App({ store }: { store: Store }) {
             <GitPullRequest className="size-4" aria-hidden />
             <AppName />
           </button>
-          {needToken && token && !editingToken && (
-            <button type="button" onClick={() => setEditingToken(true)} className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground">
-              <KeyRound className="size-3.5" aria-hidden /> GitHub token
-            </button>
-          )}
         </div>
       </header>
       <main className="px-4 pt-8 pb-16">{body}</main>
@@ -367,5 +309,5 @@ function App({ store }: { store: Store }) {
 const root = createRoot(document.getElementById("root")!);
 openStore().then(
   (store) => root.render(<App store={store} />),
-  (e: unknown) => root.render(<p className="mx-auto mt-16 max-w-md px-4 text-center text-[13.5px] text-muted-foreground">Your summaries can't be opened right now: {message(e)}</p>),
+  (e: unknown) => root.render(<p className="mx-auto mt-16 max-w-md px-4 text-center text-[13.5px] text-muted-foreground">Your summaries can't be opened right now: {errorText(e)}</p>),
 );

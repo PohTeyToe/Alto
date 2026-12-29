@@ -1,0 +1,36 @@
+/*
+ * The kit's solid button and the muted one beside it. In the shared --kit-* tokens that Alto's shell has too,
+ * so a page of the shell's draws the same without the rest of the base kit: the page of an app by itself
+ * (the mini shell). An
+ * app's own names for them come first (--solid and so on, in the base kit), which a part of it may set for itself.
+ */
+.solid-btn,
+.muted-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--solid, var(--kit-solid));
+  color: var(--on-solid, var(--kit-on-solid));
+  white-space: nowrap;
+}
+.solid-btn:is(:hover, :focus-visible) {
+  opacity: 0.88;
+}
+.solid-btn:disabled {
+  opacity: 0.35;
+}
+/* Beside a solid one, or where an outline is too much. */
+.muted-btn {
+  background: var(--press, var(--kit-press));
+  color: var(--ink, var(--kit-ink));
+}
+.muted-btn:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--press, var(--kit-press)), var(--ink, var(--kit-ink)) 7%);
+}
+.muted-btn:disabled {
+  color: var(--ink-4, var(--kit-ink-4));
+}

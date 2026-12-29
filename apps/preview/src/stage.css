@@ -1,0 +1,155 @@
+.stage,
+.viewer,
+.viewer > .skeleton-reveal,
+.skeleton-reveal-now {
+  position: relative;
+  height: 100%;
+}
+.viewer > .skeleton-reveal {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* What scrolls clears the bar and the controls, and fades out under the bar. */
+.pdf-scroll,
+.table-scroll,
+.text-scroll,
+.picture-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+/* The shape of what comes, while it does. */
+.shape {
+  height: 100%;
+  padding: 56px 16px 64px;
+}
+.shape.is-pdf,
+.shape.is-text {
+  max-width: 852px;
+  margin: 0 auto;
+}
+.shape.is-audio {
+  display: grid;
+  align-content: center;
+  grid-template-rows: 120px;
+  max-width: 752px;
+  margin: 0 auto;
+}
+
+/* A viewer's controls, over the foot of the page. */
+.tools {
+  position: absolute;
+  inset: auto 8px 12px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.tools > .pill {
+  max-width: 100%;
+  pointer-events: auto;
+}
+.tools > .is-wide {
+  width: 640px;
+}
+.zoom {
+  justify-content: center;
+  min-width: 52px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.tools .seg {
+  flex: none;
+  width: 72px;
+  height: 28px;
+}
+.fact {
+  padding: 0 10px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.quiet {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* What there is to say when no viewer shows. */
+.notice-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 56px 24px;
+  text-align: center;
+}
+.notice-name {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.notice-page > :is(button, .field, .progress) {
+  margin-top: 8px;
+}
+.notice-page > .field {
+  width: 240px;
+}
+.progress {
+  width: 200px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.progress > div {
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  transition: scale 150ms linear;
+}
+.arriving {
+  position: absolute;
+  inset: auto 0 28px;
+  display: grid;
+  justify-items: center;
+}
+.sending {
+  position: absolute;
+  top: 47px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 16px);
+  padding-left: 12px;
+}
+.sending > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sending > .progress {
+  flex: none;
+  width: 96px;
+}
+.drop {
+  position: absolute;
+  inset: 8px;
+  z-index: 4;
+  border: 2px solid var(--navy);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pick), transparent 40%);
+  pointer-events: none;
+}
+.rename {
+  display: grid;
+  gap: 8px;
+}

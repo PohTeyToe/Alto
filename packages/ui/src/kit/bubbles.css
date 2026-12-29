@@ -45,6 +45,19 @@
 .bubbles > .is-last:not(:last-child) {
   margin-bottom: 9px;
 }
+.bubbles > .is-plain {
+  align-self: stretch;
+  max-width: 100%;
+  margin-bottom: 9px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+.bubbles > .is-plain.is-mine {
+  align-self: flex-end;
+  margin-bottom: 0;
+}
 .bubbles > .is-typing {
   display: flex;
   align-items: center;

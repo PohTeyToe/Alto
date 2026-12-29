@@ -1,12 +1,13 @@
-// What Blueprints' page reads for each of its routes (main.tsx draws it): read whole when you open a route, and again
+// What Blueprints' page reads for each of its routes (the page draws it): read whole when you open a route, and again
 // as the file changes while it is on screen (liveRead).
-import type { ReviewSummary } from "../backend/src/reviews";
-import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/store";
+import type { ReviewSummary } from "../backend/src/reviews-schema";
+import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/schema";
 import { call } from "./page";
 
-/** A blueprint's id in a path, as the backend's store.ts ID has it. */
+/** A blueprint's id in a path, as the backend's ID has it. */
 const ID = "[a-z0-9][a-z0-9-]{0,39}";
-import { loadReview, loadReviews, type ReviewData, type ReviewsData } from "./reviews";
+import { loadReview, type ReviewData } from "./review-detail";
+import { loadReviews, type ReviewsData } from "./review-list";
 
 export type Listed = Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string };
 type Removed = Pick<Blueprint, "id" | "title" | "kind" | "version" | "updated">;
@@ -75,7 +76,7 @@ export type Shown =
   | { name: "problem"; text: string; back?: string };
 
 /**
- * A blueprint's page as it is now, which is a read of it, or at version `at`, which isn't (backend/src/index.ts): the
+ * A blueprint's page as it is now, which is a read of it, or at version `at`, which isn't: the
  * gardener looks at a blueprint sooner the more it is read, so only opening one counts.
  */
 const pageOf = (id: string, at?: number) => call<Page>(`/blueprints/${id}${at === undefined ? "" : `?version=${at}`}`);

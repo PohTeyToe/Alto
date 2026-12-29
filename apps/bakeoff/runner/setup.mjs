@@ -1,5 +1,5 @@
-// A run's base's setup (store.ts RunBase.setup: `npm install`), in the run's folder at /work, after its base's files
-// and before the agent starts. runner.ts runs it in a container of the run's own, behind the run's firewall, as `node`
+// A run's base's setup (shared/runs.ts RunBase.setup: `npm install`), in the run's folder at /work, after its base's files
+// and before the agent starts. setUp runs it in a container of the run's own, behind the run's firewall, as `node`
 // with no capabilities, under root's 5-minute timer (setupScript), as base.sh runs. argv[1] is JSON: { commands, ignored }:
 // the commands, or null for those the base's own bakeoff.json names ({ "setup": [...] }), if it has one; and what the
 // runner never keeps (ignored.ts).

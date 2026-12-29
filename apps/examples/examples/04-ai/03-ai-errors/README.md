@@ -1,6 +1,6 @@
 # Handle an AI error
 
-Help people decide whether to retry when an AI request fails. [The host](host/src/host.tsx) can replace the echo model with a service that throws `new AiError(code, message)`. The app catches a `CloudError` with the corresponding code.
+Help people decide whether to retry when an AI request fails. [The site](host/src/host.tsx) can replace the echo model with a service that throws `new AiError(code, message)`. The app catches a `CloudError` with the corresponding code.
 
 ## Try it
 

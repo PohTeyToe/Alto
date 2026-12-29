@@ -16,10 +16,10 @@
 // - Prerendered pages, their RSC payloads, static files and static metadata
 //   routes become bundle files, and so does public/, as is.
 // - Route handlers are bundled from source into /_alto/server.js, one
-//   `export default { fetch }` module (runtime.ts), declared as the
+//   `export default { fetch }` module, declared as the
 //   manifest's alto.server. The Alto cloud runs it as the app's server Worker;
 //   the sandbox's service worker sends the page's requests for those routes
-//   there, or to the page (page.ts), which runs it when there is no cloud.
+//   there, or to the page, which runs it when there is no cloud.
 //   Model strings use the AI SDK's gateway provider, answered by Alto.
 //   `"use generative"` modules are compiled for the server with the app's own
 //   compiler, the one withAui's loader runs in `next build`.
@@ -36,8 +36,8 @@
 //   .env name whose value a bundle file but code holds. A .env value is looked
 //   for when it could be a secret: 8 characters or more, with a digit or a
 //   symbol, and not a bare URL origin.
-// - The Alto APIs the app's source calls go in the manifest's alto.apis
-//   (../apis.ts): the build reads the app's own files, never node_modules.
+// - The Alto APIs the app's source calls go in the manifest's alto.apis:
+//   the build reads the app's own files, never node_modules.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns about dynamic pages and middleware, and
 //   `next/image` is built unoptimized.
@@ -53,8 +53,8 @@ import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inHead, linkManifest, manifestPath } from "../../../app-bundle/src/swbn/boot-manifest.ts";
-import { ApiUses, scriptLanguage, type Uncommented } from "../apis.ts";
-import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../default-manifest.ts";
+import { ApiUses, scriptLanguage, type Uncommented } from "../build/apis.ts";
+import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../build/default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
 

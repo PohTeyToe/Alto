@@ -6,75 +6,27 @@
 // once they say yes (alto-ui/move-in). Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the stickies
 // on the ground, the controls floating over them.
 import "./styles.css";
-import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, StickyNote02Icon } from "@hugeicons/core-free-icons";
 import { openBoard, type BoardFile, type LiveBoardFile } from "../../shared/board-file";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useLiveBoard } from "../../shared/use-live-board";
-import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
-import { type Sent } from "alto-ui/begun";
-import type { Thing } from "alto-ui/since";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
-import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
-import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
-import { MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { Bar, Confirm, Icon, IconButton, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import type { Kept } from "alto-ui/shared-draft";
+import { useKept, useUnkeptNote } from "alto-ui/shared-kept";
+import { useMoveIn } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
-import type { Statewire } from "statewire";
-import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
+import { MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
+import { Sticky } from "./sticky";
+import { BLANK, MOVE_WORDS, QUEUE, boardIn, kept, localSend, movesOf, optimistic, wholeOf, type Send } from "./sync";
 
-
-const NAMES: Record<Color, string> = { yellow: "Yellow", pink: "Pink", blue: "Blue", green: "Green", purple: "Purple", gray: "Gray" };
-
-/** The board's commands, as the page sends them: the file's, or this browser's own. */
-type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
 type Connection = Parameters<typeof Toasts>[0]["connection"];
 /** A board in this browser has no connection to lose. */
 const HERE: Connection = { reconnect: () => {}, degraded: false };
-
-/** This page's changes the file hasn't answered yet, made in the board as the file has it: a sticky shows as it is put up, and stays where it is let go. `again`: the board may have the change already, as with a draft's queue. */
-function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { localMeta: unknown }, again = false) {
-  if (sent.localMeta === MOVING) return;
-  const [id] = command.params;
-  if (command.method === "add") {
-    const [, color, x, y, text = ""] = command.params;
-    if (!draft.notes.some((n) => n.id === id)) draft.notes.push({ id, color, text, ...place(x, y), at: Date.now() });
-    return;
-  }
-  if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id || !asSeen(n.text, command.params[1])));
-  const note = draft.notes.find((n) => n.id === id);
-  if (!note) return;
-  if (command.method === "write") note.text = written(note, command.params[1], command.params[2], again)?.text ?? note.text;
-  if (command.method === "paint") note.color = command.params[1];
-  if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
-}
-
-/** How a draft's page sends (alto-ui/begun useQueue): each command is of one sticky, and one moved on needn't have been where it was before. */
-const QUEUE = {
-  apply: (draft: State, sent: Sent) => optimistic(draft, sent as unknown as Statewire.Command<Commands>, { localMeta: undefined }, true),
-  parts: (sent: Sent): Sent[] => [sent],
-  fewer: (sent: Sent[]): Sent[] => sent.filter(({ method, params: [id] }, i) => !(method === "move" && sent[i + 1]?.method === "move" && sent[i + 1]!.params[0] === id)),
-  things: ({ notes }: State): Thing[] => notes.map(({ id, color, text, x, y }) => ({ id, color, text, x, y })),
-  state: (things: Thing[]): State => ({ notes: things.map((thing) => ({ at: 0, ...thing }) as unknown as Note) }),
-  touches: ({ params: [id] }: Sent): string[] => [id as string],
-  words: "text",
-  beside: (thing: Thing): Thing => ({ ...thing, id: crypto.randomUUID(), ...place((thing.x as number) + 24, (thing.y as number) + 24) }),
-  make: (add: Thing[], change: Thing[], remove: string[], now: ReadonlyMap<string, Thing>): Sent[] => [
-    ...add.map(({ id, color, x, y, text }) => ({ method: "add", params: [id, color, x, y, text] })),
-    ...change.flatMap(({ id, text, color, x, y }) => [
-      ...(text === undefined ? [] : [{ method: "write", params: [id, text, now.get(id)?.text] }]),
-      ...(color === undefined ? [] : [{ method: "paint", params: [id, color] }]),
-      ...(x === undefined && y === undefined ? [] : [{ method: "move", params: [id, x ?? now.get(id)?.x, y ?? now.get(id)?.y] }]),
-    ]),
-    ...remove.map((id) => ({ method: "remove", params: [id, now.get(id)?.text] })),
-  ],
-  past: ({ method, params: [id] }: Sent, before: Sent[]) => (method === "remove" ? before.filter((sent) => sent.params[0] !== id) : undefined),
-};
-/** The commands that make a board. */
-const wholeOf = ({ notes }: State): Sent[] => notes.map(({ id, color, x, y, text }) => ({ method: "add", params: [id, color, x, y, text] }));
 
 /**
  * The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it
@@ -95,7 +47,7 @@ function LiveBoard(board: LiveBoardFile) {
     return (
       <>
         <Waiting connection={connection} worker={worker} what="stickies" />
-        <Bar />
+        <AppBar />
       </>
     );
   return (
@@ -106,85 +58,11 @@ function LiveBoard(board: LiveBoardFile) {
   );
 }
 
-/** What a new board has on it. */
-const BLANK: State = { notes: [] };
-
-/** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
-const LOCAL_KEY = "stickies";
-const localKey = (file?: string) => (file ? `${LOCAL_KEY}:${file}` : LOCAL_KEY);
-
-/** The stickies in a kept text, with those that are as they were in `was` the same ones; undefined when it holds none. */
-function boardIn(text: string, was?: State): State | undefined {
-  try {
-    const state = JSON.parse(text) as State;
-    if (Array.isArray(state.notes)) return { notes: sameItems(state.notes, was?.notes) };
-  } catch {
-    // Nothing kept there.
-  }
-  return undefined;
-}
-const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
-
-/** How many stickies go before it is looked at again who can open the board. */
-const STEP = 20;
-
-/** How the stickies this browser kept under `keys` move into the file `to` (alto-ui/move-in): oldest first, each under its own id and where it was. */
-function movesOf(keys: string[], to: string, board: () => State, add: (...note: Parameters<Commands["add"]>) => Promise<unknown>): MoveIn[] {
-  // They are one person's, so those of one key don't make the board one in use for the next.
-  const ours = new Set(keys.flatMap((key) => kept(key)?.notes.map((n) => n.id) ?? []));
-  const began = !board().notes.length;
-  return keys.map((key) => ({
-    key,
-    to,
-    read: () => {
-      const state = kept(key);
-      return state && { parts: state.notes.map(({ id, color, x, y, text }) => ({ id, what: { color, x, y, text } })) };
-    },
-    empty: () => began && board().notes.every((n) => ours.has(n.id)),
-    there: (id) => {
-      const note = board().notes.find((n) => n.id === id);
-      return note && { color: note.color, x: note.x, y: note.y, text: note.text };
-    },
-    next: (left) => left.slice(0, STEP),
-    add: async (parts, got) => {
-      for (const { id, what } of parts) {
-        const { color, x, y, text } = what as Note;
-        await add(id, color, x, y, text);
-        got(id);
-      }
-    },
-    copy: ({ id: of, what }, id) => {
-      const note = what as Note;
-      return [{ of, part: { id, what: { ...note, ...place(note.x + 16, note.y + 16) } } }];
-    },
-    drop: () => localStorage.removeItem(key),
-  }));
-}
-
-const MOVE_WORDS: MoveWords = {
-  moving: "Moving your stickies from this device…",
-  parts: (n) => `${n} ${n === 1 ? "sticky" : "stickies"}`,
-  file: "this board",
-  elsewhere: { text: "Some stickies you made signed out may still be only on this device", detail: "To finish, open the board they were moving into in this browser." },
-};
-
 /** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that has it open shares it (alto-ui/shared-kept). */
 function LocalBoard({ storage }: { storage: string }) {
   const [state, put, unkept] = useKept<State>(storage, boardIn, () => ({ notes: [] }));
   const { note, close, refused } = useUnkeptNote("board", unkept);
-  const [send] = useState<Send>(() => {
-    const change = (next: (notes: Note[]) => Note[]) => {
-      if (put((s) => ({ notes: next(s.notes) }))) refused();
-    };
-    const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
-    return {
-      add: async (id, color, x, y, text = "") => change((notes) => (notes.some((n) => n.id === id) ? notes : [...notes, { id, color, text, ...place(x, y), at: Date.now() }])),
-      write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from, true)?.text ?? n.text } : n))),
-      paint: async (id, color) => edit(id, { color }),
-      move: async (id, x, y) => edit(id, place(x, y)),
-      remove: async (id, saw) => change((notes) => notes.filter((n) => n.id !== id || !asSeen(n.text, saw))),
-    };
-  });
+  const [send] = useState<Send>(() => localSend(put, refused));
   return <Board state={state} send={send} canEdit note={note} onCloseNote={close} />;
 }
 
@@ -302,7 +180,7 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
         )}
       </main>
       {/* After the board, which scrolls under it: the bar is over what comes before it. */}
-      <Bar viewOnly={!canEdit} onAdd={canEdit ? () => add() : undefined} />
+      <AppBar viewOnly={!canEdit} onAdd={canEdit ? () => add() : undefined} />
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this sticky?" action="Remove" onAction={() => remove(removing!)}>
         It's gone for everyone on the board.
       </Confirm>
@@ -311,117 +189,32 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
   );
 }
 
-/**
- * One sticky: its words, typed into where it is; at its head a handle that moves it, by a drag or the arrow keys; and
- * at its foot its color and Remove. The handle and the foot show under the pointer or the caret. `placed`: it stands
- * where it was put, and can be moved; in a list it does neither.
- */
-function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemove }: {
-  note: Note;
-  canEdit: boolean;
-  placed: boolean;
-  focus: boolean;
-  onWrite: (text: string, from: string) => Promise<Kept>;
-  onPaint: (color: Color) => void;
-  onMove: (x: number, y: number) => Promise<boolean>;
-  onRemove: () => void;
-}) {
-  const draft = useSharedDraft(note.text, onWrite);
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!focus) return;
-    box.current?.focus();
-    box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
-  }, [focus]);
-  /** Where it is while it is in hand, and after until the board has it there. */
-  const [held, setHeld] = useState<{ x: number; y: number; dragging: boolean }>();
-  useEffect(() => {
-    if (held && !held.dragging && held.x === note.x && held.y === note.y) setHeld(undefined);
-  }, [held, note.x, note.y]);
-  const at = held ?? note;
-
-  /** Lets it go at `to`: it stays there, unless the board refuses. */
-  const drop = (to: { x: number; y: number }) => {
-    if (to.x === note.x && to.y === note.y) return setHeld(undefined);
-    setHeld({ ...to, dragging: false });
-    void onMove(to.x, to.y).then((moved) => !moved && setHeld(undefined));
-  };
-  function grab(e: PointerEvent<HTMLButtonElement>) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const handle = e.currentTarget;
-    handle.setPointerCapture(e.pointerId);
-    const from = { px: e.clientX, py: e.clientY, x: at.x, y: at.y };
-    let to = { x: from.x, y: from.y };
-    const move = (ev: globalThis.PointerEvent) => {
-      to = place(from.x + ev.clientX - from.px, from.y + ev.clientY - from.py);
-      setHeld({ ...to, dragging: true });
-    };
-    const end = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", end);
-      handle.removeEventListener("pointercancel", end);
-      drop(to);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
-  }
-  /** The arrow keys move it a step, a long one with Shift. */
-  function nudge(e: KeyboardEvent) {
-    const step = e.shiftKey ? 64 : 16;
-    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    drop(place(at.x + by[0]!, at.y + by[1]!));
-  }
-
+function AppBar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
   return (
-    <li className={held?.dragging ? "sticky is-held" : "sticky"} data-color={note.color} style={placed ? { left: at.x, top: at.y } : undefined}>
-      {canEdit && placed && (
-        <button type="button" className="sticky-handle" aria-label="Move" onPointerDown={grab} onKeyDown={nudge}>
-          <Icon name={DragDropHorizontalIcon} />
-        </button>
-      )}
-      <textarea ref={box} aria-label="Sticky" placeholder={canEdit ? "Write something" : ""} maxLength={MAX_CHARS} readOnly={!canEdit} {...draft} />
-      {canEdit && (
-        <div className="pill sticky-tools">
-          <Menu label="Color" align="end" side="top" width={160} trigger={<IconButton icon={ColorsIcon} label="Color" />}>
-            {COLORS.map((c) => (
-              <Item key={c} media={<span className="sticky-dot" data-color={c} />} checked={c === note.color} onSelect={() => onPaint(c)}>
-                {NAMES[c]}
-              </Item>
-            ))}
-          </Menu>
-          <IconButton icon={Delete02Icon} label="Remove" onClick={onRemove} />
-        </div>
-      )}
-    </li>
-  );
-}
-
-function Bar({ viewOnly, onAdd }: { viewOnly?: boolean; onAdd?: () => void }) {
-  return (
-    <header className="bar">
-      <div className="bar-side">
-        <h1 className="pill is-words">
-          <Icon name={StickyNote02Icon} />
-          <span><AppName /></span>
-        </h1>
-        {onAdd && (
-          <div className="pill">
-            <IconButton icon={Add01Icon} label="New sticky" onClick={onAdd} />
-          </div>
-        )}
-      </div>
-      <div className="bar-side">
-        {viewOnly && (
-          <p className="pill is-words">
-            <span>View only</span>
-          </p>
-        )}
-      </div>
-    </header>
+    <Bar
+      left={
+        <>
+          <h1 className="pill is-words">
+            <Icon name={StickyNote02Icon} />
+            <span><AppName /></span>
+          </h1>
+          {onAdd && (
+            <div className="pill">
+              <IconButton icon={Add01Icon} label="New sticky" onClick={onAdd} />
+            </div>
+          )}
+        </>
+      }
+      right={
+        <>
+          {viewOnly && (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -433,16 +226,16 @@ function Page(shown: BoardFile) {
       <div className="alone" role="alert">
         <p>{shown.problem}</p>
       </div>
-      <Bar />
+      <AppBar />
     </>
   );
 }
 
 async function start(): Promise<BoardFile> {
   return (await openBoard("Stickies", {
-    localKey,
-    hasKept: (id) => !!kept(localKey(id)),
-    moveIn: () => Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)),
+    storageKey: "stickies",
+    hasKept: (key) => !!kept(key),
+    moveIn: (prefix) => Object.keys(localStorage).filter((key) => key === prefix || key.startsWith(`${prefix}:`)),
   })) ?? { problem: "Open Stickies from Alto's Home." };
 }
 

@@ -1,9 +1,9 @@
-// The one script of the worker's own pages (members-only.ts SIGN_IN_SCRIPT). The members-only refusal's Sign in is the
-// shell's own signIn(), once only and keeping the #fragment. The Discord gate's page (discord-gate.ts) keeps the #fragment
+// The one script of the worker's own pages (SIGN_IN_SCRIPT). The members-only refusal's Sign in is the
+// shell's own signIn(), once only and keeping the #fragment. The Discord gate's page keeps the #fragment
 // the same way on its way to Discord, and looks again when someone comes back from the invite or from another window.
 // Built with the landing page, whose files are for everyone.
-import { altoDesktop } from "../src/lib/alto-desktop";
-import { keepReturn, leave, resumeHandoff, signIn } from "../src/lib/sign-in";
+import { altoDesktop } from "../src/platform/desktop/alto-desktop";
+import { keepReturn, leave, resumeHandoff, signIn } from "../src/account/sign-in/sign-in";
 
 resumeHandoff();
 

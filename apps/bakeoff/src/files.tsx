@@ -8,7 +8,7 @@ import { highlight } from "alto-ui/highlight";
 import { ChevronDown, ChevronRight, FileCode, Folder, GitCommitHorizontal, GitCompare, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { LIMITS, type Detail, type File, type Run } from "../backend/src/store";
+import { LIMITS, type Detail, type File, type Run } from "../shared/runs";
 import { compare, isBinary, seedOf, totals, type Base, type Change, type Compared } from "./compare";
 import { makerOf, size, titleOf, took } from "./words";
 

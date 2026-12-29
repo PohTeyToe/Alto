@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at e3dd686f7fe2d533ea3e682ee0230b54e091ab0d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
@@ -134,8 +134,9 @@ export const isUpdateRequired = (e: unknown): e is Refusal => e instanceof Error
 /** The one line a refusal prints: what the board needs, what this CLI is, and the command that updates it. */
 export function updateLine(e: Refusal, cliDir = CLI_DIR): string {
   const board = ((e.data ?? {}) as UpdateRequiredData).board;
-  const which = board?.version ? `Board ${board.version}` : "this board";
-  const needs = board?.contract !== undefined ? ` (contract ${board.contract}; this one, ${CLI_VERSION}, speaks ${CLI_CONTRACT})` : "";
+  // The line ends in a command to run: of the board's words only what has a version's and a number's shape is in it.
+  const which = typeof board?.version === "string" && /^\d+\.\d+\.\d+[\w.+-]{0,30}$/.test(board.version) ? `Board ${board.version}` : "this board";
+  const needs = Number.isSafeInteger(board?.contract) ? ` (contract ${board!.contract}; this one, ${CLI_VERSION}, speaks ${CLI_CONTRACT})` : "";
   return `${edition.cli}: update required: ${which} needs a newer ${cliName()}${needs}. Update it: ${updateCommand(cliDir)}`;
 }
 

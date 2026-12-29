@@ -16,11 +16,12 @@
 // a few typed arrays a commit, some 50 bytes an object in all, at most FETCH_OBJECTS of them; every object the walk
 // reads or meets is counted against the request's budget (objects.ts) at what it costs.
 import { zlibSync } from "fflate";
-import type { Repo } from "../src/git";
-import { parentsAt, targetOf, treeAt } from "../src/links";
-import { DEFLATE_COST, entryAt, entryHeader, OFS_DELTA, REF_DELTA } from "../src/pack";
-import { bytesOf, hexOf, ReadTooMuch, withBudget, budgetNow, type Made, type PackObjects } from "./objects";
-import { Sha1 } from "./sha1";
+import type { Repo } from "../shared/git";
+import { bytesOf, hexOf } from "../shared/hex";
+import { parentsAt, targetOf, treeAt } from "../shared/links";
+import { DEFLATE_COST, entryAt, entryHeader, OFS_DELTA, REF_DELTA } from "../shared/pack-format";
+import { ReadTooMuch, withBudget, budgetNow, type Made, type PackObjects } from "./objects";
+import { Sha1 } from "../shared/sha1";
 import type { SqlFs } from "./sqlfs";
 
 /** How much of the pack is made at a time. */

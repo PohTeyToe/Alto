@@ -90,7 +90,7 @@ async function applySeed(db: IDBDatabase, seed: Seed): Promise<"written" | "kept
   return "written";
 }
 
-/** What the embedded editor does with the workspace it's given (main.ts). */
+/** What the embedded editor does with the workspace it's given. */
 interface EmbedHost {
   /** Opens the workbench on the workspace folder, with `open` (paths in it) open. */
   start(folder: string, open?: string[]): Promise<void>;

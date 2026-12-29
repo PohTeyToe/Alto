@@ -4,13 +4,13 @@
 import { AlignBottomIcon, AlignHorizontalCenterIcon, AlignLeftIcon, AlignRightIcon, AlignTopIcon, AlignVerticalCenterIcon, Copy01Icon, DashedLine01Icon, DashedLine02Icon, Delete02Icon, DistributeHorizontalCenterIcon, DistributeVerticalCenterIcon, GroupItemsIcon, LayerBringForwardIcon, LayerBringToFrontIcon, LayerSendBackwardIcon, LayerSendToBackIcon, MoreHorizontalIcon, PencilEdit02Icon, Route01Icon, ShapesIcon, SolidLine01Icon, SquareLock02Icon, SquareUnlock02Icon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TextBoldIcon, TextFontIcon, TextItalicIcon, UngroupItemsIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Item as Row, Line, Menu, NumberField, Pop, Segments, Sub } from "alto-ui/kit";
 import { useLayoutEffect, useRef, useState } from "react";
-import { COLORS, SHAPES, SIZES, type Fill, type Item, type Kind } from "../backend/src/board";
-import type { Actions, View } from "./board";
-import type { Box } from "./geometry";
+import { COLORS, SHAPES, SIZES, type Fill, type Item, type Kind } from "../shared/board";
+import type { Actions } from "./board";
+import type { View } from "./viewport";
+import { clamp, type Box } from "../shared/geometry";
 import { FILL_ROWS, FontField, HeadField, Named, RouteField, SHAPE_ICONS, SHAPE_NAMES, Swatches, WidthField, colorName, paint } from "./pickers";
 
 const WORDY: Kind[] = ["shape", "note", "text"];
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 /** `box`: what is picked, on the board. `onEdit`: writes in the one item picked, when it takes words. */
 export function StyleBar({ picked, box, view, narrow, actions, onEdit }: { picked: readonly Item[]; box: Box; view: View; narrow: boolean; actions: Actions; onEdit?: () => void }) {

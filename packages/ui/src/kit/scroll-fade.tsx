@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type HTMLAttributes } from "react";
 import { cx } from "./cx";
 
-// An entry of its own, with scroll-fade.css, so Alto's shell loads it without the rest of the kit.
+// An entry of its own, with alto-ui/kit/scroll-fade.css, so Alto's shell loads it without the rest of the kit.
 /** What scrolls fades out at an edge while there is more past it. `x`: it scrolls sideways. Its place gives it its size. */
 export function ScrollFade({ x, className, children, ...props }: { x?: boolean } & HTMLAttributes<HTMLDivElement>) {
   const node = useRef<HTMLDivElement>(null);

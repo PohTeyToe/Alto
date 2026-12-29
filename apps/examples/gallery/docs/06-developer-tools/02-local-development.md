@@ -8,7 +8,7 @@ Already built something in the browser? [Start from an Alto draft](#start-from-a
 
 ## Create a project
 
-In an empty working directory, run these commands in a macOS or Linux shell.
+In an empty working directory, run these commands in a terminal on macOS or Linux.
 
 ```sh
 mkdir reading-time

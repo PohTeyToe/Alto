@@ -3,7 +3,7 @@
 // item starts as for everyone is in the settings.
 import { ArrowUpRight01Icon, Cursor02Icon, EraserIcon, HandGrabIcon, HighlighterIcon, Image01Icon, PencilIcon, SolidLine01Icon, StickyNote02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Item as Row, Line, Menu, NumberField, Pop } from "alto-ui/kit";
-import { COLORS, SHAPES, SIZES, type Settings, type Shape } from "../backend/src/board";
+import { COLORS, SHAPES, SIZES, type Settings, type Shape } from "../shared/board";
 import type { Tool } from "./board";
 import { FILL_ROWS, SHEETS, FontField, Named, RouteField, SHAPE_ICONS, SHAPE_NAMES, Swatches, WidthField, colorName, paint } from "./pickers";
 

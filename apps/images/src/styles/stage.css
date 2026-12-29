@@ -1,0 +1,215 @@
+/* The picture on its ground. A drag moves it with no tool in hand. */
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage[data-grab] {
+  cursor: grab;
+}
+.stage[data-grab][data-dragging] {
+  cursor: grabbing;
+}
+.sheet {
+  position: absolute;
+}
+.sheet > .skeleton-reveal {
+  position: absolute;
+  inset: 0;
+  grid-template: 100% / 100%;
+}
+.skeleton-reveal-now:has(> .picture) {
+  height: 100%;
+}
+/* Squares show where it is see-through. */
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  background: repeating-conic-gradient(var(--squares) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px;
+  box-shadow: var(--shadow-card);
+  transition: border-radius 200ms var(--ease), opacity 400ms var(--ease);
+}
+:root {
+  --squares: #f1f1f1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --squares: #2e2e2e;
+  }
+}
+/* Its corners are its own once something is done close to them. */
+.page:has(.dock[data-tool]) .picture {
+  border-radius: 0;
+}
+.picture[data-near] {
+  image-rendering: pixelated;
+}
+
+/* A brush, as wide as what it changes. */
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  border: 1.5px solid #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px #00000066, inset 0 0 0 1px #00000033;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.ring[hidden] {
+  display: none;
+}
+
+/* What is drawn on it. */
+.marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.marks text {
+  font-family: var(--font);
+  font-weight: 500;
+  stroke: none;
+  white-space: pre;
+}
+.marks .mark-hit {
+  stroke: transparent;
+}
+.marks[data-picks] .mark-hit {
+  pointer-events: stroke;
+  cursor: move;
+}
+.marks[data-picks] rect.mark-hit {
+  pointer-events: all;
+}
+.mark-box {
+  stroke: var(--navy);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.mark-grip {
+  fill: #ffffff;
+  stroke: var(--navy);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  cursor: nwse-resize;
+}
+/* Where the brush went, until the picture shows what it did. */
+.brush {
+  stroke: #2463eb;
+  opacity: 0.4;
+}
+.brush[data-waits] {
+  animation: brush-waits 700ms ease-in-out infinite alternate;
+}
+@keyframes brush-waits {
+  to {
+    opacity: 0.18;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brush[data-waits] {
+    animation: none;
+  }
+}
+/* Words as they are written, where they will stand. */
+.writing {
+  position: absolute;
+  display: grid;
+  min-width: 1ch;
+  translate: -50% -50%;
+  font-family: var(--font);
+  font-weight: 500;
+  text-align: center;
+  white-space: pre;
+  outline: 1.5px solid var(--navy);
+  outline-offset: 4px;
+  border-radius: 1px;
+}
+.writing > * {
+  grid-area: 1 / 1;
+}
+.writing > span {
+  visibility: hidden;
+}
+.writing > textarea {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  white-space: inherit;
+  resize: none;
+  outline: 0;
+}
+.writing > textarea::placeholder {
+  color: inherit;
+  opacity: 0.4;
+}
+
+/* A comment: its writer's face on the point it is about, the lower left corner. */
+.pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px 16px 16px 3px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  translate: 0 -100%;
+  transition: scale 150ms var(--ease);
+  transform-origin: 0 100%;
+}
+.pin-at {
+  position: absolute;
+}
+button.pin:is(:hover, :focus-visible, [data-open]) {
+  scale: 1.1;
+}
+.pin[data-resolved] {
+  opacity: 0.7;
+}
+.talk-pop {
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: min(420px, 70dvh);
+  overflow-y: auto;
+}
+.new-comment {
+  position: absolute;
+  padding: 8px;
+}
+/* The part one is about: with its pin under the pointer, or open. */
+.part {
+  position: absolute;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--navy) 8%, transparent);
+  box-shadow: 0 0 0 1.5px var(--navy);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+.part[data-drawn],
+.pin-at:has(.pin:is(:hover, :focus-visible, [data-open])) + .part {
+  opacity: 1;
+}

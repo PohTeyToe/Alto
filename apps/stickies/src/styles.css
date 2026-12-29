@@ -1,25 +1,7 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Stickies' own. */
 @import "alto-ui/kit.css";
+@import "../../shared/paper.css";
 
-/* A sticky's paper: the one color on the page that is the person's own. Each has a dark sheet, not the light one dimmed. */
-:root {
-  --paper-yellow: #fdf0a6;
-  --paper-pink: #fbd3df;
-  --paper-blue: #cde2fb;
-  --paper-green: #cfeccf;
-  --paper-purple: #e0d7fb;
-  --paper-gray: #ebebeb;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper-yellow: #5a4f14;
-    --paper-pink: #5c2a3a;
-    --paper-blue: #1e3f60;
-    --paper-green: #23492b;
-    --paper-purple: #3c3066;
-    --paper-gray: #3a3a3a;
-  }
-}
 [data-color="yellow"] {
   --paper: var(--paper-yellow);
 }

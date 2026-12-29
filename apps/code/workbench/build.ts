@@ -1,5 +1,5 @@
-// Builds the workbench the Code app runs (apps/code): Code-OSS's web build (gulp vscode-web-min) from source at
-// the pinned tag, with our patches (patches/), trimmed (trim.ts) and copied into public/vscode/, which `vite build`
+// Builds the workbench the Code app runs: Code-OSS's web build (gulp vscode-web-min) from source at
+// the pinned tag, with our patches (patches/), trimmed and copied into public/vscode/, which `vite build`
 // puts in the bundle. Code-OSS is MIT; Microsoft's own web build is licensed for development devices only.
 //
 //   node apps/code/workbench/build.ts                     clones the tag into ~/.cache/alto/vscode-<version> (or reuses it)
@@ -20,7 +20,7 @@ const VERSION = "1.151.1";
 const COMMIT = "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d";
 
 /**
- * What `alto push` takes (scripts/relay.ts, 128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
+ * What `alto push` takes (128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
  * and distro image); the build warns past it.
  */
 const RELAY_CAP = 85 * 2 ** 20;

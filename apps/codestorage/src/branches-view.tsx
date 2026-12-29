@@ -1,0 +1,150 @@
+import { CloudError } from "@alto-os/sdk";
+import { Button, ConfirmButton, confirm, Input } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
+import { GitBranch } from "lucide-react";
+import { type ReactNode } from "react";
+import { madeBy } from "../shared/history";
+import { showMarks } from "alto-ui/hidden-marks";
+import { Avatar, When, whoOf } from "./ui";
+import { head, moveTo } from "./committed";
+import { go, setBranch } from "./navigation";
+import { render } from "./render";
+import { repo, server } from "./repository";
+import { fail, say } from "./say";
+import { branch, canWrite, setIsFile, setPath, setView } from "./state";
+import { BADGE, Box, Dot, Empty, Grow, ITEM, LIST, META, PAGE, PAGE_TITLE, summary, TOOLBAR } from "./ui";
+
+// --- Branches
+
+export async function branchesView(): Promise<ReactNode> {
+  const def = await repo.defaultBranch();
+  const names = await repo.branches();
+  const row = async (b: string) => {
+    const [top] = await repo.log(b, 1);
+    const a = top && madeBy(top);
+    return (
+      <li key={b} className={ITEM}>
+        <span className="grid min-w-0 flex-1 gap-1">
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              title={showMarks(`Show ${b}`)}
+              className="max-w-full truncate rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-meta text-brand outline-none hover:bg-brand/15 focus-visible:ring-2 focus-visible:ring-ring/50"
+              onClick={async () => {
+                setBranch(b);
+                moveTo(await repo.head(b));
+                await go(() => (setView("code"), setPath(""), setIsFile(false)));
+              }}
+            >
+              {showMarks(b)}
+            </button>
+            {b === branch && <span className={BADGE}>showing</span>}
+          </span>
+          {top && a ? (
+            <span className={META}>
+              <Avatar name={a.name} email={a.email} size={16} />
+              Updated <When ms={a.time} /> {`by ${whoOf(a)}`}
+              <Dot />
+              <span className="min-w-0 truncate">{summary(top)}</span>
+            </span>
+          ) : (
+            <span className={META}>No commits</span>
+          )}
+        </span>
+        {canWrite && b !== def && (
+          <span className="flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                try {
+                  await repo.setDefaultBranch(b);
+                } catch (e) {
+                  return fail(e);
+                }
+                say(`${b} is the default branch: clones check it out.`);
+                await render();
+              }}
+            >
+              Make default
+            </Button>
+            <ConfirmButton
+              ask="Delete?"
+              onConfirm={() =>
+                void (async () => {
+                  try {
+                    await repo.deleteBranch(b);
+                  } catch (e) {
+                    // As git branch -d: commits no other branch or tag has would go with it, and nothing brings them back.
+                    if (!(e instanceof CloudError && e.code === "unmerged")) throw e;
+                    if (!(await confirm({ title: showMarks(`Delete ${b}?`), text: "Some of its commits may be on no other branch or tag. Those can't be brought back.", action: "Delete" }))) return;
+                    await server!.deleteBranch(b, true);
+                  }
+                  if (branch === b) {
+                    setBranch(def);
+                    moveTo(await repo.head(def));
+                  }
+                  say(`Deleted ${b}.`);
+                  await render();
+                })().catch(fail)
+              }
+            >
+              Delete
+            </ConfirmButton>
+          </span>
+        )}
+      </li>
+    );
+  };
+  const group = async (title: string, list: string[]) =>
+    list.length ? (
+      <Box head={<strong className="font-medium">{title}</strong>}>
+        <ul aria-label={title} className={LIST}>
+          {await Promise.all(list.map(row))}
+        </ul>
+      </Box>
+    ) : null;
+  const others = names.filter((b) => b !== def);
+  return (
+    <section aria-label="Branches" className={PAGE}>
+      <div className={TOOLBAR}>
+        <h2 className={PAGE_TITLE}>Branches</h2>
+        <Grow />
+        {canWrite && (
+          <form
+            className="flex gap-1.5"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const name = (e.currentTarget.elements.namedItem("name") as HTMLInputElement).value.trim();
+              if (!name || !head) return;
+              try {
+                await repo.createBranch(name, head);
+                say(`Made ${name} from ${branch}.`);
+                setBranch(name);
+                moveTo(head);
+                await render();
+              } catch (e) {
+                // The store's reason, in its own words (this page's, or the server's answer).
+                say(errorText(e));
+              }
+            }}
+          >
+            <Input name="name" placeholder="new-branch" aria-label="New branch name" spellCheck={false} className="h-control w-44 font-mono text-meta" />
+            <Button type="submit" size="sm" disabled={!head}>
+              <GitBranch />
+              {showMarks(`New branch from ${branch}`)}
+            </Button>
+          </form>
+        )}
+      </div>
+      {names.length ? (
+        await group("Default", names.includes(def) ? [def] : [])
+      ) : (
+        <Empty>
+          <p>Branches start with the first commit.</p>
+        </Empty>
+      )}
+      {await group("Other branches", others)}
+    </section>
+  );
+}

@@ -4,8 +4,9 @@
 import { UserIcon } from "@hugeicons/core-free-icons";
 import { Avatar } from "alto-ui/kit";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { PEER_COLORS, type Where } from "../backend/src/doc";
+import { PEER_COLORS, type Where } from "../shared/doc";
 import { usePlaced } from "./placed";
+import { offsetOf, placeAt } from "./words";
 import "./peers.css";
 
 /** Someone else on the page: the page they have it open in, their name and picture as far as Alto has said them, their color, and where they are. */
@@ -18,30 +19,6 @@ const Flag = ({ cursor }: { cursor: Cursor }) => (
     <span>{cursor.name ?? "Someone"}</span>
   </>
 );
-
-/** A block's words as they count: its text, and a line break as one character. */
-const COUNTED = NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT;
-const counted = (row: HTMLElement) =>
-  document.createTreeWalker(row, COUNTED, { acceptNode: (n) => (n.nodeType === Node.TEXT_NODE || n.nodeName === "BR" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
-/** How many characters into a block's words a place in its element is. */
-function offsetOf(row: HTMLElement, node: Node, offset: number): number {
-  const before = document.createRange();
-  before.selectNodeContents(row);
-  before.setEnd(node, offset);
-  return before.toString().length + before.cloneContents().querySelectorAll("br").length;
-}
-/** The place in a block's element that many characters into its words: its end where the block has fewer. */
-function placeAt(row: HTMLElement, at: number): [Node, number] {
-  const walk = counted(row);
-  let left = at;
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    const long = node.nodeType === Node.TEXT_NODE ? node.textContent!.length : 1;
-    if (node.nodeType === Node.TEXT_NODE && left <= long) return [node, left];
-    if (node.nodeType !== Node.TEXT_NODE && left < 1) return [node.parentNode!, [...node.parentNode!.childNodes].indexOf(node as ChildNode)];
-    left -= long;
-  }
-  return [row, row.childNodes.length];
-}
 
 /**
  * Where this page's own person is, to say to the file: their selection in the page's words, the blocks they picked

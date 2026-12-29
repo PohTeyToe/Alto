@@ -1,8 +1,8 @@
 // Which public exports of Alto's two packages the examples use: @alto-os/sdk (what an app imports, and the
-// build tools that make it a bundle) and @alto-os/host (what a site that embeds apps imports).
+// build tools that make it a bundle) and @alto-os/shell (what a site that embeds apps imports).
 //
-// The exports are the packages' own in this repo (packages/sdk, packages/host), as main has them: each
-// entry of its public-exports.json (".", "./server", …), named by its module specifier: "@alto-os/host/react".
+// The exports are the packages' own in this repo (packages/sdk, packages/shell), as main has them: each
+// entry of its public-exports.json (".", "./server", …), named by its module specifier: "@alto-os/shell/react".
 // An example uses a name when a file under examples/ imports it (`import { AltoApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter
 // (`import.meta.resolve("@alto-os/sdk/next")` uses its default export).
@@ -17,9 +17,9 @@ import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } fr
 import { join, relative, resolve } from "node:path";
 import { parseSync } from "vite";
 
-export const PACKAGES = ["@alto-os/sdk", "@alto-os/host"];
+export const PACKAGES = ["@alto-os/sdk", "@alto-os/shell"];
 
-/** Per entry ("@alto-os/sdk", "@alto-os/host/server", …), sorted names. */
+/** Per entry ("@alto-os/sdk", "@alto-os/shell/server", …), sorted names. */
 export type Names = Record<string, string[]>;
 
 export type Node = { type: string; [key: string]: unknown };
@@ -39,7 +39,7 @@ const nameOf = (n: unknown) => {
 
 /**
  * Each entry of a package in this repo, by its specifier, and the names it exports: its public-exports.json, the names
- * npm gets, which Alto's pre-push check (scripts/check-exports.mjs) holds equal to what the entries export, approved
+ * npm gets, which Alto's pre-push check holds equal to what the entries export, approved
  * names and those pending a decision.
  */
 export function packageExports(packageDir: string): { name: string; version: string; exports: Names } {
@@ -54,7 +54,7 @@ export function packageExports(packageDir: string): { name: string; version: str
   return { name, version, exports };
 }
 
-/** The entry a module specifier names, when it is one of PACKAGES' ("@alto-os/host/server"). */
+/** The entry a module specifier names, when it is one of PACKAGES' ("@alto-os/shell/server"). */
 function entryOf(specifier: string): string | undefined {
   return PACKAGES.some((p) => specifier === p || specifier.startsWith(`${p}/`)) ? specifier : undefined;
 }
@@ -114,7 +114,7 @@ export interface Report {
   /** Per entry: exported names the examples use, and those they don't. */
   covered: Names;
   missing: Names;
-  /** Names an example imports that the packages don't export: "@alto-os/host/server AiThing (examples/x.ts)". */
+  /** Names an example imports that the packages don't export: "@alto-os/shell/server AiThing (examples/x.ts)". */
   unknown: string[];
   count: { covered: number; total: number };
 }

@@ -13,7 +13,10 @@ export interface Kept<S> {
   state(): S;
   /** Takes what other windows wrote since; whether anything changed. */
   sync(): boolean;
-  /** Changes it: `make` is laid over what is kept now, never over what this window last saw. Why the browser didn't keep it, if so. */
+  /**
+   * Changes it: `make` is laid over what is kept now, never over what this window last saw. Why the browser didn't keep it, if
+   * so. It is laid again over what another window writes since: words it leaves out then are gone, whatever was answered before.
+   */
   change(make: (state: S) => S): Unkept | undefined;
   /**
    * Lays this window's changes again over what is kept, which another window may have written without them. One still

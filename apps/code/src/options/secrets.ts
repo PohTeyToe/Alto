@@ -1,5 +1,5 @@
-// The workbench's secrets, kept in the app origin's IndexedDB (../store.ts), which extensions, on the companion origin
-// (extension-host.ts), can't read.
+// The workbench's secrets, kept in the app origin's IndexedDB, which extensions, on the companion origin,
+// can't read.
 import type { OptionModule } from "../options";
 import { deleteSecret, getSecret, secretKeys, setSecret } from "../store";
 

@@ -1,0 +1,73 @@
+/* Under a table: one pill in the middle, with its pages and what to do with what is selected. */
+.table-foot {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  height: 56px;
+  padding: 0 calc(8px + var(--beside));
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.table-foot .pill {
+  grid-column: 2;
+  color: var(--ink);
+}
+/* Who Put back lets in again has a line of its own, whole on a phone too. */
+.table-foot.is-told {
+  height: auto;
+  min-height: 56px;
+  padding-block: 8px;
+}
+.table-foot.is-told > .path-note {
+  grid-column: 1 / -1;
+  text-align: center;
+  white-space: normal;
+}
+.table-pages,
+.table-chosen {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.table-foot .skeleton-reveal {
+  flex: none;
+  align-items: center;
+  justify-items: center;
+}
+.table-count {
+  display: block;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table-foot .tb {
+  padding: 0 10px 0 8px;
+}
+.table-foot .table-size {
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.table-foot .is-danger:not([aria-disabled="true"]) {
+  color: var(--danger);
+}
+/* With little room, what can be done is by its icon alone. */
+@container (max-width: 640px) {
+  .table-foot .tb:not(.table-size) {
+    width: 28px;
+    justify-content: center;
+    padding: 0;
+  }
+  .table-foot .tb > span {
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .table-count > span {
+    display: none;
+  }
+}

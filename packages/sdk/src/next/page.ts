@@ -7,15 +7,15 @@
 //   only there: signed out they answer 401 sign-in-required (the client shows
 //   "Sign in to continue"), and with the cloud down or absent 503
 //   cloud-unavailable. Only with no Alto shell (a tab of its own, or a
-//   site's embed through @alto-os/host) does the page run the same module itself
+//   site's embed through @alto-os/shell) does the page run the same module itself
 //   (/_alto/server.js, `export default { fetch }`).
 // - Requests to the Vercel AI Gateway with Alto's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
 // @alto-os/sdk loads on first use: it reads the document when it starts.
-import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
-import { SERVER_REDIRECT_HEADER } from "../../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../protocol/src/ai-gateway.ts";
+import { SERVER_REDIRECT_HEADER } from "../../../protocol/src/cloud-headers.ts";
 
 const client = () => import("../index.ts");
 
@@ -40,7 +40,7 @@ let server: Promise<Server> | undefined;
 const local = () => (server ??= import(SERVER_URL).then((m: { default: Server }) => m.default));
 
 /**
- * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/host says `site` in
+ * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/shell says `site` in
  * its hello. Alto's shell always answers hello, as itself (one that doesn't answer counts as the shell: its requests
  * then fail as the cloud's).
  */
@@ -90,7 +90,7 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
   }
 }
 
-/** Alto's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
+/** Alto's AI gateway in the page: the Vercel gateway protocol, served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
   if (request.headers.get("authorization") !== `Bearer ${ALTO_GATEWAY_KEY}`) {
     return gatewayError(401, "authentication_error", "Alto answers AI gateway calls made with its own key only.");

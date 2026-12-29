@@ -1,4 +1,4 @@
-// A block's words, two ways: the inline Markdown the file keeps (backend/src/doc.ts says which), and runs of text with
+// A block's words, two ways: the inline Markdown the file keeps (shared/doc.ts says which), and runs of text with
 // their marks, which the editor turns into Lexical's nodes and back (editor.ts). A place in a block is an offset in
 // its plain text, where a line break counts one.
 
@@ -6,7 +6,7 @@ export const MARKS = ["bold", "italic", "underline", "strike", "code", "highligh
 export type Mark = (typeof MARKS)[number];
 export const BIT: Record<Mark, number> = { bold: 1, italic: 2, underline: 4, strike: 8, code: 16, highlight: 32 };
 
-import { COLORS, type Color } from "../backend/src/doc";
+import { COLORS, linkEnd, MAX_LINK, type Color } from "../shared/doc";
 
 /** The colors words can be written in, and stand on: a name each (doc.ts), which the page draws in its own light and dark (styles.css). */
 export { COLORS, type Color };
@@ -70,7 +70,8 @@ export const personOf = (href: string | undefined): string | undefined => (href 
 const DATE = /^date:(\d{4}-\d\d-\d\d)$/;
 export const dateOf = (href: string | undefined): string | undefined => {
   const day = DATE.exec(href ?? "")?.[1];
-  return day && !Number.isNaN(Date.parse(day)) ? day : undefined;
+  // Date can roll February 29 into March. Its ISO date must match the day as written.
+  return day && new Date(day).toJSON()?.startsWith(day) ? day : undefined;
 };
 /** Whether a link is a person or a day tagged in the words, which goes nowhere. */
 export const isTag = (href: string | undefined): boolean => !!(personOf(href) || dateOf(href));
@@ -91,8 +92,9 @@ export function linkOf(typed: string): string | undefined {
   if (!text || /\s/.test(text)) return undefined;
   if (PAGE.test(text) || isTag(text)) return text;
   const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
-  // A ")" would end the link where Markdown writes it.
-  return /^(https?:\/\/|mailto:)[^\s]+$/i.test(href) && href.length <= 2000 ? href.replace(/\)/g, "%29") : undefined;
+  if (!/^(https?:\/\/|mailto:)[^\s]+$/i.test(href) || href.replace(/%2[89]/g, ")").length > MAX_LINK) return undefined;
+  // Every version of Pages ends a link at a plain ")", so none is written; nor a "(" that would take the ")" after the link.
+  return href.includes(")") || linkEnd(`${href}))`, 0) !== href.length ? href.replace(/[()]/g, (ch) => (ch === "(" ? "%28" : "%29")) : href;
 }
 
 // Markdown
@@ -152,7 +154,7 @@ function tokens(md: string): Token[] {
       out.push({ t: "[" });
       i++;
     } else if (md.startsWith("](", i)) {
-      const end = md.indexOf(")", i + 2);
+      const end = linkEnd(md, i + 2);
       const href = end < 0 ? undefined : linkOf(md.slice(i + 2, end));
       if (href) out.push({ t: "](", href });
       else text(ch);
@@ -235,6 +237,8 @@ export function toMarkdown(runs: Run[]): string {
     }
   }
   let out = "";
+  // Keep the last run until we know whether its final "=" would join a highlight's opening or closing "==".
+  let words = "";
   let marks = 0;
   let href: string | undefined;
   let color: Color | undefined;
@@ -247,7 +251,9 @@ export function toMarkdown(runs: Run[]): string {
     const changed = marks ^ next;
     const close = (changed & marks & BIT.highlight ? "==" : "") + (changed & marks & BIT.strike ? "~~" : "") + (changed & marks & BIT.underline ? "</u>" : "") + (changed & marks & BIT.italic ? "*" : "") + (changed & marks & BIT.bold ? "**" : "");
     const open = (changed & next & BIT.bold ? "**" : "") + (changed & next & BIT.italic ? "*" : "") + (changed & next & BIT.underline ? "<u>" : "") + (changed & next & BIT.strike ? "~~" : "") + (changed & next & BIT.highlight ? "==" : "");
-    out += (href && to !== href ? `](${href})` : "") + close + tint + open + (to && to !== href ? "[" : "");
+    const between = (href && to !== href ? `](${href})` : "") + close + tint + open + (to && to !== href ? "[" : "");
+    if (between.startsWith("==")) words = words.replace(/=$/, "\\=");
+    out += words + between;
     marks = next;
     href = to;
   };
@@ -257,7 +263,7 @@ export function toMarkdown(runs: Run[]): string {
     let end = i;
     while (end < letters.length && letters[end]!.marks === now && letters[end]!.href === to && letters[end]!.color === c && letters[end]!.bg === b) end++;
     const text = letters.slice(i, end).map((l) => l.ch).join("");
-    out += now & BIT.code ? `\`${text.replace(/[\\`]/g, "\\$&")}\`` : escaped(text);
+    words = now & BIT.code ? `\`${text.replace(/[\\`]/g, "\\$&")}\`` : escaped(text);
     i = end;
   }
   turn(0, undefined);

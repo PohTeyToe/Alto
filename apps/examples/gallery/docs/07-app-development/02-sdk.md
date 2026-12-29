@@ -1,6 +1,6 @@
 # Use the app SDK
 
-Import `@alto-os/sdk` in the page that runs **inside** Alto. It connects the page to the shell, the current file and services the person can choose to use. A site that displays an app uses [`@alto-os/host`](../03-embed-an-app.md) on the outside.
+Import `@alto-os/sdk` in the page that runs **inside** Alto. It connects the page to the shell, the current file and services the person can choose to use. A site that displays an app uses [`@alto-os/shell`](../03-embed-an-app.md) on the outside.
 
 Looking up a method? Open the [App SDK reference](#/app-sdk) or go straight to [files](#/sdk-files), [Statewire](#/statewire-api), [AI](#/sdk-ai) or [integrations](#/sdk-integrations).
 
@@ -28,7 +28,7 @@ async function describeLaunch() {
 describeLaunch().then(console.log).catch(console.error);
 ```
 
-`ready()` resolves to version information. It doesn’t wait for a backend, sign the person in or grant a permission. `onSite()` identifies a website using the host package. Both a plain tab and an Alto window can return `false`.
+`ready()` resolves to version information. It doesn’t wait for a backend, sign the person in or grant a permission. `onSite()` identifies a website using `@alto-os/shell`. Both a plain tab and an Alto window can return `false`.
 
 For a short startup transition, call `const show = alto.delayShow()` before the first paint. Call `show()` in a `finally` block as soon as the page can show useful content or an error. Alto only holds the frame for a few seconds.
 

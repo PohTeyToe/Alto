@@ -1,5 +1,5 @@
 // The other people in a file, where each of them is: a caret in what they are writing, what they have selected, a block
-// they picked whole, and their pointer over a board, each with their name on a flag. After Pages' (apps/pages peers.tsx).
+// they picked whole, and their pointer over a board, each with their name on a flag. After Pages'.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
@@ -18,7 +18,7 @@ function Flag({ person: { name, image } }: { person: PersonThere }) {
     setTurned(flag.parentElement!.getBoundingClientRect().left + flag.offsetWidth > document.documentElement.clientWidth - 8);
   });
   return (
-    <span ref={node} className="who-flag" data-turned={turned || undefined}>
+    <span ref={node} className="who-flag" translate="no" data-turned={turned || undefined}>
       <Avatar name={name} image={image} size={16} />
       <span>{name}</span>
     </span>
@@ -61,6 +61,6 @@ export const PersonPointer = ({ person, x, y }: { person: PersonThere; x: number
     <svg width="18" height="18" viewBox="0 0 18 18">
       <path d="M2 1.5l13.5 7.2-6.1 1.6-3 5.9z" />
     </svg>
-    <span className="who-name">{person.name}</span>
+    <span className="who-name" translate="no">{person.name}</span>
   </span>
 );

@@ -1,6 +1,6 @@
 /*
  * What the components on Radix need of Tailwind beside the tokens: how they come and go (animate-in, animate-out), and
- * Radix's states as variants. Part of styles.css; Alto's shell, which has tokens of its own, imports it alone.
+ * Radix's states as variants. Part of alto-ui/styles.css; Alto's shell, which has tokens of its own, imports it alone.
  */
 @import "tw-animate-css";
 

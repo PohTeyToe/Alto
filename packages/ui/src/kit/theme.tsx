@@ -2,7 +2,7 @@
 // person have this app the other way. What they chose stays in this browser, which forgets it when it clears the app's data.
 import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useSyncExternalStore } from "react";
-import { IconButton } from "./index";
+import { IconButton } from "./icon-button";
 
 // None on a server.
 const SYSTEM = globalThis.matchMedia?.("(prefers-color-scheme: dark)");

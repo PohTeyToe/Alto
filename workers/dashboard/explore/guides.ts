@@ -9,7 +9,7 @@ import { archive, exampleProject, type Project } from "./projects.ts";
 import { projectUrl, timetable as TIMETABLE } from "../../../apps/examples/gallery/published.ts";
 import { docTerms } from "./doc-terms.ts";
 import { escape, writeWords } from "./words.ts";
-import { makeAppKit } from "../../../scripts/app-kit.ts";
+import { makeAppKit } from "../../../scripts/apps/app-kit.ts";
 import { starterProjects } from "./starters.ts";
 
 const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
@@ -143,7 +143,7 @@ async function pages(watch: (path: string) => void): Promise<Content> {
     if (!doc || (id && !doc.headings.some((h) => h.id === id))) throw new Error(`docs: search destination ${key} is missing`);
   }
   // The file readers use for the Library walkthrough. Keep it downloadable without an account.
-  const sample = join(gallery, "docs/Timetable.pdf");
+  const sample = join(gallery, "docs/timetable.pdf");
   watch(sample);
   files.set(TIMETABLE, readFileSync(sample));
   files.set("/explore/llms.txt", llms(index));
@@ -162,7 +162,7 @@ function llms(pages: Doc[]) {
     "",
     "> Alto is a desktop in the browser. Apps are web bundles. A hosted file can run its own backend and offer tools to agents.",
     "",
-    "Open https://alto-os.com/ or read the guides at https://alto-os.com/docs. Alto is a developer preview (https://alto-os.com/docs/developer-preview). Some features require an account and access to a connected computer is limited.",
+    "Open https://alto-os.com/ or read the guides at https://alto-os.com/docs. Alto is a developer preview (https://alto-os.com/docs/developer-preview). Some features require an account and access to hosts that run agents is limited.",
     "",
     "## Start here",
     "",
@@ -173,7 +173,7 @@ function llms(pages: Doc[]) {
     "- [App SDK](https://alto-os.com/explore/docs/app-sdk.md)",
     "- [LiveWorker runtime](https://alto-os.com/explore/docs/liveworker-runtime.md)",
     "- [Statewire](https://alto-os.com/explore/docs/statewire-api.md)",
-    "- [Embed an app](https://alto-os.com/explore/docs/host-api.md)",
+    "- [Embed an app](https://alto-os.com/explore/docs/shell-api.md)",
     "- [Use the CLI](https://alto-os.com/explore/docs/cli.md)",
     "- [Board HTTP routes](https://alto-os.com/explore/docs/board-contract.md)",
     "",
@@ -255,7 +255,7 @@ export function docs(files: boolean | "downloads" = true): Plugin {
         if (file.type === "chunk" && file.facadeModuleId) chunks.set(file.facadeModuleId, file.fileName);
       }
       const modules = (doc?: Doc) => [
-        chunks.get(join(import.meta.dirname, "Docs.tsx")),
+        chunks.get(join(import.meta.dirname, "docs.tsx")),
         doc && chunks.get("\0" + CHAPTER + chapterOf(doc)),
       ].filter((file) => file !== undefined);
       writeWords(out, "docs", { title: "Docs", description: "Get started with Alto, share a file or build an app.", article: listed(index), modules: modules() });

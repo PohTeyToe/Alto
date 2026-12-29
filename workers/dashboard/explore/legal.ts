@@ -1,6 +1,6 @@
-// The privacy policy and the terms (legal/*.md), at /privacy and /terms for anyone (pages.ts): made into HTML when the
+// The privacy policy and the terms (legal/*.md), at /privacy and /terms for anyone: made into HTML when the
 // page is built, as the module "virtual:legal" for the page, and each as a page of its own beside the landing page's
-// (explore/privacy.html, explore/terms.html), which already holds the words (words.ts).
+// (explore/privacy.html, explore/terms.html), which already holds the words.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Marked } from "marked";

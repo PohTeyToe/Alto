@@ -1,5 +1,5 @@
-// What an app's info is drawn with (index.tsx), and Library's of anything else (apps/browse): its rows, its parts under a
-// name that folds them, the shape of each while it is read, and how an app and what it uses look. Drawn with app-info.css.
+// What an app's info is drawn with (AppInfo), and Library's of anything else: its rows, its parts under a
+// name that folds them, the shape of each while it is read, and how an app and what it uses look. Drawn with alto-ui/app-info.css.
 import { AtIcon, BotIcon, ChatGptIcon, CheckmarkBadge01Icon, ClaudeIcon, ClipboardIcon, Files01Icon, GithubIcon, Globe02Icon, GoogleGeminiIcon, GoogleIcon, Mic01Icon, Notification03Icon, ServerStack01Icon, SparklesIcon, SquareLock02Icon, Wifi01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useId, useState, type ReactNode } from "react";

@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { UPDATER_MODELS } from "@shared/protocol";
+import { UPDATER_MODELS } from "../../shared/protocol";
 import {
   Button,
   DropdownMenu,

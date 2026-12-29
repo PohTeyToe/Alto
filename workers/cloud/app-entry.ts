@@ -1,42 +1,46 @@
 // AppEntry: the Worker entrypoint for an app's own origin and a file's address: who calls, and the way to its
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, movesRead, storageDid, type StorageDid } from "./identity/did/did-alias";
 import { randomId } from "./b64";
-import { NOT_OFFERED, isOffered } from "./offers";
+import { NOT_OFFERED, isOffered } from "./apps/store/offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { ipBucket } from "../dashboard/src/livefile/protocol";
+import { ipBucket } from "../dashboard/src/files/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
-import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
-import { type Deployed } from "./deploy";
+import { shellOnlyCall } from "../../packages/protocol/src/shell-calls";
+import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./identity/auth/dbat";
+import { type Deployed } from "./apps/deployment/deploy";
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../dashboard/src/lib/cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, CLIENT_IP_HEADER, DEVICE_HEADER, ROLE_CAP_PARAM, SERVER_REDIRECT_HEADER, SHELL_CALL_HEADER, roleCapOf } from "../../packages/protocol/src/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../../packages/app-bundle/src/swbn/release";
 import { hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
-import { proofKey } from "./auth";
-import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./oauth";
+import { proofKey } from "./identity/auth/auth";
+import { liveWorkerId, parseLiveWorkerId, type Role } from "../../packages/protocol/src/live-workers";
+import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./identity/oauth/oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
-import { isOldObject, toRunner } from "./runner-reset";
-import { leaving, readRequestCapped } from "./bodies";
-import { ALTO_GATEWAY_KEY } from "./ai";
-import { ROOT, baseName, fileAt } from "./drive";
+import { isOldObject, toRunner } from "./runtime/runner/runner-reset";
+import { leaving, readRequestCapped } from "./platform/bodies";
+import { ALTO_GATEWAY_KEY } from "./ai/gateway";
+import { ROOT, baseName, fileAt } from "./files/drive/tree";
 import { parseGitAddress } from "../dashboard/src/lib/address";
-import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
-import { withoutCookies } from "./cookies";
-import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
+import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./identity/auth/signed-url";
+import { withoutCookies } from "./identity/auth/cookies";
+import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./identity/auth/token";
 import { NO_STORE, fail, json } from "./answers";
-import type { AppPerson } from "./people";
-import type { AppStore, KeysRefusal } from "./app-store";
-import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
+import type { AppPerson } from "./identity/accounts/people";
+import type { AppStore, KeysRefusal } from "./apps/store/app-store";
+import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
+import type { Drive } from "./files/drive/owner";
 import { AGENT_REFUSED } from "./names";
-import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./guest-id";
-import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
-import { guestApp } from "./guest";
-import { readableRedirect } from "./server-redirect";
-import { type Call, type Env, LIMITS, appHeaders, log, platformKeys, safeDecode, shellOrigins, signedOut, urlKey, withoutParams, withoutPlatformHeaders } from "./worker";
+import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./files/guests/guest-id";
+import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
+import { guestApp } from "./files/guests/guest";
+import { readableRedirect } from "./runtime/network/server-redirect";
+import { type Call, appHeaders, safeDecode, signedOut, withoutParams, withoutPlatformHeaders } from "./runtime/requests";
+import { type Env, LIMITS, shellOrigins } from "./platform/config";
+import { log } from "./platform/log";
+import { platformKeys, urlKey } from "./identity/keys";
 
 /**
  * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every
@@ -57,7 +61,7 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
   return new Response(body, { status: 401, headers });
 }
 
-/** Requests at an address whose body AppEntry streamed on to a runner, which reads it (workers/cloud/bodies.ts). */
+/** Requests at an address whose body AppEntry streamed on to a runner, which reads it (workers/cloud/platform/bodies.ts). */
 const streamedOn = new WeakSet<Request>();
 
 /** x-alto-client-version: the display version, percent-encoded by the shell (dot-numbers pass unchanged). */
@@ -158,7 +162,7 @@ const COUNT_SILENT_MS = 30_000;
 /** What the shell names its browser (DEVICE_HEADER). */
 const DEVICE = /^[0-9a-f-]{36}$/;
 
-/** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-alto-client-* headers. */
+/** The shell's own query parameters on an app's WebSocket dial (src/runtime/backend/socket.ts), as the x-alto-client-* headers. */
 const CLIENT_PARAMS = new Set(["alto_v", "alto_b", "alto_h", ROLE_CAP_PARAM]);
 
 /** What a create may send as ?once=. */
@@ -182,13 +186,15 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (url.pathname.startsWith(`${API_PREFIX}agents/`)) return this.#atSession(request, url);
     const token = bearerOf(request);
     if (!token) return signedOut();
-    // An app's own DBAT token (workers/cloud/dbat.ts), from the app's origin: its call never passed through the shell.
+    // An app's own DBAT token (workers/cloud/identity/auth/dbat.ts), from the app's origin: its call never passed through the shell.
     // Else the app token the shell adds to what an app sends through it, from the shell's origin (or a CLI's).
     const direct = peekTokenType(token) === DBAT_TOKEN_TYPE;
     let claims: { sub: string; aud: string; exp?: number; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
     if (direct) {
       try {
-        const c = await verifyDbatToken(token, [await dbatVerifyingKey(this.ctx.exports)], shellOrigins(this.env));
+        // Each is a trip to an object of its own, which may be far away: at once.
+        const [key] = await Promise.all([dbatVerifyingKey(this.ctx.exports), movesRead(this.ctx.exports)]);
+        const c = await verifyDbatToken(token, [key], shellOrigins(this.env));
         claims = { sub: c.sub, aud: c.aud, exp: c.exp, lbl: await labelForId(c.aud) };
         if (c.own) {
           // It names the person by their id in the app: whose that is, only the app's store says.
@@ -210,7 +216,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         return fail("bad-token", e.message, 401);
       }
     } else {
-      const { verifying } = await platformKeys(this.ctx.exports);
+      const [{ verifying }] = await Promise.all([platformKeys(this.ctx.exports), movesRead(this.ctx.exports)]);
       try {
         claims = await verifyAppToken(token, [verifying]);
       } catch (e) {
@@ -307,7 +313,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const device = request.headers.get(DEVICE_HEADER) ?? "";
     // The platform's, as the x-alto-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
-    if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
+    if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli", cap);
     if (target.kind === "network") {
       // The shell runs this build on the person's device: what it may reach is theirs to allow (server-network.ts).
       if (claims.via === "cli") return fail("shell-only", "Only Alto itself says which build a person runs.", 403);
@@ -352,8 +358,15 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // so no file is ever left unnamed.
       const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
       const draft = url.searchParams.has("draft") && !url.searchParams.has("home");
+      const title = baseName(url.searchParams.get("name"), instance.className);
+      const folder = url.searchParams.get("folder") ?? ROOT;
       try {
-        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined);
+        const drive = this.ctx.exports.Drive.getByName(claims.sub);
+        // ?exact: the name as a person typed it in New, which is refused when it is taken. Without it the next free one is made: "Plan (2)".
+        if (url.searchParams.has("exact") && !draft) {
+          const { error }: ReturnType<Drive["change"]> = await drive.change({ op: "new", app, id, name: title, folder });
+          if (error) return fail(error.code, error.message, error.status);
+        } else await drive.add(app, id, title, folder, draft ? { draft: true } : undefined);
       } catch {
         log("drive-add-failed", { app: claims.aud });
         return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);
@@ -666,9 +679,13 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user's id in the app (people.ts) as x-alto-user, and the network its
    * manifest lists plus Alto's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
-   * runs only a build whose network adds no host to what they allowed (server-network.ts).
+   * runs only a build whose network adds no host to what they allowed (server-network.ts). A call that says it
+   * is from a file that is only shown (`cap`, the page's own word: ROLE_CAP_HEADER) only reads: GET and HEAD, and no AI.
    */
-  async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean): Promise<Response> {
+  async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean, cap: "viewer" | undefined): Promise<Response> {
+    // An app's server knows no roles, so what it does for a viewer can't be left to it: such a call only reads.
+    const write = !["GET", "HEAD"].includes(request.method);
+    if (cap && write) return fail("read-only", "This file is only shown here, so its app's server is only read from. Open the file to use it.", 403);
     const started = Date.now();
     const kept = await storageDid(this.ctx.exports, claims.aud);
     const store = appStore(this.ctx.exports, kept);
@@ -697,21 +714,20 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const secrets: { rev: number; values: Record<string, string> } = await store.secrets();
     // One Worker per user too: its AI gateway serves that user's calls with their key.
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
-    // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
+    // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user, the role cap) is in the id.
     const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "alto-server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
-    const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}`, async () => ({
+    const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}${cap ? `:${cap}` : ""}`, async () => ({
       ...config,
       modules: serverModules(code),
       env: { AI_GATEWAY_API_KEY: ALTO_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
-        props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}) },
+        props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}), ...(cap && { cap }) },
       }),
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
     }));
     const headers = forwardedHeaders(request);
     headers.set("x-alto-user", await this.#idIn(kept, claims.sub));
     const target = new URL(path + url.search, `https://${claims.lbl}.apps.auiusercontent.com`);
-    const write = !["GET", "HEAD"].includes(request.method);
     let res: Response;
     try {
       res = await worker.getEntrypoint().fetch(new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }));

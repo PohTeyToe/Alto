@@ -1,5 +1,5 @@
 // Bakeoff's words for times, sizes, runs and errors, which the run list, a run's page and its files share.
-import { AGENTS, type Run, type RunBase } from "../backend/src/store";
+import { AGENTS, type Run, type RunBase } from "../shared/runs";
 
 export const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 export function took(from: number, to: number): string {

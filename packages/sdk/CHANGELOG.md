@@ -8,6 +8,36 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- Breaking, types and answers that now say what Alto does:
+  - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links. An app that still passes
+    one no longer compiles against this version; built with an older one, it is answered as before.
+  - `alto.checkForUpdate()` answers one of its statuses by name, and with `"held"` the `hosts` the new build would reach.
+  - `alto.files.rename()` and `alto.files.folders.create()`, `rename()` and `move()` always answer the name or the folder,
+    or reject: an answer from Alto Cloud that names neither rejects with `"unreachable"`.
+  - `LiveFile` has `unmade` (the file begins in the page and isn't made yet) and `guest` (a draft made without an account).
+  - `alto.files.openInApp()` (the Files app and Library) answers a record, not nothing.
+
+- `alto.agents`: a session (`AgentSession`) may say why its agent doesn't answer now, in `why` (experimental: it may
+  change or go at any time): `"limit"`, its usage limit is used up until `until` (ISO 8601); `"asks"`, its start waits for
+  the person's yes on its host; `"stopped"`. A session that none of the person's hosts lists is no longer `"idle"`: it is
+  `"starting"` in its first minute and `"offline"` after, with `host` and `provider` `""`. `list()` and `watch()` give all
+  of it, whatever version the app is built with.
+- `alto.agents.watch()`: where Alto can't answer the watch (it is away, or can't read the sessions right now), the watch
+  is asked for again by itself, after 1 s, then with growing pauses up to a minute, while anything listens. Before, it
+  stayed silent until the page was loaded again.
+- `alto.shareFile()` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
+  person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
+  answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.
+
+- `alto.experimental.assistant` (experimental: it may change or go at any time): `offer({ tools, starters })` says what the
+  person's assistant may use in the file the page shows, each tool with a name, a description, a JSON Schema and an
+  `execute` that runs in the page, as the person. `open()` opens the assistant's panel at a press. Alto asks the person
+  before a tool first runs in a file, and each time for one marked `outside: true` (it sends, publishes, or can't be taken
+  back). So far only what Alto's own apps offer reaches the assistant: in any other app it does nothing yet.
+- `"alto": { "templates": [{ "name", "path" }] }`: what a new file of the app can start from. Alto shows them in
+  the Templates tab of the app's start page. A press makes a file and opens it at `path`, where the app fills it in.
+- `alto.files.folders.delete`: a folder that isn't empty is no longer refused. Alto asks the person which of its files go
+  to Trash with it, and moves the others to where the folder was. A no is a CloudError "cancelled".
 - `statewireFile`: a page that falls far behind its file loads the file afresh, by itself, instead of working through all it
   missed. What it hadn't sent yet goes out once it is back, each command once.
 - `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to
@@ -18,7 +48,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `cloudTransport`: what was sent before the connection stopped ("Disconnected") isn't given up any more. It goes out once
   connected again, each command once, and its promise stays open until then, so say on the page that it is disconnected.
   Turn it off with `keepCommandsOnStop: false` where a command sets a whole text that somebody else may have changed
-  meanwhile. It needs statewire 0.38.4: with an earlier one such a command fails with "lost", as before.
+  meanwhile. It needs a statewire after 0.38.5: until then such a command fails with "lost", as before.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
   outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
 - `alto()` and `withAlto`: a comment that names an Alto API is no call of it any more. The build added the API to the

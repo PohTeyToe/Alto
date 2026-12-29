@@ -1,4 +1,5 @@
-import { estimateTextWidth, FONT_STACKS, textHeight, textLines, type TextNode } from "../model";
+import { estimateTextWidth, FONT_STACKS, textHeight, textLines } from "../../shared/model/text";
+import type { TextNode } from "../../shared/model/types";
 
 let context: CanvasRenderingContext2D | null = null;
 

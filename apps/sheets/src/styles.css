@@ -1,0 +1,191 @@
+@import "alto-ui/kit.css";
+
+.sheet-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 46px;
+}
+.sheet-format {
+  justify-content: center;
+  width: 46px;
+  font: 12px/16px var(--mono);
+}
+.sheet-formula {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 8px 7px;
+  font: 13px/18px var(--mono);
+}
+.sheet-formula .field:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.sheet-formula .field > textarea {
+  min-height: 0;
+  padding-block: 0;
+  field-sizing: fixed;
+}
+.sheet-formula textarea,
+.sheet-field {
+  scrollbar-width: none;
+}
+.sheet-status {
+  padding: 7px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  max-height: 25%;
+  overflow: auto;
+}
+.sheet-error,
+.sheet td.err {
+  color: var(--danger);
+}
+
+/* The selection and editor sit over the grid, in its own coordinates. */
+.sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+}
+.sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 27px;
+}
+.sheet th,
+.sheet td {
+  height: 28px;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+.sheet td {
+  cursor: cell;
+}
+.sheet td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sheet td.mid {
+  text-align: center;
+}
+.sheet td.bold,
+.sheet-field.bold {
+  font-weight: 500;
+}
+.sheet th {
+  position: sticky;
+  padding: 0 4px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+.sheet thead th {
+  top: 0;
+  cursor: pointer;
+  z-index: 3;
+}
+.sheet tbody th {
+  left: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+.sheet thead th:first-child {
+  left: 0;
+  z-index: 4;
+  cursor: default;
+}
+.sheet th.on {
+  background: var(--pick);
+  color: var(--ink);
+}
+.sheet-sel,
+.sheet-active {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.sheet-sel {
+  background: color-mix(in srgb, var(--navy) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navy) 55%, transparent);
+}
+.sheet-active {
+  box-shadow: inset 0 0 0 2px var(--navy);
+}
+/* Away from the grid (in the formula bar, a menu, another window), the active cell stays marked, quieter. */
+.sheet-scroll:not(:focus-within) .sheet-active {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--navy) 40%, transparent);
+}
+/* The text field that holds the grid's focus: unseen on the active cell until an edit opens in it (.sheet-editor). */
+.sheet-field {
+  position: absolute;
+  z-index: 1;
+  /* Padding would let parts of adjacent lines show as the textarea scrolls. */
+  border: 5px solid transparent;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+  overscroll-behavior: contain;
+  outline: 2px solid var(--navy);
+  outline-offset: -2px;
+}
+.sheet-field:not(.sheet-editor) {
+  opacity: 0;
+  pointer-events: none;
+}
+.sheet-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sheet-resize:hover,
+.sheet-resize[data-on] {
+  background: linear-gradient(to right, transparent 3px, var(--navy) 3px, var(--navy) 5px, transparent 5px);
+}
+/* The cells a click put into the formula being typed. */
+.sheet-point {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  outline: 1px dashed var(--navy);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--navy) 6%, transparent);
+}
+/* Under a finger the handle is wider, so it can be caught. An iPhone enlarges the page around a text box with words under 16px. */
+@media (pointer: coarse) {
+  .sheet-resize {
+    width: 16px;
+  }
+  .sheet-field {
+    font-size: 16px;
+  }
+}
+
+/* Keep the file menu beside the editing controls when its name would be cut down to one letter. */
+@media (max-width: 390px) {
+  .bar:has(.sheet-format) .pill-name > span {
+    display: none;
+  }
+}

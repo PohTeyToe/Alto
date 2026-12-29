@@ -1,12 +1,12 @@
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { errorText as message } from "alto-ui/error-text";
+import { carriedOut, errorText as message } from "alto-ui/error-text";
 import { markOf } from "alto-ui/as-seen";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire, type Statewire } from "statewire";
-import { applyEdit, edited, same, type Commands, type Edit } from "./edit";
-import { examples, readShortcuts, type Library, type Shortcut } from "./model";
+import { applyEdit, edited, same, type Commands, type Edit } from "../shared/edit";
+import { examples, readShortcuts, type Library, type Shortcut } from "../shared/model";
 
 const key = (id: string) => "shortcuts:" + id;
 const initial = { shortcuts: examples, rev: 0 };
@@ -81,18 +81,71 @@ function moveOf(id: string, to: string, file: () => Library, edit: (change: Edit
   };
 }
 
+/** How often a change goes out in all while nobody says what became of it: one the backend breaks on would never end. */
+const TRIES = 3;
+
 export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   const [transport] = useState(() => cloudTransport<Library, Commands>(worker));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
   const sendMove = useMoveSend({ invoke, outbox, connection });
   const moved = useMoveIn(!!state && moveIn, () => [moveOf(id, worker.id, getState as () => Library, (change) => sendMove("edit", change))], MOVE_WORDS);
+  /** The last change this page sent of each field of a shortcut, by both names: what it makes of it, and `over`, once nothing more comes of it. */
+  const last = useRef(new Map<string, { n: number; to: unknown; over?: Promise<void> }>()).current;
+  /** The newest of them that the file has, by its number. */
+  const had = useRef(new Map<string, number>()).current;
+  const count = useRef(0);
+  /**
+   * A change nobody answered (the file restarted, the line broke) may be in the file. It goes again as it is: the file does
+   * nothing where it has it already (edited), and takes a later one, made over this one, only after it.
+   */
+  function edit(change: Edit): Promise<{ rev: number }> {
+    if (change.kind !== "change") return send(change);
+    const n = ++count.current;
+    const names = Object.keys(change.after).map((field) => `${change.id}/${field}`);
+    const earlier = names.flatMap((name) => last.get(name)?.over ?? []);
+    const sent = send(change, n, earlier);
+    const over = sent.then(
+      () => names.forEach((name) => had.set(name, Math.max(n, had.get(name) ?? 0))),
+      () => {},
+    );
+    names.forEach((name, i) => last.set(name, { n, to: Object.values(change.after)[i], over }));
+    void over.then(() => names.forEach((name) => last.get(name)!.n === n && delete last.get(name)!.over));
+    return sent;
+  }
+  /** `n`: its number. `earlier`: those of the same fields that weren't over when it went out. */
+  async function send(change: Edit, n = 0, earlier: Promise<void>[] = []): Promise<{ rev: number }> {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await commands.edit(change);
+      } catch (e) {
+        const did = carriedOut(e);
+        if (did === "no" || (did && tries >= TRIES) || (!did && change.kind !== "change")) throw e;
+        if (change.kind !== "change") continue;
+        // Refused, maybe as an earlier one hadn't reached the file: that one has gone again by then, and so does this one.
+        const final = !did && !earlier.length;
+        if (!did) await Promise.all(earlier.splice(0));
+        const { id, before } = change;
+        // Not a field the file has a later one of, or a later one puts back as it was: this one would undo it. Refused for
+        // good, not one a later one went out for at all: its answer tells of both.
+        const done = (field: string) => {
+          const [name, by] = [`${id}/${field}`, last.get(`${id}/${field}`)!];
+          return (had.get(name) ?? 0) > n || (by.n > n && (final || same(by.to, before[field as keyof typeof before])));
+        };
+        const left = <T extends object>(values: T) => Object.fromEntries(Object.entries(values).filter(([field]) => !done(field))) as T;
+        const after = left(change.after);
+        if (final && Object.keys(after).length === Object.keys(change.after).length) throw e;
+        if (!Object.keys(after).length) return { rev: getState()?.rev ?? 0 };
+        change = { ...change, before: left(before), after };
+      }
+    }
+  }
   // Shown once what is here went in or the person is asked: a change made before that would count as the file's own.
   const [shown, setShown] = useState(!moveIn);
   if (!shown && state && !moved.moving) setShown(true);
-  return { state: shown ? state : undefined, connection, edit: (change: Edit) => commands.edit(change), problem: "", moved };
+  return { state: shown ? state : undefined, connection, edit, problem: "", moved };
 }
 
-/** A file with no host yet. Serialize edits across tabs and always read the latest copy inside the lock. */
+/** A file with no host yet. Edits across tabs take turns by a lock, and each reads the latest copy; one saved as the page is left can't wait for it. */
 export function useDevice(id: string, local: Library) {
   const [state, setState] = useState(local);
   const [problem, setProblem] = useState("");
@@ -115,7 +168,7 @@ export function useDevice(id: string, local: Library) {
     return () => window.removeEventListener("storage", onStorage);
   }, [id]);
 
-  /** `leaving`: the page is going, and what waits for the lock is never carried out. */
+  /** `leaving`: the page is hidden or going and may never come back, so its save can't wait for the lock. */
   async function edit(input: Edit, leaving = false) {
     // Show each keystroke before the lock is granted. The last writer picks up other tabs' edits too.
     setState(edited(state, input));

@@ -1,0 +1,111 @@
+/* Dialog and Confirm: a few things to fill in, or a question, over the dimmed page. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  width: min(var(--width), 100% - 32px);
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms var(--ease);
+}
+.dialog:is([data-open], [data-ending-style]) {
+  display: flex;
+}
+.dialog-head {
+  flex: none;
+  padding: 20px 52px 0 20px;
+}
+.dialog-head > h2 {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.dialog-head > p {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+.dialog-body {
+  margin-top: 16px;
+  padding: 1px 20px 20px;
+}
+.dialog-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.dialog-foot > .outline-btn {
+  height: 32px;
+}
+:is(.dialog, .drawer) > .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--ink-3);
+}
+.dialog:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.97;
+}
+
+/* A question over the dimmed page. */
+.confirm-scrim {
+  position: fixed;
+  inset: 0;
+  background: #0000004d;
+  transition: opacity 150ms ease-out;
+}
+.confirm {
+  position: fixed;
+  inset: 0;
+  width: min(360px, 100% - 32px);
+  height: fit-content;
+  margin: auto;
+  padding: 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  overflow-wrap: anywhere;
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms var(--ease);
+}
+.confirm h2 {
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 20px;
+}
+.confirm p {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+.confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.confirm .outline-btn {
+  height: 32px;
+}
+:is(.confirm-scrim, .confirm):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+.confirm:is([data-starting-style], [data-ending-style]) {
+  scale: 0.97;
+}

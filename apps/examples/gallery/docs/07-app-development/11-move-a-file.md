@@ -34,7 +34,7 @@ alto keygen "$HOME/.alto-keys/meeting-test.key"
 alto sign . --key "$HOME/.alto-keys/meeting-test.key" --build 1 --out ../meeting-test.wbn
 ```
 
-1. In a signed-out browser profile on your computer, choose **New → App file** in Alto and open `meeting-test.wbn`. If you see the file list, choose **New**.
+1. In a signed-out browser profile on your computer, right-click an empty part of Alto’s Home and choose **App file…**. Open `meeting-test.wbn`. If you see the file list, choose **New**.
 2. Type *Meet at the south gate*. Choose **Save on this device**. Reopen the same file and check the text.
 3. [Sign in](../01-start-here/02-sign-in.md) in **that profile** and reopen the original file. Look for **In the file: Empty** and your note under **On this device**. The build can already be [on the host](../01-start-here/05-accounts.md#see-what-takes-up-space). The note hasn’t moved yet.
 4. Check the owner, destination and [who has access](../02-apps-and-files/03-sharing.md#stop-sharing). Choose **Move into this file**. Reopen it. Expect **In the file: Meet at the south gate** with no second copy on the page.
@@ -43,7 +43,7 @@ Opening a new file tests a different path. For a second run, start with a new te
 
 ## Decide which copy to keep
 
-Meeting Place lets the owner set a single permanent note. Each **local edit** gets a new random ID. A **retry** uses the ID already saved with the note.
+Meeting Place lets the owner set a single permanent note. Each **local edit** gets a new random ID. A **retry** uses the ID already saved with the note. A note typed in an empty hosted file is saved on the device first, for the same reason.
 
 | On opening the file | What the app does |
 | --- | --- |
@@ -209,7 +209,7 @@ async function start() {
     return true;
   });
 
-  const pending = JSON.parse(before);
+  let pending = JSON.parse(before);
   const changed = "The device copy changed. Reopen this file to check it.";
   function edit(label, save) {
     find("label").hidden = false;
@@ -274,6 +274,15 @@ async function start() {
   say(audience + "Check access in Alto before saving. Everyone with access " +
     "can read this note. Once saved, it can’t be changed in this app.");
   async function send(card) {
+    // Keep a new note here first, so a retry sends the same one.
+    if (card !== pending) {
+      if (!(await change(JSON.stringify(card)))) return say(changed);
+      pending = card;
+      dirty = false;
+      find("label").hidden = true;
+      find("#device").textContent = "On this device: " + card.text;
+      offer("Move into this file", () => send(card));
+    }
     if (localStorage.getItem(key) !== before) return say(changed);
     await check(card, await worker.call("keep", card));
   }

@@ -3,8 +3,9 @@
 // design goes to the file and then leaves here.
 import { markOf } from "alto-ui/as-seen";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
-import { localMatrix, parseDoc, transformPoint } from "./model";
-import type { Op, SceneNode, Vec, Viewport } from "./model/types";
+import { localMatrix, transformPoint } from "../shared/model/geometry";
+import { parseDoc } from "../shared/model/serialize";
+import type { Op, SceneNode, Vec, Viewport } from "../shared/model/types";
 
 const utf8 = new TextEncoder();
 /** The most ops, and about the most bytes, one batch sends: the file takes at most 2000 ops and 1 MB in a request. */
@@ -12,7 +13,7 @@ const BATCH_OPS = 2000;
 const BATCH_BYTES = 512 * 1024;
 
 /** The design this device kept, each node followed by all that is inside it (a node goes in after the frame or group it is inside). */
-export function designToMove(json: string): { nodes: SceneNode[]; viewport: Viewport } | undefined {
+function designToMove(json: string): { nodes: SceneNode[]; viewport: Viewport } | undefined {
   const parsed = parseDoc(json);
   if (!parsed.ok) return undefined;
   const inside = new Map<string | null, SceneNode[]>();
@@ -32,7 +33,7 @@ export function designToMove(json: string): { nodes: SceneNode[]; viewport: View
  * with nothing in it (transact). Only one too large for a request is cut, after something that isn't a group, and the rest
  * is placed by what is there (shiftOf).
  */
-export function createBatches(nodes: readonly SceneNode[]): SceneNode[][] {
+function createBatches(nodes: readonly SceneNode[]): SceneNode[][] {
   const batches: SceneNode[][] = [];
   /** The outermost group each node is in, or is. */
   const groups = new Map<string, string>();

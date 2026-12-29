@@ -5,10 +5,9 @@
 // handlers, and links only to http(s), mailto, anchors and the repository's
 // own files. Images in the repository show from it, remote ones as links;
 // fenced code is highlighted.
-import { Marked } from "marked";
 import { highlightFence } from "alto-ui/highlight";
 import { hasMarks, showMarks } from "alto-ui/hidden-marks";
-import { htmlTooMuch, plainTags, tooMuch } from "alto-ui/markdown-limits";
+import { plainRuby } from "alto-ui/plain-ruby";
 
 interface MarkdownHooks {
   /** The folder the document is in: relative links and images resolve against it. */
@@ -19,16 +18,9 @@ interface MarkdownHooks {
   image(path: string): Promise<string | undefined>;
 }
 
-/** Why a document isn't drawn as a page: its words are for the person. */
-export class TooMuch extends Error {}
-const TOO_LARGE = "This file is too much to show as a page. This is its text.";
-/** The most elements a page draws of one, and how long its links' addresses may be together. */
-const ELEMENTS_MAX = 100_000;
-const ADDRESSES_MAX = 2 * 1024 * 1024;
-
-/** Tags kept as they are. Anything else unknown keeps its text and loses the tag. */
+/** Tags kept as they are. Anything else unknown keeps its text and loses the tag. <ruby> goes first (plainRuby). */
 const KEEP = new Set(
-  "a abbr b bdi bdo blockquote br caption cite code dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q rp rt ruby s samp small span strike strong sub summary sup table tbody td tfoot th thead tr tt u ul var wbr".split(
+  "a abbr b bdi bdo blockquote br caption cite code dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp small span strike strong sub summary sup table tbody td tfoot th thead tr tt u ul var wbr".split(
     " ",
   ),
 );
@@ -48,15 +40,6 @@ const ATTRS: Record<string, string[]> = {
   code: ["class"],
 };
 const ID_PREFIX = "md-";
-
-const slug = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/<[^>]+>/g, "")
-    .replace(/&[a-z#0-9]+;/g, "")
-    .replace(/[^\p{L}\p{N}\s_-]+/gu, "")
-    .trim()
-    .replace(/\s/g, "-") || "section";
 
 /** `href` against `dir`, as a path in the repository ("" is its root); undefined when it leaves the repository. */
 function resolvePath(dir: string, href: string): string | undefined {
@@ -160,7 +143,7 @@ function sectionOf(href: string): string | undefined {
   }
 }
 
-/** Scrolls a rendered document (renderMarkdown's) to its heading or anchor `section`: an id, or an <a name>. */
+/** Scrolls a rendered document (pageOf's) to its heading or anchor `section`: an id, or an <a name>. */
 export function scrollToSection(doc: ParentNode, section: string) {
   const id = CSS.escape(ID_PREFIX + section);
   doc.querySelector(`[id="${id}"], a[name="${id}"]`)?.scrollIntoView({ block: "start" });
@@ -192,57 +175,15 @@ function image(img: HTMLImageElement, hooks: MarkdownHooks) {
   });
 }
 
-/** Markdown as a sanitized fragment, ready to put in a `.markdown` element. Throws where it can't be one: TooMuch says why, and marked may run out of stack first. */
-export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFragment {
-  if (tooMuch(source)) throw new TooMuch(TOO_LARGE);
-  /** The ids given so far, and the next suffix to try for each base. */
-  const used = new Set<string>();
-  const ids = new Map<string, number>();
-  /** How long its links' addresses are together: one written once may be used any number of times ([a]: …). */
-  let hrefs = 0;
-  let tooLong = false;
-  const linked = (href: string) => {
-    hrefs += href.length;
-    if (hrefs > ADDRESSES_MAX) tooLong = true;
-    if (tooLong) throw new TooMuch();
-    return false as const;
-  };
-  const md = new Marked({
-    gfm: true,
-    renderer: {
-      html: ({ text }) => plainTags(text),
-      link: ({ href }) => linked(href),
-      image: ({ href }) => linked(href),
-      heading({ tokens, depth }) {
-        const inner = this.parser.parseInline(tokens);
-        const base = slug(inner);
-        // Every id is taken once: "Plan", "Plan 1", "Plan" are plan, plan-1, plan-2.
-        let id = base;
-        for (let n = ids.get(base) ?? 1; used.has(id); n++) {
-          id = `${base}-${n}`;
-          ids.set(base, n + 1);
-        }
-        used.add(id);
-        return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
-      },
-    },
-  });
+/** The HTML a Markdown file came to (markdown-html.ts) as a sanitized fragment, ready to put in a `.markdown` element. */
+export function pageOf(html: string, hooks: MarkdownHooks): DocumentFragment {
   const template = document.createElement("template");
   // Parsed inert: nothing in a template runs or loads.
-  let html = "";
-  try {
-    html = md.parse(source, { async: false });
-  } catch (e) {
-    // marked adds words of its own to what is thrown in it.
-    if (!tooLong) throw e;
-  }
-  if (tooLong || htmlTooMuch(html)) throw new TooMuch(TOO_LARGE);
   template.innerHTML = html;
-  // What a browser made of it, whatever it was asked for: made, but not drawn.
-  if (template.content.querySelectorAll("*").length > ELEMENTS_MAX) throw new TooMuch(TOO_LARGE);
   // First, and by the prototype's own function: a form's fields stand in for its properties (<input name="remove">), so
   // nothing below can ask a form anything.
   for (const form of template.content.querySelectorAll("form")) Element.prototype.remove.call(form);
+  plainRuby(template.content);
   sanitize(template.content, hooks);
   // Tables scroll sideways on narrow screens.
   for (const t of template.content.querySelectorAll("table")) {

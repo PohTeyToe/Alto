@@ -2,13 +2,14 @@
 // Reference gallery/api/, each page [<nn>-<folder>/]<nn>-<slug>.md: the numbers order folders and pages, the slug is
 // its route (#/<slug>), its folder its group in the sidebar, and its first "# " line its title. Relative links between
 // pages ([Boot](02-frame-protocol-boot.md#ready)) and heading links (#<id>) become routes (#/<slug>[/<id>]); a broken
-// .md link fails the build. Headings get ids (doc-names.ts headingId). `<!-- diagram:<name> -->` puts gallery/docs/
+// .md link fails the build. Headings get ids (headingId). `<!-- diagram:<name> -->` puts gallery/docs/
 // <name>.svg there, and a ```dock block is a row of app icons from gallery/icons/apps/.
 //
-// The gallery owns this: its page (Docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
+// The gallery owns this: its page and Explore's docs both call it,
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
 import { PAGE_FILE, breakableCode, docTitle, headingId } from "./doc-names.ts";
+import { tourName, tourViews } from "./tour-data.ts";
 
 /** Assets come from the build that displays the page, either the gallery or the website. */
 export interface DocAssets {
@@ -86,19 +87,12 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        const tour = /^(home|library|route|chat|desk|walk|skill)\.png$/.exec(name)?.[1];
+        const tour = tourName(name);
         let guide = "";
         if (tour) {
           // Resolve at build time. The same pictures have different URLs in the bundled gallery.
-          const extra: Record<string, string[]> = {
-            route: ["new-file", "rename", "library"],
-            library: ["location"],
-            skill: ["skill-save"],
-            walk: ["walk-folder", "walk-files", "walk-invite"],
-          };
-          const views = [tour, ...(extra[tour] ?? [])];
           guide = ` data-tour="${tour}"`;
-          for (const view of views) {
+          for (const view of tourViews(tour)) {
             const desktop = view === tour ? screen : assets.screen(`${view}.png`);
             const phone = assets.screen(`${view}-phone.png`);
             if (!desktop || !phone) throw new Error(`docs: missing screenshot for ${view}`);
@@ -170,7 +164,7 @@ export function mapPages<S, T extends { title: string }>(
 const SECTIONS = [
   ["use", "Start here", "what-is-alto", "first-board", "sign-in", "home"],
   ["use", "Files and sharing", "files-and-drafts", "project-folder", "sharing", "open-a-link", "upload", "copies-and-trash"],
-  ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
+  ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "sheets-budget", "community"],
   ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
   ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],
   ["use", "Help and privacy", "developer-preview", "troubleshooting", "your-data"],
@@ -179,7 +173,7 @@ const SECTIONS = [
   ["build", "Files and collaboration", "backends", "live-files", "statewire", "move-a-file", "mcp"],
   ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "agent-results", "connections"],
   ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute", "release-channels"],
-  ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
+  ["build", "Embed in a website", "embed-an-app", "embed-options", "provide-ai"],
 ] as const;
 
 export function guides<T extends Omit<DocHtml, "html">>(pages: { top: T[]; grouped: T[] }) {

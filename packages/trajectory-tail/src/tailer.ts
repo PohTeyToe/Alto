@@ -1,4 +1,4 @@
-// The tailer: sends a session's files to a trace host (host.ts) as they grow, read-only, from where the host is. It
+// The tailer: sends a session's files to a trace host as they grow, read-only, from where the host is. It
 // opens each file for reading only (no lock: the agent keeps writing it), reads with a position (pread) from the
 // offset the host acked, and starts over if the file shrinks, is replaced, changes just before that offset or the
 // host asks (409).
@@ -6,7 +6,7 @@
 //   a log (.jsonl)            its new bytes up to the last complete line, at most CHUNK_MAX at a time (a line longer
 //                             than that goes whole); Offset and Prefix-Digest (sha256 of the PREFIX bytes before it)
 //   a tool output, a meta     whole, once its size held still between two looks (it is written once), with Complete:
-//                             the files of the agent's `parts` folders beside the log (agents.ts)
+//                             the files of the agent's `parts` folders beside the log
 //
 // At most one chunk per file is in flight, and PARALLEL over all: bytes written meanwhile go in the next one, so a
 // slow host gets fewer, bigger chunks. A file whose send failed waits before it tries again (BACKOFF, doubling). fs.watch tells it a file changed; a look every LOOK_MS catches what the watch misses and new files.
@@ -34,7 +34,7 @@ export interface TailerOptions {
   /** The folders of the session's other files it sends, and which (a .jsonl among them as a log, the rest whole). */
   parts: Part[];
   onError?: (error: unknown) => void;
-  /** How it reaches the host: a server of many traces (serve.ts) hands it straight to the trace's handler. */
+  /** How it reaches the host: a server of many traces hands it straight to the trace's handler. */
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
 }
 

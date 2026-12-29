@@ -1,13 +1,13 @@
-// What Alto says of an app, for the panel that shows it all (index.tsx): in Library (apps/browse), and beside Explore in
-// Alto itself (workers/dashboard/src/components/ExploreInfo.tsx). Each is asked for by a key, its kind before the app's
-// key ("tools:app:…"), and answered by the shell (its files/files-app.ts appSays): Library's through alto.files.openInApp().
+// What Alto says of an app, for the panel that shows it all (AppInfo): in Library, and beside Explore in
+// Alto itself (Explore's info panel). Each is asked for by a key, its kind before the app's
+// key ("tools:app:…"), and answered by the shell's appSays: Library's through alto.files.openInApp().
 // What was said is kept, once a version of the app.
 
 let ask = (_: string): Promise<unknown> => Promise.reject(new Error("Nobody answers here (answerWith)."));
 /** Who answers here. Called once, as the page starts. */
 export const answerWith = (how: typeof ask) => void (ask = how);
 
-/** An app: one on this device (the shell's `apps`), or one the person could have too (`otherApps`). In no SDK type yet. */
+/** An app: one on this device (the shell's `apps`), or one the person could have too. In no SDK type yet. */
 export interface ListedApp {
   /** What ask() opens it by. */
   key: string;
@@ -230,7 +230,7 @@ export const toolName = (t: { name: string; title?: string }) =>
 /** The first sentence of what it says of itself: the rest is for agents. */
 export const toolWords = (t: { description?: string }) => t.description?.replace(/`/g, "").split(/(?<=\.)\s|: |\s\(/)[0]!.replace(/\.$/, "");
 
-/** The address of an app's DID document, where its publisher lists the keys that may sign it (the shell's swbn/identity.ts reads the same one). A did:key has none: it is its key. */
+/** The address of an app's DID document, where its publisher lists the keys that may sign it (parseDid reads the same one). A did:key has none: it is its key. */
 export function didDocument(did: string): string | undefined {
   if (did.startsWith("did:plc:")) return `https://plc.directory/${did}`;
   if (!did.startsWith("did:web:")) return;

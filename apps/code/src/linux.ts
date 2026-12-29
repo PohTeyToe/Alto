@@ -1,6 +1,6 @@
-// The terminal's Linux (terminal.ts): apps/code/linux's shells, booting the distro image linux.json names (Alpine
-// with git and Node.js), with the window's folder at /workspace (terminal-fs.ts); each terminal is a login shell of its
-// own there. vite.config.ts puts the kernel in linux/.
+// The terminal's Linux: the app's Linux shells, booting the distro image linux.json names (Alpine
+// with git and Node.js), with the window's folder at /workspace; each terminal is a login shell of its
+// own there. The build puts the kernel in linux/.
 import { linuxShells as shells } from "../linux/index.ts";
 import type { Spawn } from "./terminal";
 import { type Change, type StoreFs, storeFs } from "./terminal-fs";

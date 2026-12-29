@@ -1,5 +1,5 @@
 /**
- * `alto session …`: Alto agent sessions (Alto's Agents; workers/cloud/agent-session.ts), on the CLI's own sign-in
+ * `alto session …`: Alto agent sessions (Alto's Agents; workers/cloud/agents/sessions/agent-session.ts), on the CLI's own sign-in
  * (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/agents`.
  *
  *   alto session ls [--json]                          your sessions
@@ -206,6 +206,15 @@ async function refresh(key: string, id: string): Promise<string> {
   writeJson(grantsFile(), all);
   return out.access_token;
 }
+
+export const SESSION_HELP = `  alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
+                                  Your Alto agent sessions (in Alto's Settings, under Agents): one MCP server you
+                                  connect any agent to, and the files you open in it for the agent.
+  alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
+                                  headers (harness-launcher's headersCommand).
+  alto session … --host <host>    The same on a personal host that runs agent sessions (like nomOS), after
+                                  alto session login --host <host> (approved there in person). You open its
+                                  connections and that host's files on its page in Alto.`;
 
 export async function sessionCommand(argv: string[], io: Out): Promise<number> {
   const [sub = "ls", ...rest] = argv;

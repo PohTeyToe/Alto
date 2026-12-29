@@ -40,10 +40,10 @@ on a page drawn with the kit. Read the files below before you change them, then 
 | `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
 | `backend/src/index.ts` | the LiveWorker. It rarely changes |
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
-| `src/assistant.ts` | Ask Alto: what it is told about the file, and the tools it changes it with, over the page's commands |
+| `src/assistant.ts` | Ask Alto: what it is told about the file, and the tools it changes it with, over the page's commands. A tool that changes something says what with `change`, and `loses` where that can't be had back: Permissions, in the chat's options, holds it until the person approves. What it changed that the person hasn't read is marked on the page, with Undo, Ask for change and Accept (`alto-ui/flag`) |
 | `src/note.tsx` | a note's card, with its small picture |
-| `src/moves.ts`, `backend/src/order.ts` | dragging a note to another place on the wall |
-| `src/bar.tsx` | the bar: the file's name with its menu, who is here, Share. A `--single` app has one file, so take New, Open, Rename and Delete out |
+| `src/moves.ts`, `shared/order.ts` | dragging a note to another place on the wall |
+| `src/bar.tsx` | the bar (`alto-ui/file-bar`): the file's name with its menu, who is here, Share. Here are the app's own items in that menu. A `--single` app has one file, so give it a bar of its own, without New, Open, Rename and Delete |
 | `manifest.json` | name, description, the Alto APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
@@ -55,10 +55,13 @@ Put it under the category Explore lists it in for the team, by what it is for: `
 **Data**
 - Real data goes in the file's backend. The page's own storage is a cache that Safari empties at every quit: a view
   setting at most. Every browser tab shares `localStorage`; `sessionStorage` is one browser tab's, shared by every file of the app open in Alto there, so what is true of one file has the file's id in its key.
+- What waits on who is signed in listens for the account too, not only to its own data: a page that starts again may ask
+  before the sign-in is read, and nothing of its own changes once it is.
 - `alto.liveFile()` with no `actor` is a file on this device that no host has taken yet. That happens signed in too
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
 - A person's id is their host's own: the same person has another on each host. What they wrote is kept in the browser with
   `alto-ui/own-kept`, which knows that. Code that compares ids itself, before it deletes above all, compares the host first.
+- A copy of what a file has, for a page to show while the file can't be reached, is kept with `copies(name)` (`alto-ui/copies`, packages/ui/src/storage/copies.ts).
 - An app that keeps such a file's work in the frame (`"alto": { "movesIn": true }`) moves it into the file's backend with
   `useMoveIn` (`alto-ui/move-in`), which asks before work joins a file in use or one others can open, only ever adds, goes on after a
   move was cut short, and says what stays on the device. It is drawn by `MoveQuestion` with the kit, by `MoveNotes` with `alto-ui`.
@@ -108,6 +111,8 @@ Put it under the category Explore lists it in for the team, by what it is for: `
   no table, column or kind of thing for a part not built yet, and no seeded text that points to one. The part adds them.
 - A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
   it, unread).
+- Templates to start a file from are named in the manifest (`alto.templates`). Alto opens each on a card and as a new file:
+  take both from `alto-ui/templates` (`templateOnCard`, `useTemplateAsked`), as Pages and Canvas do.
 - `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
   The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand. Code that
   reads the listing takes its path from the manifest with `mcpListingPath`, never a fixed `/mcp.json`.
@@ -170,12 +175,15 @@ list), have that answer take a second or two, scroll and type meanwhile, and let
 - [ ] Hover and keyboard focus on every control, and every icon button's tooltip
 - [ ] `?role=viewer`, and `?info=fail` if the page calls `worker.info()`
 - [ ] An agent's change through MCP shows on the open page at once
+- [ ] A change to a saved format: what the last released version wrote, read by the new one, with real addresses (parentheses, `*`, `[]`)
+- [ ] A change to pasting: a plain and a rich clipboard, and a drop
+- [ ] A change to an editor: on an empty page too, with a look at what is sent and at what Undo does
 - [ ] The checklist at the end of design.md
 - [ ] No errors in the console
 
 Fix what you see before you say it is done. Then tell the person how to open it, and what you didn't check.
 
 Every app can be removed, Alto's own too, and stays removed until the person adds it again: no update, catalog or
-sign-in brings one back (`SLOTS` in `workers/dashboard/src/lib/public-apps.ts` has the ones Home starts with).
+sign-in brings one back (`SLOTS` in `workers/dashboard/src/apps/catalog/public-apps.ts` has the ones Home starts with).
 
 Publishing an app, and adding it to the App Store's catalog, is for a person to decide: ask first.

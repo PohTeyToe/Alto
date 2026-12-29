@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
@@ -13,6 +13,7 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
+  "files": ["workers/cloud/cf.d.ts"],
   "include": [
     "workers",
     "packages/host-kit",

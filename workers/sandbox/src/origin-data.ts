@@ -1,8 +1,8 @@
 // A copy's data, read from its origin and stored on another: the app's IndexedDB databases (not the sandbox's own
-// records), localStorage and its origin private file system. Both moves use it: a copy's label growing to 52 characters
-// (move.ts, AUI-941) and an app moving to another DID (carry.ts, AUI-1063). Not Cache Storage (the sandbox's copies of
+// records), localStorage and its origin private file system. An app moving to another DID uses it
+// (carry.ts, AUI-1063). Not Cache Storage (the sandbox's copies of
 // the app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage.
-import { DB_NAME, openStore } from "./store";
+import { DB_NAME, done, openStore, req } from "./store";
 
 interface IndexDump {
   name: string;
@@ -31,21 +31,6 @@ export interface OriginData {
   databases: DatabaseDump[];
   local: [string, string][];
   files: { path: string; file: File }[];
-}
-
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error("transaction aborted"));
-  });
 }
 
 /** The app's databases on this origin, with their versions: every one but the sandbox's own. */

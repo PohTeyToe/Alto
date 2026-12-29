@@ -2,9 +2,9 @@
 // agent runs) is kept in the file's LiveWorker on the person's host (backend/index.ts), or, for a file on this device
 // (signed out), as one record in this origin's IndexedDB, keyed by the live file's id. That storage is only a cache
 // (Safari wipes it at every quit): a file on this
-// device moves to the person's host as soon as one takes it, and its record moves into the file (openFile). The Session
-// (session.ts) runs here in the page: it mutates the state in place, so the state sits behind a proxy that marks it
-// dirty; the page re-renders from snapshots, and the record is saved a moment after each change.
+// device moves to the person's host as soon as one takes it, and its record moves into the file (move-in.ts). The Session
+// (session.ts) runs here in the page: it mutates the state in place, so the state sits behind a proxy (watch.ts) that
+// marks it dirty; the page re-renders from snapshots, and the record is saved a moment after each change.
 //
 // One tab runs a recording: it holds the recording's Web Lock, runs the updater and saves. Another tab of the same
 // recording shows it read-only, follows the running tab's saves, and takes over once that tab closes. The lock is this
@@ -13,14 +13,14 @@
 // this page heard since added on top (useRecording). A save that fails otherwise shows, and is tried again while it may
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { errorText } from "alto-ui/error-text";
 import { isRetryable } from "alto-ui/retry";
-import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
-import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
-import type { Segment, SessionState, Utterance } from "@shared/protocol";
+import type { SessionState, Utterance } from "../../shared/protocol";
+import { deviceKept, finished, type Heard, heardId, type Kept, loadHeard, NewerCopy, tx } from "./kept.ts";
+import { moveIn, openFile } from "./move-in.ts";
 import { restoreSessionState, Session } from "./session.ts";
+import { plain, watch } from "./watch.ts";
 
-const DB = "riff";
-const STORE = "recordings";
 const SAVE_MS = 500;
 /** A file on a host is saved less often: each save goes over the network. */
 const HOST_SAVE_MS = 2000;
@@ -32,244 +32,11 @@ const RETRY_MS = 2000;
 /** up to this; it never gives up while the page is open. */
 const MAX_RETRY_MS = 60_000;
 
-type RecordingRecord = { id: string; createdAt: number; state: SessionState };
 /** Why the last save didn't go through, and whether Riff tries it again on its own. */
 export type SaveError = { message: string; retrying: boolean };
 
 /** The running tab says "saved" here after each save, so a read-only tab of the same recording can follow it. */
 const saves = new BroadcastChannel("riff-saves");
-
-let dbPromise: Promise<IDBDatabase> | undefined;
-/** The database once open, so a write can start in the same task (a closing frame runs no later one). */
-let opened: IDBDatabase | undefined;
-function db() {
-  dbPromise ??= new Promise((resolve, reject) => {
-    const open = indexedDB.open(DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: "id" });
-    open.onsuccess = () => resolve((opened = open.result));
-    open.onerror = () => reject(open.error);
-  });
-  return dbPromise;
-}
-
-/** Settles once the transaction has committed (or failed): a write that succeeded but didn't commit isn't saved. */
-function run<T>(d: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(STORE, mode);
-    const r = fn(t.objectStore(STORE));
-    t.oncomplete = () => resolve(r.result);
-    t.onabort = () => reject(t.error ?? new DOMException("The save was aborted.", "AbortError"));
-    // Commit now, not when the task ends: the frame may be gone by then (a tab closed right after an edit).
-    t.commit?.();
-  });
-}
-
-function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return opened ? run(opened, mode, fn) : db().then((d) => run(d, mode, fn));
-}
-
-/** Where a recording's record is kept: this origin's IndexedDB, or its file's LiveWorker. */
-interface Kept {
-  load(): Promise<RecordingRecord | undefined>;
-  save(rec: RecordingRecord): Promise<void>;
-  /** What names it among the words kept here (Heard): a file on a host by its LiveWorker, as another file may get its id here once it is deleted. */
-  heard: string;
-}
-
-function deviceKept(id: string): Kept {
-  return {
-    heard: id,
-    load: async () => (await tx("readonly", (s) => s.get(id))) as RecordingRecord | undefined,
-    save: async (rec) => void (await tx("readwrite", (s) => s.put(rec))),
-  };
-}
-
-/**
- * What this page heard that its file may not have yet, the words still being spoken too: on this device from the moment
- * it is said, until a save has them. A tab that closed, a crash or a lost connection then loses the last moment at most:
- * the next page that runs the recording here adds it (Recording.recover).
- */
-type Heard = { id: string; lines: Segment[]; partial: Utterance | null };
-const heardId = (name: string) => `heard:${name}`;
-const loadHeard = (name: string) => tx("readonly", (s) => s.get(heardId(name))).catch(() => undefined) as Promise<Heard | undefined>;
-
-/** A save the file refused, or that failed, while the file has a newer copy than the one the save was made from. */
-class NewerCopy extends Error {
-  constructor() {
-    super("This recording changed on another device or by another editor since this page read it.");
-  }
-}
-
-/** The file's LiveWorker: each save sends only the items that changed since the last (file-state.ts). One at a time. */
-function fileKept(id: string, worker: LiveWorker): Kept {
-  let last: Items | undefined;
-  /** The file's revision `last` is: each save is made from it. */
-  let rev = 0;
-  let saving = Promise.resolve();
-  return {
-    heard: worker.id,
-    async load() {
-      // A save already on its way was made from the copy before this one, so it goes (or is refused) first.
-      await saving.catch(() => {});
-      // A save that lands while the parts are read answers null: read again.
-      for (let tries = 0; tries < 5; tries++) {
-        const head = await worker.call<{ rev: number; lines: number; runs: string[]; createdAt?: number }>("read");
-        if (!head.rev) {
-          last = undefined;
-          rev = 0;
-          return undefined;
-        }
-        const parts: [string, number, string][] = [];
-        let after: [string, number] | null = null;
-        let page: { parts: [string, number, string][]; more: boolean } | null;
-        do {
-          page = await worker.call<typeof page>("page", head.rev, after);
-          if (!page) break;
-          parts.push(...page.parts);
-          const end = page.parts.at(-1);
-          after = end ? [end[0], end[1]] : after;
-        } while (page.more);
-        if (!page) continue;
-        last = assemble(parts, head.lines, head.runs);
-        rev = head.rev;
-        return { id, createdAt: head.createdAt ?? Date.now(), state: fromItems(last) };
-      }
-      throw new Error("The recording kept changing while it was read.");
-    },
-    save(rec) {
-      const run = async () => {
-        const next = toItems(rec.state);
-        const ops = diff(last, next);
-        if (!ops.length) return;
-        const version = crypto.randomUUID();
-        const sends = batches(ops);
-        const base = rev;
-        let saved: { rev: number } | null = null;
-        try {
-          for (const [b, batch] of sends.entries()) saved = await worker.call<{ rev: number } | null>("save", version, b, sends.length, batch, rec.createdAt, base);
-        } catch (e) {
-          // Refused, or cut off, once the file is past `base`: this copy is old, and the file refuses it every time.
-          if ((await worker.call<{ rev: number }>("read")).rev !== base) throw new NewerCopy();
-          throw e;
-        }
-        last = next;
-        rev = saved!.rev;
-      };
-      saving = saving.then(run, run);
-      return saving;
-    },
-  };
-}
-
-/**
- * This frame's file: its live file id, and where its recording is kept. Alto moves a file on this device to the
- * person's host as soon as one takes it (signed in), and the record this origin kept for it goes into the file, then
- * leaves here; a file that has a recording already keeps its own, and the record here stays. Signed out, it stays here.
- */
-let opening: Promise<{ id: string; kept: Kept; worker?: LiveWorker }> | undefined;
-export const openFile = () =>
-  (opening ??= (async () => {
-    const file = await currentFile();
-    const { actor } = file;
-    if (!actor) return { id: file.id, kept: deviceKept(file.id) };
-    const worker = await alto.liveWorkers.open(actor);
-    const kept = fileKept(file.id, worker);
-    await moveIn(file.id, kept);
-    return { id: file.id, kept, worker };
-  })());
-
-/** Moves the recording this device kept for file `id` into the file (`kept`), as openFile says. */
-async function moveIn(id: string, kept: Kept) {
-  // Again when another tab, open since before the file had a host, said more meanwhile.
-  for (let tries = 0; tries < 5; tries++) {
-    const here = await deviceKept(id).load().catch(() => undefined);
-    if (!here) return;
-    let own = false;
-    try {
-      let there = await kept.load();
-      own = !!there;
-      if (!there) {
-        await kept.save(here);
-        there = await kept.load();
-      }
-      if (!there) return;
-      // Another recording than this one: the file keeps its own, and this one stays here.
-      if (there.createdAt !== here.createdAt && diff(toItems(there.state), toItems(here.state)).length) return;
-      const ids = new Set(there.state.transcript.map((line) => line.id));
-      if (await leave(id, here, here.state.transcript.filter((line) => !ids.has(line.id)), kept.heard, there.state.subjectsText === here.state.subjectsText)) return;
-    } catch (e) {
-      console.error("[riff] couldn't move this device's recording into the file; it stays here:", e);
-      // Opened empty, the next words would be the file's own recording, and this one could never go in.
-      if (!own) throw e;
-      return;
-    }
-  }
-}
-
-/**
- * Takes the recording of file `id` out of this device, if it is still `here`; whether it was. What the file lacks of it
- * (`lines`), and what was heard for it and not saved, waits under the file's own name (`to`) for the page that runs it.
- * Not `whole`: the file's map is another one, so the recording stays here too, with its own.
- */
-async function leave(id: string, here: RecordingRecord, lines: Segment[], to: string, whole: boolean): Promise<boolean> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(STORE, "readwrite");
-    const s = t.objectStore(STORE);
-    let same = false;
-    const now = s.get(id);
-    const old = s.get(heardId(id));
-    const had = s.get(heardId(to));
-    // The last of the three to answer.
-    had.onsuccess = () => {
-      same = JSON.stringify(now.result) === JSON.stringify(here);
-      if (!same) return;
-      if (whole) s.delete(id);
-      s.delete(heardId(id));
-      const [before, since] = [old.result, had.result] as (Heard | undefined)[];
-      const all = [...lines, ...(before?.lines ?? []), ...(before?.partial && since ? [{ ...before.partial, id: crypto.randomUUID() }] : []), ...(since?.lines ?? [])];
-      const heard: Heard = { id: heardId(to), lines: [...new Map(all.map((line) => [line.id, line])).values()], partial: (since ?? before)?.partial ?? null };
-      if (heard.lines.length || heard.partial) s.put(heard);
-    };
-    t.oncomplete = () => resolve(same);
-    t.onabort = () => reject(t.error ?? new DOMException("The move was aborted.", "AbortError"));
-  });
-}
-
-/** Deletes the data of recordings the user deleted in Alto (they share this origin). */
-alto.onLiveFileRemoved(async (ids) => {
-  for (const id of ids) for (const key of [id, heardId(id)]) await tx("readwrite", (s) => s.delete(key)).catch(() => {});
-});
-
-/** Wraps `target` so every write anywhere inside it calls `onWrite`. */
-function watch<T extends object>(target: T, onWrite: () => void): T {
-  const proxies = new WeakMap<object, object>();
-  const wrap = (obj: object): object => {
-    let p = proxies.get(obj);
-    if (!p) {
-      p = new Proxy(obj, {
-        get(t, k, r) {
-          const v = Reflect.get(t, k, r);
-          return v && typeof v === "object" ? wrap(v) : v;
-        },
-        set(t, k, v, r) {
-          onWrite();
-          return Reflect.set(t, k, v, r);
-        },
-        deleteProperty(t, k) {
-          onWrite();
-          return Reflect.deleteProperty(t, k);
-        },
-      });
-      proxies.set(obj, p);
-    }
-    return p;
-  };
-  return wrap(target) as T;
-}
-
-/** Proxies hand out proxies; storage and snapshots need the plain values. */
-const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export class Recording {
   readonly session: Session;
@@ -345,7 +112,7 @@ export class Recording {
     const ids = new Set(had.map((line) => line.id));
     const lines: Utterance[] = heard.lines.filter((line) => !ids.has(line.id));
     const { partial } = heard;
-    if (partial && ![...had, ...heard.lines].some((line) => line.end > partial.start)) lines.push(partial);
+    if (partial && !finished(partial, [...had, ...heard.lines])) lines.push(partial);
     this.session.addLines(lines);
     this.keepHeard();
     return this;
@@ -414,7 +181,7 @@ export class Recording {
       const retrying = isRetryable(e);
       this.failures++;
       if (retrying || this.again) this.saveSoon();
-      this.setSaveError({ message: e instanceof Error ? e.message : String(e), retrying });
+      this.setSaveError({ message: errorText(e), retrying });
       return;
     } finally {
       this.saving = false;
@@ -450,18 +217,6 @@ async function openRecording(readOnly: boolean): Promise<Recording> {
   const { id, kept, worker } = await openFile();
   const rec = await kept.load();
   return new Recording(id, rec?.createdAt ?? Date.now(), rec?.state, readOnly, kept, worker ? HOST_SAVE_MS : SAVE_MS);
-}
-
-/** This frame's file in Alto, or "dev" when Riff runs on its own (pnpm dev). */
-async function currentFile(): Promise<Pick<LiveFile, "id"> & Partial<Pick<LiveFile, "kind" | "actor">>> {
-  const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file && { kind: file.kind }), ...(file?.actor && { actor: file.actor }) });
-  try {
-    return of(await alto.liveFile());
-  } catch (e) {
-    if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
-    // A lookup that failed inside Alto is asked again; another failure shows, never another file's recording.
-    return of(await alto.liveFile());
-  }
 }
 
 /**

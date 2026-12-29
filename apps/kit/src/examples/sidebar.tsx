@@ -25,7 +25,7 @@ export default function Trips() {
       <Sidebar
         label="Trips"
         name="Trips"
-        end={<IconButton icon={Search01Icon} label="Search" shortcut="⌘K" />}
+        end={<IconButton icon={Search01Icon} label="Search" shortcut="mod+k" />}
         nav={
           <>
             <SidebarItem icon={Add01Icon} {...page}>New trip</SidebarItem>
@@ -35,7 +35,7 @@ export default function Trips() {
           </>
         }
         foot={
-          <Menu label="Account" side="top" width={240} trigger={<SidebarAccount name="Ana Reis" detail="ana@example.com" />}>
+          <Menu label="Account" side="top" width="trigger" trigger={<SidebarAccount name="Ana Reis" detail="ana@example.com" />}>
             <Item icon={Settings01Icon} onSelect={() => {}}>Settings</Item>
             <Item icon={Logout03Icon} onSelect={() => {}}>Sign out</Item>
           </Menu>

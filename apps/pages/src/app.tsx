@@ -3,7 +3,7 @@
 import { alto } from "@alto-os/sdk";
 import { MODAL } from "alto-ui/kit";
 import { useLayoutEffect, useRef } from "react";
-import { appPage } from "../backend/src/doc";
+import { appPage } from "../shared/doc";
 import "./app.css";
 
 /** What floats over the page, which Alto's frame would lie over: it is cut off under these. */

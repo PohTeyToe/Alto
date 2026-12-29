@@ -1,7 +1,7 @@
 // alto.mcpListing: "mcp.json" names a file in the bundle that lists what the MCP server each of the app's files serves
 // (alto.mcp) offers agents, as its own tools/list and events/list answer them: { "tools": [...], "events": [...] }.
 // App info shows it only when no file of the app on a host answers (none made yet, or it can't be reached): the server
-// is the truth. Alto's own apps write it in their build from the server itself (scripts/mcp-listing.mjs).
+// is the truth. Alto's own apps write it in their build from the server itself.
 //
 // The packers (the SDK's pack(), the CLI's, Mint's) refuse a build whose listing is missing or malformed
 // (bundleMcpListingError); nothing here can check it against the server. The shell reads it leniently (parseMcpListing).

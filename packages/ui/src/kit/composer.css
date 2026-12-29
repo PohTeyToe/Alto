@@ -1,4 +1,4 @@
-/* A chat's composer (composer.tsx): a card to write in, and a gray tray that comes out from behind it. */
+/* A chat's composer (Composer): a card to write in, and a gray tray that comes out from behind it. */
 .composer-box {
   container-type: inline-size;
   display: flex;
@@ -94,7 +94,7 @@
 .composer-words {
   position: relative;
 }
-.composer-words > textarea,
+.composer-words > :is(textarea, .tag-field),
 .composer-heard,
 .composer-hint {
   padding: 6px 8px;
@@ -102,6 +102,10 @@
   letter-spacing: inherit;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.composer-words > .tag-field {
+  min-height: 36px;
+  max-height: 192px;
 }
 .composer-words > textarea {
   display: block;
@@ -122,7 +126,7 @@
 }
 /* An iPhone enlarges the page around a field with smaller words. */
 @media (pointer: coarse) {
-  .composer-words > textarea,
+  .composer-words > :is(textarea, .tag-field),
   .composer-heard,
   .composer-hint {
     font-size: 16px;
@@ -134,12 +138,6 @@
   white-space: nowrap;
   animation: composer-in 300ms ease-out;
 }
-@keyframes composer-in {
-  from {
-    opacity: 0;
-    translate: 0 4px;
-  }
-}
 .composer-words[data-listening] > textarea {
   color: transparent;
   caret-color: transparent;
@@ -149,6 +147,9 @@
   animation: composer-heard 200ms ease-out;
 }
 .composer-heard > [data-newest] {
+  color: var(--on-tint);
+}
+::highlight(composer-newest) {
   color: var(--on-tint);
 }
 @keyframes composer-heard {
@@ -167,58 +168,23 @@
   width: 32px;
   height: 32px;
 }
+/* The plus is a cross while its menu is open. */
+.composer-foot > [data-plus] > svg {
+  transition: rotate 250ms var(--ease);
+}
+.composer-foot > [data-plus][aria-expanded="true"] > svg {
+  rotate: 45deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-foot > [data-plus] > svg {
+    transition: none;
+  }
+}
 .composer-foot > .is-hearing {
   color: var(--danger-ink);
 }
 .composer-foot > .is-hearing path {
   fill: currentColor;
-}
-.composer-tools {
-  display: flex;
-  flex: 1;
-  gap: 4px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.composer-tools > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  height: 28px;
-  padding: 0 5px 0 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color, var(--ink)) 9%, transparent);
-  color: color-mix(in oklab, var(--color, var(--ink)) 78%, var(--ink));
-  font-size: 13px;
-  white-space: nowrap;
-  animation: composer-in 200ms ease-out;
-}
-.composer-remove {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  color: inherit;
-  opacity: 0.7;
-}
-.composer-remove:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  opacity: 1;
-}
-/* A finger needs more than the mark. */
-@media (pointer: coarse) {
-  .composer-remove {
-    position: relative;
-  }
-  .composer-remove::before {
-    content: "";
-    position: absolute;
-    inset: -8px -6px;
-  }
 }
 .composer-files {
   display: flex;

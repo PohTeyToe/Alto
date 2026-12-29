@@ -17,17 +17,17 @@ Base's hard rules win over everything here.
 5. Depth comes from tone. Only what floats (a menu, a dialog, a popover) takes a shadow.
 6. One primary button on a view: the ink pill. Everything else is quiet.
 7. A popup menu holds its rows close: 6px of padding, 4px in a submenu beside it (`panel` and `subPanel` in
-   MenuParts.tsx), and a row's corner is the panel's less that padding, so
+   menu-parts.tsx), and a row's corner is the panel's less that padding, so
    the two stay concentric.
 8. An error is dark red text on a light red ground. A stop button is red.
 9. Anything that can be pressed shows the pointer. Every icon button has a tooltip.
 10. A change of state eases; a popup grows from its trigger and leaves quicker than it came; nothing bounces. Reduced
     motion turns it off.
-11. Light and dark both work. The theme follows the system until the person picks one (`src/lib/theme.ts`).
+11. Light and dark both work. The theme follows the system until the person picks one (`src/shell/theme.ts`).
 12. Copy is sentence case, with no exclamation marks and no emoji. A button's label starts with a verb.
-13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/Icon.tsx`).
+13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/icon.tsx`).
 14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.
-15. Dialogs and sheets are native `<dialog>` elements (`components/Dialog.tsx`) with no role attribute: a selector for
+15. Dialogs and sheets are native `<dialog>` elements (`components/dialog.tsx`) with no role attribute: a selector for
     "inside a dialog" matches `dialog`, not `[role=dialog]`.
 16. A control that would do nothing visible doesn't look like it works: one whose page isn't there yet shows
     `aria-disabled`, faint, and says "coming soon".
@@ -75,7 +75,9 @@ Type: the system font. Sizes by name (`text-caption leading-caption` and so on):
 ## Styling: Tailwind
 
 The shell is styled with Tailwind v4 utilities in its class names, and nothing else. `src/tailwind.css` (through
-`@tailwindcss/vite`) is its theme and what utilities don't express; there is no other stylesheet of the shell's own.
+`@tailwindcss/vite`) is its theme and what utilities don't express; there is no other stylesheet of the shell's own, but one: `src/mini/mini.css`,
+for the page of an app by itself (`/app/<name>/`), which starts without the shell's sheet to be quick. It holds layout
+alone; what that page draws is the kit's (`alto-ui/kit/shared.css`, `controls.css`, `buttons.css`).
 Utilities are made for the words in the shell's code and in `@assistant-ui/trajectory`'s transcript (`@source`).
 
 The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (`foreground` is `--fg`,
@@ -91,7 +93,7 @@ layouts change: `max-desk:` is a phone or a narrow window (760px and under), `de
 token covers is written with its name, never a palette value or a number.
 
 - A look used in more than one place is one constant: beside its component when only that file uses it
-  (`row` in MenuParts.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
+  (`row` in menu-parts.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
   `looks.ts` imports nothing, so sharing a look never ties one module to another's imports. A component's variants are
   its props (`<Button ghost>`, IconButton's `size`), not classes a caller adds.
 - A state names itself in a variant: `[&.active]:bg-selected`, `aria-expanded:`, `data-[phase=fade]:`, so it wins
@@ -100,7 +102,7 @@ token covers is written with its name, never a palette value or a number.
 - A class the code adds itself (`classList.add("shaking")`, NavLink's `active`) is styled where its element's class
   list is written, with a variant that names it.
 - A utility is never written against a template's `${…}` or after its `}`: Tailwind reads words, and
-  `flex${x}` is none. `scripts/check-class-words.mjs` (pre-push) fails on one.
+  `flex${x}` is none. `scripts/checks/check-class-words.mjs` (pre-push) fails on one.
 - No global preflight. The shell leans on the browser's defaults where it sets nothing: a `<dialog>` centred by its auto
   margin, a link's underline, a control's own look. Tailwind's reset applies only inside `.tw` (trajectory-ui's
   transcript, which expects it), with Tailwind's own step and corners there.
@@ -116,10 +118,19 @@ What `src/tailwind.css` keeps as CSS, and why:
 - The one state the code sets on the root, `.app-reordering` while something is dragged: it holds the grabbing cursor
   on every element, which no element's utilities can say for the others.
 
-## Tab motion
+## Selection and hover motion
 
-The open app tabs and pill tabs share a reflection on hover. When the selection changes, only the fill slides.
-Labels, close buttons and focus stay in place. Keyboard selection and reduced motion skip the slide.
+Open app tabs and pill tabs share a reflection on hover. Only the selected fill slides, over 240ms.
+Labels and close buttons stay in place. A drag or a tab beyond the faded edge skips the slide.
+
+The sidebar fill follows a click in 220ms. The account menu's theme picker moves its fill in 240ms, separate
+from the page fade. Keyboard selection and reduced motion skip the slides.
+
+In the docs, a click or tap folds the chapter list or the phone's Browse menu in 220ms. The arrow turns with
+the list. Keyboard actions, reduced motion and navigation between guides skip the fold.
+
+Home, Apps and New Tab lift the icon 2px in 160ms on hover without resizing it. The label and click target stay
+put. Dragging and reduced motion suppress the lift.
 
 ## Where the shell keeps its own
 

@@ -1,6 +1,6 @@
 # Terms of service
 
-Last updated December 26, 2026
+Last updated December 29, 2026
 
 These terms are the agreement between you and AgentbaseAI Inc. ("we"), a Delaware company, for using Alto: alto-os.com, the Alto cloud, and Alto's own apps and command line tools. By using Alto, you agree to them. If you use Alto for a company, you agree for it, and confirm that you may.
 
@@ -8,13 +8,13 @@ The [privacy policy](/privacy) says how we handle your information.
 
 **Please read "Arbitration" below.** Unless you opt out within 30 days, or live where it doesn't apply, most disputes between us are decided by an arbitrator, one person at a time, and not by a judge, a jury or a class action.
 
-## Alto is in beta
+## Alto is in developer preview
 
 Alto is new. Things will break, change, or go away, and data can be lost. Apart from Trash, don't count on us to restore a lost file for you, so **keep your own copy of anything you can't afford to lose**. Don't use Alto where a failure could hurt someone or cause serious damage.
 
 ## Your account
 
-You must be at least 16, and old enough to agree to these terms where you live, or have a parent or guardian agree for you. Keep your sign-in safe, and tell us if someone else gets in. You are responsible for what happens in your account, including what your agents do. We may limit who can join during the beta.
+You must be at least 16, and old enough to agree to these terms where you live, or have a parent or guardian agree for you. Keep your sign-in safe, and tell us if someone else gets in. You are responsible for what happens in your account, including what your agents do. We may limit who can join during the developer preview.
 
 ## Your content is yours
 

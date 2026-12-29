@@ -55,7 +55,7 @@ function page(source: string): Skill {
   return { name: field("name"), description: field("description"), body };
 }
 
-/** How an app looks: the kit, as far as plain HTML has it (scripts/app-kit.ts makes its files from this page). */
+/** How an app looks: the kit, as far as plain HTML has it (scripts/apps/app-kit.ts makes its files from this page). */
 const DESIGN = page(design);
 
 export const SKILLS: readonly Skill[] = [DESIGN, APP_ICON];

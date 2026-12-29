@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at e3dd686f7fe2d533ea3e682ee0230b54e091ab0d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -40,7 +40,7 @@ import { isUpdateRequired, updateLine, type UpdateRequiredData } from "./update.
 import { INBOX_LANE, InboxClient, inboxBrief, type InboxLaneEvent, type InboxPlacement } from "./inbox.ts";
 import { lostPluginClaim, markStream, pluginKey, unmarkStream } from "./listening.ts";
 import { ALIVE_MS, MISSED_MAX, alive, logLine, recapLine, startLog, writeRecap } from "./replay.ts";
-import { inboxOf, itemLine } from "./agent-inbox.ts";
+import { inboxOf, itemLine, unreadWhy } from "./agent-inbox.ts";
 import { showPaired } from "./pairing.ts";
 
 const DEBOUNCE_MS = 200;
@@ -446,9 +446,9 @@ export async function stream(
             const briefs = (await Promise.all(rows.map(async (row) => brief(row, board.prefix, await namesFor(row, attempt.signal), await replies.context(row))))).filter((b): b is Brief => !!b);
             if (briefs.length > MISSED_MAX) {
               // Past MISSED_MAX: a recap file in their place, one line, and the position at the newest.
-              const waiting = await inboxOf([board]).then((i) => i.found.map(itemLine), () => []);
+              const { found, unread } = await inboxOf([board]);
               const downMs = Date.now() - restarted!.stoppedAt;
-              const path = writeRecap(replaying!, { downMs, waiting, board: board.prefix, missed: briefs.flatMap((b) => lines([b])) });
+              const path = writeRecap(replaying!, { downMs, waiting: unread[0] ? [`${board.prefix} couldn't be asked, so something may wait: ${unreadWhy(unread[0])} (alto inbox asks again.)`] : found.map(itemLine), board: board.prefix, missed: briefs.flatMap((b) => lines([b])) });
               pending.push(Promise.resolve({ seq: got.seq, board: board.prefix, type: "missed.recap", text: recapLine(downMs, briefs.length, path), next: `read ${path}` }));
             } else for (const b of briefs) pending.push(Promise.resolve({ ...b, missed: true } as Brief));
             if (got.started) {

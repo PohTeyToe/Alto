@@ -1,0 +1,6 @@
+/* The look is the kit's (alto-ui/kit, .claude/skills/alto-app/design.md). Below is only Images' own. */
+@import "alto-ui/kit.css";
+@import "./styles/layout.css";
+@import "./styles/stage.css";
+@import "./styles/tools.css";
+@import "./styles/maker.css";

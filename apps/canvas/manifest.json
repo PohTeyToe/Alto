@@ -19,6 +19,17 @@
     "did": "did:web:alto-os.com:apps:canvas",
     "movesIn": true,
     "extension": "canvas",
+    "templates": [
+      { "name": "Welcome", "path": "/?template=Welcome" },
+      { "name": "Map of Alto", "path": "/?template=Map%20of%20Alto" },
+      { "name": "Share a file", "path": "/?template=Share%20a%20file" },
+      { "name": "App ideas", "path": "/?template=App%20ideas" },
+      { "name": "Plan an app", "path": "/?template=Plan%20an%20app" },
+      { "name": "Build an app", "path": "/?template=Build%20an%20app" },
+      { "name": "App roadmap", "path": "/?template=App%20roadmap" },
+      { "name": "App feedback", "path": "/?template=App%20feedback" },
+      { "name": "First visit", "path": "/?template=First%20visit" }
+    ],
     "update": "https://alto-os.com/apps/canvas/feed.json",
     "actors": {
       "Canvas": {

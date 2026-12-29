@@ -11,7 +11,8 @@ import {
   foldText,
   type ClaudeCodeFoldOptions,
 } from "@assistant-ui/trajectory/convert";
-import { kinds, sessionOfLog } from "./agents.ts";
+import { kinds } from "./agents.ts";
+import { sessionOfLog } from "./logs.ts";
 import { PREFIX, prefixDigest } from "./ingest.ts";
 import { createTrace } from "./trace.ts";
 

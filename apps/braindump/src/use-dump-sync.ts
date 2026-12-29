@@ -1,0 +1,172 @@
+// Live text synchronization (`lay` merge + debounced save) for Brain Dump.
+import { carriedOut, errorText } from "alto-ui/error-text";
+import { lay } from "alto-ui/lay";
+import { onPageAway } from "alto-ui/on-page-away";
+import { useCallback, useEffect, useRef, useState, type CompositionEvent } from "react";
+import type { State, Wrote } from "../backend/src/host";
+import type { Source } from "./local";
+
+/** How long after the last change the dump is saved. */
+const SAVE_AFTER_MS = 500;
+
+/** Keeps the textarea in sync with the file (`lay` over remote edits) and saves changes after a short pause. */
+export function useDumpSync({
+  state,
+  commands,
+  onProblem,
+}: {
+  state: State | undefined;
+  commands: Source["commands"];
+  onProblem: (problem: string | undefined) => void;
+}) {
+  const [text, setText] = useState("");
+  /** What is in the box. */
+  const latest = useRef("");
+  /** The file's text this page last took or saved, which the box is changed from, and its revision. */
+  const base = useRef<{ text: string; rev?: number }>({ text: "" });
+  /** The save on its way. One at a time: until it is answered, whose text the file has can't be told. */
+  const saving = useRef<Promise<void>>(undefined);
+  /** This page's id for the file, and how many saves it has sent: a save sent again goes in once (Commands.write). */
+  const [page] = useState(() => crypto.randomUUID());
+  const count = useRef(0);
+  /** A save whose answer never came: sent again as it was before anything else, so it is known whether the file has it. */
+  const unsure = useRef<{ sent: string; over: { text: string; rev?: number }; n: number }>(undefined);
+  const newest = useRef(state);
+  newest.current = state;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** Whether words are being composed in the box (Japanese, Chinese, an accent), and the file's text that came meanwhile: the box isn't touched until they are. */
+  const composing = useRef(false);
+  const held = useRef<{ text: string; rev?: number }>(undefined);
+  const problemRef = useRef(onProblem);
+  problemRef.current = onProblem;
+
+  /**
+   * Puts `next` in the box: all that isn't typed there goes in through this. `move` takes an offset in the box to the new
+   * text, for the selection. At once, not when React draws: a key pressed before that would send the box as it was, and
+   * take out what just came, or bring back what just went.
+   */
+  const fill = useCallback((next: string, move = (offset: number) => Math.min(offset, next.length)) => {
+    const el = box.current;
+    if (el && el.value !== next) {
+      const { selectionStart: start, selectionEnd: end, value } = el;
+      const [from, to] = [move(start), move(end)];
+      el.value = next;
+      // Words picked that changed are picked no more: typing would take out what isn't seen yet.
+      if (document.activeElement === el) el.setSelectionRange(next.slice(from, to) === value.slice(start, end) ? from : to, to);
+    }
+    latest.current = next;
+    setText(next);
+  }, []);
+
+  /** The file's text, first or as somebody else changed it: what was changed here and isn't saved is laid over it (lay). */
+  const hear = useCallback((theirs: string, rev: number | undefined) => {
+    if (composing.current) return void (held.current = { text: theirs, rev });
+    if (theirs === base.current.text && rev === base.current.rev) return;
+    // One from before the last save's answer.
+    if (rev !== undefined && base.current.rev !== undefined && rev < base.current.rev) return;
+    const both = lay(base.current.text, latest.current, theirs);
+    base.current = { text: theirs, rev };
+    if (both.text !== latest.current) {
+      fill(both.text, both.move);
+    }
+    if (both.text !== theirs) soon.current();
+  }, [fill]);
+  const hearNewest = useCallback(() => {
+    const now = newest.current;
+    if (!now || saving.current) return;
+    if (unsure.current) return soon.current();
+    hear(now.text, now.rev);
+  }, [hear]);
+  useEffect(hearNewest, [state, hearNewest]);
+
+  /** Saves a moment from now; one that waits already isn't put off by what others write, only by more typing (change). */
+  const soon = useRef(() => {});
+  soon.current = () => {
+    timer.current ??= setTimeout(() => void saveNow.current(), SAVE_AFTER_MS);
+  };
+  const save = useCallback(async (): Promise<void> => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    if (saving.current) return saving.current.then(() => saveNow.current());
+    if (!unsure.current && latest.current === base.current.text) return;
+    const { sent, over, n } = unsure.current ?? { sent: latest.current, over: base.current, n: ++count.current };
+    const had = newest.current?.rev;
+    let again = false;
+    saving.current = commands.write(sent, over.rev, page, n).then(
+      (answer) => {
+        const { rev, text: theirs } = answer as Partial<Wrote>;
+        unsure.current = undefined;
+        problemRef.current(undefined);
+        if (theirs !== undefined) return hear(theirs, rev);
+        base.current = { text: sent, rev };
+        again = latest.current !== sent;
+      },
+      (e: unknown) => {
+        // Not in the file for sure: the box keeps it, and the next change, or the file's next text, saves it again.
+        unsure.current = carriedOut(e) ? { sent, over, n } : undefined;
+        problemRef.current(errorText(e));
+      },
+    );
+    await saving.current;
+    saving.current = undefined;
+    // Asked again with the next change, or now when something came from the file meanwhile.
+    if (unsure.current) return newest.current?.rev === had ? undefined : soon.current();
+    if (again) soon.current();
+    // What came while it was on its way; a file from before revisions is heard with its next change.
+    if (newest.current?.rev !== undefined) hearNewest();
+  }, [commands, page, hear, hearNewest]);
+  const saveNow = useRef(save);
+  saveNow.current = save;
+
+  // What was typed in the last moment goes with the page, or as it is hidden: a phone ends such a page without a word.
+  useEffect(() => {
+    // No time to ask about one without an answer first: over the text it was written on, as it is.
+    const leave = () => void (unsure.current && !saving.current ? commands.write(latest.current, base.current.rev, page, ++count.current).catch(() => {}) : saveNow.current());
+    return onPageAway(() => void saveNow.current(), leave);
+  }, [commands, page]);
+
+  /** The box was changed here: saved a moment after the last change. */
+  const changed = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    soon.current();
+  }, []);
+
+  /** What is typed: the box has it already. */
+  const change = useCallback((next: string) => {
+    latest.current = next;
+    setText(next);
+    changed();
+  }, [changed]);
+
+  /** A finished phrase from the microphone, added to the end of the dump. */
+  const appendPhrase = useCallback(
+    (phrase: string) => {
+      const said = phrase.trim();
+      if (!said) return;
+      const before = latest.current;
+      const next = before && !/\s$/.test(before) ? `${before} ${said}` : before + said;
+      // Who writes at the end goes on after it.
+      fill(next, (offset) => (offset < before.length ? offset : next.length));
+      changed();
+    },
+    [fill, changed],
+  );
+
+  const onCompositionStart = useCallback(() => {
+    composing.current = true;
+  }, []);
+
+  const onCompositionEnd = useCallback((e: CompositionEvent<HTMLTextAreaElement>) => {
+    // At once, not in a timer: the next word may begin with the same key. The box has the finished word already.
+    composing.current = false;
+    if (e.currentTarget.value !== latest.current) change(e.currentTarget.value);
+    const now = held.current;
+    held.current = undefined;
+    if (now && !saving.current && !unsure.current) hear(now.text, now.rev);
+    hearNewest();
+  }, [change, hear, hearNewest]);
+
+  return { box, text, latest, fill, change, changed, appendPhrase, save, onCompositionStart, onCompositionEnd };
+}

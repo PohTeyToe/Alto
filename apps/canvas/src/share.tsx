@@ -1,4 +1,4 @@
-// Share, for a board that is on a link of its own (main.tsx LinkBoard): the link, to copy again. Such links were made
+// Share, for a board that is on a link of its own (LinkBoard): the link, to copy again. Such links were made
 // before sharing took an account; none is made any more. Every other board has Alto's own Share sheet.
 import { Dialog, TextSwap } from "alto-ui/kit";
 import { useCopy } from "alto-ui/use-copy";

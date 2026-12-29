@@ -1,10 +1,10 @@
 // A board drawn by Alto's AI (alto.LanguageModel, within the person's AI budget): what the model is asked, and what
 // comes of each line it writes, as it writes it. The model answers a board a line an item, on a grid of equal places
 // whose size it says first, so where everything goes is settled before anything is drawn, nothing moves afterwards, and
-// an item is whole the moment its line is. Each goes through board.ts's itemOf(). How they appear is draw.ts's.
+// an item is whole the moment its line is. Each goes through itemOf(). How they appear is the Drawer's.
 import { alto } from "@alto-os/sdk";
-import { COLORS, itemOf, SHAPES, type Color, type Item, type LineItem, type Shape } from "../backend/src/board";
-import { middle, touches, type Box, type Pt } from "./geometry";
+import { COLORS, itemOf, SHAPES, type Color, type Item, type LineItem, type Shape } from "../shared/board";
+import { middle, touches, type Box, type Pt } from "../shared/geometry";
 
 const SYSTEM = `You draw boards on Canvas, a whiteboard. You answer with the board only, one item per line, in the order a person would draw them. No other words, no blank lines, no code fences.
 

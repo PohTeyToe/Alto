@@ -1,6 +1,6 @@
 # @alto-os/sdk
 
-Build an Alto app from a web page. You can ship it as one file (`.wbn`), open it in Alto and give each document its own backend. Use [`@alto-os/host`](https://alto-os.com/docs/embed-an-app) on a website that **runs** the app.
+Build an Alto app from a web page. You can ship it as one file (`.wbn`), open it in Alto and give each document its own backend. Use [`@alto-os/shell`](https://alto-os.com/docs/embed-an-app) on a website that **runs** the app.
 
 [Build your first app](https://alto-os.com/docs/build-an-app) · [App SDK reference](https://alto-os.com/docs/app-sdk) · [Examples and Markdown for agents](https://alto-os.com/llms.txt)
 

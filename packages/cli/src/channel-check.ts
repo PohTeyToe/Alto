@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at e3dd686f7fe2d533ea3e682ee0230b54e091ab0d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -96,7 +96,8 @@ export function channelAllowlisted(dir = managedSettingsDir()): boolean {
 /**
  * Whether Claude Code has board-channel@agentbase installed, on or off (its plugins' record, plugins/installed_plugins.json
  * in its folder, with the plugin still where the record says). A copy loaded by --plugin-dir is board-channel@inline,
- * which no allowlist entry for agentbase lets in: the allowlist needs this one.
+ * which no allowlist entry for agentbase lets in: the allowlist needs this one. It comes from this repository's
+ * marketplace alone, and runs `board channel`.
  */
 export function channelInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
   const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;

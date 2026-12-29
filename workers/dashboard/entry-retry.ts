@@ -12,7 +12,7 @@ declare global {
 /**
  * The tab's tries (sessionStorage): how many, when the last was, and when the first page began. Each page clears them as it
  * starts, so none is taken for the other's. The shell files them first, else nobody would hear of the wait: each try is a
- * page of its own (src/lib/error-filing.ts tellEntryTries).
+ * page of its own (tellEntryTries).
  */
 export const ENTRY_TRIES = "alto:entry-retry";
 /** The tries' pauses, in ms: 15.5 s in all. */
@@ -22,19 +22,18 @@ const HOLD_MS = 1_500;
 /** How long the page may stay blank before it says so. */
 const SLOW_MS = 8_000;
 
-// Inlined first in both pages (index.html, explore/index.html); csp.ts permits its exact hash. For some seconds after a
+// Inlined first in both pages (index.html, explore/index.html); the CSP permits its exact hash. For some seconds after a
 // deploy, and after a rollback, some of Cloudflare's machines still run the other version: one answers the page and
 // another, which doesn't have its files, answers 404 for its script or stylesheet.
 // - Its script: the page would stay blank, so it loads itself again after a pause: from either version, a page whose
 //   files are there. Never once something is drawn. Tries over a minute old don't count; without sessionStorage (or with
-//   startup.ts's stand-in, which a reload empties) nothing counts them, so there are none.
+//   the startup script's stand-in, which a reload empties) nothing counts them, so there are none.
 // - Its stylesheet: the scripts run without it, so the sheet alone is asked for again, never the page. Drawn
 //   without its styles the page is a heap of links, so an animation hides it for HOLD_MS: it ends by itself, whatever
 //   becomes of the scripts. Home in the page itself has its own styles, and stays.
 // - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
 //   already. It stays until the page draws.
-// Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
-// (src/lib/chunk-retry.ts).
+// Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own.
 export const ENTRY_RETRY = `{
   const KEY = "${ENTRY_TRIES}", PAUSES = ${JSON.stringify(PAUSES)};
   const say = (text) => {

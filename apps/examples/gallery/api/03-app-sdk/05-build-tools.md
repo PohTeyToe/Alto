@@ -10,7 +10,7 @@ Install `@alto-os/sdk` with npm. Put a finished page at `site/index.html` with i
 npx alto-sdk pack site --out dist/app.wbn
 ```
 
-`alto-sdk pack <dir> [--out <file>]` defaults to `dist/app.wbn`. Use one `[hash]` in the output name to include the first 12 hex characters of the bundle’s SHA-256 digest. Quote that path in your shell.
+`alto-sdk pack <dir> [--out <file>]` defaults to `dist/app.wbn`. Use one `[hash]` in the output name to include the first 12 hex characters of the bundle’s SHA-256 digest. Quote that path in your terminal.
 
 From Node.js, save this beside `site/` and run `node pack.mjs`.
 

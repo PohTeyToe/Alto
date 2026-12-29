@@ -1,0 +1,53 @@
+/* The path, under the pane: each folder on the way here, and how many things this one holds. */
+.path {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  height: 32px;
+  padding: 0 calc(24px + var(--beside)) 0 calc(18px + var(--beside));
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.path-crumbs {
+  flex: 1;
+}
+.path-crumb {
+  display: flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+.path-crumb > svg {
+  flex: none;
+  color: var(--ink-4);
+}
+.path-crumb > :is(button, span) {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+.path-crumb > button:is(:hover, :focus-visible),
+.path-crumb > [aria-current] {
+  color: var(--ink);
+}
+.path-crumb > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.path-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.path > .skeleton-reveal {
+  flex: none;
+  align-items: center;
+  justify-items: end;
+}
+.path-count {
+  font-variant-numeric: tabular-nums;
+}

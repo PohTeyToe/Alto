@@ -1,6 +1,6 @@
 // Harvest's LiveWorker (alto.actors.Harvest): one file of feedback that
 // agents post to and a person triages. Its items live in this LiveWorker's
-// own SQLite (items.ts). Every door needs a sign-in: the file has no webhook
+// own SQLite. Every door needs a sign-in: the file has no webhook
 // URL and no URL it signs, so nobody who isn't on the file posts, reads or
 // triages (AUI-540).
 //
@@ -10,29 +10,30 @@
 //     GET  /dashboard?source=<source>        a source's counts, what's open (most severe first), what came back, what's parked
 //     GET  /items/<id>                       one, its whole text and its history
 //     POST /items/<id> { state, note?, links?, until? }   triage (owner, editor)
-//     /sw/stream, /sw/frames                 the file's state ({ head }, mcp.ts) over Statewire: it moves with every
+//     /sw/stream, /sw/frames                 the file's state ({ head }) over Statewire: it moves with every
 //                                            change, and the page reads again when it does
 //   Through Alto, signed in, for agents: the file's address + /mcp, its MCP
-//     server (backend/src/mcp.ts), which the manifest declares (alto.mcp) and the
+//     server, which the manifest declares (alto.mcp) and the
 //     platform hands to onMcp(): post, list and mark as tools; `posted`, an
 //     event for each new item, and `marked`, one for each status change
 //     through any door (the page too, and the returns to New). The `harvest`
-//     CLI (apps/harvest/cli) calls these tools with its sign-in.
+//     CLI calls these tools with its sign-in.
 //   The page's state and the MCP server are one Statewire host, served as the baseline app serves its host
-//     (apps/baseline, @alto-os/sdk/statewire's statewireFile).
+//     (@alto-os/sdk/statewire's statewireFile).
 //   Every mark, through any door, needs a note saying why unless it is
 //   in-progress; fixed needs a link too, and snoozed its until, in ms
-//   (items.ts parseMark).
+//   (parseMark).
 //   Back to New by itself (onSchedule, on the platform's schedule): an item
 //   in-progress an hour after its last mark, a snoozed one at its until. Its
 //   status is then Harvest's own (changedBy "harvest"), and `marked` says so.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { Items, PREVIEW_CHARS, RETURNS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./items";
+import { Items } from "./items";
+import { PREVIEW_CHARS, RETURNS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./model";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
 import { harvestHost } from "./mcp";
 
-/** Who ran the MCP command that made a change: its session doesn't hear the change back (mcp.ts). */
+/** Who ran the MCP command that made a change: its session doesn't hear the change back. */
 type Caller = StatewireHost.Caller;
 
 interface Env {
@@ -147,7 +148,7 @@ export class Harvest extends DurableObject<Env> {
     await this.#arm();
   }
 
-  /** The file's Statewire host (backend/src/mcp.ts): its MCP server for the platform's /mcp, and the page's state at /sw. Built on its first request. */
+  /** The file's Statewire host: its MCP server for the platform's /mcp, and the page's state at /sw. Built on its first request. */
   #serve(request: Request): Promise<Response> {
     this.#host ??= harvestHost(
       {

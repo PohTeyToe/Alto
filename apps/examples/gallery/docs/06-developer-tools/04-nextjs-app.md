@@ -101,13 +101,13 @@ export default function Page() {
 Run `npm run build`. The adapter packs the handler in `_alto/server.js` and declares `/api/temperature` in the manifest.
 
 1. Start with `npm run dev`. In the browser, click **Convert 20 °C**. Expect **68 °F**. Stop the server.
-2. Test the **bundle** without an account. Follow [Embed an app](../03-embed-an-app.md), copying `dist/app.wbn` into the host site at `public/hello.wbn` in place of the counter. Change the frame title to *Temperature*. Run the host site and try the button again. You should get the same answer.
+2. Test the **bundle** without an account. Follow [Embed an app](../03-embed-an-app.md), copying `dist/app.wbn` into the site at `public/hello.wbn` in place of the counter. Change the frame title to *Temperature*. Run the site and try the button again. You should get the same answer.
 3. To try it inside Alto, run `alto dev .` from the Next.js project. Sign in to Alto on the site that opens the preview, then press the button. The page loads from your machine. The handler needs access to a host that runs app servers.
 
 ## What runs where
 
 - **Pages and assets.** Prerendered pages, React Server Component payloads and static assets ship in the bundle. Treat everything the build produces, including backend code, as public.
-- **Route handlers.** The sandbox routes matching requests to the app’s server module. Alto’s shell asks its cloud to run it. On a site using `@alto-os/host` the handler runs in the browser. Check access on the host for private operations. When a handler redirects, the page can read the address it ends at, so never put a secret there that the page mustn’t have.
+- **Route handlers.** The sandbox routes matching requests to the app’s server module. Alto’s shell asks its cloud to run it. On a site using `@alto-os/shell` the handler runs in the browser. Check access on the host for private operations. When a handler redirects, the page can read the address it ends at, so never put a secret there that the page mustn’t have.
 - **Data.** A handler’s in-memory variables can disappear or vary between requests. Use [a file backend](../07-app-development/03-live-files.md) for shared state that must persist.
 - **Secrets.** Don’t include credentials in `NEXT_PUBLIC_*`, the Next config, page output or files in `public/`. The adapter can report possible leaks but can’t prove a bundle is safe. [Review server configuration](../07-app-development/06-backends.md) before publishing.
 
@@ -115,4 +115,4 @@ Run `npm run build`. The adapter packs the handler in `_alto/server.js` and decl
 
 A bundle doesn’t run a full Next.js server. Check the build warnings for dynamically rendered pages and middleware. Move request-time work into a supported route handler, replace server actions with explicit requests, and plan for unoptimized images. Test packages that expect Node APIs in the actual runtime.
 
-If your goal is to put someone else’s Alto app inside a Next.js page, use [the embedding guide](../03-embed-an-app.md) in a client component. Your host site can keep its existing build.
+If your goal is to put someone else’s Alto app inside a Next.js page, use [the embedding guide](../03-embed-an-app.md) in a client component. Your site can keep its existing build.

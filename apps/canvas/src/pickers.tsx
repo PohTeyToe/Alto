@@ -1,10 +1,10 @@
-// The small controls a look is chosen with, wherever it is chosen: over the selection (style-bar.tsx), for the tool
-// in hand (tools.tsx) and for what new items start as (settings.tsx). Colors are the board's inks, by name.
+// The small controls a look is chosen with, wherever it is chosen: over the selection, for the tool
+// in hand and for what new items start as. Colors are the board's inks, by name.
 import { CircleIcon, DiamondIcon, HexagonIcon, PentagonIcon, RectangleHorizontalIcon, SquareIcon, StarIcon, TriangleIcon } from "@hugeicons/core-free-icons";
 import { ChoiceField, Icon, NumberField, Pop, Tip, type AnyIcon } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import type { ReactNode } from "react";
-import { COLORS, FONTS, HEADS, ROUTES, type Fill, type Font, type Head, type Route, type Shape } from "../backend/src/board";
+import { COLORS, FONTS, HEADS, ROUTES, type Fill, type Font, type Head, type Route, type Shape } from "../shared/board";
 import { fillOf } from "./items";
 
 const cap = (word: string) => word[0]!.toUpperCase() + word.slice(1);

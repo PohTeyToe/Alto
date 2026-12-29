@@ -9,17 +9,19 @@
 //                      it leaves it unanswered, where it would take a narrower alto:erase for a whole one
 //   parent -> page    alto:erase-own { id, key?, before } only what the app's pages keep here for a person alone
 //                      (packages/ui/src/storage/own-kept.ts), up to `before` (ms), when they signed out: whoever signs in since keeps theirs
+//   parent -> page    alto:unsent { id, key?, files } asks which of the live files `files` have such things kept here, and removes
+//                      nothing: Alto names them to a person before they sign out. Answered with alto:unsent-kept { files }
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/storage/kept-names";
+import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, UNSENT_MS, unsentKey } from "../../../packages/ui/src/storage/kept-names";
 import { SALT_RE } from "../../../packages/app-bundle/src/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { frameParent } from "./frame-policy";
 
 /** What this page takes. */
-const ASKED = ["alto:erase", "alto:erase-unsent", "alto:erase-own"];
+const ASKED = ["alto:erase", "alto:erase-unsent", "alto:erase-own", "alto:unsent"];
 const label = originLabel(location.hostname);
 let busy = false;
 
@@ -38,17 +40,33 @@ addEventListener("message", (event) => {
     if (typeof id !== "string" || !(await copyOf(label, id, origin, key).catch(() => undefined))) {
       throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
     }
+    if (type === "alto:unsent") return { type: "alto:unsent-kept", files: unsentOf((event.data as { files?: unknown }).files) };
     if (type === "alto:erase-unsent") return eraseUnsent((event.data as { file?: unknown }).file);
     if (type === "alto:erase-own") return eraseOwn((event.data as { before?: unknown }).before);
     await eraseCopy((step) => reply({ type: "alto:erase-step", step }));
   })().then(
-    () => reply({ type: "alto:erased" }),
+    (answer) => reply(answer ?? { type: "alto:erased" }),
     (error: unknown) => {
       const code = (error as { code?: unknown } | null)?.code;
       reply({ type: "alto:error", message: error instanceof Error ? error.message : String(error), code: typeof code === "string" ? code : undefined });
     },
   ).finally(() => (busy = false));
 });
+
+/** Those of `files` that a page kept something of here that its file doesn't have. What nothing reads any more (UNSENT_MS) isn't kept. */
+function unsentOf(files: unknown): string[] {
+  if (!Array.isArray(files)) throw new Error("Which files?");
+  const keys = Object.keys(localStorage);
+  const kept = (key: string) => {
+    try {
+      const { at, sent } = JSON.parse(localStorage.getItem(key)!) as { at?: unknown; sent?: unknown };
+      return typeof at === "number" && Date.now() - at < UNSENT_MS && Array.isArray(sent) && sent.length > 0;
+    } catch {
+      return false;
+    }
+  };
+  return files.filter((file): file is string => typeof file === "string" && !!file && keys.some((key) => key.startsWith(unsentKey(file)) && kept(key)));
+}
 
 function eraseUnsent(file: unknown) {
   if (typeof file !== "string" || !file) throw new Error("Which file?");

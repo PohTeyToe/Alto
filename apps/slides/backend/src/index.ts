@@ -1,5 +1,5 @@
 // Slides' LiveWorker (alto.actors.Slides): one deck. Its data lives in the LiveWorker's own SQLite, and
-// one Statewire host per file (host.ts) serves both doors:
+// one Statewire host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
@@ -10,7 +10,8 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { slidesHost, Store } from "./host";
+import { slidesHost } from "./host";
+import { Store } from "./store";
 
 export class Slides extends DurableObject {
   #deck = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());

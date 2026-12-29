@@ -1,7 +1,23 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
-import { constants as fsConstants, closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { on } from "node:events";
+import {
+  constants as fsConstants,
+  accessSync,
+  closeSync,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  type Stats,
+  statSync,
+  watch,
+  writeFileSync,
+} from "node:fs";
 import { open } from "node:fs/promises";
 import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -66,8 +82,7 @@ export interface ReportRow {
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
 const STORE_LOCK_MS = 1_000;
-const SQLITE_BUSY = 5;
-const SQLITE_LOCKED = 6;
+export const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
 const SQLITE_CANTOPEN = 14;
 /** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
@@ -77,13 +92,6 @@ const SQLITE_IOERR_SHMSIZE = 4874;
 export function diskFull(e: unknown): boolean {
   const { code, errno, errcode } = e as { code?: string; errno?: number; errcode?: number };
   return code === "ENOSPC" || errno === -constants.errno.EDQUOT || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
-}
-
-export function isRetryableScheduleReadError(e: unknown): boolean {
-  if (e == null) return false;
-  // The low byte of an extended SQLite result is its primary code.
-  const code = ((e as { errcode?: number }).errcode ?? 0) & 0xff;
-  return code === SQLITE_BUSY || code === SQLITE_LOCKED || diskFull(e);
 }
 
 /**
@@ -107,8 +115,13 @@ export function noRoomToOpen(e: unknown, dataDir: string): boolean {
 }
 
 /** Why a database in `dir` didn't open: the disk is full, in words of altod's, or the error as it is. */
-const openingFailed = (e: unknown, dir: string) =>
-  noRoomToOpen(e, dir) ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
+export const openingFailed = (e: unknown, dir: string) =>
+  noRoomToOpen(e, dir)
+    ? new Error(
+        `${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`,
+        { cause: e },
+      )
+    : e;
 
 export type Store = ReturnType<typeof openStore>;
 type FileLog = (id: string, line: string) => void;
@@ -139,6 +152,8 @@ const OLD_DB = "apposd.sqlite";
 
 /** The smallest SQLite page. On Unix, SQLite treats even a one-byte file as a new database. */
 export const MIN_PAGE_BYTES = 512;
+/** Through the version-valid-for field that tells us whether to trust the page count. */
+const PAGE_COUNT_HEADER = 96;
 /** The most a new database has before its first write: on exFAT, macOS's SQLite puts one byte in the file as it makes it. */
 const NEW_DB_BYTES = 1;
 
@@ -151,10 +166,14 @@ export function headerOf(path: string): Buffer | undefined {
   return readHeader(path, 28);
 }
 
-function readHeader(path: string, length: number, flags = 0): Buffer | undefined {
+function readHeader(path: string, length: number, expected?: Stats): Buffer | undefined {
+  const flags = expected ? fsConstants.O_NOFOLLOW : 0;
   const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | flags);
   try {
-    if (!fstatSync(fd).isFile()) return;
+    const file = fstatSync(fd);
+    if (!file.isFile()) return;
+    if (expected && (file.nlink !== 1 || file.dev !== expected.dev || file.ino !== expected.ino))
+      return;
     const header = Buffer.alloc(length);
     let at = 0;
     while (at < header.length) {
@@ -168,17 +187,84 @@ function readHeader(path: string, length: number, flags = 0): Buffer | undefined
   }
 }
 
-/** The box's WAL commits, from both copies of the index header (https://sqlite.org/walformat.html). */
-export function walIndex(path: string) {
-  let header;
+function pageSizeOf(header: Buffer | undefined): number | undefined {
+  // SQLite stores 65536 as 1 in the two bytes at offset 16.
+  const stored = header?.readUInt16BE(16);
+  const size = stored === 1 ? 65536 : stored;
+  if (size && size >= MIN_PAGE_BYTES && !(size & (size - 1))) return size;
+}
+
+function pageCounts(size: number, pageSize: number, header?: Buffer) {
+  const whole = Math.floor(size / pageSize);
+  // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
+  const pages =
+    header && hasSqliteHeader(header) && header.readUInt32BE(24) === header.readUInt32BE(92)
+      ? header.readUInt32BE(28)
+      : 0;
+  const partial = size % pageSize !== 0;
+  return { whole, pages, partial, short: partial || pages > whole };
+}
+
+/**
+ * Whether the database at `path` is missing all or part of a page. SQLite rolls a -journal back at the first read,
+ * so look again after one. A -wal keeps the page until it is checkpointed. Look before SQLite opens the file,
+ * since a rollback gives it its old length with or without the lost pages, and closing checkpoints too: both can fill
+ * lost pages with zeroes. Only for altod's own databases, as it reads the -wal whole, at once. A box's app writes its
+ * own (boxEndsShort).
+ */
+function endsShort(path: string, pageSize: number | undefined, header?: Buffer): boolean {
+  if (!pageSize) return false;
+  const { size } = statSync(path);
+  if (size <= NEW_DB_BYTES) return false;
+  const { whole, short, partial } = pageCounts(size, pageSize, header);
+  if (!short || (header && !hasSqliteHeader(header))) return false;
+  if (header && rollsBack(path)) return !journalRestores(path, pageSize, whole + 1);
   try {
-    header = readHeader(`${path}-shm`, 96, fsConstants.O_NOFOLLOW);
-  } catch {
-    // The index can be absent or unreadable. The file-time check still has the log's size and time.
-    return;
+    const wal = readFileSync(`${path}-wal`);
+    const pages = walPages(pageSize, wal.subarray(0, WAL_HEADER));
+    pages?.add(wal.subarray(WAL_HEADER));
+    if (pages?.holdFrom(whole + 1)) return false;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
+  if (partial) return true;
+  // Another process may have shrunk the database or finished a checkpoint since we read the count.
+  return (
+    header !== undefined &&
+    statSync(path).size === size &&
+    !!readHeader(path, PAGE_COUNT_HEADER)?.equals(header)
+  );
+}
+
+/** endsShort for a box's database. An ordinary start needs the log only if the main file is short. */
+export async function boxEndsShort(path: string, most: number): Promise<boolean> {
+  return !(await boxPages(path, most, false));
+}
+
+const hasSqliteHeader = (header: Buffer) =>
+  header.toString("latin1", 0, 16) === "SQLite format 3\0";
+
+/** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
+export function hasWalHeader(header: Buffer | undefined): boolean {
+  return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
+}
+
+/** SQLite's iChange advances on commit. A checkpoint can empty the log without changing it. */
+export function walChange(path: string) {
+  const shm = `${path}-shm`;
+  const file = lstatSync(shm, { throwIfNoEntry: false });
+  if (!file?.isFile() || file.nlink !== 1) return;
+  let header: Buffer | undefined;
+  try {
+    header = readHeader(shm, 96, file);
+  } catch (e) {
+    // The last reader can close and remove the index after lstat.
+    if (noSidecar(e)) return;
+    throw e;
+  }
+  // Without a lock we can catch SQLite between copies of the index header (https://sqlite.org/walformat.html).
   if (header?.[12] !== 1 || !header.subarray(0, 48).equals(header.subarray(48))) return;
-  // The index uses the checksum in walPages, but both the words and their sums are in native byte order.
+  // Unlike the WAL, the index stores both the words and their checksum in native byte order.
   const words = new Uint32Array(header.buffer, header.byteOffset, 12);
   if (words[0] !== 3_007_000) return;
   let [a, b] = [0, 0];
@@ -186,58 +272,30 @@ export function walIndex(path: string) {
     a = (a + words[i]! + b) >>> 0;
     b = (b + words[i + 1]! + a) >>> 0;
   }
-  if (words[10] !== a || words[11] !== b) return;
-  // mxFrame, database size, frame checksum and salts identify a commit even when SQLite reuses the log.
-  // iChange survives a TRUNCATE checkpoint, but starts over when SQLite rebuilds the index on open.
-  return {
-    frame: words[4] ? header.toString("hex", 16, 40) : "",
-    change: words[2]!,
-  };
+  if (words[10] === a && words[11] === b) return words[2];
 }
 
-function pageSizeOf(header: Buffer | undefined): number | undefined {
-  // SQLite stores 65536 as 1 in the two bytes at offset 16.
-  const stored = header?.readUInt16BE(16);
-  return stored === 1 ? 65536 : stored;
-}
-
-/**
- * Whether the database at `path` ends partway through a page that is lost: it reads as zeroes, not as an error. SQLite
- * has two ways to bring such a page back. It rolls a -journal back at the first read, so look again after one. A -wal
- * keeps the page until it is checkpointed. Look before SQLite opens the file: closing checkpoints too, which would fill
- * lost pages with zeroes up to a whole one, and nothing would tell the damage any more. Only for altod's own databases:
- * it reads the -wal whole, at once. A box's app writes its own: boxEndsShort.
- */
-function endsShort(path: string, pageSize = pageSizeOf(headerOf(path))): boolean {
-  const first = pageSize && shortPage(path, pageSize);
-  if (!first) return false;
-  const wal = existsSync(`${path}-wal`) ? readFileSync(`${path}-wal`) : Buffer.alloc(0);
-  const pages = walPages(pageSize!, wal.subarray(0, WAL_HEADER));
-  pages?.add(wal.subarray(WAL_HEADER));
-  return !pages?.holdFrom(first);
-}
-
-/** endsShort for a box's database. A whole last page needs no look at the log on an ordinary start. */
-export async function boxEndsShort(path: string, most: number): Promise<boolean> {
-  return !(await boxPages(path, most, false));
+/** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
+export function shortWithoutRecovery(path: string): boolean {
+  const db = mainPages(path);
+  if (!db?.short || !hasSqliteHeader(db.header)) return false;
+  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  return (!wal || (wal.isFile() && wal.size === 0)) && !hasRollbackJournal(path);
 }
 
 /** The committed size for an update, including pages that SQLite hasn't checkpointed yet. */
 export async function boxDatabaseBytes(path: string, most: number): Promise<number | undefined> {
   const db = await boxPages(path, most, true);
-  if (!db || db.header.toString("latin1", 0, 16) !== "SQLite format 3\0") return;
+  if (!db || !hasSqliteHeader(db.header)) return;
   if (db.walPages) return db.walPages * db.pageSize;
-  // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
-  if (db.header.readUInt32BE(24) !== db.header.readUInt32BE(92)) return;
-  const pages = db.header.readUInt32BE(28);
-  if (!pages || pages > db.whole) return;
-  return pages * db.pageSize;
+  if (!db.pages || db.pages > db.whole) return;
+  return db.pages * db.pageSize;
 }
 
 export class LinkedBoxDatabase extends Error {}
 
 /** Refuse links before reading pages or letting SQLite roll back a journal. */
-export function boxDatabaseFile(path: string) {
+function boxDatabaseFile(path: string) {
   const file = lstatSync(path);
   if (file.isSymbolicLink()) throw new LinkedBoxDatabase("is a symbolic link.");
   if (!file.isFile()) return;
@@ -245,27 +303,32 @@ export function boxDatabaseFile(path: string) {
   return file;
 }
 
-async function boxPages(path: string, most: number, measure: boolean) {
+function mainPages(path: string) {
   const file = boxDatabaseFile(path);
   if (!file) return;
-  const header = readHeader(path, measure ? 96 : 28, fsConstants.O_NOFOLLOW);
+  const header = readHeader(path, PAGE_COUNT_HEADER, file);
   const pageSize = pageSizeOf(header);
-  // 512 to 65536, a power of two; anything else is no database.
-  if (!header || !pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return;
-  const whole = Math.floor(file.size / pageSize);
-  const short = file.size % pageSize !== 0;
+  if (!header || !pageSize) return;
+  return { header, pageSize, ...pageCounts(file.size, pageSize, header) };
+}
+
+async function boxPages(path: string, most: number, measure: boolean) {
+  const db = mainPages(path);
+  if (!db) return;
+  const { header, pageSize, whole, pages, short } = db;
   let wal;
   if (short || (measure && header[18] === 2)) {
     try {
       wal = await boxWal(path, pageSize, most);
     } catch (e) {
-      // A whole database can still use its checkpointed size. A short page needs proof the log can repair it.
+      // An update can use the last checkpoint's size only if the main file isn't short.
       if (short || !(e instanceof WalTooBig)) throw e;
     }
   }
   // A commit may shrink the database. If it grew, the log must actually hold the pages beyond the main file.
-  if ((short || wal?.pageCount) && !wal?.holdFrom(whole + 1)) return;
-  return { header, pageSize, whole, walPages: wal?.pageCount };
+  const held = wal?.holdFrom(whole + 1) || (short && rollsBack(path) && (await boxJournalRestores(path, pageSize, whole + 1, most)));
+  if ((short || wal?.pageCount) && !held) return;
+  return { header, pageSize, whole, pages, walPages: wal?.pageCount };
 }
 
 /**
@@ -274,9 +337,8 @@ async function boxPages(path: string, most: number, measure: boolean) {
  */
 async function boxWal(path: string, pageSize: number, most: number) {
   // Neither a link out of the box's folder nor a pipe that never answers.
-  const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: NodeJS.ErrnoException) => {
-    // None, a link, a socket. Any other error says nothing about the database.
-    if (["ENOENT", "ELOOP", "ENXIO"].includes(e.code ?? "")) return undefined;
+  const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: unknown) => {
+    if (noSidecar(e)) return undefined;
     throw e;
   });
   if (!wal) return;
@@ -315,15 +377,11 @@ async function boxWal(path: string, pageSize: number, most: number) {
   }
 }
 
-/** A box's -wal is bigger than altod reads. */
-export class WalTooBig extends Error {}
+/** Why a SQLite sidecar didn't open: none, a link, a socket. Any other error says nothing about the database. */
+const noSidecar = (e: unknown) => ["ENOENT", "ELOOP", "ENXIO"].includes((e as NodeJS.ErrnoException).code ?? "");
 
-/** The page a database ends partway through, counted from 1; undefined when it ends with a whole one. */
-function shortPage(path: string, pageSize: number): number | undefined {
-  const { size } = statSync(path);
-  if (size <= NEW_DB_BYTES) return;
-  return size % pageSize ? Math.floor(size / pageSize) + 1 : undefined;
-}
+/** A box's -wal or -journal is bigger than altod reads. */
+export class WalTooBig extends Error {}
 
 const WAL_HEADER = 32;
 /** What comes before each page in a -wal. */
@@ -389,19 +447,144 @@ function walPages(pageSize: number, header: Buffer) {
   };
 }
 
-/**
- * Whether SQLite may yet repair the database at `path` from a -journal, so its length counts only after a read. Beside a
- * -wal with something in it the journal is a leftover: that database is looked at before it opens (endsShort).
- */
-export const rollsBack = (path: string): boolean => existsSync(`${path}-journal`) && !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
+const JOURNAL_HEADER = 28;
+const JOURNAL_MAGIC = Buffer.from("d9d505f920a163d7", "hex");
 
-/** Refuses a database that ends short (endsShort). `db`: it is open there, and its first read rolls a -journal back. */
-export function checkPages(path: string, db?: DatabaseSync): void {
+/**
+ * Whether rolling the -journal back leaves the database whole, when the file has its pages only up to `first` - 1. Read
+ * as SQLite plays a journal back (https://sqlite.org/fileformat2.html#the_rollback_journal): it cuts the file to the
+ * length the journal's header names, or grows it to that with empty pages, and puts back the pages the journal holds, up
+ * to the first that isn't whole. So each page from `first` to that length must be one of those. Asks for the bytes it
+ * needs, as [at, length], and is sent them: fewer where the journal ends.
+ */
+function* journalRestoring(pageSize: number, size: number, first: number): Generator<[number, number], boolean, Buffer> {
+  let [pages, missing, sector] = [0, 0, 0];
+  // SQLite never writes the page at 1 GiB, where its locks are.
+  const lock = 2 ** 30 / pageSize + 1;
+  const held = new Set<number>();
+  for (let at = 0; ; at = Math.ceil(at / sector) * sector) {
+    const header = yield [at, JOURNAL_HEADER];
+    if (header.length < JOURNAL_HEADER) return false;
+    if (!header.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)) return false;
+    if (!at) {
+      sector = header.readUInt32BE(20);
+      if (sector < 32 || sector > 65536 || sector & (sector - 1) || header.readUInt32BE(24) !== pageSize) return false;
+      pages = header.readUInt32BE(16);
+      missing = Math.max(0, pages - first + 1) - (first <= lock && lock <= pages ? 1 : 0);
+    }
+    if (!missing) return true;
+    at += sector;
+    const record = 4 + pageSize + 4;
+    // Its writer counts the pages only when it syncs them. One that never syncs writes -1: all up to the end.
+    let records = header.readUInt32BE(8);
+    if (records === 0xffffffff) records = Math.floor((size - at) / record);
+    // Nothing synced after this header, so nothing was written to the database after it either.
+    if (!records) return false;
+    for (; records > 0; records--, at += record) {
+      const page = yield [at, record];
+      if (page.length < record) return false;
+      // The checksum is a number from the header plus every 200th byte, counted from the page's end.
+      let sum = header.readUInt32BE(12);
+      for (let i = pageSize - 200; i > 0; i -= 200) sum += page[4 + i]!;
+      const number = page.readUInt32BE(0);
+      if (!number || number === lock || page.readUInt32BE(4 + pageSize) !== sum >>> 0) return false;
+      if (number >= first && number <= pages && !held.has(number) && held.add(number) && !--missing) return true;
+    }
+  }
+}
+
+/** journalRestoring for altod's own databases. */
+function journalRestores(path: string, pageSize: number, first: number): boolean {
+  let fd: number;
+  try {
+    fd = openSync(`${path}-journal`, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | fsConstants.O_NOFOLLOW);
+  } catch (e) {
+    if (noSidecar(e)) return false;
+    throw e;
+  }
+  try {
+    const file = fstatSync(fd);
+    if (!file.isFile()) return false;
+    const steps = journalRestoring(pageSize, file.size, first);
+    let step = steps.next();
+    while (!step.done) {
+      const piece = Buffer.alloc(step.value[1]);
+      step = steps.next(piece.subarray(0, readSync(fd, piece, 0, piece.length, step.value[0])));
+    }
+    return step.value;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** journalRestoring for a box's database: the app writes the journal, so altod reads no more than `most` bytes of it, and other work goes on between its pages. */
+async function boxJournalRestores(path: string, pageSize: number, first: number, most: number): Promise<boolean> {
+  const journal = await open(`${path}-journal`, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | fsConstants.O_NOFOLLOW).catch((e: unknown) => {
+    if (noSidecar(e)) return undefined;
+    throw e;
+  });
+  if (!journal) return false;
+  try {
+    const file = await journal.stat();
+    if (!file.isFile() || file.nlink !== 1) return false;
+    const steps = journalRestoring(pageSize, file.size, first);
+    let step = steps.next();
+    while (!step.done) {
+      const [at, length] = step.value;
+      if (at + length > most) throw new WalTooBig();
+      const piece = Buffer.alloc(length);
+      step = steps.next(piece.subarray(0, (await journal.read(piece, 0, length, at)).bytesRead));
+    }
+    return step.value;
+  } finally {
+    await journal.close();
+  }
+}
+
+/** TRUNCATE empties the journal at commit. PERSIST zeroes its header. */
+function hasRollbackJournal(path: string): boolean {
+  const journal = `${path}-journal`;
+  const file = lstatSync(journal, { throwIfNoEntry: false });
+  if (!file) return false;
+  if (!file.isFile() || file.nlink !== 1) return true;
+  if (file.size === 0) return false;
+  if (file.size < JOURNAL_HEADER) return true;
+  try {
+    const header = readHeader(journal, JOURNAL_HEADER, file);
+    if (!header) return true;
+    // Until the first sync, SQLite leaves the magic zero even when the rest of the header is filled in.
+    return header.subarray(0, JOURNAL_MAGIC.length).some((byte) => byte !== 0);
+  } catch (e) {
+    // Leave a journal we couldn't read to SQLite.
+    if (!(e instanceof Error && "syscall" in e)) throw e;
+    return true;
+  }
+}
+
+/** Beside a nonempty -wal the journal is a leftover, so check the database before it opens. */
+export const rollsBack = (path: string): boolean =>
+  hasRollbackJournal(path) && !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
+
+/** For altod's own database and a file's `host.sqlite`. The README's section it names lists each case this is thrown for: a new one goes there too. */
+export const shortPageError = (path: string) =>
+  new Error(
+    `${JSON.stringify(path)} is cut short. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
+  );
+
+/** Before open, return the checked header. Once open, SQLite's first read rolls a -journal back. */
+export function checkPages(path: string, db?: DatabaseSync): Buffer | undefined {
+  const header = db ? undefined : readHeader(path, PAGE_COUNT_HEADER);
   const opened = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
-  if (endsShort(path, opened?.page_size as number | undefined))
-    throw new Error(
-      `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
-    );
+  const pageSize = (opened?.page_size as number | undefined) ?? pageSizeOf(header);
+  if (endsShort(path, pageSize, header)) throw shortPageError(path);
+  return header;
+}
+
+export function checkBeforeOpen(path: string): void {
+  const header = checkPages(path);
+  // Even a read can create a -wal or -shm that stays read-only after write access to the database returns.
+  const missing = !existsSync(`${path}-wal`) || !existsSync(`${path}-shm`);
+  if (missing && hasWalHeader(header)) accessSync(path, fsConstants.W_OK);
 }
 
 /**
@@ -466,6 +649,26 @@ export function holdFolder(dataDir: string): DatabaseSync {
   }
 }
 
+/** A database that openStore may take for a new one: another init made it and hasn't written its first page yet. */
+const justMade = (path: string, size: number | undefined) =>
+  basename(path) !== OLD_DB && size !== undefined && size <= NEW_DB_BYTES;
+
+/** Gives another init the same second to write its first page that openStore gives a writer. */
+export async function waitForCreation(path: string) {
+  const starting = () => justMade(path, lstatSync(path, { throwIfNoEntry: false })?.size);
+  if (!starting()) return;
+  checkPlace(path);
+  const watcher = watch(path, { signal: AbortSignal.timeout(1_000) });
+  try {
+    const changes = on(watcher, "change", { close: ["close"] });
+    while (starting()) {
+      if ((await changes.next()).done) break;
+    }
+  } finally {
+    watcher.close();
+  }
+}
+
 /**
  * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only where it exists. Other callers
  * pass their error for a missing host. A command waits up to a second for another process's write. The running host
@@ -484,14 +687,14 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
       `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices")} --data '<copy>'`,
     );
   }
-  // Two init commands can both start with no database. One can see the other's file before its first write.
   const creating = !ifMissing && basename(path) !== OLD_DB;
   const existing = old ?? current;
-  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && existing.size <= NEW_DB_BYTES))
+  // Refused whatever its -journal or -wal holds. The README's "Attachment storage and backups" says so: keep the two alike.
+  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && justMade(path, existing.size)))
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
     );
-  if (existing && !rollsBack(path)) checkPages(path);
+  if (existing) checkBeforeOpen(path);
   let db: DatabaseSync;
   try {
     const at = pathToFileURL(path);
@@ -588,12 +791,15 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
   });
 
   // A file can lose its box slot while another writer still holds this database.
-  const pendingEdits = new Map<string, number>();
+  const pendingEdits = new Map<string, { at: number; why: string }>();
   function touch(id: string, at?: number) {
     const pending = pendingEdits.get(id);
     // Keep the first commit in the newest minute, just as the UPDATE does.
-    if (pending !== undefined && (at === undefined || pending >= fileMinute(at))) at = pending;
-    if (at === undefined) return;
+    if (pending && (at === undefined || pending.at >= fileMinute(at))) at = pending.at;
+    if (at !== undefined) recordEdit(id, at, pending?.why);
+  }
+
+  function recordEdit(id: string, at: number, lastReason?: string) {
     try {
       db.prepare("UPDATE files SET updated = ? WHERE id = ? AND updated < ?").run(
         at,
@@ -603,15 +809,15 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       pendingEdits.delete(id);
     } catch (e) {
       if (!onLog) throw e;
-      pendingEdits.set(id, at);
       const why = e instanceof Error ? e.message : String(e);
-      onLog(id, `Could not record the modification time: ${why}`);
+      pendingEdits.set(id, { at, why });
+      if (why !== lastReason) onLog(id, `Could not record the modification time: ${why}`);
     }
   }
 
   function listedFile(row: Row) {
     const file = fileOf(row);
-    const at = pendingEdits.get(file.id);
+    const at = pendingEdits.get(file.id)?.at;
     if (at !== undefined) {
       touch(file.id);
       // The shell can see the edit even if the database is still locked.
@@ -632,10 +838,11 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
         if (!pendingEdits.size) return;
         // A fresh timeout for each file could outlast the host's shutdown deadline.
         const deadline = performance.now() + STORE_LOCK_MS;
-        for (const id of pendingEdits.keys()) {
+        for (const [id, { at }] of pendingEdits) {
           const remainingMs = Math.max(0, Math.ceil(deadline - performance.now()));
           db.exec(`PRAGMA busy_timeout = ${remainingMs}`);
-          touch(id);
+          // Report each edit we couldn't save, even if the reason hasn't changed.
+          recordEdit(id, at);
         }
       } finally {
         pendingEdits.clear();
@@ -776,10 +983,10 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       };
       transaction(db, write, "BEGIN IMMEDIATE");
     },
-    /** The agents signed in at `now`, oldest first, each with its refresh token's hash. */
-    logins(now: number): (Login & { refresh: string })[] {
+    /** The agents signed in at `now`, oldest first. */
+    logins(now: number): Login[] {
       const r = db.prepare("SELECT v FROM meta WHERE k = 'auth:logins'").get();
-      const all = r ? Object.values(JSON.parse(r.v as string) as Record<string, Login & { refresh: string }>) : [];
+      const all = r ? Object.values(JSON.parse(r.v as string) as Record<string, Login>) : [];
       return all.filter((l) => l.expiresAt > now).sort((a, b) => a.at - b.at);
     },
     /** Signs one agent out, and so ends every token made from its login. */

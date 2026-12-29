@@ -78,7 +78,7 @@ export const THEMES: Record<"dark" | "light", Theme> = {
       pois: { ...all(dark.pois!, /./, "#b0b0b0"), green: "#8fbf98", blue: "#8aa3bf", lapis: "#8aa3bf" } as NonNullable<Flavor["pois"]>,
       landcover: { ...dark.landcover!, forest: "#15261a", grassland: "#16291c", farmland: "#1f1f1f", scrub: "#1a241c", barren: "#212121", glacier: "#262626", urban_area: "#1c1c1c" },
     },
-    light: { anchor: "viewport", position: [1.2, 210, 40], color: "#ffffff", intensity: 0.3, "ambient-color": "#e0e0e0", "ambient-intensity": 0.8 },
+    light: { anchor: "viewport", position: [1.2, 210, 40], color: "#ffffff", intensity: 0.3 },
     // Lighter as they rise, up to 40m: a lighter roof than that would take road names under 4.5:1.
     buildings: [
       [0, "#3e3e3e"],
@@ -142,7 +142,7 @@ export const THEMES: Record<"dark" | "light", Theme> = {
     },
     // Roofs sit just above the ground's lightness and walls step down from them, the shaded ones darker, so the roof edge
     // carries each building's shape. One gray at every height: darker towers read as fog on pale ground.
-    light: { anchor: "viewport", position: [1.2, 210, 20], color: "#ffffff", intensity: 0.16, "ambient-color": "#f8f8f8", "ambient-intensity": 0.82 },
+    light: { anchor: "viewport", position: [1.2, 210, 20], color: "#ffffff", intensity: 0.16 },
     buildings: [[0, "#f7f7f7"]],
     wallGradient: false,
     shadows: ["rgba(0,0,0,0.32)", "rgba(0,0,0,0.14)", "rgba(0,0,0,0.1)", "rgba(0,0,0,0.07)"],

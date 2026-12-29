@@ -17,9 +17,9 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 
 If the file is open but you deleted something inside it, [try Undo before closing it](../02-apps-and-files/04-copies-and-trash.md#undo-an-edit). To find a saved file after closing a tab, start on the device you used then.
 
-1. Check **Recents**. In **Library**, choose **Search** and enter part of the file or folder name. Open a matching folder to see the files inside. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas** and check its **Files**.
+1. Check **Files** in the sidebar. In **Library**, choose **Search** and enter part of the file or folder name. Open a matching folder to see the files inside. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas**: its page lists the boards.
 2. In **Manage accounts**, check the account and host. If you made the file signed out, try the original device, browser and profile. On an iPhone or iPad, [the Home Screen icon and Safari keep separate local files](../01-start-here/04-devices.md#add-alto-to-an-iphone-or-ipad).
-3. Check **Library → Shared** for someone else’s file. If it’s gone, ask the owner whether you still have access.
+3. Check **Library** for someone else’s file. If it’s gone, ask the owner whether you still have access.
 4. For a file you own, look in **Trash** and choose [**Put back**](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash). Alto cloud keeps deleted files for 30 days.
 
 If you quit Safari, closed a private window or cleared site data, a file saved only in that browser may be gone. Check for a copy in **Library → Alto cloud** or in your device’s Downloads folder.
@@ -28,13 +28,13 @@ If only the Home icon is missing, open the file’s menu in Library and choose *
 
 ## An app disappeared from Home
 
-Look in **Library → Applications**. Open the app’s menu and choose **Add to Home**. If you only tried the app, find it in **Explore** and choose **Add**.
+Find the app in **Library**. Open the app’s menu and choose **Add to Home**. If you only tried the app, find it in **Explore** and choose **Add**.
 
 If you chose **Remove**, adding the app again won’t bring back device-only files it deleted. Check **Library → Alto cloud** for files in your account. [What hiding and removing do](../02-apps-and-files/01-apps.md#hide-or-remove-an-app).
 
 ## I can’t save
 
-- If the tab says **Save**, give the file a name and folder. If the name is taken, pick a different one.
+- If a bar over the file has **Save**, choose it and give the file a name and folder. If the name is taken, pick a different one.
 - If the app says you can only view, ask the owner for **Editor** access.
 - If Alto can’t reach the file, reconnect and choose **Try again**. A host you run may need to come back online.
 - If storage is full, check whether the message names a particular file or the whole account. [Check storage](../01-start-here/05-accounts.md#see-what-takes-up-space).
@@ -57,6 +57,8 @@ If you see [two versions of a line in Pages](../02-projects/02-pages-comments.md
 
 ## One app won’t start
 
+**“This window can’t run Alto apps.”** Some in-app browsers block service workers, which Alto needs to open apps. On iPhone or iPad, tap **Open in Safari**. If the button doesn’t work, open [Alto](https://alto-os.com/) in Safari yourself. To try a board there, choose **Continue as guest** if you’re asked and [add Canvas](../01-start-here/01-first-board.md). Files saved only in the original browser stay there.
+
 **“This app ran into an error and didn't show anything.”** Choose **Reload** in the app. If the message returns, note the app name and what you opened. [Made the app yourself?](../06-developer-tools/05-debug-an-app.md#the-screen-is-blank) You may see the line that failed.
 
 Check whether Home and other apps open. If they do, look at **App info** on Home for the app’s publisher and updates. Follow an update prompt or choose **Open again** if offered. If the problem is specific to one file, keep it and try another file in that app to narrow it down.
@@ -68,7 +70,7 @@ If Alto itself won’t load, try [Home](https://alto-os.com/) in another tab. A 
 - **No AI response.** Check the provider key, today’s limit for that app and which app holds the AI gateway role. [AI and voice](../03-ai-and-agents/03-ai-and-voice.md).
 - **No permission prompt.** Use **Settings → App permissions → Ask again** for that app and action. Check the browser’s own site settings too. [App permissions](../03-ai-and-agents/02-app-permissions.md).
 - **No notifications.** Check the device, the app and the operating system. On iPhone or iPad, open Alto from the [Home Screen](../01-start-here/04-devices.md#choose-where-notifications-appear).
-- **Agent offline.** Open Alto on the computer, check **Settings → Agents → Open Agents** there and look for a start request. Before trying again, check whether a session already started. [Coding agents](../03-ai-and-agents/05-agents.md).
+- **Agent offline.** Open Alto on the host, check **Settings → Agents → Open Agents** there and look for a start request. Before trying again, check whether a session already started. [Coding agents](../03-ai-and-agents/05-agents.md).
 
 ## Report a problem
 

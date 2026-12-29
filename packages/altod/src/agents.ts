@@ -7,6 +7,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { buildName } from "./bundles.ts";
 import { hostKey } from "./dbat.ts";
 import { b64url, sha256 } from "./dpop.ts";
+import { readCapped, seeOther } from "./http.ts";
 import {
   AGENT_NAME,
   OriginError,
@@ -25,10 +26,11 @@ import {
   type AppTokenClaims,
   type SingleUserAuth,
 } from "./kit.ts";
+import { errorPage, escape, page, shell } from "./pages.ts";
 import type { Sessions } from "./session.ts";
-import { errorPage, escape, page, readCapped, sealer, seeOther, shell, type SignIn } from "./signin.ts";
+import { sealer, type SignIn } from "./signin.ts";
 import type { Store } from "./store.ts";
-import { cleanText, shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { cleanText, shownName } from "../../protocol/src/shown-name.ts";
 
 const DEVICE_PATH = "/device";
 const MAX_BODY = 16 * 1024;
@@ -37,7 +39,7 @@ const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const REQUEST_MS = 10 * 60_000;
 /** How long an approved one then waits for its agent, which asks every 2 seconds: as long as a shell's (signin.ts CODE_MS). No list shows it until then. */
 const CLAIM_MS = 60_000;
-/** A code's letters: none that reads as another, or makes a word (workers/cloud/oauth.ts newUserCode). */
+/** A code's letters: none that reads as another, or makes a word (workers/cloud/identity/oauth/oauth.ts newUserCode). */
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const NO_REQUEST = "No sign-in is waiting here. Open the whole link your agent shows: it is good for 10 minutes.";
 
@@ -66,13 +68,11 @@ export interface AgentCaller {
   live: () => boolean;
 }
 
-export type Agents = Awaited<ReturnType<typeof createAgents>>;
-
 const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const fail = (status: number, error: string, message: string) => answer({ error, message }, status);
 const oauthError = (error: string, status = 400) => answer({ error, error_description: error }, status);
 
-/** Sent by a browser: an Origin, fetch metadata or a cookie. An agent sends none, so no page can use its sign-in (the cloud's rule, workers/dashboard/worker.ts). */
+/** Sent by a browser: an Origin, fetch metadata or a cookie. An agent sends none, so no page can use its sign-in (the cloud's rule, as the dashboard Worker's fromBrowser). */
 const fromBrowser = ({ headers }: Request) => ["origin", "sec-fetch-site", "cookie"].some((h) => headers.has(h));
 /** An agent's request once its sign-in is over. */
 export const signInEnded = () => fail(401, "bad-token", "This sign-in has ended.");
@@ -136,7 +136,8 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   /**
    * POST /api/auth/device/token: why singleUserAuth isn't asked, or undefined, with `form` naming its own code for an
    * approved request. The code before the proof, as for a shell (signin.ts token): only a login the owner approved gets
-   * as far as the proofs this host remembers, so a stranger can't fill that memory.
+   * as far as the proofs this host remembers, so a stranger can't fill that memory. A refresh token is the kit's to
+   * judge the same way: it turns one no login has away before it looks at the proof.
    */
   async function refused(form: URLSearchParams, proof: boolean): Promise<string | undefined> {
     if (form.get("grant_type") === DEVICE_GRANT) {
@@ -147,9 +148,6 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
       if (!code) return "authorization_pending";
       if (claim.until <= now()) return "expired_token";
       form.set("device_code", code);
-    } else {
-      const hash = await sha256(form.get("refresh_token") ?? "");
-      if (!store.logins(now()).some((l) => l.refresh === hash)) return "invalid_grant";
     }
     // singleUserAuth still takes a CLI from before logins had keys. This host never had one.
     return proof ? undefined : "invalid_dpop_proof";

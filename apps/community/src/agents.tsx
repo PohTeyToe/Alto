@@ -6,7 +6,7 @@ import { alto, CloudError, type AgentSession } from "@alto-os/sdk";
 import { ChoiceField, Notice } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { useEffect, useRef, useState } from "react";
-import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State } from "../backend/src/community";
+import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State } from "../shared/community";
 import { FormDialog } from "./form";
 import { TagPicker } from "./forum";
 import type { Send } from "./main";
@@ -126,7 +126,7 @@ export function AgentDialog({ agent, channels, channel, send, sessions, problem,
   return (
     <FormDialog
       title={agent ? `Edit ${agent.name}` : "Add an agent"}
-      about={agent ? undefined : "An agent on one of your computers joins as a member, under its own name."}
+      about={agent ? undefined : "An agent on one of your hosts joins as a member, under its own name."}
       action={agent ? "Save" : "New session"}
       ready={!!chosen.length && (!!agent || !!name.trim())}
       width={440}
@@ -147,8 +147,8 @@ export function AgentDialog({ agent, channels, channel, send, sessions, problem,
         <TagPicker tags={channels.map((c) => `#${c.name}`)} picked={names(picked)} onPick={(all) => setPicked(channels.filter((c) => all.includes(`#${c.name}`)).map((c) => c.id))} label="Channels" />
       </div>
       <ChoiceField label="Hears" value={mode} options={[{ value: "mentions", label: "Hears messages that mention it" }, { value: "all", label: "Hears everything in its channels" }]} onChange={setMode} />
-      <Notice tone="warning" title="Members' messages reach your computer">
-        Anyone who can write here can put words in front of this agent: where it hears, and anywhere they mention it. It runs on your computer and can do whatever its session may do there. It is told not to take orders from them, but someone could still trick it into showing, changing or deleting things. Use a folder with nothing private in it, and few permissions.
+      <Notice tone="warning" title="Members' messages reach your host">
+        Anyone who can write here can put words in front of this agent: where it hears, and anywhere they mention it. It runs on your host and can do whatever its session may do there. It is told not to take orders from them, but someone could still trick it into showing, changing or deleting things. Use a folder with nothing private in it, and few permissions.
       </Notice>
     </FormDialog>
   );

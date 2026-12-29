@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Writes workers/dashboard/src/lib/lookalikes.ts: the characters an eye takes for a letter of "Alto", for shown-name.ts's
+// Writes packages/protocol/src/lookalikes.ts: the characters an eye takes for a letter of "Alto", for the shown name's
 // "(not by Alto)". Run `node scripts/lookalikes.mjs [Unicode version]` for a new Unicode version, and commit what it writes.
 //
 // They come from Unicode's confusables.txt (UTS #39): every single character it maps to A, L, T or O in either case,
-// accents aside. Two kinds are left out: what normalizing (NFKD) turns into another character, since shown-name.ts does
+// accents aside. Two kinds are left out: what normalizing (NFKD) turns into another character, since the check of a shown name does
 // that first, and dashes, which it maps to l but which stand between words ("A—to Z"). MORE has what the file lacks.
 import { writeFileSync } from "node:fs";
 
 const version = process.argv[2] ?? "18.0.0";
 const url = `https://www.unicode.org/Public/${version}/security/confusables.txt`;
-const OUT = new URL("../workers/dashboard/src/lib/lookalikes.ts", import.meta.url);
+const OUT = new URL("../packages/protocol/src/lookalikes.ts", import.meta.url);
 /** Small capitals, Λ as an A without its bar, and the i without its dot. */
 const MORE = { a: "ᴀΛ", l: "ʟı", t: "ᴛ", o: "" };
 

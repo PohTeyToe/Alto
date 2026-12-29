@@ -1,11 +1,14 @@
 // A table to type in: small, and written by hand. From Pages.
 import { Add01Icon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, Delete02Icon, InsertColumnLeftIcon, InsertColumnRightIcon, InsertRowDownIcon, InsertRowUpIcon, MoreHorizontalIcon, MoreVerticalIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { TABLE } from "../file-rules";
-import { commitFirst, composing } from "../keys";
-import { carried, lay } from "../lay";
-import { movedCell } from "../lay-blocks";
-import { cx, Icon, Item, Line, Menu, Tip } from "./index";
+import { TABLE } from "../files/file-rules";
+import { commitFirst, composing } from "../input/keys";
+import { carried, lay } from "../text/lay";
+import { movedCell } from "../text/lay-blocks";
+import { cx } from "./cx";
+import { Icon } from "./icons";
+import { Item, Line, Menu } from "./menu";
+import { Tip } from "./tip";
 import "./edit-table.css";
 
 type At = { r: number; c: number };

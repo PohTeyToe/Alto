@@ -10,7 +10,7 @@
   padding: 4px 12px;
   color: var(--ink-3);
 }
-/* A conversation's row in the sidebar, and its day, before they are known. */
+/* A conversation's row in the sidebar, and its section's name, before they are known. */
 .chat-row-wait {
   display: flex;
   align-items: center;
@@ -18,7 +18,7 @@
   padding: 0 10px;
 }
 .chat-row-wait.is-day {
-  height: 22px;
+  margin-bottom: 2px;
 }
 .chat-row-wait:not(.is-day) + .chat-row-wait {
   margin-top: 2px;
@@ -80,7 +80,8 @@
   list-style: none;
   font: 400 14px/20px var(--font);
 }
-.chat-messages p {
+/* Not inside what trajectory-ui draws (transcript.css). */
+.chat-messages p:where(:not(.chat-agent *)) {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -206,22 +207,51 @@
   white-space: nowrap;
 }
 
-/* A new conversation, in the middle of what the composer leaves. It starts at one height, so what comes under it or over the
-   composer moves nothing. */
+/* A new conversation, in the middle: the assistant, the box, and what to ask for. It starts at one height, so what comes under
+   the box, and a box that grows, moves nothing over it. */
 .chat-hello {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-height: 0;
-  padding: max(48px, 50vh - 122px) 16px 24px;
+  padding: max(52px, 50vh - 190px) 16px 24px;
   overflow-y: auto;
   text-align: center;
 }
 .chat-hello > h1 {
   margin: 0;
-  font: 500 15px/20px var(--font);
+  font: 400 24px/30px var(--font);
+}
+/* While no AI key is there: what the assistant answers with, and the way to it. */
+.chat-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: start;
+}
+.chat-key > p {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.chat-key > p > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chat-key > .outline-btn {
+  flex: none;
 }
 .chat-hello > ul {
   display: flex;
@@ -234,53 +264,217 @@
   list-style: none;
 }
 
-/* The composer: what is attached, the words, and under them what goes with them. */
-.chat-composer.field {
+/* The composer: in the middle of a new conversation, and at the foot of one that has begun, as wide as its words. */
+.chat > .chat-composer {
   flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  width: calc(100% - 24px);
-  max-width: 704px;
-  height: auto;
+  width: min(680px, 100% - 32px);
   margin: 0 auto calc(12px + env(safe-area-inset-bottom));
-  padding: 0;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-card);
 }
-.chat-composer > .chat-files {
-  padding: 8px 8px 0;
-}
-.chat-composer > .tag-field {
-  min-height: 40px;
-  max-height: 240px;
-  padding: 11px 14px 4px;
+.chat-hello > .chat-composer {
+  width: min(600px, 100%);
+  margin: 10px 0 2px;
 }
 .chat-composer .app-tag > :is(svg, img) {
   vertical-align: -3.5px;
 }
-.chat-tools {
+
+/* The menu of what a message is asked with (pick.tsx): where it runs, the provider, its model, its effort, side by side.
+   Its widths are fixed, so nothing moves as another is picked; the models take what a missing column leaves. */
+.pop.pick {
+  width: min(720px, 100vw - 16px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.pick-cols {
+  display: flex;
+  height: 264px;
+}
+.pop.pick.is-plain {
+  width: min(320px, 100vw - 16px);
+}
+.pick.is-plain .pick-cols {
+  height: auto;
+  max-height: 300px;
+}
+.pick-cols > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.pick-cols > div + div {
+  border-left: 1px solid var(--line);
+}
+/* As wide as its longest name, up to a limit: a name is cut only past that. */
+.pick-places {
+  flex: none;
+  width: max-content;
+  min-width: 164px;
+  max-width: 260px;
+}
+.pick-rail {
+  flex: none;
+  align-items: center;
+}
+.pick-models {
+  flex: 1;
+  min-width: 220px;
+}
+.pick-effort {
+  flex: none;
+  width: 156px;
+}
+.pick-find {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.pick-find > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.pick-find > input::placeholder {
+  color: var(--ink-3);
+}
+.pick-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.pick-head > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-dim:not(:hover, :focus-visible) {
+  color: var(--ink-3);
+}
+.pick-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--ink-3);
+}
+.pick-back {
+  color: var(--ink-2);
+}
+.pick-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.pick-foot > span {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 6px 6px;
-  /* Not the field's larger words on a phone, which are for what is typed. */
-  font-size: 13px;
+  outline: none;
 }
-.chat-mode {
+/* In the button the place gives way before the model does. */
+.tray-btn > .pick-what {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .pop.pick {
+    width: min(320px, 100vw - 16px);
+  }
+  .pick-cols {
+    height: 300px;
+  }
+  .pick-places,
+  .pick-effort {
+    flex: 1;
+    width: auto;
+  }
+}
+/* A provider that can't start there now is grey, and says why when pointed at or reached. */
+.pick-rail .ib[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.tray-btn:has(> .pick-what) {
+  max-width: 320px;
+}
+/* Where earlier messages of an agent's conversation are still on its computer. */
+.chat-earlier {
+  display: grid;
+  justify-items: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.chat-earlier > button {
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-earlier > button:hover {
+  color: var(--ink);
+}
+/* Under a message to an agent that hasn't read it yet. */
+.chat-asked > small {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A model's row with its star at the end: there while it is starred, else as the row is pointed at or reached. */
+.pick-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.pick-row > .mi {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.pick-star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  outline: none;
+  color: var(--ink-3);
+  transition: background-color 80ms ease-out;
+}
+.pick-star:is(:hover, :focus-visible) {
   background: var(--hover);
 }
-.chat-mode:is(:hover, :focus-visible, [data-open]) {
-  background: var(--press);
+.pick-star[aria-pressed="true"] {
+  color: var(--ink);
 }
-/* Where there is no room for all of them, the model's name is what gives way. */
-.chat-model {
-  flex-shrink: 1;
-  min-width: 0;
-  margin-left: auto;
-  color: var(--ink-2);
-}
-.chat-model > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+@media (hover: hover) {
+  .pick-row:not(:hover, :focus-within) > .pick-star[aria-pressed="false"] {
+    opacity: 0;
+  }
 }

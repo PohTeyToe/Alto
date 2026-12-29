@@ -1,4 +1,5 @@
-import { exportSvg, type Doc } from "../model";
+import { exportSvg } from "../../shared/model/svg";
+import type { Doc } from "../../shared/model/types";
 import { measureText } from "./measure";
 
 export type ExportFormat = "png1" | "png2" | "svg";
@@ -13,7 +14,7 @@ export function download(blob: Blob, filename: string) {
 }
 
 function safeName(name: string): string {
-  return name.replace(/[^\w\- ]+/g, "").trim() || "export";
+  return name.replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, "").trim() || "export";
 }
 
 async function svgToPng(svg: string, scale: number): Promise<Blob> {

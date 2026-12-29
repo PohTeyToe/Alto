@@ -1,8 +1,8 @@
 # Set an AI spend limit
 
-Use a free echo service to see what happens when a request would exceed an app’s budget. [The host](host/src/host.tsx) sets `spendLimit` in US dollars per UTC day. The default is $5. Here it starts at one cent.
+Use a free echo service to see what happens when a request would exceed an app’s budget. [The site](host/src/host.tsx) sets `spendLimit` in US dollars per UTC day. The default is $5. Here it starts at one cent.
 
-The host estimates a request before it begins. It reserves room for running calls and records an estimate from usage when they finish. This example uses `sessionStorage` for the current tab. The default store uses `localStorage`.
+The site estimates a request before it begins. It reserves room for running calls and records an estimate from usage when they finish. This example uses `sessionStorage` for the current tab. The default store uses `localStorage`.
 
 ## Try it
 

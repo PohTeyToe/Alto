@@ -1,6 +1,6 @@
 // Docs' page: the file's document, live for everyone on the file. It is drawn with the Base design system's document
-// editor (src/base, Docs' copy of it: ../base.mjs): the top bar, the page of blocks and the outline. The document and
-// its one command are the file's Statewire host's (backend/src/host.ts), over cloudTransport. The editor hands back the
+// editor (Docs' copy of it): the top bar, the page of blocks and the outline. The document and
+// its one command are the file's Statewire host's, over cloudTransport. The editor hands back the
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
 import "./styles.css";
@@ -8,15 +8,18 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { Toasts } from "alto-ui/kit/toasts";
 import { carryCaret } from "alto-ui/lay-blocks";
+import { useCanWrite } from "alto-ui/live";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../backend/src/doc";
+import { openAppFile } from "../../shared/open-file";
+import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../shared/doc";
 import type { Commands, State } from "../backend/src/host";
-import { DocEditor } from "./base/DocEditor";
-import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
-import { DocTopBar } from "./base/DocTopBar";
+import { DocEditor } from "./base/doc-editor";
+import { DocOutline, type DocOutlineHeading } from "./base/doc-outline";
+import { DocTopBar } from "./base/doc-top-bar";
+import { caretIn, wordsIn } from "./base/shared/doc-editable";
 import { pasteList } from "./paste-list";
 
 
@@ -31,12 +34,8 @@ const START: Block[] = [{ id: "b0", type: "paragraph", text: "" }];
 /** Where the caret is: a block, by its id, how many of its characters come before it, and the words it shows, which these are counted in. */
 function caretNow() {
   const block = document.activeElement?.closest<HTMLElement>("[data-doc-block]");
-  const selection = window.getSelection();
-  if (!block?.dataset.docBlock || !selection?.focusNode || !block.contains(selection.focusNode)) return undefined;
-  const before = document.createRange();
-  before.selectNodeContents(block);
-  before.setEnd(selection.focusNode, selection.focusOffset);
-  return { id: block.dataset.docBlock, at: before.toString().length, words: block.textContent ?? "" };
+  const at = block && caretIn(block)?.[1];
+  return block?.dataset.docBlock && typeof at === "number" ? { id: block.dataset.docBlock, at, words: wordsIn(block) } : undefined;
 }
 /** Puts it there. */
 function putCaret({ id, at }: { id: string; at: number }) {
@@ -61,7 +60,7 @@ const useWide = () =>
 function Doc({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
-  const canEdit = worker.roles.includes("owner") || worker.roles.includes("editor");
+  const canEdit = useCanWrite(worker);
   const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState<string>();
   // Every edit goes to the file as it is made. A name being typed in the bar isn't one yet: Alto looks for itself.
@@ -119,7 +118,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
     if (!selection?.isCollapsed || !target.contains(selection.anchorNode)) return;
     const index = visible.findIndex((b) => b.id === target.dataset.docBlock && b.type === "paragraph" && !b.text);
     if (index < 0) return;
-    const list = pasteList(event.clipboardData.getData("text/plain"));
+    const list = pasteList(event.clipboardData.getData("text/plain"), visible[index - 1]?.type);
     if (!list) return;
     event.preventDefault();
     // Leave the paragraph under the caret. A concurrent edit to it should survive the paste.
@@ -177,23 +176,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Docs" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Docs from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a document from Alto's Home, or make one with New file." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then(({ worker, problem }) =>
+void openAppFile("Docs", "Open a document from Alto's Home, or make one with New file.").then(({ worker, problem }) =>
   createRoot(document.getElementById("root")!).render(
     worker ? (
       <Doc worker={worker} />

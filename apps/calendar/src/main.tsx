@@ -1,21 +1,22 @@
-// Calendar's page: today's events and the next two weeks', from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which
+// Calendar's page: today's events and the next two weeks', from this app's LiveWorker, called straight from this page, which
 // reads your Google Calendar through its publisher's Google OAuth client or your own; this page never sees a token.
-// Sign in with Google is the host's (apps/shared/google/SignIn.tsx: liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with alto-ui:
+// Sign in with Google is the host's (liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with alto-ui:
 // quiet, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Button } from "alto-ui";
-import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { GoogleSetup, type GoogleWords } from "../../shared/google/sign-in";
 import { googleCalendar } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
+import { openAppFile } from "../../shared/open-file";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { CalendarEvent } from "../backend/src/index";
 
 type Status = { account?: string };
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const DAYS = 14;
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -319,22 +320,6 @@ function Message({ text, action }: { text: string; action?: { label: string; run
   );
 }
 
-/** The file Alto opened the app on, or the person's home file. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Calendar" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Calendar from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open Calendar from Alto's Home." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((shown) =>
+void openAppFile("Calendar", "Open Calendar from Alto's Home.").then((shown) =>
   createRoot(document.getElementById("root")!).render(shown.worker ? <App worker={shown.worker} /> : <Message text={shown.problem ?? ""} action={{ label: "Try again", run: () => location.reload() }} />),
 );

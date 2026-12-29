@@ -1,5 +1,5 @@
 // Search in the workspace on this device: what Quick Open and the Search view find in appos-device: folders. The
-// workbench searches other schemes only through an extension's providers (extension.ts registers them); this is their
+// workbench searches other schemes only through an extension's providers (the extension registers them); this is their
 // matching, with each folder's include and exclude globs applied before the result limit counts (the workbench can't
 // find what a full limit left out), and Quick Open ranks the files itself.
 
@@ -42,7 +42,16 @@ export function fuzzyMatches(pattern: string, path: string): boolean {
 /** The query as a global regular expression. Throws for a pattern that isn't one, which the Search view shows. */
 function queryRegExp(query: TextQuery): RegExp {
   const source = query.isRegExp ? query.pattern : query.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(query.isWordMatch ? `\\b(?:${source})\\b` : source, query.isCaseSensitive ? "gm" : "gim");
+  return new RegExp(source, query.isCaseSensitive ? "gm" : "gim");
+}
+
+/** What ends a word for the editor besides its editor.wordSeparators: spaces and line ends. */
+const SPACES = " \t\r\n";
+
+/** Whether `text` from `start` to `end` is a whole word, as the editor has it in an open file: each end is at one of `separators`, or is one ("$scope"). */
+function isWholeWord(text: string, start: number, end: number, separators: ReadonlySet<string>): boolean {
+  const ends = (outside: string | undefined, inside: string) => outside === undefined || separators.has(outside) || separators.has(inside);
+  return ends(text[start - 1], text[start]!) && ends(text[end], text[end - 1]!);
 }
 
 /** A glob as VS Code writes them (`**`, `*`, `?`, `{a,b}`, `[a-z]`) as a regular expression over a whole relative path. */
@@ -123,9 +132,14 @@ export function textOf(data: Uint8Array | undefined, encoding?: string): string 
   return decoder.decode(data);
 }
 
-/** The query's matches in `text`: within one line each, unless the query is multiline. Empty matches don't count. */
-export function findMatches(text: string, query: TextQuery): TextMatch[] {
+/**
+ * The query's matches in `text`: within one line each, unless the query is multiline. Empty matches don't count.
+ * `wordSeparators`: the editor's setting of that name, which a whole-word query goes by.
+ */
+export function findMatches(text: string, query: TextQuery, wordSeparators: string): TextMatch[] {
   const regex = queryRegExp(query);
+  const separators = new Set(SPACES + wordSeparators);
+  const counts = (m: RegExpExecArray, within: string) => m[0] && (!query.isWordMatch || isWholeWord(within, m.index, m.index + m[0].length, separators));
   const lines = text.split("\n").map((line) => line.replace(/\r$/, ""));
   const matches: TextMatch[] = [];
   const add = (start: Position, end: Position) =>
@@ -138,7 +152,7 @@ export function findMatches(text: string, query: TextQuery): TextMatch[] {
     });
   if (!query.isMultiline) {
     lines.forEach((line, i) => {
-      for (const m of line.matchAll(regex)) if (m[0]) add({ line: i, character: m.index }, { line: i, character: m.index + m[0].length });
+      for (const m of line.matchAll(regex)) if (counts(m, line)) add({ line: i, character: m.index }, { line: i, character: m.index + m[0].length });
     });
     return matches;
   }
@@ -150,6 +164,6 @@ export function findMatches(text: string, query: TextQuery): TextMatch[] {
     while (line + 1 < starts.length && starts[line + 1] <= offset) line++;
     return { line, character: offset - starts[line] };
   };
-  for (const m of text.matchAll(regex)) if (m[0]) add(position(m.index), position(m.index + m[0].length));
+  for (const m of text.matchAll(regex)) if (counts(m, text)) add(position(m.index), position(m.index + m[0].length));
   return matches;
 }

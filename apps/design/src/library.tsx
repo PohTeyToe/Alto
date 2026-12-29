@@ -2,7 +2,7 @@ import { alto, type Linkable } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { ChoiceField, Dialog, Field, FileInput, Item, Menu, Notice, Segments, TextField } from "alto-ui/kit";
 import { useState } from "react";
-import type { Design, Layer, Op } from "../shared/model";
+import { tokenValue, type Design, type Layer, type Op } from "../shared/model";
 
 type Data = Design["data"];
 function flatten(value: unknown) {
@@ -52,7 +52,7 @@ export function Library({ doc, node, edit, close, start }: {
     return { type: "style", id: node!.id, style: { fontFamily: family.trim(), fontWeight: Number(weight) } };
   }
   const token = name.trim();
-  const definition: Op = { type: "token", key: token, value: /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value.trim() };
+  const definition: Op = { type: "token", key: token, value: tokenValue(value) };
   const definitions = Object.entries(doc.tokens);
   return <Dialog open onOpenChange={(v) => !v && close()} title="Design library">
     <div className="design-form">

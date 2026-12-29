@@ -24,11 +24,12 @@
 // yes to Alto. Either holds as long as Chat stays open; a no, until the next sure press. Deleting needs their yes in every
 // browser: a press alone doesn't say which.
 import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "./chats";
-import { CloudError, loadAccount } from "./cloud";
-import { getDevApp, letIntoDraft } from "./dev-apps";
-import { TELLS_PRESS, type FramePresses } from "./first-open";
-import { anyEarly, earlyHere } from "./person-here";
-import { fileName } from "./shown-name";
+import { CloudError } from "../platform/cloud/request";
+import { loadAccount } from "../account/session";
+import { getDevApp, letIntoDraft } from "../developer/dev-apps";
+import { TELLS_PRESS, type FramePresses } from "../runtime/permissions/first-open";
+import { anyEarly, earlyHere } from "../account/person-here";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 
 /** The Chat app, by its DID. */
 const CHAT = "did:web:alto-os.com:apps:chat";

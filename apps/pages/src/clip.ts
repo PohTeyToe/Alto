@@ -1,8 +1,12 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { TABLE } from "alto-ui/file-rules";
-import type { SandboxFile } from "../../shared/sandbox/files";
-import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../backend/src/doc";
+import {
+  pathProblem,
+  SANDBOX as SANDBOX_LIMITS,
+  type SandboxFile,
+} from "../../shared/sandbox/files";
+import { appPage, block, CODES, GRID, gridRows, gridText, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
 import { BIT, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
@@ -16,8 +20,8 @@ const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: numb
 });
 
 const FENCE = /^\s*(`{3,})/;
-/** A fence's first line that says what it holds is a sandbox's: the word after its ticks, alone or after a language, and after it the file's path where the sandbox has several. */
-const SANDBOX = /^\s*```.*\bsandbox(?:\s+(\S+))?\s*$/;
+/** A sandbox fence can name a language, one word, before the word sandbox and a file path after it. Any other title is plain code's. */
+const SANDBOX = /^\s*`{3,}\s*(?:[\w+#.-]+\s+)?sandbox(?:\s+(\S+))?\s*$/;
 /** Whether a fence is a sandbox's, another app's page, an example or plain code. */
 export const fenceKind = (line: string): Kind => (SANDBOX.test(line) ? "sandbox" : /^\s*```+\s*app\s*$/.test(line) ? "app" : /^\s*```+\s*[jt]sx\s+example\s*$/.test(line) ? "example" : "code");
 /** The language a fence says for a sandbox's file, by how its path ends. */
@@ -46,7 +50,8 @@ export function filesOf(text: string): SandboxFile[] {
 /**
  * The fence that starts at line `i` as a block, and the line it closes on: plain code, or a sandbox. A sandbox of
  * several files is a fence a file, one right after another, each naming its file's path after the word sandbox; one
- * with no path is a sandbox of one page. Undefined where the fence never closes.
+ * with no path is a page. Undefined where the fence never closes. Throws if the named files can't
+ * all be kept in one sandbox.
  */
 export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
   const shut = (from: number) => {
@@ -80,22 +85,34 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   }
   // One whose words aren't an app's page is code.
   if (fenceKind(lines[i]!) === "app" && !appPage(held(i, close))) return { block: { kind: "code", text: held(i, close) }, end: close };
-  if (!path) return { block: { kind: fenceKind(lines[i]!), text: fenceKind(lines[i]!) === "sandbox" ? sandboxText(filesOf(held(i, close))) : held(i, close) }, end: close };
+  if (!path) {
+    const kind = fenceKind(lines[i]!);
+    const text = held(i, close);
+    return { block: { kind, text: kind === "sandbox" ? sandboxText([{ path: "index.html", text }]) : text }, end: close };
+  }
   const files: SandboxFile[] = [];
   for (let at = i, next: string | undefined = path; next; ) {
-    if (!files.some((f) => f.path === next)) files.push({ path: next, text: held(at, close) });
+    if (files.length === SANDBOX_LIMITS.files) {
+      throw new Error(
+        `Split the sandbox starting on line ${i + 1}. Each sandbox can have up to ${SANDBOX_LIMITS.files} files.`,
+      );
+    }
+    const problem = pathProblem(next);
+    if (problem) throw new Error(`Rename the sandbox file on line ${at + 1}. ${problem}`);
+    if (files.some((f) => f.path === next)) {
+      const name = next.length > 20 ? `…${next.slice(-20)}` : next;
+      throw new Error(
+        `Rename ${name} on line ${at + 1}. This sandbox already has a file at that path.`,
+      );
+    }
+    files.push({ path: next, text: held(at, close) });
     at = close + 1;
     next = SANDBOX.exec(lines[at] ?? "")?.[1];
     const then = next ? shut(at) : -1;
     if (then < 0) break;
     close = then;
   }
-  try {
-    return { block: { kind: "sandbox", text: sandboxText(sandboxFiles(sandboxText(files))) }, end: close };
-  } catch {
-    // Paths a sandbox can't hold: the first file alone, as its one page.
-    return { block: { kind: "sandbox", text: sandboxText([{ path: "index.html", text: files[0]!.text }]) }, end: close };
-  }
+  return { block: { kind: "sandbox", text: sandboxText(files) }, end: close };
 }
 
 /** A fence longer than any run of backticks in the text, so the text can't close it. */
@@ -106,7 +123,6 @@ function fenced(text: string, info = ""): string {
   return `${ticks}${info}\n${text}\n${ticks}`;
 }
 
-/** A sandbox as fences: one that only says sandbox for a single page, as other apps read as HTML, or one a file with its path. */
 const sandboxFences = (files: SandboxFile[]) =>
   files
     .map(({ path, text }) => {
@@ -124,6 +140,14 @@ export function rowsOf(text: string): string[][] {
     return tableRows(text);
   } catch {
     return [[""]];
+  }
+}
+/** What its text says a media block's file is; undefined where it can't be read. */
+export function mediaIn(text: string): Media | undefined {
+  try {
+    return mediaOf(text);
+  } catch {
+    return undefined;
   }
 }
 /** Escape literal break tags before writing newlines as <br>. Read escapes and breaks in one pass so escaped tags stay text. */
@@ -151,16 +175,75 @@ function cellsOf(line: string): string[] {
 /** Whether a line is the one under a Markdown table's headings: |---|:--:|. */
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
-/** Copied text as blocks, a line each, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. */
+const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
+/**
+ * A dotted date would lose its first number as a list item, also with words or a time after it ("2026. 12. 29. 14:00").
+ * A whole date after the marker belongs to the item ("1. 2026. 12. 29.", "1. 29. 12. 2026"): it has its year in full,
+ * and the marker isn't one.
+ */
+const dated = (row: RegExpExecArray) =>
+  /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && (row[3]!.length === 4 || !/^(?:\d{4}\.\s+\d+\.\s+\d+|\d{1,2}\.\s+\d{1,2}\.\s+\d{4})\b/.test(row[5]!));
+const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
+const spaces = (indent: string) => indent.replace(/\t/g, "  ");
+/** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
+const endsItem = (line: string) =>
+  !line.trim() ||
+  ROW.test(line) ||
+  DIVIDER.test(line) ||
+  FENCE.test(line) ||
+  /^\s*\$\$/.test(line) ||
+  (line.includes("|") && ruled(line));
+
+/** Lines as one block, or as several where one can't hold them all: `rest` is what the others are. */
+function held(kind: Kind, lines: string[], rest: Kind, more?: { checked?: boolean; indent?: number }): Loose[] {
+  const whole = loose(kind, fromMarkdown(lines.join("\n")), more);
+  if (whole.text.length <= MAX.text || lines.length === 1) return [whole];
+  const half = lines.length >> 1;
+  return [...held(kind, lines.slice(0, half), rest, more), ...held(rest, lines.slice(half), rest)];
+}
+
+/** A picture, or another file on the page, as a line of Markdown: an image whose address is the page's own, with what a media block says of it. */
+export const MEDIA_LINE = /^!\[((?:[^\]\\]|\\.)*)\]\(media:([A-Za-z0-9-]+)\?([^)\s]*)\)\s*$/m;
+function mediaMarkdown(text: string): string {
+  const m = mediaIn(text);
+  if (!m) return "";
+  const { id, name, ...rest } = m;
+  return `![${name.replace(/[\\\]]/g, "\\$&")}](media:${id}?${new URLSearchParams(Object.entries(rest).map(([k, v]) => [k, String(v)]))})`;
+}
+function mediaLine(line: string): string | undefined {
+  const [, name, id, rest] = MEDIA_LINE.exec(line) ?? [];
+  if (!id) return undefined;
+  const q = new URLSearchParams(rest);
+  const side = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
+  const text = mediaText({ id, name: name!.replace(/\\(.)/g, "$1"), type: q.get("type") ?? "", size: Number(q.get("size")), w: side("w"), h: side("h") });
+  return mediaIn(text) && text;
+}
+
+/** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
+  const add = (made: Loose, line: number) => {
+    try {
+      block({ id: "new", ...made });
+    } catch (e) {
+      throw new Error(`Pages can't keep the block starting on line ${line + 1}. ${(e as Error).message}`);
+    }
+    out.push(made);
+  };
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const startsTable = (i: number) => lines[i]!.includes("|") && ruled(lines[i + 1] ?? "");
+  let previous: { row: RegExpExecArray; end: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
+    const file = mediaLine(line);
+    if (file) {
+      add({ kind: "media", text: file }, i);
+      continue;
+    }
     if (FENCE.test(line)) {
       const fence = fenceAt(lines, i);
       if (fence) {
-        out.push(fence.block);
+        add(fence.block, i);
         i = fence.end;
         continue;
       }
@@ -168,13 +251,13 @@ export function fromText(text: string): Loose[] {
     // Math: the lines between two lines of two dollar signs, or one line between them.
     const equation = /^\s*\$\$(.+)\$\$\s*$/.exec(line);
     if (equation) {
-      out.push({ kind: "math", text: equation[1]!.trim() });
+      add({ kind: "math", text: equation[1]!.trim() }, i);
       continue;
     }
     if (/^\s*\$\$\s*$/.test(line)) {
       const close = lines.findIndex((l, j) => j > i && /^\s*\$\$\s*$/.test(l));
       if (close > 0) {
-        out.push({ kind: "math", text: lines.slice(i + 1, close).join("\n") });
+        add({ kind: "math", text: lines.slice(i + 1, close).join("\n") }, i);
         i = close;
         continue;
       }
@@ -182,48 +265,100 @@ export function fromText(text: string): Loose[] {
     if (!line.trim()) continue;
     // A callout: a quote whose first line is a note's mark, [!NOTE], with the quote's lines after it.
     const note = /^>\s?\[!(\w+)\]\s*(.*)$/.exec(line);
-    if (note) {
+    const label = note?.[1]?.toUpperCase();
+    const color = label && NOTES.find(([kind]) => kind === label)?.[1];
+    if (note && (label === "NOTE" || color)) {
       const said = note[2] ? [note[2]] : [];
       let j = i + 1;
       for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
-      const color = NOTES.find(([kind]) => kind === note[1]!.toUpperCase())?.[1];
-      out.push({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) });
+      add({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) }, i);
       i = j - 1;
       continue;
     }
     // A table: a line of headings between bars, the line of dashes under it, and a line a row after.
-    if (line.includes("|") && ruled(lines[i + 1] ?? "")) {
+    if (startsTable(i)) {
       const rows = [cellsOf(line)];
       let j = i + 2;
       for (; j < lines.length && lines[j]!.includes("|") && lines[j]!.trim(); j++) rows.push(cellsOf(lines[j]!));
-      out.push({ kind: "table", text: tableText(rows.slice(0, TABLE.rows).map((r) => r.slice(0, TABLE.columns))) });
+      if (rows.length > TABLE.rows || rows.some((row) => row.length > TABLE.columns)) {
+        throw new Error(
+          `Split the table starting on line ${i + 1}. Each table can have up to ${TABLE.rows} rows and ${TABLE.columns} columns.`,
+        );
+      }
+      add({ kind: "table", text: tableText(rows) }, i);
       i = j - 1;
       continue;
     }
-    const row = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
+    const row = ROW.exec(line);
     const head = /^(#{1,6})\s+(.*)$/.exec(line);
-    const quote = /^>\s?(.*)$/.exec(line);
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) out.push({ kind: "divider", text: "" });
-    else if (head) out.push(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)));
-    else if (row) out.push(loose(row[4] ? "todo" : row[3] ? "number" : "bullet", fromMarkdown(row[5]!), { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(row[1]!.replace(/\t/g, "  ").length / 2) }));
-    else if (quote) out.push(loose("quote", fromMarkdown(quote[1]!)));
-    else out.push(loose("text", fromMarkdown(line.trim())));
+    if (DIVIDER.test(line)) add({ kind: "divider", text: "" }, i);
+    else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)), i);
+    else if (row) {
+      const kind = row[4] ? "todo" : row[3] ? "number" : "bullet";
+      const indent = spaces(row[1]!);
+      const words = [kind === "number" ? row[5]!.replace(/^(\d+)\\\.(?=\s|$)/, "$1.") : row[5]!];
+      // Its other lines stand under its text: two spaces in after "- ", three after "1. ", or a tab.
+      const prefix = indent + " ".repeat(row[3] ? row[3].length + 2 : 2);
+      // Some write up to four spaces after the marker, and the other lines as far in.
+      const gap = /^\s*(?:[-*+]|\d+[.)])( {2,4})(?! )/.exec(line)?.[1]!.length ?? 1;
+      let j = i + 1;
+      for (; j < lines.length; j++) {
+        const raw = lines[j]!;
+        const next = raw.startsWith(row[1]! + "\t") ? prefix + raw.slice(row[1]!.length + 1) : raw.startsWith(prefix) ? raw : raw.replace(/^[ \t]+/, spaces);
+        if (!next.startsWith(prefix) || endsItem(next) || startsTable(j)) break;
+        const more = next.slice(prefix.length).replace(new RegExp(`^ {0,${gap - 1}}`), "");
+        words.push(more.startsWith("\\") && endsItem(more.slice(1)) ? more.slice(1) : more);
+      }
+      // A repeated or consecutive marker beside another numbered item disambiguates "2. 10. Draft".
+      if (dated(row)) {
+        const sibling = (other: RegExpExecArray, step: number) =>
+          other[3] && !other[4] && other[1] === row[1] && (other[3] === row[3] || Number(other[3]) === Number(row[3]) + step);
+        const before = previous?.end === i && sibling(previous.row, -1);
+        const next = ROW.exec(lines[j] ?? "");
+        const after = next && !dated(next) && sibling(next, 1);
+        if (!before && !after) {
+          add(loose("text", fromMarkdown(line.trim())), i);
+          continue;
+        }
+      }
+      previous = { row, end: j };
+      const more = { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(indent.length / 2) };
+      for (const made of held(kind, words, "text", more)) add(made, i);
+      i = j - 1;
+    } else if (line.startsWith(">")) {
+      const said: string[] = [];
+      let j = i;
+      for (; j < lines.length && lines[j]!.startsWith(">"); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
+      for (const made of held("quote", said, "quote")) add(made, i);
+      i = j - 1;
+    } else add(loose("text", fromMarkdown(line.trim())), i);
   }
   return out;
 }
 
-const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", callout: "", code: "", math: "", sandbox: "", app: "", grid: "", example: "", table: "", divider: "---" };
+const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", callout: "", code: "", math: "", sandbox: "", app: "", grid: "", example: "", media: "", table: "", divider: "---" };
 
 /** A table as Markdown: its headings between bars, a line of dashes, and a line a row. */
 const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---"), ...rows.slice(1)].map((row, i) => `| ${row.map((cell) => (i === 1 ? cell : toCell(cell))).join(" | ")} |`).join("\n");
 
-/** Blocks as Markdown, a line each, with an empty line between those that aren't rows of one list. */
+/** Blocks as Markdown, with an empty line between those that aren't rows of one list. */
 export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
+      const indent = "  ".repeat(b.indent ?? 0);
+      let text =
+        b.kind === "quote"
+          ? b.text.replaceAll("\n", "\n> ")
+          : LISTS.includes(b.kind)
+            ? b.text.replace(
+                /\n([^\n]*)/g,
+                (_, line: string) => `\n${indent}${b.kind === "number" ? "   " : "  "}${endsItem(line) ? "\\" : ""}${line}`,
+              )
+            : b.text;
+      if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
-      const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : "  ".repeat(b.indent ?? 0) + (b.checked ? "- [x] " : PREFIX[b.kind]) + b.text;
+      const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
       const next = blocks[i + 1];
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");
     })
@@ -281,6 +416,7 @@ export function toHtml(blocks: Loose[]): string {
     else if (b.kind === "table") out += `<table>${rowsOf(b.text).map((row, i) => `<tr>${row.map((cell) => `<t${i ? "d" : "h"}>${safe(cell).replace(/\n/g, "<br>")}</t${i ? "d" : "h"}>`).join("")}</tr>`).join("")}</table>`;
     else if (b.kind === "sandbox") out += filesOf(b.text).map((f, _, all) => `${all.length > 1 ? `<p><code>${safe(f.path)}</code></p>` : ""}<pre><code>${safe(f.text)}</code></pre>`).join("");
     else if (b.kind === "grid") out += gridIn(b.text).flat().map((c) => `<p>${safe(c.name)}</p><pre><code>${safe(c.html)}</code></pre>`).join("");
+    else if (b.kind === "media") out += `<p>${safe(mediaIn(b.text)?.name ?? "")}</p>`;
     else if (CODES.includes(b.kind) || b.kind === "app" || b.kind === "example") out += `<pre><code>${safe(b.text)}</code></pre>`;
     else if (b.kind === "quote") out += `<blockquote>${inlineHtml(b)}</blockquote>`;
     else if (b.kind === "callout") out += `<aside${b.color || b.ink ? ` style="${[b.color && `background-color:${HUES[b.color][1]}`, b.ink && `color:${HUES[b.ink][0]}`].filter(Boolean).join(";")}"` : ""}>${inlineHtml(b)}</aside>`;
@@ -307,6 +443,7 @@ export function toPlain(blocks: Loose[]): string {
       // A sandbox's files are their text, one after another, each under its path where there are several.
       if (b.kind === "sandbox") return filesOf(b.text).map((f, _, all) => (all.length > 1 ? `${f.path}\n${f.text}` : f.text)).join("\n\n");
       if (b.kind === "grid") return gridIn(b.text).flat().map((c) => `${c.name}\n${c.html}`).join("\n\n");
+      if (b.kind === "media") return mediaIn(b.text)?.name ?? "";
       return b.kind === "divider" ? "\u2014\u2014\u2014" : "  ".repeat(depth) + mark + (CODES.includes(b.kind) || b.kind === "app" || b.kind === "example" ? b.text : plain(fromMarkdown(b.text)));
     })
     .join("\n");

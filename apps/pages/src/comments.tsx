@@ -4,11 +4,13 @@
 // at the words too. The Comments panel is the list of the threads, which goes to one. The comments are the file's
 // (doc.ts's Comment); main.tsx hands them over and sends what is done here as commands.
 import { Search01Icon } from "@hugeicons/core-free-icons";
+import { nameMatch } from "alto-ui/find";
 import { escapes } from "alto-ui/keys";
 import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, Icon, type ThreadComment } from "alto-ui/kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { COMMENTS, type Comment } from "../backend/src/doc";
+import { COMMENTS, type Comment } from "../shared/doc";
 import { usePlaced } from "./placed";
+import { offsetOf, rangeOf, wordsOf } from "./words";
 import "./comments.css";
 
 /** Who wrote a comment, as the page knows them: their id, their name and picture where Alto gives them, and whether they are this page's own person. */
@@ -30,7 +32,7 @@ const shownOf = (c: Comment, by: Writer, me?: string): ThreadComment => ({
 
 /** The card a new comment is written in, at the words it is about. */
 export const Composer = ({ onSend, onClose }: { onSend: (text: string) => void; onClose: () => void }) => (
-  <div className="pop comment-card" role="dialog" aria-label="New comment">
+  <div className="pop comment-card is-new" role="dialog" aria-label="New comment">
     <CommentField label="Add a comment…" focus most={COMMENTS.text} onSend={onSend} onCancel={onClose} />
   </div>
 );
@@ -53,32 +55,48 @@ export const Thread = ({ first, answers, who, me, canEdit, onReply, onResolve, o
   </div>
 );
 
-/** Where some words are in a block's element, as a range over its text: the place they are found nearest to `from`. */
-function rangeIn(row: HTMLElement, quote: string, from = 0): Range | undefined {
-  const text = row.textContent ?? "";
-  let start = -1;
-  for (let i = text.indexOf(quote); i >= 0; i = text.indexOf(quote, i + 1)) if (start < 0 || Math.abs(i - from) < Math.abs(start - from)) start = i;
-  if (start < 0) return undefined;
-  const range = document.createRange();
-  const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-  let seen = 0;
-  let begun = false;
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    const long = node.textContent!.length;
-    if (!begun && start < seen + long) (range.setStart(node, start - seen), (begun = true));
-    if (begun && start + quote.length <= seen + long) return range.setEnd(node, start + quote.length - seen), range;
-    seen += long;
+/** How many characters words have that aren't white space: a quote's white space is folded, a block's isn't. */
+const inked = (text: string) => text.replace(/\s+/g, "").length;
+/**
+ * Where some words are on the page, as a range over its text: in the block they begin in, the place they are found
+ * nearest to `from`, else from there on into the blocks after it, which `after` gives one by one. A quote has one space
+ * wherever the words had any white space, a line break and a block's end too.
+ */
+function rangeIn(row: HTMLElement, after: () => Iterable<HTMLElement>, quote: string, from = 0): Range | undefined {
+  const words = quote.trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!words.length) return undefined;
+  const like = new RegExp(words.join("\\s+"), "g");
+  let { text, parts } = wordsOf(row);
+  /** The words begin in the comment's own block: what begins after it is another place. */
+  const own = text.length;
+  const nearest = () => {
+    let found: { index: number; long: number } | undefined;
+    for (const { 0: match, index } of text.matchAll(like)) if (index < own && (!found || Math.abs(index - from) < Math.abs(found.index - from))) found = { index, long: match.length };
+    return found;
+  };
+  let found = nearest();
+  if (!found) {
+    // Over more than this block: the next ones, as many as the quote can reach into.
+    const most = inked(quote);
+    let more = 0;
+    parts = [...parts];
+    for (const next of after()) {
+      if (more >= most) break;
+      const own = wordsOf(next);
+      text += "\n";
+      for (const part of own.parts) parts.push({ ...part, from: part.from + text.length });
+      text += own.text;
+      more += inked(own.text);
+    }
+    found = nearest();
   }
-  return undefined;
+  return found && rangeOf(parts, found.index, found.index + found.long);
 }
 /** How far into a block's words the selection begins. */
 export function offsetIn(row: HTMLElement, selection: Selection): number {
   if (!selection.rangeCount) return 0;
-  const before = document.createRange();
-  before.selectNodeContents(row);
   const picked = selection.getRangeAt(0);
-  before.setEnd(picked.startContainer, picked.startOffset);
-  return before.toString().length;
+  return offsetOf(row, picked.startContainer, picked.startOffset);
 }
 
 /** Where a thread's words are on the page, from the layer's own corner: their first line. `found`: the words themselves, not only their block. */
@@ -121,10 +139,18 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
     const all: Range[] = [];
     const on: Range[] = [];
     marked.current.clear();
+    /** The page's blocks in their order, read once, and only for a comment whose words aren't in its own block. */
+    let rows: HTMLElement[] | undefined;
+    /** The blocks after one, none inside the one before it. */
+    function* after(row: HTMLElement) {
+      rows ??= [...(root.current?.querySelectorAll<HTMLElement>(".blk[data-id]") ?? [])];
+      let last = row;
+      for (let i = rows.indexOf(row) + 1; i > 0 && i < rows.length; i++) if (!last.contains(rows[i]!)) yield (last = rows[i]!);
+    }
     const spot = (key: string, block: string | undefined, quote: string | undefined, from: number | undefined, strong: boolean) => {
       const row = block ? el(block) : undefined;
       if (!row) return;
-      const range = quote ? rangeIn(row, quote, from) : undefined;
+      const range = quote ? rangeIn(row, () => after(row), quote, from) : undefined;
       const line = parseFloat(getComputedStyle(row).lineHeight) || 24;
       const box = range?.getClientRects()[0];
       const rest = row.getBoundingClientRect();
@@ -220,8 +246,8 @@ export function Threads({ comments, who, canEdit, finding, onOpen }: { comments:
   const [settled, setSettled] = useState(false);
   const firsts = comments.filter((c) => !c.parent);
   const answers = (first: Comment) => comments.filter((c) => c.parent === first.id);
-  const said = finding ? find.trim().toLowerCase() : "";
-  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => `${c.text}\n${c.quote ?? ""}\n${commentAuthor(shownOf(c, who(c.author)))}`.toLowerCase().includes(said));
+  const said = finding ? find.trim() : "";
+  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => nameMatch(`${c.text}\n${c.quote ?? ""}\n${commentAuthor(shownOf(c, who(c.author)))}`, said) !== undefined);
   const shown = firsts.filter(found).reverse();
   const rows = (list: Comment[]) =>
     list.map((first) => {

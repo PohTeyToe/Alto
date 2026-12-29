@@ -1,7 +1,7 @@
-// The main module of a host's box for one LiveWorker (box.ts boxModules), run in the box as it is: Node strips its
+// The main module of a host's box for one LiveWorker (boxModules), run in the box as it is: Node strips its
 // types. It makes the app's class, wrapped as the cloud wraps it (alto.js), over the box's own SQLite file, and answers
-// the host's calls into it (box.ts boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
-// calls go to the host through the box's PLATFORM_BINDING (box.ts boxPlatform), the facet's InstanceApi in the cloud. It
+// the host's calls into it (boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
+// calls go to the host through the box's PLATFORM_BINDING (boxPlatform), the facet's InstanceApi in the cloud. It
 // runs beside the app's code, so it holds nothing that code may not have: the host takes every answer from here as the
 // app's, and answers its platform calls for this LiveWorker alone.
 import { registerHooks } from "node:module";
@@ -11,9 +11,9 @@ import { PLATFORM_CALLS, ask, type Binding } from "./box-wire.ts";
 import { durableCtx, durableStorage } from "./durable-sql.ts";
 import "./cloud-request.ts";
 
-/** The header on the host's own calls (box.ts's CALL_HEADER), which a client's request never keeps. */
+/** The header on the host's own calls (the host's CALL_HEADER), which a client's request never keeps. */
 const CALL_HEADER = "x-alto-call";
-/** The binding in the box's env whose fetch reaches the host's platform (box.ts BOX_PLATFORM). Not in the class's env. */
+/** The binding in the box's env whose fetch reaches the host's platform (BOX_PLATFORM). Not in the class's env. */
 const PLATFORM_BINDING = "ALTO_PLATFORM";
 /** The LiveWorker's storage: one SQLite file in the box's folder, its working directory. */
 const DATABASE = "liveworker.sqlite";
@@ -46,6 +46,13 @@ const LiveWorker = classes[0] as new (ctx: object, env: Record<string, string>) 
 const db = new DatabaseSync(join(process.cwd(), DATABASE));
 // SQLite can't make its temporary files in the box: a large sort, an index or VACUUM works in memory, within the box's limit.
 db.exec("PRAGMA temp_store = MEMORY");
+// altod reads the file's commits from its header's counter, and while the file stays in WAL from SQLite's -shm index,
+// which it can't always read: a database an app put in WAL leaves it when it can.
+try {
+  db.exec("PRAGMA journal_mode = DELETE");
+} catch {
+  // Something has it open, or the disk is full. It works as it is, and is asked again at the next start.
+}
 const storage = durableStorage(db);
 let host: Binding | undefined;
 

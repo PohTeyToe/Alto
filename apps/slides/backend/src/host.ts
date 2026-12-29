@@ -1,16 +1,17 @@
 // Slides' Statewire host: the file's deck for the page, its commands, and its MCP server for agents, all one instance,
 // served by @alto-os/sdk/statewire's statewireFile (slidesHost). The deck is one Markdown text in the file's SQLite (Store),
-// slides split by `---` (deck.ts); the state is what the page shows, read from there when the host is built and kept in
+// slides split by `---`; the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
-//   State   { text, rev, at, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
-//                                              it changed, the last version a page's typing replaced, and the deck from
+//   State   { text, rev, at, saves?, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
+//                                              it changed, the last save it took of each page, the last
+//                                              version a page's typing replaced, and the deck from
 //                                              before agents' latest run of changes (below)
 //   Tools   below: each says itself what it does and takes
 //   Events  changed   the deck changed, on the page or by an agent
 //
 // The page writes the whole deck as the person types, with the revision it is based on: each change it hears is merged
-// into the person's typing first (main.tsx, rebase), and a save over a stale revision is refused here, so the page
+// into the person's typing first (rebase), and a save over a stale revision is refused here, so the page
 // merges the newer deck and saves again. An agent's change to another part of the deck stays; where both changed the
 // same stretch, the person's typing wins and the agent hears `changed`. A save that wins that way says so (write's
 // `replacing`: the revisions whose lines it replaced, and its text on just those lines): the version it replaced is
@@ -23,14 +24,15 @@
 // never take a person's kept typing: a run of them in a row keeps the one from before the first, which the page offers
 // to restore.
 // Hooks come from "react", which this package's build
-// (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
+// and `pnpm app:stub` read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { SEPARATOR, slideRevs, split, titleOf } from "./deck";
+import { leftOpen, lf, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "../../shared/deck";
+import type { Store } from "./store";
 
 /**
  * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,
@@ -46,13 +48,18 @@ export type Replaced = { rev: number; over: number; from: number; revs?: number[
 export type Replacing = { revs: number[]; hunks: { from: number; to: number; text: string }[] };
 /** The deck from before agents' latest run of changes (the tools'): its revision, and the last revision of the run. */
 export type BeforeAgents = { rev: number; over: number; at: number };
-export type State = { text: string; rev: number; at: number; replaced?: Replaced; beforeAgents?: BeforeAgents };
+/**
+ * `saves`: of each page that saved lately, by the name it gave itself (random, one per opening), the number of its last save
+ * the deck took: a page whose save was never answered finds out here whether it arrived. Only for who may write (filterOf).
+ */
+export type State = { text: string; rev: number; at: number; saves?: Record<string, number>; replaced?: Replaced; beforeAgents?: BeforeAgents };
 export type Commands = {
   /**
-   * `replacing`: the page's typing overrode others' lines (main.tsx, rebase), so the deck's version is kept (Replacing).
+   * `replacing`: the page's typing overrode others' lines (rebase), so the deck's version is kept (Replacing).
    * From pages before that: a number, changes made since that revision; `true`, the last revision's change only.
+   * `page` and `n`: the page's name and the number of this save (State's `saves`).
    */
-  write(text: string, rev?: number, replacing?: Replacing | number | boolean): { rev: number };
+  write(text: string, rev?: number, replacing?: Replacing | number | boolean, page?: string, n?: number): { rev: number };
   /**
    * The version the last replacing save replaced, whole, and that version with the replacing save's text on just the
    * lines it replaced (`won`; on one kept before, the whole deck that save wrote, or none).
@@ -68,97 +75,7 @@ export type Commands = {
 /** The longest deck, in characters: the page holds it all, and sends it all on each save. */
 const MAX_CHARS = 200_000;
 
-type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
-
-/** The file's deck, in its SQLite: one row. */
-export class Store {
-  readonly #sql: Sql;
-
-  constructor(sql: Sql) {
-    this.#sql = sql;
-    sql(`CREATE TABLE IF NOT EXISTS deck (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL)`);
-    sql(`CREATE TABLE IF NOT EXISTS replaced (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
-    // Files from before a replaced version kept where the typing began and the deck that won, then the revisions it replaced.
-    try {
-      sql(`SELECT won FROM replaced LIMIT 0`);
-    } catch {
-      sql(`ALTER TABLE replaced ADD COLUMN won TEXT`);
-      sql(`ALTER TABLE replaced ADD COLUMN from_rev INTEGER`);
-    }
-    try {
-      sql(`SELECT revs FROM replaced LIMIT 0`);
-    } catch {
-      sql(`ALTER TABLE replaced ADD COLUMN revs TEXT`);
-    }
-    sql(`CREATE TABLE IF NOT EXISTS before_agents (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
-  }
-
-  get(): State {
-    const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
-    const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
-    const [r] = this.#sql(`SELECT rev, over, from_rev, revs, at FROM replaced WHERE id = 1`);
-    if (r) {
-      state.replaced = { rev: Number(r.rev), over: Number(r.over), from: r.from_rev == null ? Number(r.rev) - 1 : Number(r.from_rev), at: Number(r.at) };
-      if (r.revs != null) state.replaced.revs = JSON.parse(String(r.revs)) as number[];
-    }
-    const [g] = this.#sql(`SELECT rev, over, at FROM before_agents WHERE id = 1`);
-    if (g) state.beforeAgents = { rev: Number(g.rev), over: Number(g.over), at: Number(g.at) };
-    return state;
-  }
-
-  /** The deck from before agents' latest run of changes, whole. */
-  beforeAgents(): { rev: number; over: number; text: string } | undefined {
-    const [g] = this.#sql(`SELECT text, rev, over FROM before_agents WHERE id = 1`);
-    return g && { text: String(g.text), rev: Number(g.rev), over: Number(g.over) };
-  }
-
-  /** Keeps `text`, revision `rev`, as the deck agents' changes replaced, up to revision `over`: the last run only. */
-  keepBeforeAgents(text: string, rev: number, over: number, now = Date.now()): BeforeAgents {
-    this.#sql(
-      `INSERT INTO before_agents (id, text, rev, over, at) VALUES (1, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = excluded.rev, over = excluded.over, at = excluded.at`,
-      text,
-      rev,
-      over,
-      now,
-    );
-    return { rev, over, at: now };
-  }
-
-  /** The version replaced last, whole. */
-  replaced(): { rev: number; over: number; text: string; won?: string } | undefined {
-    const [r] = this.#sql(`SELECT text, rev, over, won FROM replaced WHERE id = 1`);
-    return r ? { text: String(r.text), rev: Number(r.rev), over: Number(r.over), ...(r.won != null && { won: String(r.won) }) } : undefined;
-  }
-
-  /**
-   * Keeps `text`, revision `rev`, as the version a save (revision `over`) replaced, `won` the lines it replaced as that
-   * save has them: the last one only. `revs` wrote the lines replaced; none, any revision after `from`.
-   */
-  keepReplaced(text: string, rev: number, over: number, won: string, from: number, revs?: number[], now = Date.now()): Replaced {
-    this.#sql(
-      `INSERT INTO replaced (id, text, rev, over, won, from_rev, revs, at) VALUES (1, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = excluded.rev, over = excluded.over, won = excluded.won, from_rev = excluded.from_rev, revs = excluded.revs, at = excluded.at`,
-      text,
-      rev,
-      over,
-      won,
-      from,
-      revs ? JSON.stringify(revs) : null,
-      now,
-    );
-    return { rev, over, from, ...(revs && { revs }), at: now };
-  }
-
-  put(text: string, now = Date.now()): State {
-    const [row] = this.#sql(
-      `INSERT INTO deck (id, text, rev, at) VALUES (1, ?, 1, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = deck.rev + 1, at = excluded.at RETURNING rev`,
-      text,
-      now,
-    );
-    return { text, rev: Number(row!.rev), at: now };
-  }
-}
-
-/** The file as the host reads and writes it. Slides (index.ts) gives it. */
+/** The file as the host reads and writes it. Slides gives it. */
 interface SlidesFile {
   deck: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
@@ -176,15 +93,17 @@ function mustWrite(ctx: StatewireHost.Ctx) {
 /** A slide's Markdown from a command: text that is one slide, not several. */
 function oneSlide(markdown: unknown): string {
   if (typeof markdown !== "string") reject("Send the slide's Markdown as `markdown`.", "invalid");
-  const parts = split(markdown as string);
+  const parts = split(lf(markdown as string));
   if (parts.length > 1) reject("A slide can't hold a `---` line after a blank line: that starts another slide. Add each slide on its own, or write the whole deck.", "several-slides");
   const text = parts[0]?.text ?? "";
-  if (split(`${text}${SEPARATOR}next`).length !== 2) reject("The slide's code block isn't closed: close its ``` (or ~~~), or it takes in every slide after it.", "open-fence");
+  if (leftOpen(text)) reject("A code block in the slide isn't closed, so what follows it may read as code. Close each with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
   return text;
 }
 
 /** `deck` with its characters from `from` to `to` replaced by `text`. */
-const splice = (deck: string, from: number, to: number, text: string) => deck.slice(0, from) + text + deck.slice(to);
+function splice(deck: string, from: number, to: number, text: string) {
+  return deck.slice(0, from) + text + deck.slice(to);
+}
 
 /**
  * A replacing save's word on what it replaced (Replacing), checked against `was`, the deck it was saved over: the
@@ -214,13 +133,13 @@ function indexOf(slide: unknown, count: number): number {
 }
 
 /**
- * `next`, once it reads back as `count` slides: a one-slide command answers a slide number, and the deck has to have
- * it. A code block left open elsewhere in the deck would take the change into it.
+ * `next`, once it reads back as `slides` (their texts): a one-slide command answers a slide number, and changes no other
+ * slide. A code block left open elsewhere in the deck would take the change into it.
  */
-function counted(next: string, count: number): string {
-  const got = split(next).length;
-  if (got === count) return next;
-  if (!got) reject("A deck's first slide needs something on it.", "invalid");
+function readsAs(next: string, slides: string[]): string {
+  const got = split(next);
+  if (got.length === slides.length && got.every(({ text }, i) => text === slides[i])) return next;
+  if (!got.length) reject("A deck's first slide needs something on it.", "invalid");
   return reject("A code block in the deck isn't closed (``` or ~~~), so it would take in this change. Close it first (set_slide on its slide), then try again.", "open-fence");
 }
 
@@ -230,6 +149,10 @@ function counted(next: string, count: number): string {
  */
 const agents = new WeakSet<StatewireHost.Caller>();
 const asAgent = (caller: StatewireHost.Caller) => (agents.add(caller), caller);
+
+/** What of the state goes to somebody who may only read: all but which page saved when. */
+const READS = readFilter([{ path: ["saves"], rule: () => null }]);
+const filterOf: StatewireHost.FilterDecider = (_protocol, _key, attach) => (canWrite((attach.caller.claims as AltoClaims).roles) ? null : READS);
 
 const SlidesHost = resource((file: SlidesFile) => {
   const [state] = useStatewireState<State>(() => file.deck.get());
@@ -245,6 +168,7 @@ const SlidesHost = resource((file: SlidesFile) => {
   function save(ctx: StatewireHost.Ctx, text: string, rev?: number, replacing?: Replacing | number | boolean): { rev: number } {
     mustWrite(ctx);
     if (typeof text !== "string") reject("Send the deck's Markdown as `text`.", "invalid");
+    text = lf(text);
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
     // First: an agent's write sent again after its answer was lost is done, whatever revision it names.
     if (text === state.text) return { rev: state.rev };
@@ -254,8 +178,8 @@ const SlidesHost = resource((file: SlidesFile) => {
     state.text = saved.text;
     state.rev = saved.rev;
     state.at = saved.at;
-    // Its lines are offsets in the deck it was saved over, so they hold only with `rev` (and a deck the page reads as it is).
-    const lines = rev !== undefined && !was.text.includes("\r") ? replacedLines(replacing, was) : undefined;
+    // Its lines are offsets in the deck it was saved over, so they hold only with `rev`.
+    const lines = rev !== undefined ? replacedLines(replacing, was) : undefined;
     const from = lines
       ? lines.revs[0]! - 1
       : typeof replacing === "number" && Number.isFinite(replacing)
@@ -276,8 +200,14 @@ const SlidesHost = resource((file: SlidesFile) => {
   }
 
   const commands = useStatewireCommands({
-    write(text: string, rev?: number, replacing?: Replacing | number | boolean) {
-      return save(this, text, rev, typeof replacing === "number" || replacing === true || (typeof replacing === "object" && replacing) ? replacing : undefined);
+    write(text: string, rev?: number, replacing?: Replacing | number | boolean, page?: string, n?: number) {
+      const saved = save(this, text, rev, typeof replacing === "number" || replacing === true || (typeof replacing === "object" && replacing) ? replacing : undefined);
+      if (file.deck.saves.took(page, n)) {
+        const saves = file.deck.saves.all();
+        for (const gone of Object.keys(state.saves!)) if (!(gone in saves)) delete state.saves![gone];
+        state.saves![page!] = saves[page!]!;
+      }
+      return saved;
     },
     replaced() {
       const r = file.deck.replaced();
@@ -290,7 +220,7 @@ const SlidesHost = resource((file: SlidesFile) => {
       return { rev: g!.rev, text: g!.text };
     },
     // The one-slide commands change only that slide's part of the deck, byte for byte everywhere else, so the page can
-    // lay a person's typing elsewhere in the deck over them (main.tsx, rebase).
+    // lay a person's typing elsewhere in the deck over them (rebase).
     setSlide(slide: number, markdown: string) {
       mustWrite(this);
       const deck = state.text;
@@ -298,7 +228,7 @@ const SlidesHost = resource((file: SlidesFile) => {
       const i = indexOf(slide, parts.length);
       const md = oneSlide(markdown);
       const body = `${i ? "\n" : ""}${md}${i === parts.length - 1 ? "\n" : "\n\n"}`;
-      return save(this, counted(splice(deck, parts[i]!.from, parts[i]!.to, body), parts.length));
+      return save(this, readsAs(splice(deck, parts[i]!.from, parts[i]!.to, body), parts.map(({ text }, j) => (j === i ? md : text))));
     },
     addSlide(markdown: string, after?: number) {
       mustWrite(this);
@@ -314,7 +244,7 @@ const SlidesHost = resource((file: SlidesFile) => {
           : at === parts.length
             ? `${deck.trimEnd()}${SEPARATOR}${md}\n`
             : splice(deck, parts[at]!.from, parts[at]!.from, `\n${md}\n\n---\n`);
-      return { ...save(this, counted(next, parts.length + 1)), slide: at + 1 };
+      return { ...save(this, readsAs(next, parts.map(({ text }) => text).toSpliced(at, 0, md))), slide: at + 1 };
     },
     removeSlide(slide: number) {
       mustWrite(this);
@@ -325,11 +255,11 @@ const SlidesHost = resource((file: SlidesFile) => {
         parts.length === 1
           ? ""
           : i === 0
-            ? deck.slice(parts[1]!.from).replace(/^(?:[ \t]*\r?\n)+/, "")
+            ? trimLeadingBlankLines(deck.slice(parts[1]!.from))
             : i === parts.length - 1
               ? `${deck.slice(0, parts[i - 1]!.to).trimEnd()}\n`
               : splice(deck, parts[i - 1]!.to, parts[i]!.to, "");
-      return save(this, counted(next, parts.length - 1));
+      return save(this, readsAs(next, parts.map(({ text }) => text).toSpliced(i, 1)));
     },
   });
 
@@ -342,7 +272,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     const slides = split(state.text);
     const revs = slideRevs(slides, state.rev);
     const there = slides[slide - 1];
-    if (there && mayGo({ text: there.text, rev: revs[slide - 1]!, more: true }, rev, to === undefined ? undefined : split(to)[0]?.text)) return;
+    if (there && mayGo({ text: there.text, rev: revs[slide - 1]!, more: true }, rev, to === undefined ? undefined : split(lf(to))[0]?.text)) return;
     const at = revs.indexOf(rev) + 1;
     const mine = at ? ` The one you read is slide ${at} now.` : "";
     if (!Number.isSafeInteger(slide) || slide < 1 || slide > slides.length) reject(`There is no slide ${slide}: the deck has ${slides.length}, numbered from 1.${mine}`, at ? "stale" : "not-found");
@@ -369,7 +299,7 @@ const SlidesHost = resource((file: SlidesFile) => {
           return {
             text: state.text,
             rev: state.rev,
-            slides: slides.map((s, i) => ({ slide: i + 1, rev: revs[i]!, ...(titleOf(s.text) && { title: titleOf(s.text) }) })),
+            slides: slides.map((s, i) => ({ slide: i + 1, rev: revs[i]!, title: titleOf(s.text) })),
             ...(replaced && { replaced }),
             ...(g && { before_agents: { rev: g.rev, over: g.over, text: g.text } }),
           };
@@ -417,7 +347,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     events: { changed },
     eventStore: file.events.store,
   });
-  return { state, commands, mcp };
+  return { state, commands, mcp, filter: filterOf };
 });
 
 /**

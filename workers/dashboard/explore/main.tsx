@@ -3,18 +3,19 @@ import { createRoot } from "react-dom/client";
 import { keepPlaces } from "alto-ui/places";
 import "./ds/tokens.css";
 import "./ds/bundle.css";
-import { Explore } from "./Explore";
+import { Explore } from "./explore";
 import { PlacesHere } from "./places";
 import "./explore.css";
 import "./docs.css";
 import "../../../apps/examples/gallery/diagram.css";
 import "./dark.css";
 import { setTheme, theme } from "./strings";
-import { resumeHandoff } from "../src/lib/sign-in";
+import { resumeHandoff } from "../src/account/sign-in/sign-in";
 import { ENTRY_TRIES } from "../entry-retry";
-import { onChunkFailed } from "../src/lib/chunk-retry";
-import { chunkGone } from "../src/lib/stale-chunks";
-import { GUEST_REPORTS, SHELL_APP } from "../src/lib/error-reports";
+import { onChunkFailed } from "../src/platform/browser/chunk-retry";
+import { chunkGone } from "../src/platform/browser/stale-chunks";
+import { GUEST_REPORTS, SHELL_APP } from "../../../packages/protocol/src/error-reports";
+import { watchTranslation } from "../src/platform/browser/translated";
 
 setTheme(theme(), false);
 try {
@@ -32,8 +33,10 @@ onChunkFailed(async (error) => {
 });
 // An installed app that came back from signing in through Safari, started over here (members-only's guest Home): back to paste its code.
 resumeHandoff();
-// The scrollbar's width, which the page keeps as room while a dialog holds it still (explore.css html:has).
+// The scrollbar's width, which the page keeps as room while a dialog holds it still (html:has).
 document.documentElement.style.setProperty("--scrollbar", `${innerWidth - document.documentElement.clientWidth}px`);
+
+watchTranslation();
 
 const places = { current: keepPlaces({ key: "alto:explore-places", page: () => location.pathname }) };
 

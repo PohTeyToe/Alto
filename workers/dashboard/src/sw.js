@@ -1,5 +1,5 @@
 // The dashboard's service worker (production builds only; see
-// scripts/pwa.ts, which fills in the version and file lists). It makes Alto open
+// scripts/build/pwa.ts, which fills in the version and file lists). It makes Alto open
 // offline. It is not the sandbox worker: that one runs on the apps origins
 // and serves app bundles.
 //
@@ -7,15 +7,17 @@
 //   or the page is quiet. An upgrade keeps the old worker until both succeed.
 // - Navigations: network first (the navigation preload), the precached index.html when offline; sign-in, the
 //   cloud and the broker's pages only from the network.
+// - An app by itself (/app/<name>/, src/mini/main.tsx): the page kept here at once, once the server gave it to this browser; the
+//   server is asked beside it, and one that no longer gives it is asked first again. A reload asks it too.
 // - /assets/* (hashed, immutable): cache first.
 // - /__alto/* and other origins: never touched.
-// - Pushes: the notices apps send (src/lib/push.ts, workers/cloud/push.ts), shown under the app's name; a tap opens
+// - Pushes: the notices apps send (src/runtime/capabilities/push.ts, workers/cloud/push.ts), shown under the app's name; a tap opens
 //   what the notice opens, else Home.
 //
 // Updates: a new build installs in the background and waits until every
-// open page agrees (src/lib/pwa.ts, a shared Web Lock): at once where no app is
+// open page agrees (src/shell/pwa.ts, a shared Web Lock): at once where no app is
 // open or opening and nothing was just clicked, else once the page is hidden
-// and its work done, with Update in the header meanwhile. Then one posts
+// and its work done, with its toast meanwhile. Then one posts
 // SKIP_WAITING and each reloads into it, so activate deletes caches no tab
 // still runs on. Otherwise it takes over once every Alto window has closed.
 
@@ -25,6 +27,28 @@ const LAZY = self.__ALTO_LAZY__;
 const CACHE = `alto-shell-${VERSION}`;
 // Home's page: the shell. Not "/index.html": Workers static assets redirect it.
 const INDEX = "/";
+/** Which of the apps' own pages the server gave this browser. */
+const GIVEN = "alto-own-pages";
+const ownPage = (path) => /^\/app\/[a-z0-9-]+\//.exec(path)?.[0];
+
+/** The page of an app by itself: kept, with the server asked meanwhile, or undefined. */
+async function keptOwnPage(event, page) {
+  if (event.request.cache === "reload" || event.request.cache === "no-cache" || !LAZY.includes(page)) return undefined;
+  const given = await caches.open(GIVEN);
+  if (!(await given.match(page))) return undefined;
+  // Not while its files are still being fetched: a page from here that then can't load one, with no network, would be empty.
+  if (!(await filled())) return undefined;
+  const kept = await caches.match(page, { cacheName: CACHE, ignoreVary: true });
+  if (!kept) return undefined;
+  event.waitUntil(Promise.resolve(event.preloadResponse).then((asked) => asked && noteOwnPage(page, asked), () => {}));
+  return kept;
+}
+async function noteOwnPage(page, res) {
+  const given = await caches.open(GIVEN);
+  if (res.ok) await given.put(page, new Response(""));
+  // Anywhere else, or refused. A server in trouble says nothing about it.
+  else if (res.status < 500) await given.delete(page);
+}
 
 // CPU idle can come while the Store is still loading. Give the first click
 // a head start, and pause between requests during an open (bounded if the tab closes).
@@ -45,6 +69,9 @@ function offlineRequest(path) {
   return new Request(path, { cache: path.startsWith("/assets/") ? "default" : "reload", priority: "low" });
 }
 
+/** In this version's cache once every file of LAZY is there: the page of an app by itself is in LAZY, and so is what it loads. No built file has this path. */
+const FILLED = "/__filled";
+const filled = async () => !!(await caches.match(FILLED, { cacheName: CACHE }));
 let filling;
 async function fill(cache) {
   const present = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
@@ -53,9 +80,10 @@ async function fill(cache) {
     if (pause) await pause;
     await cache.addAll(queue.splice(0, 2).map(offlineRequest));
   }
+  await cache.put(FILLED, new Response(""));
 }
 
-// The end of an upgrade's install is what lets each open tab move to it (src/lib/pwa.ts), so only a first install,
+// The end of an upgrade's install is what lets each open tab move to it (src/shell/pwa.ts), so only a first install,
 // which reloads nothing, gives the Store's first click its head start.
 self.addEventListener("install", (event) => {
   if (!self.registration.active) defer(2500);
@@ -87,7 +115,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
-  // A page asks whether it runs this version: every built file it has loaded is one of this build's (src/lib/pwa.ts).
+  // A page asks whether it runs this version: every built file it has loaded is one of this build's (src/shell/pwa.ts).
   if (event.data?.type === "RUNS_ON") {
     const built = new Set([...PRECACHE, ...LAZY]);
     event.ports[0]?.postMessage(Array.isArray(event.data.paths) && event.data.paths.every((p) => built.has(p)));
@@ -99,6 +127,12 @@ self.addEventListener("message", (event) => {
     filling ??= caches.open(CACHE).then(fill).finally(() => { filling = undefined; });
     event.waitUntil(filling.catch(() => {}));
   }
+  // The page of an app by itself says that it runs, for somebody signed in, and that the server answered for it and not
+  // this worker: a visit from before this worker was here to see it (the first one). From then on it opens without network too.
+  if (event.data?.type === "OWN_PAGE") {
+    const page = typeof event.data.page === "string" && ownPage(event.data.page) === event.data.page && LAZY.includes(event.data.page) ? event.data.page : undefined;
+    if (page) event.waitUntil(caches.open(GIVEN).then((given) => given.put(page, new Response(""))).catch(() => {}));
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -106,20 +140,29 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Sign-in, the cloud and the token broker always go to the network (offline, the broker's frame must not become the shell).
+  // Sign-in, the cloud and the token broker always go to the network (offline, the broker's frame must not become the
+  // shell), and so does an app's sign-in with a provider, there and back (/dbcr/<app>/start and /callback: the Worker's;
+  // /dbcr/callback, where it ends, is the shell's own page).
   const networkOnly =
     url.pathname.startsWith("/__alto/") || url.pathname.startsWith("/api/") || url.pathname === "/sw.js" ||
-    url.pathname.startsWith("/dbat/") || url.pathname.startsWith("/.well-known/");
+    url.pathname.startsWith("/dbat/") || url.pathname.startsWith("/.well-known/") || /^\/dbcr\/[^/]+\/(?:start|callback)$/.test(url.pathname);
 
   // Every navigation is answered here, with its navigation preload. One left to the browser goes to the network a
   // second time (Chrome sends the preload, then its own request), and a sign-in's callback would spend its code twice.
   if (request.mode === "navigate") {
+    const own = ownPage(url.pathname);
     event.respondWith(
       (async () => {
+        const kept = own && (await keptOwnPage(event, own));
+        if (kept) return kept;
         try {
-          return (await event.preloadResponse) ?? (await fetch(request));
+          const res = (await event.preloadResponse) ?? (await fetch(request));
+          if (own) event.waitUntil(noteOwnPage(own, res));
+          return res;
         } catch (error) {
-          const cached = !networkOnly && (await caches.match(INDEX, { cacheName: CACHE, ignoreVary: true }));
+          // The app's own page only once all it loads is here (fill); before that, Alto's page, which is whole from the install on and has its words.
+          const given = own && (await filled()) && (await (await caches.open(GIVEN)).match(own));
+          const cached = !networkOnly && (await caches.match(given ? own : INDEX, { cacheName: CACHE, ignoreVary: true }));
           if (cached) return cached;
           throw error;
         }
@@ -151,7 +194,7 @@ self.addEventListener("fetch", (event) => {
 // subscription whose pushes show nothing: the app's name as the title (as the person allowed it), so no app passes as
 // Alto or as another app, and its text under it. A notice with an Inbox key (notify()'s key, which the cloud keeps
 // per app and file) is tagged with it, so a newer one replaces it and the shell closes it once the notice is gone
-// (src/lib/push.ts); one without a key stands alone.
+// (src/runtime/capabilities/push.ts); one without a key stands alone.
 self.addEventListener("push", (event) => {
   let p = null;
   try {

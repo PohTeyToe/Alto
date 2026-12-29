@@ -4,10 +4,11 @@
 // Drawn with alto-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import { AppName } from "alto-ui/app-name";
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
+import { errorText } from "alto-ui/error-text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,12 +24,13 @@ import {
 } from "alto-ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { useCliLogin } from "../../shared/cli-login";
+import { openAppFile } from "../../shared/open-file";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
-import type { HostSummary, Person, TraceListItem } from "./api";
-import { gunzip } from "./gzip";
+import type { HostSummary, Person, TraceListItem } from "../shared/api";
+import { gunzip } from "../shared/gzip";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const MUTED = "text-muted-foreground";
 
 type Place = { owner?: string; repo?: string; trace?: string };
@@ -203,19 +205,23 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
 }
 
 /** A trace's document, built here from its sessions (each read on its own: a request through Alto carries 1 MB). */
-async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId: string): Promise<TraceDocument> {
+async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId: string): Promise<{ doc: TraceDocument; unread: string[] }> {
   const { names } = await read<{ names: string[] }>(worker, `/repos/${owner}/${repo}/traces/${traceId}`);
   // No rows at all: never uploaded, or its owner deleted it. A retraction keeps tombstones, so it has names.
   if (!names.length) throw new Error("This trace isn't here. It may have been deleted.");
-  const sessions = await Promise.all(
+  const reads = await Promise.allSettled(
     names.map(async (name) => {
       const res = await worker.fetch(`api/repos/${owner}/${repo}/traces/${traceId}/sessions/${encodeURIComponent(name)}`);
       if (!res.ok) throw new Error(`The host answered ${res.status} for ${name}.`);
       return JSON.parse((await gunzip(new Uint8Array(await res.arrayBuffer())))!) as StoredTrace;
     }),
   );
+  // One that can't be read leaves the others on the page.
+  const sessions = reads.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const failed = reads.find((r) => r.status === "rejected");
+  if (failed && !sessions.length) throw failed.reason;
   const latest = sessions.map((s) => ("retractedAt" in s ? (s.retractedAt as string) : s.uploadedAt)).sort().at(-1) ?? new Date().toISOString();
-  return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
+  return { doc: traceDocument({ owner, repo }, traceId, sessions, new Date(latest)), unread: names.filter((_, i) => reads[i]!.status === "rejected") };
 }
 
 /** A session's transcript, made and drawn here so that a Boundary round it has both. */
@@ -243,15 +249,15 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
 }
 
 function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host: HostSummary; owner: string; repo: string; trace: string }) {
-  const [doc, setDoc] = useState<TraceDocument>();
+  const [found, setFound] = useState<{ doc: TraceDocument; unread: string[] }>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     // A read for a trace the page has since left is dropped: only the current one's answer shows.
     let live = true;
-    setDoc(undefined);
+    setFound(undefined);
     setProblem(undefined);
     traceOf(worker, owner, repo, trace).then(
-      (d) => live && (d.sessions.length ? setDoc(d) : setProblem("Its author retracted this trace.")),
+      (r) => live && (r.doc.sessions.length || r.unread.length ? setFound(r) : setProblem("Its author retracted this trace.")),
       (e) => live && setProblem(errorText(e)),
     );
     return () => {
@@ -259,34 +265,29 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
     };
   }, [worker, owner, repo, trace]);
   if (problem) return <p className="mx-auto max-w-3xl px-gutter py-6 text-destructive">{problem}</p>;
-  if (!doc) return <p className={`py-10 text-center ${MUTED}`}>Reading the trace…</p>;
+  if (!found) return <p className={`py-10 text-center ${MUTED}`}>Reading the trace…</p>;
   return (
     <div className="mx-auto flex max-w-4xl min-w-0 flex-col px-gutter pt-5">
-      {doc.sessions.map((s) => (
+      {found.doc.sessions.map((s) => (
         <Boundary key={s.id} of={s}>
           <SessionView session={s} people={host.people} />
         </Boundary>
       ))}
+      {found.unread.map((name) => (
+        <p key={name} className={`pb-8 text-meta ${MUTED}`}>
+          The session {name} couldn't be read. Reload to try again.
+        </p>
+      ))}
     </div>
   );
-}
-
-/**
- * The line that installs the tracehub CLI this app serves and sets it up with this file as its host (the file's
- * address); a build signed with its own did:key (dev, tests) publishes no CLI, so the command alone. Null while the
- * file has no address.
- */
-async function setupLine(worker: LiveWorker): Promise<string | null> {
-  const address = (await worker.info().catch(() => undefined))?.address;
-  if (!address) return null;
-  return (await alto.cliLine("tracehub", ["setup", "--host", address])) ?? `tracehub setup --host ${address}`;
 }
 
 function Host({ worker }: { worker: LiveWorker }) {
   usePlace();
   const { owner, repo, trace } = place();
   const [host, setHost] = useState<HostSummary>();
-  const [line, setLine] = useState<string | null>();
+  const login = useCliLogin(worker, "tracehub", ["setup", "--host"]);
+  const line = login && login.line;
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     // Only the latest read answers: an older one landing late changes nothing. One that works clears the last failure.
@@ -299,7 +300,6 @@ function Host({ worker }: { worker: LiveWorker }) {
       },
       (e) => latest && setProblem(errorText(e)),
     );
-    void setupLine(worker).then((l) => latest && setLine(l));
     return () => {
       latest = false;
     };
@@ -356,20 +356,4 @@ function Start({ problem }: { problem: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
-  let id: string | undefined;
-  try {
-    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Host" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open TraceHub from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you." };
-  try {
-    return { worker: await alto.liveWorkers.open(id) };
-  } catch (e) {
-    return { problem: errorText(e) };
-  }
-}
-
-void start().then((s) => createRoot(document.getElementById("root")!).render(s.worker ? <Host worker={s.worker} /> : <Start problem={s.problem ?? ""} />));
+void openAppFile("Host", "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you.").then((s) => createRoot(document.getElementById("root")!).render(s.worker ? <Host worker={s.worker} /> : <Start problem={s.problem ?? ""} />));

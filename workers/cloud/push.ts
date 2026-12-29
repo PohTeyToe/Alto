@@ -1,5 +1,5 @@
-// Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (worker.ts) sends each notice of
-// an app the person allowed to every device they turned notifications on for (workers/dashboard/src/lib/push.ts), and
+// Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (files/sharing/inbox.ts) sends each notice of
+// an app the person allowed to every device they turned notifications on for (workers/dashboard/src/runtime/capabilities/push.ts), and
 // the shell's service worker shows it (workers/dashboard/src/sw.js). The payload is encrypted to its device (RFC 8291,
 // in RFC 8188's aes128gcm), so a push service carries only ciphertext, and Alto signs for it with its VAPID key
 // (RFC 8292). WebCrypto only: no library sends aes128gcm with a salt and sender keys a test can fix.
@@ -11,7 +11,7 @@ import { decide, stricterGrant, type By, type Ledger } from "./decided";
 import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys.ts";
 
 /** The most plaintext one push carries: 4096 bytes, less aes128gcm's header (86), its tag (16) and its delimiter (RFC 8291 §4). */
-export const PUSH_MAX_BYTES = 3993;
+const PUSH_MAX_BYTES = 3993;
 /** How long a push service keeps a push for a device that's offline. */
 const TTL_S = 24 * 3600;
 /** How long one push service gets to answer. */
@@ -72,7 +72,7 @@ export function parsePushPolicy(v: unknown): PushPolicy | null | undefined {
 }
 
 /** Each app's grant and when it was decided (on the cloud's clock), as the Inbox keeps them. */
-export interface PushGrants {
+interface PushGrants {
   apps: Record<string, PushPolicy>;
   decided: Record<string, number>;
   /** Which device decided it (decided.ts). */
@@ -189,7 +189,7 @@ const BROWSERS: [RegExp, string][] = [
  * the account keeps nothing else the user agent says. Undefined when it names neither. An iPhone's Home Screen app
  * names no browser: "iPhone".
  */
-export function deviceLabel(ua: unknown): string | undefined {
+function deviceLabel(ua: unknown): string | undefined {
   if (typeof ua !== "string") return undefined;
   const os = SYSTEMS.find(([re]) => re.test(ua))?.[1];
   const browser = BROWSERS.find(([re]) => re.test(ua))?.[1];
@@ -233,7 +233,7 @@ async function hkdf(salt: Uint8Array<ArrayBuffer>, ikm: Uint8Array<ArrayBuffer>,
  * the body a push carries. `fixed`: a salt and sender key pair instead of new random ones, only for checking this
  * against RFC 8291's Appendix A.
  */
-export async function encryptPush(
+async function encryptPush(
   plaintext: Uint8Array,
   device: Pick<PushDevice, "p256dh" | "auth">,
   fixed?: { salt: Uint8Array<ArrayBuffer>; keys: CryptoKeyPair },
@@ -257,7 +257,7 @@ export async function encryptPush(
   return concat(header, asPublic, sealed);
 }
 
-export interface VapidKey {
+interface VapidKey {
   privateKey: CryptoKey;
   /** The public key, uncompressed, base64url: the shell subscribes with it, and every push names it. */
   publicKey: string;
@@ -266,7 +266,7 @@ export interface VapidKey {
 let vapid: { secret: string; key: Promise<VapidKey> } | undefined;
 
 /** vapidKey's refusal of two different keys, which callers log apart from a malformed one. */
-export class VapidKeyMismatch extends Error {}
+class VapidKeyMismatch extends Error {}
 
 /** The code a refused VAPID key is logged under. */
 export const vapidErrorCode = (e: unknown) => (e instanceof VapidKeyMismatch ? "vapid-key-mismatch" : "bad-vapid-key");
@@ -303,7 +303,7 @@ async function vapidAuthorization(endpoint: string, key: VapidKey, contact: stri
 }
 
 /** The request one push is: to an allowlisted endpoint only, never following a redirect. Throws for any other endpoint. */
-export async function pushRequest(device: PushDevice, plaintext: Uint8Array, key: VapidKey, contact: string, now = Date.now()): Promise<Request> {
+async function pushRequest(device: PushDevice, plaintext: Uint8Array, key: VapidKey, contact: string, now = Date.now()): Promise<Request> {
   const endpoint = pushEndpoint(device.endpoint);
   if (!endpoint) throw new Error("not a push service");
   return new Request(endpoint, {

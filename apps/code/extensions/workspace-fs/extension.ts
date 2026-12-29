@@ -1,8 +1,8 @@
-// The workspace on this device: the file system for appos-device: URIs, kept in the app origin's IndexedDB
-// (src/store.ts), with search in it (search.ts). It also contributes the "appos" language model vendor, whose model the
-// workbench serves from the page (src/language-model.ts), and the Linux terminal profile (src/terminal.ts). A built-in extension (builtins.ts), so it runs in the
-// extension host's worker, on the app's companion origin: the page makes its store calls (src/store-bridge.ts), over
-// the port it gives this extension (src/options/store-port.ts).
+// The workspace on this device: the file system for appos-device: URIs, kept in the app origin's IndexedDB,
+// with search in it. It also contributes the "appos" language model vendor, whose model the
+// workbench serves from the page, and the Linux terminal profile. A built-in extension, so it runs in the
+// extension host's worker, on the app's companion origin: the page makes its store calls, over
+// the port it gives this extension.
 import * as vscode from "vscode";
 import { findMatches, fuzzyMatches, type Glob, inSearch, type Position, textOf } from "./search";
 import { READY_COMMAND, SCHEME, StoreError } from "../../src/store";
@@ -16,10 +16,10 @@ const NEW_TERMINAL_COMMAND = "workspaceFs.newLinuxTerminal";
 export function activate(context: vscode.ExtensionContext) {
   const changed = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   const fire = (type: vscode.FileChangeType, ...uris: vscode.Uri[]) => changed.fire(uris.map((uri) => ({ type, uri })));
-  // The page gives every window this port, the Extension Development Host's too (src/options/store-port.ts).
+  // The page gives every window this port, the Extension Development Host's too.
   const port = context.messagePassingProtocol;
   if (!port) throw new Error("workspace-fs has no port to the page.");
-  // The terminal's Linux changes files on the page (src/terminal-fs.ts), which tells this provider so it can report them.
+  // The terminal's Linux changes files on the page, which tells this provider so it can report them.
   const store = storeOverPort(port, (type, path) => fire(type, vscode.Uri.from({ scheme: SCHEME, path })));
   const terminals = terminalsOverPort(port);
   /** Runs a store call, with its errors as the FileSystemErrors the workbench understands. */
@@ -81,6 +81,8 @@ export function activate(context: vscode.ExtensionContext) {
   const textSearch: vscode.TextSearchProvider2 = {
     async provideTextSearchResults(query, options, progress, token) {
       let count = 0;
+      // What ends a word is the person's setting, as in an open file.
+      const wordSeparators = vscode.workspace.getConfiguration("editor").get<string>("wordSeparators") ?? "";
       for (const { folder, includes, excludes, encoding } of options.folderOptions) {
         for (const [path, entry] of await run(folder, (s) => s.call("filesUnder", folder.path))) {
           if (token.isCancellationRequested) return {};
@@ -88,7 +90,7 @@ export function activate(context: vscode.ExtensionContext) {
           const text = options.maxFileSize && entry.size > options.maxFileSize ? undefined : textOf(entry.data, encoding);
           if (text === undefined) continue;
           const uri = folder.with({ path });
-          for (const m of findMatches(text, query)) {
+          for (const m of findMatches(text, query, wordSeparators)) {
             if (++count > options.maxResults) return { limitHit: true };
             progress.report(new vscode.TextSearchMatch2(uri, [{ sourceRange: range(m.start, m.end), previewRange: range(m.previewStart, m.previewEnd) }], m.preview));
           }
@@ -98,7 +100,7 @@ export function activate(context: vscode.ExtensionContext) {
     },
   };
 
-  // Linux (src/terminal.ts): each terminal relays its keys, output, size and close to a shell on the page.
+  // Linux: each terminal relays its keys, output, size and close to a shell on the page.
   const linux = (open: typeof terminals["open"]): vscode.ExtensionTerminalOptions => {
     const output = new vscode.EventEmitter<string>();
     const exit = new vscode.EventEmitter<number | void>();
@@ -129,7 +131,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true }),
     vscode.workspace.registerFileSearchProvider2(SCHEME, fileSearch),
     vscode.workspace.registerTextSearchProvider2(SCHEME, textSearch),
-    // After the provider: the page runs it (src/workbench.ts) to know files open as files, not as text it can't save.
+    // After the provider: the page runs it to know files open as files, not as text it can't save.
     vscode.commands.registerCommand(READY_COMMAND, () => true),
   );
 }

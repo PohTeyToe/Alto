@@ -7,7 +7,7 @@
 // move deletes nothing in this browser: that is the person's, and Chat says what they would lose.
 import { StatewireSendError } from "statewire";
 import { CloudError } from "@alto-os/sdk";
-import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../backend/src/chat";
+import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../shared/chat";
 import type { Brought } from "../backend/src/host";
 import { cut, cutAll, cutOutput, cutTo } from "./assistant";
 import { attach } from "alto-ui/attach";

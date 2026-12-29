@@ -1,10 +1,10 @@
 // Code on Alto: Code-OSS's workbench on files kept on this device. In Alto each of the app's files is a workspace
 // of its own, "Workspace" in a folder named by the file's id; a tab of its own opens "Workspace"; either opens the
-// folder in ?folder= instead (File > Open Recent sets it). Framed by another site (@alto-os/host), it first asks that page
-// for its workspace (seed.ts) and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension
-// Development Host (devhost.ts).
+// folder in ?folder= instead (File > Open Recent sets it). Framed by another site (@alto-os/shell), it first asks that page
+// for its workspace and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension
+// Development Host.
 import { alto, type LiveFile } from "@alto-os/sdk";
-import { parentOrigin } from "../../../packages/sdk/src/parent-origin.ts";
+import { parentOrigin } from "../../../packages/sdk/src/page/parent-origin.ts";
 import { askForClipboardOnPaste } from "./clipboard";
 import { devHostOf } from "./devhost";
 import { DEV_HOST_FOLDER } from "./options/store-port";
@@ -24,9 +24,9 @@ async function shell(): Promise<"site" | LiveFile | undefined> {
   return alto.liveFile().catch(() => undefined);
 }
 
-/** Framed by a site (alto.onSite), once that's known: it hears of a start that failed, as of a seed (seed.ts). */
+/** Framed by a site (alto.onSite), once that's known: it hears of a start that failed, as of a seed. */
 let site = false;
-// The parent's origin by the SDK's rule (parent-origin.ts), never "*": a page that frames this one now could be any
+// The parent's origin by the SDK's rule, never "*": a page that frames this one now could be any
 // page. Without one, no message goes.
 const parent = parentOrigin();
 const post = (message: { type: string; message?: string }) => parent && window.parent.postMessage(message, parent);
@@ -60,7 +60,7 @@ try {
   if (!devHost) askForClipboardOnPaste();
 
   if (devHost) {
-    // The folder its terminals' Linux mounts (options/store-port.ts).
+    // The folder its terminals' Linux mounts.
     await ensureDirectory(db, DEV_HOST_FOLDER);
     await startWorkbench(db, undefined, [], devHost);
   } else if (file === "site") {

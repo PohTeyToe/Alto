@@ -1,12 +1,13 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Segment } from "@shared/protocol";
+import type { Segment } from "../../../shared/protocol";
 import { copyText } from "alto-ui/clipboard";
-import { pointsAsMarkdown } from "@/lib/export";
-import { formatOffset } from "@/lib/format";
-import { buildLanes, type LaneRow } from "@/lib/lanes";
-import type { TimelineBlock, TranscriptTarget } from "@/lib/timeline";
-import { cn } from "@/lib/utils";
+import { errorText } from "alto-ui/error-text";
+import { cn } from "alto-ui";
+import { pointsAsMarkdown } from "../../export/export";
+import { formatOffset } from "../../format";
+import type { TimelineBlock, TranscriptTarget } from "./build-timeline";
+import { buildLanes, type LaneRow } from "./lanes";
 import { fadeUnlessHovered, LANE, LaneGraph, type Lanes, ROW } from "./lane-graph";
 import { PointRow } from "./point-row";
 import { SelectionBar } from "./selection-bar";
@@ -57,7 +58,7 @@ export function SubjectTimeline({
         setCopy({ copied: true });
         setTimeout(() => setCopy({ copied: false }), 1500);
       },
-      (error: unknown) => setCopy({ copied: false, error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => setCopy({ copied: false, error: errorText(error) }),
     );
   const { selected, clear, onPointDown, onPointClick, onEmptyDown } = usePointSelection(points, parentOf, list, onJump, () => void copySelected());
 

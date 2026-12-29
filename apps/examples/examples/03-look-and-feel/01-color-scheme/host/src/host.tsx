@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type ColorSchemePreference } from "@alto-os/host";
-import { AltoApp } from "@alto-os/host/react";
+import { type ColorSchemePreference } from "@alto-os/shell";
+import { AltoApp } from "@alto-os/shell/react";
 
 const SCHEMES: ColorSchemePreference[] = ["system", "light", "dark"];
 

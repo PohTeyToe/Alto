@@ -1,6 +1,6 @@
 # The built-in dialog
 
-Use the permission dialog that comes with `<AltoApp>`. [This host](host/src/host.tsx) supplies a free echo service, sets `permissions={{ ai: "prompt" }}` and leaves out `onPermissionRequest`.
+Use the permission dialog that comes with `<AltoApp>`. [This site](host/src/host.tsx) supplies a free echo service, sets `permissions={{ ai: "prompt" }}` and leaves out `onPermissionRequest`.
 
 ## Try it
 

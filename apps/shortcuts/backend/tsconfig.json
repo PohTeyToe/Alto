@@ -1,4 +1,0 @@
-{
-  "extends": "../../../tsconfig.json",
-  "include": ["src", "../../../workers/cloud/cf.d.ts"]
-}

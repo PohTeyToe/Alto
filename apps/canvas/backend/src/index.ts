@@ -1,5 +1,5 @@
 // Canvas's LiveWorker (alto.actors.Canvas): one board. Its data lives in the LiveWorker's own SQLite, and
-// one Statewire host per file (host.ts) serves both doors:
+// one Statewire host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw, the file's state over Statewire (a socket or HTTP), and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
@@ -10,8 +10,9 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import type { AgentNames } from "./board";
-import { canvasHost, Store, type Agents } from "./host";
+import type { AgentNames } from "../../shared/board";
+import { canvasHost, type Agents } from "./host";
+import { Store } from "./store";
 
 type Env = { alto?: { caller(): { user?: string; roles: string[] } | undefined } };
 
@@ -28,7 +29,7 @@ export class Canvas extends DurableObject {
     return this.#host(request);
   }
 
-  /** A picture's data, a data: URL, by the name its item has (board.ts ImageItem), for anyone on the board; null when it isn't here. */
+  /** A picture's data, a data: URL, by the name its item has (ImageItem), for anyone on the board; null when it isn't here. */
   image(id: string): string | null {
     return this.#board.image(String(id)) ?? null;
   }

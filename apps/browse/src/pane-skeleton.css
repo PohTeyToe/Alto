@@ -1,0 +1,18 @@
+/* An item's menu button, and a gallery's Open. */
+.more-wait {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.gallery-stage > .button-wait {
+  flex: none;
+  margin-top: 12px;
+}
+.columns-wait {
+  display: flex;
+  height: 100%;
+}
+.skeleton-reveal-was > :is(.gallery, .info) {
+  height: 100%;
+}

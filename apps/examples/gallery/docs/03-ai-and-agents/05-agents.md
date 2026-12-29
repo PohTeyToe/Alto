@@ -1,6 +1,6 @@
 # Run a coding agent on your Mac
 
-**Limited access.** Open [Agents](https://alto-os.com/agents), or **Settings → Agents → Open Agents**, to see whether you can connect a computer. If Alto says connecting isn’t open yet, you can still [make an app with Chat](04-make-an-app.md) or [build it yourself](../05-building-apps/01-build-in-alto.md).
+**Limited access.** Open [Agents](https://alto-os.com/agents), or **Settings → Agents → Open Agents**, to see whether you can connect a **host**, the Mac or server your agents run on. If Alto says connecting isn’t open yet, you can still [make an app with Chat](04-make-an-app.md) or [build it yourself](../05-building-apps/01-build-in-alto.md).
 
 A coding agent can run commands, edit a project and work with Alto files you open for it. **It runs as you on your Mac.** The folder you choose is where it starts. It can reach other files and use programs available to your Mac account. Your agent provider’s plan and usage charges apply. Alto’s daily AI limits don’t cover this work.
 
@@ -11,15 +11,29 @@ A coding agent can run commands, edit a project and work with Alto files you ope
 3. Choose a **new folder** for your first task. Only add project folders you trust under **Folders**. Projects can contain instructions and scripts that run automatically.
 4. In **What should the agent do?**, try *Create a single index.html with a packing list and three checkboxes. Use only HTML. Tell me how to open it.* Check the folder, agent and message, then choose **Start**.
 
-Starting here is your approval. Check **Sessions** for progress. In a browser signed in to the same account, open **Settings → Agents → Open Agents**, choose the computer, then the session to read its **Transcript** or send another message.
+Starting here is your approval. Check **Sessions** for progress. In a browser signed in to the same account, open **Settings → Agents → Open Agents**, choose the host, then the session to read its **Transcript** or send another message.
 
 ## Let it use an Alto file
 
-On a supported cloud file, open the file tab’s menu and choose **Add agent**. Choose the session you started or **New session on** your computer. Check that you’re comfortable giving the agent access to this file, including other people’s contributions.
+On a supported cloud file, open the file tab’s menu and choose **Add agent**. Choose the session you started or **New session on** your host. Check that you’re comfortable giving the agent access to this file, including other people’s contributions.
 
-In the session, **Open files** shows what’s available. Use **+ File** or **+ Connection** to give it another tool. Leave **Agents can open files** off if you want to choose each file yourself. With it on, an agent can open other files you can access. The **Log** lists calls through this session and can contain private text.
+In the session, **Open files** shows what’s available. Leave **Agents can open files** off if you want to choose each file yourself. With it on, an agent can open other files you can access. The **Log** lists calls through this session and can contain private text.
 
 Choose **Remove agent** in the file tab’s menu to close that file for the session. This leaves the agent running. For an agent you already run outside Alto, see [Connect an agent to one file](06-connect-an-agent.md).
+
+## Choose which tools an agent can use
+
+In **Files and connections**, choose **+ File** or **+ Connection**. Pick the tool access before you choose **Open**. To change it later, use the arrow beside the file or connection.
+
+- **All tools** allows every tool the file or connection offers, including new ones.
+- **Read-only tools** allows only tools the app or server marks as read-only.
+- **Selected tools** starts with every tool off. After opening, check each tool you want to allow. Uncheck it to take that access away.
+
+For example, to let an agent review a Pages file, choose **Selected tools**, open the file and check only `read` and `comment`. The agent can leave a comment, but it can’t use `edit` or `resolve_comment` through this session.
+
+**Read tools again** updates the list. In **Selected tools**, new names stay off even if you checked every previous tool. If a checked tool disappears, it stays selected for when it returns. Uncheck it while it’s marked **Unavailable** to revoke it.
+
+Switching modes replaces your previous choices. Your file role still applies: a file you may only view gives the agent only its read-only tools. These settings cover calls through the session’s MCP URLs. They don’t change which events the agent receives or what it can do outside the session.
 
 ## Start from a phone or browser
 
@@ -27,7 +41,7 @@ To reach your Mac while you’re away, leave Alto open and keep the Mac awake an
 
 The Mac may ask you to approve a new session. Check the whole first message and the folder there. If you see a code, check it against the **Agents** page on the device you’re using.
 
-To approve starts on your own phone or browser instead, open **Settings → Agents → Open Agents** there and choose the computer. Choose **Set up this browser** if offered. On your Mac, open **Settings → Agents → Open Agents**, then **This Mac → Devices**. Enter the code shown on the other device’s **Agents** page, name the device and choose **Add**.
+To approve starts on your own phone or browser instead, open **Settings → Agents → Open Agents** there and choose the host. Choose **Set up this browser** if offered. On your Mac, open **Settings → Agents → Open Agents**, then **This Mac → Devices**. Enter the code shown on the other device’s **Agents** page, name the device and choose **Add**.
 
 - Only use a code you got there yourself. Never add a code sent in a message or shown by another app.
 - Keep **Confirm each start** on. Use Face ID, Touch ID or your device password when prompted.
@@ -36,6 +50,6 @@ To approve starts on your own phone or browser instead, open **Settings → Agen
 
 ## Stop work
 
-Open the session in Alto and choose **More → End session…**. Check that it stopped on the Mac, especially if the computer was offline. Quitting Alto can leave agents running in the background. Removing a computer from the web list can also leave them running.
+Open the session in Alto and choose **More → End session…**. Check that it stopped on the Mac, especially if the host was offline. Quitting Alto can leave agents running in the background. Removing a host from the web list can also leave them running.
 
 To stop using the Mac for agents altogether, choose **Stop using it…** under **This Mac** in the Mac app and read the confirmation. Ending a session doesn’t undo changes the agent made. Alto cloud keeps ended sessions in **Trash** for 30 days.

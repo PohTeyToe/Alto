@@ -19,7 +19,7 @@ export interface By {
 export const DECIDED_AGE_MAX_MS = 30 * 24 * 3600_000;
 /** How long the device is kept from when the decision came: it tells apart clicks one device sends one after another, which come within seconds, however long ago it made them. */
 const BY_KEPT_MS = 3600_000;
-/** Also the longest the shell waits for a decision's request (src/lib/account-resource.ts): the two are one rule. */
+/** Also the longest the shell waits for a decision's request (workers/dashboard/src/account/account-resource.ts): the two are one rule. */
 export const DOUBT_MS = 10_000;
 
 interface Decision {

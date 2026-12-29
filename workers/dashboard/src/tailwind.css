@@ -1,6 +1,6 @@
 /*
  * The shell's styles: Tailwind v4, through @tailwindcss/vite. Its pages and components are drawn with utilities in
- * their class names (workers/dashboard/DESIGN.md); this file is the theme they name, and what utilities don't express.
+ * their class names (the dashboard's DESIGN.md); this file is the theme they name, and what utilities don't express.
  * Utilities are made for the words in the shell's own code and in @assistant-ui/trajectory's transcript
  * (TrajectoryTranscript, which AgentTranscript draws). Colours are the shell's tokens, under shadcn's names where it
  * has one; dark is <html data-theme="dark">. No global preflight: the shell relies on the browser's defaults where it
@@ -10,25 +10,44 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-/* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css), and the
-   kit's toasts, which Home shows (Dashboard.tsx), its ScrollFade and Strip, which a page's open panels are in (PanelTabs.tsx), its Sidebar (NavSidebar.tsx), its WebPreview and a Sandbox's code with the controls in them (DraftBeside.tsx), its LikeButton, which is Pin (PinButton.tsx), and its ShimmerText, the chat's step that is running (Trace.tsx). The kit
+/* The kit's tokens the header's bars and menus share with apps (--kit-*), and the
+   kit's toasts, which Home shows, its ScrollFade and Strip, which its WebPreview's tabs are in, its Sidebar and the card its rows' and the tabs' pictures are on, its WebPreview and a Sandbox's code with the controls in them (the draft beside Chat), its LikeButton, which is Pin, and its usage ring and bars, beside the person. The kit
    is apps' CSS (their own builds don't make utilities), so these stay its stylesheets. */
 @import "alto-ui/kit/shared.css";
 @import "alto-ui/kit/toasts.css";
 @import "alto-ui/kit/like-button.css";
 @import "alto-ui/kit/scroll-fade.css";
 @import "alto-ui/kit/strip.css";
-@import "alto-ui/kit/shimmer-text.css";
 @import "alto-ui/kit/sidebar.css";
+@import "alto-ui/kit/preview-card.css";
 @import "alto-ui/kit/sandbox.css";
 @import "alto-ui/highlight.css";
 @import "alto-ui/kit/controls.css";
+@import "alto-ui/kit/checkbox.css";
+@import "alto-ui/kit/folder-look.css";
+@import "alto-ui/kit/glass.css";
+@import "alto-ui/kit/agent-dots.css";
+/* The video's player, for the face it has in Welcome before it is pressed. */
+@import "../explore/film.css";
+@import "alto-ui/kit/list-row.css";
+@import "alto-ui/kit/composer-tools.css";
+/* What is linked in a new tab's field. */
+@import "alto-ui/kit/tag-field.css";
+@import "alto-ui/kit/app-name.css";
+@import "alto-ui/kit/sign-menu.css";
+@import "alto-ui/kit/suggestions.css";
+@import "alto-ui/kit/usage-ring.css";
+@import "alto-ui/kit/usage-meter.css";
+/* The backgrounds, in Customize. */
+@import "alto-ui/kit/carousel.css";
+/* The rows in its panels (App info, the new file panel). */
+@import "alto-ui/kit/settings.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";
-@source "../../../packages/ui/src/dropdown-menu.tsx";
-@source "../../../packages/ui/src/hover-preview.tsx";
-@source "../../../packages/ui/src/popover.tsx";
-@source "../../../packages/ui/src/classes.ts";
+@source "../../../packages/ui/src/controls/dropdown-menu.tsx";
+@source "../../../packages/ui/src/controls/hover-preview.tsx";
+@source "../../../packages/ui/src/controls/popover.tsx";
+@source "../../../packages/ui/src/controls/classes.ts";
 @source "./";
 @source "../../../node_modules/@assistant-ui/trajectory/dist";
 
@@ -81,7 +100,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
   --color-tile-edge: var(--tile-edge);
-  /* The kit's, which the header's bars and menus share with apps (alto-ui/kit/shared.css). */
+  /* The kit's, which the header's bars and menus share with apps. */
   --color-kit-ink: var(--kit-ink);
   --color-kit-ink-2: var(--kit-ink-2);
   --color-kit-surface: var(--kit-surface);
@@ -216,8 +235,8 @@
  * on elements it makes or on the root.
  */
 /* The shell's type, in one place: its two families, its three weights and its sizes. Utilities take their font from here
-   (the theme's text-ui, font-mono and the like). The sizes are the Alto design system's type set (Base,
-   src/styles/tokens.json), by its names. A size written in px in a rule is off this scale. */
+   (the theme's text-ui, font-mono and the like). The sizes are the Alto design system's type set
+   (Base's tokens.json), by its names. A size written in px in a rule is off this scale. */
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -243,16 +262,16 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Not in Explore's page, which keeps the landing page's own looks (explore/in-shell.css): here and wherever a rule below leaves it out. */
+/* Not in Explore's page, which keeps the landing page's own looks: here and wherever a rule below leaves it out. */
 code:where(:not(.explore-page *)),
 pre:where(:not(.explore-page *)) {
   font-family: var(--font-mono);
 }
 
 :root {
-  /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
+  /* This sheet applied (checked as the page starts). */
   --alto-shell-css: 1;
-  /* The Alto design system's tokens (Base, src/styles/tokens.json, its os- set; DESIGN.md): corners, then colours;
+  /* The Alto design system's tokens (Base's tokens.json, its os- set; DESIGN.md): corners, then colours;
      type is above. Every rule takes its corner from this scale, and nothing is heavier than 500. */
   --radius-xs: 5px;
   --radius-sm: 7px;
@@ -284,7 +303,7 @@ pre:where(:not(.explore-page *)) {
   --success: #047857;
   --tile-edge: rgb(0 0 0 / 0.08);
   --badge: #1f8ae6;
-  /* Form controls, from assistant-cloud's theme (packages/theme/tokens.css): lines and fills are the foreground over
+  /* Form controls, from assistant-cloud's theme: lines and fills are the foreground over
      the ground, so they hold on any surface, and floating lists are lifted by a ring, not a shadow. */
   --input: color-mix(in srgb, var(--fg) 12%, transparent);
   --fill: color-mix(in srgb, var(--fg) 4.5%, transparent);
@@ -314,10 +333,10 @@ pre:where(:not(.explore-page *)) {
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  /* The room the page's end leaves for what floats in the bottom corners, the person and the assistant (Layout.tsx). */
+  /* The room the page's end leaves for what floats in the bottom corners, the person and the assistant. */
   --corner-room: 66px;
-  /* Light unless <html data-theme="dark">: the kept choice, else the system's (src/lib/theme.ts, set before the first
-     paint by startup.ts). */
+  /* Light unless <html data-theme="dark">: the kept choice, else the system's (set before the first
+     paint, as the page starts). */
   color-scheme: light;
 }
 
@@ -371,7 +390,7 @@ pre:where(:not(.explore-page *)) {
 }
 }
 
-/* No pinch or double-tap zoom on the shell's own chrome (src/lib/viewport.ts). Not on an app frame or anything that
+/* No pinch or double-tap zoom on the shell's own chrome. Not on an app frame or anything that
    holds one: an owner's touch-action can carry into the frame (Chrome does), and apps decide their own zoom. */
 :where(body :not(iframe, :has(iframe))) {
   touch-action: pan-x pan-y;
@@ -387,17 +406,17 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-/* On a phone, Home pulls down to load again, drawn by Home itself (components/usePullToRefresh.ts), so it works where
+/* On a phone, Home pulls down to load again, drawn by Home itself (usePullToRefresh), so it works where
    the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces anywhere. .main doesn't
-   bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard, pages/Dashboard.tsx), not every
-   .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull there is its own. */
+   bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard), not every
+   .home: Agents has one too, and a pull there is its own. */
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
 }
-/* The docs in the shell's noscript fallback (worker.ts withWords) have no .main to scroll them. */
+/* The docs in the shell's noscript fallback (the Worker's withWords) have no .main to scroll them. */
 noscript > .ex-static {
   box-sizing: border-box;
   max-width: 744px;
@@ -427,7 +446,7 @@ noscript > .ex-static img {
     transform: translateY(8px);
   }
 }
-/* A phone's menu comes in from a little over its place, as Base's NavBar's sheet does (NavSidebar.tsx NavMenu). */
+/* A phone's menu comes in from a little over its place, as Base's NavBar's sheet does (NavMenu). */
 @keyframes nav-menu-in {
   from {
     opacity: 0;
@@ -436,7 +455,7 @@ noscript > .ex-static img {
 }
 /* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 
-/* A button's default look, in the base layer (src/tailwind.css): every class's rule wins over it, as before, and so do
+/* A button's default look, in the base layer: every class's rule wins over it, as before, and so do
    Tailwind's utilities and the reset inside .tw. */
 @layer base {
   button {
@@ -457,7 +476,7 @@ noscript > .ex-static img {
   }
 }
 
-/* Select: assistant-cloud's Select (apps/web/components/ui/select.tsx) on a native <select>, so keyboards, screen
+/* Select: assistant-cloud's Select on a native <select>, so keyboards, screen
    readers and phone pickers keep the platform's behavior. Every browser gets the field; a browser with customizable
    select also gets the list, and the others open their own. */
 @layer base {
@@ -591,13 +610,34 @@ select:disabled {
   }
 }
 
-/* A change of theme or of Home's background (src/lib/theme.ts): the page fades from the one to the other. */
+/* A change of theme or of Home's background: the page fades from the one to the other. */
 @layer base {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 300ms;
   animation-timing-function: ease-in-out;
 }
+
+/* Keep the account menu's picker live over the page fade, with its own ground and no old pill left behind. */
+:root:has(.theme-toggle)::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(account-theme) {
+  background: var(--kit-surface);
+  border-radius: var(--radius-full);
+}
+::view-transition-old(account-theme) {
+  display: none;
+}
+::view-transition-new(account-theme) {
+  animation: none;
+}
+}
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 @keyframes tips-count-in {
   from {
@@ -732,7 +772,7 @@ textarea:focus-visible:where(:not(.explore-page *)) {
 
 /* A main panel drawn very narrow keeps the name: where the app stands goes. */
 
-/* A phone, or a narrow window (Panels.tsx NARROW): the apps and the preview are sheets. */
+/* A phone, or a narrow window (NARROW): the apps and the preview are sheets. */
 
 /* --- /a/… share links */
 @keyframes icon-swap-in {
@@ -776,7 +816,7 @@ textarea:focus-visible:where(:not(.explore-page *)) {
 }
 /* Close and Disconnect show on hover where there is one; on touch they stay. */
 
-/* Agentbase hosts (Agents.tsx HostsStrip, StartOnHost), and the box a host session's live transcript scrolls in (AgentTranscript.tsx). */
+/* Agentbase hosts (the Agents page's, StartOnHost), and the box a host session's live transcript scrolls in. */
 /* A phone: a sheet that rises from the bottom. */
 @keyframes new-app-sheet-in {
   from {
@@ -789,7 +829,7 @@ textarea:focus-visible:where(:not(.explore-page *)) {
   }
 }
 
-/* What lies over the bar that drags the window is there to press, not to drag by (lib/alto-desktop.ts windowBar). */
+/* What lies over the bar that drags the window is there to press, not to drag by (windowDrag). */
 :is(dialog, [popover], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
 }

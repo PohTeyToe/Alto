@@ -3,6 +3,7 @@
 //
 //   Through Alto, signed in (the browser): /sw/stream and /sw/frames, the file's state over Statewire, and its command;
 //     and, by the page's liveWorker.call, `about` (what the app's list of pages shows of this one)
+//     GET and PUT /media/<id>, the bytes of the pictures, videos and files on the page (media.ts)
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`,
 //     then `alto pages <tool>`.
@@ -12,14 +13,19 @@
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
-import type { Page } from "./doc";
+import type { Page } from "../../shared/doc";
 import { pagesHost, Store, type About } from "./host";
+import { Media, type Blobs } from "./media";
+
+type Env = { alto?: { blobs?: Blobs; caller(): { roles: string[] } | undefined } };
 
 /** The least time between two `changed` events: the browser edits as a person types. */
 const CHANGED_MS = 1000;
 
-export class Pages extends DurableObject {
-  #page = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
+export class Pages extends DurableObject<Env> {
+  readonly #sql = (query: string, ...bindings: unknown[]) => this.ctx.storage.sql.exec(query, ...bindings).toArray();
+  #page = new Store(this.#sql);
+  #media = new Media(this.#sql, () => this.env.alto?.blobs, () => this.#page.media());
   /** The file's MCP events, kept in its SQLite: made with the file, so none is lost before the host is built. */
   #events = fileEvents(this.ctx.storage.sql);
   #host: ((request: Request) => Promise<Response>) | undefined;
@@ -43,7 +49,11 @@ export class Pages extends DurableObject {
 
   /** The file's Statewire host, built on its first request (env.alto is ready then). */
   #serve(request: Request): Promise<Response> {
-    this.#host ??= pagesHost({ page: this.#page, events: this.#events, changed: (page, by) => this.#changed(page, by) }, this.env, this.ctx.storage.sql);
+    if (!this.#host) {
+      this.#host = pagesHost({ page: this.#page, events: this.#events, changed: (page, by) => this.#changed(page, by) }, this.env, this.ctx.storage.sql);
+      // Nothing waits for it. (Not every host has ctx.waitUntil.) One cut short is made up for at the next start.
+      void this.#media.sweep().catch(() => {});
+    }
     return this.#host(request);
   }
 
@@ -62,8 +72,9 @@ export class Pages extends DurableObject {
     return this.#serve(request);
   }
 
-  /** The browser's door: /sw, the host's state and command (any other path is 404). */
+  /** The browser's door: /sw, the host's state and commands, and /media, its files' bytes (any other path is 404). */
   fetch(request: Request): Promise<Response> {
-    return this.#serve(request);
+    const media = /^\/media\/([A-Za-z0-9-]{8,40})$/.exec(new URL(request.url).pathname);
+    return media ? this.#media.fetch(request, media[1]!, this.env.alto?.caller()?.roles ?? []) : this.#serve(request);
   }
 }

@@ -1,8 +1,8 @@
 # `xcodegen` in this folder writes AltoChat.xcodeproj and App/Info.plist, which git ignores: edit this file instead.
 name: AltoChat
 options:
-  # What a link may open (apps/ios/Shared/Linked.swift), from the shell's own lists.
-  preGenCommand: node ../../scripts/link-rule.mjs ../ios/Shared/LinkRule.swift
+  # What a link may open (apps/ios/Shared/linked.swift), from the shell's own lists.
+  preGenCommand: node ../../scripts/link-rule.mjs ../ios/Shared/link-rule.swift
   deploymentTarget:
     iOS: "26.0"
   developmentLanguage: en
@@ -21,10 +21,13 @@ targets:
   AltoChat:
     type: application
     platform: iOS
-    sources: [App, ../ios/Shared]
+    sources:
+      - App
+      - path: ../ios/Shared
+        excludes: [LinkRule.swift]
     configFiles:
-      Debug: App/Signing.xcconfig
-      Release: App/Signing.xcconfig
+      Debug: App/signing.xcconfig
+      Release: App/signing.xcconfig
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
@@ -33,7 +36,7 @@ targets:
     entitlements:
       path: App/AltoChat.entitlements
       properties:
-        # A sign-in's last address on alto-os.com comes to this app and no other (workers/dashboard/handoff.ts NATIVE_APPS).
+        # A sign-in's last address on alto-os.com comes to this app and no other (the dashboard Worker's hand-off NATIVE_APPS).
         com.apple.developer.associated-domains: [webcredentials:alto-os.com]
     info:
       path: App/Info.plist

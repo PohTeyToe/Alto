@@ -1,0 +1,8 @@
+{
+  "index": "src/index.ts",
+  "statewire-serve": "src/statewire/statewire-serve.ts",
+  "parent-origin": "src/page/parent-origin.ts",
+  "startup": "src/build/startup.ts",
+  "apis-gate": "src/build/apis-gate.ts",
+  "backend-build": "src/build/backend-build.ts"
+}

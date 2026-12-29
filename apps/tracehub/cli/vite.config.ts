@@ -7,8 +7,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { defineConfig } from "vite";
-import { cliUrl } from "../../../packages/sdk/src/cli-line.ts";
+import { mergeConfig } from "vite";
+import { cliUrl } from "../../../packages/sdk/src/page/cli-line.ts";
+import { staticCli } from "../../static-cli.vite.ts";
 
 const app = resolve(import.meta.dirname, "..");
 const pinned = /^\/\/ A copy of assistant-ui\/tracehub \S+ at ([0-9a-f]{40}):/.exec(readFileSync(join(app, "upstream/src/protocol/trace.ts"), "utf8"));
@@ -39,19 +40,9 @@ if (!existsSync(join(source, "src/cli.ts"))) {
 const { version } = JSON.parse(readFileSync(join(source, "package.json"), "utf8")) as { version: string };
 const { did } = (JSON.parse(readFileSync(join(app, "manifest.json"), "utf8")) as { alto: { did: string } }).alto;
 
-export default defineConfig({
-  root: source,
-  logLevel: "warn",
+export default mergeConfig(staticCli(source, "tracehub", "src/cli.ts"), {
   define: { TRACEHUB_BUNDLE: JSON.stringify({ version, url: cliUrl(did, "tracehub") }) },
   // Its one dependency, from the Alto CLI's (the same @clack/prompts 1.x).
   resolve: { alias: { "@clack/prompts": resolve(app, "../../packages/cli/node_modules/@clack/prompts") } },
-  ssr: { noExternal: true, target: "node" },
-  build: {
-    ssr: "src/cli.ts",
-    outDir: resolve(import.meta.dirname, "dist"),
-    emptyOutDir: true,
-    target: "node22",
-    minify: false,
-    rolldownOptions: { output: { entryFileNames: "tracehub.mjs", format: "es" } },
-  },
+  build: { outDir: resolve(import.meta.dirname, "dist") },
 });

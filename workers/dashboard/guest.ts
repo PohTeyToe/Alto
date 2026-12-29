@@ -1,21 +1,21 @@
-// The cookie of someone who makes drafts without an account (src/lib/guest.ts), the dashboard Worker's part: the page can't
-// read it, and the cloud (workers/cloud/guest.ts), which signs and checks its value, gets it from here alone. It comes with
+// The cookie of someone who makes drafts without an account, the dashboard Worker's part: the page can't
+// read it, and the cloud, which signs and checks its value, gets it from here alone. It comes with
 // their first draft, never with a visit.
 //
 //   __Host-alto_guest   the cloud's signed value; renewed as it is used, ended once an account has the drafts
 //
-// Somebody signed in may hold it too: drafts made in this browser that they haven't said a word about yet (the shell asks,
-// drafts/GuestDraft.tsx). It gives them nothing then but the list of those, to add to their account or delete.
-import { cookieOf } from "../cloud/cookies";
+// Somebody signed in may hold it too: drafts made in this browser that they haven't said a word about yet (the shell asks).
+// It gives them nothing then but the list of those, to add to their account or delete.
+import { cookieOf } from "../cloud/identity/auth/cookies";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
-import { GUEST_ID_HEADER, GUEST_SET_HEADER } from "./src/lib/cloud-headers";
-import type { Requester } from "../cloud/dbat-record";
+import { GUEST_ID_HEADER, GUEST_SET_HEADER } from "../../packages/protocol/src/cloud-headers";
+import type { Requester } from "../cloud/identity/auth/dbat-record";
 
 const GUEST_COOKIE = "__Host-alto_guest";
 /** As long as the cloud takes its value (GUEST.cookieS), renewed long before. */
 const GUEST_COOKIE_S = 48 * 3600;
 
-/** The cloud's calls (workers/cloud/shell-entry.ts). A cloud from before them has none. */
+/** The cloud's calls (its ShellEntry). A cloud from before them has none. */
 export interface GuestCloud {
   guestMint?(input: { guest: string; requester: Requester; issuer: string }): Promise<{ ok: true; token: string; expires_in: number; set?: string } | { ok: false; error: "login_required" }>;
   guestSeen?(guest: string): Promise<void>;

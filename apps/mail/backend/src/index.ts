@@ -1,8 +1,8 @@
 // Mail's LiveWorker (alto.actors.Mail): the person's home file, and the page's only door to their mail. Read-only:
 // nothing here sends, drafts, labels, archives, deletes or marks mail read.
 //
-// Where the mail comes from (types.ts MailSource): the person's Gmail (google.ts), signed in from this file with the
-// host's sign-in (env.alto.oauth(gmail), apps/shared/google/clients.ts): the page signs in with liveWorker.oauth(gmail),
+// Where the mail comes from (MailSource): the person's Gmail, signed in from this file with the
+// host's sign-in (env.alto.oauth(gmail)): the page signs in with liveWorker.oauth(gmail),
 // the runtime keeps the tokens sealed in this file, and this code only asks for a token. The Google OAuth client is the
 // publisher's (its secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) or the one the file's owner gave the host. Until a
 // sign-in, none: the page asks for it.
@@ -11,7 +11,7 @@
 // in this app and goes nowhere else. status(), folders(), list(query, { limit, after }), message(id), forgetKept() (after a
 // sign-out).
 //
-// Offline first: every list and message read is kept here (sealed: shared/google/vault.ts), so the page still has
+// Offline first: every list and message read is kept here (sealed), so the page still has
 // what was read when the source can't answer (the account signed out, Google down, offline); the page keeps
 // its own copy for when this file can't be reached. Errors carry a code and a message with no mail in them; nothing
 // logs mail.
@@ -20,6 +20,7 @@ import { GoogleAccount, type OAuthHost } from "../../../shared/google/account";
 import { Vault } from "../../../shared/google/vault";
 import { GMAIL, GoogleSource } from "./google";
 import { MailError, type MailFolder, type MailList, type MailMessage, type MailSource } from "./types";
+import { ownerInApp, type Caller } from "../../../shared/owner-in-app";
 
 export type { MailFolder, MailList, MailMessage, MailSummary } from "./types";
 
@@ -32,7 +33,6 @@ export interface Status {
 /** An answer with when it was read; `stale` (why the source couldn't answer) when it is this file's kept copy. */
 export type Kept<T> = T & { at: number; stale?: string };
 
-type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
 type AltoHost = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
 
 const MAX_LIMIT = 50;
@@ -53,8 +53,7 @@ export class Mail extends DurableObject {
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#alto?.caller();
-    if (c?.role !== "owner" || c.via || c.web || c.signed) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
+    if (!ownerInApp(this.#alto?.caller())) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
   }
 
   #openVault = Vault.kept(() => {

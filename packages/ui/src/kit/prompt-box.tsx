@@ -1,17 +1,8 @@
 import { ArrowUp02Icon, Mic01Icon } from "@hugeicons/core-free-icons";
-import { memo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { composing } from "../keys";
-import { IconButton } from "./index";
-import { Icon, type AnyIcon } from "./icons";
+import { memo, useRef, useState, type ReactNode } from "react";
+import { composing } from "../input/keys";
+import { IconButton } from "./icon-button";
 import "./prompt-box.css";
-
-/** An app, or a thing in one, named in a sentence, with its logo before it, in its own `color` where that can be read. `media`: its own picture, or a drawing of it, in place of `icon`. */
-export const AppName = ({ icon, media, color, children }: { color?: string; children: string } & ({ icon: AnyIcon; media?: undefined } | { icon?: undefined; media: ReactNode })) => (
-  <span className="app-tag" style={color ? ({ "--color": color } as CSSProperties) : undefined} data-tag={children} contentEditable={false}>
-    {icon ? <Icon name={icon} size={16} /> : media}
-    {children}
-  </span>
-);
 
 // What is written is the browser's from then on, so it is drawn once.
 const Start = memo(({ children }: { children: ReactNode }) => children, () => true);
@@ -35,6 +26,7 @@ export function PromptBox({ label = "Say what you want done", children, add, onS
         aria-label={label}
         data-label={empty ? label : undefined}
         contentEditable="plaintext-only"
+        translate="no"
         suppressContentEditableWarning
         onInput={() => setEmpty(!read())}
         onKeyDown={(e) => {

@@ -166,8 +166,6 @@ export function style(dark: boolean, tiles: string, lang: string): StyleSpecific
       "fill-extrusion-height": rising(height),
       "fill-extrusion-base": rising(["coalesce", ["get", "min_height"], 0]),
       "fill-extrusion-vertical-gradient": theme.wallGradient,
-      "fill-extrusion-ambient-occlusion-wall-intensity": 0.4,
-      "fill-extrusion-ambient-occlusion-wall-radius": 6,
     },
   };
   const water = base.findIndex((layer) => layer.id === "water");

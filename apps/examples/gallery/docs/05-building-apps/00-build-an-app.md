@@ -22,7 +22,7 @@ Start with one screen and one thing you want to do on it. An Alto app can be as 
 
 A **bundle** (`.wbn`) holds the files that run. You can open a build in Alto, give someone a signed copy or serve it from your own website. Keep the project you built it from. Recovering the original source from a bundle can be difficult.
 
-Use ordinary HTML, CSS and JavaScript for the page. The [manifest](../07-app-development/01-manifest.md) describes the app to Alto. Use [`@alto-os/sdk`](../07-app-development/02-sdk.md) inside the app to open files and ask for permissions. The separate [`@alto-os/host`](../08-embedding/01-host-options.md) package is for a website displaying an app.
+Use ordinary HTML, CSS and JavaScript for the page. The [manifest](../07-app-development/01-manifest.md) describes the app to Alto. Use [`@alto-os/sdk`](../07-app-development/02-sdk.md) inside the app to open files and ask for permissions. The separate [`@alto-os/shell`](../08-embedding/01-embed-options.md) package is for a website displaying an app.
 
 ## When someone needs to save
 

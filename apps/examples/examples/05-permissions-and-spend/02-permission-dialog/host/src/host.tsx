@@ -1,4 +1,4 @@
-import { AltoApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/shell/react";
 import { echoModel } from "./echo-model";
 
 // "prompt" without onPermissionRequest: <AltoApp> asks the visitor itself, in a small dialog over the frame.

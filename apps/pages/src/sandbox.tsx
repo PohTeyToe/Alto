@@ -1,17 +1,17 @@
 // A sandbox in a page: a small web page in files, shown running over them. Its head has two tabs, Preview and Code.
 // Code is the files as a tree beside the text of the one that is open, as Library shows an app's code, but to type in
-// (code-field.tsx); Preview is the files' page drawn in a frame, or the React app they are (react.ts). What it holds is
+// (apps/shared/sandbox/code-field.tsx); Preview is the files' page drawn in a frame, or the React app they are (apps/shared/sandbox/react.ts). What it holds is
 // the block's text (doc.ts's sandboxText), which main.tsx hands it and takes back whole at every change.
 import { ArrowLeft02Icon, ArrowRight02Icon, CursorRectangleSelection02Icon, Globe02Icon, MoreHorizontalIcon, PlayIcon, ReloadIcon, SourceCodeIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Item, Line, Menu, Segments } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SANDBOX, type SandboxFile } from "../../shared/sandbox/files";
-import { MAX, sandboxText } from "../backend/src/doc";
+import { MAX, sandboxText } from "../shared/doc";
 import { filesOf } from "./clip";
 import { appOf, reactPage, waiting } from "../../shared/sandbox/react";
-import { FileEditor } from "../../shared/sandbox/FileEditor";
-import { Frame } from "../../shared/sandbox/Frame";
+import { FileEditor } from "../../shared/sandbox/file-editor";
+import { Frame } from "../../shared/sandbox/frame";
 import "./sandbox.css";
 
 /** What a file is served as, by how its path ends: for the ones a page names as a picture or an icon. */
@@ -160,7 +160,7 @@ export function SandboxHead({ label, name, code, edited, running, scripted, plac
  * following the files as they are typed, until the person presses Run; then it runs as it was, and goes on running
  * until they press Run again or Stop.
  */
-export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, onProblem }: { onAnnotate?: () => void; id: string; text: string; canEdit: boolean; dark: boolean; place: () => void; onWrite: (text: string) => void; onProblem: (text: string) => void }) {
+export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, onProblem }: { onAnnotate?: () => void; id: string; text: string; canEdit: boolean; dark: boolean; place: () => void; onWrite: (text: string) => boolean; onProblem: (text: string) => void }) {
   // What is shown is this person's own, the moment they type it; what someone else changed meanwhile replaces it.
   const [files, setFiles] = useState(() => filesOf(text));
   const mine = useRef(text);
@@ -169,13 +169,14 @@ export function Sandbox({ id, text, canEdit, dark, place, onAnnotate, onWrite, o
     mine.current = text;
     setFiles(filesOf(text));
   }, [text]);
-  /** Makes these the sandbox's files; false where they are more than a block holds. */
+  /** Makes these the sandbox's files; false where they are more than the block or the page holds. */
   const change = (made: SandboxFile[]) => {
     const written = sandboxText(made);
     if (written.length > MAX.text) return onProblem(`A sandbox holds at most ${MAX.text.toLocaleString("en-US")} characters.`), false;
+    const was = mine.current;
     mine.current = written;
+    if (!onWrite(written)) return (mine.current = was), false;
     setFiles(filesOf(written));
-    onWrite(written);
     return true;
   };
 

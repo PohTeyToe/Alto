@@ -13,12 +13,14 @@
 //
 // A new file is seeded on its first request: its channels and the owner's welcome (Store.seed). Who calls is the person
 // the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets in without one, nor
-// does someone an admin removed (host.ts kick): every door answers them 403 "removed".
+// does someone an admin removed (the kick command): every door answers them 403 "removed".
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
+import { Heard } from "../../../shared/mcp";
 import { Downloads } from "./copy";
 import { Files, type Blobs } from "./files";
-import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
+import { communityHost } from "./host";
+import { Store, type AccessEvent, type Person } from "./store";
 
 /** How long what Alto tells the file waits for the host to act on it before the platform is told to try again. */
 const HEARD_WAIT_MS = 10_000;

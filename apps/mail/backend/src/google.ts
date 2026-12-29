@@ -1,5 +1,5 @@
 // Gmail, read-only (gmail.readonly), through the person's Google account signed in from this file: the sign-in is
-// Alto's apps' one Google sign-in (apps/shared/google/account.ts, Calendar's too), with Gmail's scope and API (GMAIL).
+// Alto's apps' one Google sign-in (Calendar's too), with Gmail's scope and API (GMAIL).
 // Below: Gmail's messages, as Mail shows them.
 import type { GoogleAccount, GoogleApp } from "../../../shared/google/account";
 import { gmail } from "../../../shared/google/clients";
@@ -35,7 +35,7 @@ function decodeBody(data: string, contentType: string | undefined): string {
 }
 
 /** The message's text and HTML bodies (the first of each that isn't a file), and its files. */
-export function bodiesOf(root: Part | undefined) {
+function bodiesOf(root: Part | undefined) {
   let text: string | undefined;
   let html: string | undefined;
   const attachments: MailMessage["attachments"] = [];

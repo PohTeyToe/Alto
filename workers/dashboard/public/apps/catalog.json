@@ -14,7 +14,7 @@
     {
       "id": "did:web:alto-os.com:apps:canvas",
       "name": "Canvas",
-      "category": "write",
+      "category": "studio",
       "description": "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
       "icon": "canvas/icon.svg",
       "publisher": "alto-os.com",
@@ -56,7 +56,7 @@
       "id": "did:web:alto-os.com:apps:browse",
       "name": "Library",
       "category": "files",
-      "description": "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
+      "description": "Your files, folders and apps on every host, on one page, with search and filters.",
       "icon": "browse/icon.svg",
       "publisher": "alto-os.com",
       "feed": "browse/feed.json",
@@ -81,16 +81,6 @@
       "publisher": "alto-os.com",
       "feed": "codestorage/feed.json",
       "bundle": "codestorage/codestorage.wbn"
-    },
-    {
-      "id": "did:web:alto-os.com:apps:indexical",
-      "name": "Indexical",
-      "category": "ai",
-      "description": "Which AI coding account to use now: limits, resets and what you pay.",
-      "icon": "indexical/icon.svg",
-      "publisher": "assistant-ui",
-      "feed": "indexical/feed.json",
-      "bundle": "indexical/indexical.wbn"
     },
     {
       "id": "did:web:assistant-ui.com:apps:board",
@@ -237,7 +227,7 @@
     {
       "id": "did:web:alto-os.com:apps:design",
       "name": "Design",
-      "category": "design",
+      "category": "studio",
       "description": "Design responsive interfaces on a shared canvas. Try a prototype and take the React code with you.",
       "icon": "design/icon.svg",
       "publisher": "alto-os.com",
@@ -263,6 +253,16 @@
       "publisher": "alto-os.com",
       "feed": "slides/feed.json",
       "bundle": "slides/slides.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:sheets",
+      "name": "Sheets",
+      "category": "write",
+      "description": "Spreadsheets, one per file. Live for everyone on it and for their agents.",
+      "icon": "sheets/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "sheets/feed.json",
+      "bundle": "sheets/sheets.wbn"
     },
     {
       "id": "did:web:alto-os.com:apps:mail",
@@ -298,7 +298,7 @@
       "id": "did:web:alto-os.com:apps:inbox",
       "name": "Inbox",
       "category": "agents",
-      "description": "Threads with the agents on your computers. Start one, and an agent session answers it here.",
+      "description": "Threads with the agents on your hosts. Start one, and an agent session answers it here.",
       "needs": "sign-in",
       "icon": "inbox/icon.svg",
       "publisher": "alto-os.com",
@@ -340,7 +340,7 @@
       "id": "did:web:alto-os.com:apps:chat",
       "name": "Chat",
       "category": "agents",
-      "description": "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+      "description": "Ask anything, and it answers. Say what you want to make, and it makes the app.",
       "needs": "your Anthropic key, in Settings \u2192 AI & voice",
       "icon": "chat/icon.svg",
       "publisher": "alto-os.com",
@@ -350,7 +350,7 @@
     {
       "id": "did:web:alto-os.com:apps:pages",
       "name": "Pages",
-      "category": "write",
+      "category": "studio",
       "description": "Pages to write on, one per file: headings, lists, to-dos, tables, callouts, math and code, with comments beside the words. Live for everyone on a page and for their agents.",
       "icon": "pages/icon.svg",
       "publisher": "alto-os.com",
@@ -386,6 +386,16 @@
       "publisher": "alto-os.com",
       "feed": "registry/feed.json",
       "bundle": "registry/registry.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:images",
+      "name": "Images",
+      "category": "studio",
+      "description": "Make a picture from words or bring your own, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
+      "icon": "images/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "images/feed.json",
+      "bundle": "images/images.wbn"
     }
   ]
 }

@@ -1,6 +1,6 @@
 // Security hunches go under the philosophy's line "It is efficient and secure" when it has one, never under
 // "not in the philosophy". Reviewers kept filing them with restsOn "Security" though a prompt line said not to, so
-// filing refuses it (reviews.ts hunchesOf). The hunch-review skill's instruction is the main guard; this is a backstop,
+// filing refuses it (hunchesOf). The hunch-review skill's instruction is the main guard; this is a backstop,
 // so it misses a rare phrasing before it refuses an innocent name. Pure.
 //
 // Free-text matching didn't converge (five commits each undoing the last's false positives), so a name is first looked

@@ -1,0 +1,98 @@
+/* CodeBlock, and the split between a file tree and its code (FilesSplit).
+   In the kit's --kit-* tokens, so Alto's shell draws them too. */
+.code-block {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--kit-surface);
+  box-shadow: var(--shadow-card);
+  text-align: start;
+}
+.code-block.is-bare {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 6px 0 16px;
+  color: var(--kit-ink-2);
+}
+.code-head > span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-block > pre {
+  max-height: 420px;
+  margin: 0;
+  padding: 2px 16px 16px;
+  overflow: auto;
+  font: 400 12.5px/20px var(--mono, var(--font-mono));
+  letter-spacing: 0;
+  tab-size: 2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.code-block.is-bare > pre {
+  padding-top: 12px;
+}
+.code-block code {
+  font: inherit;
+}
+.code-block [class^="hljs-"] {
+  font-weight: 400;
+}
+
+.files-split {
+  height: 100%;
+}
+
+/* A hairline, with a grip in its middle while it can be taken. The library makes the part that takes the pointer wider. */
+.panels-handle {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  outline: none;
+  background: var(--kit-line);
+}
+.panels-handle[aria-orientation="vertical"] {
+  width: 1px;
+}
+.panels-handle[aria-orientation="horizontal"] {
+  height: 1px;
+}
+.panels-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--kit-ink-4);
+  opacity: 0;
+  translate: -50% -50%;
+  transition: opacity 150ms ease-out;
+}
+.panels-handle[aria-orientation="horizontal"]::after {
+  width: 24px;
+  height: 4px;
+}
+.panels-handle:is(:hover, :focus-visible, [data-separator="hover"], [data-separator="active"])::after {
+  opacity: 1;
+}
+.panels-handle:is([aria-disabled="true"], [data-separator="disabled"]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Its grip is wider than it, and hidden it would still make a closed panel's page scroll sideways. */
+.panels-handle:is([aria-disabled="true"], [data-separator="disabled"])::after {
+  content: none;
+}

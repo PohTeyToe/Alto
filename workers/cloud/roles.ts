@@ -7,7 +7,7 @@
 // env.alto.caller().serving. The shell's own AI calls for an app's page name that app, as they did before roles; the
 // sign-in work's origin proof is what will prove a page's app (the federation notes).
 //
-// AI gateway: with no holder, Alto's built-in gateway serves the call (workers/cloud/ai.ts, the person's key in
+// AI gateway: with no holder, Alto's built-in gateway serves the call (workers/cloud/ai/gateway.ts, the person's key in
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
@@ -16,16 +16,17 @@
 // said for this app (AiAccount instead): each call carries that (AI_INSTEAD_HEADER). One the holder refuses for it
 // ("other-provider") is noted, for the shell to ask as the call fails, or once the app is next opened (insteadOf).
 // Alto's built-in AI, which only has Claude, asks the same way before it answers for another provider (builtInRefuses).
-import { appRunner, appStore, storageDid } from "./did-alias";
+import { appRunner, appStore, storageDid } from "./identity/did/did-alias";
 import { fail } from "./answers";
-import { readRequestCapped } from "./bodies";
-import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
-import { type Call, log } from "./worker";
+import { readRequestCapped } from "./platform/bodies";
+import { isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
+import type { Call } from "./runtime/requests";
+import { log } from "./platform/log";
 import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
-import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../dashboard/src/lib/ai-spend";
+import { MAX_AI_REQUEST } from "../../packages/protocol/src/ai-call";
+import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../../packages/ai/src/providers";
 import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import type { Deployed } from "./deploy";
+import type { Deployed } from "./apps/deployment/deploy";
 
 /** The person's roles, as their Workspace keeps them. */
 export function rolesOf(exports: any, user: string): Promise<RolesState> {
@@ -44,7 +45,7 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for Alto's own.", 400);
   if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps Alto lists for this role can hold it.", 403);
   // The store is the shell's alone: the cloud never calls it, and has no build of an app without a server to read this in.
-  // Each device reads the app's own manifest before it lets it hold the role (roles.ts canHoldRole).
+  // Each device reads the app's own manifest before it lets it hold the role (packages/app-bundle/src/app-roles.ts canHoldRole).
   if (role === "store") return workspace.setRole(role, app);
   const latest: Deployed | null = await appStore(exports, await storageDid(exports, app)).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
@@ -100,7 +101,7 @@ export async function toHolder(
   );
 }
 
-/** A refusal in the gateway's shape (workers/cloud/ai.ts Refusal). */
+/** A refusal in the gateway's shape (workers/cloud/ai/gateway.ts Refusal). */
 type GatewayRefusal = { status: number; type: string; code: string; message: string };
 const refusal = (r: GatewayRefusal) =>
   Response.json({ error: { message: r.message, type: r.type, code: r.code } }, { status: r.status, headers: { "cache-control": "no-store" } });
@@ -161,7 +162,7 @@ export interface AiGrant {
 }
 
 /**
- * The question the shell is to ask before another provider answers `caller` (ai-spend.ts OtherProvider), as the holder has
+ * The question the shell is to ask before another provider answers `caller` (packages/ai/src/providers.ts OtherProvider), as the holder has
  * it now: a key added since leaves none. With no holder, Alto's built-in AI's. `answer`: what the person said to it before.
  */
 export async function insteadOf(exports: any, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {

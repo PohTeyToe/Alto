@@ -4,9 +4,10 @@
 // box-entry.ts, its main module, which keeps the LiveWorker's storage in one SQLite file in the box's folder.
 // boxedLiveWorker makes the host's calls into it over the box's fetch(request), the box's one door. boxPlatform answers
 // its env.alto calls, through the binding the host gives the box as BOX_PLATFORM: the cloud's InstanceApi.
-import type { BlobInfo } from "../../workers/cloud/blobs";
+import type { BlobInfo } from "../../workers/cloud/files/storage/blobs";
 import { backendModules, isUnattached, noMethod } from "../../workers/cloud/runtime";
-import type { GrantRole, Role } from "../../workers/dashboard/src/lib/live-workers/model";
+import { NotReached } from "../../workers/cloud/runtime/schedules/schedules";
+import type { GrantRole, Role } from "../protocol/src/live-workers";
 import entry from "./box-entry.ts?raw";
 import { PLATFORM_CALLS, fromBody, toBody } from "./box-wire";
 import boxWire from "./box-wire.ts?raw";
@@ -96,8 +97,11 @@ export type BoxedLiveWorker = {
   rpc(method: string, args: readonly unknown[], caller: BoxCaller): Promise<unknown>;
   /** The class's onUpgrade(from, to), once the host runs a new version of the backend. */
   upgrade(from: string, to: string): Promise<unknown>;
-  /** The class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it threw. */
-  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<unknown>;
+  /**
+   * The class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it threw,
+   * and answers NotReached when the box couldn't be attached, so it was never called: pass that on to Schedules.
+   */
+  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<void | NotReached>;
 };
 
 /**
@@ -214,8 +218,12 @@ export function boxedLiveWorker(fetch: (request: Request) => Promise<Response>, 
       return call("upgrade", [from, to]);
     },
     async scheduled(id, data, info) {
-      await attached();
-      return call("scheduled", [id, data, info]);
+      try {
+        await attached();
+      } catch (e) {
+        return new NotReached(e);
+      }
+      await call("scheduled", [id, data, info]);
     },
   };
 }

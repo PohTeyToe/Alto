@@ -1,7 +1,7 @@
 import { ArrowUp02Icon, Mic01Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { commitFirst, composing } from "../keys";
-import { IconButton } from "./index";
+import { commitFirst, composing } from "../input/keys";
+import { IconButton } from "./icon-button";
 import "./ask-bar.css";
 
 /** Where a person asks an assistant, or adds what a page is of (its `action` "Add"), at the foot of a page. Enter sends, Shift Enter starts a line. The words stay until an `onSend` that answers a promise says they were taken. `add`: what goes before the words, an `IconButton` or a `Menu` with one. `onSpeak`: a microphone, until there are words to send; it gets the field and what sets its words, for alto-ui/dictate, whose answer is `hearing` for as long as it listens. `onStop`: there while an answer comes, and stops it. */

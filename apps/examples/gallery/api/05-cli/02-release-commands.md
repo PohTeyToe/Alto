@@ -93,7 +93,7 @@ For a development dashboard you operate. This installs or updates a build on tha
 
 `alto origin <did> --parent <origin> [--sandbox <template>]`
 
-Prints the app origin for an embed without a salt. Use the parent site’s origin including the port. Alto uses a salt, so use **App info** to see the actual origin in Alto. For your own website, see [`copyOrigin`](#/host-loader/copyorigin).
+Prints the app origin for an embed without a salt. Use the parent site’s origin including the port. Alto uses a salt, so use **App info** to see the actual origin in Alto. For your own website, see [`copyOrigin`](#/shell-loader/copyorigin).
 
 ## secrets
 

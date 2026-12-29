@@ -1,6 +1,6 @@
-import { boxCorners, distanceToSegment, invert, pointInPolygon, rectContains, rectsIntersect, samplePath, transformPoint, worldBounds, worldMatrix } from "./geometry";
-import { ancestorsOf, childrenOf } from "./tree";
-import type { Doc, Rect, SceneNode, Vec } from "./types";
+import { boxCorners, distanceToSegment, invert, pointInPolygon, rectContains, rectsIntersect, samplePath, transformPoint, worldBounds, worldMatrix } from "../../shared/model/geometry";
+import { ancestorsOf, childrenOf } from "../../shared/model/tree";
+import type { Doc, Rect, SceneNode, Vec } from "../../shared/model/types";
 
 function strokeHalf(node: SceneNode): number {
   return "strokes" in node ? Math.max(0, ...node.strokes.map((s) => s.width / 2)) : 0;

@@ -1,4 +1,4 @@
-// The values env.alto's platform calls carry between a boxed LiveWorker and its host (box.ts boxPlatform, box-entry.ts):
+// The values env.alto's platform calls carry between a boxed LiveWorker and its host (boxPlatform, and the box's main module):
 // a line of JSON, with bytes, dates, undefined and numbers JSON has no word for as tagged objects, then the bytes
 // themselves, one after another, as they are. In base64 in the JSON, each MB an app saved left 5 MB of garbage in its
 // box, which a few parts at once took past its memory limit. Any view of bytes but a Uint8Array (a DataView, a
@@ -6,8 +6,8 @@
 // so a box can send its host no value the host didn't expect. Run in the box as it is too.
 
 /**
- * env.alto's platform calls (workers/cloud/runtime.ts RUNTIME), by name: what a box may ask its host. boxPlatform
- * offers no others and box-entry.ts makes no others; a call RUNTIME makes that this list lacks never reaches a box.
+ * env.alto's platform calls (the cloud's RUNTIME), by name: what a box may ask its host. boxPlatform
+ * offers no others and the box's main module makes no others; a call RUNTIME makes that this list lacks never reaches a box.
  */
 export const PLATFORM_CALLS: readonly string[] = [
   "profiles",
@@ -30,7 +30,7 @@ export const PLATFORM_CALLS: readonly string[] = [
   "blobList",
 ];
 
-/** A box's way to its host's platform (box.ts BOX_PLATFORM). */
+/** A box's way to its host's platform (BOX_PLATFORM). */
 export type Binding = { fetch(input: string, init?: RequestInit): Promise<Response> };
 
 /**

@@ -18,7 +18,7 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
 import { asSeen, markOf, mayGo, notDone } from "alto-ui/as-seen";
-import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
+import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "../../shared/board";
 
 export type { State };
 export type Commands = {

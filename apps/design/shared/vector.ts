@@ -38,8 +38,11 @@ export function resolveShape(shape: Shape, prefix: string, resolve: (value: stri
   return { tag: shape.tag, attrs, children: shape.children.map((c) => resolveShape(c, prefix, resolve)) };
 }
 
-export function shapeJsx(shape: Shape, extra = ""): string {
-  const attrs = Object.entries(shape.attrs).map(([key, v]) => " " + key + "={" + JSON.stringify(v) + "}").join("");
+export function shapeJsx(shape: Shape, extra = "", resource?: (data: string) => string): string {
+  const attrs = Object.entries(shape.attrs).map(([key, value]) => {
+    const expression = resource && (key === "d" || key === "points") && value.length >= 64 ? resource(value) : JSON.stringify(value);
+    return " " + key + "={" + expression + "}";
+  }).join("");
   const start = "<" + shape.tag + attrs + extra;
-  return shape.children.length ? start + ">" + shape.children.map((c) => shapeJsx(c)).join("") + "</" + shape.tag + ">" : start + " />";
+  return shape.children.length ? start + ">" + shape.children.map((c) => shapeJsx(c, "", resource)).join("") + "</" + shape.tag + ">" : start + " />";
 }

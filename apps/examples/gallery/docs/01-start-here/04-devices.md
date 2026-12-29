@@ -11,10 +11,12 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 | Comes with your Alto account | Stays in the original browser |
 | --- | --- |
 | Files in **Alto cloud** and files shared with you there | Files under **This device** |
-| Your Home layout | [Editable apps](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) in **Library → App drafts** |
+| Your Home layout | [Editable apps](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) in **Library** |
 | The built-in AI key you saved to your account | A key you only saved on that device |
 
-Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
+Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library**. Alto can’t recover a file that only existed on the old device.
+
+Changes you haven’t committed in Forge are on your other devices too, and only you see them.
 
 Once you’ve checked the change, you can put the first device away. A [coding agent running on your Mac](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) needs the Mac online if you want to reach it from your phone.
 
@@ -54,7 +56,7 @@ Choose **Sign in**. Your browser opens and brings you back to the app. Check the
 
 1. Sign in on the device where you want alerts. Open **Settings → Notifications**. On iPhone and iPad, use the Home Screen icon.
 2. Next to **This device**, choose **Turn on**. Allow notifications in the browser or device prompt too.
-3. Check **Settings → App permissions** for the individual app. Recent notices also appear in the account menu.
+3. Check **Settings → App permissions** for the individual app. Recent notices also appear in Alto: choose the bell beside **Search**.
 
 Notifications may show on the lock screen. Choose **Turn off** to stop them here.
 
@@ -64,7 +66,7 @@ If you still have the computer and just want to sign out, [leave a shared comput
 
 1. Use your device’s lost mode or remote lock if available. See the steps for [iPhone and iPad](https://support.apple.com/en-us/101593) or [Android](https://support.google.com/accounts/answer/6160491?hl=en). If someone else could use your Alto account, [contact us privately](mailto:contact@assistant-ui.com).
 2. On a device you trust, open [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions). If you’re signed out, [sign in without the missing phone](02-sign-in.md#sign-in-without-your-passkey). Under **Signed in now**, find the lost device and choose **Sign out**. Under **Ways to sign in**, delete any passkey that only the lost device has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there.
-3. If you paired it with a Mac for coding agents, on that Mac open **Settings → Agents → Open Agents**, then **This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work). On a server, `alto-launcher devices` lists it and `alto-launcher devices remove <code>` takes it off.
+3. If you paired it with a Mac for coding agents, on that Mac open **Settings → Agents → Open Agents**, then **This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work). On a server, `alto-agent-host devices` lists it and `alto-agent-host devices remove <code>` takes it off.
 4. If you [added another host](05-accounts.md#add-a-different-host), ask its operator to sign the device out there too. If you run `altod`, use `node packages/altod/src/cli.ts devices` in your Alto checkout. Match the sign-in by date and run `node packages/altod/src/cli.ts revoke <device>` with its ID. If you set `--data` at startup, use it with both commands.
 5. If you ever typed an Anthropic or ElevenLabs key into Alto on it, delete that key at Anthropic or ElevenLabs. It could still be on the device.
 6. In Alto, **Settings → Notifications → Lost a device?** links back to your account. Under **Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.

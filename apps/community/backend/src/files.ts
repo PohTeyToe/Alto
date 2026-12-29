@@ -5,7 +5,7 @@
 //                                       Sent again, as after a lost answer, one that is here already is a success.
 //   GET  /files/<id>                    anyone on the community: a file on one of its messages
 //
-// A file whose bytes are here is its uploader's to put on a message (host.ts send). One no message took in UNSENT_MS,
+// A file whose bytes are here is its uploader's to put on a message (the send command). One no message took in UNSENT_MS,
 // one its uploader took off or left behind (they were removed, or left), and those of a deleted message or channel are
 // dropped: nobody reads them from then on, and sweep deletes their bytes, or the next one does: at a delete, a new file
 // or the community's next open.
@@ -13,8 +13,8 @@
 // Members bring these files, so nothing of them is trusted: the type is read from the first bytes, only the pictures
 // imageType knows are shown, and everything else goes out as bytes to save.
 import { canWrite } from "@alto-os/sdk/statewire";
-import { fileName, ID, LIMITS } from "./community";
-import type { Store } from "./host";
+import { fileName, ID, LIMITS } from "../../shared/community";
+import type { Store } from "./store";
 
 /** The part of env.alto.blobs this uses. */
 export interface Blobs {

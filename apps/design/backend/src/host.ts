@@ -5,8 +5,10 @@ import { useState } from "react";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, toolResult, useMcpServer } from "statewire/mcp";
 import { ZodError } from "zod";
-import { drawing, duplicate, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../shared/model";
-import { editable, importedBoard, parseSource, prepare, syntax } from "../../shared/jsx";
+import { bytes, drawing, duplicate, limits, locate, maxScreenshot, picture as imageData, uid, type Design, type Op, type Style, type Layer } from "../../shared/model";
+import { parseSource, prepare, syntax } from "../../shared/jsx";
+import { editable } from "../../shared/jsx-serialize";
+import { importedBoard } from "../../shared/paper-layout";
 import { exportJsx } from "../../shared/output";
 import { Store, sheet, type Atomic, type Change, type PageEdit, type Receipt } from "./store";
 
@@ -37,8 +39,8 @@ const resources = {
 const source = { type: "object", properties: { page, id, offset: { type: "integer" }, revision }, required: ["id"] } as const;
 function chunk(jsx: string, current: number, offset = 0, expected?: number) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > jsx.length || (offset && expected !== current)) throw reject("Read from the start or continue with the same revision.");
-  let end = Math.min(jsx.length, offset + 1200000);
-  while (new TextEncoder().encode(JSON.stringify(jsx.slice(offset, end))).length > 1200000) end = offset + Math.floor((end - offset) / 2);
+  let end = Math.min(jsx.length, offset + limits.reply);
+  while (new TextEncoder().encode(JSON.stringify(jsx.slice(offset, end))).length > limits.reply) end = offset + Math.floor((end - offset) / 2);
   if (/[\uD800-\uDBFF]/.test(jsx.charAt(end - 1))) end--;
   return { revision: current, jsx: jsx.slice(offset, end), ...end < jsx.length && { nextOffset: end } };
 }
@@ -57,7 +59,7 @@ const host = resource((store: Store) => {
       mounted.delete(key);
     }
     for (const p of state.pages) if (visible.has(p.id) && mounted.get(p.id) !== p.slot) {
-      host.mount("default", { slot: p.slot, doc: store.page(p) }, { key: [p.id] });
+      host.mount("default", { slot: p.slot, doc: store.snapshot(p) }, { key: [p.id] });
       mounted.set(p.id, p.slot);
     }
   }
@@ -154,13 +156,16 @@ const host = resource((store: Store) => {
         },
       }),
       get_tree: tool({
-        description: "Read a page or subtree. Set compact to omit embedded assets. Large pages return assetRefs automatically. Read those with get_asset.",
-        parameters: { type: "object", properties: { page, id, compact: { type: "boolean" } } }, annotations: read,
-        execute: ({ page, id, compact }) => {
+        description: "Read a page, or with id one layer and what is in it. A page's pictures and fonts are named in assetRefs, a layer's pictures in src and fill. Read one with get_asset.",
+        parameters: { type: "object", properties: { page, id } }, annotations: read,
+        execute: ({ page, id }) => {
           const item = sheet(state, page);
           const meta = { revision: state.revision, page: item.id };
-          const result = store.tree(item, compact || !!id);
-          return id ? { ...meta, design: locate(result.design, id).node } : { ...meta, ...result };
+          const result = store.tree(item);
+          const answer = id ? { ...meta, design: locate(result.design, id).node } : { ...meta, ...result };
+          // A normal object is repeated as text and structuredContent in the 4 MiB session response.
+          if (bytes(answer) <= limits.reply) return answer;
+          return toolResult({ content: [{ type: "text", text: "Large design. Read structuredContent or request a layer by ID." }], structuredContent: answer });
         },
       }),
       get_asset: tool({
@@ -175,7 +180,7 @@ const host = resource((store: Store) => {
         description: "Editable JSX. Continue with offset=nextOffset and revision. Use compact to keep asset references for editing on this page.",
         parameters: { ...source, properties: { ...source.properties, compact: { type: "boolean" } } }, annotations: read,
         execute: ({ page, id, offset, revision, compact }) => {
-          const design = compact ? store.tree(sheet(state, page), true).design : doc(page);
+          const design = compact ? store.tree(sheet(state, page)).design : doc(page);
           return chunk(editable(locate(design, id).node, compact ? {} : design.assets, compact ? undefined : design), state.revision, offset, revision);
         },
       }),
@@ -239,7 +244,7 @@ const host = resource((store: Store) => {
         description: "PNG of an artboard or layer rendered by your open Design page at this revision. Open it in Alto first.",
         parameters: { type: "object", properties: { page, id }, required: ["id"] }, annotations: read,
         execute: async ({ page, id }, { caller }) => {
-          locate(store.tree(sheet(state, page), true).design, id);
+          locate(store.tree(sheet(state, page)).design, id);
           const data = await picture(caller.auth!, id, state.revision, sheet(state, page).id);
           return toolResult({ content: [{ type: "image", mimeType: "image/png", data }] });
         },

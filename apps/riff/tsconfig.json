@@ -13,8 +13,8 @@
     "allowImportingTsExtensions": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["vite/client"],
-    "paths": { "@/*": ["./src/*"], "@shared/*": ["./shared/*"] }
+    "types": ["vite/client"]
   },
-  "include": ["src", "shared"]
+  "files": ["../../workers/cloud/cf.d.ts"],
+  "include": ["src", "shared", "backend"]
 }

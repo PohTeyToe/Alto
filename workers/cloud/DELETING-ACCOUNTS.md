@@ -67,7 +67,7 @@ passes to the one they named, or stays with those it is shared with, and has no 
 Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md): in "How long we keep it", with its
 reason in "Why we use it", and in "Who else gets it" when someone else is told of it. So must an entry's exceptions.
 Whoever adds a kind of data searches the policy for "error reports" and decides at each hit whether it belongs there too.
-And whoever writes a person's handle or name into somebody else's Inbox takes it out again in `forgetSender` (worker.ts Inbox).
+And whoever writes a person's handle or name into somebody else's Inbox takes it out again in `forgetSender` (files/sharing/inbox.ts).
 
 - What they wrote in other people's files, but for what only they could see there (above). It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.

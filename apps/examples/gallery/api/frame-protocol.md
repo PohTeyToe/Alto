@@ -1,12 +1,12 @@
 # Frame messages
 
-Use this page to interpret a trace while debugging a host integration. It describes Alto’s current implementation, which can still change. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Host API](#/host-api).
+Use this page to interpret a trace while debugging an embed. It describes Alto’s current implementation, which can still change. For supported application code, use the [App SDK](#/app-sdk). To build a website around an app, use the [Shell API](#/shell-api).
 
 ## Frame protocol
 
 The **parent** is the page responsible for a running app’s iframe. It can be Alto’s shell or a website embedding the app. The **frame** contains the app and a small browser script supplied by the sandbox. The script handles paint, navigation and input even when the app doesn’t import the SDK.
 
-The app and parent communicate through `postMessage`. Ordinary code shouldn’t construct these messages. A custom [loader](#/host-loader/loadapp) handles the expected frame and origin and can pass app requests to the host. Validate requests and app-specific payloads before taking an action.
+The app and parent communicate through `postMessage`. Ordinary code shouldn’t construct these messages. A custom [loader](#/shell-loader/loadapp) handles the expected frame and origin and can pass app requests to your page. Validate requests and app-specific payloads before taking an action.
 
 ### Wire conventions and gating
 
@@ -18,16 +18,16 @@ The app and parent communicate through `postMessage`. Ordinary code shouldn’t 
 
 [Manifest API declarations](#/manifest/declare-apis), the current user’s file role, permission decisions and browser support all matter. A declaration alone can’t grant access. A request can fail with `not-declared`, `read-only`, `needs-user-gesture` or `unavailable`. Start actions like sign-in or sharing from a button. An app opened from a link can need a first press before the shell allows actions.
 
-A website embed provides fewer services than Alto. For example, the host package can answer AI requests while file management is unavailable. Offer a useful fallback. [Compare the options](#/host-options/handle-permissions).
+A website embed provides fewer services than Alto. For example, `@alto-os/shell` can answer AI requests while file management is unavailable. Offer a useful fallback. [Compare the options](#/embed-options/handle-permissions).
 
 ## Session and lifecycle
 
 | Message | Purpose |
 | --- | --- |
 | `alto:hello` | Request startup context. The sandbox can make a preliminary request. An SDK can flag that it acknowledges deleted files. |
-| `alto:hello:reply` | Return the checked identity and available context. This can include version, build, the active file (`grain`), removed file IDs, space reserved for the host and embed details. |
+| `alto:hello:reply` | Return the checked identity and available context. This can include version, build, the active file (`grain`), removed file IDs, space reserved for the shell and embed details. |
 | `alto:removed-done` | Acknowledge IDs after the app has cleaned up removed local files. |
-| `alto:painted` | The frame reports its initial paint. A host can have a fallback if the signal never arrives. |
+| `alto:painted` | The frame reports its initial paint. A shell can have a fallback if the signal never arrives. |
 | `alto:hold` and `alto:release` | Add and remove a named hold before the frame is shown. `alto.delayShow()` is time limited. Don’t hold the page while waiting for a person. |
 
 The following internal messages have no SDK method, ID or reply.
@@ -63,7 +63,7 @@ The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk
 
 ### Console and telemetry
 
-`alto:log` carries a level, text and time. `alto:error-report` carries an app or runtime error report. `alto:perf-report` carries performance observations for the shell. Treat these as diagnostic input. Avoid putting secrets or user text in them. On a site, [report forwarding](#/host-services/error-reports) is optional.
+`alto:log` carries a level, text and time. `alto:error-report` carries an app or runtime error report. `alto:perf-report` carries performance observations for the shell. Treat these as diagnostic input. Avoid putting secrets or user text in them. On a site, [report forwarding](#/shell-services/error-reports) is optional.
 
 ## Capabilities
 
@@ -85,7 +85,7 @@ For the available options and refusal codes, see [Permissions, AI and voice](#/s
 | `alto:live-file` and `alto:live-file:reply` | Connect the active live file over a port and return its URL, or report `not-live`. |
 | `alto:new-grain` and `alto:open-grain` | Create or open a file of this app. The older name `grain` still appears in the protocol. |
 | `alto:share-sheet` | Ask Alto to show sharing controls for the file. |
-| `alto:share-file` | Create or retrieve a live text link. Creating one takes a signed-in person. The result can include a URL and whether it was created. Treat the URL as private. |
+| `alto:share-file` | Retrieve the live text link of a file that has one. No new link is made: any other file gets `no-new-links`. Treat the URL as private. |
 | `alto:storage` | Ask for additional storage for the current file. |
 | `alto:server-fetch` | The service worker hands an app server request to the page runtime over a port. This is separate from a hosted file’s backend. |
 
@@ -104,7 +104,7 @@ The role can change while an app is open. Enforce permissions where the data is 
 
 `alto:connections` handles listing, adding, removing and using [service connections](#/connections). `alto:sign-in` requests Alto sign-in. `alto:sign-in-redirect` and `alto:sign-in-redirect:reply` support a host-managed sign-in that can navigate the top-level page.
 
-For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [host API](#/host-loader/experimental-sign-in) is experimental.
+For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [Shell API](#/shell-loader/experimental-sign-in) is experimental.
 
 ## Agents and app drafts
 
@@ -120,11 +120,13 @@ An app needs the appropriate declaration and access to the file. Use [`alto.agen
 | `alto:drafts-write` | Change a set of paths in one operation. A null value removes a path. |
 | `alto:drafts-open`, `alto:drafts-logs` | Show a draft or get log entries after a sequence number. The draft must be running for logs. |
 
-`alto:sign` supports eligible apps asking the shell to confirm an action for their own file. `alto:old-chats` is a restricted Chat migration. `alto:ai-gateway` tells Chat alone whether an app holds the AI gateway role, now and when that changes. None of them gives a general agent access to the person’s other conversations.
+`alto:sign` supports eligible apps asking the shell to confirm an action for their own file. `alto:old-chats` is a restricted Chat migration. `alto:ai-gateway` tells Chat alone whether an app holds the AI gateway role, now and when that changes. `alto:ai-key` tells Chat alone whether its answers still need an AI key, yes or no and never the key, and lets a press there open Alto’s own window to add one, or its question for one before a message goes off. `alto:said` hands Chat alone, in its own tab, what the person wrote for it elsewhere in Alto. Chat puts it in its box, never sends it, and says so with `took`; until then Alto keeps it. `alto:chats` is Chat’s alone too, in the assistant’s panel: it tells Alto its conversations’ titles for History in the panel’s head, and hears which one was picked. `alto:experimental-hosts` is experimental, for the configured chat app only, and may change or go at any time. `alto:experimental-assistant` is experimental too: an app’s page says which tools the person’s assistant may use in the file it shows, hears the calls of them and answers each, and Alto’s own assistant hears what the app in front offers and asks for a call. Alto asks the person before a tool first runs in a file, and so far passes on only what Alto’s own apps offer. None of them gives a general agent access to the person’s other conversations.
 
 ## Embeds and shell UI
 
 `alto:embed` identifies a target, a rectangle and an embed ID. `alto:embed-size` reports content height. `alto:embed-end` removes the frame. `alto:selection` lets the shell pass the current selection to an embedded page. A selection is a hint about what to show. It doesn’t authorize a write. [Embed a page or file](#/app-sdk/embed-a-page-or-file).
+
+For the shell’s own file previews, `alto:picture` reports the file’s `address` and the preview’s `state`. The state is `waiting` while the preview loads, `shown` when it appears, or `none` when no preview is available.
 
 `alto:set-title` asks the shell to update the title. `alto:badge` shows a count on the running tab. Zero clears it. Resend on a new load.
 
@@ -151,7 +153,7 @@ Some names you’ll see in the implementation are internal bookkeeping. Don’t 
 
 - `alto:boot` and `alto:link` are identifiers used for preliminary context and link handling. The boot process also uses a lock with the first name.
 - `alto:parent`, `alto:unchecked` and `alto:on-restart` concern the page’s parent check and restart handler.
-- `alto:open:` and `alto:embed:v1:` are prefixes for locks and host cache records. `alto:open-new-app` and `alto:open-fork` are events inside the shell.
+- `alto:open:` and `alto:embed:v1:` are prefixes for locks and host cache records.
 
 The shell also supports device-local storage on behalf of an app. `alto:keep` saves values. `alto:keep-ask` and `alto:keep-ask:reply` retrieve them. `alto:keep-key`, `alto:keep-key-ask` and `alto:keep-key-ask:reply` serve a device key for that app and signed-in person. These mechanisms don’t synchronize data between devices.
 

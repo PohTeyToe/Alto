@@ -4,7 +4,7 @@ If you deleted the whole file, [look in Trash](#restore-from-trash). Before a bi
 
 ## Undo an edit
 
-Changed the wrong paragraph or deleted a sticky note? **Keep the file open.** In **Pages** or **Canvas**, choose **Undo** in the top bar or press **⌘Z** on Mac or **Ctrl+Z** on Windows. **Redo** puts the change back.
+Changed the wrong paragraph or deleted a sticky note? **Keep the file open.** Choose **Undo** in the menu under the page’s name in **Pages**, or in the top bar in **Canvas**. Or press **⌘Z** on Mac or **Ctrl+Z** on Windows. **Redo** puts the change back.
 
 On a shared file, everyone sees the result. In [Pages](../02-projects/02-pages-comments.md#work-at-the-same-time) and Canvas, Undo can remove your words while leaving a coauthor’s addition in place.
 
@@ -60,15 +60,26 @@ In **Library**, open the menu for a file you own and choose **Delete…**. Check
 
 To take an app off Home, [hide or remove the app](01-apps.md#hide-or-remove-an-app).
 
+## Delete a folder
+
+Open the folder’s menu in **Library** or under **Files** in the sidebar and choose **Delete**. An empty folder goes at once. If there are files in it, or in folders inside it, Alto lists them with a tick beside each.
+
+1. Leave the tick on files that should go to Trash. Clear it to keep a file: it moves to where the folder was.
+2. Choose **Delete folder**.
+
+Changed your mind? [Put a file back from Trash](#restore-from-trash) and its folder comes back with it.
+
 ## Restore from Trash
 
 Alto cloud keeps deleted files for **30 days**. You can put a file back even when [file storage is full](../01-start-here/05-accounts.md#free-up-file-storage). It already counts toward your limit.
 
-1. Open **Trash** in the sidebar and check the name and days remaining.
+1. Open **Trash** in the sidebar, or the **Trash** tab in Library, and check the name and days remaining.
 2. Before you choose **Put back**, remember that **people who had access can open the file again**. Unexpired invite links can work again too. If the app schedules work, it can resume.
-3. Choose **Put back**. Look in the original folder in **Library**, or at the top of the location if the folder is gone. If another file took its name, look for a number after the name. An unnamed draft returns as a draft.
+3. Choose **Put back**. Look in its original folder in **Library**. If you deleted that folder, it comes back with the file, and its other files join it as you put them back. A file whose folder Alto no longer remembers goes to the top of the location. If another file took its name, look for a number after the name. An unnamed draft returns as a draft.
 4. [Check **Share**](03-sharing.md#stop-sharing). You’ll need to resend pending invitations. If the file was open to the web, it stays closed to the web.
 
-**Delete now** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.
+**Delete forever** in a file’s **…** menu and **Empty Trash** are permanent. They delete files for everyone. Check the list carefully. It can also include ended agent sessions.
 
-Only Alto cloud has this Trash.
+Other people may have work in a file that only they can see, such as changes they haven’t committed in Forge. The owner and editors can’t see it. Alto says so before you delete such a file for good. After the 30 days it’s deleted without that question.
+
+Only Alto cloud has this Trash, and only with an account. Signed out, what you delete is gone for good.

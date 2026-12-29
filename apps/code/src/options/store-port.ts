@@ -1,5 +1,5 @@
-// workspace-fs's port to this page: its store calls (store-bridge.ts) and its terminals' shells in Linux (terminal.ts,
-// linux.ts). Any extension could take it, so it answers for this window's folder only; the runner's Extension
+// workspace-fs's port to this page: its store calls and its terminals' shells in Linux.
+// Any extension could take it, so it answers for this window's folder only; the runner's Extension
 // Development Host opens no folder, and gets one of its own, which its built-in extension's file system answers for.
 import type { OptionModule } from "../options";
 import { linuxShells } from "../linux";
@@ -8,13 +8,13 @@ import { inFolder, serveStore, type StoreChange } from "../store-bridge";
 import { serveTerminals } from "../terminal";
 import type { Change } from "../terminal-fs";
 
-/** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports, and the extension that owns the language model (language-model.ts). */
+/** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports, and the extension that owns the language model. */
 export const EXTENSION_ID = "appos.workspace-fs"; // a VS Code id: its publisher stays "appos" from before the Alto rename
 
 /** Where this app's windows on this device tell each other what they changed in the store. */
 const CHANGES_CHANNEL = "code-store-changes";
 
-/** The Extension Development Host's folder: main.ts makes it before the window starts. */
+/** The Extension Development Host's folder: the page makes it before the window starts. */
 export const DEV_HOST_FOLDER = "/.devhost";
 
 type StorePortOptions = { messagePorts: ReadonlyMap<string, MessagePort> };

@@ -15,8 +15,8 @@
     "shots": "node scripts/shots.ts"
   },
   "dependencies": {
-    "@alto-os/host": "workspace:*",
-    "@assistant-ui/trajectory": "0.1.4",
+    "@alto-os/shell": "workspace:*",
+    "@assistant-ui/trajectory": "0.1.6",
     "@pierre/diffs": "1.7.3",
     "@pierre/trees": "1.4.0",
     "@radix-ui/react-popover": "1.4.1",

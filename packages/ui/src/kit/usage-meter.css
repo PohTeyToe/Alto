@@ -1,3 +1,4 @@
+/* In the tokens Alto's shell has too, which draws it as well. */
 .usage-meter {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -18,7 +19,7 @@
 }
 .usage-reading {
   flex: none;
-  color: var(--ink-2);
+  color: var(--kit-ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -26,17 +27,17 @@
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--press);
+  background: var(--kit-press);
 }
 .usage-track > * {
   min-width: 4px;
   height: 100%;
   border-radius: inherit;
-  background: var(--ink);
-  transition: width 500ms var(--ease);
+  background: var(--kit-ink);
+  transition: width 500ms var(--kit-ease);
 }
 .usage-meter.is-low [data-slot="meter-value"] {
-  color: var(--danger-ink);
+  color: var(--kit-danger-ink);
 }
 .usage-meter.is-low > .usage-track > * {
   background: var(--danger);

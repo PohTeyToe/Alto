@@ -1,9 +1,9 @@
-// Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, "1" for on; AUI-602): signing
-// in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
+// Alto for members only (the Worker's wrangler.jsonc ALTO_MEMBERS_ONLY, "1" for on; AUI-602): signing
+// in and the signed-in cloud routes are for App Store members. Someone signed out is a
 // guest: Home (/), Explore (/explore), the docs (/docs), the privacy policy, the terms and the pages of what is on the device
-// (src/lib/shell-paths.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (worker.ts shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
-// no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
-// membersOnly): 403 not-a-member.
+// (GUEST_PAGES) are the shell as it is with no account, with the code it runs on (the Worker's shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
+// no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to
+// (the MEMBERS_ONLY header): 403 not-a-member.
 //
 // What programs fetch stays as it was, since no session reaches it and each has its own credential or is a signed,
 // public file: sign-in itself (/api/auth/*), CLIs and hosts (/api/cloud/cli/*), webhooks, signed uploads, bundles,
@@ -24,30 +24,30 @@ export function isProgramFile(pathname: string): boolean {
 }
 
 /**
- * The landing page and its files (workers/dashboard/explore/, built to dist/explore/), for anyone: it is what whoever
- * may not have the shell gets at /explore (worker.ts shellFile), where the shell has the same as a page of its own.
+ * The landing page and its files (built to dist/explore/), for anyone: it is what whoever
+ * may not have the shell gets at /explore (the Worker's shellFile), where the shell has the same as a page of its own.
  * "explore" is a reserved handle, so no file's address is under it.
  */
 export const EXPLORE = "/explore/";
 export function isLandingFile(pathname: string): boolean {
   return normalize(pathname).startsWith(EXPLORE);
 }
-/** One of the landing page's own pages (explore/pages.ts): /explore, the docs, the privacy policy and the terms. */
+/** One of the landing page's own pages: /explore, the docs, the privacy policy and the terms. */
 export const isLandingPage = (pathname: string): boolean => pageAt(pathname) !== undefined;
 
 /**
- * The refusal page's one script (script-src 'self'), built with the landing page from explore/members-only.ts: Sign in
- * is the shell's own signIn() (src/lib/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…). The
- * Discord gate's page (discord-gate.ts) has it too.
+ * The refusal page's one script (script-src 'self'), built with the landing page: Sign in
+ * is the shell's own signIn(), once only and keeping the #fragment (a link's key, #k=…). The
+ * Discord gate's page has it too.
  */
 export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * The refusal as a page of its own, in place of the shell's page (worker.ts shellFile) and on dbat.ts's routes. Drawn
+ * The refusal as a page of its own, in place of the shell's page (the Worker's shellFile) and on DBAT's routes. Drawn
  * as the empty states are (the shell's .home-empty): in the middle, Alto's name, a line in the muted ink, and the ways on
- * as outlined pills. Installed apps' sign-in hand-off (handoff.ts) and the Discord gate (discord-gate.ts) draw their pages with it too. `title` is text,
+ * as outlined pills. Installed apps' sign-in hand-off and the Discord gate draw their pages with it too. `title` is text,
  * escaped here.
  */
 export function page(status: number, body: string, title = "Alto"): Response {
@@ -103,5 +103,5 @@ export function refusal(request: Request, session: Session | null | undefined, e
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);
-  return page(401, `<p>Alto is private for now: a new account has no access yet. Without an account, Alto works on this device.</p>\n<nav><a href="/">Go to Home</a><a id="sign-in" data-deploy-check="refused" href="/api/auth/login?return=${back}">Sign in</a></nav>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
+  return page(401, `<p>Alto is private for now: a new account has no access yet. Without an account, Alto works on this device.</p>\n<nav><a href="/">Go to Home</a><a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a></nav>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
 }

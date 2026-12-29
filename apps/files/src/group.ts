@@ -7,7 +7,7 @@ import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
 import { byName, fileOrder, folderOf, formatSize, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
-export interface HostTile {
+interface HostTile {
   id: string;
   label: string;
   count: number;
@@ -60,12 +60,9 @@ export function fileSearch(index: FileIndex, sort: SortBy) {
 export const moveTargets = (index: FileIndex, host: string, except?: string): { id: string; path: string }[] =>
   targetsOn(index, host, except).map((t) => ({ id: t.id, path: t.path.length ? t.path.join(" / ") : "Top level" }));
 
-/** How a file is shared or stored, beyond its host (the host is the view it's in). */
-export const where = sharedHow;
-
 /** A file's line under its name in the grid: how it's shared, its size and when it was opened. */
 export function fileMeta(f: IndexedFile): string {
-  return [where(f), f.openWeb && "open to the web", f.size !== undefined && formatSize(f.size), f.at !== undefined && `opened ${ago(f.at)}`, f.install && "app not on this device"]
+  return [sharedHow(f), f.openWeb && "open to the web", f.size !== undefined && formatSize(f.size), f.at !== undefined && `opened ${ago(f.at)}`, f.install && "app not on this device"]
     .filter(Boolean)
     .join(" · ");
 }

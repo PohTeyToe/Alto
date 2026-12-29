@@ -1,8 +1,8 @@
 // Calendar's LiveWorker (alto.actors.Calendar): the person's home file, and the page's only door to their Google
 // Calendar. Read-only: nothing here makes, changes or answers an event.
 //
-// The events come from the person's Google Calendar (google.ts), signed in from this file with the host's sign-in
-// (env.alto.oauth(googleCalendar), apps/shared/google/clients.ts): the page signs in with
+// The events come from the person's Google Calendar, signed in from this file with the host's sign-in
+// (env.alto.oauth(googleCalendar)): the page signs in with
 // liveWorker.oauth(googleCalendar), the runtime keeps the tokens sealed in this file, and this code only asks for a
 // token. The Google OAuth client is the publisher's (its secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) or the one the
 // file's owner gave the host. Until a sign-in, none: the page asks for it.
@@ -12,10 +12,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { GoogleAccount, GoogleError, type OAuthHost } from "../../../shared/google/account";
 import { GOOGLE_CALENDAR, getEvent, listEvents, type CalendarEvent } from "./google";
+import { ownerInApp, type Caller } from "../../../shared/owner-in-app";
 
 export type { CalendarEvent } from "./google";
 
-type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
 type AltoHost = OAuthHost & { caller(): Caller | undefined };
 
 export class Calendar extends DurableObject {
@@ -25,8 +25,7 @@ export class Calendar extends DurableObject {
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#alto?.caller();
-    if (c?.role !== "owner" || c.via || c.web || c.signed) throw new GoogleError("forbidden", "Only this file's owner reads its calendar, in the Calendar app.");
+    if (!ownerInApp(this.#alto?.caller())) throw new GoogleError("forbidden", "Only this file's owner reads its calendar, in the Calendar app.");
   }
 
   #google() {

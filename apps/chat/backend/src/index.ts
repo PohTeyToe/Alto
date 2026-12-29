@@ -3,7 +3,7 @@
 // was said in one conversation; what came whole from Alto's earlier chat is at /old (originals.ts). Who calls is the person
 // the platform verified, with their role on the file; nobody gets in without one.
 import { DurableObject } from "cloudflare:workers";
-import type { Head, Message } from "./chat";
+import type { Head, Message } from "../../shared/chat";
 import { chatHost, Store } from "./host";
 import { Originals, type Blobs } from "./originals";
 
@@ -20,7 +20,7 @@ export class Chat extends DurableObject<Env> {
     return { ...this.#store.messages(String(chat), Number(after) || 0), head: this.#store.heads(String(chat))[0] };
   }
 
-  /** Every conversation by name, the last added to first, for Alto (its lib/backend.ts chatNames). The file is one person's: only they read it. */
+  /** Every conversation by name, the last added to first, for Alto (its runtime/live-workers/files.ts chatNames). The file is one person's: only they read it. */
   titles(): { id: string; title: string }[] {
     return this.#store.heads().map(({ id, title }) => ({ id, title }));
   }

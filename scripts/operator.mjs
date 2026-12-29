@@ -1,4 +1,4 @@
-// Reaches the cloud's Operator entrypoint (workers/cloud/operator.ts), which has no address, for scripts/account.mjs and
+// Reaches the cloud's Operator entrypoint, which has no address, for scripts/account.mjs and
 // scripts/sealing.mjs: this starts a Worker on this machine (wrangler dev, at a random port, for this run's key only)
 // bound to the deployed one, so it takes a wrangler sign-in that may deploy to the account. The same sign-in lists every
 // object the cloud has. `local`: to the cloud `pnpm dev` runs here instead.
@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
 
 export async function operator({ local }) {
   const root = join(import.meta.dirname, "..");

@@ -1,8 +1,8 @@
 import { Calendar, DatePicker, Pop, Segments } from "alto-ui/kit";
-import { createElement, memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import type { Shape } from "../shared/vector";
+import { createElement, memo, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { resolveShape, type Shape } from "../shared/vector";
 import { resolve, type View } from "../shared/output";
-import type { Design, Layer } from "../shared/model";
+import { drawnValue, roundedWidth, type Design, type Layer, type Style } from "../shared/model";
 
 function Day({ view }: { view: View }) {
   const [value, onChange] = useState<string | null>(null);
@@ -14,6 +14,12 @@ function graphic(shape: Shape, index: number): React.ReactElement {
   return createElement(shape.tag, { key: index, ...shape.attrs }, shape.children.map(graphic));
 }
 
+export function VectorPreview({ shape, color, tokens }: { shape: Shape; color?: string | number; tokens: Style }) {
+  const ink = (value: string | number) => String(drawnValue(tokens, value) ?? "none");
+  const vector = resolveShape(shape, useId() + "-", ink);
+  return <svg {...vector.attrs} aria-hidden="true" style={{ color: color && ink(color) || undefined }}>{vector.children.map(graphic)}</svg>;
+}
+
 export const Content = memo(function Content({ view, go, nested }: { view: View; go?: (id: string) => void; nested?: boolean }) {
   const { kind, text, id } = view;
   const style = view.style as CSSProperties;
@@ -23,7 +29,7 @@ export const Content = memo(function Content({ view, go, nested }: { view: View;
     go(view.to);
   };
   const link = view.to && go && kind !== "button" ? { role: "link", tabIndex: 0, onClick: activate, onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter") activate(e); } } : {};
-  const attrs = { ...link, "data-layer": nested || go ? undefined : id, style: view.fill ? { ...style, backgroundImage: 'url("' + view.fill + '")' } : style };
+  const attrs = { ...link, "data-design-wrap": style.width === roundedWidth || undefined, "data-layer": nested || go ? undefined : id, style: view.fill ? { ...style, backgroundImage: 'url("' + view.fill + '")' } : style };
   if (view.vector) return <svg {...view.vector.attrs} {...attrs}>{view.vector.children.map(graphic)}</svg>;
   switch (kind) {
     case "button":

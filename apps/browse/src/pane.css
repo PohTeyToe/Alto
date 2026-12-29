@@ -1,0 +1,86 @@
+/* The pane fills what the bar and the path leave. What it shows and its skeleton share that room. */
+.pane-frame,
+.pane-frame > .skeleton-reveal,
+.pane-frame .skeleton-reveal-now,
+.columns {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+.pane-frame {
+  flex: 1;
+  container-type: inline-size;
+}
+.pane-frame .skeleton-reveal-was {
+  overflow: hidden;
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pane-scroll,
+.columns {
+  flex: 1;
+}
+/* One thing: gray under the pointer and the keyboard, the selected one on the pick ground. */
+.tile,
+.item,
+.row,
+.column-row,
+.thumb {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 80ms ease-out;
+}
+:is(.tile, .item, .row, .column-row, .thumb):is(:hover, :focus-visible),
+:is(.column-row, .thumb)[data-open] {
+  background: var(--hover);
+}
+:is(.tile, .item, .row, .column-row, .thumb)[aria-selected="true"] {
+  background: var(--pick);
+}
+/* The band of a drag that selects, as Home's. */
+.marquee {
+  position: fixed;
+  z-index: 5;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent);
+  pointer-events: none;
+}
+/* What a dragged file would go into has the outline of what is selected. */
+:is(.tile, .item, .row, .column-row, .thumb, .column, .path-crumb > *)[data-over] {
+  box-shadow: inset 0 0 0 1.5px var(--navy);
+}
+/* The whole page is no one thing to outline: its ground takes the hover tone. */
+.pane[data-over] {
+  border-radius: 16px;
+  background: var(--hover);
+}
+
+/* A group: its days or its kind, then its things. As far in as a row's words, with room over every group but the first. */
+.group > p {
+  padding: 6px 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.group + .group > p {
+  padding-top: 18px;
+}
+
+/* On gray it is the page's own color, or it would be gone. */
+:is(.tile, .item, .row, .column-row, .thumb):is(:hover, :focus-visible, [data-open]):not([aria-selected="true"]) .is-plate {
+  background: var(--surface);
+}
+.shared-mark {
+  color: var(--ink-3);
+}
+.shared-mark {
+  flex: none;
+}
+.shared-mark.is-link {
+  color: var(--tint-ink);
+}

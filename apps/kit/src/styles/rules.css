@@ -1,0 +1,65 @@
+/* A rule's cell: right beside wrong, under the rule. */
+.pairs > .cell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 0 12px;
+  padding: 0 16px 16px;
+}
+.pairs > .cell > h3 {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+.pair {
+  min-width: 0;
+}
+.pair-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 112px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.pair > p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.pair.is-no > p {
+  color: var(--danger);
+}
+.mock {
+  display: grid;
+  gap: 4px;
+  width: 136px;
+}
+.mock > b {
+  font-weight: 500;
+}
+.mock > span {
+  color: var(--ink-2);
+}
+.mock > span:is(.picked, [style]) {
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+.mock > .picked {
+  background: var(--pick);
+  color: var(--ink);
+}
+.mock > .picked + span {
+  padding-left: 8px;
+}
+.mock.is-boxed,
+.mock.is-boxed > * {
+  padding: 6px 8px;
+  border: 1px solid var(--ink-4);
+  border-radius: 6px;
+}

@@ -4,9 +4,9 @@
 import { cn } from "alto-ui";
 import { useRef, useState } from "react";
 import { showMarks } from "alto-ui/hidden-marks";
-import { formatSize } from "./content";
-import type { Activity, Contributor, LanguageBytes } from "./git";
-import { languageColor } from "./languages";
+import { formatSize } from "alto-ui/files";
+import type { Activity, Contributor, LanguageBytes } from "../shared/history";
+import { languageColor } from "../shared/languages";
 import { Avatar, plural, When, whoOf } from "./ui";
 
 const DAY = 86_400_000;

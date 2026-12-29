@@ -13,9 +13,9 @@ import { type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { useEffect, useState } from "react";
-import { rawText, sessionFiles } from "../backend/src/read";
+import { rawText, sessionFiles } from "../shared/read";
 import type { Part, Session } from "../backend/src/store";
-import { agentName, count, projectOf, size, when } from "./words";
+import { agentName, count, projectOf, size, when } from "../shared/words";
 
 async function fetchJson<T>(worker: LiveWorker, path: string, signal: AbortSignal): Promise<T> {
   const res = await worker.fetch(path, { signal });

@@ -1,10 +1,10 @@
-/** What this browser answered to Welcome (components/Welcome.tsx): "asked" while it waits for an answer, then "done". */
+/** What this browser answered to Welcome: "asked" while it waits for an answer, then "done". */
 export const WELCOME_KEY = "alto:welcome";
 
 /**
  * Opens Welcome over Home, or takes it out of the page, before the page is first painted. The page has this
- * function in it as it is written here (scripts/first-home.ts), so it uses nothing but what it is handed. The Worker
- * sends it only to Home itself and a browser without a sign-in (worker.ts mayBeFirst). Of those it is for whoever has
+ * function in it as it is written here, so it uses nothing but what it is handed. The Worker
+ * sends it only to Home itself and a browser without a sign-in (the Worker's mayBeFirst). Of those it is for whoever has
  * nothing of Alto's here yet, or saw it and hasn't answered. Not for an installed Alto or Alto for Mac: they had it
  * from somewhere. Where storage is blocked nothing is known, and it shows each time.
  */
@@ -38,7 +38,7 @@ export function showWelcome(key: string, leavingMs: number): void {
   });
   // A file dragged in is for Home, which opens it.
   addEventListener("dragenter", (e) => void ((e as DragEvent).dataTransfer?.types.includes("Files") && page.open && page.close()), true);
-  // One sign-in for a double tap (lib/sign-in.ts leave), until the page comes back or the way out was stopped.
+  // One sign-in for a double tap (the sign-in's `leave`), until the page comes back or the way out was stopped.
   const signIn = page.querySelector<HTMLElement>("[data-sign-in]")!;
   signIn.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -48,12 +48,9 @@ export function showWelcome(key: string, leavingMs: number): void {
     answered();
   });
   addEventListener("pageshow", (e) => (e as PageTransitionEvent).persisted && signIn.removeAttribute("aria-busy"));
-  const video = page.querySelector<HTMLElement>("[data-video]");
-  video?.addEventListener("click", () => {
-    const player = Object.assign(document.createElement("video"), { src: video.dataset.video, controls: true, autoplay: true, playsInline: true, className: video.className });
-    player.setAttribute("aria-label", "The video about Alto");
-    video.replaceWith(player);
-    player.focus();
-  });
+  // The video's player is the shell's: a press waits for it, and shows it does.
+  const video = page.querySelector<HTMLElement>("[data-video]")!;
+  video.addEventListener("click", () => void (video.ariaBusy = "true"));
   page.showModal();
+  performance.mark("alto:welcome");
 }

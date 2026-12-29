@@ -1,0 +1,161 @@
+import { ArrowTurnBackwardIcon, BubbleChatIcon, Copy01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
+import { ago } from "alto-ui/ago";
+import { Avatar, IconButton, Item, LearnMore, Menu, TextReveal } from "alto-ui/kit";
+import { Markdown } from "alto-ui/markdown";
+import { useState, type ReactNode } from "react";
+import { quoted, type Message, type Thread } from "../shared/community";
+import { EVERYONE } from "../shared/mentions";
+import { AgentFace } from "./agents";
+import { EditField, type Pending } from "./composer";
+import { replies } from "./forum";
+import { markMentions } from "./mentions";
+import { ReactButton, Reactions, useReactions } from "./reactions";
+
+/** "3:41 PM" today, "Yesterday 3:41 PM", or "Dec 3, 3:41 PM". */
+export function when(at: number): string {
+  const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const day = new Date(at).setHours(0, 0, 0, 0);
+  const today = new Date().setHours(0, 0, 0, 0);
+  if (day === today) return time;
+  if (day === today - 86_400_000) return `Yesterday ${time}`;
+  return `${new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+}
+
+export function MessageRow({ m, run, apart, name, image, me, canWrite, canReply, isAdmin, nameOf, thread, threadUnread, onThread, pinned, flash, editing, onTyped, reveal, quoteName, onReply, onEdit, onEdited, onCancelEdit, onDelete, onCopy, onReact, onPin, onJump, files, children }: {
+  m: Message;
+  run: boolean;
+  /** It is over the others, whose neighbour it isn't. */
+  apart: boolean;
+  name: string;
+  image?: string;
+  me?: string;
+  canWrite: boolean;
+  canReply: boolean;
+  isAdmin: boolean;
+  nameOf: (id: string) => string;
+  /** The thread that started from it. */
+  thread?: Thread;
+  threadUnread: boolean;
+  onThread?: () => void;
+  pinned: boolean;
+  flash: boolean;
+  editing: boolean;
+  /** Its words come in once (the welcome, the first time its owner sees it). */
+  reveal: boolean;
+  quoteName: string;
+  onReply: () => void;
+  onEdit: () => void;
+  onTyped: (text: string | undefined) => void;
+  onEdited: (text: string) => Promise<void>;
+  onCancelEdit: () => void;
+  onDelete: () => void;
+  onCopy: () => void;
+  onReact: (emoji: string, on: boolean) => Promise<unknown>;
+  onPin?: (on: boolean) => void;
+  onJump: (id: string) => void;
+  /** Its files, under its words. */
+  files?: ReactNode;
+  children?: ReactNode;
+}) {
+  const mine = m.author === me;
+  const { shown, toggle } = useReactions(m.reactions, me, onReact);
+  // Kept from the row's first render: the page lets the welcome come in only once.
+  const [revealing] = useState(reveal);
+  const body = m.deleted ? <p className="message-gone">Message deleted</p> : <Markdown text={m.text} rehype={m.mentions && [markMentions(m.mentions)]} />;
+  const mentionsMe = !mine && m.mentions?.some((x) => x.id === me || x.id === EVERYONE);
+  return (
+    <li data-n={m.n} data-id={m.id} data-apart={apart || undefined} className={`message${run ? " is-run" : ""}${mentionsMe ? " is-mention" : ""}${flash ? " is-flash" : ""}`} tabIndex={-1}>
+      {m.reply && (
+        <button type="button" className="quote" onClick={() => onJump(m.reply!.id)}>
+          <QuoteBend />
+          <b>{quoteName}</b>
+          <span>{quoted(m.reply)}</span>
+        </button>
+      )}
+      <div className="message-side">{run ? <time className="message-time-short">{new Date(m.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time> : m.authorKind === "agent" ? <AgentFace name={name} size={32} /> : <Avatar name={name} image={image} size={32} />}</div>
+      <div className="message-main">
+        {!run && (
+          <div className="message-head">
+            <b>{name}</b>
+            {m.authorKind === "agent" && <span className="tag">Agent</span>}
+            <time>{when(m.at)}</time>
+            {pinned && <small>Pinned</small>}
+          </div>
+        )}
+        {editing ? (
+          <EditField text={m.text} onTyped={onTyped} blank={!!m.files} onSave={onEdited} onCancel={onCancelEdit} />
+        ) : (
+          <div className="message-text">
+            {revealing ? <TextReveal>{body}</TextReveal> : body}
+            {m.editedAt && !m.deleted && <small className="edited">(edited)</small>}
+          </div>
+        )}
+        {files}
+        <Reactions shown={shown} me={me} nameOf={nameOf} onToggle={canWrite ? toggle : undefined} />
+        {thread && (
+          <LearnMore className="thread-link" data-unread={threadUnread || undefined} onClick={onThread}>
+            {thread.last && thread.count ? `${replies(thread.count)}, last ${ago(thread.last.at)}` : thread.title}
+          </LearnMore>
+        )}
+        {children}
+      </div>
+      {!m.deleted && !editing && (
+        <div className="message-tools pill">
+          {canWrite && <ReactButton onPick={(emoji) => toggle(emoji, true)} />}
+          {canReply && <IconButton icon={ArrowTurnBackwardIcon} label="Reply" onClick={onReply} />}
+          {onThread && <IconButton icon={BubbleChatIcon} label={thread ? "Open thread" : "Start a thread"} onClick={onThread} />}
+          <Menu label="Message" align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
+            {mine && (
+              <Item icon={PencilEdit02Icon} onSelect={onEdit}>
+                Edit
+              </Item>
+            )}
+            {m.text && (
+              <Item icon={Copy01Icon} onSelect={onCopy}>
+                Copy text
+              </Item>
+            )}
+            {isAdmin && onPin && (
+              <Item icon={pinned ? PinOffIcon : PinIcon} onSelect={() => onPin(!pinned)}>
+                {pinned ? "Unpin" : "Pin"}
+              </Item>
+            )}
+            {(mine || isAdmin) && (
+              <Item icon={Delete02Icon} danger onSelect={onDelete}>
+                Delete
+              </Item>
+            )}
+          </Menu>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A message still on its way, or failed to send, shown under the stream's newest. */
+export function PendingRow({ p, name, image, files, onRetry }: { p: Pending; name: string; image?: string; files?: ReactNode; onRetry: (p: Pending) => void }) {
+  return (
+    <li className={`message${p.status === "failed" ? " is-failed" : " is-sending"}`}>
+      <div className="message-side">
+        <Avatar name={name} image={image} size={32} />
+      </div>
+      <div className="message-main">
+        <div className="message-head">
+          <b>{name}</b>
+        </div>
+        <div className="message-text">
+          <Markdown text={p.text} />
+        </div>
+        {files}
+        {p.status === "failed" && (
+          <button type="button" className="retry" onClick={() => onRetry(p)}>
+            Not sent. Retry
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The bend over a reply's quote, as Discord draws it. */
+const QuoteBend = () => <span className="quote-bend" aria-hidden />;

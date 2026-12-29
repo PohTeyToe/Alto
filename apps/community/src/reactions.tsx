@@ -3,7 +3,7 @@
 import { SmilePlusIcon } from "@hugeicons/core-free-icons";
 import { IconButton, NumberPop, Pop, Tip } from "alto-ui/kit";
 import { useState } from "react";
-import type { Reaction } from "../backend/src/community";
+import type { Reaction } from "../shared/community";
 
 /** The picker's own, by what they are for. Any other is typed or pasted. */
 const EMOJI = "👍 👎 ❤️ 😂 😮 😢 🙏 🎉 🔥 👀 ✅ ❌ 💯 🚀 👏 🙌 😀 😄 😅 🙂 😉 😍 🥰 😎 🤔 😐 😴 😭 😡 🤯 🥳 🤝 💪 👋 ✌️ 🤞 💡 ⭐ ✨ ❓ ❗ 🐛 🛠️ 📌 ☕ 🍕 🎂 🌈".split(" ");

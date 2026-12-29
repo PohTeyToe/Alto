@@ -1,4 +1,4 @@
-// A craft run (backend/src/craft.ts): Craft Anything rebuilding a target from the run's prompt, driven over its MCP
+// A craft run (shared/craft.ts): Craft Anything rebuilding a target from the run's prompt, driven over its MCP
 // server, which runs in the run's sandbox and keeps the build going inside it for as long as it lives:
 //
 //   1. The sandbox starts Craft Anything's MCP server (craft.sh: as `node` with no capabilities behind the run's
@@ -25,14 +25,16 @@ import { mkdirSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport, type StdioServerParameters } from "@modelcontextprotocol/client/stdio";
-import { CRAFT_LIMITS, IMAGE_NAME, MODES, STEPS, type Answer, type Check, type Report, type Step } from "../backend/src/craft.ts";
-import { LIMITS, type Commit, type Run } from "../backend/src/store.ts";
+import { CRAFT_LIMITS, IMAGE_NAME, MODES, STEPS, type Answer, type Check, type Report, type Step } from "../shared/craft.ts";
+import { LIMITS, type Commit, type Run } from "../shared/runs.ts";
 import allowStart from "./allow-start.mjs?raw";
 import craftSh from "./craft.sh?raw";
 import imagesScript from "./images.mjs?raw";
 import pkg from "./package.json" with { type: "json" };
 import type { KeyProxy } from "./keyproxy.ts";
-import { CLAUDE_SETTINGS, FLUSH_MS, IMAGE, Refused, SANDBOX, containerName, cut, ensureImage, live, output, readBuilt, redactor, runDir, say, script, sendFiles, signApp, sleep, withFirewall, type Bakeoff, type Built, type Sent } from "./runner.ts";
+import { CLAUDE_SETTINGS, IMAGE, SANDBOX, containerName, ensureImage, live, readBuilt, runDir, say, script, sleep, withFirewall, type Built } from "./docker.ts";
+import { FLUSH_MS, Refused, output, redactor, sendFiles, signApp, type Bakeoff, type Sent } from "./report.ts";
+import { cut } from "./stream-parse.ts";
 
 /** How often the runner looks at Craft Anything. */
 const POLL_MS = 3_000;

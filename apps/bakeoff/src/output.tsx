@@ -6,8 +6,9 @@ import type { Action, TrajectoryDocument, Step } from "@assistant-ui/trajectory"
 import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
+import { errorText } from "alto-ui/error-text";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../backend/src/store";
+import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../shared/runs";
 
 /** The trace as a trajectory, or why it can't be read. */
 function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: TrajectoryDocument; problem?: undefined } | { document?: undefined; problem: string } {
@@ -16,12 +17,12 @@ function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: Tr
     if (!converter) throw new Error(`Bakeoff can't read ${agent}'s trace.`);
     return { document: converter.convert(traceFiles(trace)) };
   } catch (e) {
-    return { problem: e instanceof Error ? e.message : String(e) };
+    return { problem: errorText(e) };
   }
 }
 
 /**
- * The argument a log's tool entry kept (runner.ts's toolText: the first of command, file_path, path, pattern, url or
+ * The argument a log's tool entry kept (toolText: the first of command, file_path, path, pattern, url or
  * description, or of Antigravity's CommandLine, AbsolutePath, TargetFile and the rest, else the whole input as JSON),
  * by the name the agent's tool takes it under; an Antigravity file's path as the transcript reads one (path).
  */

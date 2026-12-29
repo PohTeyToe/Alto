@@ -26,4 +26,7 @@ const runtime: Plugin = {
   },
 };
 
-export default mergeConfig(staticApp(root, 10040, { backend: "backend" }), { plugins: [runtime] });
+// Every picture in a design is in its file.
+const csp = { "img-src": "'self' data: blob:" };
+
+export default mergeConfig(staticApp(root, 10040, { csp }), { plugins: [runtime] });

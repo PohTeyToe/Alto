@@ -1,3 +1,2 @@
-# Who may land a change without a PR (AGENTS.md). The last matching line wins, so each line names everyone who owns it.
-* @Yonom @aiellie @okisdev
-/packages/altod/ @Yonom @aiellie @Kinfe123 @okisdev
+# Who may land a change without a PR (AGENTS.md).
+* @Yonom @aiellie @Kinfe123 @okisdev

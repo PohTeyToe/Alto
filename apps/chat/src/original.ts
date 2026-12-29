@@ -2,7 +2,7 @@
 // how a message is written down so that nothing of it is lost, sent, and read again.
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
-import { DIFFERS, PART } from "../backend/src/chat";
+import { DIFFERS, PART } from "../shared/chat";
 
 /** One line: the conversation itself (its message is ""), or one of its messages. */
 export interface Line {

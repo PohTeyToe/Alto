@@ -5,13 +5,14 @@
 //     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.altoStub; the
 //     Files app's alto.files.* is a small index in memory, scripts/app-stub/files.ts). ?role=editor (or viewer) makes the
 //     page and its requests to the LiveWorker someone else's with that role.
+//     ?mark=<px> is a shell with a mark of its own over the start of the app's top row (alto.markSpace()).
 //   - The LiveWorker is the class the manifest's alto.actors names, from the app's backend, wrapped as the platform
 //     wraps it (workers/cloud/runtime.ts), over an in-memory SQLite as a Durable Object's storage (packages/host-kit/durable-sql.ts).
 //     "react" in its src/ is tap's react-shim, as in its build.
 //   - <url>/__alto/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
 //     x-alto-* headers of its own (an agent through its host: x-alto-user simon, x-alto-roles owner,host). Answers
 //     stream, so Statewire's /sw/stream works. <url>/__alto/h is its webhook URL (env.alto.webhookUrl()).
-//   - Its blobs (env.alto.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
+//   - Its blobs (env.alto.blobs) are workers/cloud/files/storage/blobs.ts's rules over memory, with the cloud's limits, and fail as the
 //     cloud's do ("<code>: <message>"); each file has its own, and they are gone when the stub stops.
 //   - <url>/__alto/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
@@ -19,14 +20,14 @@
 //     who else is on the file, which is nobody unless startStub's `platform` gives a `members` or `profiles` that says so.
 //     ?info=fail in the page's address has it fail there instead, as a cloud that doesn't answer.
 //   - <url>/__alto/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
-//     (workers/cloud/oauth-signin.ts), with this stub as the host and the owner always the one signed in: the clients the
+//     (workers/cloud/identity/oauth/sign-in.ts), with this stub as the host and the owner always the one signed in: the clients the
 //     page gives and the flows are kept in memory, and the way back from the callback is the page itself.
 //   - <url>/__alto/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
 //   - An app that draws its own start page (the manifest's alto.startPage: Kit) opens on it, with no file. The files it
 //     makes there are LiveWorkers of their own (<url>/__alto/actor/file-<n>), gone when the stub stops. ?file=<id> opens one,
 //     in this tab where Alto gives it its own, and ?file=stub the stub's own, a new file.
-//   - Its schedules (workers/cloud/schedules.ts) are kept, replaced and cancelled as in the cloud, but never come due.
+//   - Its schedules (workers/cloud/runtime/schedules/schedules.ts) are kept, replaced and cancelled as in the cloud, but never come due.
 //     signUrl() has no address to sign at, and notify() and what else of ctx only the cloud has throw an error that says so.
 //   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's alto:connections
 //     asks go to <url>/__alto/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
@@ -42,7 +43,7 @@
 // they can't open. The file's app is that stub's (its manifest at <its url>/__alto/manifest): one without
 // alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
 // role. A shown page's hello says it is shown. Browse's address of a file to use, "use:" and its key, is one too, and
-// of an app to try, "try:" and its key: that stub's page as it is. So is "see:" and a file's key, read-only.
+// of an app to try, "try:" and its key: that stub's page as it is. So is "see:" and a file's key, read-only, or "pic:".
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
 // apps/<app>/.env, if it has one (git ignores it): the secrets `alto secrets` gives it in the cloud, Calendar's
@@ -61,9 +62,11 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { attach as attachStatewireNode } from "statewire/node";
 import { unclaimedResponse } from "statewire/host-internal";
-import { createServer, normalizePath } from "vite";
-import { backendReactShim } from "../apps/static-app.vite.ts";
-import { isPlatformHeader } from "../workers/dashboard/src/lib/cloud-headers.ts";
+import { readMcpListing } from "./app-stub/read-mcp-listing.mjs";
+import { stubShell } from "./app-stub/shell.mjs";
+import { stubServer } from "./app-stub/vite.ts";
+import { backendEntry } from "./apps/backend.ts";
+import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
@@ -74,23 +77,10 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   if (Object.hasOwn(manifest, "appos")) throw new Error(`apps/${app}/manifest.json: rename the manifest key "appos" to "alto".`);
   // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.alto.actors ?? {});
-  const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
+  const entry = backendEntry(root);
 
-  // The platform's module (alto.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
-  let modules;
   // __altoRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
   let noMethod;
-  const facetModules = {
-    name: "app-stub-facet",
-    resolveId: (id, importer) => (id === "virtual:app-stub" ? "\0app-stub/alto.js" : importer === "\0app-stub/alto.js" && id.startsWith("./") && modules[id.slice(2)] ? "\0app-stub/" + id.slice(2) : null),
-    load: (id) => (id.startsWith("\0app-stub/") ? modules[id.slice("\0app-stub/".length)].js : null),
-  };
-  const cloudflareWorkers = {
-    name: "app-stub-cloudflare",
-    enforce: "pre",
-    resolveId: (id) => (id === "cloudflare:workers" ? join(repo, "packages/host-kit/cloudflare-workers.ts") : null),
-  };
-
   let worker;
   let stubFile;
   // The app's other files, by id, each a LiveWorker with storage and blobs of its own (makeFile), and its title.
@@ -137,14 +127,14 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const gone = new AbortController();
     res.on("close", () => gone.abort());
     const answer = await to.fetch(new Request(url + req.url, { method: req.method, headers, body, signal: gone.signal }));
-    // The caller's role goes along, as the cloud says it on every answer (workers/cloud/app-runner.ts withRole).
+    // The caller's role goes along, as the cloud says it on every answer (workers/cloud/runtime/runner/app-runner.ts withRole).
     const role = !webhook && ["owner", "editor", "viewer"].find((r) => caller.roles.includes(r));
     res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(role && { "x-alto-role": role }) });
     res.flushHeaders();
     if (answer.body) await pipeline(Readable.fromWeb(answer.body), res).catch(() => {});
     else res.end();
   }
-  // Host-owned sign-in (workers/cloud/oauth-signin.ts), as AppRunner's _oauth and ShellEntry's /dbcr/<DID>/start and
+  // Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts), as AppRunner's _oauth and ShellEntry's /dbcr/<DID>/start and
   // /callback do it, over memory: the clients the page gives (by config name), the flows. This stub is the host: the
   // redirect URI is on its own origin, and the person signed in is the file's owner.
   let oauth;
@@ -237,12 +227,11 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     name: "app-stub-doors",
     configureServer(s) {
       s.middlewares.use("/__alto/actors", served(filesCall));
-      // The listing a build writes where alto.mcpListing names (mcp-listing.mjs), for a page that reads its own: what
-      // this stub's MCP server lists now. Imported when asked for: that module imports this one.
+      // Serve the stub's current tools and events at the same path writeMcpListing uses in a build.
       if (typeof manifest.alto?.mcpListing === "string" && /^[\w.-]+$/.test(manifest.alto.mcpListing))
         s.middlewares.use(
           `/${manifest.alto.mcpListing}`,
-          served(async (req, res) => sendJson(res, 200, await (await import("./mcp-listing.mjs")).readMcpListing(`http://${req.headers.host}`, `apps/${app}`))),
+          served(async (req, res) => sendJson(res, 200, await readMcpListing(`http://${req.headers.host}`, `apps/${app}`))),
         );
       s.middlewares.use(
         "/__alto/actor",
@@ -267,26 +256,6 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const { op, input } = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8") || "{}");
     sendJson(res, 200, await connections(req.headers["x-alto-ticket"] ?? null, op, input));
   }
-  // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
-  // (window.altoStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
-  // Vite's ids are forward-slashed on every OS.
-  const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
-  const shellAsks = {
-    name: "app-stub-asks",
-    enforce: "pre",
-    transform(code, id) {
-      if (id.split("?")[0] !== clientIndex) return null;
-      const at = "\nfunction ask<T>(";
-      if (code.split(at).length !== 2) throw new Error(`app-stub: no one ask() in ${clientIndex} to stand in for.`);
-      return `${code.replace(at, "\nfunction shellAsk<T>(")}
-function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: number, transfer?: Transferable[]): Promise<T> {
-  const stub = (globalThis as { altoStub?: { ask(type: string, data: Record<string, unknown>): Promise<T> | undefined } }).altoStub;
-  return stub?.ask(type, data) ?? shellAsk<T>(type, data, timeoutMs, transfer);
-}
-`;
-    },
-  };
-
   // The stand-in shell around the page (above).
   const shellDoor = {
     name: "app-stub-shell",
@@ -306,18 +275,9 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     },
   };
 
-  const server = await createServer({
-    configFile: join(root, "vite.config.ts"),
-    // Its own deps cache: two stubs in one run (a page and a file it shows) would each re-optimize the other's.
-    cacheDir: join(repo, "node_modules/.vite", `app-stub-${app}`),
-    logLevel: "warn",
-    server: { strictPort: false },
-    resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
-    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
-    plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
-  });
-  const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));
-  // With none given, as a host answers a person with nothing connected (workers/cloud/app-runner.ts): an empty list, and
+  const { server, loadBackend } = await stubServer(app, { className, startPage: manifest.alto.startPage === true }, shellDoor, doors);
+  const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/integrations/connections/connections.ts"));
+  // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
   // a fetch through GitHub or atproto "not-connected", through any other id "not-found".
   const refused = (code, words = CUSTOM_REFUSALS) => ({ refused: code, message: words[code] });
   connections =
@@ -332,13 +292,13 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const { backendModules } = runtime;
   noMethod = runtime.noMethod;
   const { durableCtx, durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
-  const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
-  const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/schedules.ts"));
-  oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
-  ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
-  modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
+  const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/files/storage/blobs.ts"));
+  const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/runtime/schedules/schedules.ts"));
+  oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
+  ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/identity/auth/cookies.ts")));
+  const modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));
-  const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
+  const LiveWorker = (await loadBackend(modules))[className];
 
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
@@ -436,102 +396,6 @@ const served = (f) => (req, res) =>
     if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
     res.end(String(e?.stack ?? e));
   });
-
-/** The stand-in shell's page: the app's page at `src` framed, its embeds served by Alto's embeds.ts. */
-function stubShell(src, by, files) {
-  const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
-  return `<!doctype html>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>${by.name.replace(/[<&]/g, "")} in the stub's shell</title>
-<style>html, body { margin: 0; height: 100%; } iframe { border: 0; display: block; width: 100%; height: 100%; }</style>
-<iframe class="app" src="${src.replace(/"/g, "&quot;")}"></iframe>
-<script type="module">
-import { serveEmbeds } from "/@fs${join(repo, "workers/dashboard/src/lib/embeds.ts")}";
-import { cleanText } from "/@fs${join(repo, "workers/dashboard/src/lib/shown-name.ts")}";
-import { fileToEmbed } from "/@fs${join(repo, "workers/dashboard/src/lib/embed-file.ts")}";
-const by = ${json(by)};
-const files = ${json(files)};
-const frame = document.querySelector("iframe.app");
-const post = (msg) => frame.contentWindow?.postMessage(msg, "*");
-const answer = (to, d, body) => to.postMessage({ type: d.type + ":reply", id: d.id, ...body }, "*");
-const refusal = { error: "unavailable", message: "The stub's shell doesn't do that." };
-// The files' frames it shows, each with what embeds.ts gave it.
-const shown = new Set();
-const embeds = serveEmbeds(frame, by, post, {
-  find: async (did) => (files[did] ? { ...(await (await fetch(new URL("/__alto/manifest", files[did]))).json()).alto, did } : null),
-  mount(box, app, path, embed, { loaded }) {
-    const f = document.createElement("iframe");
-    f.src = new URL(path, files[app.did]).href;
-    box.append(f);
-    f.addEventListener("load", () => loaded(true), { once: true });
-    const page = { f, embed };
-    shown.add(page);
-    return () => (shown.delete(page), f.remove());
-  },
-  cleanText,
-  report: (text) => console.warn("[stub shell]", text),
-  async openFile(box, address, embed, { loaded, refuse }) {
-    const url = files[address];
-    const frame = (src) => {
-      const f = document.createElement("iframe");
-      f.src = src;
-      box.append(f);
-      f.addEventListener("load", () => loaded(true), { once: true });
-      return f;
-    };
-    if (/^(use|try):/.test(address) && url) {
-      const f = frame(url);
-      return () => f.remove();
-    }
-    // One to see runs as a viewer, whatever its app says of other apps showing its files (sandbox.ts SEE).
-    const see = address.startsWith("see:");
-    let origin = location.origin;
-    try {
-      origin = new URL(address).origin;
-    } catch {}
-    // As Alto's shell finds it (sandbox.ts embedShell): the cloud's file at the address, then the app that opens it.
-    const file = see ? (url ? { role: "viewer" } : { refused: "The stub was given no file for it." }) : await fileToEmbed(address, {
-      origin,
-      resolve: async () => {
-        if (!url) throw Object.assign(new Error("not-found"), { code: "not-found" });
-        return { app: "stub", id: "stub", role: new URL(url).searchParams.get("role") ?? "owner" };
-      },
-      app: async () => ({ ...(await (await fetch(new URL("/__alto/manifest", url))).json()).alto }),
-    });
-    if ("refused" in file) {
-      refuse(file.refused);
-      return () => {};
-    }
-    // The role it runs as is the shell's, whatever the person's: the stub's page reads it from ?role.
-    const src = new URL(url);
-    src.searchParams.set("role", file.role);
-    const f = frame(src.href);
-    const page = { f, embed };
-    shown.add(page);
-    const off = embed.selection.subscribe(() => f.contentWindow?.postMessage({ type: "alto:selection", selection: embed.selection.get() }, "*"));
-    return () => (off(), shown.delete(page), f.remove());
-  },
-});
-frame.addEventListener("load", () => embeds.reset());
-addEventListener("message", (e) => {
-  const d = e.data;
-  if (!d || typeof d.type !== "string") return;
-  if (e.source === frame.contentWindow) {
-    if (d.type === "alto:embed" || d.type === "alto:embed-end" || d.type === "alto:selection") return embeds.handle(d);
-    if (d.id !== undefined) answer(e.source, d, d.type === "alto:hello" ? { did: by.did, name: by.name, version: "0" } : refusal);
-    return;
-  }
-  const page = [...shown].find((p) => p.f.contentWindow === e.source);
-  if (!page) return;
-  if (d.type === "alto:embed-size" && typeof d.height === "number") return page.embed.onSize(Math.round(d.height));
-  if (d.id === undefined) return;
-  if (d.type !== "alto:hello") return answer(e.source, d, refusal);
-  answer(e.source, d, { did: "stub", name: "", version: "0", embedded: { app: page.embed.by, ...(page.embed.role && { role: page.embed.role }) }, selection: page.embed.selection.get() });
-});
-</script>
-`;
-}
 
 if (import.meta.main) {
   const app = process.argv[2];

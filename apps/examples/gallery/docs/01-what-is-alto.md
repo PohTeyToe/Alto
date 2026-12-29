@@ -6,9 +6,9 @@ Alto is a desktop in your browser. Open an app to make something, then choose wh
 
 ## Find your way around
 
-[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. The big **Welcome** tile opens a sample board. **Canvas** is the app you use to draw on it.
+[Open Alto](https://alto-os.com/). If you’re asked, choose **Continue as guest**. Home starts empty. Open **Explore**, find **Canvas** and choose **+** to put it on Home. Do the same for **Stickies**. Both work without an account.
 
-![Alto Home. The wide Welcome tile opens a board. Canvas, Stickies and Library have smaller icons. Explore is in the sidebar or the phone menu.](screens/home.png)
+![Alto Home with Canvas and Stickies added. Explore and Library are in the sidebar, or in the menu at the top left on a phone.](screens/home.png)
 
 Keep favorites on [Home](01-start-here/03-home.md) and find more apps in [Explore](02-apps-and-files/01-apps.md). In [Library](02-apps-and-files/02-files-and-drafts.md), open a file you’ve saved or [bring in a PDF, photo or note](02-apps-and-files/05-upload.md).
 

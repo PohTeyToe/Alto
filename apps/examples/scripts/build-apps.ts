@@ -1,5 +1,5 @@
 // Builds every example's app with the app's own `build` script, which packs it into app/dist/app.wbn, and copies that bundle
-// to the gallery's public/apps/<slug>.wbn, where the example's host page (or, for an app alone, the gallery's) loads it.
+// to the gallery's public/apps/<slug>.wbn, where the example's site (or, for an app alone, the gallery's) loads it.
 // `node scripts/build-apps.ts <slug>` builds one.
 //
 // The bundles are unsigned, so an app's identity is the URL this site serves it from: keep the name stable, or the

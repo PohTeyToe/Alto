@@ -1,4 +1,4 @@
-/* The other people in a file (people.tsx), each in their color: --who. */
+/* The other people in a file, each in their color: --who. */
 .who-caret,
 .who-box,
 .who-pointer {
@@ -117,7 +117,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Past kit.css's rule that cuts every animation short: the flag still has its moment, with no fade. */
+/* Past the base kit's rule that cuts every animation short: the flag still has its moment, with no fade. */
 @media (prefers-reduced-motion: reduce) {
   .who-flag {
     animation: who-flag 2400ms step-end !important;

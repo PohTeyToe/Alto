@@ -6,34 +6,32 @@
   width: var(--size);
   height: var(--size);
   border-radius: 999px;
-  background: var(--press);
-  color: var(--ink);
+  background: var(--kit-press);
+  color: var(--kit-ink);
 }
 button.agent-dots:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--press), var(--ink) 7%);
+  background: color-mix(in srgb, var(--kit-press), var(--kit-ink) 7%);
 }
-.agent-dots > span {
+/* Over the page: as a pill is (the kit's pill styles have its look under the pointer too). */
+.agent-dots.is-pill {
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+}
+/* On glass, which has the ground and the light (Glass). */
+button.agent-dots.is-clear {
+  display: grid;
+  background: none;
+}
+.agent-dots > .agent-eyes {
   display: flex;
   gap: calc(var(--size) * 0.11);
-  transition: translate 120ms ease-out;
-}
-.agent-dots.is-looking > span {
-  transition: translate 300ms var(--ease);
+  transition: translate 300ms var(--kit-ease);
 }
 .agent-dots i {
   width: calc(var(--size) * 0.17);
   height: calc(var(--size) * 0.17);
   border-radius: 999px;
   background: currentColor;
-}
-.agent-dots:is(:hover, :focus-visible) i,
-.agent-dots i[data-blink] {
-  animation: agent-blink 360ms ease-in-out;
-}
-@keyframes agent-blink {
-  45% {
-    scale: 1 0.15;
-  }
 }
 .agent-dots.is-speaking i {
   animation: agent-speak 900ms ease-in-out infinite;
@@ -54,7 +52,7 @@ button.agent-dots:is(:hover, :focus-visible) {
   .agent-dots i {
     animation: none !important;
   }
-  .agent-dots > span {
+  .agent-dots > .agent-eyes {
     transition: none;
   }
 }

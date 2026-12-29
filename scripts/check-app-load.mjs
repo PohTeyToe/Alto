@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // A release gate: an app's built page (its dist/) loaded in a stand-in for the shell's frame, headless, before anything
-// is signed or uploaded (scripts/app-publish.mjs runs it; the board repo's Docs and Board run their own copies of the
+// is signed or uploaded (`pnpm app publish` runs it; the board repo's Docs and Board run their own copies of the
 // idea: apps/docs/scripts/dev.mjs calls this one, apps/board/scripts/host-frame-check.mjs is the Board's). It fails
 // when the page throws (an uncaught error or rejection in its frame), shows one of the SDK's sheets, renders nothing,
-// or, for an app with a LiveWorker (dist/backend.js), never asks for its backend. It is a load check, not a test: a
+// or, for an app with a LiveWorker (dist/backend.js), never asks for its backend; when it doesn't finish in time; or when that LiveWorker, started as
+// the cloud starts it, fails as the backend check says. It is a load check, not a test: a
 // build can call something the SDK or shell no longer has and still build (Alto 35970478 removed alto.setName; the
 // Board's and Docs' builds passed and threw at load, and only the Board's host-frame-check caught it).
 //
@@ -20,6 +21,7 @@ import http from "node:http";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { chromium } from "playwright";
+import { checkAppBackend, within } from "./checks/check-app-backend.mjs";
 
 const FILE = "Check-load";
 const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png" };
@@ -53,8 +55,8 @@ const listen = (handler) =>
     const server = http.createServer(handler).listen(0, "127.0.0.1", () => ok(server));
   });
 
-/** The problems with `dist`'s page in the shell's frame; empty when it loaded. */
-export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
+/** The problems with `dist`'s page in the shell's frame, and with its LiveWorker in workerd; empty when both loaded. `timeoutMs`: how long a step of either may take. */
+export async function checkAppLoad(dist, { timeoutMs }) {
   dist = resolve(dist);
   const manifest = JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8"));
   const backend = existsSync(join(dist, "backend.js"));
@@ -73,9 +75,9 @@ export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
   });
   const app = `http://localhost:${page.address().port}`;
   const top = await listen((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(shell(app, hello)));
-  const problems = [];
+  const problems = backend ? await checkAppBackend(dist, { timeoutMs }) : [];
   const browser = await chromium.launch();
-  try {
+  const load = async () => {
     const tab = await browser.newPage();
     const thrown = [];
     tab.on("pageerror", (e) => thrown.push(String(e?.message ?? e).split("\n")[0].slice(0, 200)));
@@ -99,6 +101,12 @@ export async function checkAppLoad(dist, { timeoutMs = 15_000 } = {}) {
       if (!seen.drawn) problems.push("it rendered nothing");
     }
     if (backend && !(await tab.evaluate(asked))) problems.push(`it never asked for its backend in ${timeoutMs / 1000} s (${calls.length} calls on the port)`);
+  };
+  try {
+    // Its steps wait on their own, but one that asks a page that loops something would wait for good.
+    await within(3 * timeoutMs, "loading its page", load);
+  } catch (e) {
+    problems.push(e instanceof Error ? e.message.split("\n")[0] : String(e));
   } finally {
     await browser.close();
     page.close();
@@ -115,11 +123,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.met
     process.exit(1);
   }
   const dist = existsSync(join(arg, "manifest.webmanifest")) ? arg : resolve(import.meta.dirname, "../apps", arg, "dist");
-  const problems = await checkAppLoad(dist);
+  const problems = await checkAppLoad(dist, { timeoutMs: 15_000 });
   const name = arg.replace(/\/dist\/?$/, "").split("/").pop();
   if (problems.length) {
-    console.error(`app load check: ${name} failed in the shell's frame: ${problems.join("; ")}.`);
+    console.error(`app load check: ${name} failed: ${problems.join("; ")}.`);
     process.exit(1);
   }
-  console.log(`app load check: ${name} loaded in the shell's frame.`);
+  console.log(`app load check: ${name} loaded in the shell's frame${existsSync(join(dist, "backend.js")) ? ", and its LiveWorker started in workerd" : ""}.`);
 }

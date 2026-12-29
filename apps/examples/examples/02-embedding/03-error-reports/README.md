@@ -1,6 +1,6 @@
 # Error reports
 
-See what reaches your server when an embedded app breaks. [The host](host/src/host.tsx) sends batches to `/api/reports` with `forwardErrors`. `onLog` sends console messages to a separate panel.
+See what reaches your server when an embedded app breaks. [The site](host/src/host.tsx) sends batches to `/api/reports` with `forwardErrors`. `onLog` sends console messages to a separate panel.
 
 The sandbox reports uncaught errors, unhandled promise rejections and resources that fail to load. For an error your app handles, call `alto.reportError(code, error)`. Keep names, file contents and secrets out of messages and URLs.
 

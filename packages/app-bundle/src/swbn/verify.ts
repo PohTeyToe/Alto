@@ -1,13 +1,13 @@
 // The check every bundle passes before this origin stores it, and again
 // before it is served:
-//   1. a valid signed bundle (sections.ts), every file matching its hash, every signature valid;
+//   1. a valid signed bundle, every file matching its hash, every signature valid;
 //   2. the manifest's alto.did names the app it is signed as;
-//   3. that DID's current keys include a signer (identity.ts);
+//   3. that DID's current keys include a signer;
 //   4. the DID runs on this origin: each caller checks that before it asks
 //      (the sandbox's labelFor);
 //   5. the build (none is 0) is not
 //      lower than the highest this origin ran, and for an update higher
-//      than the one stored now (release.ts has the ordering).
+//      than the one stored now.
 // The parent (Alto) only delivers bytes; it cannot skip any of this.
 //
 // Shared by the sandbox (boot page, service worker) and the cloud worker
@@ -31,7 +31,7 @@ import {
 } from "./release.ts";
 
 const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
-/** A bundle's hash (integrity.ts bytesHash), kept per buffer. */
+/** A bundle's hash (bytesHash), kept per buffer. */
 export function bundleHash(bytes: ArrayBuffer): Promise<string> {
   let h = hashes.get(bytes);
   if (!h) {
@@ -51,7 +51,7 @@ export interface VerifiedBundle {
   bundleHash: string;
   /** The manifest's version ("0" if none: display text when it has a build) and alto.build, if it has one. */
   release: Release & { version: string };
-  /** max(this release, previous highest) — see release.ts. */
+  /** max(this release, previous highest). */
   highest: Release;
   /** The manifest, as read from the verified bundle. */
   manifest: ManifestInfo;
@@ -140,7 +140,7 @@ async function checkRelease<M extends BootManifestInfo>(
   };
 }
 
-/** A bundle loaded from its URL by range reads (range.ts), checked like an install. */
+/** A bundle loaded from its URL by range reads, checked like an install. */
 interface VerifiedRange<M extends BootManifestInfo = BootManifestInfo> extends Omit<VerifiedBundle, "inner" | "manifest"> {
   head: RangeHead;
   manifest: M;

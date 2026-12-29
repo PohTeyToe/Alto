@@ -1,6 +1,7 @@
 import { Drawer as Root, DrawerBackdrop, DrawerContent, DrawerDescription, DrawerTitle } from "@ui-sdk/react/drawer";
 import type { CSSProperties, ReactNode } from "react";
-import { IconButton, useNarrow } from "./index";
+import { IconButton } from "./icon-button";
+import { useNarrow } from "./panel";
 import { ScrollFade } from "./scroll-fade";
 import "./drawer.css";
 

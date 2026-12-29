@@ -1,8 +1,8 @@
 // `npm: build` in the browser: the workspace package.json's `build` script, run with esbuild-wasm and Tailwind's
 // compile() in place of the esbuild and tailwindcss CLIs. Each command keeps its own flags, except that esbuild bundles
 // for the browser (the extension runs in the extension host's worker), and `@ai-sdk/anthropic` and `@ai-sdk/openai`
-// become a model over VS Code's language model API (ai-sdk-shim.ts). Everything is read from the workspace, its
-// node_modules included (wasm-fs.ts), and the outputs are written back.
+// become a model over VS Code's language model API. Everything is read from the workspace, its
+// node_modules included, and the outputs are written back.
 //
 // The output folders hold a hash of the sources they were built from (`.build-hash`, beside the first output) and the
 // files the build wrote, and a build whose sources still match it, with those files all there, is skipped: a seeded

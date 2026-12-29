@@ -1,10 +1,10 @@
 // The Code app's built-in extensions, collected from extensions/ (README, "Code"), so adding one adds a folder there
-// and no line in a shared list. Each is a folder extensions/<name>/ the app builds (vite.config.ts): its package.json,
+// and no line in a shared list. Each is a folder extensions/<name>/ the app builds: its package.json,
 // with `name` the folder's and `browser` "./extension.js", built from extension.ts; the folder's other files that aren't
 // TypeScript (package.nls.json, media) ship as they are; an optional assets.mts names files the build writes beside
 // them (BuiltinAssets), .mts so Node loads it as a module whatever the package.json says.
 //
-// The page gets the list as virtual:code-builtins (WorkbenchBuiltins) for the workbench's options (src/options/).
+// The page gets the list as virtual:code-builtins (WorkbenchBuiltins) for the workbench's options.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 

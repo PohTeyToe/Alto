@@ -2,7 +2,7 @@
 // do. So Safari would ask for the password for ever on http://localhost. There, each of this host's cookies is also set
 // under a plain name, and read from it. An https host, or a request to any other address, never sees the plain ones.
 import { cookieOf } from "./kit.ts";
-import { loopback } from "../../../workers/dashboard/src/lib/web-origin.ts";
+import { loopback } from "../../protocol/src/web-origin.ts";
 
 const HOST_COOKIE = /^__Host-((?:altod|dbat)_[a-z]+)=/;
 const NAMES = ["altod_session", "altod_known", "altod_check", "dbat_session", "dbat_refresh", "dbat_consent"];

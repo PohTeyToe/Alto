@@ -7,8 +7,8 @@ import "./data-table.css";
 /** `cell`: what a row has there, a dash without it. `by`: what the column sorts by. `quiet`: in gray. `faded`: a row whose cell no longer counts. */
 export type TableColumn<Row> = { name: string; cell: (row: Row) => ReactNode; by?: (row: Row) => string | number; quiet?: boolean; faded?: (row: Row) => boolean };
 
-/** Things of one kind to read across, with no lines between them. The first column names each one, with its `icon` or logo. A press on a heading sorts by it. On a phone the names stay as the rest goes sideways. */
-export function DataTable<Row extends { id: string }>({ label, columns, rows, icon, onOpen }: { label: string; columns: TableColumn<Row>[]; rows: Row[]; icon?: (row: Row) => AnyIcon; onOpen?: (row: Row) => void }) {
+/** Things of one kind to read across, with no lines between them. The first column names each one, with its `icon` or logo, `iconSize` large. A press on a heading sorts by it. On a phone the names stay as the rest goes sideways. */
+export function DataTable<Row extends { id: string }>({ label, columns, rows, icon, iconSize = 16, onOpen }: { label: string; columns: TableColumn<Row>[]; rows: Row[]; icon?: (row: Row) => AnyIcon; iconSize?: number; onOpen?: (row: Row) => void }) {
   const [sort, setSort] = useState<{ name: string; down: boolean }>();
   const by = columns.find((column) => column.name === sort?.name)?.by;
   const sorted = by ? [...rows].sort((a, b) => ((by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0) * (sort!.down ? -1 : 1))) : rows;
@@ -49,7 +49,7 @@ export function DataTable<Row extends { id: string }>({ label, columns, rows, ic
                   );
                 const name = (
                   <>
-                    {icon && <Icon name={icon(row)} size={16} />}
+                    {icon && <Icon name={icon(row)} size={iconSize} />}
                     <span>{cell}</span>
                   </>
                 );

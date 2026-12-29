@@ -1,15 +1,16 @@
 // A component somebody added, running from its files as they are given. It is code this app doesn't trust, so it runs in
-// Pages' sandboxed frame (apps/pages/src/sandbox.tsx), and only once a person asked for it.
+// the shared sandboxed frame, and only once a person asked for it.
+import { errorText } from "alto-ui/error-text";
 import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
 import { componentsOf, examplePage } from "../../shared/sandbox/react";
-import { Frame } from "../../shared/sandbox/Frame";
-import { EXAMPLE, type SandboxFile } from "../backend/src/item";
+import { Frame } from "../../shared/sandbox/frame";
+import { EXAMPLE, type SandboxFile } from "../shared/item";
 import type { GlassNote } from "./frame-glass";
 import { useGlass } from "./glass";
 
-/** What it stands on and is written in, where it says nothing else: the kit's (kit.css), as its pieces beside it have. */
+/** What it stands on and is written in, where it says nothing else: the kit's, as its pieces beside it have. */
 const LOOK = "<style>html { background: light-dark(#fafafa, #181818); } body { font: 400 13px/18px Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: light-dark(#171717, #f3f3f3); }</style>";
 let font: Promise<string> | undefined;
 /** Geist, written into the page: the frame can load nothing. Without it the text is the system's. */
@@ -27,7 +28,8 @@ export async function pageOf(files: SandboxFile[]): Promise<string> {
   return examplePage(own, example || `<${first} />`, LOOK);
 }
 
-export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark: boolean; title: string; runs?: number }) {
+/** `fill`: as high as where it is, not as what it draws. */
+export function View({ files, dark, title, runs, fill }: { files: SandboxFile[]; dark: boolean; title: string; runs?: number; fill?: boolean }) {
   const [html, setHtml] = useState<string>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -35,14 +37,14 @@ export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark:
     setProblem(undefined);
     Promise.all([pageOf(files), geist()]).then(
       (made) => !gone && setHtml(made.join("")),
-      (e: unknown) => !gone && setProblem(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => !gone && setProblem(errorText(e)),
     );
     return () => void (gone = true);
   }, [files]);
   const [height, setHeight] = useState(144);
   const box = useRef<HTMLDivElement>(null);
   const glass = useGlass();
-  /** Tells the frame whether glass is on (frame-glass.tsx). */
+  /** Tells the frame whether glass is on. */
   const tell = useEffectEvent(() => {
     const look = getComputedStyle(document.documentElement);
     const note: GlassNote = { glass, bends: BENDS, surface: look.getPropertyValue("--kit-surface"), shadow: look.getPropertyValue("--shadow-glass") };
@@ -52,5 +54,5 @@ export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark:
   // It says how high it is as it starts, so then it is there to be told. Told the same again, it does nothing.
   const tall = useCallback((said: number) => (setHeight(Math.min(480, Math.max(88, Math.ceil(said)))), tell()), []);
   if (problem) return <p className="view-problem" role="alert">{problem}</p>;
-  return html ? <div ref={box} className="view" style={{ height }}><Frame className="view-frame" title={title} html={html} running runs={runs} dark={dark} onHeight={tall} /></div> : null;
+  return html ? <div ref={box} className="view" style={{ height: fill ? "100%" : height }}><Frame className="view-frame" title={title} html={html} running runs={runs} dark={dark} onHeight={tall} /></div> : null;
 }

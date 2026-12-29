@@ -203,21 +203,25 @@
   container: docs / inline-size;
 }
 .ex-reader {
+  --reader-inset: 40px;
+  --footer-room: 88px;
   scroll-margin-top: var(--header-h, 60px);
   display: grid;
   grid-template-columns: 228px minmax(0, 680px) 184px;
   align-items: start;
   justify-content: center;
   gap: clamp(32px, 4cqw, 64px);
-  padding: 40px 28px 88px;
+  padding: var(--reader-inset) 28px 0;
 }
 .ex-doc, .ex-chapters, .ex-guide-side {
   min-width: 0;
 }
+/* Only the article has bottom padding, so the sticky columns can use the full row down to the footer. */
 .ex-chapters, .ex-guide-side {
+  --sticky-top: calc(var(--reading-top, 60px) + var(--reader-inset));
   position: sticky;
-  top: var(--reader-top);
-  max-height: calc(100dvh - var(--reader-top) - var(--reader-end, 24px));
+  top: var(--sticky-top);
+  max-height: calc(100dvh - var(--sticky-top) - var(--reader-end, 0px) - var(--footer-room));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -225,14 +229,26 @@
 .ex-chapters nav, .ex-guide-side {
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scroll-padding-block: var(--space-8);
 }
 .ex-chapters nav {
   margin-left: -8px;
   padding: 4px 8px;
 }
+@media (max-height: 480px) {
+  .ex-reader {
+    --reader-inset: 12px;
+    --footer-room: 80px;
+  }
+  .ex-chapters {
+    gap: 8px;
+  }
+}
 .ex-browse {
   display: none;
+}
+.ex-chapter-bar {
+  display: contents;
 }
 .ex-skip-article {
   position: absolute;
@@ -284,17 +300,60 @@
 .ex-library-head .ex-source {
   margin-left: auto;
 }
-.ex-chapters > .ex-source {
+.ex-chapter-bar > .ex-source {
   position: absolute;
   top: 0;
   right: 0;
 }
+/* The list, its sections and the phone's row cut off what is above and below them, so the ring goes inside, clear of the icon. */
+.ex-chapters :is(nav a, summary, button):focus-visible {
+  outline-offset: -2px;
+}
 .ex-chapters summary {
-  padding-block: 10px;
+  margin-inline: -4px;
+  padding: 10px 4px;
   font: var(--text-body-strong);
 }
 .ex-chapters details + details {
   border-top: 1px solid var(--line);
+}
+/* Keep the arrows in step with the kit's Fold. */
+@media (prefers-reduced-motion: no-preference) {
+  .ex-chapters[data-motion] {
+    --chapter-motion: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .ex-chapters[data-motion],
+  .ex-chapters[data-motion] details {
+    transition: grid-template-rows var(--chapter-motion);
+  }
+  .ex-chapters[data-motion] :is(summary, .ex-browse) .hs-icon:last-child {
+    transition: transform var(--chapter-motion);
+  }
+  @container docs (max-width: 830px) {
+    .ex-chapters[data-motion] nav {
+      transition:
+        visibility var(--chapter-motion),
+        opacity var(--duration-quick) ease-out;
+    }
+  }
+  @supports selector(details::details-content) {
+    .ex-chapters details {
+      display: grid;
+      grid-template-rows: max-content minmax(0, 0fr);
+      overflow-y: clip;
+    }
+    .ex-chapters details[open] {
+      grid-template-rows: max-content minmax(0, 1fr);
+    }
+    .ex-chapters[data-motion] details::details-content {
+      transition:
+        content-visibility var(--chapter-motion) allow-discrete,
+        opacity var(--duration-quick) ease-out;
+    }
+    .ex-chapters details:not([open])::details-content {
+      opacity: 0;
+    }
+  }
 }
 .ex-chapters .ex-guide-group {
   margin: 14px 0 22px;
@@ -316,6 +375,17 @@
   background: var(--fill-selected);
   color: var(--ink);
   font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ex-chapters :where(details[open]) .ex-guide-group a {
+    transition: background-color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .ex-guide-side {
+    scroll-behavior: smooth;
+  }
+  .ex-guide-side .ex-outline a {
+    transition: color var(--duration-quick) var(--ease-smooth-out);
+  }
 }
 /* Where the article will be, as high as most of a window, so what follows it doesn't jump up and back. */
 .ex-doc-wait {
@@ -447,7 +517,7 @@
 
 /* Prose and the code, screenshots and tables inside it. */
 .ex-doc {
-  padding: 0;
+  padding: 0 0 var(--footer-room);
   font: 400 16px/1.65 var(--font-sans);
   overflow-wrap: anywhere;
 }
@@ -570,6 +640,8 @@
 }
 .ex-find-docs .hs-kbd {
   margin-left: auto;
+  min-width: 20px;
+  height: 20px;
 }
 .ex-doc-search {
   box-sizing: border-box;
@@ -708,32 +780,49 @@
 }
 @container docs (max-width: 830px) {
   .ex-reader {
+    --footer-room: 104px;
     grid-template-columns: minmax(0, 680px);
-    padding: 22px 22px 104px;
+    padding: 22px 22px 0;
     gap: 28px;
   }
   .ex-chapters {
     position: static;
-    flex-direction: row;
+    display: grid;
+    grid-template-rows: max-content minmax(0, 1fr);
+    overflow-y: clip;
+    gap: 0;
+    max-height: none;
+  }
+  .ex-chapter-bar {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px 14px;
-    max-height: none;
+    /* After the shell's first buttons, where they lie over the page (--nav-room). */
+    padding-left: max(0px, calc(var(--nav-room, 0px) - 14px));
   }
   .ex-chapters .ex-docs-back {
     align-self: center;
   }
   /* The mark alone, after the search. */
-  .ex-chapters > .ex-source {
+  .ex-chapter-bar > .ex-source {
     position: relative;
     order: 1;
   }
-  .ex-chapters > .ex-source span {
+  .ex-chapter-bar > .ex-source span {
     display: none;
   }
-  .ex-chapters nav {
-    order: 2;
+  .ex-chapters[data-open="false"] {
+    grid-template-rows: max-content minmax(0, 0fr);
+  }
+  .ex-chapters[data-open="false"] nav {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .ex-chapters[data-open="false"] .ex-guide-group a {
+    transition: none;
   }
   /* No room of its own, so the page is as high with it as without. */
   .ex-reading {
@@ -749,7 +838,7 @@
     gap: 8px;
     min-height: 44px;
     box-sizing: border-box;
-    padding-inline: 22px 12px;
+    padding-inline: max(22px, calc(var(--nav-room, 0px) + 8px)) 12px;
     background: var(--ground);
     border-bottom: 1px solid var(--line-strong);
     font: var(--text-body-strong);
@@ -823,8 +912,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin-right: auto;
-    padding: 10px 2px;
+    margin: 0 auto 0 -4px;
+    padding: 10px 6px;
     background: transparent;
     color: var(--ink-secondary);
     border: 0;
@@ -835,14 +924,11 @@
     transform: rotate(180deg);
   }
   .ex-chapters nav {
-    width: 100%;
+    align-self: start;
     max-height: min(60dvh, 480px);
-    margin: 0;
+    margin: 8px 0 0;
     padding: 4px;
     border-block: 1px solid var(--line-strong);
-  }
-  .ex-chapters nav[data-open="false"] {
-    display: none;
   }
   .ex-chapters .ex-guide-group a {
     padding-block: 9px;
@@ -935,7 +1021,7 @@
   }
 }
 @container docs (max-width: 350px) {
-  .ex-chapters {
+  .ex-chapter-bar {
     column-gap: 8px;
   }
   .ex-chapters .ex-find-docs {
@@ -948,7 +1034,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ex-reading > div {
+  .ex-reading > div,
+  .ex-chapters .ex-guide-group a,
+  .ex-chapters .hs-icon,
+  .ex-chapters .hs-icon * {
     transition: none;
   }
   html {

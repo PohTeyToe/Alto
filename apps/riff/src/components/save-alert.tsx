@@ -1,5 +1,5 @@
 import { CloudOff } from "lucide-react";
-import type { SaveError } from "@/engine/store";
+import type { SaveError } from "../engine/store";
 
 /** Why the recording's last save didn't go through, under the record button. */
 export function SaveAlert({ error }: { error: SaveError }) {

@@ -1,4 +1,5 @@
-import { translate, worldBounds, worldMatrix, worldRotation, type Doc, type Matrix, type Rect, type SceneNode, type Vec } from "../model";
+import { translate, worldBounds, worldMatrix, worldRotation, type Matrix } from "../../shared/model/geometry";
+import type { Doc, Rect, SceneNode, Vec } from "../../shared/model/types";
 
 export type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 

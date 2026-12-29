@@ -16,7 +16,7 @@ alto dev .
 ```
 
 3. Open the development link, sign in and choose **New…** in the file picker. Name the file *First review* and choose **Create**. Keep it private. Anyone who can read this file can see the agent’s note.
-4. Choose **Check sessions**. Allow access to agents if prompted. Choose **Start review**. Check the computer, agent, test folder and message before approving.
+4. Choose **Check sessions**. Allow access to agents if prompted. Choose **Start review**. Check the host, agent, test folder and message before approving.
 5. The page should say **Waiting for the report** until the agent answers. Expect **pass** and a note that mentions `npm run dev`. Open the same file again to check that it kept the result.
 
 To try **fail**, replace the sentence with *This app counts visitors* and make a **new review file**. Each file takes one answer. [End the session](../03-ai-and-agents/05-agents.md#stop-work) when you’re finished.
@@ -179,7 +179,7 @@ function ReviewPage({ worker }) {
           : state.started ? "Waiting for the report" : "No review yet"}</p>
       )}
       {writer && !state.answer && <>
-        <p>The agent can use your computer. Anyone reading this file can see the note.</p>
+        <p>The agent can use the host it runs on. Anyone reading this file can see the note.</p>
         <button disabled={disabled} onClick={() => run(check)}>Check sessions</button>
         {sessions?.length === 0 && (state.started
           ? <p>No live session of yours started here. Check Agents, in Settings.</p>
@@ -218,7 +218,7 @@ open().catch(() => root.render(<p>Could not open the review. Check file access.<
 
 ### Save the first valid report
 
-Only a writer can choose a session. Repeating `begin` for the same person and session leaves the answer intact. If two people start at once, only one session can claim the file. The other session can still run on its computer.
+Only a writer can choose a session. Repeating `begin` for the same person and session leaves the answer intact. If two people start at once, only one session can claim the file. The other session can still run on its host.
 
 `commands.as(caller)` carries the verified caller into `report`. The worker checks the person, their role and their session. An ID supplied in the agent’s text would prove nothing.
 

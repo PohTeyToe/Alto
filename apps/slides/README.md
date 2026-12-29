@@ -3,14 +3,20 @@
 `apps/slides` (did:web:alto-os.com:apps:slides) is slide decks in Markdown, one deck per file, live
 for everyone on the file and for their agents. A line of `---` with a blank line before it starts the next slide, as in
 Marp and reveal.js; without the blank line it is a setext heading, as in any Markdown, and inside a fenced code block it
-is code. A slide whose only lines are an h1 and up to two short lines is a title slide, centered.
+is code. An h1 (`# Title` or `Title` over `===`) with up to two short lines of plain text makes a centered title slide.
+`1.2 million users` counts as a subtitle. A numbered list (`1. First`) keeps the slide left-aligned.
 
-- **The page** (`src/main.tsx`): every slide small, with a "Too long" mark on one that doesn't fit; Edit, the Markdown
+- **The page** (`src/main.tsx`) marks a thumbnail "Too long" if its content is too wide or too tall. Edit shows the Markdown
   beside the slide the caret is in; Present, one slide filling the frame (arrows, Space, Page Up and Down, Home, End,
   Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are alto-ui's Markdown,
-  sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide.
+  sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide. Thumbnail labels,
+  screen reader announcements in Present and the titles agents get from `read` use the first heading's text.
+  They keep link labels and read `Caf&eacute;` as Café. In code spans, punctuation and character references stay literal.
+  Tab moves between thumbnails. Press Enter to present a slide and use its links. When you return to the deck,
+  focus moves to the thumbnail of the slide you were showing.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
-  every change. `backend/src/deck.ts` splits it into slides for both sides. Agents use its MCP tools: `read`, `write`
+  every change. `shared/deck.ts` splits it into slides for both sides. It is kept with LF line breaks, whatever a
+  tool wrote. Agents use its MCP tools: `read`, `write`
   (the whole deck, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
   number and the slide's own `rev` from `read`, so never another slide than the one they read), and `wait_for_events` for `changed`.
 

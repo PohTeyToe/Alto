@@ -5,9 +5,11 @@
 // --- Identity (packages/app-bundle/src/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
-export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;
+export declare function parseDid(
+  id: unknown,
+): { method: "key"; id: string; key: { type: "p384" | "ed25519"; raw: Uint8Array } } | { method: "web"; id: string; host: string; path: string[]; url: string } | { method: "plc"; id: string; url: string } | undefined;
 
-// --- Bundles (workers/cloud/deploy.ts)
+// --- Bundles (workers/cloud/apps/deployment/deploy.ts)
 export interface Release {
   version?: string;
   build?: number;
@@ -18,11 +20,15 @@ export interface VerifiedIdentity {
   signers: string[];
   keys: string[];
   verifiedAt: number;
+  /** The DID document's build floor as read at verifiedAt, when it sets one. */
+  floor?: number;
+  /** The update feeds the DID document lists, as read at verifiedAt. */
+  feeds?: string[];
 }
 export interface OpenWebInfo {
   maxBody: number;
 }
-/** What verifyDeploy makes of a bundle (workers/cloud/deploy.ts Deployed; keep them matching). */
+/** What verifyDeploy makes of a bundle (workers/cloud/apps/deployment/deploy.ts Deployed; keep them matching). */
 export interface Deployed {
   did: string;
   label: string;
@@ -92,7 +98,7 @@ export declare function rangeAnswer(
 export declare class DeployError extends Error {
   readonly code: string;
   readonly status: number;
-  constructor(message: string, code?: string, status?: number);
+  constructor(message: string, code?: string, status?: number, options?: ErrorOptions);
 }
 /**
  * The cloud's deploy checks: signatures, alto.did, label, the DID's keys
@@ -186,8 +192,11 @@ export interface BoxedLiveWorker {
    * stopped between the hook and its record of it runs it again. Make each step safe to repeat.
    */
   upgrade(from: string, to: string): Promise<unknown>;
-  /** Kit 46: the class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it threw. */
-  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<unknown>;
+  /**
+   * Kit 46: the class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it
+   * threw. Kit 67: answers NotReached when the box couldn't be attached, so it was never called: pass that on to Schedules.
+   */
+  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<void | NotReached>;
 }
 /**
  * The modules, for a box, that run `className` out of `code` (a verified bundle's backend module), with `mainModule`
@@ -247,7 +256,7 @@ type BoxAnswers = {
  */
 export declare function boxPlatform(platform: BoxPlatform): (request: Request) => Promise<Response>;
 
-// --- Egress (workers/cloud/egress.ts): the cloud Gateway's rule for what a LiveWorker may fetch
+// --- Egress (workers/cloud/runtime/network/egress.ts): the cloud Gateway's rule for what a LiveWorker may fetch
 /** alto.network: the hosts listed, or "public" (any public host). */
 export type Network = "public" | readonly string[];
 /** checkEgress's answer: the addresses to connect to, or the refusal the app gets (its status and message). */
@@ -291,7 +300,7 @@ export declare function isPrivateAddress(addr: string): boolean;
  */
 export declare function fetchDidDocument(url: URL, fetcher?: (input: string, init?: RequestInit) => Promise<Response>): Promise<Response>;
 
-// --- Actors (workers/dashboard/src/lib/live-workers/model.ts, hosts.ts)
+// --- Actors (packages/protocol/src/live-workers.ts, src/runtime/live-workers/hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];
 export type Role = "owner" | "editor" | "viewer";
 export interface LiveWorkerRef {
@@ -333,7 +342,7 @@ export interface LiveWorkerHostRequest {
   body?: ArrayBuffer;
   signal?: AbortSignal;
 }
-/** An app its host serves: its hash, and its bytes once a host asks for them (workers/dashboard/src/lib/cloud.ts). */
+/** An app its host serves: its hash, and its bytes once a host asks for them (workers/dashboard/src/apps/install/cloud-bundles.ts). */
 export interface LazyBundle {
   hash: string;
   load: () => Promise<ArrayBuffer>;
@@ -345,7 +354,7 @@ export interface HostedApp {
   bundle?: ArrayBuffer;
   hosted?: LazyBundle;
 }
-/** An error in an app's pages, filed to its host (workers/dashboard/src/lib/error-reports.ts). */
+/** An error in an app's pages, filed to its host (packages/protocol/src/error-reports.ts). */
 export interface ErrorReport {
   code: string;
   message: string;
@@ -375,6 +384,10 @@ export interface AppRef {
 }
 export interface HostFile extends LiveWorkerEntry {
   app: AppRef;
+  /** A share link of the user's own file works now (the cloud's list alone). */
+  link?: true;
+  /** The user's own file: somebody gave it its name (the cloud's list alone). */
+  named?: true;
 }
 export interface CloudSide {
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
@@ -389,10 +402,10 @@ export declare function createLiveWorker(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
+  opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string; draft?: boolean; exact?: boolean; once?: string },
 ): Promise<Response>;
 
-// --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
+// --- The shell's host client (workers/dashboard/src/runtime/live-workers/host-client.ts)
 export declare const HOST_API: "/alto-host/v1";
 export declare const DISCOVERY_PATH: "/.well-known/oauth-authorization-server";
 export declare const APP_HEADER: "x-alto-app";
@@ -447,14 +460,14 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   files(signal?: AbortSignal): Promise<HostFile[]>;
   askAgain(): void;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
-  logins(): Promise<HostLogin[]>;
+  logins(signal?: AbortSignal): Promise<HostLogin[]>;
   /** Ends one of them at once. Kit 17. */
   endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   prepareErrorReports(batches?: number): void;
 }
-/** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
+/** One of the person's agents signed in to a host (workers/dashboard/src/runtime/live-workers/host-client.ts). */
 export interface HostLogin {
   id: string;
   agent: string;
@@ -481,7 +494,7 @@ export declare const BUNDLE_HASH: RegExp;
 export declare function sha512Hex(bytes: Uint8Array): Promise<string>;
 export declare function packFiles(files: { path: string; body: Uint8Array | string }[]): Uint8Array;
 
-// --- Schedules (workers/cloud/schedules.ts): env.alto.schedule() and onSchedule(), the same on every host
+// --- Schedules (workers/cloud/runtime/schedules/schedules.ts): env.alto.schedule() and onSchedule(), the same on every host
 export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 export interface ScheduleRuntime {
   /** The supervisor's own SQLite, never the app's. */
@@ -508,7 +521,7 @@ export declare class NotReached {
 }
 /** Resolves when onSchedule resolved, throws when it threw, and answers NotReached when it was never called: that is no try of the schedule's. */
 export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<void | NotReached>;
-export declare const SCHEDULE_LIMITS: { readonly pending: number; readonly dataBytes: number; readonly aheadMs: number; readonly attempts: number; readonly retryMs: number; readonly retryMaxMs: number; readonly batch: number; readonly keyChars: number };
+export declare const SCHEDULE_LIMITS: { readonly pending: number; readonly dataBytes: number; readonly aheadMs: number; readonly attempts: number; readonly retryMs: number; readonly retryMaxMs: number; readonly batch: number; readonly wakeGapMs: number; readonly keyChars: number };
 export interface ScheduleOptions {
   /** Replaces any pending schedule of this actor with the same key. */
   key?: string;
@@ -521,12 +534,21 @@ export declare class Schedules {
   schedule(at: unknown, data: unknown, options?: unknown): Promise<string>;
   cancel(id: unknown): Promise<boolean>;
   arm(): Promise<void>;
+  /**
+   * The runtime's wake was set or deleted by someone else: the next arm(), schedule() or cancel() sets it whatever it was.
+   * run() takes the wake that called it as spent, with none set. So a host that wakes again on its own after a wake that
+   * failed, or that ended "waiting" or NotReached, calls forget() then, or cancelling the last schedule leaves that wake
+   * set. A host whose wake can be set between its coming and run() calls forget() and then arm() after "done".
+   * With alarmApart a cancel never sets or clears the wake, forget() or not: it comes, finds nothing due, and run() sets
+   * the next one, if any.
+   */
+  forget(): void;
   /** The runtime's wake. `deliver` undefined: the actor can't run now; its schedules wait. `canRun`, asked before each delivery and after one that failed: false (the actor was stopped) leaves what is due as it is, on the same try. */
   run(deliver: Deliver | undefined, canRun: () => boolean): Promise<WakeEnd>;
   clear(): void;
 }
 
-// --- Auth (workers/cloud/auth.ts): the adapter a host plugs in
+// --- Auth (workers/cloud/identity/auth/auth.ts): the adapter a host plugs in
 export interface Person {
   id: string;
   name?: string;
@@ -559,7 +581,7 @@ export interface SingleUserOptions {
 }
 /** An agent's name, as the owner gives it on the approve page (`nom`). */
 export declare const AGENT_NAME: RegExp;
-/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (workers/cloud/auth.ts). Kit 17. */
+/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (workers/cloud/identity/auth/auth.ts). Kit 17. */
 export declare const AGENT_SCOPES: {
   readonly "apps:list": string;
   readonly "files:create": string;
@@ -569,7 +591,7 @@ export declare const AGENT_SCOPES: {
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
 export declare function agentScopes(scope: string | null | undefined): AgentScope[] | null;
-/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (workers/cloud/auth.ts). */
+/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (workers/cloud/identity/auth/auth.ts). */
 export interface Login {
   id: string;
   agent: string;
@@ -591,10 +613,14 @@ export interface SingleUserAuth extends AuthAdapter {
   revokeAll(): Promise<void>;
 }
 export declare function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter;
-/** A host with one account's sign-in. It changes its store's logins one at a time within itself: make one for the store and keep it. */
+/**
+ * A host with one account's sign-in. It changes its store's logins one at a time within itself: make one for the store and keep it.
+ * Kit 72: /device/token turns away a code nobody approved, a refresh token no login has and any other grant type before
+ * it looks at the request's proof, so a host needs no check of its own in front.
+ */
 export declare function singleUserAuth(options: SingleUserOptions): SingleUserAuth;
 
-// --- App tokens (workers/cloud/token.ts) and the checks a request passes (workers/cloud/routing.ts)
+// --- App tokens (workers/cloud/identity/auth/token.ts) and the checks a request passes (workers/cloud/routing.ts)
 export interface AppTokenClaims {
   iss: string;
   sub: string;
@@ -646,7 +672,7 @@ export declare function checkShell(
 /** The app DID in an actor's CLI URL, <host>/api/cloud/cli/app/<DID>/actor/<id>[/…]. */
 export declare function cliUrlApp(raw: string): string | undefined;
 
-// --- The webhook relay, a personal host's end (workers/cloud/relay-client.ts)
+// --- The webhook relay, a personal host's end (workers/cloud/agents/relay/relay-client.ts)
 export interface RelayDelivery {
   seq: number;
   at: number;
@@ -679,7 +705,7 @@ export declare function relayClient(options: {
   remove(relay: { id: string }): Promise<void>;
 };
 
-// --- Blobs (workers/cloud/blobs.ts): env.alto.blobs, the same on every host
+// --- Blobs (workers/cloud/files/storage/blobs.ts): env.alto.blobs, the same on every host
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 /** Where the bytes go: named objects, written whole, scoped by the host to one actor. */
 export interface BlobObjects {
@@ -717,14 +743,14 @@ export declare class Blobs {
    * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync). Kit 64: the host passes it;
    * `log`: where it reports trash it couldn't delete.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog });
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog; admit?: (bytes: number, admitted: () => void) => Promise<string | undefined> });
   /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
   room(): BlobRoom;
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
   setRoom(bytes: number): BlobRoom;
   put(key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }): Promise<BlobInfo>;
   /** Kit 36: forward the key from blobHead and blobPart unchanged. For a stream it carries the version Blobs checks. */
-  head(key: unknown): BlobInfo | null;
+  head(key: unknown): (BlobInfo & { version?: string }) | null;
   part(key: unknown, n: unknown): Promise<Uint8Array | null>;
   delete(key: unknown): Promise<boolean>;
   /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
@@ -748,7 +774,7 @@ export declare function committedMove(
   options: { keys: readonly string[]; load?: typeof globalThis.fetch; moves?: string },
 ): Promise<string | undefined>;
 
-// --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
+// --- DBAT (workers/cloud/identity/auth/dbat-record.ts, the dashboard Worker's DBAT broker, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
 export declare const DBAT_TOKEN_TYPE: "alto-dbat+jwt";
 /** A token's lifetime (s): at most 10 minutes. */
 export declare const DBAT_TOKEN_S: number;
@@ -799,11 +825,14 @@ export declare function mintFor(
   key: SigningKey,
   input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean },
   now?: number,
+  subFor?: (sub: string, did: string) => Promise<string | undefined>,
 ): Promise<MintResult>;
 export interface DbatClaims {
   iss: string;
   aud: string;
   sub: string;
+  /** `sub` is the person's id in this app alone, never the account's. */
+  own?: true;
   origin: string;
   scope: "app";
   iat: number;
@@ -817,6 +846,8 @@ export interface DbatCloud {
   dbatJwks(): Promise<{ keys: JsonWebKey[] }>;
   dbatOpen(accessToken: string, sid: string, members?: string): Promise<string | undefined>;
   dbatClose(value: string): Promise<void>;
+  /** Somebody signed out with this access token: it opens no broker any more. */
+  dbatSignOut?(accessToken: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
   /** The sign-in `sid` whose access token this is proved live now (a top-level visit). */
@@ -838,6 +869,11 @@ export interface DbatDeps {
   /** This host's name as its pages show it (the broker's button, the sign-in's question): "Alto" by default. */
   hostName?: string;
   loginUrl?: (back: string) => string;
+  /** Someone without an account whose browser has drafts, in this host's own shell alone. A host without them has none. */
+  guest?: {
+    value: string | undefined;
+    mint(guest: string, requester: Requester, issuer: string): Promise<{ ok: true; token: string; expires_in: number; set?: string } | { ok: false; error: "login_required" }>;
+  };
 }
 export declare const isDbatPath: (p: string) => boolean;
 /** The broker's routes (/.well-known/openid-configuration, /.well-known/jwks.json, /dbat/*), or null for any other path. */
@@ -855,7 +891,7 @@ export declare const APP_SANDBOXES: readonly ["https://{key}.apps.auiusercontent
 
 export declare const KIT_VERSION: number;
 
-// --- Host-owned sign-in (workers/cloud/oauth-signin.ts). Kit 23.
+// --- Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts). Kit 23.
 /** How long a sign-in waits for its code, from its start. */
 export declare const OAUTH_FLOW_MS: number;
 /** The flow cookie: which flow this browser started (set at /start, read at /callback). */
@@ -914,7 +950,7 @@ export declare function cookieOf(header: string | null, name: string): string | 
 /** A page for the person when there is no shell to send them back to. */
 export declare function callbackPage(outcome: string): Response;
 
-// --- Agent sessions (workers/cloud/session-core.ts, agents.ts, custom-connections.ts). Kit 33.
+// --- Agent sessions (workers/cloud/agents/sessions/session-core.ts, files/sharing/agent-grants.ts, integrations/connections/custom.ts). Kit 33.
 /** The `app` a session's OAuth codes, refresh tokens and access tokens name (never a DID). */
 export declare const SESSION_APP: "agent-session";
 /** A session's id: "as_" and 16 random bytes. */
@@ -1002,6 +1038,7 @@ export interface OpenFile {
   url?: string;
   readOnly?: true;
   off?: string[];
+  selected?: string[];
   alias: string;
   app: string;
   lw: string;
@@ -1018,17 +1055,19 @@ export interface OpenFile {
   tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }[];
   events: { name: string; description?: string; payloadSchema?: unknown }[];
 }
+/** Kit 70: without `viewing`. From kit 69 the session keeps every file opened as a viewer to the tools that say readOnlyHint, by its role: a host that still sent the field drops it. */
 export interface FileToOpen {
   alias: string;
   app: string;
   lw: string;
   name: string;
   role: Role;
-  viewing?: true;
   aud: string;
 }
 /** Where a session runs: its storage, alarm, log, its owner's connections and, where it has them, Alto files. */
 export interface SessionPlace {
+  /** Kit 68. Set this only when the host forwards access on open and on PATCH. */
+  toolAccess?: true;
   kv: Kv;
   sql: SessionSql;
   alarm: { get(): Promise<number | null>; set(at: number): Promise<void> };
@@ -1048,6 +1087,8 @@ export interface SessionPlace {
      * took it. Absent: nothing is told.
      */
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
+    /** Tells the file that started the session that its agent ended a turn. Absent: nothing is told. */
+    turnEnded?(f: OpenFile, session: { id: string; owner: string }, turn: { turn: string; at: number; status: "completed" | "failed" | "interrupted" }): Promise<void>;
   };
 }
 /** Who calls the session's MCP server: the token's person, grant, client and expiry (s), as the host checked it. */
@@ -1070,20 +1111,33 @@ export interface CallRow {
 }
 type SessionRefusal = { error: string; message: string; status: number };
 type TokenAnswer = { user: string; role: Role; via: "mcp" | "cli" | "git"; resource: string; refresh: string } | { error: string; description: string };
-/** What SessionCore.setSwitches takes, unchecked: off never without was. */
-export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
+/** Kit 68. A list permits only the selected names. An empty list grants no tools. */
+export type ToolAccess = "all" | "readOnly" | string[];
+/** The unchecked body of a change to the switches on a file or connection. */
+export type SwitchesInput = { refresh?: unknown } & (
+  | { access: unknown; was: unknown; readOnly?: never; off?: never }
+  | ({ access?: never; readOnly?: unknown } & ({ off: unknown; was: unknown } | { off?: never; was?: never }))
+);
 /** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
 export declare class SessionCore {
   constructor(place: SessionPlace);
   /** agentsOpen false: agents open no files until the person turns it on. Absent, a place with files lets them. */
-  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean }): boolean;
+  create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }): boolean;
   view(user: string): {
     id: string;
     name: string;
     at: number;
     url: string;
     ended?: number;
+    why?: "restarted";
+    trashed?: number;
     agentsOpen: boolean;
+    /** Kit 68. The host supports choosing tools when opening a file or connection. */
+    toolAccess?: true;
+    channel?: string[];
+    startedBy?: { app: string; lw: string };
+    pinned?: number;
+    pair?: { host: string; id: string; as?: string };
     logCount: number;
     files: {
       alias: string;
@@ -1103,6 +1157,7 @@ export declare class SessionCore {
       readOnly: boolean;
       viewing?: true;
       off: string[];
+      selected?: string[];
       tools: string[];
       readOnlyTools: string[];
       events: string[];
@@ -1110,15 +1165,15 @@ export declare class SessionCore {
     agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
   } | null;
   /** handle: the person's, whom session.file.opened names as who opened it. Kit 53: `with`: a file of its app open here, by its id, which lists it: it closes with that one. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
-  openFile(user: string, input: FileToOpen & { suggested?: boolean; with?: string }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
-  openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
+  openFile(user: string, input: FileToOpen & { suggested?: boolean; with?: string; access?: ToolAccess }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
+  openConnection(user: string, input: { alias?: string; connection: string; access?: ToolAccess }): Promise<{ file: OpenFile } | SessionRefusal>;
   /** With it go the files opened with it. Kit 55: `unlessLimited`: "limited", and nothing closed, when any of them has switches set. */
   closeFile(user: string, alias: string): boolean;
   closeFile(user: string, alias: string, unlessLimited: boolean): boolean | "limited";
   /**
-   * refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). off comes with
-   * was, off as the page had it: only the tools that differ change. off without was is refused (409 "old-page"), and
-   * nothing changes.
+   * Kit 68. Send access (ToolAccess) with was ({ at, readOnly, off, selected? } from view). Only names that changed
+   * in a selection change here. A stale mode change is refused (409 "old-page"). A refresh alone keeps the switches.
+   * Older pages can still send readOnly or off with was (the previous off list) outside selected mode.
    */
   setSwitches(user: string, alias: string, input: SwitchesInput): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
@@ -1129,7 +1184,7 @@ export declare class SessionCore {
   setPinned(user: string, on: boolean): boolean;
   log(user: string, before?: number, after?: number): CallRow[] | null;
   disconnect(user: string, grant: string): boolean;
-  end(user: string): Promise<boolean>;
+  end(user: string, keep?: boolean, why?: "restarted"): Promise<boolean>;
   cliGrant(user: string, device: string | undefined): Promise<{ grant: string; refresh: string } | null>;
   platformAgentConsent(
     input: { user: string; client: string; name: string; kind: "cimd" | "dcr" | "appos"; via: "mcp" | "cli" | "git"; resource: string; device?: string } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } }),
@@ -1155,7 +1210,7 @@ export type RefusalCode = "bad-request" | "not-configured" | "not-connected" | "
 /** A call Alto won't make; a CustomPlace's egress throws one ("host") for an address it won't reach. */
 export declare class ConnectionRefusal extends Error {
   readonly code: RefusalCode;
-  constructor(code: RefusalCode, message: string);
+  constructor(code: RefusalCode, message: string, options?: ErrorOptions);
 }
 export type ConnectionResult = { ok: ConnectionAnswer } | { refused: RefusalCode; message: string };
 export interface ConnectionInfo {
@@ -1213,7 +1268,7 @@ export declare class CustomConnections {
   /** Kit 50: a new sign-in for connection `id` of `app`, where it was signed in before; finish puts it in the old one's place, and the connection keeps its id. */
   renew(id: string, app: string, redirectUri: string): Promise<{ url: string } | CustomRefused>;
   finish(code: string, state: string, iss?: string): Promise<CustomSummary | CustomRefused>;
-  remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }>;
+  remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string; ended?: boolean }>;
   memberLeft(id: string, user: string): void;
   call(caller: CustomCaller, id: unknown, request: unknown): Promise<ConnectionResult>;
   list(caller: CustomCaller): ConnectionInfo[];

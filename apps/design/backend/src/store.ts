@@ -1,6 +1,7 @@
 import type { Sql } from "@alto-os/sdk/statewire";
 import { Once } from "alto-ui/once-host";
 import { z } from "zod";
+import { pack, unpack, type Snapshot } from "../../shared/snapshot";
 import { apply, blank, readDesign, uid, type Design, type Op } from "../../shared/model";
 
 const name = z.string().trim().min(1).max(100);
@@ -40,7 +41,7 @@ export class Store {
       this.sql("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY, data TEXT UNIQUE NOT NULL)");
       for (const { step } of this.sql("SELECT step FROM versions")) {
         const [row] = this.sql("SELECT body FROM versions WHERE step = ?", step);
-        const doc = this.decode(String(row!.body));
+        const doc = readDesign(unpack(this.hydrate(String(row!.body))));
         this.sql("UPDATE versions SET body = ? WHERE step = ?", JSON.stringify([{ ...first, slot: this.write(doc) }]), step);
       }
     });
@@ -52,7 +53,8 @@ export class Store {
       const [row] = this.sql("SELECT id FROM assets WHERE data = ?", data);
       assets[ref] = Number((row ?? this.sql("INSERT INTO assets (data) VALUES (?) RETURNING id", data)[0]!).id);
     }
-    return Number(this.sql("INSERT INTO sheets (body) VALUES (?) RETURNING id", JSON.stringify({ ...doc, assets }))[0]!.id);
+    const body = JSON.stringify({ ...pack(doc), assets });
+    return Number(this.sql("INSERT INTO sheets (body) VALUES (?) RETURNING id", body)[0]!.id);
   }
 
   private asset(id: number) {
@@ -61,13 +63,13 @@ export class Store {
     return String(row.data);
   }
 
-  private decode(body: string) {
+  private hydrate(body: string): Snapshot | Design {
     const doc = JSON.parse(body);
     doc.assets ??= {};
     for (const [ref, id] of Object.entries(doc.assets)) {
       if (typeof id === "number") doc.assets[ref] = this.asset(id);
     }
-    return readDesign(doc);
+    return doc;
   }
 
   private body(item: Sheet) {
@@ -77,20 +79,18 @@ export class Store {
     return String(row.body);
   }
 
-  page(item: Sheet): Design {
-    return this.decode(this.body(item));
+  snapshot(item: Sheet) {
+    return this.hydrate(this.body(item));
   }
 
-  tree(item: Sheet, compact = false) {
-    const body = this.body(item);
-    const { assets, ...layout } = JSON.parse(body) as Omit<Design, "assets"> & { assets: Record<string, number> };
-    const assetRefs = Object.keys(assets);
-    if (!compact && assetRefs.length) {
-      const [row] = this.sql("SELECT sum(length(assets.data)) AS bytes FROM json_each(?, '$.assets') AS j JOIN assets ON assets.id = j.value", body);
-      compact = Number(row!.bytes) + new TextEncoder().encode(body).length > 1200000;
-    }
-    if (compact) return { design: { ...layout, assets: {} }, assetRefs };
-    return { design: this.decode(body) };
+  page(item: Sheet): Design {
+    return unpack(this.snapshot(item));
+  }
+
+  /** A page without its pictures and fonts, which are megabytes: only their names (readAsset). */
+  tree(item: Sheet) {
+    const { assets, ...layout } = JSON.parse(this.body(item)) as Omit<Snapshot, "assets"> & { assets: Record<string, number> };
+    return { design: unpack({ ...layout, assets: {} }), assetRefs: Object.keys(assets) };
   }
 
   readAsset(item: Sheet, ref: string) {
@@ -132,22 +132,28 @@ export class Store {
         return page.id;
       }
       const base = this.page(page);
-      const additions: Op[] = [];
+      let additions = false;
       for (const [key, value] of Object.entries(doc.tokens)) {
-        if (!Object.hasOwn(base.tokens, key)) additions.push({ type: "token", key, value });
+        if (!Object.hasOwn(base.tokens, key)) additions = true;
         else if (base.tokens[key] !== value) throw new Error("A different value already exists for token " + key + ".");
       }
       for (const [family, weights] of Object.entries(doc.fonts)) for (const [weight, ref] of Object.entries(weights)) {
         const existing = base.fonts[family]?.[weight];
         const value = doc.assets[ref]!;
-        if (!existing) additions.push({ type: "font", family, weight, value });
+        if (!existing) additions = true;
         else if (base.assets[existing] !== value) throw new Error("A different font already exists for " + family + " " + weight + ".");
       }
-      if (additions.length) for (const other of pages) other.slot = this.write(apply(this.page(other), additions));
-      const shared = this.page(page);
-      const fonts = Object.fromEntries(Object.entries(shared.fonts).map(([family, weights]) => [family,
-        Object.fromEntries(Object.entries(weights).map(([weight, ref]) => [weight, doc.fonts[family]?.[weight] ?? shared.assets[ref]]))]));
-      const slot = this.write(readDesign({ ...doc, tokens: shared.tokens, fonts }));
+      const tokens = { ...base.tokens, ...doc.tokens };
+      function combine(target: Design, source: Design) {
+        for (const [family, weights] of Object.entries(source.fonts)) {
+          if (!Object.hasOwn(target.fonts, family)) target.fonts[family] = {};
+          const faces = target.fonts[family]!;
+          for (const [weight, ref] of Object.entries(weights)) faces[weight] ??= source.assets[ref]!;
+        }
+        return readDesign({ ...target, tokens });
+      }
+      if (additions) for (const other of pages) other.slot = this.write(combine(this.page(other), doc));
+      const slot = this.write(combine(doc, base));
       const next = { id: uid(), name: name.parse(changes.name), slot };
       pages.splice(index + 1, 0, next);
       return next.id;

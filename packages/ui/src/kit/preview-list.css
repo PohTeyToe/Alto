@@ -41,55 +41,9 @@
   background: var(--press);
   color: var(--ink);
 }
-.preview-card {
+.preview-list > .preview-card {
   position: absolute;
   top: calc(var(--row) / 2);
   left: min(130px, 100% - 224px);
   z-index: 5;
-  padding: 8px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--track) 70%, transparent);
-  box-shadow: var(--shadow-float);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  pointer-events: none;
-  translate: 0 calc(var(--at) * var(--row) - 50%);
-  transition: translate 350ms var(--ease);
-  animation: preview-in 180ms var(--ease);
-}
-@keyframes preview-in {
-  from {
-    opacity: 0;
-    scale: 0.94;
-  }
-}
-.preview-card > div {
-  position: relative;
-  width: 208px;
-  height: 154px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: var(--surface);
-  perspective: 400px;
-}
-/* The inside of a drum, 100px deep: the one above and the one below come forward. */
-.preview-card img {
-  position: absolute;
-  inset: 23px;
-  width: 162px;
-  height: 108px;
-  border-radius: 8px;
-  object-fit: cover;
-  transform: translateZ(100px) rotateX(calc(var(--from) * 60deg)) translateZ(-100px);
-  transition: transform 450ms var(--ease), opacity 200ms ease-out;
-}
-.preview-card img[data-far] {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .preview-card,
-  .preview-card img {
-    transition: none;
-    animation: none;
-  }
 }

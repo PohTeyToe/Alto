@@ -1,5 +1,5 @@
-// An app's own calls to its backend on this host (/api/cloud/app/*), with its DBAT token (workers/dashboard/dbat.ts
-// hands it out, workers/cloud/app-entry.ts checks it), straight from the app's origin, so they never pass through the
+// An app's own calls to its backend on this host (/api/cloud/app/*), with its DBAT token (the dashboard Worker's DBAT broker
+// hands it out, the cloud's AppEntry checks it), straight from the app's origin, so they never pass through the
 // shell: the spec's "apps reach their backend with their own token". The shell's own relay of an app's handle (same
 // origin, its app token) is unchanged.
 //
@@ -7,10 +7,10 @@
 // when its bearer is a DBAT token. Whether the token is good, for that app, and from the origin it was handed to, is
 // the cloud's to say. Cookies never come along (no Access-Control-Allow-Credentials), and the app reads only its
 // backend's own headers, never the platform's (x-alto-*), but for those its page's client reads (KEPT).
-import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
+import { DBAT_TOKEN_TYPE } from "../cloud/identity/auth/dbat-record";
 import { bearerOf } from "../cloud/routing";
-import { peekTokenType } from "../cloud/token";
-import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
+import { peekTokenType } from "../cloud/identity/auth/token";
+import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Header names a preflight may ask for: tokens, comma separated. */
@@ -62,7 +62,7 @@ export function appPreflight(request: Request, templates: readonly string[]): Re
  * cloud). The page's client hides them from the app's own code.
  */
 const FOR_THE_SHELL = new Set(["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"]);
-/** And for the client itself: the redirect of the app's server, which it asked for (cloud-headers.ts). */
+/** And for the client itself: the redirect of the app's server, which it asked for. */
 const KEPT = new Set([...FOR_THE_SHELL, SERVER_REDIRECT_HEADER]);
 
 export function withAppCors(res: Response, origin: string): Response {

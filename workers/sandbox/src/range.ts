@@ -3,7 +3,7 @@
 import { checkUpdateUrl, devUpdateOrigins } from "../../../packages/app-bundle/src/swbn/updates";
 import { batchRead, cacheKeys, fileKey, type BatchRead, type ByteCache, type FileEntry, type RangeHead } from "../../../packages/app-bundle/src/swbn/range";
 import { equal, hex } from "../../../packages/app-bundle/src/swbn/digest";
-import { bundleFilesUrl } from "../../dashboard/src/lib/bundle-url";
+import { bundleFilesUrl } from "../../../packages/protocol/src/bundle-url";
 
 /**
  * Checked bytes, one cache for the origin's app, keyed by their hash (range.ts fileKey): a new build reads only the

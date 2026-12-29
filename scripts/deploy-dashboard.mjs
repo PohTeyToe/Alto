@@ -8,13 +8,9 @@
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (alto-cli.tgz and .json, appos-cli.tgz and .json, from site.mjs) into it instead
 // The site serves the release under the package's name before the Alto rename too, appos-cli.*: installed CLIs from
-// before 0.1.5 take only that one (workers/dashboard/worker.ts sends them there), newer ones alto-cli.*.
-//   node scripts/deploy-dashboard.mjs promote <dir>   puts the versions upload wrote in <dir> live: with
-//                                                       CLOUDFLARE_API_TOKEN, two API calls (the deployment and the
-//                                                       non-versioned settings, as wrangler versions deploy does), in
-//                                                       ~0.5 s where wrangler's takes ~2 s; else wrangler's
-// The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
-// both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
+// before 0.1.5 take only that one (the Worker sends them there), newer ones alto-cli.*.
+// The deploy builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and puts
+// the versions in <dir> live itself once both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
 // Each version's message is ALTO_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
@@ -23,30 +19,28 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { promote, uploadedVersion } from "./promote.mjs";
-import { readJsonc } from "./jsonc.mjs";
-import { newestBuild } from "./app-store.mjs";
+import { DASHBOARD_CONFIGS as CONFIGS, versionFile as versionFileIn } from "./deploy/promote.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
+import { newestBuild } from "./release/app-store.mjs";
 import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
 import { buildFloorFromDidDocument } from "../packages/app-bundle/src/swbn/identity.ts";
 import { newDocument } from "../workers/dashboard/app-moves.ts";
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
-if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
-  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>] | promote <dir>]");
+if (!["deploy", "upload"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
+  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>]]");
   process.exit(2);
 }
-/** The CLI's release files (packages/cli/scripts/site.mjs). */
+/** The CLI's release files. */
 const CLI_FILES = ["alto-cli.tgz", "alto-cli.json", "appos-cli.tgz", "appos-cli.json"];
 /** The live site, whose CLI release a plain deploy keeps. */
 const LIVE = "https://alto-os.com";
-/** The two Workers, the same build: appos (workers.dev) and alto (alto-os.com). */
-const CONFIGS = ["workers/dashboard/wrangler.jsonc", "workers/dashboard/wrangler.alto.jsonc"];
 const DIST = "workers/dashboard/dist";
 /** Where `wrangler versions upload` writes each Worker's version id, by its Worker name. */
-const versionFile = (config) => join(resolve(dirArg), `${readJsonc(readFileSync(config, "utf8"), config).name}.version.json`);
+const versionFile = (config) => versionFileIn(dirArg, config);
 const sha = process.env.ALTO_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
-// The version's tag is its commit's time (ALTO_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
+// The version's tag is its commit's time (ALTO_DEPLOY_TIME, from the deploy), which the deploy reads back to
 // never put an older commit over a newer one.
 const tag = process.env.ALTO_DEPLOY_TIME ? ["--tag", process.env.ALTO_DEPLOY_TIME] : [];
 
@@ -54,56 +48,73 @@ const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-/** wrangler on each config at once; exits with the first failure once all have ended. */
-async function wranglerEach(args, env = () => ({})) {
-  const codes = await Promise.all(
-    CONFIGS.map(
-      (config) =>
-        new Promise((done) =>
-          spawn("wrangler", [...args, "-c", config, "--env="], { stdio: "inherit", env: { ...process.env, ...env(config) } })
-            .on("error", (e) => (console.error(e.message), done(1)))
-            .on("exit", (code) => done(code ?? 1)),
-        ),
-    ),
-  );
+/**
+ * What a failed upload says when it is worth one more try: the network dropped under it, or wrangler's own retry of
+ * the assets used their completion token a second time (code 100312; Dec 29: main stayed undeployed until the next
+ * push). A refusal of what was sent is neither.
+ */
+const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|The request to Cloudflare's API timed out\.|Unable to resolve Cloudflare's API hostname|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
+
+/**
+ * wrangler on each config. Where they share the terminal, one after the other (an answer reaches the one that asked),
+ * and the first that fails ends it before the next starts. Where their output is read here, at once, and it exits with
+ * the first failure once all have ended. `again`: one that fails for
+ * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe). Only such a call
+ * has its output read here: any other keeps the terminal, where wrangler asks before it overrides something (a config
+ * edited in the dashboard, a secret a variable would replace) and answers yes by itself when it has none.
+ */
+async function wranglerEach(args, env = () => ({}), again) {
+  const one = (config) =>
+    new Promise((done) => {
+      let said = "";
+      const child = spawn("wrangler", [...args, "-c", config, "--env="], { stdio: again ? ["inherit", "pipe", "pipe"] : "inherit", env: { ...process.env, ...env(config) } });
+      child.stdout?.on("data", (d) => (process.stdout.write(d), (said += d)));
+      child.stderr?.on("data", (d) => (process.stderr.write(d), (said += d)));
+      child.on("error", (e) => (console.error(e.message), done({ code: 1, said }))).on("close", (code) => done({ code: code ?? 1, said }));
+    });
+  const each = async (config) => {
+    const first = await one(config);
+    if (first.code === 0 || !again || !AGAIN.test(first.said)) return first.code;
+    console.log(`deploy-dashboard: ${config}'s upload failed for the network or a used token; once more.`);
+    again(config);
+    return (await one(config)).code;
+  };
+  const codes = again ? await Promise.all(CONFIGS.map(each)) : [];
+  if (!again) for (const config of CONFIGS) if (codes.push(await each(config)) && codes.at(-1) !== 0) break;
   const failed = codes.find((c) => c !== 0);
   if (failed !== undefined) process.exit(failed);
 }
 
 checkConfigsMatch();
-if (mode === "promote") {
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (token) await Promise.all(CONFIGS.map((config) => promote(config, uploadedVersion(versionFile(config)), { token })));
-  else for (const config of CONFIGS) run("wrangler", ["versions", "deploy", `${uploadedVersion(versionFile(config))}@100`, "-y", ...message, "-c", config, "--env="]);
-} else {
-  await checkDidFloors();
-  if (cliDir) for (const f of CLI_FILES) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
-  else {
-    run("pnpm", ["dashboard:build"]);
-    if (mode === "deploy") {
-      for (const f of CLI_FILES) {
-        // alto-cli.json answers only a CLI that asks with ?names (workers/dashboard/worker.ts).
-        const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
-        if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
-        writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
-      }
+// An upload puts nothing live, so it goes on meanwhile, and fails with it: what it uploaded is never promoted.
+const floors = checkDidFloors();
+if (mode === "deploy") await floors;
+if (cliDir) for (const f of CLI_FILES) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
+else {
+  run("pnpm", ["dashboard:build"]);
+  if (mode === "deploy") {
+    for (const f of CLI_FILES) {
+      // alto-cli.json answers only a CLI that asks with ?names.
+      const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
+      if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
+      writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
     }
   }
-  // Before anything of this build is live: the versions that don't have its files serve them from there.
-  const kept = keepInBucket();
-  if (mode === "deploy") {
-    await kept;
-    await wranglerEach(["deploy", ...message, ...tag]);
-  } else {
-    mkdirSync(resolve(dirArg), { recursive: true });
-    // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
-    for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-    await Promise.all([kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
-  }
+}
+// Before anything of this build is live: the versions that don't have its files serve them from there.
+const kept = keepInBucket();
+if (mode === "deploy") {
+  await kept;
+  await wranglerEach(["deploy", ...message, ...tag]);
+} else {
+  mkdirSync(resolve(dirArg), { recursive: true });
+  // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
+  for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
+  await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }), (config) => rmSync(versionFile(config), { force: true }))]);
 }
 
 /**
- * Puts this build's hashed files in the bucket alto-built-files (scripts/built-files.mjs): the Workers read it
+ * Puts this build's hashed files in the bucket alto-built-files: the Workers read it
  * (BUILT_FILES in their configs), so without its token nothing is deployed.
  */
 async function keepInBucket() {
@@ -128,7 +139,7 @@ function checkConfigsMatch() {
 
 /**
  * The DID documents this site serves (workers/dashboard/public/apps/<app>/did.json) go out only with a build floor (an
- * AltoUpdates entry's minimumBuild, identity.ts buildFloorFromDidDocument) the App Store has a build at or above:
+ * AltoUpdates entry's minimumBuild, buildFloorFromDidDocument) the App Store has a build at or above:
  * a higher one would stop the app on every device, with no build left to update to.
  */
 async function checkDidFloors() {
@@ -141,7 +152,7 @@ async function checkDidFloors() {
     if (floor === undefined) continue;
     const newest = (await newestBuild(doc.id))?.build ?? 0;
     if (floor > newest) throw new Error(`deploy-dashboard: ${file} sets minimumBuild ${floor}, above ${app}'s newest published build (${newest}). Publish build ${floor} first.`);
-    // The same floor on the app's alto-os.com DID (app-moves.ts), once it has builds: none, and nothing runs it yet.
+    // The same floor on the app's alto-os.com DID, once it has builds: none, and nothing runs it yet.
     const moved = newDocument(doc)?.id;
     const newestMoved = moved && (await newestBuild(moved))?.build;
     if (newestMoved !== undefined && floor > newestMoved) {

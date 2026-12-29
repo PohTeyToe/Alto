@@ -4,16 +4,18 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ## Get back to something
 
-- **Home** brings back your desktop. The Alto logo at the top does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Recents**, **Help & docs** and **Trash**.
+- **Home** brings back your desktop. On a computer it’s first in the sidebar; on a phone, the house at the start of the tabs. The phone’s menu at the top left has **Home**, **Explore**, **Chat**, **Library**, **Docs** and **Trash**, and **Pinned**, **Files** and your apps once you have some.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
-- **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library** from Home.
+- **Files** in the sidebar takes you straight to your files and folders. **Library**, under **Chat**, has every file.
+- **Apps**, in the list under **Files**, has your apps, also those you hide from Home. For a page of every app, also the ones you haven’t added, choose **Search** and type *apps*.
+- For what you opened last, turn on **Recents**: choose **Filter and sort** beside **Files**, then **Show sections → Recents**.
 
 ## Which plus button?
 
-![Two plus buttons on a phone. Alto’s is next to All tabs. Library’s is next to the grid, with its menu open.](../screens/upload.png)
+![Library on a phone. The plus in the top bar is Alto’s. New is Library’s own, with its menu open.](../screens/upload.png)
 
-- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting, or choose **App file** to [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download). On a computer, **New** in the sidebar opens the same tab.
-- **Inside Library**, use the lower **+** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the bottom left before you upload.
+- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting. To [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download), go to Home instead: right-click an empty part of Home, or touch and hold it on a phone, and choose **App file…**. On a computer, **New** in the sidebar opens the same tab.
+- **Inside Library**, use **New** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the top before you upload.
 
 ## Make a file easy to reach
 
@@ -27,7 +29,7 @@ A shortcut is for you. To [share a file](../02-apps-and-files/03-sharing.md#invi
 
 ## Change the way Home looks
 
-Open **Customize** on Home.
+On Home, open the **…** menu at the top right and choose **Customize**.
 
 - Under **Background**, choose a wallpaper for Home and new tabs, or **None** for a plain background. Turn off **Motion** to keep it still.
 - Under **Show apps as**, switch between **Icons** and **List**. **Icon size** is available on a computer and in list view on a phone.
@@ -55,6 +57,6 @@ These work when Alto has focus. An app can handle its own keys. If a shortcut do
 
 ## Settings and help
 
-Choose **Help & docs** in the sidebar or the top-left menu on a phone. You can also open **New** and type *help* or *troubleshooting*. Both work signed out.
+Choose **Docs** in the sidebar or the top-left menu on a phone. You can also open **New** and type *help* or *troubleshooting*. Both work signed out.
 
-For **Settings**, open the account menu at the bottom left. It shows your name or **Sign in**. Switch between **Light**, **Dark** and **System** there. On Home, **Help** in that menu also offers tips and a video. [Set up your other devices and notifications](04-devices.md).
+For **Settings**, open the account menu at the bottom left. It shows your name or **Sign in**. Switch between **Light**, **Dark** and **System** at its foot, or in **Customize**. On Home, **Help** in that menu also offers tips and a video. [Set up your other devices and notifications](04-devices.md).

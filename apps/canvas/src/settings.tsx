@@ -1,7 +1,7 @@
 // The settings, in a panel beside the board: the board's own (its ground, its grid, what snaps, and what a new item
 // starts as), which are in the file and the same for everyone on it, and this device's, which stay here.
 import { ChoiceField, NumberField, Panel, Switch } from "alto-ui/kit";
-import { BACKGROUNDS, COLORS, GRIDS, SIZES, type Background, type Settings } from "../backend/src/board";
+import { BACKGROUNDS, COLORS, GRIDS, SIZES, type Background, type Settings } from "../shared/board";
 import { ColorField, FILL_ROWS, SHEETS, FontField, HeadField, Named, RouteField, WidthField } from "./pickers";
 
 const GROUNDS: Record<Background, string> = { plain: "Plain", dots: "Dots", grid: "Grid", lines: "Lines" };

@@ -8,7 +8,8 @@
 import { rangeHash } from "../../../packages/app-bundle/src/swbn/range";
 import { sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { verifyStoredHead } from "../../../packages/app-bundle/src/swbn/verify";
-import { COMPANION_PARAM, SW_PATH, companionOrigin } from "./config";
+import { COMPANION_PARAM, companionOrigin } from "./config";
+import { registerAppWorker } from "./service-worker";
 import { eraseOrigin } from "./erase";
 import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, writeRange, writeUrlBundle } from "./store";
 
@@ -38,7 +39,6 @@ async function install(db: IDBDatabase, { kind, meta }: CompanionBundle, bytes: 
 export async function startCompanion(app: string, say: (text: string) => void): Promise<void> {
   say("This page runs only inside its app.");
   if (window.parent === window) return;
-  const registration = navigator.serviceWorker.register(SW_PATH, { scope: "/" }).then(() => navigator.serviceWorker.ready);
   const db = await openStore();
   const have = (await readRange(db))?.hash ?? (await readUrlBundle(db))?.bundleHash;
   const answer = await new Promise<Answer>((resolve) => {
@@ -49,7 +49,6 @@ export async function startCompanion(app: string, say: (text: string) => void): 
   });
   if (answer.type === "alto:companion-erase") {
     db.close();
-    await registration.catch(() => {});
     const error = await eraseOrigin().then(
       () => undefined,
       (e: unknown) => (e instanceof Error ? e.message : String(e)),
@@ -60,11 +59,9 @@ export async function startCompanion(app: string, say: (text: string) => void): 
   try {
     if (!answer.companion) throw new Error(answer.error ?? "The app sent no bundle.");
     const pin = companionPin(answer.companion);
-    if (pin !== have) {
-      if (!answer.bundle) throw new Error("The app sent no bundle.");
-      await install(db, answer.companion, new Uint8Array(answer.bundle));
-    }
-    const active = (await registration).active;
+    const bundle = pin === have ? undefined : answer.bundle;
+    if (pin !== have && !bundle) throw new Error("The app sent no bundle.");
+    const [{ active }] = await Promise.all([registerAppWorker(), bundle && install(db, answer.companion, new Uint8Array(bundle))]);
     if (!active) throw new Error("The service worker didn't start.");
     const nonce = crypto.randomUUID();
     await new Promise((resolve) => {

@@ -1,66 +1,80 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
+import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./identity/did/did-alias";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
-import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
+import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./identity/auth/auth";
 import { labelForId, labelForUrl, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
-import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./deploy";
-import { normalizeAppUrl } from "../dashboard/src/lib/remote";
+import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./apps/deployment/deploy";
+import { normalizeAppUrl } from "../../packages/protocol/src/remote-app-url";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
-import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./oauth-signin";
-import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { membershipNow, oauthRoute } from "./oauth-routes";
-import { accountsMembership } from "./accounts-membership";
-import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
-import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
-import { relayRoute } from "./relay";
-import { RESTORING } from "./restore";
-import { cutAnswer, isRestart, toRunner } from "./runner-reset";
-import { leaving, readJson, readRequestCapped } from "./bodies";
-import { modelCall } from "./ai";
-import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { parseLimitAlone, parsePolicy } from "./ai-account";
+import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./identity/oauth/sign-in";
+import { parseLiveWorkerId, type Role } from "../../packages/protocol/src/live-workers";
+import { membershipNow, oauthRoute } from "./identity/oauth/routes";
+import { accountsMembership } from "./identity/auth/accounts-membership";
+import { DISCORD_GATE, DISCORD_GATE_LISTED, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";
+import { liveFileRoute } from "./files/live/livefile";
+import { relayRoute } from "./agents/relay/relay";
+import { RESTORING } from "./identity/recovery/restore";
+import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";
+import { leaving, readJson, readRequestCapped } from "./platform/bodies";
+import { modelCall } from "./ai/gateway";
+import { MAX_AI_REQUEST } from "../../packages/protocol/src/ai-call";
+import { parseLimitAlone, parsePolicy } from "./ai/account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
-import { adminRoute } from "./admin-changes";
-import { mintCall, mintDeploy, mintOrigin, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
-import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
+import { endLines } from "./agents/sessions/assistant-line";
+import { adminRoute } from "./identity/accounts/admin-changes";
+import { mintOrigin, mintPublic } from "./identity/did/documents";
+import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
+import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
-import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
-import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
-import { providerOf } from "./providers";
+import { membersOnly, parseConnectionPolicy, type CustomInput } from "./integrations/connections/account";
+import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./integrations/connections/connections";
+import { providerOf } from "./integrations/connections/providers";
 import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
-import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
-import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
+import type { AiDecision, AiSummary, SpendLimit } from "../../packages/ai/src/limits";
+import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./apps/deployment/secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
-import { ROOT, fileAtAddress, filesOnceAt } from "./drive";
-import { filePeople } from "./files/people";
-import { filesAsTheyCome, listFiles } from "./files/list";
-import { homeWrites } from "./home-layout";
+import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
+import { filePeople } from "./files/drive/people";
+import { filesAsTheyCome, listFiles } from "./files/drive/list";
+import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
-import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/lib/timings";
-import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
-import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
-import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../../packages/protocol/src/error-reports";
+import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
+import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../packages/protocol/src/perf-reports";
+import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
+import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
-import type { AppPerson } from "./people";
+import type { AppStore } from "./apps/store/app-store";
+import type { AppPerson } from "./identity/accounts/people";
+import type { Holder } from "./identity/accounts/handles";
+import type { Refused } from "./identity/accounts/directory";
 import { NO_STORE, fail, json } from "./answers";
-import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
-import { agentsRoute } from "./agent-sessions-routes";
-import { agentbaseHostRoute, registerHost } from "./agentbase";
-import { SESSION_APP } from "./agent-sessions";
+import { RECOVERY_LOG_PAGE } from "./identity/recovery/recovery-log-page";
+import { agentsRoute } from "./agents/sessions/routes";
+import { assistantFilesRoute } from "./agents/assistant-files";
+import { agentbaseHostRoute, linesOn, named, registerHost } from "./agents/sessions/agentbase";
+import { SESSION_APP } from "./agents/sessions/protocol";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";
-import { NOT_OFFERED, isOffered } from "./offers";
-import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins } from "./worker";
+import { NOT_OFFERED, isOffered } from "./apps/store/offers";
+import type { Drive, DriveOp } from "./files/drive/owner";
+import { type Env, LIMITS, shellOrigins } from "./platform/config";
+import type { Profile } from "./files/sharing/inbox";
+import { aiBudget, aiGrant } from "./ai/budget";
+import { bundleKey, getPublicWith } from "./apps/store/bundles";
+import { jsonBody, safeDecode } from "./runtime/requests";
+import { log } from "./platform/log";
+import { overBuilds } from "./platform/quota";
+import { platformKeys } from "./identity/keys";
 import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates";
-import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
-import { ipBucket } from "../dashboard/src/livefile/protocol";
-import { guestCookie, guestOf, isGuest } from "./guest-id";
-import { handOverRoute } from "./hand-over";
-import { guestApp, guestBusy, guestRoute, guestToken } from "./guest";
+import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../../packages/protocol/src/cloud-headers";
+import { ipBucket, NO_NEW_LINKS } from "../dashboard/src/files/livefile/protocol";
+import { guestCookie, guestOf, isGuest } from "./files/guests/guest-id";
+import { handOverRoute } from "./files/sharing/hand-over";
+import { guestApp, guestBusy, guestRoute, guestToken } from "./files/guests/guest";
 
 class BodyTooBig extends Error {}
 
@@ -83,8 +97,8 @@ function aiApp(app: string): boolean {
 }
 
 /**
- * How each refusal answers (workers/cloud/connections.ts): what the shell tells the person, or the app. Only
- * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/lib/cloud-refusal.ts).
+ * How each refusal answers (workers/cloud/integrations/connections/connections.ts): what the shell tells the person, or the app. Only
+ * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/platform/cloud/refusal.ts).
  */
 const REFUSAL_STATUS: Record<RefusalCode, number> = {
   "bad-request": 400,
@@ -142,11 +156,11 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
     if (op === "save") return { op, app, id, name: body!.name, folder: str(body!.folder) ?? ROOT };
     return { op, app, id, folder: str(body!.folder) ?? ROOT, ...(from !== undefined ? { from } : {}) };
   }
-  // A folder's look goes along as it came: drive.ts says what one is.
+  // A folder's look goes along as it came: drive/tree.ts says what one is.
   const look = { ...(body?.color !== undefined ? { color: body.color } : {}), ...(body?.icon !== undefined ? { icon: body.icon } : {}) };
   if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT, ...look };
   if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}), ...look };
-  if (op === "rmdir" && id) return { op, id };
+  if (op === "rmdir" && id) return { op, id, ...(body!.all === true ? { all: true } : {}) };
   return undefined;
 }
 
@@ -182,7 +196,7 @@ export function decidedBy(request: Request): By | undefined {
 }
 
 /**
- * Web push (workers/cloud/push.ts), for the shell (workers/dashboard/src/lib/push.ts): GET /push, the key it subscribes
+ * Web push (workers/cloud/push.ts), for the shell (workers/dashboard/src/runtime/capabilities/push.ts): GET /push, the key it subscribes
  * with and each app's notifications grant; PUT /push/apps { [did]: { allowed, name } | null }, from its grant outbox,
  * taken only over an earlier decision (decidedAt) and answering the one that stands; PUT /push/devices, a device's
  * subscription as PushSubscription.toJSON() gives it, with its browser's userAgent for its label; DELETE /push/devices
@@ -342,9 +356,9 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
  * { role, app } (app null: Alto's own). No app reaches these: an app's origin has no path to ShellEntry, so a role
  * changes only in Settings.
  */
-async function rolesRoute(request: Request, user: string, exports: any): Promise<Response> {
+async function rolesRoute(request: Request, user: string, env: Env, exports: any): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
-  if (request.method === "GET") return json(await workspace.roles());
+  if (request.method === "GET") return json({ ...(await workspace.roles()), ...(linesOn(env, user) ? { hosts: true as const } : {}), ...(named(env.ALTO_ASSISTANT_FILES, user) ? { files: true as const } : {}) });
   if (request.method !== "PUT") return fail("not-found", "Not found", 404);
   let body: Record<string, unknown>;
   try {
@@ -354,6 +368,8 @@ async function rolesRoute(request: Request, user: string, exports: any): Promise
   }
   const r = await pickHolder(exports, user, body.role, body.app ?? null);
   if (r instanceof Response) return r;
+  // The app that was the assistant reads no agent from here on.
+  if (body.role === "assistant") await endLines(exports, env, user, "ended");
   log("role-set", { role: body.role, app: body.app ?? null });
   return json(r);
 }
@@ -552,14 +568,17 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   return fail("not-found", "Not found", 404);
 }
 
-/** The DBAT key (KeyStore "dbat"): kept once read, as keyCache is (workers/cloud/worker.ts platformKeys). */
+/** The DBAT key (KeyStore "dbat"): kept once read, as keyCache is (workers/cloud/identity/keys.ts platformKeys). */
 let dbatKeyCache: { signing: SigningKey; jwk: JsonWebKey } | undefined;
 
 /** What an access token says of itself. Only of one that #person has just verified. */
 const claimsIn = (accessToken: string) => JSON.parse(new TextDecoder().decode(fromBase64(accessToken.split(".")[1]!))) as { iat: number; sid?: string };
 
+/** An app's store as another object calls it: only the named calls, so the type check says which of the two (#storeOf, #storeToRead) a read belongs to. */
+type StoreCalls<K extends keyof AppStore> = { [M in K]: AppStore[M] extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never };
+
 export class ShellEntry extends WorkerEntrypoint<Env> {
-  // --- DBAT (workers/cloud/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
+  // --- DBAT (workers/cloud/identity/auth/dbat.ts): the dashboard's broker routes call these.
 
   async #dbatKey(): Promise<{ signing: SigningKey; jwk: JsonWebKey }> {
     if (dbatKeyCache) return dbatKeyCache;
@@ -595,13 +614,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Somebody signed out, with this access token of the sign-in. Until their browser has the answer it still sends that
-   * token's cookie, which would open a new broker (workers/dashboard/dbat.ts mint). Not by the broker cookie: a browser may
+   * token's cookie, which would open a new broker (the DBAT broker's `mint`). Not by the broker cookie: a browser may
    * have none.
    */
   async dbatSignOut(accessToken: string): Promise<void> {
     const sub = await this.#dbatPerson(accessToken).catch(() => undefined);
     const { sid, iat } = claimsIn(accessToken);
     if (sub && sid) await this.#dbatStore(sub).signedOut(sid, iat);
+    // What their chat app had open to their computers from there ends too; another device's asks again.
+    if (sub) await endLines(this.ctx.exports, this.env, sub, "again");
   }
 
   /** Sign-out, or the sign-in gone: ends the broker cookie's sign-in and its refresh cookies. */
@@ -617,7 +638,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return true;
   }
 
-  /** A top-level visit proved the sign-in `sid` live (workers/cloud/dbat-sessions.ts DBAT_SEEN_MS). */
+  /** A top-level visit proved the sign-in `sid` live (workers/cloud/identity/auth/dbat-sessions.ts DBAT_SEEN_MS). */
   async dbatSeen(accessToken: string, sid: string, members?: string): Promise<void> {
     const sub = await this.#dbatPerson(accessToken, members).catch(() => undefined);
     if (sub) await this.#dbatStore(sub).seen(sid);
@@ -629,15 +650,21 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/dbat.ts mintFor), each
+   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/identity/auth/dbat-record.ts mintFor), each
    * checking the sign-in it came from (cloudDbatStore): `current` is the sign-in the request carried in this host's own
    * shell (null: none), undefined in another site's.
    */
   async dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult> {
     if (!shellOrigins(this.env).includes(input.issuer)) return { ok: false, error: "invalid_request" };
     const { current, ...mint } = input;
+    // What the token needs besides the person's own record, read at once: nothing here uses the cookie or makes a token.
+    const key = this.#dbatKey();
+    key.catch(() => {});
+    // Where the app's data is kept: read again below if this fails.
+    const kept = "did" in input.requester ? storageDid(this.ctx.exports, input.requester.did).catch(() => {}) : undefined;
     // An app's token names the person by their id in that app (people.ts).
     const idIn = async (sub: string, did: string) => {
+      await kept;
       const store = await this.#storeOf(did);
       for (let tries = 1; ; tries++) {
         try {
@@ -651,7 +678,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (sub && (await this.#closing(sub))) return { ok: false, error: "login_required" };
     let r: MintResult;
     try {
-      r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await this.#dbatKey()).signing, mint, undefined, idIn);
+      r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await key).signing, mint, undefined, idIn);
     } catch (e) {
       // No token rather than one naming the account: the broker asks again from its own cookie.
       log("dbat-error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
@@ -703,6 +730,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return access;
   }
 
+  /**
+   * The same for a request the dashboard sent with DISCORD_GATE: whoever its list names passes too (discord.ts listed).
+   * A Directory a deploy behind has no listedNow() for some minutes: nobody is listed then.
+   */
+  async #gateAccess(request: Request, user: string): Promise<DiscordAccess> {
+    const list = request.headers.get(DISCORD_GATE_LISTED);
+    if (list && (await this.ctx.exports.Directory.getByName("all").listedNow(user, list).catch(() => false))) return "member";
+    return this.#discordAccess(user);
+  }
+
   /** Whether `user` may use Alto now, while the gate is on. */
   discordAccess(user: string, pressed = false): Promise<DiscordAccess> {
     return this.#discordAccess(user, pressed);
@@ -718,7 +755,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return discordFinish(this.#discordStore(), this.env, user, state, code, redirect, log, (p) => this.ctx.waitUntil(p));
   }
 
-  /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/renewals.ts). */
+  /** The dashboard's record of sign-in renewals (SignInRenewals). */
   renewalGet(id: string): Promise<string | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").get(id);
   }
@@ -727,7 +764,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return this.ctx.exports.SignInRenewals.getByName("host").put(id, value);
   }
 
-  /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/renewals.ts). */
+  /** Installed apps' sign-in hand-offs (SignInRenewals). */
   handoffBegin(id: string, value: string, key: string): Promise<boolean> {
     return this.ctx.exports.SignInRenewals.getByName("host").handoffBegin(id, value, key);
   }
@@ -750,12 +787,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
   async storeFeed(did: string): Promise<Upload[]> {
-    return (await this.#storeOf(did)).published(did);
+    return (await this.#storeToRead(did)).published(did);
   }
 
   /** `did`'s app's store, under the DID its data is kept by (did-alias.ts). */
-  async #storeOf(did: string): Promise<any> {
+  async #storeOf(did: string): Promise<StoreCalls<"fetch" | "partOpen" | "peopleOf" | "remove" | "setSecrets">> {
     return storeOf(this.ctx.exports, did);
+  }
+
+  /** The same, only to read public builds from: doesn't wait for the list of moved apps while this isolate has a recent one. */
+  #storeToRead(did: string): Promise<StoreCalls<"get" | "latest" | "published">> {
+    return storeOf(this.ctx.exports, did, (work) => this.ctx.waitUntil(work));
   }
 
   /**
@@ -795,10 +837,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** The person a verified accounts token names, with the name and avatar it carries. */
   async #person(request: Request): Promise<({ sub: string; handle?: string } & Profile) | undefined> {
-    // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/auth.ts, verifyRequest).
+    // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/identity/auth/auth.ts, verifyRequest).
     if (!/^(Bearer|DPoP) /.test(request.headers.get("authorization") ?? "")) return undefined;
-    // This host's auth adapter (workers/cloud/auth.ts): assistant-ui accounts.
-    // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
+    // This host's auth adapter (workers/cloud/identity/auth/auth.ts): assistant-ui accounts.
+    // Shared between requests, safely (workers/cloud/identity/auth/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(request, (promise) => this.ctx.waitUntil(promise));
     if (p && isGuest(p.id)) return undefined;
@@ -807,7 +849,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (p && by !== null && by !== p.id) throw new OtherPerson();
     // Before anything of theirs is written.
     if (p && (await this.#closing(p.id))) throw new AccountClosing();
-    // Kept for agents' refreshes (oauth-routes.ts memberNow), from every verified sign-in, a refused one too (first, so
+    // Kept for agents' refreshes (oauth/routes.ts memberNow), from every verified sign-in, a refused one too (first, so
     // a sign-in that no longer passes replaces a record that did); written when it changed, once per person per isolate.
     const membership = p && membershipOf(p);
     if (p && membership) {
@@ -826,7 +868,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
     if (p?.confirmed === false) throw new Unconfirmed();
     // The Discord gate (discord.ts), on the same requests.
-    if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#discordAccess(p.id)) !== "member") throw new NotInDiscord();
+    if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#gateAccess(request, p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
@@ -910,7 +952,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth-signin.ts), from the person's
+   * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth/sign-in.ts), from the person's
    * browser: the dashboard forwards the session (as for /api/cloud) and the flow cookie (DBCR_FLOW_HEADER).
    */
   async #dbcr(request: Request, app: string, route: "start" | "callback"): Promise<Response> {
@@ -952,7 +994,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/error-reports.ts): { app, reports }, `app` a
+   * Errors in the signed-in person's shell and its apps' pages (packages/protocol/src/error-reports.ts): { app, reports }, `app` a
    * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
    * sent it isn't logged.
    */
@@ -964,7 +1006,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Slow spots in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/perf-reports.ts): { app,
+   * Slow spots in the signed-in person's shell and its apps' pages (packages/protocol/src/perf-reports.ts): { app,
    * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
    * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
    */
@@ -987,7 +1029,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/lib/timings.ts): counts by fixed
+   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/platform/telemetry/timings.ts): counts by fixed
    * words, one shell-timings line in Workers Logs, which nomOS adds up. The line doesn't say who sent it. Counted per person.
    */
   async #shellTimings(request: Request, user: string): Promise<Response> {
@@ -1021,8 +1063,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
-   * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir.
+   * The person's file tree (workers/cloud/files/drive/tree.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
+   * rename, move, save, mkdir, folder (rename or move one, or change its look), rmdir (`all`: with the folders in it).
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
@@ -1081,10 +1123,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const latest =/^\/bundles\/([^/]+)\/latest$/.exec(path);
     if (latest && request.method === "GET") {
       // The newest build anyone ran with this cloud. Public, but the dashboard keeps the hash of a store-only app's for
-      // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
+      // members (the dashboard Worker's storeOnlyLatest): the hash is what opens a build.
       const did = didIn(latest[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const r: Deployed | null = await (await this.#storeOf(did)).latest();
+      const r: Deployed | null = await (await this.#storeToRead(did)).latest();
       return r
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
@@ -1129,7 +1171,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const hashes = a < 0 || b < 0 ? undefined : await (logPath[1] === "inclusion" ? recovery.inclusion(a, b) : recovery.consistency(a, b));
       return hashes ? json({ hashes }, 200, open) : fail("bad-request", "The log has no such tree or entry.", 400);
     }
-    // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
+    // Mint's public files (workers/cloud/apps/publishing/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
     // there for whoever is given its link (Mint's page and CLI print it), and nothing in Alto reads it.
     // On the host their DIDs name alone, never alto-os.com.
@@ -1184,11 +1226,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (m) {
       const did = didIn(m[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const store = await this.#storeOf(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
       // share link, or a feed that lists the build, fetches it.
       if (request.method === "GET" && m[2] && m[3]) {
-        const r: Deployed | null = await store.get(m[2]);
+        const r: Deployed | null = await (await this.#storeToRead(did)).get(m[2]);
         return r
           ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
           : fail("not-found", "Unknown bundle.", 404);
@@ -1202,7 +1243,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         // A body that doesn't say its size counts as the most one may be.
         const over = await overBuilds(this.ctx.exports, by, Math.min(Number(request.headers.get("content-length")) || BUNDLE_MAX_BYTES, BUNDLE_MAX_BYTES));
         if (over) return over;
-        return store.fetch(
+        return (await this.#storeOf(did)).fetch(
           new Request(`https://store/put?did=${encodeURIComponent(did)}&by=${encodeURIComponent(by)}`, {
             method: "POST",
             body: request.body,
@@ -1246,13 +1287,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const r = await (await this.#storeOf(did)).remove(did, Number(q.get("at")), signature);
       return "error" in r ? fail(r.error, r.message, r.status) : json(r);
     }
-    // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
+    // An app server's secrets: the publisher's signature is the credential (workers/cloud/apps/deployment/secrets.ts).
     const sec = /^\/secrets\/([^/]+)$/.exec(path);
     if (sec && request.method === "POST") {
       const did = didIn(sec[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      // An app's secrets have a size of their own (secrets.ts), but anyone can make apps: so many uploads per network,
-      // as live files, in a count apart from theirs. No address: a dashboard a deploy behind, for some minutes.
+      // An app's secrets have a size of their own (secrets.ts), but anyone can make apps: so many uploads per network
+      // (FileQuota's own limits). No address: a dashboard a deploy behind, for some minutes.
       const ip = request.headers.get(CLIENT_IP_HEADER);
       const quota: { ok: boolean; retryAfter?: number } = ip === null ? { ok: true } : await this.ctx.exports.FileQuota.getByName(`secrets:${ipBucket(ip)}`).take();
       if (!quota.ok) {
@@ -1275,7 +1316,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
       return json(r);
     }
-    // The webhook relay for hosts only their owner reaches (workers/cloud/relay.ts): a sender's delivery needs no
+    // The webhook relay for hosts only their owner reaches (workers/cloud/agents/relay/relay.ts): a sender's delivery needs no
     // sign-in (the URL's key); the host's own calls carry its owner's accounts token, like a CLI's.
     if (path.startsWith("/hook/relay/") || path === "/cli/relay" || path.startsWith("/cli/relay/")) {
       const owner = path.startsWith("/cli/") ? await this.#user(request) : undefined;
@@ -1304,14 +1345,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         { whole: false },
       );
     }
-    // Alto as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no
+    // Alto as the OAuth server for agents (workers/cloud/identity/oauth/routes.ts): the public endpoints need no
     // sign-in; the consent page's calls check it themselves.
     const oauth = await oauthRoute(request, path, {
       origin: shellOrigins(this.env)[0] ?? "",
       exports: this.ctx.exports,
       keys: () => platformKeys(this.ctx.exports),
       accounts: accountsMembership(this.env, log),
-      discord: (u) => this.#discordAccess(u),
+      discord: (u) => this.#gateAccess(request, u),
       fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
       ownHost: (h) => {
         const hostOf = (o: string | undefined) => {
@@ -1332,23 +1373,23 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       log,
     });
     if (oauth) return oauth;
-    // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. Making one does (below).
+    // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. None is made any more (below).
     const file = await liveFileRoute(request, path, this.ctx.exports);
     if (file) return file;
-    // Host-owned sign-in (oauth-signin.ts): the provider sends the person's browser back here with the code for an app's
+    // Host-owned sign-in (oauth/sign-in.ts): the provider sends the person's browser back here with the code for an app's
     // file; it goes to that file's backend, which redeems it, only for the file's owner signed in here.
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
     // An Agentbase host's own calls (agentbase.ts): its token is the credential, no person's sign-in.
-    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), discord: (u) => this.#discordAccess(u), log }));
+    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), discord: (u) => this.#gateAccess(request, u), log }));
     if (host) return host;
     const person = await this.#person(request);
     const user = person?.sub;
     if (path === "/me" && request.method === "GET") {
-      // Their handle (workers/cloud/handles.ts), claimed from their email's local part the first time.
+      // Their handle (workers/cloud/identity/accounts/handles.ts), claimed from their email's local part the first time.
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
-    if (path === "/files" && request.method === "POST") return user ? createLiveFile(request, this.ctx.exports) : fail("signed-out", SHARE_SIGNED_IN, 401);
+    if (path === "/files" && request.method === "POST") return fail("no-new-links", NO_NEW_LINKS, 410);
     // People without an account (guest.ts): these, and an app token for their drafts. All else below is for who is signed in.
     if (path === "/guest" || path.startsWith("/guest/")) return guestRoute(request, path, user, this.env, this.ctx.exports);
     if (!user && path === "/token" && request.method === "POST" && request.headers.get(GUEST_HEADER)) {
@@ -1396,28 +1437,37 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/publish") return this.#publish(request, user);
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
-      // Invite by handle: the person it names, with what Alto shows of them. Never an email.
+      // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
+      // (workers/dashboard/src/pages/person.tsx): one they had before too, answered with the one they have, if they made
+      // that one public (handles.ts confirm) or ask themselves. To anyone else it is one nobody has.
       let handle: string;
       try {
         handle = cleanHandle(decodeURIComponent(who[1]));
       } catch {
         return fail("no-person", "No one has that handle.", 404);
       }
-      const id: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle);
+      const names = this.ctx.exports.Directory.getByName("all");
+      const now: string | null | Refused = await names.userOf(handle, false, user);
+      if (now && typeof now === "object") return fail(now.error.code, now.error.message, now.error.status);
+      const holder: Holder | null = !now && new URL(request.url).searchParams.has("past") ? await names.holder(handle) : null;
+      // A deleted account's last handle stands for itself there, and is nobody's here.
+      const past = holder && holder.current !== handle && (holder.confirmed || holder.user === user) ? holder : null;
+      const id = now ?? past?.user;
       if (!id) return fail("no-person", `No one has the handle @${handle}.`, 404);
+      handle = past?.current ?? handle;
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
-    // Mint (workers/cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
+    // Mint (workers/cloud/apps/publishing/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
     // /cli/mint/sign-parts: the same for a build over the cap, in parts. /cli/mint/sign-secrets: a secrets upload's payload.
     if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
-    // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
+    // The person's file tree (workers/cloud/files/drive/tree.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
-    // Their Home, the same on all their devices (workers/cloud/home-layout.ts), for the shell alone: POST /home sends a
+    // Their Home, the same on all their devices (workers/cloud/files/drive/home-layout.ts), for the shell alone: POST /home sends a
     // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes, and
     // {"t":"say","text"}, Alto's own word on something they did (Drive say).
     if (path === "/home" && request.method === "POST") {
@@ -1459,7 +1509,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/actors" && request.method === "GET") {
       // The user's LiveWorkers of every app and their Trash, with their folders and their agent sessions in Trash
-      // (files/list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
+      // (drive/list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
       const listed = await listFiles(this.ctx.exports, user, person!.handle);
       this.ctx.waitUntil(listed.logged);
       if (new URL(request.url).searchParams.has("parts")) return filesAsTheyCome(listed);
@@ -1469,8 +1519,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (all.some((p) => "silent" in p)) return fail("unavailable", "The Alto cloud didn't answer. Try again.", 503);
       return json({ ...head, files: all.flatMap((p) => ("files" in p ? p.files : [])), trash: all.flatMap((p) => ("files" in p ? p.trash : [])) });
     }
-    // Who is in each of the user's shared files, by the file's id: Browse alone asks (files/people.ts).
-    if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user) });
+    // Who is in each of the user's shared files, by the file's id: Browse alone asks (drive/people.ts).
+    if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user, request.headers) });
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
@@ -1478,7 +1528,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // agentbase login: this person's machine becomes one of their Agentbase hosts (agentbase.ts), on their device login.
     if (path === "/cli/agentbase/hosts" && request.method === "POST") return registerHost(this.env, user, this.ctx.exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
     if (path === "/agents" || path.startsWith("/agents/") || path === "/cli/agents" || path.startsWith("/cli/agents/")) {
-      return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports, env: this.env });
+      return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), {
+        origin: shellOrigins(this.env)[0] ?? "",
+        exports: this.ctx.exports,
+        env: this.env,
+        signedOut: async () => {
+          const { sid, iat } = claimsIn((request.headers.get("authorization") ?? "").replace(/^\S+ /, ""));
+          return !!sid && (await this.#dbatStore(user).isSignedOut(sid, iat));
+        },
+      });
     }
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports, (p) => this.ctx.waitUntil(p));
     // The other shells this person let open their apps with this account (/dbat/signin's Allow): GET lists them, DELETE { origin } takes one back.
@@ -1491,17 +1549,31 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // An admin of Alto's changes for someone else (admin-changes.ts).
     if (/^(\/cli)?\/admin\//.test(path)) return adminRoute(request, path, user, this.env, this.ctx.exports);
-    if (path === "/roles") return rolesRoute(request, user, this.ctx.exports);
+    if (path === "/assistant-files") {
+      if (!named(this.env.ALTO_ASSISTANT_FILES, user)) return fail("unavailable", "This isn't switched on.", 403);
+      return assistantFilesRoute(request, user, this.ctx.exports, () => objectBody(request, 4096));
+    }
+    if (path === "/roles") return rolesRoute(request, user, this.env, this.ctx.exports);
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
-      return json({ notifications: await this.#newest((await this.ctx.exports.Inbox.getByName(user).list()) as { app: string; path?: string }[]) });
+      const inbox = this.ctx.exports.Inbox.getByName(user);
+      const [list, read] = await Promise.all([inbox.list() as Promise<{ app: string; path?: string }[]>, inbox.noticesRead()]);
+      return json({ notifications: await this.#newest(list), read });
     }
-    // They saw what an admin of Alto changed (Inbox addAdminNotice).
-    if (path === "/notifications/seen" && request.method === "POST") {
-      const key = ((await jsonBody(request)) as { key?: unknown } | null)?.key;
-      if (typeof key !== "string") return fail("bad-request", "Send { key }.", 400);
-      await this.ctx.exports.Inbox.getByName(user).seenAdminNotice(key);
+    // They looked at their notices: none up to `at` is new to them.
+    if (path === "/notifications/read" && request.method === "POST") {
+      const at = ((await jsonBody(request)) as { at?: unknown } | null)?.at;
+      if (typeof at !== "number" || !Number.isFinite(at)) return fail("bad-request", "Send { at }.", 400);
+      // Never past now, which would hide what is still to come.
+      return json({ read: await this.ctx.exports.Inbox.getByName(user).noticesRead(Math.min(at, Date.now())) });
+    }
+    // They put one away (Inbox dismissNotice).
+    if (path === "/notifications" && request.method === "DELETE") {
+      const n = (await jsonBody(request)) as { key?: unknown; app?: unknown; at?: unknown; held?: unknown } | null;
+      if (typeof n?.app !== "string" || typeof n.at !== "number" || (n.key !== undefined && typeof n.key !== "string")) return fail("bad-request", "Send { app, at, key, held }.", 400);
+      // Kept under the DID the app had then (did-alias.ts), listed by its newest.
+      await this.ctx.exports.Inbox.getByName(user).dismissNotice({ app: await storageDid(this.ctx.exports, n.app), at: n.at, key: n.key, held: n.held === true });
       return json({ ok: true });
     }
     if (path === "/hand-overs" || path.startsWith("/hand-overs/")) return handOverRoute(request, path, user, this.env, this.ctx.exports);

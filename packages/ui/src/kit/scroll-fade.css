@@ -1,4 +1,4 @@
-/* ScrollFade (scroll-fade.tsx): what scrolls fades out at an edge while there is more past it. */
+/* ScrollFade: what scrolls fades out at an edge while there is more past it. */
 
 /* --before and --after are how much of an edge fades: nothing at the end of what scrolls. */
 .scroll-fade {

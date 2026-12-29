@@ -2,7 +2,7 @@
 // store). Tells Alto, which then boots the app the long way. It says nothing
 // but that, so it goes to whatever page frames it. On an app's companion
 // origin it gets the app's bundle from the app instead (companion.ts).
-import type { EmptyMessage } from "../../dashboard/src/lib/empty-reason";
+import type { EmptyMessage } from "../../../packages/protocol/src/empty-reason";
 import { companionApp } from "./config";
 
 const msg = document.getElementById("msg")!;

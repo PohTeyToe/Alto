@@ -1,17 +1,17 @@
 // Code: Code-OSS's web workbench as an Alto app (did:web:alto-os.com:apps:code). The
 // workbench is built from source by `node apps/code/workbench/build.ts` into public/vscode/; this config
-// builds the page that starts it and its built-in extensions (extensions/, collected by builtins.ts), each into
+// builds the page that starts it and its built-in extensions (extensions/), each into
 // <name>/ next to the page: extension.ts as extension.js, CommonJS, which is how the extension host loads a web
 // extension, with `vscode` its own; the folder's other files as they are; and the files its assets.mts makes.
-// It puts the terminal's Linux in linux/ (linux/vite.ts, from linux.json), and finishes the workbench's
-// extension host page (workbench/extension-host-page.ts).
+// It puts the terminal's Linux in linux/ (from linux.json), and finishes the workbench's
+// extension host page.
 import { readFileSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { build, type InlineConfig, type Plugin } from "vite";
 import { linux } from "./linux/vite.ts";
 import { staticApp } from "../static-app.vite.ts";
-import { afterBuild } from "../../scripts/after-build.ts";
+import { afterBuild } from "../../scripts/build/after-build.ts";
 import { type BuiltinAssets, collectBuiltins, type LocalBuiltin, workbenchBuiltins } from "./builtins.ts";
 import { EXTENSION_HOST_PAGE, extensionHostPage } from "./workbench/extension-host-page.ts";
 
@@ -39,7 +39,7 @@ const extension = (builtin: LocalBuiltin, write: boolean): InlineConfig => ({
 const assetsOf = async (builtin: LocalBuiltin): Promise<BuiltinAssets> =>
   builtin.assets ? ((await import(builtin.assets)) as { default: BuiltinAssets }).default : {};
 
-/** The page's list of them, for the workbench's options (src/options/builtins.ts). */
+/** The page's list of them, for the workbench's options. */
 function builtinList(): Plugin {
   const id = "virtual:code-builtins";
   return {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { alto, type VoiceEvent } from "@alto-os/sdk";
-import type { Utterance } from "@shared/protocol";
+import type { Utterance } from "../../shared/protocol";
 
 export type TranscriptionStatus = "idle" | "connecting" | "listening" | "error";
 

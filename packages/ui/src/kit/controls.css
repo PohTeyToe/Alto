@@ -1,6 +1,6 @@
 /*
- * The kit's bars and what they hold: pills, icon buttons with their tooltips, and Segments. In the kit's tokens that
- * Alto's shell has too (shared.css --kit-*), so the shell draws the same without the rest of kit.css.
+ * The kit's bars and what they hold: pills, icon buttons with their tooltips, and Segments. In the shared --kit-* tokens that
+ * Alto's shell has too, so the shell draws the same without the rest of the base kit.
  */
 /* Pills: what the bars are made of. A 32px pill holds 28px round buttons, 2px apart. */
 .pill {
@@ -14,12 +14,23 @@
   background: var(--kit-surface);
   box-shadow: var(--kit-shadow-pill);
 }
-button.pill:is(:hover, :focus-visible, [data-open]) {
+button.pill:is(:hover, :focus-visible, [data-open]),
+button.agent-dots.is-pill:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: light-dark(#f3f3f3, #333333);
 }
 button.pill[aria-disabled="true"] {
   background: var(--kit-surface);
   color: var(--kit-ink-4);
+}
+/* The app's mark. */
+.pill-app {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.pill-app > img {
+  width: 20px;
+  height: 20px;
 }
 .pill-line {
   flex: none;
@@ -186,4 +197,9 @@ button.pill[aria-disabled="true"] {
 }
 .pill.is-words > svg {
   flex: none;
+}
+.pill.is-words > img {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }

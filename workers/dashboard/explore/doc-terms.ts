@@ -1,7 +1,7 @@
 // Alternative names people use for a page or a task. Explore can use these without loading the articles.
 // A #heading points the docs search to the step that answers the question.
 // A term of one word matches longer queries with that word too: "tokens" would take "oauth tokens" along.
-// Another spelling of a word ("e-mail") goes in doc-matches.ts normalize().
+// Another spelling of a word ("e-mail") goes in the matcher's normalize().
 export const docTerms: Record<string, string[]> = {
   "what-is-alto": ["alto", "overview", "browser desktop", "operating system", "replace Windows"],
   "what-is-alto#keep-your-work": ["quit Safari", "close Safari"],
@@ -60,6 +60,7 @@ export const docTerms: Record<string, string[]> = {
   "stickies": ["sticky notes", "stickies", "post it", "grocery list", "packing list"],
   "pages-comments": ["pages", "comment", "comments", "leave comments", "add comment", "checklist"],
   "slides-deck": ["slides", "slide show", "presentation"],
+  "sheets-budget": ["sheets", "spreadsheet", "formula", "budget", "csv"],
   "frame-export": ["frame", "export a picture"],
   "community": ["group chat", "channels", "private channel"],
   "community#who-can-post": ["announcements", "moderators", "make admin"],
@@ -67,7 +68,7 @@ export const docTerms: Record<string, string[]> = {
   "community#hand-the-conversation-to-a-new-owner": ["community messages", "save chat history", "download a copy of a community"],
   "pages-comments#ask-about-a-particular-line": ["add a comment", "resolve a comment", "resolved comments", "resolved threads", "reopen a comment"],
   "agent-integration#share-a-selection": ["selected text", "text selection", "share selected text"],
-  "pages-comments#ask-alto-to-edit-the-page": ["ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai", "can AI read comments", "AI see resolved threads", "AI see resolved comments", "assistant see resolved comments", "AI selected text", "Pages model context"],
+  "pages-comments#ask-pages-to-edit-the-page": ["ask pages", "ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai", "can AI read comments", "AI see resolved threads", "AI see resolved comments", "assistant see resolved comments", "AI selected text", "Pages model context"],
   "pages-comments#write-a-skill-for-an-agent": ["skill", "skills", "SKILL.md", "agent instructions", "skill template", "download skill", "export as SKILL.md"],
   "ask-alto": ["assistant", "face icon", "chat", "summarize", "summarise"],
   "ask-alto#start-a-conversation": ["change model", "choose model", "ask or plan", "chat modes", "model picker"],
@@ -82,7 +83,7 @@ export const docTerms: Record<string, string[]> = {
   "ai-and-voice#remove-a-key": ["remove api key", "delete api key", "delete key", "change api key", "revoke key", "device key"],
   "ai-and-voice#can-google-answer-instead": ["providers without a key", "answer instead", "fallback provider"],
   "ai-and-voice#use-another-provider": ["ai gateway", "change provider", "default provider", "another provider", "openai", "gpt", "gemini", "google ai", "model provider"],
-  "agents": ["codex", "claude code", "pair a phone", "pairing", "connect computer"],
+  "agents": ["codex", "claude code", "pair a phone", "pairing", "connect computer", "connect host", "your computers"],
   "agents#start-from-a-phone-or-browser": ["remote start", "remote computer"],
   "agents#stop-work": ["stop agent", "cancel agent", "end session"],
   "connect-an-agent": ["remote mcp", "connect chatgpt", "connect claude", "mcp oauth", "add mcp server"],
@@ -103,11 +104,11 @@ export const docTerms: Record<string, string[]> = {
   "publish-an-app#take-the-page-down": ["unpublish", "delist"],
   "embed-an-app": ["embed on website", "host an app", "iframe", "put an app on my site"],
   "embed-an-app#what-happened": ["unsigned bundle", "move bundle", "embed storage", "embedded voice"],
-  "host-options#handle-permissions": ["custom permission prompt", "permission popup"],
-  "host-options#update-a-signed-app": ["update an embed", "stage an update", "update iframe"],
+  "embed-options#handle-permissions": ["custom permission prompt", "permission popup"],
+  "embed-options#update-a-signed-app": ["update an embed", "stage an update", "update iframe"],
   "app-sdk": ["@alto-os/sdk"],
   "app-sdk#window-and-navigation": ["needs-user-gesture"],
-  "host-api": ["@alto-os/host"],
+  "shell-api": ["@alto-os/shell", "@alto-os/host", "host api"],
   "statewire-api": ["@alto-os/sdk/statewire"],
   "sdk#open-a-link": ["open external page", "new tab", "mailto", "external link"],
   "fork-an-app": ["fork", "remix", "copy app", "source code"],
@@ -152,7 +153,7 @@ export const docTerms: Record<string, string[]> = {
   "build-tools#pack-a-folder": ["bundle html", "pack folder"],
   "sdk-ai": ["language model", "stream response", "model output", "alto ai"],
   "sdk-ai#usage-and-errors": ["usage event", "session usage", "per-call usage", "LanguageModel usage"],
-  "host-api#load-and-error-callbacks": ["onVerified", "onLog", "onLoad", "onError", "embed callbacks"],
+  "shell-api#load-and-error-callbacks": ["onVerified", "onLog", "onLoad", "onError", "embed callbacks"],
   "sdk-files#current-file": ["file.id", "file.actor", "live file id", "worker id"],
   "sdk-files#file-cleanup": ["onLiveFileRemoved", "local file deleted"],
   "sdk-files#sharing-and-access": ["LiveWorker access", "access change", "onAccess", "lost file access", "worker role", "clear file cache"],
@@ -169,7 +170,7 @@ export const keywordsFor = (slug: string) => byPage[slug] ?? [];
 
 /**
  * What someone can ask to be rid of ("delete this app"), and the section that says how. The thing named decides, before
- * any other word: instructions for another one can cost more than was meant (doc-matches.ts removalOf).
+ * any other word: instructions for another one can cost more than was meant (removalOf).
  */
 export const removals: Record<string, string> = {
   "apps#hide-or-remove-an-app": "app application",
@@ -185,5 +186,5 @@ export const removals: Record<string, string> = {
   "your-data#close-your-account": "account",
 };
 
-/** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (doc-matches.ts withSomeone). */
+/** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (withSomeone). */
 export const people = "jo sam ada boss manager colleague coworker teammate student".split(" ");

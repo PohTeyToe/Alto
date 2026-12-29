@@ -1,16 +1,16 @@
-// The menu a sign opens in a field that keeps the focus: Pages' "/" and "@" (apps/pages), and the "@" of an assistant's
+// The menu a sign opens in a field that keeps the focus: Pages' "/" and "@", and the "@" of an assistant's
 // field, there and in Chat. What it offers is the app's own; here are its rows, its tabs, its keys, and in a plain text
 // field, where the "@" is and what is typed after it (useAt).
 import type { Linkable } from "@alto-os/sdk";
 import { DashboardSquare01Icon, Message01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, isValidElement, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { fileIcon } from "../file-icon";
-import { commitFirst, composing, escapes } from "../keys";
+import { fileIcon } from "../files/file-icon";
+import { commitFirst, composing, escapes } from "../input/keys";
 import { Icon, type AnyIcon } from "./icons";
 import { ScrollFade } from "./scroll-fade";
 
-/** One thing to pick. `about`: a few words at its end. `group`: the section it is in; one with none stands first, under no name. */
-export type SignRow = { kind: string; label: string; icon?: ReactNode | AnyIcon; about?: string; group: string; href?: string };
+/** One thing to pick. `about`: a few words at its end. `typed`: what to type in its place. `group`: the section it is in; one with none stands first, under no name. */
+export type SignRow = { kind: string; label: string; icon?: ReactNode | AnyIcon; about?: string; typed?: string; group: string; href?: string };
 
 /** The icon of something to link to (alto.files.links()): its file's, or what it is. */
 export const linkIcon = (x: Pick<Linkable, "kind" | "app" | "name">): AnyIcon => (x.kind === "file" ? fileIcon(x.app, x.name) : x.kind === "chat" ? Message01Icon : DashboardSquare01Icon);
@@ -47,6 +47,7 @@ export function SignRows<T extends SignRow>({ rows, at, onAt, onPick, named, lin
         {isValidElement(k.icon) ? <span className="slash-face">{k.icon}</span> : k.icon ? <Icon name={k.icon as AnyIcon} size={16} /> : null}
         <span>{k.label}</span>
         {k.about && <small>{k.about}</small>}
+        {k.typed && <kbd>{k.typed}</kbd>}
       </div>
     </Fragment>
   ));
@@ -72,7 +73,7 @@ export function SignMenu<T extends SignRow, Tab extends string>({ label, tabs, t
 }
 
 /**
- * What floats over the page while `show`: it comes in (sign-menu.css, .floats) and, a little quicker, goes the way it
+ * What floats over the page while `show`: it comes in (.floats) and, a little quicker, goes the way it
  * came, showing as it goes what it showed last. `children` is asked only while it shows.
  */
 export function Float({ show, children }: { show: boolean; children: () => ReactNode }) {
@@ -147,8 +148,11 @@ export function useAt(field: RefObject<Field | null>, words: string, onWords: (w
     close,
     toggle: () => {
       if (sign) return close();
-      const from = Math.min(caret, words.length);
-      onWords(`${words.slice(0, from)}@${words.slice(from)}`);
+      const to = Math.min(caret, words.length);
+      // Apart from the word before it: what is named within a word is no tag.
+      const gap = to && !/\s/.test(words[to - 1]!) ? " " : "";
+      const from = to + gap.length;
+      onWords(`${words.slice(0, to)}${gap}@${words.slice(to)}`);
       setSign({ from, put: true });
       move(from + 1);
       // With a finger the keyboard stays away: the menu is there to be pressed.

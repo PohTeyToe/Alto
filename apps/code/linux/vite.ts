@@ -1,6 +1,6 @@
-// linux/vite: what index.ts boots, in Code's build, under linux/: unkernel's kernel,
+// linux/vite: what the page's Linux boots, in Code's build, under linux/: unkernel's kernel,
 // gzipped (13.3 MB, 5.0 MB so), its licenses (GPL-2.0 for Linux and BusyBox) and SOURCE.md, which names the source and
-// carries the written offer (source.ts). The app's distro image goes in through its public/linux/ (image.ts). `vite`
+// carries the written offer. The app's distro image goes in through its public/linux/. `vite`
 // serves the same files.
 //
 //   plugins: [...linux(resolve(import.meta.dirname, "linux.json"))]
@@ -23,7 +23,7 @@ export function linux(configFile: string): Plugin[] {
   return [
     {
       // unkernel names its kernel and its GL and Vulkan renderers next to itself (`new URL("./…", import.meta.url)`),
-      // which Vite would put in the bundle as they are. index.ts passes the kernel, gzipped, and asks for neither
+      // which Vite would put in the bundle as they are. The page's Linux passes the kernel, gzipped, and asks for neither
       // renderer, so they stay out.
       name: "alto-linux-assets-out",
       enforce: "pre",

@@ -12,11 +12,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State, Wire } from "../backend/src/host";
+import { unpack, type Snapshot } from "../shared/snapshot";
 import type { Change, PageEdit } from "../backend/src/store";
 import type { Viewport } from "../../shared/viewport";
 import { download } from "./project";
 import { DesignAssistant } from "./assistant";
-import { Bar } from "./bar";
+import { FileBar } from "alto-ui/file-bar";
 import { elementOf } from "./canvas";
 import { snapshot } from "./capture";
 import { fontRules } from "../shared/output";
@@ -53,13 +54,16 @@ function File({ worker }: { worker: LiveWorker }) {
   const page = item?.id;
   useEffect(() => { if (page && requested !== page) choose(page); }, [page, requested]);
   const [views] = useState(() => new Map<string, Viewport>());
+  const pageScroll = useRef(0);
+  const [layersOpen, showLayers] = useState(innerWidth >= 1100);
   const [retry, reload] = useState(0);
   const [problem, fail] = useState("");
   const live = connection.status === "connected";
-  const detail = useSyncExternalStore(
+  const loaded = useSyncExternalStore(
     (listen) => documents?.subscribe(listen) ?? (() => {}),
-    () => page ? documents?.get("default", [page]) as Detail | undefined : undefined,
+    () => page ? documents?.get("default", [page]) as { slot: number; doc: Snapshot | Design } | undefined : undefined,
   );
+  const detail = useMemo(() => loaded && { slot: loaded.slot, doc: unpack(loaded.doc) }, [loaded]);
   current.current = detail;
   useEffect(() => {
     if (!page || !live) return;
@@ -79,10 +83,10 @@ function File({ worker }: { worker: LiveWorker }) {
     ...wire, doc, page, here: wire.here.filter((p) => p.page === page),
     drawing: wire.drawing?.page === page ? wire.drawing : null,
   } : undefined;
-  const [chosen, setChosen] = useState<{ page?: string; id?: string }>({});
-  const selection = chosen.page === page ? chosen.id : undefined;
-  const select = (id?: string) => setChosen({ page, id });
-  const selected = state && layers(state.doc.boards).find((n) => n.id === selection);
+  const [chosen, setChosen] = useState<{ page?: string; ids: string[] }>({ ids: [] });
+  const selectedIds = chosen.page === page ? chosen.ids : [];
+  const select = (ids: string[]) => setChosen({ page, ids });
+  const selected = state && layers(state.doc.boards).find((n) => n.id === selectedIds[0]);
   const active = selected?.id;
   const context = useCallback((protocol: string, said: Record<string, unknown>) => setContext(protocol, { ...said, page, selected: active ?? null }), [setContext, page, active]);
   const people = useHere(worker, wire?.here, context);
@@ -179,15 +183,13 @@ function File({ worker }: { worker: LiveWorker }) {
   return <>
     {working && canEdit && <div className="pill is-words design-working" role="status"><ShimmerText>Working on the design…</ShimmerText></div>}
     {fonts && <style>{fonts}</style>}
-    {!state && <Bar />}
+    {!state && <FileBar />}
     {!state && problem ? <div className="alone" role="alert">{problem}
         <button className="outline-btn" onClick={() => reload(retry + 1)}>Try again</button></div> :
       !state && connection.degraded ? <Waiting worker={worker} connection={connection} what="design" /> :
       <SkeletonReveal loading={!state} skeleton={<div className="alone"><Skeleton width={240} height={160} /></div>}>
-        {state && <main className="design-editor"><Editor key={state.page} {...{ views, choose, manage, importPages, backup, worker, state, canEdit, me, selected, select, people, edit, run }}>
-          <AskAlto assistant={assistant} about={canEdit ? "Describe a screen or change the selected layer." : "Ask about this design."}
-            placeholder={canEdit ? "What would you like to design?" : "Ask about this design"}
-            starts={canEdit ? ["Design a sign in screen", "Create a podcast player for iPhone", "Make three variations on the right"] : ["Explain this layout", "Review the typography"]} />
+        {state && <main className="design-editor"><Editor key={state.page} {...{ views, pageScroll, layersOpen, showLayers, choose, manage, importPages, backup, worker, state, canEdit, me, selectedIds, select, people, edit, run }}>
+          <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this design" : "Ask about this design"} />
         </Editor></main>}
       </SkeletonReveal>}
     {unsaved && <div className="design-unsaved">
@@ -205,7 +207,7 @@ async function start() {
     if (!id) throw new Error("Open a Design file from Alto.");
     root.render(<File worker={await alto.liveWorkers.open(id)} />);
   } catch (e) {
-    root.render(<><Bar /><div className="alone" role="alert">{errorText(e)}</div></>);
+    root.render(<><FileBar /><div className="alone" role="alert">{errorText(e)}</div></>);
   }
 }
 void start();

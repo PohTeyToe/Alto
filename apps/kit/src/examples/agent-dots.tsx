@@ -1,7 +1,7 @@
 import { AgentDots } from "alto-ui/kit";
 import { useState } from "react";
 
-const LOOKS = [{ name: "Follows" }, { name: "Writing", looking: true }, { name: "Speaking", speaking: true }, { name: "Large", size: 56 }];
+const LOOKS = [{ name: "Waiting" }, { name: "Writing", looking: true }, { name: "Speaking", speaking: true }, { name: "Large", size: 56 }];
 
 export default function Eyes() {
   const [, setAsked] = useState(0);

@@ -1,9 +1,10 @@
-// The bar: the app, a field to find a component, what the page adds at its end, and for a file Share.
+// The bar: the registry by its file's name, a field to find a component, what the page adds at its end, and for a file Share.
 import { DropletIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { AppName } from "alto-ui/app-name";
-import { IconButton, SharePill, TextField } from "alto-ui/kit";
+import { alto } from "@alto-os/sdk";
+import { Bar, cx, IconButton, SharePill, TextField } from "alto-ui/kit";
 import { ThemeToggle } from "alto-ui/kit/theme";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Mark } from "../../kit/src/mark";
 import { setGlass, useGlass } from "./glass";
 
@@ -12,31 +13,58 @@ function GlassToggle() {
   return <IconButton icon={DropletIcon} label="Liquid glass" on={on} onClick={() => setGlass(!on)} />;
 }
 
-export const Bar = ({ query, onQuery, viewOnly, onShare, children }: { query?: string; onQuery?: (query: string) => void; viewOnly?: boolean; onShare?: () => void; children?: ReactNode }) => (
-  <header className="bar">
-    <div className="bar-side">
-      <span className="pill kit-mark">
-        <Mark />
-        <span className="sr-only"><AppName /></span>
-      </span>
-      {onQuery && (
-        <div className="registry-find">
-          <TextField label="Search components" placeholder="Search" icon={Search01Icon} clear value={query ?? ""} onChange={(e) => onQuery(e.target.value)} />
-        </div>
-      )}
-    </div>
-    <div className="bar-side">
-      {viewOnly && (
-        <p className="pill is-words">
-          <span>View only</span>
-        </p>
-      )}
-      {children}
-      <div className="pill">
-        <GlassToggle />
-        <ThemeToggle />
-      </div>
-      {onShare && <SharePill people={[]} onPeople={() => {}} onShare={onShare} />}
-    </div>
-  </header>
+/** How everything is drawn: on glass, and light or dark. */
+export const Looks = () => (
+  <div className="pill looks">
+    <GlassToggle />
+    <ThemeToggle />
+  </div>
 );
+
+/** What the person called this registry; nothing until it has a name. */
+function useName(file?: string) {
+  const [name, setName] = useState<string>();
+  useEffect(() => {
+    if (!file) return;
+    const load = () => void alto.files.list().then((all) => setName(all.find((one) => one.actor === file)?.name), () => {});
+    load();
+    // It may be renamed in Alto meanwhile.
+    addEventListener("focus", load);
+    return () => removeEventListener("focus", load);
+  }, [file]);
+  return name;
+}
+
+/** `file`: its LiveWorker's id. */
+export function AppBar({ file, query, onQuery, viewOnly, onShare, children }: { file?: string; query?: string; onQuery?: (query: string) => void; viewOnly?: boolean; onShare?: () => void; children?: ReactNode }) {
+  const name = useName(file);
+  return (
+    <Bar
+      left={
+        <>
+          <span className={cx("pill kit-mark", name && "is-named")}>
+            <Mark />
+            {name ? <span className="registry-name">{name}</span> : <span className="sr-only"><AppName /></span>}
+          </span>
+          {onQuery && (
+            <div className="registry-find">
+              <TextField label="Search components" placeholder="Search" icon={Search01Icon} clear value={query ?? ""} onChange={(e) => onQuery(e.target.value)} />
+            </div>
+          )}
+        </>
+      }
+      right={
+        <>
+          {viewOnly && (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+          {children}
+          <Looks />
+          {onShare && <SharePill people={[]} onPeople={() => {}} onShare={onShare} />}
+        </>
+      }
+    />
+  );
+}

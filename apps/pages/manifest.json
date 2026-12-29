@@ -9,6 +9,16 @@
     "apis": ["files", "ai", "microphone"],
     "did": "did:web:alto-os.com:apps:pages",
     "extension": "pages",
+    "templates": [
+      { "name": "Meet Alto", "path": "/?template=Meet%20Alto" },
+      { "name": "Guide to Pages", "path": "/?template=Guide%20to%20Pages" },
+      { "name": "App plan", "path": "/?template=App%20plan" },
+      { "name": "Launch week", "path": "/?template=Launch%20week" },
+      { "name": "Meeting notes", "path": "/?template=Meeting%20notes" },
+      { "name": "Decision", "path": "/?template=Decision" },
+      { "name": "Components", "path": "/?template=Components" },
+      { "name": "Make an Alto app", "path": "/?template=Make%20an%20Alto%20app" }
+    ],
     "update": "https://alto-os.com/apps/pages/feed.json",
     "actors": { "Pages": { "main": "backend.js" } },
     "mcp": true,

@@ -3,7 +3,7 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, icon, cover, coverMotion, pinned, parent, skill, blocks: { [id]: block }, order: [id], files: { [path]: text }, comments: [comment], peers: [who has it open] }
+//   State   { title, icon, cover, coverMotion, pinned, parent, look, skill, blocks: { [id]: block }, order: [id], files: { [path]: text }, comments: [comment], peers: [who has it open] }
 //   Tools   below: each says itself what it does and takes
 //   Events  changed   the page or its comments changed, in a browser or by an agent
 //
@@ -18,12 +18,13 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { Here, type OpenIn } from "alto-ui/here-host";
-import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { addComment, apply, editComment, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type Where } from "./doc";
-import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "./tools";
+import { addComment, apply, editComment, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, mediaOf, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
+import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "../../shared/tools";
 import { notDone } from "alto-ui/as-seen";
+import { GIVING, isSeen, type Named, type Seen } from "../../shared/named";
 
 /**
  * A page that has the file open now: `id` is the page's own name for itself (a tab), `user` the person it is open as
@@ -32,7 +33,7 @@ import { notDone } from "alto-ui/as-seen";
  * kept: it is who is attached.
  */
 export type Peer = OpenIn & { color: string; where?: Where };
-export type State = Page & { comments: Comment[]; peers: Peer[] };
+export type State = Page & { comments: Comment[]; peers: Peer[]; named?: Named };
 /** What a list of the person's pages shows of one: the LiveWorker's `about`. */
 export type About = Pick<Page, "title" | "icon" | "pinned" | "parent">;
 export type Commands = {
@@ -42,6 +43,8 @@ export type Commands = {
   uncomment(comment: { id: string }): { comments: number };
   recomment(comment: { id: string; text: string }): { comments: number };
   react(reaction: { id: string; reaction: string }): { comments: number };
+  /** How the title and the file's name are now, from a page that had `seen` before. False, with nothing done, where that isn't how they are. */
+  named(now: Named, seen: Seen): boolean;
 };
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -58,16 +61,26 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, text TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS named (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)`);
     // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
     // And one made before pages had details has none of theirs: no tags, hidden, and not known when or by whom.
-    // One made before pages could be skills is none.
-    for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''", "skill TEXT"]) {
+    // One made before pages could be skills is none, and one from before they had looks is plain.
+    for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''", "skill TEXT", "look TEXT NOT NULL DEFAULT '{}'"]) {
       try {
         sql(`ALTER TABLE page ADD COLUMN ${column}`);
       } catch {
         // It has the column.
       }
     }
+  }
+
+  /** The title and the file's name as they last were together. */
+  named(): Named | undefined {
+    const [row] = this.#sql(`SELECT data FROM named`);
+    return row && (JSON.parse(String(row.data)) as Named);
+  }
+  keepNamed(named: Named): void {
+    this.#sql(`INSERT OR REPLACE INTO named (id, data) VALUES (1, ?)`, JSON.stringify(named));
   }
 
   title(): string {
@@ -81,10 +94,18 @@ export class Store {
   }
 
   read(): Page {
-    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, ids FROM page`);
+    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, look, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
     const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], skill: typeof row?.skill === "string" ? row.skill : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, look: JSON.parse(String(row?.look ?? "{}")) as PageLook, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], skill: typeof row?.skill === "string" ? row.skill : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
+  }
+
+  /** The ids of the files its media blocks show. */
+  media(): Set<string> {
+    return new Set(this.#sql(`SELECT data FROM blocks`).flatMap((r) => {
+      const b = JSON.parse(String(r.data)) as Block;
+      return b.kind === "media" ? [mediaOf(b.text).id] : [];
+    }));
   }
 
   /** The comments beside the page, the oldest first. */
@@ -113,10 +134,10 @@ export class Store {
       if (text === undefined) this.#sql(`DELETE FROM files WHERE path = ?`, path);
       else this.#sql(`INSERT OR REPLACE INTO files (path, text) VALUES (?, ?)`, path, text);
     }
-    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.skill, page.created, page.author, JSON.stringify(page.order)];
+    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.skill, page.created, page.author, JSON.stringify(page.look), JSON.stringify(page.order)];
     const kept = JSON.stringify(row);
     if (this.#kept === kept) return;
-    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
+    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, look, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
     this.#kept = kept;
   }
 }
@@ -130,8 +151,12 @@ interface PagesFile {
   changed(page: Page, by: StatewireHost.Caller): void;
 }
 
+/** What of the state goes to anybody but the owner: all but the file's names, which their page alone keeps in step. */
+const OTHERS = readFilter([{ path: ["named"], rule: () => null }]);
+const filterOf: StatewireHost.FilterDecider = (_protocol, _key, attach) => ((attach.caller.claims as AltoClaims).roles.includes("owner") ? null : OTHERS);
+
 const PagesHost = resource((file: PagesFile) => {
-  const [state] = useStatewireState<State>(() => ({ ...file.page.read(), comments: file.page.comments(), peers: [] }));
+  const [state] = useStatewireState<State>(() => ({ ...file.page.read(), comments: file.page.comments(), peers: [], named: file.page.named() }));
   const [here] = useState(
     () =>
       new Here<Pick<Peer, "color" | "where">>((now) => {
@@ -160,6 +185,16 @@ const PagesHost = resource((file: PagesFile) => {
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
 
+  /** Lays an edit over the page, keeps it and tells agents, `by` whoever made it. */
+  function change(edit: Edit, by: StatewireHost.Caller) {
+    const touched = apply(state, edit);
+    // The first edit is when the page was made, and whoever makes it its author: an edit can't say either.
+    if (!state.created) state.created = Date.now();
+    if (!state.author && by.auth) state.author = by.auth;
+    file.page.write(state, edit, touched);
+    file.changed(state, by);
+  }
+
   const commands = useStatewireCommands({
     edit(input: Edit) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change the page.", { code: "forbidden" });
@@ -169,13 +204,17 @@ const PagesHost = resource((file: PagesFile) => {
       } catch (e) {
         throw new StatewireReject((e as Error).message, { code: "invalid" });
       }
-      const touched = apply(state, edit);
-      // The first edit is when the page was made, and whoever makes it its author: an edit can't say either.
-      if (!state.created) state.created = Date.now();
-      if (!state.author && this.caller.auth) state.author = this.caller.auth;
-      file.page.write(state, edit, touched);
-      file.changed(state, this.caller);
+      change(edit, this.caller);
       return { blocks: state.order.length };
+    },
+    named({ name, title, giving }: Named, seen: Seen) {
+      if (!(this.caller.claims as AltoClaims).roles.includes("owner")) throw new StatewireReject("Only the file's owner names it.", { code: "forbidden" });
+      if (!Array.isArray(giving ?? []) || (giving?.length ?? 0) > GIVING || ![name, title, ...(giving ?? [])].every((s) => typeof s === "string" && s.length <= MAX.title && !s.includes("\n"))) throw new StatewireReject("Send the name and the title.", { code: "invalid" });
+      if (!isSeen(state, seen ?? {})) return false;
+      if (seen.title !== undefined && title !== state.title) change({ title }, this.caller);
+      state.named = { name, title, ...(giving && { giving }) };
+      file.page.keepNamed(state.named);
+      return true;
     },
     comment(input: CommentInput) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors comment on the page.", { code: "forbidden" });
@@ -286,7 +325,7 @@ const PagesHost = resource((file: PagesFile) => {
     events: { changed },
     eventStore: file.events.store,
   });
-  return { state, commands, mcp, contextChanged, detached };
+  return { state, commands, mcp, filter: filterOf, contextChanged, detached };
 });
 
 /**

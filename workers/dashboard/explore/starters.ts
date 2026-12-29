@@ -1,6 +1,6 @@
 // Make the downloadable tutorials from their named code blocks. Treat a missing or renamed file as a build error.
 import { versions, type Starter } from "../../../apps/examples/gallery/published.ts";
-import { starterFiles } from "../src/lib/starter.ts";
+import { starterFiles } from "../src/developer/starter.ts";
 import type { Project } from "./projects.ts";
 
 type Files = Record<string, string>;
@@ -17,8 +17,8 @@ function blocks(source: string, slug: string): Files {
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 const sdk = { "@alto-os/sdk": versions.sdk };
 const react = { react: "^19.3.1", "react-dom": "^19.3.1" };
-const host = { "@alto-os/host": versions.host, ...react };
-const sync = { ...sdk, ...react, statewire: "0.38.3", "@assistant-ui/tap": "0.9.29" };
+const host = { "@alto-os/shell": versions.shell, ...react };
+const sync = { ...sdk, ...react, statewire: "0.38.5", "@assistant-ui/tap": "0.9.29" };
 
 function pkg(name: string, dependencies: Files, scripts: Files = { build: "vite build" }, devDependencies: Files = { vite: "^8.4.5" }) {
   return {
@@ -52,7 +52,7 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
   manifest.alto.mcp = true;
   const frontDesk = files("embed-an-app", "hello/index.html", "index.html", "main.jsx");
 
-  // Follow the same two edits as in "Suggest a title". The host is the root project and the app is in app/.
+  // Follow the same two edits as in "Suggest a title". The site is the root project and the app is in app/.
   const addition = files("ai-and-permissions", "index.html", "main.js", "public/manifest.webmanifest");
   const html = reader["index.html"].replace(/^    <\/main>/m, addition["index.html"].trimEnd().replace(/^/gm, "      ") + "\n    </main>");
   if (html === reader["index.html"]) throw new Error("docs: couldn't add the AI controls to the reading-time example");

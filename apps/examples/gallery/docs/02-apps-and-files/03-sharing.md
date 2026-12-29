@@ -9,7 +9,7 @@ If someone sent **you** a file, [open their link or download](08-open-a-link.md)
 ## Invite someone
 
 1. In **Library**, open the menu of a file you own in **Alto cloud** and choose **Share…**. In apps with a **Share** button, you can start there too. Save the draft first if asked.
-2. Enter their **@handle or Alto ID**. They can find their ID in **Manage accounts**.
+2. Enter their **@handle or Alto ID**. They can find both in **Manage accounts**, in their account’s settings.
 3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Neither role can invite others by name or change people’s roles.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 
@@ -23,7 +23,7 @@ You share [individual files](07-project-folder.md#share-just-the-list). People c
 
 [Sign in](../01-start-here/02-sign-in.md) with the account the owner invited. On **Home**, check who invited you and whether you can view or edit. Choose **Accept** to open the file or **Decline** to dismiss the invitation.
 
-If you already have access, look in **Library → Shared**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
+If you already have access, look in **Library**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
 
 If you expect to [lose your connection](../01-start-here/04-devices.md#if-you-go-offline), accept the invitation and open the file while you’re online.
 

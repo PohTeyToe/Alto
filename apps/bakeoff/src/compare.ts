@@ -13,7 +13,7 @@
 //   - a craft run starts from an empty repository too, and Run again's base is the last craft run of the same request
 //     and target, never a build run of the same words.
 import { lineCounts } from "alto-ui/diff-counts";
-import { LIMITS, type File, type Run } from "../backend/src/store";
+import { LIMITS, type File, type Run } from "../shared/runs";
 
 /** The snapshot a run is compared with: another run's files, or the empty repository every build run starts from. */
 export type Base = number | "empty";

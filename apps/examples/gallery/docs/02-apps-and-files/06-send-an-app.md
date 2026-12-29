@@ -16,7 +16,7 @@ Both downloads contain code your friend can read and pass on. Check for private 
 
 1. In your draft, choose **More → Add to home screen**. If you already added the app, choose **Update home screen app**. Open the Home copy and test it.
 2. On **Home**, right-click the app or touch and hold it. Choose **Download**. Send the `.wbn` file directly to your friend.
-3. They open **New → App file → Choose a file** and pick the `.wbn`. On a computer they can also drop it onto Home. Alto adds the app to Home and opens it.
+3. On Home, they right-click an empty part, or touch and hold it on a phone, choose **App file… → Choose a file** and pick the `.wbn`. On a computer they can also drop it onto Home. Alto adds the app to Home and opens it.
 
 ## Send a later change
 
@@ -30,7 +30,7 @@ For automatic updates, you can give people a [public app page](../05-building-ap
 
 Use this to continue on another computer or give someone their own starting point. If a developer will ship the app from their own editor, [move the code before the first release](../06-developer-tools/02-local-development.md#start-from-an-alto-draft).
 
-1. In the original browser, choose **Library → App drafts** and open the app. In the editor, choose **Show code**, then **Download zip** above the file list.
+1. In the original browser, choose **Library** and open the app. In the editor, choose **Show code**, then **Download zip** above the file list.
 2. Transfer the ZIP. Keep the original draft if you plan to update the app you already gave people.
 3. On the other computer, [open the ZIP in the editor](../05-building-apps/03-fork-an-app.md#start-with-a-zip). Try a small change and check the preview.
 

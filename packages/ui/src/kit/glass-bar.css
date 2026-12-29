@@ -114,7 +114,8 @@
       var(--shadow-menu);
   }
 }
-.glass-btn:has(> [data-open]) > :is(.glass-pane, button) {
+/* Its menu is open, not only its tooltip. */
+.glass-btn:has(> [data-open]:not(.tip)) > :is(.glass-pane, button) {
   opacity: 0;
 }
 @media (prefers-reduced-transparency: reduce) {

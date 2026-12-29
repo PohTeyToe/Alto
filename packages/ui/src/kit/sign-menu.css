@@ -1,4 +1,4 @@
-/* The menu of a field that keeps the focus (sign-menu.tsx), after Base's DocSlashMenu, in its sizes: sections under their names with a hairline between two, and
+/* The menu of a field that keeps the focus (SignMenu), after Base's DocSlashMenu, in its sizes: sections under their names with a hairline between two, and
    in each row its icon, its name, and at the row's end a few words on what it is. */
 .menu.floats.slash {
   width: 320px;
@@ -105,6 +105,22 @@
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* In a menu with no tabs they stand beside its name, and what to type is at its end. */
+.slash:not(.is-tagging) .slash-item > small {
+  margin-left: 0;
+  padding-left: 0;
+}
+.slash-item > kbd {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink-3);
+  font: 400 11px/18px var(--mono);
+}
+.slash-item[aria-selected="true"] > kbd {
+  background: var(--press);
 }
 
 /* What floats over the page, placed from where the caret is. */

@@ -1,5 +1,5 @@
-// The lines each example is about, highlighted in its Code tabs. An example an agent made from a base (base.json,
-// scripts/base.ts) highlights exactly what it changed: changedLines. The others name theirs here: files are paths in
+// The lines each example is about, highlighted in its Code tabs. An example an agent made from a base (base.json)
+// highlights exactly what it changed: changedLines. The others name theirs here: files are paths in
 // the example's folder; lines are named by their text, not their number, so an edit can't move a highlight onto
 // another line.
 //

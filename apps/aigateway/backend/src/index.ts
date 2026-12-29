@@ -3,12 +3,12 @@
 // manifest's alto.roles: ["ai-gateway"]).
 //
 //   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
-//   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
+//   gateway answers it): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served by the provider the model names; a call that names
 //   no provider or model, by the first provider with a key. When the one it names has no key, or its model is no known
 //   provider's, that first one takes over only where the person said so for this app (ALLOWED), else the call is
 //   refused ("other-provider") and Alto asks them (POST /alto/ai-gateway/v1/instead: what it asks).
-//   A provider may hold several keys (./keys.ts): calls stay on one until it is refused or rate limited; then it rests,
+//   A provider may hold several keys: calls stay on one until it is refused or rate limited; then it rests,
 //   and the call goes on to the next before any of its answer is sent.
 //   The page's calls (RPC, the owner's only): keys() (each key's hint, never a key), setKey (adds one), removeKey(id),
 //   usage().
@@ -21,28 +21,28 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 // The same option rules as Alto's own gateway (no imports there; it bundles as is).
-import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
-import { callMeter, type OtherProvider } from "../../../../workers/dashboard/src/lib/ai-spend";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../packages/protocol/src/ai-call";
+import { callMeter } from "../../../../packages/ai/src/meter";
+import { answerTokens } from "../../../../packages/ai/src/output";
+import type { OtherProvider } from "../../../../packages/ai/src/providers";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
+import { ownerInApp } from "../../../shared/owner-in-app.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
-import { PROVIDERS, standIn, type Provider } from "./providers";
+import { googlePicture, makesPictures, openaiPictures } from "./pictures";
+import { PROVIDERS, standIn, type Provider } from "../../shared/providers";
 
-/** The paths the host sends the role's calls to (packages/app-bundle/src/app-roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
+/** The paths the host sends the role's calls to (AI_GATEWAY_PATH), and the one before the Alto rename. */
 const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);
 
-/** Which question the person is to be asked about the calling app, if any (packages/app-bundle/src/app-roles.ts AI_INSTEAD_PATH). */
+/** Which question the person is to be asked about the calling app, if any (AI_INSTEAD_PATH). */
 const INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
-/** The person's answers for the calling app, on each of its calls: "google,!openai" (roles.ts AI_INSTEAD_HEADER). */
+/** The person's answers for the calling app, on each of its calls: "google,!openai" (AI_INSTEAD_HEADER). */
 const ALLOWED = "ai-gateway-instead";
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && Object.hasOwn(PROVIDERS, v);
-
-/** The most one call may write, and what it writes unless it asks: as Alto's own gateway. */
-const MAX_OUTPUT_TOKENS = 128_000;
-const DEFAULT_OUTPUT_TOKENS = 4096;
 
 export interface SavedKey {
   id: number;
@@ -64,7 +64,7 @@ export interface Usage {
   outputTokens: number;
 }
 
-type Caller = { user?: string; role?: string; serving?: { role: string; app: string } };
+type Caller = { user?: string; role?: string; via?: string; web?: boolean; signed?: boolean; serving?: { role: string; app: string } };
 type AltoHost = { caller(): Caller | undefined };
 
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -88,7 +88,7 @@ function plain(e: unknown, keys: readonly string[] = []): { message: string; sta
   };
 }
 
-/** What keyFault and modelFault (./keys.ts) read of an AI SDK error: a call's has the answer's body, a stream's its data. */
+/** What keyFault and modelFault read of an AI SDK error: a call's has the answer's body, a stream's its data. */
 function failure(e: unknown): [status: number | undefined, message: string, body: unknown] {
   const { message, status } = plain(e);
   const { responseBody, data } = (e ?? {}) as { responseBody?: unknown; data?: unknown };
@@ -117,7 +117,7 @@ export class Gateway extends DurableObject {
   })();
 
   /**
-   * The models a key was refused (./keys.ts modelFault), as "<key id> <model>", each until when it sits out their calls.
+   * The models a key was refused (modelFault), as "<key id> <model>", each until when it sits out their calls.
    * Only in memory: forgetting one costs a refused try, which bills nothing.
    */
   #lacks = new Map<string, number>();
@@ -127,14 +127,19 @@ export class Gateway extends DurableObject {
   }
 
   #owner() {
-    if (this.#caller()?.role !== "owner") throw new Error("Only this file's owner manages its keys.");
+    if (this.#caller()?.role !== "owner") throw new Error("Only this file's owner sees its use.");
+  }
+
+  /** The keys are the page's alone: no agent, command line or other file handles one. */
+  #ownerInApp() {
+    if (!ownerInApp(this.#caller())) throw new Error("Only this file's owner manages its keys, in the AI Gateway app.");
   }
 
   // --- The page (RPC)
 
   /** Each provider's keys, in the order they were added. */
   keys(): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     const now = Date.now();
     return this.#sql
       .exec(`SELECT id, provider, hint, added, rest, rest_until FROM provider_keys ORDER BY id`)
@@ -151,7 +156,7 @@ export class Gateway extends DurableObject {
 
   /** Adds a key, which calls move to when the ones before it rest. Saving one it has again takes it out of its rest, for every model. */
   setKey(provider: unknown, key: unknown): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     if (!isProvider(provider)) throw new Error("Pick Anthropic, OpenAI or Google.");
     const k = typeof key === "string" ? key.trim() : "";
     const { name, placeholder, shape } = PROVIDERS[provider];
@@ -170,7 +175,7 @@ export class Gateway extends DurableObject {
   }
 
   removeKey(id: unknown): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     this.#sql.exec(`DELETE FROM provider_keys WHERE id = ?`, Number(id));
     return this.keys();
   }
@@ -187,7 +192,7 @@ export class Gateway extends DurableObject {
 
   #mcp?: (request: Request) => Promise<Response>;
 
-  /** The file's MCP server (apps/shared/mcp.ts): the platform's /mcp, with who calls. */
+  /** The file's MCP server: the platform's /mcp, with who calls. */
   onMcp(request: Request): Promise<Response> {
     this.#mcp ??= mcpTools(
       {
@@ -234,7 +239,7 @@ export class Gateway extends DurableObject {
   /**
    * The provider and model for a call that asked for `id` ("openai/gpt-5"): that provider, if it has a key, else the
    * first one that has. `asked`: the provider it named, or a model of none ("grok-4"), when another takes over.
-   * The page (../../src/main.tsx) and the guide (AI and voice, "Use another provider") say this too.
+   * The page and the guide (AI and voice, "Use another provider") say this too.
    */
   #pick(id: string | null): { provider: Provider; model: string; asked?: string } | undefined {
     const saved = this.#saved();
@@ -261,7 +266,7 @@ export class Gateway extends DurableObject {
     return isProvider(asked) ? { ...by, asked: PROVIDERS[asked].name } : { ...by, asked, unknown: true };
   }
 
-  /** The provider's keys, the current one (./keys.ts byUse) first. */
+  /** The provider's keys, the current one (byUse) first. */
   #keysOf(provider: Provider) {
     return this.#sql
       .exec(`SELECT id, key, used, rest_until FROM provider_keys WHERE provider = ?`, provider)
@@ -271,7 +276,7 @@ export class Gateway extends DurableObject {
   }
 
   /**
-   * The key a call of `model` tries next (./keys.ts nextKey), and the provider's current one if calls move from it once
+   * The key a call of `model` tries next (nextKey), and the provider's current one if calls move from it once
    * that answers: only when it rests. One that just lacks the model still serves the others.
    */
   #nextKey(provider: Provider, model: string, ids: ReadonlySet<number>, tried: readonly string[]) {
@@ -317,7 +322,7 @@ export class Gateway extends DurableObject {
 
   #model(provider: Provider, model: string, apiKey: string, fetch: typeof globalThis.fetch) {
     if (provider === "anthropic") return createAnthropic({ apiKey, fetch })(model);
-    if (provider === "openai") return createOpenAI({ apiKey, fetch })(model);
+    if (provider === "openai") return makesPictures(provider, model) ? openaiPictures(createOpenAI({ apiKey, fetch }).image(model)) : createOpenAI({ apiKey, fetch })(model);
     return createGoogleGenerativeAI({ apiKey, fetch })(model);
   }
 
@@ -351,10 +356,10 @@ export class Gateway extends DurableObject {
         : `AI Gateway doesn't work with ${other}. The user can let this app use ${name} instead in Alto.`;
       return Response.json({ error: { message, type: "invalid_request_error", code: "other-provider", asked: other } }, { status: 403, headers: { "cache-control": "no-store" } });
     }
-    const asked = Number(options.maxOutputTokens);
-    options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
+    options.maxOutputTokens = answerTokens(options);
     if (picked.provider === "anthropic") withRefusalFallback(options, picked.model);
-    else delete options.providerOptions;
+    else if (!makesPictures(picked.provider, picked.model)) delete options.providerOptions;
+    else if (picked.provider === "google") options.providerOptions = googlePicture(options.providerOptions);
     // Requests the current try has sent. Google's SDK sends more to finish a long answer: past the first, some of the
     // answer is made and billed, so another key doesn't start it over.
     let sent = 0;

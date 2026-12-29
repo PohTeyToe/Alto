@@ -1,8 +1,8 @@
 import { lay } from "alto-ui/lay";
-import { apply, sawIn } from "./apply";
-import { placementIn } from "./commands";
-import { worldMatrix } from "./geometry";
-import type { Doc, NodeProps, Op, SceneNode } from "./types";
+import { apply, sawIn } from "../../shared/model/apply";
+import { placementIn } from "./hierarchy-ops";
+import { worldMatrix } from "../../shared/model/geometry";
+import type { Doc, NodeProps, Op, SceneNode } from "../../shared/model/types";
 
 /** Most undo steps kept. */
 const HISTORY_LIMIT = 200;

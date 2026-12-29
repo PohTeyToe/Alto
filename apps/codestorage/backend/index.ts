@@ -26,47 +26,37 @@
 // every repository the isolate runs; one whose turn doesn't come soon is told
 // the server is busy. Packed objects are read through the object store
 // (objects.ts), never a pack whole, and what a request reads is counted.
-import "../src/buffer";
+import "../shared/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite } from "@alto-os/sdk/statewire";
-import { leanCommit, MovedError, OBJECT_MAX, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../src/git";
-import { unframeFiles } from "../src/batch";
+import { MovedError, OID, Repo as GitRepo, type Author, type Changes } from "../shared/git";
+import { RefClash, StoreFull } from "../shared/refs";
+import { leanCommit } from "../shared/history";
+import { unframeFiles } from "../shared/batch";
+import { bundleHead } from "../shared/bundle";
 import { sqlAnswers } from "./answers";
-import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, perSecond, readBody, readHead, type Deadline } from "./body";
-import { BUSY, HEAVY, heavy, inTurn, negotiations, NoTurn, pushes, sending, type Place } from "./gate";
+import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, readBody, readHead, type Deadline } from "./body";
+import { DraftRefused, Drafts, readChange, readFrame, readKnown, readPart, readPath } from "./drafts";
 import { objectsToSend, packOf } from "./fetch";
-import { Reach, StillWalking } from "./reach";
+import { BUSY, busy, heavily, HEAVY, inTurn, negotiations, NoTurn, pushes, sentAsMade, type Place } from "./gate";
+import { UNFINISHED_MS } from "./intake";
 import { Budget, PackObjects, READ_BUDGET, ReadTooMuch, TooBigToRead, withBudget } from "./objects";
-import { advertise, asksForPack, concat, hasCommands, PushBody, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
+import { Reach, StillWalking } from "./reach";
+import { error, json } from "./reply";
+import { advertise, asksForPack, hasCommands, PushBody, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
 import { FILES_MAX, SqlFs } from "./sqlfs";
+import { CANT_PUSH, Tokens, type Caller, type Members } from "./tokens";
+import { Uploads } from "./uploads";
 
 /** How near FILES_MAX a write first packs loose objects, and how many (about how many bytes) it packs at once. */
 const PACK_AT = 10_000;
 const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
-import { DraftRefused, Drafts, readChange, readPart, readPath } from "./drafts";
-import { PackIntake, UNFINISHED_MS } from "./intake";
-import { bundleHead, parseBundleHead } from "../src/bundle";
 
-type Role = "owner" | "editor" | "viewer";
-interface Caller {
-  user?: string;
-  roles: Role[];
-  web?: true;
-  /** "cli", "mcp" or "git": a token's call, not the person on the page. */
-  via?: string;
-  /** An agent of the person's, where the host names one. */
-  agent?: string;
-  /** The file, or the role, or the session it came through; a signed address. */
-  from?: string;
-  serving?: unknown;
-  session?: unknown;
-  signed?: unknown;
-}
 interface Env {
   alto: {
     caller(): Caller | undefined;
-    members(): Promise<{ owner: string; members: string[]; roles: Record<string, "editor" | "viewer"> }>;
+    members(): Promise<Members>;
     /** This LiveWorker: name is the file's own id, a new one for a duplicate. */
     readonly instance: { name: string };
     /** Runs onSchedule later; a pending one with the same key is replaced. */
@@ -74,29 +64,10 @@ interface Env {
   };
 }
 
-const TOKEN_PREFIX = "csg_";
-const CANT_PUSH = "You can fetch from this repository, not push to it.";
 const MB = 1024 * 1024;
-const UPLOAD_PART = MB;
-/**
- * What uploads may be, one or all kept at once: a bundle, as much as a push may bring (GIT_PUSH_MAX: its pack goes from
- * its parts into storage a part at a time, as a push's does, intake.ts); a file, what one object may be (OBJECT_MAX,
- * as a push takes), checked when it's to be committed, since a part doesn't say which it's of.
- */
-const UPLOAD_MAX = GIT_PUSH_MAX;
-/** The most a bundle's header may be (its refs, before its pack). */
-const BUNDLE_HEAD_MAX = 16 * MB;
-/**
- * Uploads kept at once, a new part dropping those written to longest ago past this many, or past UPLOAD_MAX in all;
- * and how long one is kept after its last part (an upload takes seconds or minutes): so parts nobody finished come to
- * at most UPLOAD_MAX, and go even when the file is over its storage quota (the platform then lets only GETs in, and
- * every request clears them).
- */
-const UPLOADS_OPEN = 4;
-const UPLOAD_TTL = 60 * 60 * 1000;
 /**
  * git's fetch sends wants and haves, a few kilobytes a round; even a long negotiation stays far under this. One past
- * HEAVY.negotiationSmall is read on only in one of the isolate's few places for it (gate.ts, `negotiations`).
+ * HEAVY.negotiationSmall is read on only in one of the isolate's few places for it (`negotiations`).
  */
 const GIT_FETCH_MAX = 8 * 1024 * 1024;
 /** The app's own calls (a file, a batch of small files): the shell carries 1 MB; this is what that may gunzip to. */
@@ -105,136 +76,7 @@ const CALL_MAX = 8 * 1024 * 1024;
 /** The most of a push's body read to answer it busy: its commands, a few kilobytes. */
 const PUSH_HEAD_MAX = 64 * 1024;
 
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
-const error = (status: number, code: string, message: string) => json({ error: code, message }, status);
-const busy = () => Response.json({ error: "busy", message: BUSY }, { status: 503, headers: { "cache-control": "no-store", "retry-after": "5" } });
-
-/** `user`'s `work` in its turn at the isolate's gate for heavy work (gate.ts); `refused` if its turn doesn't come. */
-async function heavily(user: string, work: () => Promise<Response>, refused: () => Response | Promise<Response> = busy): Promise<Response> {
-  const release = await heavy.enter(user);
-  if (!release) return refused();
-  try {
-    return await work();
-  } finally {
-    release();
-  }
-}
-
-/**
- * `user`'s answer made as it's sent (a clone's pack, a bundle): what's planned is worked out in its turn at the gate,
- * the rest in one of the isolate's places for answers being sent (gate.ts, `sending`), never in a turn, so a client
- * that reads slowly holds up no one. The place is a lease each read renews: an answer not read for
- * HEAVY.streamIdleMs (or whose LiveWorker was aborted), read slower than HEAVY.minRate past its first HEAVY.graceMs,
- * or not read whole within HEAVY.streamMs, is cut off and its place freed. `refused` if there's no place or turn.
- */
-async function sentAsMade(user: string, work: () => Promise<Response>, refused: () => Response | Promise<Response> = busy): Promise<Response> {
-  const place = await sending.take(user);
-  if (!place) return refused();
-  let res: Response;
-  try {
-    res = await heavily(user, work, refused);
-  } catch (e) {
-    place();
-    throw e;
-  }
-  if (!res.body) {
-    place();
-    return res;
-  }
-  const reader = res.body.getReader();
-  let out: ReadableStreamDefaultController<Uint8Array> | undefined;
-  let finished = false;
-  let cut = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const start = Date.now();
-  /** Bytes the client has read: each puts its deadline 1/HEAVY.minRate s later. */
-  let sent = 0;
-  const done = () => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    place();
-  };
-  const cutOff = (why: string) => {
-    if (finished) return;
-    done();
-    cut = true;
-    out?.error(new Error(why));
-    reader.cancel("too slow").catch(() => {});
-  };
-  /**
-   * The client read: its place renewed, and it has HEAVY.streamIdleMs to read again, or less if it falls behind
-   * HEAVY.minRate or HEAVY.streamMs before that; false if it's past either now (and cut off).
-   */
-  const read = () => {
-    place.renew();
-    clearTimeout(timer);
-    const total = start + HEAVY.streamMs;
-    const rated = start + HEAVY.graceMs + (sent * 1000) / HEAVY.minRate;
-    const left = Math.min(total, rated) - Date.now();
-    const why =
-      left > HEAVY.streamIdleMs
-        ? "This answer wasn't read for too long."
-        : rated < total
-          ? `This answer was read slower than ${perSecond(HEAVY.minRate)}.`
-          : `This answer took more than ${HEAVY.streamMs / 1000} s to send.`;
-    if (left <= 0) return (cutOff(why), false);
-    timer = setTimeout(() => cutOff(why), Math.min(left, HEAVY.streamIdleMs));
-    return true;
-  };
-  read();
-  const body = new ReadableStream<Uint8Array>(
-    {
-      start(controller) {
-        out = controller;
-      },
-      async pull(controller) {
-        if (!read()) return;
-        try {
-          const { done: end, value } = await reader.read();
-          // Cut off while it was made: the stream has failed already.
-          if (cut) return;
-          if (end) {
-            done();
-            controller.close();
-          } else {
-            sent += value.byteLength;
-            controller.enqueue(value);
-          }
-        } catch (e) {
-          if (cut) return;
-          done();
-          controller.error(e);
-        }
-      },
-      cancel(reason) {
-        done();
-        return reader.cancel(reason);
-      },
-    },
-    { highWaterMark: 0 },
-  );
-  return new Response(body, { status: res.status, headers: res.headers });
-}
 const bytes = (data: Uint8Array) => new Response(data as BodyInit, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const sha256 = async (text: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-/** The password of an HTTP Basic credential (git sends the token there; any user name). */
-function basicPassword(header: string | null): string | undefined {
-  const m = /^Basic\s+(\S+)$/i.exec(header ?? "");
-  if (!m) return undefined;
-  try {
-    const text = atob(m[1]);
-    const i = text.indexOf(":");
-    const pass = i < 0 ? text : text.slice(i + 1);
-    // A token pasted as the user name with an empty password works too.
-    return pass || (i < 0 ? undefined : text.slice(0, i)) || undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 
 export class Repo extends DurableObject<Env> {
@@ -242,33 +84,24 @@ export class Repo extends DurableObject<Env> {
   #objects: PackObjects;
   #reach: Reach;
   #repo?: Promise<GitRepo<SqlFs>>;
-  /** Each person's uncommitted changes, theirs alone (drafts.ts). */
+  #tokens: Tokens;
+  #uploads: Uploads;
+  /** Each person's uncommitted changes, theirs alone (`Drafts`). */
   #drafts: Drafts;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.#fs = new SqlFs(ctx.storage.sql);
-    this.#objects = new PackObjects(ctx.storage.sql, this.#fs, (fn) => this.#transaction(fn));
-    this.#reach = new Reach(ctx.storage.sql, this.#objects, (fn) => this.#transaction(fn));
     const sql = ctx.storage.sql;
-    sql.exec(`CREATE TABLE IF NOT EXISTS tokens (id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, user TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER, file TEXT)`);
-    // `file`: the file that made the token (#file). A duplicate copies every row, so a row is this file's only when its
-    // file is; rows from before it (NULL) are refused everywhere, since a copy of one is the original's to the byte.
-    try {
-      sql.exec(`SELECT file FROM tokens LIMIT 0`);
-    } catch {
-      sql.exec(`ALTER TABLE tokens ADD COLUMN file TEXT`);
-    }
-    sql.exec(`CREATE TABLE IF NOT EXISTS uploads (id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, n))`);
+    this.#fs = new SqlFs(sql);
+    this.#objects = new PackObjects(sql, this.#fs, (fn) => this.#transaction(fn));
+    this.#reach = new Reach(sql, this.#objects, (fn) => this.#transaction(fn));
+    this.#tokens = new Tokens(sql, () => this.env.alto.instance.name);
+    this.#uploads = new Uploads(sql, this.#fs, this.#objects);
     this.#drafts = new Drafts(sql, (fn) => this.#transaction(fn));
   }
 
   #git(): Promise<GitRepo<SqlFs>> {
     return (this.#repo ??= GitRepo.open(this.#fs, sqlAnswers(this.ctx.storage.sql), this.#objects));
-  }
-
-  #rows(query: string, ...bindings: unknown[]) {
-    return this.ctx.storage.sql.exec(query, ...bindings).toArray();
   }
 
   /** `fn` in one SQLite transaction. */
@@ -287,11 +120,6 @@ export class Repo extends DurableObject<Env> {
     return { repo, fs: this.#fs, objects: this.#objects, reach: this.#reach, transaction: <T>(fn: () => T): T => this.#transaction(fn) };
   }
 
-  /** This file's own id, which its tokens carry: a duplicate has another, so it takes none of the original's. */
-  #file(): string {
-    return this.env.alto.instance.name;
-  }
-
   /** The file's name, as Home, the picker and the Files app show it. */
   title(): string | undefined {
     return this.ctx.storage.kv.get<string>("name") ?? undefined;
@@ -307,8 +135,8 @@ export class Repo extends DurableObject<Env> {
   }
 
   async #fetch(request: Request): Promise<Response> {
-    this.#rows(`DELETE FROM uploads WHERE id IN (SELECT id FROM uploads GROUP BY id HAVING MAX(at) < ?)`, Date.now() - UPLOAD_TTL);
-    // A pack whose push stopped as it streamed in (intake.ts): any request drops it, GETs too.
+    this.#uploads.sweep();
+    // A pack whose push stopped as it streamed in (`PackIntake`): any request drops it, GETs too.
     this.#fs.sweepSync(Date.now() - UNFINISHED_MS);
     const url = new URL(request.url);
     // A clone URL may end in <name>.git, so `git clone` names the folder.
@@ -337,36 +165,12 @@ export class Repo extends DurableObject<Env> {
 
   // --- Git
 
-  /** Who may use git here, and as whom: a signed-in caller as themselves, else a token's person while they still have a role. */
-  async #gitAccess(request: Request, write: boolean): Promise<Response | { role: Role | undefined; user: string }> {
-    const caller = this.env.alto.caller();
-    let role: Role | undefined = caller?.user ? caller.roles[0] : undefined;
-    let user = caller?.user ?? "";
-    if (!caller?.user) {
-      const token = basicPassword(request.headers.get("authorization"));
-      const row = token?.startsWith(TOKEN_PREFIX) ? this.#rows(`SELECT id, user FROM tokens WHERE hash = ? AND file = ?`, await sha256(token), this.#file())[0] : undefined;
-      if (!row) {
-        return new Response("Sign in with a git access token from Forge (Clone → Git access tokens) as the password.\n", {
-          status: 401,
-          headers: { "www-authenticate": 'Basic realm="Forge", charset="UTF-8"', "content-type": "text/plain" },
-        });
-      }
-      const m = await this.env.alto.members();
-      user = row.user as string;
-      role = user === m.owner ? "owner" : m.roles[user];
-      if (!role) return new Response("This token's person no longer has access to this repository.\n", { status: 403 });
-      this.#rows(`UPDATE tokens SET used = ? WHERE id = ?`, Date.now(), row.id);
-    }
-    if (write && role !== "owner" && role !== "editor") return new Response(`${CANT_PUSH}\n`, { status: 403 });
-    return { role, user };
-  }
-
   async #gitRoute(request: Request, url: URL, path: string): Promise<Response> {
     if (path === "/info/refs") {
       const service = url.searchParams.get("service");
       if (request.method !== "GET") return new Response("GET.\n", { status: 405 });
       if (service !== "git-upload-pack" && service !== "git-receive-pack") return new Response("This server speaks git's smart HTTP only.\n", { status: 404 });
-      const access = await this.#gitAccess(request, false);
+      const access = await this.#tokens.gitAccess(request, false, this.env.alto.caller(), () => this.env.alto.members());
       if (access instanceof Response) return access;
       // A viewer's push stops here, with git's "remote error: …" (a 403 reads as a wrong token at an address).
       if (service === "git-receive-pack" && access.role !== "owner" && access.role !== "editor") return refuseService("receive-pack", CANT_PUSH);
@@ -374,7 +178,7 @@ export class Repo extends DurableObject<Env> {
     }
     if (request.method !== "POST") return new Response("POST.\n", { status: 405 });
     const push = path === "/git-receive-pack";
-    const access = await this.#gitAccess(request, push);
+    const access = await this.#tokens.gitAccess(request, push, this.env.alto.caller(), () => this.env.alto.members());
     if (access instanceof Response) return access;
     const { user } = access;
     // A fetch's negotiation is a few KB: it has a short deadline of its own, so a slow one holds its place briefly.
@@ -451,7 +255,12 @@ export class Repo extends DurableObject<Env> {
     try {
       const body = await readBody(request, CALL_MAX);
       // At a read too: a restore can bring back some that nobody saves again.
-      this.#sweepLater();
+      await this.#sweepLater();
+      // Each call says whose the page takes them for: another account may have signed in in the browser while it was on its
+      // way. It is only compared: whose they are is the caller.
+      if (readFrame(body).head.as !== user) return error(409, "another-person", "Somebody else is signed in now.");
+      // A restore took the repository back to before: what the page misses here isn't gone, and is to be sent again.
+      if (!this.#drafts.wasLast(user, readKnown(body))) return error(409, "taken-back", "This repository was restored to an earlier time.");
       if (call === "read") return json(this.#drafts.read(user));
       if (call === "file") {
         const there = this.#drafts.file(user, readPath(body));
@@ -460,25 +269,22 @@ export class Repo extends DurableObject<Env> {
         res.headers.set("x-draft-v", String(there.v));
         return res;
       }
-      if (call === "discard") {
-        this.#drafts.forget(user);
-        return json(this.#drafts.read(user));
-      }
-      // Somebody who may only read still sees, takes and discards what they had, but changes nothing here.
-      if (!canWrite(caller.roles)) return error(403, "forbidden", "Viewers can't change this repository.");
+      // Somebody who may only read still sees, takes and drops what they had, but adds nothing here.
+      const change = call === "save" ? readChange(body) : undefined;
+      if (!canWrite(caller.roles) && (!change || change.put.length || change.message?.text)) return error(403, "forbidden", "Viewers can't change this repository.");
       if (call === "part") {
         const { id, n, data } = readPart(body);
         this.#drafts.part(user, id, n, data);
         return json({ ok: true });
       }
-      if (call === "save") {
-        const now = this.#drafts.save(user, readChange(body));
-        this.#sweepLater();
+      if (change) {
+        const now = this.#drafts.save(user, change);
+        await this.#sweepLater();
         return json(now);
       }
       return error(404, "not-found", "Not found.");
     } catch (e) {
-      if (e instanceof DraftRefused) return error(e.code === "draft-full" ? 507 : e.code === "draft-file" ? 413 : 400, e.code, e.message);
+      if (e instanceof DraftRefused) return error(e.code === "draft-full" ? 507 : e.code === "draft-file" ? 413 : e.code === "draft-late" ? 409 : 400, e.code, e.message);
       if (e instanceof BodyTooLarge) return error(413, "too-big", "Send less at a time.");
       // Its class alone: its words may quote a path or a text.
       console.error("draft-failed", e instanceof Error ? e.name : typeof e);
@@ -487,17 +293,22 @@ export class Repo extends DurableObject<Env> {
   }
 
   /** Looks once a day who of those with uncommitted changes is still on the file, for as long as there are any (drafts.ts sweep). */
-  #sweepLater() {
+  async #sweepLater() {
     const at = this.#drafts.sweepDue();
     if (at === undefined) return;
-    this.ctx.waitUntil(this.env.alto.schedule(new Date(at), null, { key: "drafts" }).catch(() => this.#drafts.sweepOff()));
+    try {
+      // Once a day, so a call can wait for it. (Not every host has ctx.waitUntil.)
+      await this.env.alto.schedule(new Date(at), null, { key: "drafts" });
+    } catch {
+      this.#drafts.sweepOff();
+    }
   }
 
   async onSchedule(): Promise<void> {
     const { owner, roles } = await this.env.alto.members();
     this.#drafts.sweepOff();
     this.#drafts.sweep(new Set([owner, ...Object.keys(roles)]));
-    this.#sweepLater();
+    await this.#sweepLater();
   }
 
   // --- The app's calls
@@ -583,8 +394,8 @@ export class Repo extends DurableObject<Env> {
       // A git token acts with its person's whole role, for as long as they hold it: only they make one, on this page,
       // never an agent or a CLI acting for them (it would outlast its grant and its cap).
       if (caller.via || caller.agent) return error(403, "forbidden", "Git access tokens are made on Forge's page, by their person.");
-      if (parts[1] === "people") return this.#peoplesTokens(request, parts[2], caller);
-      return this.#tokens(request, parts[1], caller.user);
+      if (parts[1] === "people") return this.#tokens.peoplesTokens(request, parts[2], caller);
+      return this.#tokens.tokens(request, parts[1], caller.user);
     }
     if (method === "POST" && path === "/description") {
       const denied = needWrite();
@@ -603,7 +414,7 @@ export class Repo extends DurableObject<Env> {
       for (const file of unframeFiles(await readBody(request, CALL_MAX))) oids.push(await repo.writeBlob(file));
       return json({ oids });
     }
-    if (method === "POST" && parts[0] === "upload" && parts.length === 3) return this.#upload(request, repo, parts[1], parts[2], caller.user);
+    if (method === "POST" && parts[0] === "upload" && parts.length === 3) return this.#uploads.handle(request, repo, parts[1], parts[2], caller.user);
     if (method === "POST" && path === "/commit") {
       const body = (await request.json()) as { branch?: unknown; expect?: unknown; message?: unknown; author?: Author; changes?: Record<string, unknown> };
       if (typeof body.branch !== "string" || typeof body.message !== "string" || !body.author?.name || !body.author.email || !body.changes) {
@@ -645,138 +456,9 @@ export class Repo extends DurableObject<Env> {
     return error(404, "not-found", "Not found.");
   }
 
-  /**
-   * Uploads past the 1 MB a request through Alto carries: parts (`n` from 0, UPLOAD_MAX in all), then `blob` (a file
-   * to commit, at most OBJECT_MAX, else refused with nothing written) or `bundle` (fills an empty repository, as Move
-   * to server and Import a git bundle do: its header read from its first parts, then its pack from the rest into
-   * storage, a part at a time). A refused upload's parts go; so do those of uploads past UPLOADS_OPEN, UPLOAD_MAX in
-   * all and UPLOAD_TTL, and one whose parts aren't all there is refused.
-   */
-  async #upload(request: Request, repo: GitRepo<SqlFs>, id: string, step: string, user: string): Promise<Response> {
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return error(400, "bad-request", "Bad upload id.");
-    const drop = () => this.#rows(`DELETE FROM uploads WHERE id = ?`, id);
-    if (/^\d+$/.test(step)) {
-      let part: Uint8Array;
-      try {
-        part = await readBody(request, UPLOAD_PART);
-      } catch (e) {
-        if (e instanceof BodyTooLarge) {
-          drop();
-          return error(413, "too-big", "Upload parts are at most 1 MB.");
-        }
-        throw e;
-      }
-      // A part sent again replaces the one before, so that one doesn't count.
-      const again = Number(this.#rows(`SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM uploads WHERE id = ? AND n = ?`, id, Number(step))[0]?.n ?? 0);
-      let total = this.#uploaded(id) - again + part.byteLength;
-      if (total > UPLOAD_MAX) {
-        drop();
-        return error(413, "too-big", `Uploads are at most ${UPLOAD_MAX / MB} MB.`);
-      }
-      // Room for it: the others written to longest ago go, past UPLOADS_OPEN or UPLOAD_MAX in all.
-      let kept = 1;
-      for (const r of this.#rows(`SELECT id, SUM(LENGTH(data)) AS bytes FROM uploads WHERE id != ? GROUP BY id ORDER BY MAX(at) DESC`, id)) {
-        if (kept < UPLOADS_OPEN && total + Number(r.bytes) <= UPLOAD_MAX) [kept, total] = [kept + 1, total + Number(r.bytes)];
-        else this.#rows(`DELETE FROM uploads WHERE id = ?`, r.id);
-      }
-      this.#rows(`INSERT OR REPLACE INTO uploads (id, n, data, at) VALUES (?, ?, ?, ?)`, id, Number(step), part, Date.now());
-      return json({ ok: true });
-    }
-    if (step !== "blob" && step !== "bundle") return error(404, "not-found", "Not found.");
-    if (step === "blob" && this.#uploaded(id) > OBJECT_MAX) {
-      drop();
-      return error(413, "too-big", `A file is at most ${OBJECT_MAX / MB} MB here.`);
-    }
-    // Taken in at the gate for heavy work; refused its turn, the parts stay for the next try.
-    return heavily(user, async () => {
-      const parts = this.#rows(`SELECT n FROM uploads WHERE id = ? ORDER BY n`, id).length;
-      // Parts 0 to the last, each there: one dropped (or never sent) would make another file than the one sent.
-      if (!parts || Number(this.#rows(`SELECT MAX(n) AS n FROM uploads WHERE id = ?`, id)[0]!.n) !== parts - 1) {
-        drop();
-        return error(400, "missing-parts", `This upload's parts aren't all here (an upload is kept an hour, and at most ${UPLOADS_OPEN} at once and ${UPLOAD_MAX / MB} MB in all, so another upload may have taken its room): send it again.`);
-      }
-      const part = (n: number) => new Uint8Array(this.#rows(`SELECT data FROM uploads WHERE id = ? AND n = ?`, id, n)[0]!.data as ArrayBuffer);
-      try {
-        if (step === "blob") {
-          const whole = new Uint8Array(this.#uploaded(id));
-          for (let n = 0, at = 0; n < parts; n++) {
-            const p = part(n);
-            whole.set(p, at);
-            at += p.byteLength;
-          }
-          return json({ oid: await repo.writeBlob(whole) });
-        }
-        // A bundle: its header from its first parts, then the rest of it, its pack, into storage as a push's goes.
-        let head: Uint8Array = new Uint8Array(0);
-        let n = 0;
-        let end = -1;
-        while (end < 0) {
-          if (n === parts || head.byteLength > BUNDLE_HEAD_MAX) throw new Error("This isn't a git bundle.");
-          const from = Math.max(0, head.byteLength - 1);
-          head = concat([head, part(n++)]);
-          for (let i = from; i + 1 < head.byteLength && end < 0; i++) if (head[i] === 0x0a && head[i + 1] === 0x0a) end = i + 2;
-        }
-        const { refs } = parseBundleHead(head.subarray(0, end));
-        const pack = new PackIntake(this.#fs);
-        try {
-          await repo.fillFromBundle(refs, async () => {
-            pack.write(head.subarray(end));
-            head = new Uint8Array(0);
-            for (; n < parts; n++) pack.write(part(n));
-            await pack.finish(this.#objects);
-          });
-        } finally {
-          pack.drop();
-        }
-        return json({ branches: await repo.branches(), head: await repo.defaultBranch() });
-      } finally {
-        drop();
-      }
-    });
-  }
-
-  /** The bytes of an upload's parts so far. */
-  #uploaded(id: string): number {
-    return Number(this.#rows(`SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM uploads WHERE id = ?`, id)[0]?.n ?? 0);
-  }
-
   /** Someone lost access (removed, or left): their tokens go now, so adding them back later revives none. */
   onAccess(event: { type: string; user: string }): void {
-    if (event.type === "revoked" || event.type === "left") this.#rows(`DELETE FROM tokens WHERE user = ?`, event.user);
-  }
-
-  /** The owner's view of everyone else's git tokens here: GET each person's count and last use, DELETE /<user> revokes all of theirs. */
-  #peoplesTokens(request: Request, user: string | undefined, caller: Caller & { user: string }): Response {
-    if (!caller.roles.includes("owner")) return error(403, "forbidden", "Only the owner sees everyone's tokens.");
-    if (request.method === "GET" && !user) {
-      const rows = this.#rows(`SELECT user, COUNT(*) AS n, MAX(used) AS used FROM tokens WHERE file = ? AND user != ? GROUP BY user ORDER BY user`, this.#file(), caller.user);
-      return json(rows.map((r) => ({ user: r.user, tokens: r.n, used: r.used ?? null })));
-    }
-    if (request.method === "DELETE" && user) {
-      this.#rows(`DELETE FROM tokens WHERE user = ? AND file = ?`, user, this.#file());
-      return json({ ok: true });
-    }
-    return error(405, "method", "Not allowed.");
-  }
-
-  /** The caller's own git tokens here: GET lists them, POST { name } makes one (shown once), DELETE /<id> revokes one. */
-  async #tokens(request: Request, id: string | undefined, user: string): Promise<Response> {
-    if (request.method === "GET" && !id) {
-      return json(this.#rows(`SELECT id, name, created, used FROM tokens WHERE user = ? AND file = ? ORDER BY created DESC`, user, this.#file()).map((r) => ({ id: r.id, name: r.name, created: r.created, used: r.used ?? null })));
-    }
-    if (request.method === "POST" && !id) {
-      const { name } = (await request.json().catch(() => ({}))) as { name?: unknown };
-      if (Number(this.#rows(`SELECT COUNT(*) AS n FROM tokens WHERE user = ? AND file = ?`, user, this.#file())[0]?.n ?? 0) >= 20) return error(429, "too-many", "At most 20 tokens each. Revoke one first.");
-      const token = TOKEN_PREFIX + b64url(crypto.getRandomValues(new Uint8Array(32)));
-      const row = { id: b64url(crypto.getRandomValues(new Uint8Array(9))), name: typeof name === "string" && name.trim() ? name.trim().slice(0, 60) : "git", created: Date.now() };
-      this.#rows(`INSERT INTO tokens (id, hash, user, name, created, file) VALUES (?, ?, ?, ?, ?, ?)`, row.id, await sha256(token), user, row.name, row.created, this.#file());
-      return json({ ...row, used: null, token }, 201);
-    }
-    if (request.method === "DELETE" && id) {
-      this.#rows(`DELETE FROM tokens WHERE id = ? AND user = ?`, id, user);
-      return json({ ok: true });
-    }
-    return error(405, "method", "Not allowed.");
+    this.#tokens.onAccess(event);
   }
 }
 

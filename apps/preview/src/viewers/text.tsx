@@ -1,5 +1,7 @@
-// Text and code, in color where its language is known, and Markdown as the document it makes (document.tsx). A long one shows its start: the rest is a download away.
+// Text and code, in color where its language is known, and Markdown as the document it makes. A long one shows its start: the rest is a download away.
+import "./text.css";
 import { BookOpen01Icon, SourceCodeIcon, TextWrapIcon } from "@hugeicons/core-free-icons";
+import { errorText } from "alto-ui/error-text";
 import { IconButton, Segments } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { CopyButton } from "alto-ui/kit/copy-button";
@@ -35,7 +37,7 @@ export default function Text({ reader, name, onReady, onFail }: ViewerProps) {
         setText(new TextDecoder().decode(bytes));
         tell.current.onReady();
       },
-      (e: unknown) => here && tell.current.onFail(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => here && tell.current.onFail(errorText(e)),
     );
     return () => void (here = false);
   }, [reader, size, markdown]);

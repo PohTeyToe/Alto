@@ -3,15 +3,37 @@
 // remove one: that is gone for everyone, so it stays the person's.
 import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
+import { lay, standsAt } from "alto-ui/lay";
+import { rebase } from "alto-ui/rebase";
 import type { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 
 /** The most of the notes that goes with a message, in characters: from the top of the wall. */
 const ROOM = 200_000;
 
+/** One change of its own to a note: the words it began from, none for a note it added, and those it wrote. */
+export type Wrote = { from?: string; to: string };
+
+/**
+ * What a note says (`now`) with its changes taken back, the last one first: each from its own words, so what anybody else
+ * wrote before, between or after them stays. One whose words somebody wrote in since is `left` as it is.
+ */
+export function takenBack(wrote: readonly Wrote[], now: string): { text: string; left: boolean } {
+  let left = false;
+  for (const { from, to } of [...wrote].reverse()) {
+    if (from === undefined) continue;
+    // Where both changed the same words, lay would put the ones from before below theirs.
+    if (standsAt(to, now) < 0 && standsAt(to, from) < 0 && rebase(to, from, now).lost) left = true;
+    else now = lay(to, from, now).text;
+  }
+  return { text: now, left };
+}
+
 export class NotesAssistant extends Assistant {
   /** The notes as the page has them now, which says so each time it draws. `commands`: only for who can change them. */
   desk: { notes: State["notes"]; commands?: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"] } = { notes: [] };
+  /** It added a note, or changed one, and the person hasn't read it: the page marks it (alto-ui/flag). */
+  onChanged?: (id: number, wrote: Wrote) => void;
 
   protected job({ words }: Turn, did: (part: Part) => void): Job {
     /** What the model knows each note says: its change begins there, so what somebody else writes meanwhile stays. */
@@ -34,7 +56,7 @@ export class NotesAssistant extends Assistant {
   }
 
   #tools(seen: Map<number, string>, did: (part: Part) => void): LanguageModelTool[] {
-    const tool = tooling(did, "Send less.");
+    const tool = tooling(did, "Send less.", this.may);
     const commands = () => {
       if (!this.desk.commands) throw new Error("Only the file's owner and editors change its notes.");
       return this.desk.commands;
@@ -45,9 +67,12 @@ export class NotesAssistant extends Assistant {
         name: "add",
         description: "Adds a note, for everyone on the file. Answers its id.",
         inputSchema: { type: "object", properties: { text }, required: ["text"] },
-        act: async ({ text }: { text: string }) => {
+        change: ({ text }: { text: string }) => ({ title: "Add a note", lines: [{ now: text }] }),
+        act: async (sent: { text: string }, read) => {
+          const text = sent.text.trim();
           const { id } = await commands().add(text, null, null, true);
           seen.set(id, text);
+          if (!read) this.onChanged?.(id, { to: text });
           return { said: "Added a note", answer: { id } };
         },
       }),
@@ -55,9 +80,16 @@ export class NotesAssistant extends Assistant {
         name: "change",
         description: "Changes what a note says, for everyone on the file.",
         inputSchema: { type: "object", properties: { id: { type: "integer" }, text }, required: ["id", "text"] },
-        act: async ({ id, text }: { id: number; text: string }) => {
-          await commands().change(id, text, seen.get(id));
+        // One that takes words out could lose them: the page's Undo is there only until it is closed.
+        change: ({ id, text }: { id: number; text: string }) => {
+          const was = this.desk.notes.find((note) => note.id === id)?.text;
+          return { title: "Change a note", lines: [{ was, now: text }], loses: !!was && !text.includes(was) };
+        },
+        act: async ({ id, text: sent }: { id: number; text: string }, read) => {
+          const [text, from] = [sent.trim(), seen.get(id) ?? this.desk.notes.find((note) => note.id === id)?.text];
+          await commands().change(id, text, from);
           seen.set(id, text);
+          if (!read) this.onChanged?.(id, { from, to: text });
           return { said: "Changed a note", answer: { id } };
         },
       }),
@@ -72,6 +104,6 @@ const SYSTEM = `You are the assistant in Baseline, an app of notes on one wall. 
 - Answer in the person's language, in a sentence or two of plain words. No emoji. Markdown works here, but not in a note.
 `;
 const READS = `- They can read these notes and not change them, and so can you. When they ask for a change, say that only the file's owner and editors can make one.`;
-const WRITES = `- add writes a new note, and change changes one. Everyone on the file has it at once, and there is no undo, so change only what the person asks for.
+const WRITES = `- add writes a new note, and change changes one. Everyone on the file has it at once, so change only what the person asks for. What you change is marked for them, and they can undo it there.
 - A question is answered here in the chat. What they ask you to write goes in a note, one for each thing: then say in a sentence what you did, and don't repeat it.
 - You can't remove a note: they do, with the button on it.`;

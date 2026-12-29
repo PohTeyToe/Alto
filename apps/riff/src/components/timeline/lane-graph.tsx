@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import type { PointerEvent } from "react";
-import type { LaneRow } from "@/lib/lanes";
-import { cn } from "@/lib/utils";
+import { cn } from "alto-ui";
+import type { LaneRow } from "./lanes";
 
 /** Times on the left, the lanes in the middle, subjects and their points on the right; `--graph` is the lanes' width. */
 export const ROW = "grid grid-cols-[3.25rem_var(--graph)_1fr] items-start";

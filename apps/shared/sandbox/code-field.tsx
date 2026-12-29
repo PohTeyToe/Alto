@@ -1,6 +1,7 @@
 // A file's code to type in, in Library's colors (alto-ui/code-colors). A text field has one color, so its own letters are
 // clear and the colored ones are drawn under it, in the same places.
 import { languageOf, readerOf, readTo, runsOf, type Colors } from "alto-ui/code-colors";
+import { useRefusedCaret } from "alto-ui/refused-caret";
 import { useSharedDraft } from "alto-ui/shared-draft";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
@@ -46,6 +47,7 @@ export function SharedCode({ text, onSave, ...props }: { path: string; text: str
 /** `hint`: what an empty one shows. `focus`: it opens with the keyboard in it, after what is there. `draft`: the field's own words (SharedCode). */
 export function CodeField({ path, text, dark, canEdit, hint, focus, draft, onType }: { path: string; text: string; dark: boolean; canEdit: boolean; hint?: string; focus?: boolean; draft?: ReturnType<typeof useSharedDraft>; onType?: (text: string) => void }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  useRefusedCaret(field);
   // With a draft the field has its own text, which React doesn't set: a key that comes before React has drawn the last one
   // would have it put the text before back, and the caret at the end. What others write the draft puts in itself (layInto),
   // and here while nobody is in it.

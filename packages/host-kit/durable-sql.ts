@@ -196,8 +196,9 @@ function boundValue(value: unknown): SQLInputValue {
 
 const PLATFORM = /^_cf_/i;
 const RENAMED_TO_PLATFORM = /\brename\s+to\s*["'`[]?_cf_/i;
-/** Whether what SQLite is asked to allow names a table, index, view or trigger of the platform's, as the cloud refuses it. */
-function namesPlatform(query: string, action: number, [first, second]: (string | null)[]): boolean {
+/** Whether what SQLite is asked to allow is the platform's, as the cloud refuses it: a table, index, view or trigger of its, or the journal's mode. */
+function isPlatforms(query: string, action: number, [first, second]: (string | null)[]): boolean {
+  if (action === constants.SQLITE_PRAGMA) return first?.toLowerCase() === "journal_mode";
   // ANALYZE and REINDEX go over every table, and the cloud lets them.
   if (action === constants.SQLITE_ANALYZE || action === constants.SQLITE_REINDEX) return false;
   // SQLite says what table is altered, not its new name.
@@ -209,9 +210,9 @@ function namesPlatform(query: string, action: number, [first, second]: (string |
 
 /**
  * `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many).
- * `mayDropKv`: whether the app's SQL may drop the kv's table, asked before SQL that names it.
+ * `kvIsEmpty`: whether the kv's table is there with nothing in it, so the app's SQL may read or drop it. Asked before SQL that names it.
  */
-export function durableSql(db: DatabaseSync, opts: { cache?: boolean; mayDropKv?: () => boolean } = {}): DurableSql {
+export function durableSql(db: DatabaseSync, opts: { cache?: boolean; kvIsEmpty?: () => boolean } = {}): DurableSql {
   const changes = db.prepare("SELECT total_changes() AS n");
   changes.setReadBigInts(true);
   const totalChanges = () => changes.get()!.n as bigint;
@@ -233,12 +234,12 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean; mayDropKv?
   // The platform keeps the kv in a _cf_ table of the same database, which only the app's SQL is kept from. SQLite asks as
   // it compiles a statement, and again when a changed schema makes it compile one anew as it runs. Node 24.10 and later.
   let running: string | undefined;
-  let dropsKv = false;
+  let usesEmptyKv = false;
   db.setAuthorizer?.((action, ...names) => {
-    if (running === undefined || !namesPlatform(running, action, names)) return constants.SQLITE_OK;
+    if (running === undefined || !isPlatforms(running, action, names)) return constants.SQLITE_OK;
     // A drop asks to delete the table's rows too.
-    const drop = action === constants.SQLITE_DROP_TABLE || action === constants.SQLITE_DELETE;
-    return dropsKv && drop && names[0]?.toLowerCase() === "_cf_kv" ? constants.SQLITE_OK : constants.SQLITE_DENY;
+    const emptyKv = action === constants.SQLITE_DROP_TABLE || action === constants.SQLITE_DELETE || action === constants.SQLITE_READ;
+    return usesEmptyKv && emptyKv && names[0]?.toLowerCase() === "_cf_kv" ? constants.SQLITE_OK : constants.SQLITE_DENY;
   });
   const run = (query: string, values: unknown[]) => {
     const bindings = values.map(boundValue);
@@ -283,7 +284,7 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean; mayDropKv?
   };
   return {
     exec(query: string, ...values: unknown[]) {
-      dropsKv = /_cf_kv/i.test(query) && !!opts.mayDropKv?.();
+      usesEmptyKv = /_cf_kv/i.test(query) && !!opts.kvIsEmpty?.();
       running = query;
       try {
         return run(query, values);
@@ -385,9 +386,9 @@ export function durableStorage(db: DatabaseSync) {
   let activeList: WeakRef<ListIterator<unknown>> | undefined;
   return {
     sql: durableSql(db, {
-      // Hosts used to make the table for every file. An app that never used the kv and drops every table it finds may drop
-      // that one, if it is empty: the next put makes it again.
-      mayDropKv() {
+      // Hosts used to make the table for every file. An app that never used the kv and reads or drops every table it finds
+      // may do so with that one, if it is empty: the next put makes it again.
+      kvIsEmpty() {
         if (!made.get() || db.prepare("SELECT 1 FROM _cf_KV LIMIT 1").get()) return false;
         committed = false;
         return true;

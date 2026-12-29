@@ -1,6 +1,6 @@
 // Code's Linux shells, in its page. unkernel (Linux compiled to WebAssembly, no network) boots at
-// the first shell, in a Web Worker so a busy guest never stalls the page, from what the app's build put in linux/
-// (vite.ts): the kernel, gzipped, and the app's distro image (image.ts), which the kernel's worker reads a 1 MiB Range
+// the first shell, in a Web Worker so a busy guest never stalls the page, from what the app's build put in linux/:
+// the kernel, gzipped, and the app's distro image, which the kernel's worker reads a 1 MiB Range
 // request at a time through the app's service worker. The app's own data goes in as mounts (an unkernel Fs each);
 // what the guest changes outside them (packages, its home) is kept on a data disk in this origin's OPFS.
 import type { CreateKernelOptions, Pty, WorkerKernel } from "unkernel";

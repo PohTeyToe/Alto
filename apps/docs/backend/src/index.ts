@@ -1,5 +1,5 @@
 // Docs' LiveWorker (alto.actors.Docs): one document. Its data lives in the LiveWorker's own SQLite, and one Statewire
-// host per file (host.ts) serves both doors:
+// host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
@@ -11,7 +11,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
-import type { Doc } from "./doc";
+import type { Doc } from "../../shared/doc";
 import { docsHost, Store } from "./host";
 
 /** The least time between two `changed` events: the page edits as a person types. */

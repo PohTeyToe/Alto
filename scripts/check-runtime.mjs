@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Before a deploy (deploy.mjs build): the modules every app backend loads (workers/cloud/runtime.ts backendModules:
+// Before a deploy (deploy.mjs build): the modules every app backend loads (backendModules:
 // alto.js, alto-prims.js and the app's own app.js) are module source held in strings, which neither TypeScript nor
 // the Worker's build reads. Here they load in workerd itself (Miniflare, wrangler's own copy), with the runtime's
 // compatibility date and flags, the way the Worker Loader loads them: an import with no matching export ("does not
@@ -8,21 +8,11 @@
 // class, wrapped. The modules an app's server loads (serverModules) are checked the same way, and in both the app's
 // fetch(), the platform's (alto-fetch.js), must send what the runtime's own would, and name where a request with a
 // header that may carry a key was sent.
-import { createRequire } from "node:module";
-import { build } from "esbuild-wasm";
+import { importMiniflare, importRuntime } from "./checks/runtime.mjs";
 
-const bundled = (
-  await build({
-    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts"; export { isOldObject } from "./workers/cloud/runner-reset.ts";`, resolveDir: process.cwd() },
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "neutral",
-    external: ["cloudflare:*", "node:*"],
-    logLevel: "error",
-  })
-).outputFiles[0].text;
-const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys, isOldObject } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
+const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys, isOldObject } = await importRuntime({
+  stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/runtime/network/egress.ts"; export { isOldObject } from "./workers/cloud/runtime/runner/runner-reset.ts";`, resolveDir: process.cwd() },
+});
 
 // An app as a deploy stores it: one Durable Object class, which alto.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
@@ -118,7 +108,7 @@ export default {
   }
 }
 
-// In Node, which altod's boxes run (host-kit box.ts): the same calls.
+// In Node, which altod's boxes run: the same calls.
 {
   const own = globalThis.fetch;
   const load = (source) => import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
@@ -135,7 +125,7 @@ export default {
   }
 }
 
-const { Miniflare } = await import(createRequire(createRequire(import.meta.url).resolve("wrangler/package.json")).resolve("miniflare"));
+const { Miniflare } = await importMiniflare(import.meta.url);
 const esm = (files) => Object.fromEntries(files.map(([path, contents]) => [path, { type: "esm", contents }]));
 let failures;
 let exports = [];
@@ -256,7 +246,7 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
       const said = JSON.parse(text);
       failures = said.failures;
       // Workers' words for a method an object lacks: by them a call into one a deploy hasn't reached yet is tried again.
-      if (said.missing && !isOldObject(new Error(said.missing))) failures.push(`isOldObject (workers/cloud/runner-reset.ts) doesn't know what Workers says of a missing method: ${said.missing}`);
+      if (said.missing && !isOldObject(new Error(said.missing))) failures.push(`isOldObject (workers/cloud/runtime/runner/runner-reset.ts) doesn't know what Workers says of a missing method: ${said.missing}`);
     } catch {
       failures = [`the hostile app's check didn't run: ${text.slice(0, 500)}`];
     }

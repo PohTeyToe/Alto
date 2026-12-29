@@ -12,8 +12,8 @@
 // they see every repository with what its traces take, those they can't read on GitHub too, and delete any trace,
 // whoever uploaded it (#remove).
 import { DurableObject } from "cloudflare:workers";
-import type { Agent } from "../upstream/src/protocol/sessionRef";
-import { AGENTS, parseSessionName } from "../upstream/src/protocol/sessionRef";
+import type { Agent } from "../upstream/src/protocol/session-ref";
+import { AGENTS, parseSessionName } from "../upstream/src/protocol/session-ref";
 import { parseTraceUpload } from "../upstream/src/protocol/trace";
 import { isTraceId } from "../upstream/src/protocol/trailers";
 import type { CommitTraces, TraceDocument, Uploader } from "../upstream/src/protocol/pages";
@@ -27,8 +27,8 @@ import {
   RetractionError,
   putTrace,
 } from "../upstream/tracehub/src/storage/traces";
-import { gunzip, gzip } from "../src/gzip";
-import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../src/api";
+import { gunzip, gzip } from "../shared/gzip";
+import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../shared/api";
 
 import { type Github, mayAccess, NoGithub, refusal } from "./access";
 

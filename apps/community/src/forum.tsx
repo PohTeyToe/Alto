@@ -4,7 +4,7 @@ import { Clock01Icon, FlashIcon, SquareLock01Icon } from "@hugeicons/core-free-i
 import { Icon, Segments } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
-import { LIMITS, type Channel, type Thread } from "../backend/src/community";
+import { LIMITS, type Channel, type Thread } from "../shared/community";
 import { FormDialog } from "./form";
 import { unsent } from "./unsent";
 import { useMentionPicker, type Mentionable } from "./mentions";
@@ -125,7 +125,7 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
-  // It stays when this only goes as its forum does, which takes it (main.tsx).
+  // It stays when this only goes as its forum does, which takes it (useSend).
   useEffect(() => unsent.type("post", channel.id, [title, text].filter((t) => t.trim()).join("\n")), [title, text]);
   const close = () => {
     unsent.type("post", channel.id);

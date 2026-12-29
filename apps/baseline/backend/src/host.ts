@@ -21,8 +21,8 @@ import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { revOf, sameNote, samePicture, type Saw } from "./saw";
-import { place } from "./order";
+import { revOf, sameNote, samePicture, type Saw } from "../../shared/saw";
+import { place } from "../../shared/order";
 
 /**
  * `by`: the person who added it, and whether an agent of theirs did it for them; a note from before this was kept has none.

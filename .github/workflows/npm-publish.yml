@@ -1,4 +1,4 @@
-# Publishes @alto-os/sdk (packages/sdk), @alto-os/host and @alto-os/cli (packages/cli-npm: a starter for the CLI, which
+# Publishes @alto-os/sdk (packages/sdk), @alto-os/shell and @alto-os/cli (packages/cli-npm: a starter for the CLI, which
 # the Alto site releases) when a push to main bumps a version npm doesn't have. A push publishes only 0.0.x patches; any
 # other version waits for a person: a manual run, and then a required reviewer's yes on the environment npm-release. A
 # manual run is a dry run unless dry_run is unticked.
@@ -13,7 +13,7 @@ name: npm Publish
 on:
   push:
     branches: [main]
-    paths: [packages/sdk/package.json, packages/host/package.json, packages/cli-npm/package.json]
+    paths: [packages/sdk/package.json, packages/shell/package.json, packages/cli-npm/package.json]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -41,7 +41,7 @@ jobs:
       actions: read
     outputs:
       sdk: ${{ steps.versions.outputs.sdk }}
-      host: ${{ steps.versions.outputs.host }}
+      shell: ${{ steps.versions.outputs.shell }}
       cli: ${{ steps.versions.outputs.cli }}
       person: ${{ steps.versions.outputs.person }}
     steps:
@@ -56,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           person=false
-          for package in sdk host cli; do
+          for package in sdk shell cli; do
             dir=packages/$package
             if [ "$package" = cli ]; then dir=packages/cli-npm; fi
             version=$(jq -r .version "$dir/package.json")
@@ -69,6 +69,7 @@ jobs:
             echo "@alto-os/$package@$version is new."
             echo "$package=$version" >> "$GITHUB_OUTPUT"
             if ! [[ "$version" =~ ^0\.0\.[0-9]+$ ]]; then
+              if [ "$package" = shell ]; then echo "::warning::@alto-os/host, the old name of @alto-os/shell (last 0.0.11, no longer in this repository), depends on @alto-os/shell 0.0.x: release it once more with a wider range first, or the sites that still install it stay on 0.0.x."; fi
               if [ "$GITHUB_EVENT_NAME" = push ]; then
                 echo "::error::@alto-os/$package@$version is not a 0.0.x patch, so it doesn't publish on push. A person publishes it with a manual run of this workflow, dry_run unticked."
                 exit 1
@@ -95,7 +96,7 @@ jobs:
       matrix:
         include:
           - { package: sdk, dir: packages/sdk, build: "client:build" }
-          - { package: host, dir: packages/host, build: "host:build" }
+          - { package: shell, dir: packages/shell, build: "shell:build" }
           - { package: cli, dir: packages/cli-npm, build: "cli-npm:build" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,7 +147,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [sdk, host, cli]
+        package: [sdk, shell, cli]
     concurrency:
       group: npm-publish-${{ matrix.package }}
       cancel-in-progress: false

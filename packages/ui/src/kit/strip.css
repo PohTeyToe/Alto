@@ -1,6 +1,6 @@
 /*
- * A strip of tabs (strip.tsx Strip). In the kit's tokens that Alto's shell has too (shared.css --kit-*), so the shell draws
- * the same strip without the rest of kit.css.
+ * A strip of tabs (Strip). In the shared --kit-* tokens that Alto's shell has too, so the shell draws
+ * the same strip without the rest of the base kit.
  */
 .tabstrip {
   display: flex;
@@ -84,6 +84,9 @@
 .tabstrip.is-named > .scroll-fade.is-x > div {
   width: max-content;
 }
+.is-named [role="tablist"] {
+  isolation: isolate;
+}
 .is-named .doctab {
   font-size: 13px;
   line-height: 18px;
@@ -91,7 +94,6 @@
   width: auto;
   min-width: 0;
   color: var(--kit-ink-2);
-  transition: background-color 120ms ease-out;
 }
 .is-named .doctab:is(:hover, [data-open]) {
   color: var(--kit-ink);

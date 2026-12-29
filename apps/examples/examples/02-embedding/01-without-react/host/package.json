@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@alto-os/host": "workspace:*"
+    "@alto-os/shell": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

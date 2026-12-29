@@ -8,12 +8,17 @@
 //   node scripts/account.mjs due                                    every account asked for, and when it is due
 //   node scripts/account.mjs lock <who>                             after the 30 days: shuts the account out
 //   node scripts/account.mjs delete <who> [--unlist] [--skip="<what failed>"]…                70 minutes later: shows the plan, asks, deletes
+//                                                                  [--abuse] we close it ourselves: no file passes to somebody on it.
+//                                                                  The account's record keeps it for every later run
+//                                                                  --lines=<file> appends what the run did, line by line, to a file
+//                                                                  of yours: keep it with the request's email, and delete it with that
 //   node scripts/account.mjs reopen <who>                           lets a deleted account in again, empty
 //   node scripts/account.mjs wake <app DID>                         starts every file of an app once (onUpgrade runs)
 //
 // It talks to the cloud's Operator entrypoint with this machine's wrangler sign-in (operator.mjs), which also lists every
 // object the cloud has (`all`), so no app that knows the person is missed. --local: to the cloud `pnpm dev` runs here instead.
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { operator } from "./operator.mjs";
@@ -31,6 +36,12 @@ const from = [...flags].find((f) => f.startsWith("--from="))?.slice("--from=".le
 const given = (flag) => [...flags].filter((f) => f.startsWith(flag)).map((f) => f.slice(flag.length));
 /** What failed for good, by the name the run gave it: left out, and written into the account's record. */
 const skip = given("--skip=");
+/** Where a deletion's lines are kept, on this machine alone: which file went to whom is written nowhere else. */
+const [lines] = given("--lines=");
+const done = (line) => {
+  console.log(line);
+  if (lines) appendFileSync(lines, `${line}\n`, { mode: 0o600 });
+};
 const pass = Object.fromEntries(
   given("--pass=").map((p) => {
     const at = p.lastIndexOf("=");
@@ -38,7 +49,7 @@ const pass = Object.fromEntries(
     return [p.slice(0, at), p.slice(at + 1)];
   }),
 );
-for (const f of flags) if (!["--names", "--unlist", "--local", "--gone"].includes(f) && !/^--(from|skip|pass)=/.test(f)) die(`No such flag: ${f}`);
+for (const f of flags) if (!["--names", "--unlist", "--local", "--gone", "--abuse"].includes(f) && !/^--(from|skip|pass|lines)=/.test(f)) die(`No such flag: ${f}`);
 if (command === "ask" && !from) die("Say which address the request came from: --from=<email>.");
 
 /** Who runs this, for the account's record. */
@@ -72,7 +83,7 @@ function show(p) {
   for (const a of p.apps) {
     if (a.files.length) console.log(`  ${a.app}: ${n(a.files.length, "file")}`);
     for (const f of a.files)
-      console.log(`    ${f.className}/${f.name}${f.called ? `  "${f.called}"` : ""}${f.size ? `  ${Math.ceil(f.size / 1024)} KB` : ""}${f.deleted ? `  in Trash since ${day(f.deleted)}` : ""}${f.people ? `  USED BY ${n(f.people, "OTHER PERSON").replace("PERSONs", "PEOPLE")}` : ""}${f.handOver === "waits" ? "  WAITING TO BE HANDED OVER" : f.handOver ? "  DIDN'T SAY WHETHER IT WAITS TO BE HANDED OVER: plan again" : ""}${f.openWeb ? "  OPEN TO THE WEB" : ""}`);
+      console.log(`    ${f.className}/${f.name}${f.called ? `  "${f.called}"` : ""}${f.size ? `  ${Math.ceil(f.size / 1024)} KB` : ""}${f.deleted ? `  in Trash since ${day(f.deleted)}` : ""}${f.people ? `  USED BY ${n(f.people, "OTHER PERSON").replace("PERSONs", "PEOPLE")}` : ""}${f.handOver === "waits" ? "  WAITING TO BE HANDED OVER" : f.handOver === "accepted" ? "  ACCEPTED" : f.handOver ? "  DIDN'T SAY WHETHER IT WAITS TO BE HANDED OVER: plan again" : ""}${f.passes && !f.deleted ? (flags.has("--abuse") || p.closing?.abuse ? "  DELETED TOO (--abuse)" : `  NOT DELETED: GOES TO @${f.passes}${f.byLink ? ", WHO JOINED BY A LINK" : ""}`) : ""}${f.openWeb ? "  OPEN TO THE WEB" : ""}`);
   }
   const knowing = p.apps.filter((a) => !a.files.length && !a.shared);
   const more = [
@@ -150,10 +161,11 @@ try {
       const typed = await rl.question(`\nThis can't be undone. Type the address the request came from${email ? "" : " (none is kept: type the id)"}: `);
       rl.close();
       if (typed.trim().toLowerCase() !== (email ?? user).toLowerCase()) throw new Error("That isn't this account's: nothing was deleted.");
+      if (lines) appendFileSync(lines, `\n${new Date().toISOString()} delete ${user} by ${by}\n`, { mode: 0o600 });
       for (let at = undefined; at !== null; ) {
-        const r = await call({ op: "run", user, all, by, at, skip, unlist: flags.has("--unlist") });
-        for (const d of r.did) console.log(`  ${d}`);
-        for (const f of r.failed) console.log(`  FAILED: ${f}`);
+        const r = await call({ op: "run", user, all, by, at, skip, unlist: flags.has("--unlist"), abuse: flags.has("--abuse") });
+        for (const d of r.did) done(`  ${d}`);
+        for (const f of r.failed) done(`  FAILED: ${f}`);
         at = r.next;
       }
       console.log(`\nDeleted from the cloud, and every app's store asked again: nothing is left${skip.length ? `, but for the ${skip.length} left out` : ""}. The account stays shut out. Now the sign-in account and the rest of the runbook.`);

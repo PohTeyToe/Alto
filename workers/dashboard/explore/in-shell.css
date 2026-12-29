@@ -1,6 +1,6 @@
 /*
- * Where Explore's page is a page of Alto's shell (../src/pages/Explore.tsx): the shell's own looks for bare elements
- * (src/tailwind.css: every box's sizing, a button, a field, a heading's spacing) stop at this page, which is drawn as
+ * Where Explore's page is a page of Alto's shell: the shell's own looks for bare elements
+ * (every box's sizing, a button, a field, a heading's spacing) stop at this page, which is drawn as
  * the landing page is, from the browser's own. As weak as a rule can be and before the page's styles, so each of those
  * still wins. The shell's rules outside a layer leave the page out themselves (:not(.explore-page *) there).
  */
@@ -17,12 +17,12 @@
   }
 }
 
-/* This page's ground (--ground in ds/tokens.css and dark.css), for the fade under a phone's header, which is outside it (../src/Layout.tsx phoneGround). */
-.shell:has(.explore-page) {
-  --page-ground: #fcfcfc;
+/* The window has this page's ground too (--ground), so it goes on behind a panel beside the page. */
+.shell:has(.main > .explore-page) {
+  background: #fcfcfc;
 }
-.shell:has(.explore-page[data-theme="dark"]) {
-  --page-ground: #111111;
+.shell:has(.main > .explore-page[data-theme="dark"]) {
+  background: #111111;
 }
 
 /* On a phone the account and assistant occupy the bottom corners. Every page here ends above them,

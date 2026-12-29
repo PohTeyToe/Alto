@@ -5,6 +5,12 @@ const key = z.string().regex(/^[a-zA-Z0-9_-][\w.-]{0,79}$/).refine((s) => !(s in
 const kinds = ["board", "box", "text", "button", "input", "image", "calendar", "date", "popover", "instance", "vector"] as const;
 export type Kind = typeof kinds[number];
 export const maxDimension = 65536;
+export const roundedWidth = "calc-size(max-content, round(up, size, 1px))";
+export const limits = {
+  layers: 6000, rendered: 12000, shapes: 12000, boards: 100, depth: 20,
+  layout: 1_600_000, assets: 3_000_000, edit: 5_000_000, reply: 1_200_000,
+} as const;
+export const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const dimensions = z.number().int().min(64).max(maxDimension);
 const coord = z.number().int().min(-1_000_000).max(1_000_000);
 const position = z.strictObject({ x: coord, y: coord, width: dimensions, height: dimensions });
@@ -12,23 +18,26 @@ const styleNames = new Set([
   "display flex flexDirection flexWrap flexGrow flexShrink flexBasis alignSelf alignItems alignContent justifyContent gap rowGap columnGap",
   "padding paddingTop paddingRight paddingBottom paddingLeft paddingInline paddingBlock margin marginTop marginBottom marginLeft marginRight marginInline marginBlock",
   "width height minWidth minHeight maxWidth maxHeight position top right bottom left inset zIndex rotate boxSizing",
-  "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
+  "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter filter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
   "outline outlineColor outlineWidth outlineStyle outlineOffset fontFeatureSettings fontVariantNumeric",
   ...["Top", "Right", "Bottom", "Left"].map((edge) => ["", "Width", "Style", "Color"].map((prop) => "border" + edge + prop).join(" ")),
   "borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius",
   "fontSize fontFamily fontWeight fontStyle fontSynthesis WebkitFontSmoothing MozOsxFontSmoothing textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow overflowWrap wordBreak",
 ].flatMap((line) => line.split(" ")));
 const cssFunctions = new Set([
-  "calc", "min", "max", "clamp", "fit-content", "blur",
+  "calc", "calc-size", "round", "min", "max", "clamp", "fit-content", "blur", "saturate",
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
+/** Whether every function in a value is one of those. A minus before a bracket is no name. */
+const onlyKnown = (value: string) => [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
+const known = "Use colors, gradients or sizing functions.";
 const variable = /var\(\s*--([\w.-]+)\s*\)/g;
 const css = z.union([
   z.number().min(-10000).max(10000),
   z.string().min(1).max(200).regex(/^[\w #$%.,()+/'"-]+$/)
     .refine((s) => !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, "")))
-    .refine((s) => [...s.replace(variable, "0").matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
+    .refine((s) => onlyKnown(s.replace(variable, "0")), known),
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
@@ -62,12 +71,12 @@ export type Frame = z.infer<typeof position>;
 export type Style = Layer["style"];
 export const container = (n: Layer) => n.kind === "board" || n.kind === "box";
 const layer = (depth: number): z.ZodType<Layer> => base.extend({
-  children: depth === 0 ? z.array(z.never()).max(0) : z.array(layer(depth - 1)).max(1000),
+  children: depth === 0 ? z.array(z.never()).max(0) : z.array(layer(depth - 1)).max(limits.layers),
 });
-const node = layer(20);
+const node = layer(limits.depth);
 const values = z.record(key, z.string().max(16000));
 const design = z.strictObject({
-  boards: z.array(node).max(100),
+  boards: z.array(node).max(limits.boards),
   tokens: z.record(key, css),
   data: values,
   assets: z.record(reference, asset).default({}),
@@ -75,40 +84,55 @@ const design = z.strictObject({
 });
 export type Design = z.infer<typeof design>;
 export const blank = (): Design => ({ boards: [], tokens: {}, data: {}, assets: {}, fonts: {} });
+/** A token's value as it was typed: a number stays one, as React adds px only to numbers. */
+export const tokenValue = (value: string | number) => typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value) ? Number(value) : typeof value === "string" ? value.trim() : value;
 export const uid = () => crypto.randomUUID();
-export const layers = (nodes: Layer[]): Layer[] => nodes.flatMap((n) => [n, ...layers(n.children)]);
+export const layerId = () => uid().replaceAll("-", "").slice(0, 22);
+export function layers(nodes: Layer[]) {
+  const list: Layer[] = [];
+  function visit(n: Layer) {
+    list.push(n);
+    n.children.forEach(visit);
+  }
+  nodes.forEach(visit);
+  return list;
+}
 export const canLink = (n: Layer) => ["vector", "box", "image", "text", "button"].includes(n.kind);
 
-export function lockedBy(doc: Design, id: string) {
-  const find = (n: Layer, ancestor?: Layer): Layer | undefined => {
-    const lock = ancestor ?? (n.locked ? n : undefined);
-    if (n.id === id) return lock;
-    for (const child of n.children) {
-      const match = find(child, lock);
-      if (match) return match;
+function findLayer(doc: Design, id: string) {
+  type Position = { node: Layer; board: Layer; parent: Layer | undefined; siblings: Layer[]; index: number; lock: Layer | undefined };
+  function find(siblings: Layer[], root?: Layer, parent?: Layer, ancestor?: Layer): Position | undefined {
+    for (const [index, node] of siblings.entries()) {
+      const board = root ?? node;
+      const lock = ancestor ?? (node.locked ? node : undefined);
+      if (node.id === id) return { node, board, parent, siblings, index, lock };
+      if (node.children.length) {
+        const match = find(node.children, board, node, lock);
+        if (match) return match;
+      }
     }
-  };
-  for (const board of doc.boards) {
-    const lock = find(board);
-    if (lock) return lock;
   }
+  return find(doc.boards);
+}
+
+export function lockedBy(doc: Design, id: string) {
+  return findLayer(doc, id)?.lock;
 }
 
 export function locate(doc: Design, id: string) {
-  const board = doc.boards.find((n) => n.id === id || layers(n.children).some((c) => c.id === id));
-  if (!board) throw new Error("Layer not found. Read the design again.");
-  const parent = layers([board]).find((n) => n.children.some((child) => child.id === id));
-  const siblings = parent?.children ?? doc.boards;
-  const index = siblings.findIndex((n) => n.id === id);
-  return { board, parent, siblings, index, node: siblings[index]! };
+  const found = findLayer(doc, id);
+  if (!found) throw new Error("Layer not found. Read the design again.");
+  return found;
 }
 
 export function moveTo(doc: Design, id: string, target: string, side: "before" | "after" | "inside"): Op | undefined {
-  if (target === id || lockedBy(doc, id)) return;
+  if (target === id) return;
   const from = locate(doc, id);
+  if (from.lock) return;
   const dest = locate(doc, target);
   const parent = side === "inside" ? dest.node : dest.parent;
-  if (parent && (!container(parent) || lockedBy(doc, parent.id) || layers([from.node]).some((n) => n.id === parent.id))) return;
+  const locked = dest.lock && (side === "inside" || dest.lock !== dest.node);
+  if (parent && (!container(parent) || locked || layers([from.node]).some((n) => n.id === parent.id))) return;
   if (!!from.parent !== !!parent) return;
   if (side === "inside") return { type: "move", id, parent: target };
   const index = dest.index + Number(side === "after") - Number(from.parent?.id === parent?.id && from.index < dest.index);
@@ -116,7 +140,7 @@ export function moveTo(doc: Design, id: string, target: string, side: "before" |
 }
 
 export function make(kind: Kind, name: string, props: Partial<Layer> = {}): Layer {
-  return { id: uid(), kind, name, text: "", style: {}, children: [], ...props };
+  return { id: layerId(), kind, name, text: "", style: {}, children: [], ...props };
 }
 
 export function artboard(doc: Design, name: string, width = 390, height = 844, children: Layer[] = []) {
@@ -132,7 +156,7 @@ export function duplicate(doc: Design, id: string) {
   const { node, parent, index } = locate(doc, id);
   const copy: Layer = JSON.parse(JSON.stringify(node));
   const children = layers([copy]);
-  const ids = new Map(children.map((n) => [n.id, uid()]));
+  const ids = new Map(children.map((n) => [n.id, layerId()]));
   for (const n of children) {
     n.id = ids.get(n.id)!;
     if (n.source) n.source = ids.get(n.source) ?? n.source;
@@ -143,7 +167,7 @@ export function duplicate(doc: Design, id: string) {
   return { type: "insert" as const, parent: parent?.id ?? null, index: parent ? index + 1 : doc.boards.length, node: copy };
 }
 
-const place = { parent: key.nullable(), index: z.number().int().min(0).max(1000).optional() };
+const place = { parent: key.nullable(), index: z.number().int().min(0).max(limits.layers).optional() };
 const op = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("insert"), ...place, node }),
   z.strictObject({ type: z.literal("move"), id: key, ...place }),
@@ -164,21 +188,22 @@ export function drawing(request: string, ops: Op[]) {
 }
 
 const batch = z.array(op).min(1).max(200);
-export const maxSource = 5000000;
-const maxBytes = 750_000;
+export function usage(doc: Design) {
+  return {
+    layers: layers(doc.boards).length,
+    layout: bytes({ ...doc, assets: {} }),
+    assets: Object.values(doc.assets).reduce((sum, file) => sum + file.length, 0),
+  };
+}
+
+export function checkCapacity({ layers: count, layout: size, assets }: ReturnType<typeof usage>) {
+  if (count > limits.layers) throw new Error("This page would have " + count + " layers. Keep up to " + limits.layers + " per page.");
+  if (size > limits.layout) throw new Error("The layout exceeds " + limits.layout / 1000000 + " MB. Put some artboards on another page.");
+  if (assets > limits.assets) throw new Error("Images and fonts exceed " + limits.assets / 1000000 + " MB. Use smaller files or a separate page.");
+}
 
 export function checkSize(value: unknown) {
-  const encoder = new TextEncoder();
-  let assets = 0;
-  const json = JSON.stringify(value, (_, v) => {
-    if (typeof v === "string" && /^data:(image\/|font\/)/.test(v)) {
-      assets += v.length;
-      return "";
-    }
-    return v;
-  });
-  const bytes = encoder.encode(json).length;
-  if (bytes > maxBytes || bytes + assets > maxSource) throw new Error("The layout exceeds 750 KB or the edit exceeds 5 MB. Import fewer layers at a time.");
+  if (bytes(value) > limits.edit) throw new Error("The edit exceeds " + limits.edit / 1000000 + " MB. Import fewer layers at a time.");
 }
 
 function collectAssets(doc: Design, list: Layer[]) {
@@ -191,7 +216,6 @@ function collectAssets(doc: Design, list: Layer[]) {
     const known = refs.get(data);
     if (known) return known;
     total += data.length;
-    if (total > 3_000_000) throw new Error("Images and fonts take more than 3 MB. Remove unused assets or use smaller files.");
     while (doc.assets["asset-" + next] || used["asset-" + next]) next++;
     const ref = value.startsWith("data:") ? "asset-" + next++ : value;
     refs.set(data, ref);
@@ -206,6 +230,7 @@ function collectAssets(doc: Design, list: Layer[]) {
     for (const [w, value] of Object.entries(faces)) faces[w] = take(value, "font");
   }
   doc.assets = used;
+  return total;
 }
 
 export function tokenNames(value: string | number) {
@@ -222,29 +247,62 @@ export function resolveValue(tokens: Style, value: string | number) {
   return value.startsWith("$") ? lookup(value.slice(1)) : value.replace(variable, (_, k: string) => String(lookup(k)));
 }
 
+const literal = (value: string | number) => typeof value !== "string" || !value.includes("var(");
+
+/** A value as it is drawn and exported. Undefined for one that readDesign refuses: a page kept from before may still have it. */
+export function drawnValue(tokens: Style, value: string | number) {
+  const resolved = resolveValue(tokens, value);
+  return onlyKnown(String(resolved)) ? resolved : undefined;
+}
+
+/**
+ * A kept design as it is drawn, in place: without the tokens and styles an earlier version took and readDesign refuses,
+ * over which it wouldn't open and no edit would be taken. What names a token that was never there stays.
+ */
+export function asDrawn(doc: Design): Design {
+  const gone = new Set(Object.entries(doc.tokens).flatMap(([name, v]) => literal(v) && css.safeParse(v).success ? [] : [name]));
+  const refused = (v: string | number) => {
+    const names = tokenNames(v);
+    return names.some((name) => gone.has(name)) || names.every((name) => Object.hasOwn(doc.tokens, name)) && drawnValue(doc.tokens, v) === undefined;
+  };
+  for (const { style, vector } of layers(doc.boards)) {
+    for (const [prop, v] of Object.entries(style)) if (refused(v)) delete style[prop];
+    if (vector) for (const { attrs } of parts(vector)) for (const paint of ["fill", "stroke"]) if (attrs[paint] && refused(attrs[paint])) attrs[paint] = "none";
+  }
+  for (const name of gone) delete doc.tokens[name];
+  return doc;
+}
+
+export function filters(value: string | number = "none") {
+  if (value === "none") return { blur: 0, saturation: 100 };
+  const match = /^(?:blur\((\d{1,2})px\)(?: +saturate\((\d{1,3})%\))?|saturate\((\d{1,3})%\))$/.exec(String(value));
+  const blur = Number(match?.[1] ?? 0), saturation = Number(match?.[2] ?? match?.[3] ?? 100);
+  if (!match || blur > 20 || saturation > 200) throw new Error("Use blur of 0 to 20px and saturation of 0 to 200%.");
+  return { blur, saturation };
+}
+
 export function readDesign(input: unknown): Design {
   const doc = design.parse(input);
   const list = layers(doc.boards);
-  if (list.length > 3000) throw new Error("A page holds up to 3,000 layers.");
-  for (const value of Object.values(doc.tokens)) if (typeof value === "string" && value.includes("var(")) throw new Error("Token values must be literal.");
-  collectAssets(doc, list);
-  if (new TextEncoder().encode(JSON.stringify({ ...doc, assets: {} })).length > maxBytes) throw new Error("The layout exceeds 750 KB. Use another page.");
+  for (const value of Object.values(doc.tokens)) if (!literal(value)) throw new Error("Token values must be literal.");
+  const assets = collectAssets(doc, list);
+  checkCapacity({ layers: list.length, layout: bytes({ ...doc, assets: {} }), assets });
   const byId = new Map(list.map((n) => [n.id, n]));
   if (byId.size !== list.length) throw new Error("Every layer needs a unique ID.");
   let rendered = 0;
   let characters = 2_000_000;
   let graphics = 0;
   function visit(n: Layer, depth: number) {
-    if (depth > 20) throw new Error("Too many nested layers or circular instances.");
-    if (n.kind !== "instance" && ++rendered > 6000) throw new Error("A page can display up to 6,000 layers including component contents.");
+    if (depth > limits.depth) throw new Error("Too many nested layers or circular instances.");
+    if (n.kind !== "instance" && ++rendered > limits.rendered) throw new Error("A page can display up to " + limits.rendered + " layers including component contents.");
     characters -= n.bind ? doc.data[n.bind]?.length ?? 0 : n.text.length;
     if (characters < 0) throw new Error("Too much repeated content. Use fewer instances or smaller images.");
     if ((depth === 0) !== (n.kind === "board") || (n.kind === "board") !== !!n.frame) throw new Error("Only artboards go on the canvas.");
     if (!container(n) && n.children.length) throw new Error("Add children to an artboard or container.");
     if ((n.kind === "vector") !== !!n.vector) throw new Error("A vector layer needs an SVG.");
     if (n.vector) for (const part of parts(n.vector)) {
-      if (++graphics > 12000) throw new Error("Too many repeated vector shapes.");
-      for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint) resolveValue(doc.tokens, paint);
+      if (++graphics > limits.shapes) throw new Error("Too many repeated vector shapes.");
+      for (const paint of [part.attrs.fill, part.attrs.stroke]) if (paint && drawnValue(doc.tokens, paint) === undefined) throw new Error(known);
     }
     if (n.autoHeight && !n.frame) throw new Error("Only artboards can fit their contents.");
     if (container(n) && (n.text || n.bind)) throw new Error("Add a text layer inside this container.");
@@ -255,10 +313,12 @@ export function readDesign(input: unknown): Design {
     if (n.component && (n.kind === "board" || n.kind === "instance")) throw new Error("Choose a layer as the component.");
     if ((n.kind === "instance") !== !!n.source) throw new Error("Only instances have a component source.");
     for (const [prop, v] of Object.entries(n.style)) {
-      const resolved = resolveValue(doc.tokens, v);
+      // Again as it is drawn: a token's value joins what stands around it.
+      const resolved = drawnValue(doc.tokens, v);
+      if (resolved === undefined) throw new Error(known);
       if (prop === "backgroundImage" && resolved !== "none" && !/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(String(resolved))) throw new Error("Choose an image fill or a gradient.");
       if (prop === "position" && resolved !== "relative" && resolved !== "absolute" && resolved !== "static") throw new Error("Position must be relative, absolute or static.");
-      if (prop === "backdropFilter" && resolved !== "none" && !/^blur\((?:[0-9]|1[0-9]|20)px\)$/.test(String(resolved))) throw new Error("Use a backdrop blur of 0 to 20px.");
+      if (prop === "backdropFilter" || prop === "filter") filters(resolved);
     }
     if (n.source) {
       const source = byId.get(n.source);

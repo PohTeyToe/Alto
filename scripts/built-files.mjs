@@ -1,13 +1,13 @@
 // Keeps the site's built files (dist/assets, dist/explore/assets: named by their contents' hash, never a page) in the R2
 // bucket BUCKET too, before the version that names them goes live. A Worker version serves only the files it was
 // uploaded with, and for some seconds after a promote some of Cloudflare's machines still run the version before: that
-// one answers for a file it doesn't have from this bucket (workers/dashboard/worker.ts keptFile), as every version does
-// for a tab older than the files it carries. scripts/deploy-dashboard.mjs runs it with the version's upload; when it
+// one answers for a file it doesn't have from this bucket (the Worker's keptFile), as every version does
+// for a tab older than the files it carries. The dashboard's deploy runs it with the version's upload; when it
 // fails the deploy stops, nothing live.
 //
 // What goes when: index.json in the bucket (no file's name, so the Worker never serves it) has, for each file, when it
 // was last known to be in the newest build: as that build came, and as the next one took its place. A file stays
-// KEEP_MS after that, longer than any tab runs one version (src/lib/pwa.ts updates it hourly, or as it's hidden).
+// KEEP_MS after that, longer than any tab runs one version (the shell updates it hourly, or as it's hidden).
 //
 // A security fix can take an old file away, once the version without it is live, by its exact name:
 //   nomos secret run ALTO_BUILT_FILES_R2_TOKEN:ALTO_BUILT_FILES_R2_TOKEN -- node scripts/built-files.mjs remove assets/index-DYBmNIBU.js
@@ -18,7 +18,7 @@ import { createHash, createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { HASHED_FILE } from "../workers/dashboard/built-files.ts";
-import { readJsonc } from "./jsonc.mjs";
+import { readJsonc } from "./deploy/jsonc.mjs";
 
 const BUCKET = "alto-built-files";
 const INDEX = "index.json";
@@ -69,7 +69,7 @@ async function each(items, n, work) {
 
 /**
  * The hashed files of the build in `dist`, by the path they're served at (their key in the bucket). Not their compressed
- * copies (scripts/brotli.ts): a version answers with its own, and another's file comes from here as it is.
+ * copies: a version answers with its own, and another's file comes from here as it is.
  */
 export function builtFiles(dist) {
   return ["assets", "explore/assets"].flatMap((dir) => readdirSync(join(dist, dir)).filter((name) => !name.endsWith(".br")).map((name) => `${dir}/${name}`)).map((key) => {

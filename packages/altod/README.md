@@ -117,9 +117,11 @@ Anything else is refused at `start`, before altod serves.
     `kv.get("7.0")` reads one.
   - `ctx.storage.kv` lives in a table named `_cf_KV`, from the first `kv.put()` on. As in the cloud, an app's SQL that
     reads, changes or makes anything named `_cf_…` fails with `not authorized: SQLITE_AUTH`, though `sqlite_master`
-    lists the table. An app that resets itself by dropping every table there must skip those names. An empty `_cf_KV`
-    may be dropped, though reading it is refused too; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
+    lists the table. An app that goes over every table there must skip those names. An empty `_cf_KV`, which an older
+    altod made in every file, may be read and dropped; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
     can't refuse such SQL: after a drop, the kv data is gone and each kv call fails until the file's box starts again.
+  - `PRAGMA journal_mode` is refused the same way. At startup, the box tries to switch a file from write-ahead logging
+    (WAL) back to SQLite's default mode, but another reader can keep it in WAL mode.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
     addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. When a redirect crosses origins, altod
@@ -168,9 +170,10 @@ Anything else is refused at `start`, before altod serves.
     machine awake. A handler cut off by altod stopping runs again after the next start.
   - When every box slot is in use (`--max-boxes`), a due schedule waits for a free one, and the log says so. It never
     cuts off a call or an open stream, so files left open in Alto can hold it up.
-  - If the file can't run (its build is gone from this host, say), its schedules wait without using up a try, and
-    altod tries again at most 5 minutes apart. The log says why, once for each reason. It also has a line each time an
-    app's `onSchedule` fails.
+  - If the file can't run (its app fails at the start, its build or data is gone, altod may not write its folder, the
+    disk is full), its schedules wait without using up a try. altod tries again after 5 seconds, then less and less
+    often, at most 5 minutes apart, and the log says why, once for each reason. It also has a line each time an app's
+    `onSchedule` fails.
 - **Moves a file to a newer build** when the shell runs one. A new file starts on the build of the shell that makes
   it, even if altod keeps a newer one. Calls already in the box get until their usual deadline to finish.
   A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
@@ -215,7 +218,8 @@ itself. If you started this and the code is the same, name the agent, type the p
 file of the app on this host, also ones made later. Another app needs an approval of its own.
 
 The sign-in lasts until it goes unused for 30 days, or you end it: in Alto's Manage accounts, or with `altod devices`
-and `altod revoke <device>`. Its next request is then refused, and a stream it has open ends at its next chunk.
+and `altod revoke <device>`. Its next request is then refused, as is one whose body is still arriving, and a stream it
+has open ends at its next chunk.
 
 A tool that waits for a change (`wait_for_events`, up to 25 seconds) fits in the default `--call-ms` (30 seconds). Past
 that, altod stops the file's box: the call fails, and pages open on the file reconnect. Keep it above 25000 if your
@@ -232,6 +236,12 @@ If the hook throws, the call fails with `upgrade-failed` and the next attempt ru
 ran out of room, start altod with a higher `--storage-mb` first. The app's writes
 and the host's record are separate commits. If the host stops after an app write but before saving completion in
 `host.sqlite`, or that save itself fails, the hook can run again. Write hooks so repeating a step is safe.
+
+If you restore a file's folders after an interrupted update, the next call retries `onUpgrade` from the last completed
+version. It uses the build that started the update, or the file's own if that is newer. If the host doesn't have the build
+that started it, the call answers `build-gone` (409) until the owner's Alto sends that build or a newer one: an older one never
+runs, as the interrupted update may have changed some of the data. An altod from before December 29, 2026 noted that build
+without its version. Nothing tells which builds are newer then, so the file opens only once the host has that same build.
 
 ### Attachment storage and backups
 
@@ -261,9 +271,12 @@ the folder's place.** Each part holds what no other does:
   and runs at the next start if it is past due.
 - `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
 
-If the host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than one SQLite page or
-ends partway through a page that neither its `-journal` nor its `-wal` holds, altod stops before setting up tables and
-leaves the files as they are. Restore the whole data folder.
+If an existing host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than 512 bytes,
+altod refuses to open it regardless of what its `-journal` or `-wal` holds. If the database is at least 512 bytes
+but ends partway through a page or has fewer pages than its header counts, altod opens it only if SQLite can
+recover what's missing from the `-journal` or `-wal`: altod reads them itself, before SQLite opens the database and
+rolls a `-journal` back. When altod refuses to open the database, it stops before
+setting up tables and leaves the files as they are. Restore the whole data folder.
 For a new host, use `init` with an empty folder.
 
 If a file has run, altod refuses to open it when `liveworker.sqlite`, `host.sqlite` or `seal-key` is missing or isn't a
@@ -280,16 +293,17 @@ file to check the link target or the link count just after the permissions. Keep
 `-journal`, `-wal` and `-shm` files together. `liveworker.sqlite` must be a regular file in the box's folder with a
 link count of one.
 
-When opening either database, altod lets SQLite roll an interrupted write back first. It accepts a short last page only
-if the `-wal` beside the database holds what is missing. Otherwise the file stays closed, its schedules wait, and beyond
-that rollback nothing is changed on disk. A short page in `liveworker.sqlite` gives `box-start-failed` (503), and one in
+Either database, when it has a short last page or fewer pages than its header counts, opens only if the `-journal` or
+`-wal` beside it holds what is missing. altod reads them before SQLite rolls an interrupted write back, so a refusal
+changes nothing on disk: the file stays closed and its schedules wait. A cut in `liveworker.sqlite` gives `box-start-failed` (503), and one in
 `host.sqlite` gives `host-error` (500) with the path in the log. These length checks can't detect damage that leaves a
 file the same size or bring back data a previous restore lost.
 
-The app itself writes the `-wal` of `liveworker.sqlite`, so altod reads at most a tenth more of it than `--storage-mb`,
-or than three times that during an update. If that doesn't settle whether a short page can be recovered, the file
-stays closed. If the main file ends on a whole page and the log exceeds that read limit, altod uses the size
-recorded at the last checkpoint for the update.
+The app itself writes the `-journal` and `-wal` of `liveworker.sqlite`, so altod reads at most a tenth more of each than `--storage-mb`,
+or than three times that during an update. If the main file is missing all or part of a page and altod can't verify
+recovery within that limit, the file stays closed. Restart altod with a higher `--storage-mb` to retry the check.
+If the main file is intact and the log exceeds the read limit, altod uses the size recorded at the last checkpoint
+for the update.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
 `boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in
@@ -299,9 +313,11 @@ damage it.
 A file's two folders say which build of the app its data is from. With folders from before an update, the next call runs
 that update's `onUpgrade` on them again. With folders from a newer build than the file is on, altod moves the file to that
 build, or, where it doesn't have it, answers `build-gone` (409) until an Alto that runs that build sends it: an older build
-never runs on them. Folders copied from another altod work the same way. Take both folders from the same copy. After
-running an older altod on this data folder, start the new one once before you copy a file's folders: the older one doesn't
-note its updates in them.
+never runs on them. Folders that name their build without a version (an older altod wrote them so) open only once this
+host has that same build: until it is sent, the answer is `build-gone`, even to a newer build. After that, a newer build
+opens and updates the file as usual. Folders copied from another altod work the same way. Take both folders from the
+same copy. After running an older altod on this data folder, start the new one once before you copy a file's folders:
+the older one doesn't note its updates in them.
 
 A copy made by an altod from before December 25, 2026 doesn't say which build it is from. After you update such an
 altod, start the new one once, with the files' data in place, before you put folders from an older copy back. Until
@@ -388,6 +404,11 @@ altod listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start 
 Serve it on https's own port, 443: Alto's shell frames a host's broker page (`/dbat/frame`) only there, so on another
 port an app's page can't get its token and says the host can't be reached.
 
+Give altod a hostname of its own. A browser sends a name's cookies to every port of that name: anything else served
+under the same name, on any port, receives altod's sign-in cookies with each request, and altod receives theirs. If the
+machine's name already serves other things (a dev server, another app's dashboard), put altod on another name: a
+subdomain of its own, or on a tailnet a second node or a Tailscale Service.
+
 - **Tailscale**, so only your own devices reach it. On the VM, with Tailscale installed and signed in:
 
   ```sh
@@ -470,7 +491,8 @@ Node 24 or later from nodejs.org, `nvm install 24`, or `brew install node`, then
 is built in, so nothing else is needed.
 
 For your other devices, Tailscale's `serve` puts HTTPS in front of it, on port 443 (the only port Alto's shell
-frames a host's broker page on):
+frames a host's broker page on). If this Mac's tailnet name serves anything else, on any port, give altod
+[a hostname of its own](#4-https-in-front):
 
 ```sh
 tailscale serve --bg 8787
@@ -557,10 +579,10 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   `node packages/altod/src/cli.ts devices --data '<copy>'` to check the sign-ins.
   For a new host, run `node packages/altod/src/cli.ts init --data '<empty-folder>'`.
   The commands altod's messages suggest can be pasted in any folder, once you fill in what is in angle brackets, like
-  revoke's `<device>`. They name altod and your `--data` folder by their full paths, quoted for a POSIX shell, as in
+  revoke's `<device>`. They name altod and your `--data` folder by their full paths, quoted for a terminal, as in
   `node '/Users/you/Alto/packages/altod/src/cli.ts' passwd --data '/Users/you/host data'`.
 
-`start` prints the address to add in Alto (Settings → Accounts → Add account → Custom). Add it by exactly that
+`start` prints the address to add in Alto (Manage accounts → Add account → Custom). Add it by exactly that
 address: Alto refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
 `localhost:8787`.
 
@@ -578,21 +600,16 @@ responses up to `--call-ms`, at most 5 seconds, to finish. It then disconnects a
 every box and keeps every file. A stop takes at most 8 seconds: what still runs then, such as a long `onUpgrade`, is cut
 off as in a crash.
 
-The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
-of `boxes/<id>/liveworker.sqlite` without locking the database. In write-ahead logging (WAL) mode, SQLite can copy
-an earlier commit to the main file during a later checkpoint. To count that edit only once, altod reads the first
-96 bytes of the `-shm` index. They identify the last committed frame, even if a transaction wrote pages to the log
-and rolled back. If a `TRUNCATE` checkpoint empties the log, the index's commit counter still tells altod whether
-the call made a new edit. SQLite resets that counter when it rebuilds the index on open.
-
-If the index is unavailable or the main file changed before the box reopened it, altod falls back to file metadata.
-It checks the main file's change counter and modification time, plus the size and modification time of a nonempty
-`-wal` file. These can count a checkpoint or a rolled-back write as an edit, or miss a commit if they stay the same.
+The shell lists file changes to the minute. When a box call ends, altod checks `boxes/<id>/liveworker.sqlite` without
+locking it. It normally reads the change counter in the database header. While the file is in write-ahead logging
+(WAL) mode, whoever put or kept it there, altod checks the commit counter in SQLite's `-shm` index instead.
+A checkpoint alone leaves that counter unchanged. If altod can't read the index consistently, it keeps the last
+good counter and may report an edit late or miss it. Leaving WAL mode counts as one edit.
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,
-for example a raw SQL savepoint rolled back and then released. Writes made after a response has started streaming
-are seen when another box call ends, or when the box stops.
+for example a raw SQL savepoint rolled back and then released. altod checks at the response headers and again when
+the body ends, fails or is cancelled. Later writes may wait until another call ends or the box stops.
 
 Deleting a file takes it out of the file list immediately. altod reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
@@ -637,6 +654,8 @@ Known limits:
   twice the database's committed size at the first try for that build. Pages still in the `-wal` count once, even
   if the app rewrote them many times. Retries use the same size even if a failed attempt wrote more. An update
   can copy a large table, and a file already over the limit can still be updated, opened and cleaned up.
+- Cookies don't keep ports apart on any name: whatever else is served under altod's hostname, on any port, receives
+  altod's cookies and can sign in on its pages as you. altod's hostname should serve nothing else.
 - A new device can read a kept bundle without signing in at `/apps/<hash>.wbn`. GET serves
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.

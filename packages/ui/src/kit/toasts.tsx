@@ -1,13 +1,13 @@
 // What went wrong, or is going on, and that the page is offline: the kit's toasts (Toasts), on their own so a page that
-// doesn't load the rest of the kit draws them too: Alto's shell (workers/dashboard/src/pages/Dashboard.tsx). Their look is
-// toasts.css, in the kit's tokens that the shell has as well (shared.css --kit-*).
+// doesn't load the rest of the kit draws them too: Alto's shell. Their look is
+// alto-ui/kit/toasts.css, in the shared --kit-* tokens that the shell has as well.
 import { useEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon } from "./icons";
 import { keep } from "./keep";
 
 /** Whether the page reaches its file (useStatewire's `connection`): offline, it says so, and Try again once it stopped. */
-export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; message?: string });
+export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; reason?: string; code?: string; message?: string });
 
 /** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. An action that `stays` leaves the toast there, whose label then says what came of it. */
 export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void; stays?: boolean }; detail?: string; media?: ReactNode };
@@ -62,6 +62,9 @@ export function ToastCard({ toast: t, offline, onClose, className, ...props }: {
 /** What went wrong, or is going on, and that the page is offline: at the top, over every dialog, and over what is open as they come; a menu opened later is over them. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
 export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", top, onClose }: { connection?: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; top?: number | string; onClose?: (id: number) => void }) {
   const stopped = !!connection?.degraded && connection.status === "stopped";
+  // Its host says this person is no longer on the file (cloudTransport names it): nothing connects again, so no "Offline"
+  // and no Try again. Any other refusal keeps both.
+  const noAccess = !!connection?.degraded && connection.status === "stopped" && connection.code === "not-member";
   const node = useRef<HTMLDivElement>(null);
   // A toast that is closed stays a moment, where it was, to fade out.
   const [shown, setShown] = useState<(Toast & { leaving?: number })[]>(toasts);
@@ -130,13 +133,17 @@ export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", 
     <div ref={node} className="toasts" role="status" popover="manual" style={{ left: at, ...(top !== undefined && { top }) }}>
       {connection?.degraded && (
         <ToastCard
-          offline={stopped}
-          toast={{
-            busy: !stopped,
-            text: stopped ? "Disconnected" : "Offline",
-            detail: stopped ? "Changes aren't saved" : canEdit ? "Keep this tab open so changes save" : "Connecting again",
-            action: stopped ? { label: "Try again", run: () => connection.reconnect() } : undefined,
-          }}
+          offline={stopped || noAccess}
+          toast={
+            noAccess
+              ? { text: "You don't have access to this file", detail: "What's here stays until you leave" }
+              : {
+                  busy: !stopped,
+                  text: stopped ? "Disconnected" : "Offline",
+                  detail: stopped ? "Changes aren't saved" : canEdit ? "Keep this tab open so changes save" : "Connecting again",
+                  action: stopped ? { label: "Try again", run: () => connection.reconnect() } : undefined,
+                }
+          }
         />
       )}
       {shown.map((t) => (

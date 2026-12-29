@@ -1,14 +1,13 @@
 // What a person does to a board, as the commands it becomes: one step of undo is an Op and the Op that takes it back.
 // Here too is what keeps a step whole: lines that stay true to what they are joined to, copies with names of their
 // own, and places in the pile.
-import type { Item, LineItem, Patch } from "../backend/src/board";
-import { endsOf, type ById } from "./geometry";
+import type { Item, LineItem, Patch } from "../shared/board";
+import { R, endsOf, type ById } from "../shared/geometry";
 
 /** Items to add, then changes to make, then ids to remove. `was`: the words each new text in `change` was changed from, by the item's id, so what somebody else wrote since stays. */
 export type Op = { add?: Item[]; change?: Patch[]; was?: Record<string, string>; remove?: string[]; /** The words each item in `remove` had, by its id: one somebody else has written in since stays. */ saw?: Record<string, string> };
 
 export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
-const R = (n: number) => Math.round(n * 100) / 100;
 
 /** The words in these items, by their ids. */
 export const sawIn = (items: readonly Item[]): Record<string, string> => Object.fromEntries(items.flatMap((item) => ("text" in item ? [[item.id, item.text]] : [])));
@@ -57,29 +56,55 @@ export function settle(op: Op, items: readonly Item[], byId: ById): Op {
 }
 
 /**
+ * Copies `items` with remapped ids, groups, and line anchors, offset by (dx, dy).
+ * A line joined to another copied item re-anchors to its copy; one joined to anything else detaches where its ends were.
+ */
+export function remapCopiedItems(
+  items: readonly Item[],
+  byId: ById,
+  {
+    idOf,
+    groupOf,
+    dx,
+    dy,
+  }: {
+    idOf: (id: string) => string | undefined;
+    groupOf: (group: string) => string;
+    dx: number;
+    dy: number;
+  },
+): Item[] {
+  return items.map((item) => {
+    const copy = { ...item, id: idOf(item.id)! } as Item;
+    if (item.group) copy.group = groupOf(item.group);
+    if (copy.kind === "line") {
+      Object.assign(copy, lineBox(item as LineItem, byId));
+      for (const end of ["from", "to"] as const) {
+        const to = copy[end] && idOf(copy[end]);
+        if (to) copy[end] = to;
+        else delete copy[end];
+      }
+    }
+    copy.x = R(copy.x + dx);
+    copy.y = R(copy.y + dy);
+    return copy;
+  });
+}
+
+/**
  * Copies of `items`, moved by (dx, dy), on top of the pile from `top`: each with an id of its own, its group a new one,
  * and a line joined to another of them joined to that one's copy. One joined to anything else lets go, where it was.
  */
 export function copies(items: readonly Item[], byId: ById, dx: number, dy: number, top: number): Item[] {
-  const ids = new Map(items.map((item) => [item.id, newId()]));
+  const ordered = [...items].sort((a, b) => a.z - b.z);
+  const ids = new Map(ordered.map((item) => [item.id, newId()]));
   const groups = new Map<string, string>();
-  return [...items]
-    .sort((a, b) => a.z - b.z)
-    .map((item, i) => {
-      const copy = { ...item, id: ids.get(item.id)!, z: top + 1 + i } as Item;
-      if (item.group) copy.group = groups.get(item.group) ?? groups.set(item.group, newId()).get(item.group)!;
-      if (copy.kind === "line") {
-        Object.assign(copy, lineBox(item as LineItem, byId));
-        for (const end of ["from", "to"] as const) {
-          const to = copy[end] && ids.get(copy[end]);
-          if (to) copy[end] = to;
-          else delete copy[end];
-        }
-      }
-      copy.x = R(copy.x + dx);
-      copy.y = R(copy.y + dy);
-      return copy;
-    });
+  return remapCopiedItems(ordered, byId, {
+    idOf: (id) => ids.get(id),
+    groupOf: (group) => groups.get(group) ?? groups.set(group, newId()).get(group)!,
+    dx,
+    dy,
+  }).map((item, i) => ({ ...item, z: top + 1 + i }));
 }
 
 /** The changes that move `picked` in the pile: to its top or bottom, or past the next item that way. */

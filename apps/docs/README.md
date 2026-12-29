@@ -12,13 +12,13 @@ code, a table or a divider.
   makes the copy again; nothing in `src/base` is edited by hand. Its menus are UI SDK's (`@ui-sdk/react`), its icons
   Hugeicons. The look is light only.
 - **The file** (`backend/`): the document in the LiveWorker's SQLite, a row per block. Every change is an edit that
-  names blocks by id (`backend/src/doc.ts`): `put` whole blocks, `place` them after another, `remove` them. The page
+  names blocks by id (`shared/doc.ts`): `put` whole blocks, `place` them after another, `remove` them. The page
   sends one as the person types, with what each block was before it, and shows it before the file answers: two people's
   words in one block both stay, and where both changed the same words both versions stand, one below the other. Agents use its MCP tools: `read`, `edit` (the
   same edit), and `wait_for_events` for `changed`, raised once a second at most.
 
-Paste a Markdown heading, a blank line and a flat list into an empty paragraph. Docs turns the heading and
-each item into editable blocks. For example, this creates two to-dos with the first already checked.
+Paste a flat Markdown list into an empty paragraph, with a heading over it (`#`, `##` or `###`) or none. Docs turns the
+heading and each item into editable blocks. For example, this creates two to-dos with the first already checked.
 
 ```md
 # Groceries
@@ -27,10 +27,17 @@ each item into editable blocks. For example, this creates two to-dos with the fi
 - [ ] Bread
 ```
 
-Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. The caret stays in the paragraph below the list,
+Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. Docs recognizes LF, CRLF, CR and the Unicode
+line and paragraph separators as line breaks. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
-Limits: two people's edits to different blocks both stay; on one block the last one wins, whole. The editor is Base's
+Select text in a to-do and press Enter. Docs removes the selection and moves the text after it to a new,
+unchecked to-do. The first keeps its checked state, and the caret goes to the start of the new one.
+
+In a code block, press Enter to start a new line or replace selected text with a line break.
+Blank lines stay in the file, including those at the end of the block.
+
+Limits: the editor is Base's
 light stand-in, so marks are on a whole block, and there are no links or nested lists yet. A document
 holds 2000 blocks of 20,000 characters, and 2,000,000 characters in all; the page puts back an edit past a limit and
 says why.
