@@ -14,7 +14,7 @@ import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, 
 
 export { AiError, type AiErrorData };
 /**
- * The `reports` of a body `forwardErrors` sent (embed.ts), checked: undefined unless it holds at most 20; of those,
+ * The `reports` of a body `forwardErrors` sent, checked: undefined unless it holds at most 20; of those,
  * only the well-formed ones. The body's `app` is the app's id (its DID, or an unsigned bundle's URL).
  */
 export { readErrorReports, type ErrorReport } from "../../protocol/src/error-reports.ts";

@@ -142,8 +142,8 @@ export function browserSpendStore(): SpendStore {
 
 /**
  * One app's daily AI spend limit in an embed, metered like Alto's signed-out
- * shell (workers/dashboard/src/runtime/capabilities/ai-budget.ts): each call's token usage times the model's list
- * price (packages/ai/src/pricing.ts), per UTC day. A call starts only while the app
+ * shell: each call's token usage times the model's list
+ * price, per UTC day. A call starts only while the app
  * is under its limit, counting what the calls still running hold.
  */
 interface AiBudget {
@@ -205,8 +205,8 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
 }
 
 /**
- * Serves one call on the app's port, as Alto's shell does
- * (workers/dashboard/src/runtime/capabilities/ai.ts): { op: "stream", options, model? } in;
+ * Serves one call on the app's port, as Alto's shell does:
+ * { op: "stream", options, model? } in;
  * { part } messages, then { done } or { error }, out. { op: "abort" } stops
  * it. `allowed` runs the permission check (and prompt) first, then `budget`
  * the app's spend limit. Returns a cleanup that aborts the call.

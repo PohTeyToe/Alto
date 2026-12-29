@@ -36,7 +36,7 @@ type ReadOptions = {
   onHead?: (head: RangeHead) => void;
 };
 
-/** The first read: most apps' head, page, manifest and icon, which are packed first (pack.ts). A range comes uncompressed, so no more than that. */
+/** The first read: most apps' head, page, manifest and icon, which are packed first. A range comes uncompressed, so no more than that. */
 const FIRST_READ = 24 * 1024;
 /** How long an app that isn't here yet has to come, from the press to its host's answer. */
 export const OPENING_MS = 30_000;

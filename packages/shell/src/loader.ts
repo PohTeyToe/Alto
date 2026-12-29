@@ -10,7 +10,7 @@
 // - the build pin (`hash`, `bundleHash`): the sandbox opens no other build
 // - the trust this page keeps for its copy (TrustStore), sent with every open, and kept from an answer only as this
 //   page's own read of the DID confirms it (confirmTrust, AUI-888); the DID read again while the app runs (watchKeys)
-// - the boot page's messages taken only from the boot page (sandbox-frame.ts BOOT_STATES)
+// - the boot page's messages taken only from the boot page (BOOT_STATES)
 // - the frame shown at the page's first paint, once its alto.delayShow() holds are released
 //
 // The addresses it contacts, for a page's Content-Security-Policy (docs/08-embedding/01-embed-options.md):
@@ -21,7 +21,7 @@
 //                 keeps no identity for its copy, so it checks no keys while the app runs, every open goes through the
 //                 boot page, and none works offline
 //
-// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/runtime/sandbox/sandbox.ts Alto's):
+// Wire (the sandbox's boot page has the boot side, Alto's shell has Alto's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
 //                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
 //   frame -> host alto:empty   the direct open found nothing stored: the boot page below, from the source
@@ -245,7 +245,7 @@ const isUrl = (src: AppSource): src is BundleUrl => "url" in src;
 /** An app from a URL (`bundle: { remote }`): what alto:remote sends. */
 interface RemoteApp {
   remote: true;
-  /** Its normalized URL: its id, and what its origin's label hashes (packages/protocol/src/remote-app-url.ts). */
+  /** Its normalized URL: its id, and what its origin's label hashes. */
   id: string;
   start: string;
   signed: false;
@@ -358,7 +358,7 @@ async function openBundle(
 ): Promise<LoadedBundle | RangedBundle | RemoteApp> {
   if (isRemote(src)) return remoteApp(src);
   if (!isUrl(src)) return loadBundle(src.bytes, signal, fetcher);
-  // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
+  // The sandbox reads only https URLs on public hosts: others go whole.
   const url = checkUpdateUrl(new URL(src.url, location.href).href);
   if (typeof url === "string") return loadBundle(src.url, signal, fetcher);
   /** The copy the sandbox verified and stored, opened as it is: the host can't be reached. */
@@ -641,7 +641,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...keyed(), ...rechecked(), ...landing() });
       return;
     }
-    // As Alto opens an app its host serves (workers/dashboard/src/runtime/sandbox/sandbox.ts): pinned to the build this page read.
+    // As Alto opens an app its host serves: pinned to the build this page read.
     frame.post({ type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, trust, ...keyed(), ...rechecked(), ...landing() });
   };
 
@@ -827,7 +827,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       if (stale()) return;
       if (!matchesDid(candidate.id)) throw new EmbedError("wrong-app", `This bundle is ${candidate.id}, not ${wantDid}.`);
       if (pinned?.hash && "build" in candidate && candidate.build !== pinned.hash) throw new EmbedError("wrong-build", `This bundle is another build than ${pinned.hash.slice(0, 12)}….`);
-      // Only a signed app takes the salt (identity.ts takesSalt, which copyOf applies).
+      // Only a signed app takes the salt (takesSalt, which copyOf applies).
       const salt = checkedSalt;
       const { origin, boot, key } = await copyOf(candidate.id, options.sandbox, salt);
       if (stale()) return;

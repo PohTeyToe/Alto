@@ -1,6 +1,6 @@
-// What a page does with its own copy of an app beyond running it, each in a hidden boot page of the sandbox
-// (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
-// lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
+// What a page does with its own copy of an app beyond running it, each in a hidden boot page of the sandbox:
+// erase it, check or apply an update, and keep its salt. The sandbox
+// lets every page do these to its own copy, and only to its own: the copy on the origin
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../app-bundle/src/swbn/identity.ts";
 import { normalizeAppUrl } from "../../protocol/src/remote-app-url.ts";
@@ -44,7 +44,7 @@ export function sandboxOrigin(template: string, key: string): string {
 const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
 
 /**
- * Throws in a page the hosted sandbox lets frame nothing (its frame-ancestors, sandbox/src/config.ts EMBEDDER_SOURCES):
+ * Throws in a page the hosted sandbox lets frame nothing (its frame-ancestors, EMBEDDER_SOURCES):
  * all the page would see is a frame that never answers. Any other sandbox has rules of its own.
  */
 export function checkPage(sandbox?: string) {
@@ -248,7 +248,7 @@ export interface StageOptions {
   apply?: boolean;
 }
 
-/** stageApp (embed.ts) for a bundle already read: `bundle`, a signed .wbn of the app `id`. What it checks and what `apply` does is said there. */
+/** stageApp for a bundle already read: `bundle`, a signed .wbn of the app `id`. What it checks and what `apply` does is said there. */
 export async function stageBundle(id: string, bundle: ArrayBuffer, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
   const { origin, boot, key } = await copyOf(id, options.sandbox, checkSalt(options.salt));
   const store = options.trustStore ?? browserTrustStore();

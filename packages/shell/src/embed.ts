@@ -17,16 +17,16 @@
 // stored whole.
 //
 // A host page that is itself framed (an Alto app's page, or a site inside
-// another) runs the app the same way (workers/sandbox/src/frame-policy.ts and
-// frame-policy.md), and answers none of its asks: alto:ai and alto:permission go up to this page's
+// another) runs the app the same way,
+// and answers none of its asks: alto:ai and alto:permission go up to this page's
 // own parent as this page's, so Alto asks the person and meters the spend.
 //
-// Booting it is the loader's (loader.ts: the bundle read, the direct open, trust, the build pin, the reveal at
+// Booting it is the loader's (the bundle read, the direct open, trust, the build pin, the reveal at
 // first paint); what is here is the embed's half, its answers to the app:
 //   app  -> host  alto:ai [port], alto:permission { id, cap, request? }, alto:log …
 //   app  -> host  alto:hello   answered with the app and `site: true` (no file, no shell chrome), and where the
-//                 host's DBAT broker is with `unstable_dbat` (dbat.ts)
-//   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (packages/protocol/src/error-reports.ts)
+//                 host's DBAT broker is with `unstable_dbat`
+//   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set
 //   app  -> host  alto:open-settings, alto:voice
 //   host -> frame alto:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (forwardFramePinch)
@@ -112,7 +112,7 @@ export interface EmbedOptions {
    * The sandbox origin template, with `{key}` for the app's label. Default
    * DEFAULT_SANDBOX, or, in an app's own page, the sandbox that page runs in
    * (ownSandbox). Any https page (or http on localhost or 127.0.0.1) may frame
-   * it (workers/sandbox/src/frame-policy.ts).
+   * it.
    */
   sandbox?: string;
   /** Answers a "prompt" permission. Without it, "prompt" is a no. */
@@ -189,7 +189,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   // Any other page framed by a site keeps its calls: the site above it is nobody it trusts.
   const nested = window.parent !== window && ownSandbox() !== undefined;
 
-  // The app's error reports, held and sent as Alto's shell sends its own (workers/dashboard/src/platform/telemetry/error-filing.ts); `host` is the
+  // The app's error reports, held and sent as Alto's shell sends its own; `host` is the
   // URL each was filed for. The site's own sendBeacon and keepalive fetches share the page's keepalive budget, which
   // withKeepalive can't count, so a keepalive request that fails goes once more as a plain one. That may send a batch
   // twice: a request that reached the site's server but whose answer was lost fails too.
