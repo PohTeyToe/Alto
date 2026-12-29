@@ -6,6 +6,7 @@ import type { Action, TrajectoryDocument, Step } from "@assistant-ui/trajectory"
 import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
+import { errorText } from "alto-ui/error-text";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../shared/runs";
 
@@ -16,7 +17,7 @@ function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: Tr
     if (!converter) throw new Error(`Bakeoff can't read ${agent}'s trace.`);
     return { document: converter.convert(traceFiles(trace)) };
   } catch (e) {
-    return { problem: e instanceof Error ? e.message : String(e) };
+    return { problem: errorText(e) };
   }
 }
 

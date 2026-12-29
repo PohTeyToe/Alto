@@ -1,4 +1,5 @@
 import { copyText } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { showMarks } from "alto-ui/hidden-marks";
 import { redraw, setStatus } from "./state";
 
@@ -11,7 +12,7 @@ export function say(text: string, ms = 2400) {
   if (ms) statusTimer = setTimeout(() => (setStatus(""), redraw()), ms);
 }
 /** An error stays until the next note: the server's words say what to do, and take more than a glance. */
-export const fail = (e: unknown) => say(e instanceof Error ? e.message : String(e), 0);
+export const fail = (e: unknown) => say(errorText(e), 0);
 
 export async function copy(text: string, what: string) {
   try {

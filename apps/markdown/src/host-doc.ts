@@ -1,6 +1,7 @@
 // A document on a host: its text lives in a LiveWorker (/text), with optimistic revision saves, conflict rebasing,
 // cross-window refresh, and moving a device-local copy into the file.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { keys } from "alto-ui/kit/tip";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { rebase } from "alto-ui/rebase";
@@ -107,7 +108,7 @@ export function createHostDoc(page: HostPage) {
     const r = await put(worker!, sent, over, saves.send(sent)).catch((e: unknown) => {
       stored = false;
       if (isRetryable(e)) return;
-      refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : e instanceof Error ? e.message : String(e);
+      refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : errorText(e);
     });
     // Someone else saved since this page read the text: the typing goes over theirs, and saves again.
     if (r?.text !== undefined) return { done: await hear({ ...r, text: r.text }, over) };

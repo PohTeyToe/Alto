@@ -1,5 +1,6 @@
 import { alto } from "@alto-os/sdk";
 import { Button } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { type ReactNode } from "react";
 import { showMarks } from "alto-ui/hidden-marks";
 import { branchesView } from "./branches-view";
@@ -54,7 +55,7 @@ export async function render() {
               ? cloneView()
               : reposView());
   } catch (e) {
-    node = <Broken why={e instanceof Error ? e.message : String(e)} />;
+    node = <Broken why={errorText(e)} />;
   }
   if (mine === renderSeq) {
     setPage({ place: JSON.stringify([view, branch, path, isFile, creating, editing, shownCommit, historyPath, historyIsFile]), node });

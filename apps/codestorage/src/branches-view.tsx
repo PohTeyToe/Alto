@@ -1,5 +1,6 @@
 import { CloudError } from "@alto-os/sdk";
 import { Button, ConfirmButton, confirm, Input } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { GitBranch } from "lucide-react";
 import { type ReactNode } from "react";
 import { madeBy } from "../shared/history";
@@ -124,7 +125,7 @@ export async function branchesView(): Promise<ReactNode> {
                 await render();
               } catch (e) {
                 // The store's reason, in its own words (this page's, or the server's answer).
-                say(e instanceof Error ? e.message : String(e));
+                say(errorText(e));
               }
             }}
           >

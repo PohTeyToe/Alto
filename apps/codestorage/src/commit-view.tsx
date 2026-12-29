@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DiffRows, LineCounts } from "alto-ui/diff";
 import { openAtFirst } from "alto-ui/diff-counts";
+import { errorText } from "alto-ui/error-text";
 import { fileDiff } from "./file-diff";
 import { isSubmodule, madeBy, type Commit, type FileChange } from "../shared/history";
 import { Boundary } from "alto-ui/boundary";
@@ -73,7 +74,7 @@ function FileDiff({ f, oid }: { f: FileChange; oid: string }) {
     // Drawn as soon as it's made (flushSync), not with every other box's diff made before React's next render.
     fileDiff(f, (blob) => repo.readBlob(blob, oid)).then(
       (d) => live && flushSync(() => setBody(typeof d === "string" ? hint(d) : <DiffRows lines={d} />)),
-      (e: unknown) => live && setBody(hint(`This file couldn't be read: ${e instanceof Error ? e.message : String(e)}`)),
+      (e: unknown) => live && setBody(hint(`This file couldn't be read: ${errorText(e)}`)),
     );
     return () => {
       live = false;

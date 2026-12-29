@@ -1,4 +1,5 @@
 import { alto, type LiveWorker } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { type RepoFs } from "../shared/fs";
 import { Repo } from "../shared/git";
 import { bringIn, MoveFailed } from "./move";
@@ -39,7 +40,7 @@ async function adopt() {
   } catch (e) {
     // Only which step failed goes to Alto: an error's words can name a branch.
     alto.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
-    return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
+    return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${errorText(e)}`, 0);
   }
   // Nothing of it stays on this device; its file says where it went (moved in place: it is this file).
   await deleteRepo(id, true);
@@ -52,7 +53,7 @@ export function openRepository() {
   setOpenFailed(undefined);
   redraw();
   start().catch((e: unknown) => {
-    setOpenFailed(e instanceof Error ? e.message : String(e));
+    setOpenFailed(errorText(e));
     redraw();
   });
 }

@@ -1,5 +1,6 @@
 // A component somebody added, running from its files as they are given. It is code this app doesn't trust, so it runs in
 // the shared sandboxed frame, and only once a person asked for it.
+import { errorText } from "alto-ui/error-text";
 import { BENDS } from "alto-ui/kit";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import geistUrl from "../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
@@ -36,7 +37,7 @@ export function View({ files, dark, title, runs, fill }: { files: SandboxFile[];
     setProblem(undefined);
     Promise.all([pageOf(files), geist()]).then(
       (made) => !gone && setHtml(made.join("")),
-      (e: unknown) => !gone && setProblem(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => !gone && setProblem(errorText(e)),
     );
     return () => void (gone = true);
   }, [files]);
