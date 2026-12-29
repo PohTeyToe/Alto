@@ -5,7 +5,7 @@
 import { AiSparklesIcon, RotateClockwiseIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import type { CSSProperties } from "react";
-import type { Color, Item, Peer } from "../backend/src/board";
+import type { Color, Item, Peer } from "../shared/board";
 import type { View } from "./board";
 import { boundsOf, endsOf, union, type Box, type ById, type Guide, type Pt } from "../shared/geometry";
 import { paint } from "./pickers";

@@ -11,7 +11,7 @@ import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
-import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../backend/src/board";
+import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem, type LiveBox, type Patch, type PenItem, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";

@@ -4,7 +4,7 @@ import { CircleIcon, DiamondIcon, HexagonIcon, PentagonIcon, RectangleHorizontal
 import { ChoiceField, Icon, NumberField, Pop, Tip, type AnyIcon } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import type { ReactNode } from "react";
-import { COLORS, FONTS, HEADS, ROUTES, type Fill, type Font, type Head, type Route, type Shape } from "../backend/src/board";
+import { COLORS, FONTS, HEADS, ROUTES, type Fill, type Font, type Head, type Route, type Shape } from "../shared/board";
 import { fillOf } from "./items";
 
 const cap = (word: string) => word[0]!.toUpperCase() + word.slice(1);

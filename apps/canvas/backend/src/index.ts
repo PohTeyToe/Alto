@@ -10,7 +10,7 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import type { AgentNames } from "./board";
+import type { AgentNames } from "../../shared/board";
 import { canvasHost, Store, type Agents } from "./host";
 
 type Env = { alto?: { caller(): { user?: string; roles: string[] } | undefined } };

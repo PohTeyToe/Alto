@@ -10,7 +10,7 @@
 // text (LiveText.at), later for each write and the same for every page, and a stamp is read as no later than that.
 // A stamp far ahead (1e15) is read as the time it was written, so the next change made anywhere still wins over it,
 // and a board that holds one opens as if it had been written then.
-import { DEFAULTS, itemOf, settingsOf, type Item, type Settings } from "../backend/src/board";
+import { DEFAULTS, itemOf, settingsOf, type Item, type Settings } from "../shared/board";
 
 /**
  * A board as its link's text has it. `at`: when each item was last changed, by its id (ms). `gone`: when one was

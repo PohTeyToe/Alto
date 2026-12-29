@@ -3,7 +3,7 @@
 // whose size it says first, so where everything goes is settled before anything is drawn, nothing moves afterwards, and
 // an item is whole the moment its line is. Each goes through board.ts's itemOf(). How they appear is draw.ts's.
 import { alto } from "@alto-os/sdk";
-import { COLORS, itemOf, SHAPES, type Color, type Item, type LineItem, type Shape } from "../backend/src/board";
+import { COLORS, itemOf, SHAPES, type Color, type Item, type LineItem, type Shape } from "../shared/board";
 import { middle, touches, type Box, type Pt } from "../shared/geometry";
 
 const SYSTEM = `You draw boards on Canvas, a whiteboard. You answer with the board only, one item per line, in the order a person would draw them. No other words, no blank lines, no code fences.

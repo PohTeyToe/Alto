@@ -1,6 +1,6 @@
 // Where things are on the board: boxes and turns, the outline of each shape, how a line gets from one end to the other
 // and where it meets what it is joined to, and what moving, lining up and spreading out make of a set of items.
-import type { Item, LineItem, Patch, Route, Shape } from "../backend/src/board";
+import type { Item, LineItem, Patch, Route, Shape } from "./board";
 
 export type Pt = { x: number; y: number };
 export type Box = { x: number; y: number; w: number; h: number };

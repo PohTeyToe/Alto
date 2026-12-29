@@ -6,7 +6,7 @@
 // which shows how things are when it is looked at again.
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import type { Item, LiveBox } from "../backend/src/board";
+import type { Item, LiveBox } from "../shared/board";
 import type { ById } from "../shared/geometry";
 import { Glide, Pace, samePlace, sendEvery, type Place } from "./glide";
 import { Overlay, type Other, type OverlayProps } from "./overlay";
