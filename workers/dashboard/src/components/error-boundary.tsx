@@ -7,7 +7,7 @@ import { keepsFocus } from "../runtime/sandbox/frame-focus";
 
 /**
  * Keeps one part of the shell's failure to itself: a render that throws shows `fallback` instead of taking the whole
- * shell down, and goes to the shell's error reports (error-filing.ts watchShellErrors hears it as uncaught).
+ * shell down, and goes to the shell's error reports (watchShellErrors hears it as uncaught).
  */
 export class ErrorBoundary extends Component<
   {
@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     if (this.props.onError) return this.props.onError(error);
-    // A lazy part whose chunk failed to load: platform/browser/stale-chunks.ts files it if it should be; the fallback says so.
+    // A lazy part whose chunk failed to load: what loads chunks files it if it should be; the fallback says so.
     if (isStaleChunk(error)) return;
     reportError(error);
   }
@@ -102,7 +102,7 @@ function Back({ notice, shows }: { notice: string; shows: boolean }) {
  * A part of the shell that goes alone: a panel, a menu, a dialog, a notice, whose code may come when it is first shown. One that
  * fails is taken away and nothing else: the open apps stay as they are, and a notice says that `title` closed. It isn't drawn again
  * by itself, so it can't fail in a loop: only as it is mounted anew, or `resetOn` changes. What the person typed in it isn't the
- * app's under it, so the keyboard goes to nobody. One whose code didn't load offers a reload (stale-chunks.ts).
+ * app's under it, so the keyboard goes to nobody. One whose code didn't load offers a reload.
  */
 export function LazyPart({ name, title, resetOn, again, of, shows = true, loading = null, onFail, children }: PartProps) {
   const its = `part/${name} ${of ?? ""}`;

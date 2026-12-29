@@ -39,8 +39,8 @@ export const previewPanel = "w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[
 export const barWords = "bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden";
 
 /**
- * A bar's surface: the app kit's pill (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), drawn with the kit's
- * own tokens (--kit-*, packages/ui/src/kit/shared.css). Solid, under one soft shadow whose first ring is its edge: no
+ * A bar's surface: the app kit's pill (.pill, as Decks' bar has them), drawn with the kit's
+ * own tokens (--kit-*). Solid, under one soft shadow whose first ring is its edge: no
  * border, no glass. Its icons are 16px in the kit's icon ink.
  */
 const bar = "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]";
@@ -65,7 +65,7 @@ export const barFocus = "[&&]:focus-visible:outline-none [&:focus-visible:not([a
 /** The band a drag over the ground draws (alto-ui/marquee): on Home and an app's start page. */
 export const marqueeBand = "marquee fixed z-5 rounded-[6px] bg-[color-mix(in_srgb,var(--kit-blue)_12%,transparent)] [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_55%,transparent)] pointer-events-none";
 
-/** Alone on the page, where there is nothing to list yet, as the kit has it (packages/ui/src/kit/kit.css .alone): a quiet line in the middle, and under it the one button that makes the first. */
+/** Alone on the page, where there is nothing to list yet, as the kit has it (.alone): a quiet line in the middle, and under it the one button that makes the first. */
 export const alone = "alone grid place-content-center justify-items-center gap-3 min-h-60 p-6 text-kit-ink-2 text-center [&>p]:m-0";
 
 export const newAppProblem = "new-app-problem mt-0 mx-0 mb-2 text-danger";
@@ -74,7 +74,7 @@ export const newAppHead = "new-app-head flex items-center gap-2 m-0 text-[length
 
 export const homeGridCells = "home-grid [--icon:64px] grid-cols-[repeat(auto-fill,minmax(calc(var(--icon)_+_40px),1fr))] [grid-auto-rows:calc(var(--icon)_+_62px)] gap-1 w-full max-w-180 mx-auto [.home-grid>&]:contents [&&.home-grid]:empty:hidden [&>li[data-widget]]:col-[span_2] [&>li[data-widget]]:row-[span_2] [&&.home-grid]:[&>li[data-widget='medium']]:col-[span_4] [&&.home-grid.home-grid]:[&>li[data-widget='large']]:col-[span_4] [&&.home-grid]:[&>li[data-widget='large']]:row-[span_4] max-sm:[--icon:60px] max-sm:grid-cols-4";
 
-/** A widget's card, on Home (home-sheets.tsx). */
+/** A widget's card, on Home. */
 export const widgetCard = "widget-card overflow-hidden rounded-widget bg-popover grid min-h-0 outline outline-tile-edge text-left [&>.skeleton]:block";
 
 export const appGrid = "app-grid [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'])_.icon-tile:not(.monogram)]:rounded-none [&>li:is([data-id='files'],_[data-id='store'],_[data-id='developer'],_[data-id='settings'])_.icon-tile_img]:object-contain list-none m-0 p-0 grid [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)] max-sm:gap-[24px_4px]";
@@ -131,7 +131,7 @@ export const tabGlass = [
   "motion-safe:before:[transition:transform_140ms_var(--kit-ease),opacity_100ms_var(--kit-ease)] motion-safe:before:[transform:scale(0.94,0.86)] motion-safe:hover:before:transform-none motion-safe:active:before:[transform:scale(0.97,0.94)]",
 ].join(" ");
 
-/** What the parts of a dev app are drawn in (pages/dev-workspace.tsx): Dev's page, and the draft beside Chat. */
+/** What the parts of a dev app are drawn in: Dev's page, and the draft beside Chat. */
 export const devLook = "dev text-ui leading-ui [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:h-auto [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:p-0 [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[border:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[background:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-inherit [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-family:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-[length:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-weight:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-style:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:leading-[inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-left [&_:is(.dev-card,_.dev-file)>.icon-button]:absolute [&_:is(.dev-card,_.dev-file)>.icon-button]:top-1/2 [&_:is(.dev-card,_.dev-file)>.icon-button]:right-[3px] [&_:is(.dev-card,_.dev-file)>.icon-button]:[transform:translateY(-50%)] [&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-0 [&_:is(.dev-card,_.dev-file):is(:hover,_:focus-within)>.icon-button]:opacity-100 [&&_:is(.dev-card,_.dev-file)>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-100 [&_.panel-header-title>.icon-tile]:[--icon:20px] [&_.panel-header-title>.icon-tile]:my-0 [&_.panel-header-title>.icon-tile]:mx-1 [&_.panel-header-title>.icon-tile]:rounded-sm [.about-code>&]:h-full [.about-code>&>*]:flex-1 [.about-code>&>*]:min-w-0";
 
 export const devCount = "dev-count [:is(.dev-head_h2,_.dev-group_h3)>&]:ml-1.5 [:is(.dev-head_h2,_.dev-group_h3)>&]:font-normal [:is(.dev-head_h2,_.dev-group_h3)>&]:tracking-[0] text-muted-foreground text-ui tabular-nums";

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-// A page that asks for one yes, with no shell around it: the consent page for agents (pages/authorize.tsx) and an admin's
-// (pages/admin-share.tsx).
+// A page that asks for one yes, with no shell around it: the consent page for agents and an admin's.
 
 export const consentWarning = "consent-warning m-0 py-2.5 px-3 border border-danger rounded-sm text-danger text-ui";
 

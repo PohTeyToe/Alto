@@ -1,4 +1,4 @@
-// The person's apps as tiles: a picture over its name, as a new tab's page (shell/tabs/new-tab-pane.tsx) and Apps (pages/apps.tsx) have them.
+// The person's apps as tiles: a picture over its name, as a new tab's page and Apps have them.
 import { useEffect, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { useAssistant } from "../agents/assistant/assistant";
 import type { AppSummary } from "../apps/records/model";
@@ -13,7 +13,7 @@ import { AppIcon } from "./app-icon";
 import { FileName } from "./file-name";
 import { iconLift } from "./looks";
 
-export type Thing = { key: string; name: string; /** One of Alto's own places (Library), whose name is a word like any other. */ ours?: boolean; /** A file's, shown after its name (file-name.tsx). */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
+export type Thing = { key: string; name: string; /** One of Alto's own places (Library), whose name is a word like any other. */ ours?: boolean; /** A file's, shown after its name. */ ext?: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
 export const appThing = (app: AppSummary): Thing => ({
   key: appPin(app.id),

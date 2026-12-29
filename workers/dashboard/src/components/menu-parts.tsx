@@ -1,5 +1,5 @@
 // The shell's menus, as the kit draws them (alto-ui/dropdown-menu): their look here, and how they close. A part of its
-// own, which menu.tsx loads.
+// own, which loadMenus loads.
 import { createContext, useContext, useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "react-router";

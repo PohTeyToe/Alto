@@ -23,7 +23,7 @@ export const FileName = ({ name, ext, ours }: { name: string; ext?: string; ours
     </Name>
   );
 
-/** An app's name where it stands alone. It decides by itself: Library is one of Alto's own places, a word like any other (apps/catalog/public-apps.ts isOurPlace); any other app's is a name. `did`: the app's (an AppSummary's bundleId). */
+/** An app's name where it stands alone. It decides by itself: Library is one of Alto's own places, a word like any other (isOurPlace); any other app's is a name. `did`: the app's (an AppSummary's bundleId). */
 export const AppName = ({ name, did }: { name: string; did: string | undefined }) => <FileName name={name} ours={isOurPlace(did)} />;
 
 /** Whether a file's name is one of Alto's own places: Library's home file, which is called as its app is. */

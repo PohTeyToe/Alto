@@ -1,8 +1,8 @@
 // Panels: a main area with up to two collapsible panels (right, bottom) on react-resizable-panels, each with a 40px
-// header and its own show/hide toggle. ⌘I and ⌘J toggle them (⌘B is Alto's sidebar's, nav-sidebar.tsx); dragging a panel
+// header and its own show/hide toggle. ⌘I and ⌘J toggle them (⌘B is Alto's sidebar's); dragging a panel
 // past its minimum snaps it shut. On a phone the right panel is a sheet over the page. Opening and closing ease the panel's size over
 // 200ms; reduced motion snaps. Split is one such panel beside the rest, for a split inside a panel. UnderPanel is the
-// shell's own, under its header: Alto's sidebar, flat along the window's start (nav-sidebar.tsx), and the cards at its end (sidebar.tsx, page-panels.tsx).
+// shell's own, under its header: Alto's sidebar, flat along the window's start, and the cards at its end.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { IconButton } from "./button";
@@ -300,13 +300,13 @@ const comes = {
   sheet: "[translate:0_0] starting:[translate:0_calc(100%_+_8px)] inert:[translate:0_calc(100%_+_8px)] motion-safe:[transition:translate_300ms_var(--kit-ease)]",
 };
 
-/** How long a panel under the header takes to come and go: as long as the page takes to make its room (layout.tsx `.main`). */
+/** How long a panel under the header takes to come and go: as long as the page takes to make its room (the shell's `.main`). */
 const SLIDE = 300;
 
 /**
- * A panel under the shell's header, as an app has one under its bar (the kit's Panel, apps/pages): a card along the
+ * A panel under the shell's header, as an app has one under its bar (the kit's Panel, in Pages): a card along the
  * window's left or right side, 8px in, which comes in from that side as the kit's does, and leaves the same way. The page
- * keeps to the room that is left (layout.tsx `.main`), so the card covers none of it. Its inner edge is the kit's Panels'
+ * keeps to the room that is left (the shell's `.main`), so the card covers none of it. Its inner edge is the kit's Panels'
  * handle: a grip under the pointer, a drag that sizes it, and one past half its least width that snaps it shut, or
  * open again before it is let go; the arrow keys size it too. Shut by a drag, it is next as wide as before that drag.
  * What is in it stays till it has left. `floating`: over the page for a moment, which keeps its room, under a menu's shadow. `flat`: no card but a column, from the header to the
