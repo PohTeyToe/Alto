@@ -16,7 +16,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../src/name";
 import type { App } from "./app-details";
 import { AppsArt, AgentArt, FilesArt, MacArt, MakeArt, TogetherArt } from "./featured-art";
-import { Film, PlayGlass } from "./Film";
+import { Film, PlayGlass } from "./film";
 import type { Strings } from "./strings";
 import "./featured.css";
 

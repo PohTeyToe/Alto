@@ -7,7 +7,7 @@ import "alto-ui/kit/controls.css?scoped=welcome-film";
 import "alto-ui/kit/motion.css?scoped=welcome-film";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Film } from "../../../explore/Film";
+import { Film } from "../../../explore/film";
 import { ALTO_VIDEO, ALTO_VIDEO_POSTER } from "../../name";
 
 const welcome = document.querySelector<HTMLDialogElement>("#welcome[open]");

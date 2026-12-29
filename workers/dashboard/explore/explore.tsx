@@ -9,7 +9,7 @@ import { AppIcon } from "./app-icon";
 import { Apps, type AppMenu } from "./apps";
 import { download, readChapter, useDownload } from "./doc-content";
 import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
-import { AltoForMac } from "./AltoForMac";
+import { AltoForMac } from "./alto-for-mac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
 import { SearchPreview, type Found } from "./search-preview";
