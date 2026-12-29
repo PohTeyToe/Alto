@@ -65,6 +65,8 @@ export interface Work {
 
 /** The file in front, as its app lets the assistant work in it (alto.experimental.assistant), for one answer. */
 export interface InFile {
+  /** Which one it is, in Alto's word for it, which the model isn't told. */
+  key: string;
   /** Its name and its app's, as others gave them. */
   names: string;
   tools: AssistantTool[];
@@ -99,14 +101,22 @@ export function knownFile(of: unknown): string | undefined {
     return undefined;
   }
 }
+/** A file as a step keeps it: what it was called, and its key where that was known. */
+type Known = Pick<InFile, "names"> & { key?: string };
+const fileOf = ({ of, key }: Extract<Part, { type: "step" }>): Known | undefined => {
+  const names = knownFile(of);
+  return names === undefined ? undefined : { names, ...(typeof key === "string" && key && { key }) };
+};
+/** By the keys. By the names only where one has none: a step from before they were kept, or an Alto that doesn't say. */
+const isSame = (a: Known, b: Known) => (a.key && b.key ? a.key === b.key : a.names === b.names);
 /** The file the conversation's last step in a file was in, where that is known. */
-const lastFile = (messages: readonly Message[]): string | undefined => {
-  let last: string | undefined;
-  for (const m of messages) if (m.from === "assistant") for (const p of m.parts) if (p.type === "step" && p.of !== undefined) last = knownFile(p.of);
+const lastFile = (messages: readonly Message[]): Known | undefined => {
+  let last: Known | undefined;
+  for (const m of messages) if (m.from === "assistant") for (const p of m.parts) if (p.type === "step" && p.of !== undefined) last = fileOf(p);
   return last;
 };
 /** Said once more, right where it changes: the model takes the file in front for the one it worked in a moment ago. */
-const movedFrom = (was: string | undefined, { names }: InFile) => (was !== undefined && was !== names ? `The file in front has changed since your last step in a file: that was in ${was}, and now it is ${names}. Nothing you read or wrote there is in this one.` : undefined);
+const movedFrom = (was: Known | undefined, file: InFile) => (was && !isSame(was, file) ? `The file in front has changed since your last step in a file: that was in ${was.names}, and now it is ${was.names === file.names ? "another one of the same name" : file.names}. Nothing you read or wrote there is in this one.` : undefined);
 
 /** `file`'s tools, and Chat's own, each of which asks Alto before it makes or changes an app: Alto knows what the conversation, or one linked in it, has read. `was`: a file was worked in before this answer. */
 function allTools(work: Work, file: InFile | undefined, chat: string, turn: string, was: boolean, signal: AbortSignal): LoopTool[] {
@@ -245,9 +255,9 @@ export function cutOutput(output: unknown): unknown {
 const MAX_PICTURES = 2_500_000;
 
 /** The conversation as the model reads it (the AI SDK's messages): a step with what came back after it. Only the newest pictures go. */
-function toWire(messages: readonly Message[], here?: string): LoopMessage[] {
+function toWire(messages: readonly Message[], here?: InFile): LoopMessage[] {
   /** A step in another file than the one in front says whose answer it is, in the answer itself. */
-  const elsewhere = (of: string | undefined) => (of !== undefined && of !== here ? `[This was in another file than the one in front now: ${of}.]\n` : "");
+  const elsewhere = (was: Known | undefined) => (was && !(here && isSame(was, here)) ? `[This was in another file than the one in front now: ${was.names}.]\n` : "");
   const wire: LoopMessage[] = [];
   let room = MAX_PICTURES;
   const sent = new Set<object>();
@@ -280,7 +290,7 @@ function toWire(messages: readonly Message[], here?: string): LoopMessage[] {
       said.push({ type: "tool-call", ...call, input: p.input });
       // What it came to is worked out first, and the mark for another file goes on in one place after: on a refusal as on an answer.
       const plain = p.error !== undefined ? { type: "error-text", value: p.error } : p.output === undefined ? { type: "error-text", value: NOT_RUN } : typeof p.output === "string" ? { type: "text", value: p.output } : { type: "json", value: p.output };
-      const from = elsewhere(knownFile(p.of));
+      const from = elsewhere(fileOf(p));
       const output = !from ? plain : { type: plain.type === "error-text" ? "error-text" : "text", value: from + (typeof plain.value === "string" ? plain.value : JSON.stringify(plain.value)) };
       results.push({ type: "tool-result", ...call, output });
     });
@@ -321,7 +331,7 @@ export async function answer({ chat, turn, messages, model, work, front, file, s
   await runToolLoop({
     call: (options, signal) => parts(aiCall(options, model, signal)),
     options: { maxOutputTokens: 16_000 },
-    messages: [{ role: "system", content: [SYSTEM, about, file ? aboutFile(file) : front, file && movedFrom(lastFile(messages), file)].filter(Boolean).join("\n\n") }, ...toWire(messages, file?.names)],
+    messages: [{ role: "system", content: [SYSTEM, about, file ? aboutFile(file) : front, file && movedFrom(lastFile(messages), file)].filter(Boolean).join("\n\n") }, ...toWire(messages, file)],
     tools: allTools(work, file, chat, turn, workedInFiles(messages), signal),
     signal,
     maxSteps: MAX_STEPS,
@@ -343,7 +353,7 @@ export async function answer({ chat, turn, messages, model, work, front, file, s
     },
     onTool: ({ name, input, output, error }) => {
       doing = undefined;
-      now.push({ type: "step", name, input: cutInput((input ?? {}) as Record<string, unknown>), ...(error !== undefined ? { error: cut(error) } : { output: cutOutput(output) }), ...(file && inFileName(name) !== undefined && { of: file.names }) });
+      now.push({ type: "step", name, input: cutInput((input ?? {}) as Record<string, unknown>), ...(error !== undefined ? { error: cut(error) } : { output: cutOutput(output) }), ...(file && inFileName(name) !== undefined && { of: file.names, ...(file.key && { key: file.key }) }) });
       say(true);
     },
   }).finally(() => {

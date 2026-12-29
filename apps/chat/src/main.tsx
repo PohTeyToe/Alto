@@ -205,7 +205,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const { offer, held } = now.current;
     const id = newId();
     // The names come with the tools, of one tab: what else is known of the front may be a moment ahead or behind.
-    return { id, ...(offer?.tools.length && { file: { names: JSON.stringify({ app: offer.app, ...(offer.file !== undefined && { file: offer.file }) }), tools: offer.tools, call: offer.begin(chat, { worked: workedInFiles(held[chat]?.messages ?? []), message: id }).call } }) };
+    return { id, ...(offer?.tools.length && { file: { key: offer.key, names: JSON.stringify({ app: offer.app, ...(offer.file !== undefined && { file: offer.file }) }), tools: offer.tools, call: offer.begin(chat, { worked: workedInFiles(held[chat]?.messages ?? []), message: id }).call } }) };
   };
   /** The conversations whose words Alto was told are in another's, on this page, so that it isn't asked for each answer: "<from> <to>". Told again on another page, nothing changes in the account. What one read after it was linked isn't in the words that were. */
   const toldLinked = useRef(new Set<string>()).current;

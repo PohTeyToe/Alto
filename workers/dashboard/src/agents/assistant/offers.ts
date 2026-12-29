@@ -15,6 +15,7 @@ import type { LiveFile } from "../../files/livefile/records";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { pushLog } from "../../runtime/sandbox/logs";
 import { takeForTurn, type Press, type TurnPress } from "../../runtime/permissions/first-open";
+import { sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { plainName } from "../../../../../packages/protocol/src/shown-name";
 import { plainly } from "../../lib/plainly";
 import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";
@@ -57,6 +58,8 @@ const GONE = () => new OfferError("gone", "The person has something else in fron
 export interface AppOffer {
   /** The shell's own name for it: one for as long as this page of the app runs on this file. */
   id: string;
+  /** Which file it is, for the assistant (fileKey). */
+  key: string;
   app: InstalledApp;
   file?: LiveFile;
   tools: AssistantTool[];
@@ -82,9 +85,23 @@ function readOffer(v: unknown): Pick<AppOffer, "tools" | "starters"> {
   return offer;
 }
 
+/**
+ * What the assistant tells `file` by, or the app where it shows none: the same on each device and day, another for each person, and
+ * nothing that names or opens the file. "" with nobody signed in, who has no assistant, and for a file that began in its page and isn't
+ * made yet, as it is told by its address from then on.
+ */
+async function fileKey(app: InstalledApp, file: LiveFile | undefined): Promise<string> {
+  const account = await loadAccount();
+  if (account.status !== "signed-in" || (file?.unmade && !file.actor)) return "";
+  const which = file ? (file.actor ?? `device:${file.id}`) : app.bundleId;
+  return (await sha256Hex(new TextEncoder().encode(`alto:assistant-file\n${account.user.id}\n${which}`))).slice(0, 32);
+}
+
 /** The offers of the page in one tab's frame. `tell` hears what it offers now, null for nothing; `open`: the person pressed there for the panel. */
 export function frameOffers({ app, file, started, post, tell, open }: { app(): Promise<InstalledApp>; file?: LiveFile; started(): Promise<void>; post(m: { type: string } & ToOffering): void; tell(offer: AppOffer | null): void; open(): void }) {
   let id = crypto.randomUUID();
+  /** Asked for until it is known. */
+  let key: string | undefined;
   /** Counts the page's words, as each waits for the app's record. */
   let turn = 0;
   const running = new Map<string, { done(output: unknown): void; fail(e: Error): void }>();
@@ -133,6 +150,7 @@ export function frameOffers({ app, file, started, post, tell, open }: { app(): P
       if (mine !== turn) return;
       readAt = performance.now();
       const by = await app();
+      key ||= await fileKey(by, file);
       if (mine !== turn) return;
       try {
         const offer = readOffer(m.offer);
@@ -142,7 +160,7 @@ export function frameOffers({ app, file, started, post, tell, open }: { app(): P
           last = next.catch(() => {});
           return next;
         };
-        tell({ id, app: by, ...(file && { file }), ...offer, call });
+        tell({ id, key, app: by, ...(file && { file }), ...offer, call });
       } catch (e) {
         tell(null);
         pushLog(by.id, { level: "warn", text: `alto.experimental.assistant.offer wasn't taken: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() });
@@ -211,7 +229,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     if (!watching) return;
     // The names are of the same tab as the tools, in one message (assistant.ts useGlance).
     const names = front?.get().context;
-    const told = offer && { id: offer.id, app: names?.app.name ?? plainName(offer.app.name, 200), ...(names?.file && { file: names.file.name }), tools: offer.tools, starters: offer.starters };
+    const told = offer && { id: offer.id, key: offer.key, app: names?.app.name ?? plainName(offer.app.name, 200), ...(names?.file && { file: names.file.name }), tools: offer.tools, starters: offer.starters };
     const text = JSON.stringify(told);
     if (text === sent) return;
     sent = text;

@@ -43,8 +43,8 @@ type Refusal = { code: string; message: string };
 export type FromOffering = { offer: { tools: AssistantTool[]; starters: string[] } | null } | { answer: string; output?: unknown; error?: string } | { open: true };
 /** Alto to an app's page: a call of one of its tools, or that one is over. */
 export type ToOffering = { call: string; tool: string; input: unknown } | { stop: string };
-/** What Alto tells the assistant's page is in front. `id` is Alto's own, one for as long as the app's page runs on its file: what is offered there may change under it. `app`, `file`: their names, of the same tab as the rest. */
-export type OfferInFront = { id: string; app: string; file?: string; tools: AssistantTool[]; starters: string[] };
+/** What Alto tells the assistant's page is in front. `id` is Alto's own, one for as long as the app's page runs on its file: what is offered there may change under it. `app`, `file`: their names, of the same tab as the rest. `key`: which file it is, for this person alone: the same each time it is open, and neither its address nor a way to it. */
+export type OfferInFront = { id: string; key: string; app: string; file?: string; tools: AssistantTool[]; starters: string[] };
 /** The assistant's page to Alto. */
 export type FromAssistant = { watch: true } | ({ begin: string; of: string; chat: string } & Worked & For) | { ask: string; turn: string; tool: string; input: unknown } | { drop: string } | ({ making: string; chat: string } & Worked & For) | ({ copied: string; from: string; to: string; toWorked?: boolean } & Worked);
 /** The assistant's own name for the answer it is writing, one for each message of the person's: Alto asks once for it at most, and a no holds for all of it. */
@@ -137,7 +137,8 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
     if (worked) throw refused({ code: "unavailable", message: "Alto can't be asked here what this conversation has read. Open it in Alto to go on." });
     return false;
   };
-  const inFront = ({ id: of, app, file, tools, starters }: OfferInFront): FrontOffer => ({
+  const inFront = ({ id: of, key, app, file, tools, starters }: OfferInFront): FrontOffer => ({
+    key,
     app,
     ...(file !== undefined && { file }),
     tools,
@@ -221,6 +222,8 @@ export const experimentalAssistant = (line: AssistantLine, refused: (e: Refusal)
 
 /** What the app in front offers, for the assistant. All of it is that app's words. */
 export interface FrontOffer {
+  /** Tells this file from others, also of the same name, and stays its own when it is renamed. Alto's name for it here alone: it opens nothing. "" where it isn't known. */
+  key: string;
   /** The app's name and its file's, as Alto shows them. */
   app: string;
   file?: string;
