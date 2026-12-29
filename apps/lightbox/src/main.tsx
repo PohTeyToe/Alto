@@ -11,11 +11,11 @@
 // it moves with every pointer event, and its pages load a few at a time.
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
-import { Button, cn, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "alto-ui";
-import { commitFirst, escapes } from "alto-ui/keys";
+import { escapes } from "alto-ui/keys";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Bar } from "./bar";
 import {
   bounds,
   DEVICES,
@@ -33,7 +33,6 @@ import {
   parsePins,
   pinchBy,
   parseRegistry,
-  pinsByScene,
   visible,
   wheelPixels,
   wheelZoom,
@@ -46,6 +45,8 @@ import {
   type Scheme,
   type Section,
 } from "./model";
+import { Draft, OpenForm } from "./overlays";
+import { Pins } from "./pins";
 import { fromUrl, openSource, type Opened, type Source } from "./source";
 
 const KEEP = 24;
@@ -653,176 +654,12 @@ setInterval(() => document.visibilityState === "visible" && panelOpen && void re
 
 // --- The page
 
-const SCHEMES: { label: string; value: Scheme[] }[] = [
-  { label: "Light", value: ["light"] },
-  { label: "Dark", value: ["dark"] },
-  { label: "Both", value: ["light", "dark"] },
-];
-/** A box over the canvas (the open form, a comment): the canvas leaves its pointer and wheel alone. */
-const OVER = "surface cursor-auto rounded-surface p-4 ring-1 ring-foreground/10";
-
-function Bar({ v }: { v: typeof shown }) {
-  const feedback = !!v.registry?.feedback;
-  return (
-    <header className="flex min-h-bar shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-gutter py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
-      <h1 className="mr-1 truncate text-title">{v.title}</h1>
-      <div role="group" aria-label="Scheme" className={SEGMENTS}>
-        {SCHEMES.map((s) => {
-          const on = s.value.join("+") === v.schemes.join("+");
-          return (
-            <button key={s.label} type="button" aria-pressed={on} className={cn(SEGMENT, on && SEGMENT_ON)} onClick={() => setSchemes(s.value)}>
-              {s.label}
-            </button>
-          );
-        })}
-      </div>
-      {/* The tip on a wrapper: a disabled button takes no pointer. */}
-      <span title={!v.registry ? undefined : feedback ? "Comment (C): click a frame to pin feedback there" : "This source takes no pins."}>
-        <Button variant={v.commenting ? "default" : "ghost"} size="sm" aria-pressed={v.commenting} disabled={!feedback} onClick={() => setCommenting(!commenting)}>
-          Comment
-        </Button>
-      </span>
-      {v.registry?.pins && (
-        <Button variant={v.panelOpen ? "secondary" : "ghost"} size="sm" aria-pressed={v.panelOpen} onClick={() => showPanel()}>
-          {v.pins.length ? `Pins (${v.pins.length})` : "Pins"}
-        </Button>
-      )}
-      <p role="status" aria-live="polite" title={v.status} className="min-w-0 flex-1 truncate text-meta text-muted-foreground max-sm:order-last max-sm:basis-full">
-        {v.status}
-      </p>
-      <span
-        aria-label="Zoom"
-        className="ml-auto min-w-[3.5em] text-right text-meta text-muted-foreground tabular-nums"
-        ref={(e) => {
-          if (e) zoomLabel = e;
-        }}
-      />
-      <Button variant="ghost" size="sm" onClick={fitAll}>
-        Fit
-      </Button>
-      {v.typed && v.registry && !v.asking && (
-        <Button variant="ghost" size="sm" onClick={() => ((asking = true), redraw())}>
-          Change source
-        </Button>
-      )}
-    </header>
-  );
-}
-
-function OpenForm() {
-  return (
-    <form
-      data-over-canvas
-      className={cn(OVER, "absolute inset-0 m-auto grid h-fit w-[min(28rem,calc(100%-2rem))] gap-3")}
-      onSubmit={(e) => {
-        e.preventDefault();
-        openTyped((e.currentTarget.elements.namedItem("url") as HTMLInputElement).value);
-      }}
-    >
-      <div className="grid gap-1">
-        <h2 className="text-title">Open scenes</h2>
-        <p className="text-muted-foreground">
-          The URL of a scene source: it serves <code className="inline-code">lightbox.json</code> and the pages it lists.
-        </p>
-      </div>
-      <label className="grid gap-1.5 text-meta text-muted-foreground">
-        Source URL
-        <Input autoFocus type="url" name="url" defaultValue={typedUrl} placeholder="https://example.com/scenes/" required className="h-control-lg" />
-      </label>
-      <Button type="submit" className="justify-self-end">
-        Open
-      </Button>
-    </form>
-  );
-}
-
-function Draft({ d, sending }: { d: NonNullable<typeof shown.draft>; sending: boolean }) {
-  return (
-    <form
-      data-over-canvas
-      className={cn(OVER, "absolute z-10 grid w-80 max-w-[calc(100%-1rem)] gap-2 p-2.5")}
-      // Kept inside the canvas when it narrows (Pins opening, a smaller window) after the box was placed.
-      style={{ left: `max(8px, min(${d.left}px, 100% - 328px))`, top: `max(8px, min(${d.top}px, 100% - 200px))` }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send((e.currentTarget.elements.namedItem("comment") as HTMLTextAreaElement).value);
-      }}
-    >
-      <p className="text-caption text-muted-foreground">{d.where}</p>
-      <Textarea
-        name="comment"
-        rows={3}
-        placeholder="What should change here?"
-        aria-label="Comment"
-        className="field-sizing-fixed resize-y"
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !commitFirst(e)) {
-            e.preventDefault();
-            void send(e.currentTarget.value);
-          }
-        }}
-      />
-      <div className="flex justify-end gap-1.5">
-        <Button type="button" variant="ghost" size="sm" onClick={closeDraft}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" disabled={sending}>
-          Send
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function Pins({ v }: { v: typeof shown }) {
-  const registry = v.registry;
-  const groups = registry ? pinsByScene(registry.scenes, v.pins) : [];
-  return (
-    <aside aria-label="Pins" className="w-80 shrink-0 overflow-auto border-l bg-background px-gutter py-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:max-h-[55%] max-sm:w-auto max-sm:border-t max-sm:border-l-0">
-      <h2 className="text-title">Pins</h2>
-      {!groups.length && (
-        <p className="mt-2 text-muted-foreground">
-          {v.pinsFailed ? "Couldn't read the pins. Open Pins again to retry." : registry?.feedback ? "No pins yet. Choose Comment, then click a frame." : "This source takes no pins."}
-        </p>
-      )}
-      {groups.map((g) => (
-        <section key={g.scene.id} aria-label={g.scene.title} className="mt-4">
-          <h3 className="mb-1.5 flex justify-between gap-2 font-medium">
-            <span className="truncate">{g.scene.title}</span>
-            <span className="shrink-0 font-normal text-muted-foreground">{g.scene.surface}</span>
-          </h3>
-          <ul className="grid gap-1.5">
-            {g.pins.map((p) => (
-              <li key={p.id} data-pin-item={p.id} className="relative">
-                <button
-                  type="button"
-                  className="grid w-full cursor-pointer gap-1.5 rounded-control border px-2.5 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
-                  onClick={() => {
-                    const id = frameId(p.scene, p.device, p.scheme);
-                    // A pin on a scheme the canvas hides shows both, so its frame is there to go to.
-                    if (!frames.some((x) => x.id === id) && !schemes.includes(p.scheme)) setSchemes(["light", "dark"]);
-                    const f = frames.find((x) => x.id === id);
-                    if (f) focusOn(f, p);
-                  }}
-                >
-                  <span className="line-clamp-3">{p.comment}</span>
-                  <span className={cn("flex flex-wrap items-center gap-2 text-caption text-muted-foreground", p.url && "pr-12")}>
-                    <span className={cn("rounded-full px-1.5 py-px font-medium", p.state === "done" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-rose-500/15 text-rose-600 dark:text-rose-400")}>{p.label}</span>
-                    <span>{`${DEVICES[p.device].label} · ${p.scheme}`}</span>
-                  </span>
-                </button>
-                {p.url && (
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="absolute right-2.5 bottom-2 text-caption inline-link">
-                    Thread
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </aside>
-  );
+function focusPin(p: PinState) {
+  const id = frameId(p.scene, p.device, p.scheme);
+  // A pin on a scheme the canvas hides shows both, so its frame is there to go to.
+  if (!frames.some((x) => x.id === id) && !schemes.includes(p.scheme)) setSchemes(["light", "dark"]);
+  const f = frames.find((x) => x.id === id);
+  if (f) focusOn(f, p);
 }
 
 const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.delete(r));
@@ -831,16 +668,26 @@ function Lightbox() {
   const v = useSyncExternalStore(subscribe, () => shown);
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-sidebar">
-      <Bar v={v} />
+      <Bar
+        v={v}
+        onSchemes={setSchemes}
+        onToggleCommenting={() => setCommenting(!commenting)}
+        onPanel={() => showPanel()}
+        onFit={fitAll}
+        onChangeSource={() => ((asking = true), redraw())}
+        zoomRef={(e) => {
+          if (e) zoomLabel = e;
+        }}
+      />
       <div className="flex min-h-0 flex-1">
         {/* Not a scroll container: a scene page focusing its own input mustn't scroll the canvas. */}
         <main className="viewport relative min-w-0 flex-1" ref={(e) => void (e && (viewport = e))}>
           {/* The canvas's own: React never draws inside it. */}
           <div className="world" ref={(e) => void (e && (world = e))} />
-          {v.asking && <OpenForm />}
-          {v.draft && <Draft key={v.draft.n} d={v.draft} sending={v.sending} />}
+          {v.asking && <OpenForm defaultUrl={typedUrl} onOpen={openTyped} />}
+          {v.draft && <Draft key={v.draft.n} d={v.draft} sending={v.sending} onSend={(comment) => void send(comment)} onCancel={closeDraft} />}
         </main>
-        {v.panelOpen && <Pins v={v} />}
+        {v.panelOpen && <Pins registry={v.registry} pins={v.pins} pinsFailed={v.pinsFailed} onSelect={focusPin} />}
       </div>
     </div>
   );
