@@ -1,17 +1,17 @@
-import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
-import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
-import { committed, req, store } from "./db";
-import { removalLock } from "./remove-app";
-import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
-import { isSigned, parseSignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { rangeHash } from "../../../../packages/app-bundle/src/swbn/range";
-import type { BundleAt } from "./read-hosted";
-import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
-import type { movedApp } from "./did-moves";
-import { offered } from "../apps/install/offered";
-import { appToInstallOver, installBundle } from "../apps/install/install-bundle";
-import { servedFrom, readHosted, checkExpectedBuild, type FeedBuild, keepRead } from "../apps/bundles/hosted";
+import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "../../lib/apps";
+import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
+import { committed, req, store } from "../../lib/db";
+import { removalLock } from "../../lib/remove-app";
+import { labelForId } from "../../../../../packages/app-bundle/src/swbn/identity";
+import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
+import { rangeHash } from "../../../../../packages/app-bundle/src/swbn/range";
+import type { BundleAt } from "../../lib/read-hosted";
+import { didSource, hostedOverPin, keepPin } from "./app-source";
+import type { movedApp } from "../../lib/did-moves";
+import { offered } from "./offered";
+import { appToInstallOver, installBundle } from "./install-bundle";
+import { servedFrom, readHosted, checkExpectedBuild, type FeedBuild, keepRead } from "../bundles/hosted";
 
 /**
  * The record of an app its host serves, made or moved to the build `read` names. Never to a release below the one here
@@ -86,7 +86,7 @@ export async function saveHosted(
       ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
     };
     if (!prev) {
-      Object.assign(app, await (await import("./origins")).newPlacement(app));
+      Object.assign(app, await (await import("../../lib/origins")).newPlacement(app));
       // Another install of this DID got here first (a second open, another tab): this build moves that app instead.
       const same = await addApp(app);
       return same ? saveHosted(read, source, { followsUrl: asked, installing, opened }) : app;
@@ -134,7 +134,7 @@ export async function installFrom(
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened, until } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
-  const moved = did ? (await (options.moved ?? (await import("./did-moves")).movedApp(did))).app : undefined;
+  const moved = did ? (await (options.moved ?? (await import("../../lib/did-moves")).movedApp(did))).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
   // Asked before anything is read: a no is the answer, not a reason to download it whole.
   if (did) await allowed(did);
@@ -158,7 +158,7 @@ export const installBuild = (build: FeedBuild, options: Omit<Parameters<typeof i
 
 /**
  * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
- * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed whole only from a URL its sandbox can't read
+ * range, nothing downloaded (src/apps/bundles/hosted.ts). Downloaded and installed whole only from a URL its sandbox can't read
  * (servedFrom).
  */
 export async function installFromUrl(url: string): Promise<AppSummary> {

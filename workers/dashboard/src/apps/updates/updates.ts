@@ -34,7 +34,7 @@ import { runningApps } from "../../lib/logs";
 import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
 import { bundleUrl } from "../../lib/bundle-url";
-import { saveHosted } from "../../lib/hosted";
+import { saveHosted } from "../install/install-hosted";
 import { addedHosts, hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../../lib/network-question";
 import { shownName } from "../../lib/shown-name";

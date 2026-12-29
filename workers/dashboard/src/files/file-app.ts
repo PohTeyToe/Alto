@@ -1,6 +1,6 @@
 import type { AppRef } from "../runtime/live-workers/hosts";
 import { getApp, type AppSummary, type Opened } from "../lib/apps";
-import { installBuild, installFrom } from "../lib/hosted";
+import { installBuild, installFrom } from "../apps/install/install-hosted";
 import { alreadyOffered } from "../apps/install/offered";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { type FileApp, backendApp } from "../runtime/backend/app";

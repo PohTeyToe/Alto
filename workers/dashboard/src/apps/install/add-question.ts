@@ -8,7 +8,7 @@ import { fetchBundle, listApps, type AppSummary, type InstalledApp } from "../..
 import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { addedByPerson } from "../../lib/first-open";
-import { installFrom } from "../../lib/hosted";
+import { installFrom } from "./install-hosted";
 import { offered } from "./offered";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "../../lib/publisher";

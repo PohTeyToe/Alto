@@ -2,7 +2,7 @@
 import { listApps, type AppSummary } from "../../lib/apps";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
 import { accountApps } from "../../shell/home/home-sync";
-import { saveHosted } from "../../lib/hosted";
+import { saveHosted } from "../install/install-hosted";
 import { liveFilesOf } from "../../lib/live-files";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { storeChecked } from "./updates";

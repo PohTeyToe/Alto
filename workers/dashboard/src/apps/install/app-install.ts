@@ -21,7 +21,7 @@ import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
 import { openApp } from "../../files/opening/open-app";
 import { addedByPerson, type Press } from "../../lib/first-open";
-import { installBuild } from "../../lib/hosted";
+import { installBuild } from "./install-hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
