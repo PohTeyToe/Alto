@@ -56,6 +56,7 @@ import {
   DEFAULT_WIDTH,
   display,
   evaluate,
+  isFormula,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
@@ -115,13 +116,14 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 type Pos = { r: number; c: number };
 /**
  * One change of this person's, to undo. Cells: each cell it changed, as it was and as it left it (null: empty); undo
- * skips a cell someone changed since. A sort or a row move isn't undone cell by cell, which would leave rows half
- * moved: a sort only while its rows (`region`: every cell in the rows of `g` after it, whatever the column) are as it left them and no rows moved since
- * (`n`: the sheet's move count after it); rows inserted or deleted, by the opposite move, with the deleted rows' cells
+ * skips a cell someone changed since. Each step records the move count (`n`) for its addresses.
+ * A sort or a row move isn't undone cell by cell, which would leave rows half
+ * moved. Undo a sort only while its rows (`region`) are as it left them and no rows moved since.
+ * Undo an insert or delete by the opposite move, with the deleted rows' cells
  * (`gone`) and the formulas that read them (`mend`: by address, as the opposite move leaves each and as it was).
  */
 type Step =
-  | { kind: "cells"; before: Snapshot; after: Snapshot }
+  | { kind: "cells"; before: Snapshot; after: Snapshot; n: number }
   | { kind: "sort"; before: Snapshot; after: Snapshot; g: Range; region: Snapshot; n: number }
   | { kind: "rows"; at: number; count: number; n: number; gone: Snapshot; mend: Record<string, { now: string; was: string }> };
 /**
@@ -356,8 +358,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     followed.current = moves.n;
     if (!since?.length) return;
     const e = editingRef.current;
-    const key = e && addrAfter(e.key, since);
-    if (e && key !== undefined) setEditing({ ...e, key, seen: moves.n });
+    if (e) {
+      // An edit whose row was deleted stays detached, even if another move follows.
+      const fromEdit = movesSince(moves, e.seen);
+      const key = fromEdit && addrAfter(e.key, fromEdit);
+      if (key) setEditing({ ...e, key, seen: moves.n });
+    }
     if (ownMove.current === moves.n) return;
     setActive((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
     setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
@@ -417,7 +423,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       after[key] = next ?? null;
     }
     if (!Object.keys(after).length) return;
-    track(as ? as(before, after) : { kind: "cells", before, after }, send());
+    track(as ? as(before, after) : { kind: "cells", before, after, n: moves.n }, send());
   }
 
   /** The non-empty cells in `g` now, with `changed` over them. */
@@ -504,17 +510,29 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     redraw();
     if (!step) return;
     if (step.kind !== "cells") return replayWhole(step, back, to);
-    const [want, put] = back ? [step.after, step.before] : [step.before, step.after];
+    const since = movesSince(moves, step.n);
+    if (!since) return setProblem("Those rows can no longer be traced. Check the sheet and make the change by hand.");
+    // Both snapshots refer to the rows as they were when this step was recorded.
+    const followCell = (cell: Cell | null) => {
+      if (!since.length || !cell || !isFormula(cell.input)) return cell;
+      let input = cell.input;
+      for (const move of since) if ("count" in move) input = rowsMoved(input, move.at, move.count);
+      return { ...cell, input };
+    };
     const changes: Changes = {};
-    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {} };
-    for (const key of Object.keys(want)) {
-      if (!sameCell(cells[key], want[key])) continue;
-      changes[key] = asChange(put[key]);
-      applied.before[key] = step.before[key];
-      applied.after[key] = step.after[key];
+    const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {}, n: moves.n };
+    for (const original of Object.keys(step.before)) {
+      const key = addrAfter(original, since);
+      if (!key) continue;
+      const before = followCell(step.before[original]);
+      const after = followCell(step.after[original]);
+      if (!sameCell(cells[key], back ? after : before)) continue;
+      changes[key] = asChange(back ? before : after);
+      applied.before[key] = before;
+      applied.after[key] = after;
     }
     if (!Object.keys(changes).length) {
-      setProblem(`Someone changed those cells since, so there's nothing of yours to ${back ? "undo" : "redo"} there.`);
+      setProblem(`Those cells changed or can no longer be located. There's nothing to ${back ? "undo" : "redo"} there.`);
       return;
     }
     to.current.push(applied);
