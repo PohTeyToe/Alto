@@ -34,9 +34,7 @@ import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent } from "../../packages/protocol/src/error-reports";
-import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
-import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../packages/protocol/src/perf-reports";
+import { errorReports, perfReports, shellTimings } from "./platform/reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import type { AppPerson } from "./identity/accounts/people";
@@ -562,53 +560,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Errors in the signed-in person's shell and its apps' pages (packages/protocol/src/error-reports.ts): { app, reports }, `app` a
-   * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
-   * sent it isn't logged.
-   */
-  async #errorReports(request: Request): Promise<Response> {
-    const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES));
-    if ("refused" in r) return fail(r.refused.code, r.refused.message, r.refused.status);
-    for (const line of r.lines) log(reportEvent(line), line);
-    return json({ kept: r.lines.length }, 202);
-  }
-
-  /**
-   * Slow spots in the signed-in person's shell and its apps' pages (packages/protocol/src/perf-reports.ts): { app,
-   * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
-   * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
-   */
-  async #perfReports(request: Request): Promise<Response> {
-    const raw = await readRequestCapped(request, MAX_PERF_BYTES);
-    if (!raw) return fail("too-big", `Perf reports are capped at ${MAX_PERF_BYTES / 1024} KB a request.`, 413);
-    let body: { app?: unknown; version?: unknown } | null;
-    try {
-      body = JSON.parse(new TextDecoder().decode(raw)) as { app?: unknown; version?: unknown } | null;
-    } catch {
-      return fail("bad-request", "Send JSON.", 400);
-    }
-    const app = body?.app;
-    if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
-    const reports = readPerfReports(body);
-    if (!reports) return fail("bad-request", `Send { app, version?, reports }, at most ${MAX_PERF} reports.`, 400);
-    const version = reportVersion(body?.version);
-    for (const report of reports) log("client-perf", { app, ...(version && { version }), report });
-    return json({ kept: reports.length }, 202);
-  }
-
-  /**
-   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/platform/telemetry/timings.ts): counts by fixed
-   * words, one shell-timings line in Workers Logs, which nomOS adds up. The line doesn't say who sent it. Counted per person.
-   */
-  async #shellTimings(request: Request, user: string): Promise<Response> {
-    if (this.env.TIMINGS_LIMIT && !(await this.env.TIMINGS_LIMIT.limit({ key: user })).success) return fail("too-many", "Too many at once.", 429);
-    const timings = readTimings(await readRequestCapped(request, MAX_TIMINGS_BYTES));
-    if (!timings) return fail("bad-request", `Send { version, device, net, rows }, at most ${MAX_TIMINGS_BYTES / 1024} KB.`, 400);
-    log("shell-timings", timingFields(timings));
-    return json({ kept: timings.rows.length }, 202);
-  }
-
-  /**
    * A file's address, /<owner's handle>/<folders>/<name>[.<extension>]: the file
    * it names, for someone who may open it. Anyone else gets the same 404 as for a path that names nothing.
    */
@@ -982,9 +933,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const host: string | undefined = await appRunner(this.ctx.exports, await storageDid(this.ctx.exports, app), target).oauthPage({ user, app, flow: ref!.nonce });
       return host ? json({ host }) : fail("not-found", "That sign-in ran out. Start it again.", 404);
     }
-    if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
-    if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
-    if (path === "/shell-timings" && request.method === "POST") return this.#shellTimings(request, user);
+    if (path === "/error-reports" && request.method === "POST") return errorReports(request);
+    if (path === "/perf-reports" && request.method === "POST") return perfReports(request);
+    if (path === "/shell-timings" && request.method === "POST") return shellTimings(request, user, this);
     // Whether the person may add an app by link (offers.ts).
     if (path === "/offers" && request.method === "GET") {
       const app = new URL(request.url).searchParams.get("app") ?? "";

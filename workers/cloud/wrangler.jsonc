@@ -93,7 +93,7 @@
   "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
-  // The shell's timings (shell-entry.ts #shellTimings), per person: one or two each time the page hides.
+  // The shell's timings (shellTimings), per person: one or two each time the page hides.
   // What a share link gives, and joining by one (app-entry.ts), per address: a class behind one address still gets in.
   "ratelimits": [
     { "name": "TIMINGS_LIMIT", "namespace_id": "4170205", "simple": { "limit": 30, "period": 60 } },
