@@ -108,27 +108,29 @@ function threadOf(host: string, id: string, waits: () => void, gone: AbortSignal
   });
 }
 
-async function start(app: InstalledApp, host: string, { harness, model, effort, message }: Extract<Call, { do: "start" }>["how"], over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
-  const { id: promptId, text } = wordsOf(message);
-  const provider = typeof harness === "string" && Object.hasOwn(PROVIDERS, harness) ? PROVIDERS[harness]! : undefined;
+/** The model and the effort the app names, each the agent's own word for it; none: its own choice. */
+function choiceOf(model: unknown, effort: unknown): { model?: string; effort?: string } {
   for (const word of [model, effort]) if (word !== undefined && (typeof word !== "string" || !isChoice(word))) throw bad("model and effort are the agent's own names for them.");
-  const choice = { ...(model !== undefined && { model: model as string }), ...(effort !== undefined && { effort: effort as string }) };
-  const h = await writable(host);
-  const why = provider ? cantStart(h, { provider, ...choice }) : "This agent can't be started from Alto yet.";
-  if (!provider || why) throw new CallError("no-agent", why!);
-  if (!h.hello?.devices?.includes((await deviceCode()).kid)) throw NOT_PAIRED(h);
+  return { ...(model !== undefined && { model: model as string }), ...(effort !== undefined && { effort: effort as string }) };
+}
+
+/**
+ * Asks the person in Alto's sheet, for a start or for going on (`shown.goesOn`), and waits for the conversation. `begin` makes the
+ * session, signed, at their press there and not before; what it began ends again if they leave meanwhile.
+ */
+async function askInSheet(app: InstalledApp, h: AgentbaseHostView, shown: Pick<StartSheet, "provider" | "text" | "model" | "effort" | "goesOn">, begin: (how: { folder?: string; asksThere?: boolean }) => Promise<{ id: string }>, over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
   const name = shownName(app.name, app.bundleId);
   if (over.aborted) throw new CallError("cancelled", "It was asked for no more.");
   const asked = sheets.ask({
     ...{ appName: name, app: name, icon: app.icon, appKey: app.key, publisher: authorLine(app) },
-    ...{ host: h, provider, text, ...choice },
+    ...{ host: h, ...shown },
     async start({ folder, asksThere, waits, gone }) {
       // The sheet may have stood a while: another app may be the assistant by now, as picked on another device.
       if (!(await may())) throw new CallError("no-access", `${name} isn't your assistant any more, or Alto can't check that now.`);
       if (gone.aborted) throw cancelled();
-      const made = await startOnHost({ host, known: h, asksThere, provider, ...choice, prompt: text, promptId, ...(folder ? { folder } : {}), name: text.trim().split("\n")[0]!.slice(0, 80) });
+      const made = await begin({ folder, asksThere });
       try {
-        return await threadOf(host, made.id, waits, gone);
+        return await threadOf(h.id, made.id, waits, gone);
       } catch (e) {
         // Closed while it was starting, or a yes there may still come: it shouldn't run unseen.
         if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it in Settings, under Agents.`, true));
@@ -144,14 +146,25 @@ async function start(app: InstalledApp, host: string, { harness, model, effort, 
   return { thread };
 }
 
+async function start(app: InstalledApp, host: string, { harness, model, effort, message }: Extract<Call, { do: "start" }>["how"], over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
+  const { id: promptId, text } = wordsOf(message);
+  const provider = typeof harness === "string" && Object.hasOwn(PROVIDERS, harness) ? PROVIDERS[harness]! : undefined;
+  const choice = choiceOf(model, effort);
+  const h = await writable(host);
+  const why = provider ? cantStart(h, { provider, ...choice }) : "This agent can't be started from Alto yet.";
+  if (!provider || why) throw new CallError("no-agent", why!);
+  if (!h.hello?.devices?.includes((await deviceCode()).kid)) throw NOT_PAIRED(h);
+  const begin = ({ folder, asksThere }: { folder?: string; asksThere?: boolean }) => startOnHost({ host, known: h, asksThere, provider, ...choice, prompt: text, promptId, ...(folder ? { folder } : {}), name: text.trim().split("\n")[0]!.slice(0, 80) });
+  return askInSheet(app, h, { provider, text, ...choice }, begin, over, may);
+}
+
 /** Has an agent go on in conversation `thread` of `host`, which ended at `ended`, with the person's next words, once they said yes in Alto's sheet. */
 async function resume(app: InstalledApp, host: string, { thread, ended, how }: Extract<Call, { do: "resume" }>, over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
   const { model, effort, message } = how ?? {};
   const { id: promptId, text } = wordsOf(message);
   if (!isConversation(thread)) throw bad("thread is a conversation's id.");
   if (typeof ended !== "string" || !ENDED_AT.test(ended)) throw bad("ended is when the conversation ended, as its host's list says it.");
-  for (const word of [model, effort]) if (word !== undefined && (typeof word !== "string" || !isChoice(word))) throw bad("model and effort are the agent's own names for them.");
-  const choice = { ...(model !== undefined && { model: model as string }), ...(effort !== undefined && { effort: effort as string }) };
+  const choice = choiceOf(model, effort);
   const h = await writable(host);
   if (!h.hello?.resumes) throw new CallError("needs-update", `${h.name} can't go on in a conversation that ended yet. Update Alto's program on it.`);
   if (h.sessions.some((s) => s.conversation === thread)) throw new CallError("not-ended", "An agent is in this conversation already.");
@@ -161,30 +174,8 @@ async function resume(app: InstalledApp, host: string, { thread, ended, how }: E
   // What it was called is Alto's word on which one it is: without it nothing is asked, and nothing signed.
   const named = await getSession(undefined, was.session).then((s) => s.name, () => undefined);
   if (!named) throw new CallError("try-again", "Alto can't check which conversation this is right now. Try again in a moment.");
-  const name = shownName(app.name, app.bundleId);
-  if (over.aborted) throw new CallError("cancelled", "It was asked for no more.");
-  const asked = sheets.ask({
-    ...{ appName: name, app: name, icon: app.icon, appKey: app.key, publisher: authorLine(app) },
-    ...{ host: h, provider: was.provider, text, ...choice },
-    goesOn: { ended, name: named, ...(was.folder && { folder: was.folder }) },
-    async start({ asksThere, waits, gone }) {
-      if (!(await may())) throw new CallError("no-access", `${name} isn't your assistant any more, or Alto can't check that now.`);
-      if (gone.aborted) throw cancelled();
-      const made = await resumeOnHost({ known: h, asksThere, conversation: thread, ended, prompt: text, promptId, ...choice, name: named });
-      try {
-        return await threadOf(host, made.id, waits, gone);
-      } catch (e) {
-        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it in Settings, under Agents.`, true));
-        throw e;
-      }
-    },
-  });
-  const sheet = sheets.queued().at(-1);
-  const away = () => sheet && answerStartSheet(sheet.id, null);
-  over.addEventListener("abort", away);
-  const [conversation] = await asked.finally(() => over.removeEventListener("abort", away));
-  if (!conversation) throw cancelled();
-  return { thread: conversation };
+  const begin = ({ asksThere }: { asksThere?: boolean }) => resumeOnHost({ known: h, asksThere, conversation: thread, ended, prompt: text, promptId, ...choice, name: named });
+  return askInSheet(app, h, { provider: was.provider, text, ...choice, goesOn: { ended, name: named, ...(was.folder && { folder: was.folder }) } }, begin, over, may);
 }
 
 /** Why the computer didn't take a command, as the app hears it. */

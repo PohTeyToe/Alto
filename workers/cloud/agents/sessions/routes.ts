@@ -79,7 +79,7 @@ import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
 import { lineRoute } from "./assistant-line";
 import { isConversation, isSignature } from "./hidden";
-import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, endedSession, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
@@ -147,9 +147,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (cli) return browserOnly();
     if (request.method !== "GET") return fail("method", "GET.", 405);
     if (!HOST_ID.test(endedIn[1]!) || !isConversation(endedIn[2])) return fail("no-conversation", NO_CONVERSATION, 404);
-    const session: string | null = await exports.AgentbaseHost.getByName(endedIn[1]).endedIn(user, endedIn[2]);
-    const was: { host: string; provider: string; folder?: string } | null = session === null ? null : await exports.AgentTrace.getByName(session).placement(user);
-    return session !== null && was?.host === endedIn[1] ? json({ session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) }) : fail("no-conversation", NO_CONVERSATION, 404);
+    const was = await endedSession(exports, user, endedIn[1]!, endedIn[2]);
+    return was ? json(was) : fail("no-conversation", NO_CONVERSATION, 404);
   }
   const approvals = /^\/agents\/hosts\/([^/]+)\/approvals$/.exec(path);
   if (approvals) {
@@ -197,13 +196,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         if (!v.online) return fail("host-offline", `${v.name} is offline: open ${appsOn(v)} on it.`, 409);
       }
       // The agent and the folder of the session that ended in it, as Alto noted them: one it knows nothing of doesn't go on from here.
-      let from: { session: string; provider: string; folder?: string } | undefined;
-      if (goesOn) {
-        const session: string | null = await onHost.endedIn(user, goesOn.conversation);
-        const was: { host: string; provider: string; folder?: string } | null = session === null ? null : await exports.AgentTrace.getByName(session).placement(user);
-        if (session === null || was?.host !== goesOn.host) return fail("no-conversation", NO_CONVERSATION, 409);
-        from = { session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) };
-      }
+      const from = goesOn && (await endedSession(exports, user, goesOn.host, goesOn.conversation));
+      if (goesOn && !from) return fail("no-conversation", NO_CONVERSATION, 409);
       const id = placed?.id ?? `as_${randomId(16)}`;
       // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
       if ((await ws.noteSession(id)) === false) {

@@ -1415,6 +1415,16 @@ export async function liveSessions(exports: any, user: string): Promise<{ sessio
 }
 
 /** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
+/**
+ * The session that last ended in `conversation` on `host`, with the agent and the folder Alto noted for it: what an agent
+ * that goes on there works as, and where. Undefined: none that may go on (AgentbaseHost.endedIn), or Alto noted nothing of it.
+ */
+export async function endedSession(exports: any, user: string, host: string, conversation: string): Promise<{ session: string; provider: string; folder?: string } | undefined> {
+  const session: string | null = await exports.AgentbaseHost.getByName(host).endedIn(user, conversation);
+  const was: { host: string; provider: string; folder?: string } | null = session === null ? null : await exports.AgentTrace.getByName(session).placement(user);
+  return session !== null && was?.host === host ? { session, provider: was.provider, ...(was.folder ? { folder: was.folder } : {}) } : undefined;
+}
+
 export async function hostViews(exports: any, user: string): Promise<HostView[]> {
   const ids: string[] = await exports.Workspace.getByName(user).agentbaseHosts();
   const views = await Promise.all(ids.map((id) => exports.AgentbaseHost.getByName(id).view(user) as Promise<HostView | null>));
@@ -1451,6 +1461,20 @@ export const NO_CONVERSATION = "Alto doesn't know this conversation any more, or
 export const proofOf = ({ signature, confirmation }: Proof): Proof => ({ ...(signature !== undefined ? { signature } : {}), ...(confirmation !== undefined ? { confirmation } : {}) });
 
 /**
+ * The person's words and what they picked, in what POST /agents takes to start an agent or to have one go on, checked; a
+ * string says what is wrong. A model or effort left out is "", the agent's own choice.
+ */
+function saidIn(body: Record<string, unknown>): { prompt?: string; promptId?: string; model: string; effort: string } | string {
+  const { prompt, promptId } = body;
+  if (prompt !== undefined && (typeof prompt !== "string" || prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
+  if (promptId !== undefined && (typeof promptId !== "string" || !WORDS_ID.test(promptId))) return "promptId is 8 to 64 letters, digits, dashes and underscores.";
+  const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);
+  const [model, effort] = [choice("model"), choice("effort")];
+  if (model === undefined || (model && !isChoice(model))) return "model is a model's name, as the agent knows it.";
+  if (effort === undefined || (effort && !isChoice(effort))) return "effort is a level's name, as the agent knows it.";
+  return { ...(prompt !== undefined && { prompt }), ...(promptId !== undefined && { promptId }), model, effort };
+}
+/**
  * What POST /agents takes to have an agent go on in a conversation that ended on a host (`resume: { conversation, ended }`),
  * checked; a string says what is wrong. Always signed: a host takes no other.
  */
@@ -1459,15 +1483,13 @@ export function hostResumeOf(body: Record<string, unknown>): ({ host: string; id
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   if (!isConversation(conversation) || typeof ended !== "string" || !ENDED_AT.test(ended)) return "resume names a conversation and when it ended.";
   if (body.provider !== undefined || body.folder !== undefined || body.open !== undefined) return "One that goes on works where it did, as the agent it was.";
-  if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > PROMPT_MAX) return `prompt is text, at most ${PROMPT_MAX} characters.`;
-  if (body.promptId !== undefined && (typeof body.promptId !== "string" || !WORDS_ID.test(body.promptId))) return "promptId is 8 to 64 letters, digits, dashes and underscores.";
-  const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);
-  const [model, effort] = [choice("model"), choice("effort")];
-  if (model === undefined || (model && !isChoice(model))) return "model is a model's name, as the agent knows it.";
-  if (effort === undefined || (effort && !isChoice(effort))) return "effort is a level's name, as the agent knows it.";
+  const said = saidIn(body);
+  if (typeof said === "string") return said;
+  // Its next words are what it goes on with: never none.
+  if (!said.prompt?.trim()) return `prompt is text, at most ${PROMPT_MAX} characters.`;
   if (typeof body.id !== "string" || !SESSION_ID.test(body.id) || body.signature === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX) return "It is signed, and sends its session's id and one signature.";
   if (body.confirmation !== undefined && JSON.stringify(body.confirmation).length > SIGNATURE_MAX) return "A confirmation comes with a signed start.";
-  return { host: body.host, id: body.id, ...resumeAsSent({ conversation, ended, prompt: body.prompt, promptId: body.promptId as string | undefined, model, effort }), ...proofOf(body) };
+  return { host: body.host, id: body.id, ...resumeAsSent({ conversation, ended, ...said, prompt: said.prompt }), ...proofOf(body) };
 }
 /** What POST /agents takes to start a session on a host, checked; a string says what is wrong. */
 export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string } & Proof & HostStart) | string {
@@ -1475,15 +1497,11 @@ export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?
   const provider = body.provider ?? "claude";
   if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDER_NAMES).join(", ")}.`;
   if (body.folder !== undefined && (typeof body.folder !== "string" || body.folder.length > 1024)) return "folder is a path on the host.";
-  if (body.prompt !== undefined && (typeof body.prompt !== "string" || body.prompt.length > PROMPT_MAX)) return `prompt is text, at most ${PROMPT_MAX} characters.`;
-  if (body.promptId !== undefined && (typeof body.promptId !== "string" || !WORDS_ID.test(body.promptId))) return "promptId is 8 to 64 letters, digits, dashes and underscores.";
-  const choice = (what: "model" | "effort") => (typeof body[what] === "string" ? body[what].trim() : body[what] === undefined ? "" : undefined);
-  const [model, effort] = [choice("model"), choice("effort")];
-  if (model === undefined || (model && !isChoice(model))) return "model is a model's name, as the agent knows it.";
-  if (effort === undefined || (effort && !isChoice(effort))) return "effort is a level's name, as the agent knows it.";
+  const said = saidIn(body);
+  if (typeof said === "string") return said;
   if (body.id !== undefined && (typeof body.id !== "string" || !SESSION_ID.test(body.id))) return "id is a new session's id.";
   if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
   if (body.confirmation !== undefined && (body.signature === undefined || JSON.stringify(body.confirmation).length > SIGNATURE_MAX)) return "A confirmation comes with a signed start.";
   const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...proofOf(body) };
-  return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt, promptId: body.promptId, model, effort }), ...signed };
+  return { host: body.host, ...startAsSent({ provider, folder: body.folder, ...said }), ...signed };
 }
