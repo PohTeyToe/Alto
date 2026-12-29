@@ -10,7 +10,8 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { slidesHost, Store } from "./host";
+import { slidesHost } from "./host";
+import { Store } from "./store";
 
 export class Slides extends DurableObject {
   #deck = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
