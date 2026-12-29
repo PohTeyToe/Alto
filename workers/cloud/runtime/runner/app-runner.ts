@@ -763,6 +763,8 @@ export class AppRunner extends DurableObject<Env> {
     // Made already: only by the same create sent again (app-entry.ts ?once), so its owner gets the same answer.
     if (target.call === "_create" && meta && (meta.deleted !== undefined || meta.owner !== user)) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
+      // Deleted for good, but its Drive or its store failed to hear of it (#trashCall): Delete forever again finishes that.
+      if (target.call === "_purge" && call.shell && call.via !== "cli" && request.method === "POST" && (await this.#store(call.app).finishPurge(target.className, target.name, user))) return json({ purged: true });
       // Only alto.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create" || this.#gone) return fail("no-actor", "This live file does not exist.", 404);
       // It starts on the build that made it, as on a personal host, so a CLI that made it can call it at once.
@@ -1174,7 +1176,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (asked.deleted !== now.deleted) return fail("trashed-again", "This file was put back and deleted again since, so it wasn't deleted for good.", 409);
     await this.#purge(now);
-    // The store last: what it still lists, its own purge finishes once the 30 days are over.
+    // The store last: what it still lists, Delete forever again finishes, or its own purge once the 30 days are over.
     await this.#drive(meta).forget(meta.app, this.#id(meta));
     await store.forget(meta.className, meta.name);
     return json({ purged: true });

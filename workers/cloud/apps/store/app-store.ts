@@ -280,6 +280,20 @@ export class AppStore extends DurableObject<Env> {
       }));
   }
 
+  /** A LiveWorker is deleted for good: its name leaves its owner's Drive, then its row goes. While the row stands, it is in Trash, and is finished from there. */
+  async #purged(did: string, owner: string, className: string, name: string): Promise<void> {
+    await this.ctx.exports.Drive.getByName(owner).forget(did, liveWorkerId({ host: "cloud", name: className, key: name }));
+    this.forget(className, name);
+  }
+
+  /** The same for one `user` deletes for good again, whose runner has no file any more: false when none of theirs is in Trash by that name. */
+  async finishPurge(className: string, name: string, user: string): Promise<boolean> {
+    const did = this.ctx.storage.kv.get<string>("did");
+    if (!did || !this.ctx.storage.sql.exec(`SELECT 1 FROM rooms WHERE class = ? AND name = ? AND owner = ? AND deleted IS NOT NULL`, className, name, user).toArray().length) return false;
+    await this.#purged(did, user, className, name);
+    return true;
+  }
+
   /** Deletes for good every LiveWorker in Trash for 30 days at `now`; how many. */
   async purge(now: number): Promise<number> {
     const did = this.ctx.storage.kv.get<string>("did");
@@ -303,14 +317,12 @@ export class AppStore extends DurableObject<Env> {
         this.ctx.storage.sql.exec(`UPDATE rooms SET deleted = ? WHERE class = ? AND name = ? AND deleted = ?`, left.kept, target.className, target.name, r.deleted);
         continue;
       }
-      // Its name in the Drive first: while the row here stands, the next run comes back to it.
       try {
-        await this.ctx.exports.Drive.getByName(r.owner as string).forget(did, liveWorkerId({ host: "cloud", name: target.className, key: target.name }));
+        await this.#purged(did, r.owner as string, target.className, target.name);
       } catch {
         failed++;
         continue;
       }
-      this.forget(target.className, target.name);
       n++;
     }
     if (n) log("trash-purged", { app: did, n });
