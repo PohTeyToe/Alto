@@ -160,9 +160,9 @@ const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
 const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?[ \u00a0\u202f]?\d[\d.,' \u00a0\u202f]*[%‰\p{Sc}]?\))`;
-// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”. One doesn't run on into a decimal or a time.
+// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”.
 const phones = [String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}`, String.raw`\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*`, String.raw`0\d{2,4} \d{3,}(?:[ -]\d{2,})*`];
-const phone = String.raw`${notAdding}${phones[0]}(?!\d|[.:]\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
+const phone = String.raw`${notAdding}${phones[0]}(?!\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
 const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
 // Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
 // “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
@@ -192,6 +192,8 @@ const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:[ \u00a0\u202f
 const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
 // Whichever begins first: “€1 000 000” is no phone number from its second group on.
 const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
+// When in doubt it is an amount: a signed number written without spaces that ends in cents (“+1234567,50”, “+1.234.567,89”).
+const withCents = /^\+[\d.]+[.,]\d{1,2}$/;
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(
@@ -204,17 +206,26 @@ const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.
 function phonesAndAmounts(text: string) {
   const found: [at: number, value: string][] = [];
   let rest = text;
-  for (const { 0: all, index: at } of [...text.matchAll(phoneOrAmount)].filter((match) => match.groups!.phone)) {
-    let value = all;
-    for (let last; value && (last = lastGroup.exec(value)) && amountAhead.test(text.slice(at + last.index)); ) {
+  phoneOrAmount.lastIndex = 0;
+  for (let match; (match = phoneOrAmount.exec(text)); ) {
+    if (!match.groups!.phone) continue;
+    const at = match.index;
+    // What is no phone number after all is read again from its second character on, for one inside it.
+    phoneOrAmount.lastIndex = at + 1;
+    if (withCents.test(match[0] + (/^,\d{1,2}(?![\d.,:]| \d)/.exec(text.slice(at + match[0].length))?.[0] ?? ""))) continue;
+    let value = match[0];
+    for (let last; value && (last = lastGroup.exec(value)); ) {
       const before = value.slice(0, last.index);
-      // “+1 234 567 €” and “+1000000%” are amounts as a whole. “030 123 4567 €” stays a phone number.
-      if (wholePhone.test(before) && before.replace(/\D/g, "").length > 6) value = before;
-      else if (value[0] === "+") value = "";
-      else break;
+      const fits = wholePhone.test(before) && before.replace(/\D/g, "").length > 6;
+      // Its last group is an amount: “+1 234 567 €” is one as a whole, “030 123 4567 €” stays a phone number.
+      if (amountAhead.test(text.slice(at + last.index))) value = fits ? before : value[0] === "+" ? "" : value;
+      // Or it runs on as a decimal or a time (“… 1234567 10:30”, “… 1234567 12,50”; after a longer group a comma begins the next value).
+      else if (fits && (/^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+      if (value !== before) break;
     }
     if (!value) continue;
     found.push([at, value]);
+    phoneOrAmount.lastIndex = at + value.length;
     // Where it stood, a word stands for the amounts: a − after it is no sign.
     rest = rest.slice(0, at) + "x".repeat(value.length) + rest.slice(at + value.length);
   }
