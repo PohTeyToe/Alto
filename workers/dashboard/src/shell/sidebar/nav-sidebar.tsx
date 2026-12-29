@@ -1,5 +1,5 @@
 import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
-import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createContext, lazy, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { FileName, extOf } from "../../components/file-name";
 import { canMove, canRename, changeFile, newFileIn } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
@@ -499,7 +499,7 @@ const dayOf = (at: number, now: number) => {
  * first, each with its app's icon, as in Library, and an app only opened, not added (lib/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
  * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
-function Sections({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
+function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { goFromHere, launch } = useOpenApp(failed);
@@ -991,3 +991,4 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
     </>
   );
 }
+const Sections = memo(SectionRows);

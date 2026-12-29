@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { TabName } from "./components/file-name";
 import { TabSelection, useTabSlide } from "./components/tabs";
 import { useReorder } from "./components/use-reorder";
@@ -463,7 +463,7 @@ export function Layout() {
   useShortcut(ALL_TABS_KEY, toggleAllTabs);
   useShortcut(SETTINGS_KEY, openSettings);
   return (
-    <AddMenu value={add}>
+    <AddMenu value={add.acts}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
     <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--nav-room": navOnPage ? `${navRoom}px` : "0px", "--beside": `${onPane ? panePanels.taken : pageBeside.taken}px`, "--more": `${more.open && !sidebar.phone ? moreWidth + 16 : 0}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
         {/* The sidebar that goes places (nav-sidebar.tsx) is the window's start, from its top to its foot. The header is the top of what is beside it, over the page and the panels that open at its end, the assistant's last (sidebar.tsx). */}
@@ -787,7 +787,7 @@ function NoStoreTab() {
 }
 
 /** The open apps' tabs. Drag these to reorder (touch: hold, then drag). A right-click, or a touch held still, opens a tab's menu (TabMenu). `onPick`: what a press does instead of going to the tab, while all tabs show. */
-function AppTabs({ side, onPick }: { side: string | undefined; onPick?: (id: string) => void }) {
+function TabStrip({ side, onPick }: { side: string | undefined; onPick?: (id: string) => void }) {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -851,6 +851,7 @@ function AppTabs({ side, onPick }: { side: string | undefined; onPick?: (id: str
     </>
   );
 }
+const AppTabs = memo(TabStrip);
 
 // The kit's .doctab: the one shown is on a flat gray, with no line around it, and the others are quiet until the pointer is
 // on them, or their preview shows.

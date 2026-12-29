@@ -1,5 +1,5 @@
 // The ways to get a new app: Create on a new tab's page and New › App in Browse (its New app dialog, start-dialog.tsx) and Home's Add menu.
-import { createContext, lazy, useContext, useState } from "react";
+import { createContext, lazy, useContext, useRef, useState } from "react";
 import { LazyPart } from "../components/error-boundary";
 import { useNavigate } from "react-router";
 import type { AppSummary } from "./records/model";
@@ -46,16 +46,10 @@ export function useNewApp() {
   ];
   /** The ways besides the dialog's two large ones. */
   const more = actions.slice(1);
+  const acts = { start, create, assistant, fromUrl, fromFile: file.pick, withAgents, fork };
   return {
-    start,
-    create,
-    assistant,
-    more,
-    fromUrl,
-    fromFile: file.pick,
-    withAgents,
-    fork,
-    actions,
+    ...acts,
+    acts: useSame(acts),
     dialogs: (
       <>
         {file.input}
@@ -96,6 +90,13 @@ export function useNewApp() {
   };
 }
 
+/** `acts` as one object for as long as its component is there, each doing what the newest does: what has them from a context isn't drawn again with every render of the shell. */
+function useSame<T extends Record<string, (...args: never[]) => unknown>>(acts: T): T {
+  const now = useRef(acts);
+  now.current = acts;
+  return useState(() => Object.fromEntries(Object.keys(acts).map((name) => [name, (...args: never[]) => now.current[name]!(...args)])) as T)[0];
+}
+
 /** The shell's useNewApp, for a page or an app's pane in it. */
-export const AddMenu = createContext<ReturnType<typeof useNewApp> | null>(null);
+export const AddMenu = createContext<ReturnType<typeof useNewApp>["acts"] | null>(null);
 export const useAddMenu = () => useContext(AddMenu)!;

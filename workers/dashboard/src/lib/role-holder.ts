@@ -25,6 +25,9 @@ export interface Holder {
 /** The app the person picked themselves; undefined for the one that comes with Alto, and for none. */
 export const pickedApp = (holder: Holder | null | undefined): AppSummary | undefined => (holder?.own ? undefined : holder?.app);
 
+/** Every read of the apps makes new objects: whether they say the same of it. */
+const sameApp = (a: AppSummary | undefined, b: AppSummary | undefined) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /** The longest wait for the account to say who holds the role now: past it, what this page last read counts. */
 const ASK_MS = 3000;
 
@@ -56,7 +59,7 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
   function settle() {
     let next = who();
     if (next && next.did === down) next = null;
-    if (next === current || (next && current && next.did === current.did && next.app === current.app && next.own === current.own)) return;
+    if (next === current || (next && current && next.did === current.did && next.own === current.own && sameApp(next.app, current.app))) return;
     current = next;
     for (const fn of listeners) fn();
   }

@@ -16,7 +16,7 @@ export function useOnHome(): (app: AppSummary) => { on: boolean; label: string; 
   const [hidden, setHidden] = useState<readonly string[]>();
   useEffect(() => {
     let stale = false;
-    const read = () => void getHomeLayout().then((home) => !stale && setHidden(home.hidden ?? []), () => {});
+    const read = () => void getHomeLayout().then((home) => !stale && setHidden((was) => ((home.hidden ?? []).join() === was?.join() ? was : (home.hidden ?? []))), () => {});
     read();
     const off = onAppsChanged(read);
     return () => {
