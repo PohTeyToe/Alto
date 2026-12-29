@@ -80,7 +80,7 @@ import { serveAi } from "../capabilities/ai";
 import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "../../lib/sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import { takeStoreBoot, type StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../lib/kept";
@@ -88,9 +88,9 @@ import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../../lib/orig
 import { ERASE_PATH, KEEP_LABEL } from "../../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
-import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "../../lib/embeds";
+import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { placeGoneIn } from "../../apps/updates/place-gone";
-import { fileToEmbed } from "../../lib/embed-file";
+import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../lib/dbat";
 import { loadHosts } from "../../lib/live-workers/saved-hosts";
@@ -325,7 +325,7 @@ async function cloudRequest(
           }
         : {}),
       removed,
-      // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
+      // A page another app shows (src/runtime/sandbox/embeds.ts): which app, and what is selected there now.
       // A file's (alto.embedFile) runs as a viewer at most (`role`): @alto-os/sdk caps its own calls with it too.
       ...(embed ? { embedded: { app: embed.by, ...(embed.role ? { role: embed.role } : {}) }, selection: embed.selection.get() } : {}),
       // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (backend.token()). A file on
@@ -919,7 +919,7 @@ interface LaunchOptions {
   covers?: boolean;
   /** The live file (file) this frame runs; the SDK reads it (alto.liveFile()). */
   liveFile?: LiveFile;
-  /** The frame is a page another app shows (src/lib/embeds.ts): who, the selection there, and where its height goes. */
+  /** The frame is a page another app shows (src/runtime/sandbox/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
   /** The frame is the assistant's, in its panel: what it hears of what is in front (assistant.ts). No other frame has it. */
   front?: Front;
@@ -1500,7 +1500,7 @@ export function launch(
     );
   };
 
-  // The pages of other apps this frame shows (src/lib/embeds.ts), from its first alto:embed; none for a shown page.
+  // The pages of other apps this frame shows (src/runtime/sandbox/embeds.ts), from its first alto:embed; none for a shown page.
   let embeds: ReturnType<typeof serveEmbeds> | undefined;
   // A shown page hears the selection of the app that shows it as it changes.
   const offSelection = embed?.selection.subscribe(() => frame.post({ type: "alto:selection", selection: embed.selection.get() }));
@@ -2289,7 +2289,7 @@ export function launch(
       case "alto:embed":
       case "alto:embed-end":
       case "alto:selection":
-        // Another app's page shown in this one, and what is selected here (src/lib/embeds.ts). One level only.
+        // Another app's page shown in this one, and what is selected here (src/runtime/sandbox/embeds.ts). One level only.
         // Which apps the person has, and which files they may open, show in what it answers.
         if (embed || app.remote) break;
         await started();

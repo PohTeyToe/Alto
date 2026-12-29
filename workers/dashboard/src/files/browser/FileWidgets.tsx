@@ -1,7 +1,7 @@
 // The files Home shows as widgets (pages/Dashboard.tsx; lib/apps.ts HomePin), themselves: each is the file in its own
 // app, read-only, in a frame of its own (runtime/sandbox/sandbox.ts showFileIn), small, so a board or a page is seen whole.
 //
-// The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (lib/embeds.ts),
+// The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (runtime/sandbox/embeds.ts),
 // and are not in the cards: a drag reorders Home's icons, and a frame moved in the document starts over. Nothing in
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.

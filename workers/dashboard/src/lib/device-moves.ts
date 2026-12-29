@@ -29,7 +29,7 @@ import { freeEverywhere } from "../apps/updates/release-app-tabs";
 import { allLiveFiles } from "./live-files";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";
-import { hiddenBootFrame } from "./sandbox-frame";
+import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "./signing";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";

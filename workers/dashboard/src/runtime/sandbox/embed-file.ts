@@ -5,9 +5,9 @@
 // other apps (its manifest's alto.embeddableFiles: true), and read-only: a viewer's role, whatever the person's, so
 // another app can't lay a file's editor under the person's pointer and have a click change it. The app that shows it
 // learns none of this. A file that won't open is a refusal, in words for the person, shown in the slot.
-import { splitAddress } from "../tabs/navigation/addresses";
-import { cleanHandle } from "./handles";
-import { cloudWord } from "./live-workers/hosts";
+import { splitAddress } from "../../tabs/navigation/addresses";
+import { cleanHandle } from "../../lib/handles";
+import { cloudWord } from "../../lib/live-workers/hosts";
 
 /** The cloud's answer for an address (cloud.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
 export type FileAt = { app: string; id: string; role: string; hash?: string };

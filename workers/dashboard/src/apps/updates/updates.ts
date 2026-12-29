@@ -54,7 +54,7 @@ import { shownName } from "../../lib/shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { sha512Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { confirmTrust, hiddenBootFrame } from "../../lib/sandbox-frame";
+import { confirmTrust, hiddenBootFrame } from "../../runtime/sandbox/sandbox-frame";
 import { bootTarget } from "../../lib/origins";
 import { DEV_ORIGINS } from "../../lib/remote-apps";
 import { readBundleMeta } from "../../lib/bundle-meta";

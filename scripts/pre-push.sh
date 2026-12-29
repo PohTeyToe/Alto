@@ -137,7 +137,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   # sandbox-frame.ts it bundles) changes only with a new version of the package: an installed host keeps sending the
   # old shape until it is updated, so a change to it is a release (h_oRkx5fZAQ-hY: 0.0.2 kept the copy key in the URL).
   case $remote_sha in *[!0]*)
-    if git diff "$remote_sha" "$local_sha" -- packages/host/src workers/dashboard/src/lib/sandbox-frame.ts | grep -qE '^[+-].*type: "alto:(ready|load|load-url|load-range|open|prepare|remote|stage|staged|erase|erased|keep-salt|salt|error)"' &&
+    if git diff "$remote_sha" "$local_sha" -- packages/host/src workers/dashboard/src/runtime/sandbox/sandbox-frame.ts | grep -qE '^[+-].*type: "alto:(ready|load|load-url|load-range|open|prepare|remote|stage|staged|erase|erased|keep-salt|salt|error)"' &&
       ! git diff "$remote_sha" "$local_sha" -- packages/host/package.json | grep -qE '^\+\s*"version":'; then
       echo "pre-push: the boot or erase messages @alto-os/host sends changed; bump packages/host/package.json's version (and its CHANGELOG.md) in the same push, so a host gets the new shape as a release." >&2
       status=1

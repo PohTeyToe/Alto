@@ -64,7 +64,7 @@ export interface Deployed {
   storage?: true;
   /** alto.home: the app has a home file, its first class's. Kit 17; a build kept before reads as none. */
   home?: true;
-  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path (workers/dashboard/src/lib/embeds.ts). */
+  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path (workers/dashboard/src/runtime/sandbox/embeds.ts). */
   embeddable?: string[];
   /** alto.connections: what the build uses through env.alto.connections (workers/cloud/connections.ts). */
   connections?: ConnectionsInfo;

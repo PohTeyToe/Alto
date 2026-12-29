@@ -40,7 +40,7 @@ import { pinOf } from "../apps/install/app-source";
 import { firstToday } from "./daily";
 import { fileShellCount } from "./error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
-import { hiddenBootFrame } from "./sandbox-frame";
+import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { moveDeviceGrants } from "../permissions/permissions";
 import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";
 import { moveLiveFiles } from "./live-files";

@@ -36,6 +36,6 @@ export { unstable_dbatBroker, type DbatBroker, type DbatBrokerOptions } from "./
 // Where an app runs for a page: its origin in the sandbox.
 export { copyOrigin } from "./copies.ts";
 // The rule every parent follows for an app whose DID may have dropped its keys (Alto, embeds, other shells such as nomOS).
-export { checkKeys, type KeysCheck } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+export { checkKeys, type KeysCheck } from "../../../workers/dashboard/src/runtime/sandbox/sandbox-frame.ts";
 // The record checkKeys takes, and the DID read it answers with: what such a shell keeps for its copy.
 export type { Trust, VerifiedIdentity } from "../../app-bundle/src/swbn/identity.ts";

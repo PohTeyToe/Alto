@@ -447,9 +447,9 @@ function stubShell(src, by, files) {
 <style>html, body { margin: 0; height: 100%; } iframe { border: 0; display: block; width: 100%; height: 100%; }</style>
 <iframe class="app" src="${src.replace(/"/g, "&quot;")}"></iframe>
 <script type="module">
-import { serveEmbeds } from "/@fs${join(repo, "workers/dashboard/src/lib/embeds.ts")}";
+import { serveEmbeds } from "/@fs${join(repo, "workers/dashboard/src/runtime/sandbox/embeds.ts")}";
 import { cleanText } from "/@fs${join(repo, "workers/dashboard/src/lib/shown-name.ts")}";
-import { fileToEmbed } from "/@fs${join(repo, "workers/dashboard/src/lib/embed-file.ts")}";
+import { fileToEmbed } from "/@fs${join(repo, "workers/dashboard/src/runtime/sandbox/embed-file.ts")}";
 const by = ${json(by)};
 const files = ${json(files)};
 const frame = document.querySelector("iframe.app");

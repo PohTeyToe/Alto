@@ -2,7 +2,7 @@
 // pnpm host:kit [--out <dir>] [--web-out <dir>]: builds the Alto host kit
 // (packages/host-kit/kit.ts) into dist-host/alto-host-kit.js with its types
 // (alto-host-kit.d.ts), and the shell's embed host for the browser
-// (workers/dashboard/src/lib/embeds.ts, which imports nothing) into dist-host/web/embeds.js with
+// (workers/dashboard/src/runtime/sandbox/embeds.ts, which imports nothing) into dist-host/web/embeds.js with
 // its types. --out copies the kit into <dir> as kit.js and kit.d.ts, and
 // --web-out the embed host as alto-embeds.js and alto-embeds.d.ts, each
 // headed with the commit it came from (how nomOS vendors them).
@@ -27,11 +27,11 @@ console.log(`host-kit: ${js}`);
 const web = join(root, "dist-host", "web");
 execFileSync(
   process.execPath,
-  [join(root, "node_modules/typescript/bin/tsc"), "workers/dashboard/src/lib/embeds.ts", "--ignoreConfig", "--declaration", "--outDir", web, "--target", "es2022", "--module", "esnext", "--lib", "es2022,dom", "--skipLibCheck"],
+  [join(root, "node_modules/typescript/bin/tsc"), "workers/dashboard/src/runtime/sandbox/embeds.ts", "--ignoreConfig", "--declaration", "--outDir", web, "--target", "es2022", "--module", "esnext", "--lib", "es2022,dom", "--skipLibCheck"],
   { cwd: root, stdio: "inherit" },
 );
 const webJs = join(web, "embeds.js");
-if (/^\s*import\b/m.test(readFileSync(webJs, "utf8"))) throw new Error("workers/dashboard/src/lib/embeds.ts imports something: the embed host ships as one file that imports nothing.");
+if (/^\s*import\b/m.test(readFileSync(webJs, "utf8"))) throw new Error("workers/dashboard/src/runtime/sandbox/embeds.ts imports something: the embed host ships as one file that imports nothing.");
 console.log(`host-kit: ${webJs}`);
 
 let commit = "unknown";
@@ -53,7 +53,7 @@ copy("--out", "the Alto host kit (alto packages/host-kit/kit.ts", [
   [js, "kit.js"],
   [dts, "kit.d.ts"],
 ]);
-copy("--web-out", "Alto's embed host (alto workers/dashboard/src/lib/embeds.ts", [
+copy("--web-out", "Alto's embed host (alto workers/dashboard/src/runtime/sandbox/embeds.ts", [
   [webJs, "alto-embeds.js"],
   [join(web, "embeds.d.ts"), "alto-embeds.d.ts"],
 ]);
