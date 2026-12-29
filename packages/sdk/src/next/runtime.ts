@@ -10,7 +10,7 @@
 // the service worker).
 import { byPriority, compile } from "./routes.ts";
 import { NextRequest } from "./server.ts";
-import { ALTO_GATEWAY_KEY } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { ALTO_GATEWAY_KEY } from "../../../protocol/src/ai-gateway.ts";
 
 type Handler = (request: Request, context: { params: Promise<unknown> }) => unknown;
 type RouteModule = Record<string, unknown>;

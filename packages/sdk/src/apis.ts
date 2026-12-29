@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../app-bundle/src/swbn/manifest.ts";
-import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { AI_GATEWAY_HOST } from "../../protocol/src/ai-gateway.ts";
 import { refuseOldKey } from "./default-manifest.ts";
 
 type Client = typeof import("./index.ts").alto;

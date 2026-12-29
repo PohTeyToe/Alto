@@ -14,7 +14,7 @@
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
 // @alto-os/sdk loads on first use: it reads the document when it starts.
-import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../protocol/src/ai-gateway.ts";
 import { SERVER_REDIRECT_HEADER } from "../../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 const client = () => import("../index.ts");
