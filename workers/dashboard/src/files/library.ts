@@ -82,7 +82,7 @@ const APP = "app:";
 export const NEW_APP = "app:new";
 /** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
 export const NEW_LOCATION = "location:";
-/** Alto's own pages, by what Browse's menu under Alto's name opens them by (Agents: a build of it from before Dec 28, 2026): each one's id, or its tab's. `pages` in alto.files.all() says this shell has them. */
+/** Alto's own pages, by what Browse's menu under Alto's name opens them by (Agents: a build of it from before Dec 28, 2026): each one's id, or its tab's. */
 const PAGES: Readonly<Record<string, string>> = { "page:home": HOME_ID, "page:new-tab": NEW_TAB_ID, "page:agents": "page-agents" };
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {
@@ -217,7 +217,7 @@ export async function appSays(key: string, pressed: boolean): Promise<object | u
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but Browse while it is on Home, which of it all is
- * on Home, what of it is pinned, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
+ * on Home, and what of it is pinned. `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also has the drafts, and names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading
@@ -297,7 +297,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
           })),
         }
       : {}),
-    // The apps the person could have too, or has on another device.
+    // The lists that say where the apps here are from (`from`) are still being read.
     ...(others?.coming ? { otherAppsComing: true as const } : {}),
     // What is pinned, the oldest first.
     favorites: readPinned().map(pinnedId),
