@@ -135,6 +135,8 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 
 function assemble(config: LinuxConfig) {
   checkUnkernel();
+  // The source is the image's: without its list this would name none of Alpine's packages and call that complete.
+  if (!existsSync(packageList(config))) throw new Error(`${packageList(config)} isn't there: build the image first, node apps/code/linux/image.ts <app>/linux.json.`);
   const out = join(config.dir, "linux-source", UNKERNEL_VERSION);
   mkdirSync(out, { recursive: true });
   const sums: string[] = [];
