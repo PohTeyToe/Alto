@@ -21,7 +21,7 @@ import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../compon
 import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/file-widgets";
 import { SkeletonReveal } from "../components/skeleton-reveal";
 import { useHomeDrag } from "../shell/home/use-home-drag";
-import { usePullToRefresh } from "../components/use-pull-to-refresh";
+import { usePullToRefresh } from "../shell/home/use-pull-to-refresh";
 import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/select-bar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { Button, IconButton } from "../components/button";
@@ -869,7 +869,7 @@ export function Dashboard() {
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {/* A tour of how to get around, while Help's Tips are on (components/help.tsx): a card a tip, beside what it is about. */}
+      {/* A tour of how to get around, while Help's Tips are on (useHelp): a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
       {menu?.kind === "add" && (
         <Menu label="Add" x={menu.x} y={menu.y} onClose={closeMenu}>

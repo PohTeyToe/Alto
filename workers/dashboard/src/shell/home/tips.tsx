@@ -1,4 +1,4 @@
-// Home's tips, while they are on (Help's Tips, from the account's menu: components/help.tsx; shell/home/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips, from the account's menu: useHelp; shell/home/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
@@ -202,7 +202,7 @@ function tips(touch: boolean): Tip[] {
     {
       title: "Help is in your menu",
       text: "Your menu has Help: these tips, Alto's docs and a video.",
-      // Help's actions come out from the account, one after another (components/help.tsx).
+      // Help's actions come out from the account, one after another (useHelp).
       art: (
         // Help is in your menu: the account's face, and Help's actions out beside it.
         <span className={`${tipArt} tip-help gap-1.5`}>
@@ -233,7 +233,7 @@ const EDGE = 20;
 /** How long the pile and the ring take from one tip's place to the next (is-going). */
 const GO_MS = 400;
 
-/** How many tips are left, the top one too: what the badge on the header's lit bulb counts down (components/help.tsx). */
+/** How many tips are left, the top one too: what the badge on the header's lit bulb counts down (TipsBar). */
 let left = 0;
 const leftListeners = new Set<() => void>();
 export const useTipsLeft = () =>

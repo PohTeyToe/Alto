@@ -24,7 +24,7 @@ function play() {
       </div>,
     ),
   );
-  // Before the page's own listener takes Welcome out, and the video with it: one in a small window goes on (use-film.ts).
+  // Before the page's own listener takes Welcome out, and the video with it: one in a small window goes on (useFilm).
   welcome!.addEventListener("close", (e) => e.target === welcome && root.unmount(), true);
 }
 

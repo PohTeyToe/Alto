@@ -1,7 +1,7 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { TabName } from "./components/file-name";
 import { TabSelection, useTabSlide } from "./components/tabs";
-import { useReorder } from "./components/use-reorder";
+import { useReorder } from "./shell/use-reorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/app-icon";
 import { Icon } from "./components/icon";
@@ -35,7 +35,7 @@ import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/nav
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
 import { Wallpaper } from "./shell/home/wallpaper";
 import { AccountButton } from "./shell/header/header-menus";
-import { TipsBar } from "./components/help";
+import { TipsBar } from "./shell/header/help";
 import { SkeletonWait } from "./components/skeleton-reveal";
 import { AddMenu, useNewApp } from "./apps/new-app";
 import { Notices, NoticesCorner } from "./shell/notices/notices";
@@ -81,7 +81,7 @@ const FilePicker = lazy(() => import("./files/picker/file-picker").then((m) => (
 const ShareSheet = lazy(() => import("./files/sharing/share-sheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialog").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./runtime/permissions/permission-prompts").then((m) => ({ default: m.PermissionPrompts })));
-const VoiceNotice = lazy(() => import("./components/voice-notice").then((m) => ({ default: m.VoiceNotice })));
+const VoiceNotice = lazy(() => import("./shell/notices/voice-notice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./agents/tools/agent-bridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./shell/search/quick-open");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
@@ -557,7 +557,7 @@ export function Layout() {
           </header>
         )}
         {/* A page that fills it to the edges (its root has `fills`), as an open app does, scrolls inside itself, so .main keeps no room for a scrollbar. */}
-        {/* On a phone, Home pulls down to load again, drawn by Home itself (components/use-pull-to-refresh.ts), so it
+        {/* On a phone, Home pulls down to load again, drawn by Home itself (usePullToRefresh), so it
            works where the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
            pages/dashboard.tsx), not every .home: Agents has one too (pages/agents.tsx), and a pull

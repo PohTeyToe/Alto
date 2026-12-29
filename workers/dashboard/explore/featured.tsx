@@ -13,7 +13,7 @@ import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { Carousel } from "alto-ui/kit/carousel";
 import { Glass } from "alto-ui/kit/glass";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { inWindow } from "../src/components/use-film";
+import { inWindow } from "./use-film";
 import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../src/name";
 import type { App } from "./app-details";
 import { AppsArt, AgentArt, FilesArt, MacArt, MakeArt, TogetherArt } from "./featured-art";

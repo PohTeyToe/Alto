@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { closeVoiceNotice, currentVoiceNotice, onVoiceNotice } from "../runtime/capabilities/voice";
-import { openSettings } from "../shell/settings/open";
-import { ghostButton } from "./button";
+import { closeVoiceNotice, currentVoiceNotice, onVoiceNotice } from "../../runtime/capabilities/voice";
+import { openSettings } from "../settings/open";
+import { ghostButton } from "../../components/button";
 
 /**
  * A bar at the top when dictation fell back to this device (no ElevenLabs key, or a refused one): the app can't say

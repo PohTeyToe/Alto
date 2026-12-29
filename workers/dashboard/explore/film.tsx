@@ -1,11 +1,11 @@
-// Alto's own video player, in Explore's first card (./featured.tsx), in Welcome (../src/shell/home/welcome-film.tsx) and in Help's dialog (../src/components/alto-video.tsx), drawn in the
+// Alto's own video player, in Explore's first card (./featured.tsx), in Welcome (../src/shell/home/welcome-film.tsx) and in Help's dialog (VideoDialog), drawn in the
 // kit's glass, as Explore is also a page of its own and an app, which have none of the shell's styles.
 import { ArrowExpand01Icon, ArrowShrink01Icon, DashboardSpeed01Icon, Download01Icon, MoreHorizontalIcon, PauseIcon, PictureInPictureExitIcon, PictureInPictureOnIcon, PlayIcon, VolumeHighIcon, VolumeLowIcon, VolumeMute02Icon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, Sub } from "alto-ui/kit";
 import { Glass } from "alto-ui/kit/glass";
 import { Icon } from "alto-ui/kit/icons";
 import type { CSSProperties } from "react";
-import { clock, useFilm } from "../src/components/use-film";
+import { clock, useFilm } from "./use-film";
 import "./film.css";
 
 /** Its icon, over the first picture too, where the whole card is what is pressed. */

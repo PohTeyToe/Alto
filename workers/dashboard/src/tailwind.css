@@ -406,7 +406,7 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-/* On a phone, Home pulls down to load again, drawn by Home itself (components/use-pull-to-refresh.ts), so it works where
+/* On a phone, Home pulls down to load again, drawn by Home itself (usePullToRefresh), so it works where
    the browser has no pull of its own (a home-screen web app, a web view) and nothing bounces anywhere. .main doesn't
    bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard, pages/dashboard.tsx), not every
    .home: Agents has one too (pages/agents.tsx), and a pull there is its own. */

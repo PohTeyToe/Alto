@@ -7,7 +7,7 @@ import { devIcon, newDevAppId, DEV_ICON } from "../developer/dev-store";
 import { AppIcon } from "../components/app-icon";
 import { Dialog, dialogActions } from "../components/dialog";
 import { FileInput } from "../components/file-input";
-import { ImageCropper, cropImage, type ImageCrop } from "../components/image-cropper";
+import { ImageCropper, cropImage, type ImageCrop } from "./image-cropper";
 import { Tabs } from "../components/tabs";
 import { appFieldError, createAppGrid, nameField, sheetLook } from "../components/looks";
 

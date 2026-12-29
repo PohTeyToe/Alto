@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { Name } from "../../components/file-name";
 import { ghostButton } from "../../components/button";
-import { VerifiedMark } from "../../components/verified";
+import { VerifiedMark } from "../catalog/verified";
 import { SettingsRow, SettingsSection } from "alto-ui/kit/settings";
 import { type AppSummary } from "../records/model";
 import { setPinned } from "../records/store";

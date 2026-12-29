@@ -2,12 +2,12 @@ import { BookOpen01Icon, BulbIcon, PlayCircleIcon, SmartPhone01Icon } from "@hug
 import type { IconSvgElement } from "@hugeicons/react";
 import { lazy, useState } from "react";
 import { useNavigate } from "react-router";
-import { setHomeView, useHomeView } from "../shell/home/home-view";
-import { DOCS } from "../name";
-import { IconButton } from "./button";
-import { LazyPart } from "./error-boundary";
-import { useTipsLeft } from "../shell/home/tips";
-import { headerBar } from "./looks";
+import { setHomeView, useHomeView } from "../home/home-view";
+import { DOCS } from "../../name";
+import { IconButton } from "../../components/button";
+import { LazyPart } from "../../components/error-boundary";
+import { useTipsLeft } from "../home/tips";
+import { headerBar } from "../../components/looks";
 
 /** Its code and the kit's, which come as the menu that has it opens: Safari lets it play only right after the press. */
 export const loadVideo = () => import("./alto-video");

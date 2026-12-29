@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { onAppsChanged } from "../apps/records/store";
-import type { AppSummary } from "../apps/records/model";
+import { onAppsChanged } from "./records/store";
+import type { AppSummary } from "./records/model";
 import { appOnHome } from "../shell/home/actions";
 import { getHomeLayout } from "../shell/home/layout";
-import { neverOnHome, slotKeys } from "../apps/catalog/public-apps";
+import { neverOnHome, slotKeys } from "./catalog/public-apps";
 import { failed, say } from "../shell/panels/say";
 import { shownName } from "../../../../packages/protocol/src/shown-name";
-import { MenuItem } from "./menu";
+import { MenuItem } from "../components/menu";
 
 /**
  * Whether an app is on Home, and what hides it or shows it: only its icon goes or comes, and the app stays the person's. None for

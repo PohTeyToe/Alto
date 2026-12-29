@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Skeleton, SkeletonWait } from "./skeleton-reveal";
-import type { TabFile } from "../agents/sessions/file-agents";
-import { backendApp } from "../runtime/backend/app";
-import { mcpListing, mcpToolsChanged } from "../runtime/live-workers/mcp";
-import type { McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
-import { errorLine } from "./looks";
+import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
+import type { TabFile } from "../../agents/sessions/file-agents";
+import { backendApp } from "../../runtime/backend/app";
+import { mcpListing, mcpToolsChanged } from "../../runtime/live-workers/mcp";
+import type { McpTool } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";
+import { errorLine } from "../../components/looks";
 
 type Listing = McpTool[] | { error: string };
 

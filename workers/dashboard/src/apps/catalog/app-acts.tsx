@@ -13,7 +13,7 @@ import { AppFileItems } from "../../components/app-file-items";
 import { LazyPart } from "../../components/error-boundary";
 import { MenuItem, MenuSeparator } from "../../components/menu";
 import { useAddMenu } from "../new-app";
-import { useHomeItem } from "../../components/home-item";
+import { useHomeItem } from "../home-item";
 import { PinItem } from "../../components/pin-button";
 import { downloadApp } from "../install/bundle-file";
 import { openHomeFile } from "../../files/opening/open-file";

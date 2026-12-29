@@ -51,7 +51,7 @@ import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
-import { useHelp } from "../../components/help";
+import { useHelp } from "../header/help";
 import { Icon, IconSwap } from "../../components/icon";
 import { UnderPanel } from "../../components/panels";
 import { PinItem } from "../../components/pin-button";

@@ -18,7 +18,7 @@ import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
 import { Avatar, initials } from "../../components/avatar";
 import { Name } from "../../components/file-name";
 import { Menu, MenuChoices, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
-import { loadVideo, useHelp, type HelpRow } from "../../components/help";
+import { loadVideo, useHelp, type HelpRow } from "./help";
 import { Icon } from "../../components/icon";
 import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
