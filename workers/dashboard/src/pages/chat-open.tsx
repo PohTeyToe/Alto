@@ -3,7 +3,7 @@
 // sign-in, which comes back here. What was said to it elsewhere in Alto (a new tab's field) is in Chat's box as it opens.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { AltoFace } from "../components/AltoFace";
+import { AltoFace } from "../components/alto-face";
 import { PageSkeleton } from "../components/skeleton-reveal";
 import { Button, ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";

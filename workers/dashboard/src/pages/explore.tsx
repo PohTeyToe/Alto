@@ -31,7 +31,7 @@ import { ErrorBoundary } from "../components/error-boundary";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
 import { ConfirmDialog } from "../components/home-sheets";
 import { BesidePage } from "../shell/panels/page-panels";
-import { NARROW } from "../components/Panels";
+import { NARROW } from "../components/panels";
 import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";

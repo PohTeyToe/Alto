@@ -6,7 +6,7 @@ import { useAppFilePicker } from "../apps/install/drop-to-install";
 import { GooeyPlus, type GooeyAction } from "../shell/header/gooey-plus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/menu";
-import { Panels } from "../components/Panels";
+import { Panels } from "../components/panels";
 import { getApp, listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../apps/catalog/catalog";

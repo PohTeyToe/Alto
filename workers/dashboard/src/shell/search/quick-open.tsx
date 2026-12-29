@@ -10,7 +10,7 @@ import { IconButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
 import { FoundPreview } from "./found-preview";
 import { Icon } from "../../components/icon";
-import { useIsMobile } from "../../components/Panels";
+import { useIsMobile } from "../../components/panels";
 import { useFiles } from "../../files/listing/use-files";
 import { openMore } from "../panels/more";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "./results";

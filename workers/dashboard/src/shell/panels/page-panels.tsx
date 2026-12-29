@@ -30,7 +30,7 @@ import { IconButton } from "../../components/button";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon, type IconName } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
-import { UnderPanel, useIsMobile } from "../../components/Panels";
+import { UnderPanel, useIsMobile } from "../../components/panels";
 import type { Where } from "../search/results";
 import { useHomeDrag } from "../home/use-home-drag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "../../components/looks";

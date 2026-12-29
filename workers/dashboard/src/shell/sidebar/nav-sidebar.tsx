@@ -49,7 +49,7 @@ import { useAppActs } from "../../apps/catalog/app-acts";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/icon";
-import { UnderPanel } from "../../components/Panels";
+import { UnderPanel } from "../../components/panels";
 import { PinItem } from "../../components/PinButton";
 import { AppPicture, FilePicture, IconPicture, PagePicture } from "./row-picture";
 import { Tooltip } from "../../components/Tooltip";

@@ -7,7 +7,7 @@
 // and has the one press that lets the assistant's agent into the file in front.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AgentDots } from "./agent-dots";
-import { AltoFace } from "../../components/AltoFace";
+import { AltoFace } from "../../components/alto-face";
 import { AppIcon } from "../../components/app-icon";
 import { Button, ghostButton, IconButton } from "../../components/button";
 import { Menu, MenuItem } from "../../components/menu";
