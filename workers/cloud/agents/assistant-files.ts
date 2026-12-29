@@ -195,7 +195,7 @@ const RANK: Record<Role, number> = { viewer: 0, editor: 1, owner: 2 };
 type How = "file" | "always" | "on";
 type Asked = { chat: string; app: string; file: string; name: string; appName: string } & Worked & (
   | { how?: undefined }
-  /** `named`: the files the question the person answered named, by the ids it came with: the answer is for those, and no file read since. `both`: and back, from this file to each of them, in this conversation. */
+  /** `named`: the files the question the person answered named, as `shown` named them there: the answer is for those, and no file read since. `both`: and back, from this file to each of them, in this conversation. */
   | { how: How; named: readonly string[]; both?: boolean }
 );
 /** `worked`: the assistant says this conversation has worked in files before. Without a record of it here, what it read isn't known. */
@@ -248,7 +248,7 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
   return { ok: true };
 }
 /** The same for the first app a conversation makes, or changes. */
-/** `named`: the person's yes, with the files its question named by their ids; undefined to ask only. The yes is for those, and no file read since. */
+/** `named`: the person's yes, with the files its question named, as `shown` names them; undefined to ask only. The yes is for those, and no file read since. */
 export function decideDraft(kept: Pick<AssistantFiles, "talk" | "putChat">, chat: string, named: readonly string[] | undefined, worked?: boolean): AssistantMay {
   const talk = kept.talk(chat, worked === true);
   const ids = Object.keys(talk.reads);
