@@ -24,6 +24,11 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 /** What the shell reports that is no error of its own. */
 const NO_ERROR = new Set(["console-warn"]);
 
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** `promise`'s value, or undefined after `ms` or when it fails: a page that hangs answers nothing (as infra/health has it). */
+const within = (ms, promise) => Promise.race([promise.catch(() => undefined), wait(ms)]);
+
+/** Throws only when it couldn't look: nothing built, no browser. Whatever the page does or doesn't do is an answer. */
 export async function checkShellLoad(dist = "workers/dashboard/dist", { timeoutMs = 8000 } = {}) {
   dist = resolve(dist);
   if (!existsSync(join(dist, "index.html"))) throw new Error(`${dist} has no index.html: build the shell first (pnpm dashboard:build:shell)`);
@@ -53,24 +58,26 @@ export async function checkShellLoad(dist = "workers/dashboard/dist", { timeoutM
       navigator.sendBeacon = (url, data) => (/report|timings/.test(String(url)) ? true : beacon(url, data));
     });
     const from = Date.now();
-    await page.goto(SITE + APP, { waitUntil: "commit", timeout: timeoutMs });
+    page.goto(SITE + APP, { waitUntil: "commit", timeout: timeoutMs }).catch(() => {});
     let shown = false;
     while (!shown && !problems.length && Date.now() - from < timeoutMs) {
       const app = page.frames().find((f) => /\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname));
-      shown = !!app && (await app.evaluate(() => !!document.body.innerText.trim()).catch(() => false));
-      if (!shown) await page.waitForTimeout(100);
+      shown = !!app && !!(await within(3000, app.evaluate(() => !!document.body.innerText.trim())));
+      if (!shown) await wait(100);
     }
     const ms = Date.now() - from;
     // What it draws next may still throw.
-    if (shown) await page.waitForTimeout(400);
+    if (shown) await wait(400);
     if (shown || problems.length) return { problems, ms };
     // Nothing thrown and nothing shown: the site itself, or the line to it?
     const reachable = await fetch(`${SITE}/api/cloud/bundles/${encodeURIComponent(APP.slice(3))}/latest`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
-    const says = await page.evaluate(() => document.querySelector("#root")?.innerText.trim().replace(/\s+/g, " ").slice(0, 160) || "an empty page").catch(() => "no page");
+    const says = (await within(3000, page.evaluate(() => document.querySelector("#root")?.innerText.trim().replace(/\s+/g, " ").slice(0, 160) || "an empty page"))) ?? "nothing, it doesn't answer";
+    // It may have thrown or crashed meanwhile.
+    if (problems.length) return { problems, ms: Date.now() - from };
     if (!reachable) return { problems, unreachable: `${SITE} didn't answer, so the app's tab couldn't open (the page said: ${says})`, ms: Date.now() - from };
     return { problems: [`the app's tab didn't show in ${timeoutMs / 1000} s; the page said: ${says}`], ms: Date.now() - from };
   } finally {
-    await browser.close();
+    await within(5000, browser.close());
   }
 }
 
