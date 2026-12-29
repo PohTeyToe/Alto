@@ -159,7 +159,8 @@ function moved(file: string, from: "kit" | "examples") {
   const edits: Edit[] = [];
   let lastImport: number | undefined;
   for (const stmt of parse(file, raw).program.body) {
-    const source = stmt.type === "ImportDeclaration" || stmt.type === "ExportAllDeclaration" || (stmt.type === "ExportNamedDeclaration" && stmt.source) ? stmt.source : undefined;
+    if (stmt.type !== "ImportDeclaration" && stmt.type !== "ExportAllDeclaration" && !(stmt.type === "ExportNamedDeclaration" && stmt.source)) continue;
+    const source = stmt.source;
     if (!source) continue;
     const spec = source.value;
     const drop = () => edits.push({ start: stmt.start, end: raw[stmt.end] === "\n" ? stmt.end + 1 : stmt.end, text: "" });
@@ -189,11 +190,17 @@ function moved(file: string, from: "kit" | "examples") {
       lastImport = stmt.end;
     }
     const to = fileOf(file, spec);
-    if (to === INDEX && stmt.type !== "ExportAllDeclaration" && stmt.specifiers.length > 0 && stmt.specifiers.every((s) => s.type === "ImportSpecifier" || s.type === "ExportSpecifier")) {
+    const specifiers =
+      stmt.type === "ExportNamedDeclaration"
+        ? stmt.specifiers
+        : stmt.type === "ImportDeclaration" && stmt.specifiers.every((s) => s.type === "ImportSpecifier")
+          ? stmt.specifiers
+          : [];
+    if (to === INDEX && specifiers.length > 0) {
       const kind = stmt.type === "ImportDeclaration" ? "import" : "export";
       const type = (stmt.type === "ImportDeclaration" ? stmt.importKind : stmt.exportKind) === "type" ? "type " : "";
       const by = new Map<string, string[]>();
-      for (const s of stmt.specifiers) {
+      for (const s of specifiers) {
         const text = raw.slice(s.start, s.end);
         const imported = nameOf(s.type === "ImportSpecifier" ? s.imported : s.local);
         const has = HAS.get(imported);
