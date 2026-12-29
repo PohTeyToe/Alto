@@ -327,8 +327,8 @@ export class MintStore extends DurableObject<MintEnv> {
       case "apps":
         return { apps: this.#appRows().map((r) => this.#listed(r)) };
       case "app": {
-        const app = this.#app(checkSlug("app", i.app));
-        return { app: this.#listed(app), deployments: this.#deployments(app.slug).map((d) => ({ ...d, links: this.#links(app.slug, d.hash) })), promotions: this.#promotions(app.slug) };
+        const app = this.#listed(this.#app(checkSlug("app", i.app)));
+        return { app, deployments: this.#deployments(app.slug).map((d) => ({ ...d, links: this.#links(d.hash, app) })), promotions: this.#promotions(app.slug) };
       }
       case "promote":
         return this.#promote(user, checkSlug("app", i.app), str(i.deployment) ?? "");
@@ -385,7 +385,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const d: Deployment = { id: newDeploymentId(), app: slug, build, version: stamped.version, hash, created: now, by: user, ...(text ? { note: text } : {}) };
     this.#insert(d, stamped);
     console.log(JSON.stringify({ src: "alto-cloud", event: "mint-deployed", did: urls.did, build }));
-    return { deployment: { ...d, links: this.#links(slug, d.hash) }, did: urls.did, ...(stamped.replacedDid ? { replacedDid: stamped.replacedDid } : {}) };
+    return { deployment: { ...d, links: this.#links(d.hash, this.#urls(this.#app(slug))) }, did: urls.did, ...(stamped.replacedDid ? { replacedDid: stamped.replacedDid } : {}) };
   }
 
   /** A public file, as JSON; null for none. */
@@ -1018,8 +1018,8 @@ export class MintStore extends DurableObject<MintEnv> {
       this.ctx.storage.sql.exec(`INSERT INTO promotions (app, deployment, build, at, by) VALUES (?, ?, ?, ?, ?)`, slug, promoted.id, promoted.build, Date.now(), user);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
     }
-    const { unlisted } = this.#app(slug);
-    return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(unlisted ? { unlisted } : {}), ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
+    const app = this.#app(slug);
+    return { production: { ...promoted, links: this.#links(promoted.hash, this.#urls(app)) }, ...(app.unlisted ? { unlisted: app.unlisted } : {}), ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
   }
 
   /** An older deployment's contents as a new, higher build: what a rollback promotes. */
@@ -1108,8 +1108,8 @@ export class MintStore extends DurableObject<MintEnv> {
     return typeof r?.name === "string" ? { name: r.name, ...(typeof r.description === "string" ? { description: r.description } : {}) } : undefined;
   }
 
-  #links(app: string, hash: string): Links {
-    const bundle = bundleUrl(this.#urls(this.#app(app)).did, hash);
+  #links(hash: string, { did }: Pick<MintApp, "did">): Links {
+    const bundle = bundleUrl(did, hash);
     return { bundle, open: openLink(mintOrigin(this.env), bundle) };
   }
 
@@ -1140,7 +1140,7 @@ export class MintStore extends DurableObject<MintEnv> {
       did: urls.did,
       feed: urls.feed,
       created: row.created,
-      production: d ? { ...d, promoted: current.at, links: this.#links(row.slug, d.hash) } : null,
+      production: d ? { ...d, promoted: current.at, links: this.#links(d.hash, urls) } : null,
       deployments: n,
       ...(row.unlisted ? { unlisted: row.unlisted } : {}),
       ...(this.#isDown(row) ? { down: true as const } : {}),
