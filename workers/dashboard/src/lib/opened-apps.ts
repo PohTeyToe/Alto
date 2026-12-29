@@ -2,7 +2,7 @@
 // page shown), the first time and the last, so the sidebar's Recents has it (shell/sidebar/NavSidebar.tsx): the last says
 // that it was used lately, the first is its place there, which opening it again doesn't move. A file's own opening is
 // its live file's (openedAt). Kept on this device, by the app's id here.
-import { deviceStore } from "./device-store";
+import { deviceStore } from "../platform/storage/device-store";
 
 /** An app's first opening and its last (ms). */
 export type Opened = { first: number; last: number };

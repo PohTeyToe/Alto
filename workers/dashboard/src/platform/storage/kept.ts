@@ -31,7 +31,7 @@
 // The shell's own device key (`shellKey`), kept beside them under a name no app has: made here, on first use, for the
 // starts of agents the person signs (device-key.ts). It goes at sign-out with the others.
 
-import { connection } from "./db.ts";
+import { connection } from "../../lib/db.ts";
 import { nameFor } from "./storage-move";
 
 const MAX_KEY = 256;

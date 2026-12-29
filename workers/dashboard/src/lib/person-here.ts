@@ -2,7 +2,7 @@
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
 import { onAccountChanged, personNow } from "./cloud";
 import { committed, META, req, store } from "./db";
-import { deviceStore } from "./device-store";
+import { deviceStore } from "../platform/storage/device-store";
 import { PERSON_KEY, signInEnded } from "./sign-in";
 
 /** Their id; "" for nobody; undefined where this browser never knew. */

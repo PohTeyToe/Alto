@@ -1,7 +1,7 @@
 import type { DevApp } from "../../developer/dev-store";
 import type { EmbeddedSelection } from "../../runtime/sandbox/embeds";
 import { useSyncExternalStore } from "react";
-import { deviceStore } from "../../lib/device-store";
+import { deviceStore } from "../../platform/storage/device-store";
 import { LIBRARY_ID, STORE_ID, isBuiltinId } from "./tab-ids";
 import { noteActivity, startWork } from "../../lib/work";
 

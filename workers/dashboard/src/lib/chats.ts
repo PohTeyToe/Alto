@@ -6,7 +6,7 @@
 // counted and deleted for that account alone. That is kept beside them, in the shell's own database: an Alto tab from before
 // may write one again, without it. Nothing here deletes one but its person: this may be the only copy.
 import { committed, connection, done, META, req, store as shellStore } from "./db.ts";
-import { nameFor } from "./storage-move";
+import { nameFor } from "../platform/storage/storage-move";
 
 /**
  * What was said, as assistant-ui wrote it down: the fields that are read. A stored one has more, and parts of other types,

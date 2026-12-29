@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { copyOf } from "../../../app-moves";
 import { getApp, listApps, type AppSummary, type Opened } from "../../lib/apps";
 import { accountNow, loadAccount, useAccount } from "../../lib/cloud";
-import { deviceStore } from "../../lib/device-store";
+import { deviceStore } from "../../platform/storage/device-store";
 import { openApp } from "../../lib/files";
 import { addedByPerson } from "../../lib/first-open";
 import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "../../lib/hosted";

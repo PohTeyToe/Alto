@@ -1,6 +1,6 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
 import { connection, done, req } from "../lib/db.ts";
-import { nameFor } from "../lib/storage-move";
+import { nameFor } from "../platform/storage/storage-move";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh

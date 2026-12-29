@@ -83,7 +83,7 @@ import { onThemeChanged, theme } from "../../lib/theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import { takeStoreBoot, type StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
-import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../lib/kept";
+import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../../lib/origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
@@ -2307,7 +2307,7 @@ export function launch(
         break;
       }
       case "alto:keep":
-        // What the app's page keeps on this device, kept here too (src/lib/kept.ts): WebKit keeps the storage of an
+        // What the app's page keeps on this device, kept here too (src/platform/storage/kept.ts): WebKit keeps the storage of an
         // app's origin, another site than the shell's, only while Safari or the app runs. No reply.
         void keep(app.id, event.data as Record<string, unknown>);
         break;
@@ -2323,7 +2323,7 @@ export function launch(
         break;
       }
       case "alto:keep-key": {
-        // The page's device key (src/lib/kept.ts keepKey), for this app and the person signed in here: never used,
+        // The page's device key (src/platform/storage/kept.ts keepKey), for this app and the person signed in here: never used,
         // exported or sent anywhere by the shell. No reply.
         const msg = event.data as { key?: unknown };
         void keyOwner().then((user) => (user === null ? undefined : keepKey(app.id, user, msg)));

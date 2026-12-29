@@ -18,7 +18,7 @@ import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature
 import type { HostStart } from "../../../../cloud/agent-sessions";
 import { randomId } from "../../../../cloud/b64";
 import { loadAccount } from "../../lib/cloud";
-import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../lib/kept";
+import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../../platform/storage/kept";
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "../../lib/live-workers/hosts";
