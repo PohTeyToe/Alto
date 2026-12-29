@@ -50,7 +50,7 @@ import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
-import type { TrashEntry } from "../lib/backend";
+import type { TrashEntry } from "../runtime/live-workers/listing";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";

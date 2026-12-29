@@ -7,7 +7,7 @@
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
 import { backendApp } from "../../runtime/backend/app";
-import { forkStep, listLiveWorkers } from "../../lib/backend";
+import { forkStep } from "../../lib/backend";
 import { CloudError } from "../../platform/cloud/request";
 import { driveChange } from "../../files/listing/cloud-cache";
 import { appBytes } from "../../lib/hosted";
@@ -19,6 +19,7 @@ import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integri
 import { installBundle } from "../install/install-bundle";
 import { filesUnread } from "../../files/listing/unread";
 import { uploadedBuild } from "../../runtime/backend/builds";
+import { listLiveWorkers } from "../../runtime/live-workers/listing";
 
 /** The one confirm before a fork, on every screen that offers it. */
 export function forkConfirm(app: Pick<InstalledApp, "name" | "bundleId">): { title: string; text: string; action: string } {
