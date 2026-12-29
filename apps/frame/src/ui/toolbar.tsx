@@ -4,20 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { selectTool, step } from "../canvas/tools";
 import { ZOOM_STEP } from "../../../shared/viewport";
 import { zoomBy, zoomTo, zoomToFit } from "../state/actions";
-import { useEditor, useEditorState, type Tool } from "../state/editor";
+import { TOOLS, useEditor, useEditorState } from "../state/editor";
 import { IconButton } from "./controls";
-import { Icon, type IconName } from "./icons";
-
-const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
-  { tool: "move", icon: "move", label: "Move (V)" },
-  { tool: "frame", icon: "frame", label: "Frame (F)" },
-  { tool: "rect", icon: "rect", label: "Rectangle (R)" },
-  { tool: "ellipse", icon: "ellipse", label: "Ellipse (O)" },
-  { tool: "line", icon: "line", label: "Line (L)" },
-  { tool: "pen", icon: "pen", label: "Pen (P)" },
-  { tool: "text", icon: "text", label: "Text (T)" },
-  { tool: "hand", icon: "hand", label: "Hand (H)" },
-];
+import { Icon } from "./icons";
 
 export type Sheet = "layers" | "properties" | null;
 
@@ -113,7 +102,7 @@ export function Toolbar({ sheet, onSheet, isPhone, saveError }: { sheet: Sheet; 
       </h1>
       <nav aria-label="Tools" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
         {TOOLS.map((t) => (
-          <IconButton key={t.tool} icon={t.icon} label={t.label} pressed={tool === t.tool} onClick={() => selectTool(editor, t.tool)} />
+          <IconButton key={t.tool} icon={t.tool} label={`${t.label} (${t.key})`} pressed={tool === t.tool} onClick={() => selectTool(editor, t.tool)} />
         ))}
       </nav>
       {saveError && (

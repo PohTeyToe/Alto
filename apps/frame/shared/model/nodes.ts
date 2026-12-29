@@ -7,7 +7,7 @@ export function emptyDoc(): Doc {
   return { version: 1, nodes: {}, viewport: { ...DEFAULT_VIEWPORT } };
 }
 
-const TYPE_NAMES: Record<NodeType, string> = {
+export const TYPE_NAMES: Record<NodeType, string> = {
   frame: "Frame",
   rect: "Rectangle",
   ellipse: "Ellipse",

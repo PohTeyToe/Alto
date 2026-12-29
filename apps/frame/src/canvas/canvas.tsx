@@ -1,12 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { nodeTransform, sceneSvg } from "../../shared/model/svg";
 import type { Doc } from "../../shared/model/types";
-import { useEditor, useEditorState } from "../state/editor";
+import { TOOL_CURSORS, useEditor, useEditorState } from "../state/editor";
 import { Overlay } from "./overlay";
 import { TextEditor } from "./text-editor";
 import { useCanvasInput } from "./use-canvas-input";
-
-const TOOL_CURSORS = { move: "default", hand: "grab", text: "text", pen: "crosshair", frame: "crosshair", rect: "crosshair", ellipse: "crosshair", line: "crosshair" };
 
 function positionGroups(groups: Map<string, SVGGElement>, doc: Doc) {
   for (const [id, group] of groups) {

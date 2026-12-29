@@ -4,10 +4,8 @@ import type { Doc, SceneNode } from "../../shared/model/types";
 import { reparentOps } from "../model/hierarchy-ops";
 import { deleteSelection } from "../state/actions";
 import { useEditor, useEditorState } from "../state/editor";
-import { Icon, type IconName } from "./icons";
+import { Icon } from "./icons";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-
-const TYPE_ICONS: Record<SceneNode["type"], IconName> = { frame: "frame", rect: "rect", ellipse: "ellipse", line: "line", path: "path", text: "text", group: "group" };
 
 interface Row {
   node: SceneNode;
@@ -167,7 +165,7 @@ export function LayersPanel() {
                 ) : (
                   <span className="size-4 shrink-0" />
                 )}
-                <Icon name={TYPE_ICONS[node.type]} className="size-3.5 text-dim" />
+                <Icon name={node.type} className="size-3.5 text-dim" />
                 {renaming === node.id ? (
                   <input
                     autoFocus

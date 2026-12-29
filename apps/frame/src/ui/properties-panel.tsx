@@ -2,6 +2,7 @@ import { useState } from "react";
 import { exportNodes, type ExportFormat } from "../canvas/export";
 import { measureText } from "../canvas/measure";
 import { normalizeAngle } from "../../shared/model/geometry";
+import { TYPE_NAMES } from "../../shared/model/nodes";
 import { transact } from "../../shared/model/transact";
 import type { Doc, Fill, FontFamily, LayoutDirection, NodeProps, Op, SceneNode, Stroke, TextAlign } from "../../shared/model/types";
 import type { AlignMode } from "../model/layout-ops";
@@ -12,8 +13,6 @@ import { ColorSwatch, HexField, IconButton, NumberField, Section, Segmented, Sel
 import type { IconName } from "./icons";
 
 type Build = (doc: Doc) => Op[];
-
-const TYPE_LABELS: Record<SceneNode["type"], string> = { frame: "Frame", rect: "Rectangle", ellipse: "Ellipse", line: "Line", path: "Path", text: "Text", group: "Group" };
 
 const ALIGNS: { mode: AlignMode; icon: IconName; label: string }[] = [
   { mode: "left", icon: "alignLeft", label: "Align left" },
@@ -109,7 +108,7 @@ export function PropertiesPanel() {
   const clips = frameProp("clipsContent");
 
   return (
-    <Shell title={only ? only.name : `${nodes.length} layers`} subtitle={only ? TYPE_LABELS[only.type] : undefined}>
+    <Shell title={only ? only.name : `${nodes.length} layers`} subtitle={only ? TYPE_NAMES[only.type] : undefined}>
       <Section title="Align">
         <div className="flex justify-between">
           {ALIGNS.map((a) => (

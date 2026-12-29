@@ -79,6 +79,13 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
         case "ellipse":
         case "line":
           gesture = startDrawGesture(editor, state.tool, screen, world);
+          return;
+        case "hand":
+          return;
+        default: {
+          const _: never = state.tool;
+          return _;
+        }
       }
     }
 
@@ -111,7 +118,13 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
         case "pen-handle":
           return updatePenHandle(editor, g, screen, world);
         case "text":
+        case "pen-close":
+        case "select":
           return;
+        default: {
+          const _: never = g;
+          return _;
+        }
       }
     }
 
@@ -151,7 +164,12 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
         }
         case "pen-handle":
         case "pan":
+        case "pinch":
           return;
+        default: {
+          const _: never = g;
+          return _;
+        }
       }
     }
 
