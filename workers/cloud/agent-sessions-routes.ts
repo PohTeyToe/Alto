@@ -55,24 +55,21 @@
 // A session on a host starts with agents opening files off. Starting one, every change to one (ending it, messages,
 // files, grants) and removing a host take the person's browser session: a CLI's device login (/cli/agents), which any
 // agent on any of their machines can use, only reads them.
-import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
 import { jsonBody } from "./runtime/requests";
 import { log } from "./platform/log";
 import { formatSecret } from "./oauth";
-import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { fileAtAddress } from "./drive";
 import { DESKTOP_APP } from "../../packages/protocol/src/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { fileToOpen, type FileAsk } from "./agents/sessions/open-file";
 import { askBeside } from "./agent-session";
 import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
 
-const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A command's name, made by the page that signed it. */
 const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 
@@ -390,47 +387,3 @@ export async function agentsRoute(request: Request, path: string, user: string, 
 }
 
 const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed in a browser, in Alto, under Agents, not with a CLI's sign-in.", 403);
-
-/** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */
-export interface FileAsk {
-  app?: unknown;
-  lw?: unknown;
-  path?: unknown;
-  name?: unknown;
-  alias?: unknown;
-  role?: unknown;
-}
-
-/**
- * The file `user` asks to open, as AgentSession.openFile takes it: only one they may open, at most at their own role
- * on it (the page's open and an agent's files.open alike). Undefined: nothing there, or not theirs to open.
- */
-export async function fileToOpen(ask: FileAsk, user: string, origin: string, exports: any): Promise<{ alias: string; suggested?: true; app: string; lw: string; name: string; role: Role; viewing?: true; own: true; aud: string } | undefined> {
-  let app: string | undefined;
-  let lw: string | undefined;
-  let name = cleanText(ask.name, 120);
-  if (typeof ask.path === "string") {
-    const found = await fileAtAddress(exports, ask.path);
-    if (found) {
-      app = found.hit.app;
-      lw = found.hit.id;
-      // Its own, which may differ from the address as typed: case and an extension don't count there.
-      name ??= cleanText(found.hit.name, 120);
-    }
-  } else if (typeof ask.app === "string" && typeof ask.lw === "string") {
-    app = ask.app;
-    lw = ask.lw;
-  }
-  const ref = lw ? parseLiveWorkerId(lw) : undefined;
-  if (!app || !lw || !ref || ref.host !== "cloud") return undefined;
-  // The DID the file's data is kept under (did-alias.ts): the session calls its runner by it.
-  const kept = await storageDid(exports, app);
-  app = kept;
-  const mine: Role | null = await appStore(exports, kept).roleOf(ref.name, ref.key, user);
-  if (!mine) return undefined;
-  const asked = ask.role === "viewer" || ask.role === "editor" || ask.role === "owner" ? (ask.role as Role) : mine;
-  const role = RANK[asked] <= RANK[mine] ? asked : mine;
-  // An alias nobody asked for is the file's name, and the session takes the next free one if that is taken (openFile).
-  const named = typeof ask.alias === "string" && ask.alias ? ask.alias : undefined;
-  return { alias: named ?? aliasFrom(name ?? ref.name), ...(named ? {} : { suggested: true as const }), app, lw, name: name ?? ref.name, role, ...(role === "viewer" && mine !== "viewer" ? { viewing: true as const } : {}), own: true, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };
-}

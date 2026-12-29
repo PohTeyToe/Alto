@@ -24,7 +24,7 @@ import { log } from "./platform/log";
 import type { Call } from "./runtime/requests";
 import type { Env } from "./platform/config";
 import { HOST_ID, errorKind, twice } from "./agentbase";
-import { fileToOpen } from "./agent-sessions-routes";
+import { fileToOpen } from "./agents/sessions/open-file";
 import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
