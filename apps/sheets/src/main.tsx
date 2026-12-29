@@ -1052,7 +1052,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 <Item icon={InsertRowUpIcon} disabled={picked === MAX_ROWS} onSelect={() => moveRows(sel.r1, picked)}>
                   Insert {picked === 1 ? "a row" : `${picked} rows`} above
                 </Item>
-                <Item icon={InsertRowDownIcon} disabled={sel.r2 === MAX_ROWS - 1} onSelect={() => moveRows(sel.r2 + 1, picked)}>
+                <Item icon={InsertRowDownIcon} disabled={sel.r2 + picked >= MAX_ROWS} onSelect={() => moveRows(sel.r2 + 1, picked)}>
                   Insert {picked === 1 ? "a row" : `${picked} rows`} below
                 </Item>
                 <Item icon={DeleteRowIcon} onSelect={() => moveRows(sel.r1, -picked)}>

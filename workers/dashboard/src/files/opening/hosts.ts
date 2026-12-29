@@ -1,7 +1,7 @@
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { OPEN_LIVE_FILE } from "../../shell/shell-actions";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
-import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
+import { askHostsAgain, homeIn, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import type { InstalledApp } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { liveWorkersByHost, type HostList } from "../../runtime/live-workers/listing";
@@ -78,7 +78,6 @@ export const hostOf = (liveWorker: string) => parseLiveWorkerId(liveWorker)?.hos
 export async function homeAt(app: InstalledApp, hosts: Asking): Promise<{ liveFile: string } | { liveWorker?: string; missing: string[]; other?: string }> {
   const defaultHost = defaultLiveWorkerHost();
   const lists = hosts.lists();
-  const homeIn = (entries: LiveWorkerEntry[] | undefined) => entries?.find((e) => e.home)?.id;
   const first = await lists.find((l) => l.host === defaultHost)?.entries;
   const own = homeIn(first);
   if (own) return { liveWorker: own, missing: [] };
@@ -180,7 +179,7 @@ export async function sayOther(app: InstalledApp, opened: string): Promise<void>
       for (const host of g.without ?? []) {
         const list = await liveWorkersByHost(backendApp(app), liveWorkerHosts().filter((h) => h.id === host)).find((l) => l.host === host)?.entries;
         if (!list) continue;
-        const there = (list.find((e) => e.home) ?? (app.home ? undefined : list[0]))?.id;
+        const there = homeIn(list) ?? (app.home ? undefined : list[0]?.id);
         const now = await getLiveFile(opened);
         if (there && there !== g.actor && now) {
           const other = now.actor === there ? g.actor : there;

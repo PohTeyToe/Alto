@@ -257,11 +257,12 @@ export function fromText(text: string): Loose[] {
     if (!line.trim()) continue;
     // A callout: a quote whose first line is a note's mark, [!NOTE], with the quote's lines after it.
     const note = /^>\s?\[!(\w+)\]\s*(.*)$/.exec(line);
-    if (note) {
+    const label = note?.[1]?.toUpperCase();
+    const color = label && NOTES.find(([kind]) => kind === label)?.[1];
+    if (note && (label === "NOTE" || color)) {
       const said = note[2] ? [note[2]] : [];
       let j = i + 1;
       for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
-      const color = NOTES.find(([kind]) => kind === note[1]!.toUpperCase())?.[1];
       add({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) }, i);
       i = j - 1;
       continue;

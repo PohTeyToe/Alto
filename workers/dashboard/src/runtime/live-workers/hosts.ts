@@ -63,6 +63,12 @@ export interface HostFile extends LiveWorkerEntry {
   named?: true;
 }
 
+/**
+ * The person's home file of an app among what a host listed: the one it marks so, and says they own. The mark alone is the
+ * host's word, and a host somebody else runs may put it on a file of theirs; what opens as the person's own stands on it.
+ */
+export const homeIn = (entries: readonly Pick<LiveWorkerEntry, "id" | "home" | "role">[] | undefined): string | undefined => entries?.find((e) => e.home && e.role === "owner")?.id;
+
 /** A request to one LiveWorker, as the handle carries it. */
 export interface LiveWorkerHostRequest {
   method: string;
