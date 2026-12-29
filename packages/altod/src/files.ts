@@ -852,6 +852,9 @@ function openFile(o: FilesOptions) {
             // limit (updateRoom) the one the owner set.
             const why = STORAGE_FULL.test(messageOf(e)) ? `the update needs more room than this host gives it. Start altod with a higher --storage-mb (it's ${o.storageBytes / 1024 / 1024} now).` : messageOf(forCaller(e));
             throw new FileError("upgrade-failed", `This file's onUpgrade(${version}, ${record.version}) failed: ${why}`, 503);
+          } finally {
+            // The hook can commit before throwing, and the call that started it may stay open.
+            sawCommits("after onUpgrade()");
           }
           noteData(db, o.store, row.build);
           db.exec("DELETE FROM update_room");
