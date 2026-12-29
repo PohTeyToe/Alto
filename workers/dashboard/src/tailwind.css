@@ -38,10 +38,9 @@
 @import "alto-ui/kit/suggestions.css";
 @import "alto-ui/kit/usage-ring.css";
 @import "alto-ui/kit/usage-meter.css";
-/* The backgrounds, in Customize (background-choice.tsx), and an app's templates, whose buttons are on glass (apps/start/cards.tsx). */
+/* The backgrounds, in Customize (background-choice.tsx). */
 @import "alto-ui/kit/glass-bar.css";
 @import "alto-ui/kit/carousel.css";
-/* Between an app's templates and its files, on its start page (apps/start/start-pane.tsx). */
 /* The rows in its panels (components/app-info.tsx, apps/start/new-file-panel.tsx). */
 @import "alto-ui/kit/settings.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */

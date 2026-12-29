@@ -196,7 +196,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   useLayoutEffect(() => {
     if (active && !side) tell({ taken: framed ? 0 : panels.taken, sheet, frame: framed });
   }, [tell, active, side, framed, panels.taken, sheet]);
-  /** Search is open in the toolbar. */
+  /** Search is open, in the tabs' row. */
   const [finding, setFinding] = useState(false);
   const find = (on: boolean) => {
     setFinding(on);

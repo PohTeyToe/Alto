@@ -17,8 +17,8 @@ Some apps ask for a name up front. Others, like Stickies, take you back to one b
 
 Open an app that keeps files, such as **Canvas** or **Pages**, from Home or **Apps** in the sidebar. Its page has your files made with it, and **New** makes another.
 
-- **Search** in the bar at the top finds a file by name. **Filter** narrows the page to one place, to drafts, to shared files or to one folder, when you have some.
-- Some apps have **templates** in a row over your files, such as the project and travel plans in Pages. Choose one to start a file from it.
+- **Search**, over your files, finds one by name. **Filter** narrows the page to one place, to drafts, to shared files or to one folder, when you have some.
+- Some apps have a **Templates** tab beside your files, such as Pages with its project and travel plans. Choose one to start a file from it.
 - The app’s name at the top left opens a panel with **Info**, **Permissions** and, for some apps, **Updates** and **Tools**.
 
 ## Find an unnamed draft
