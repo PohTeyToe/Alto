@@ -48,6 +48,13 @@ search() {
   [ "$?" -le 1 ] || return 1
   printf '%s\n' "$hits" | sed "s/^$local_sha://"
 }
+refuse_matches() {
+  if [ -n "$1" ]; then
+    echo "$2" >&2
+    echo "$1" >&2
+    status=1
+  fi
+}
 track_check() {
   checks="$checks $!"
 }
@@ -99,26 +106,14 @@ while read -r _ local_sha remote_ref remote_sha; do
   # outside is always mapped to the one a moved app's data is kept under.
   raw=$(search -nE 'AppStore\.getByName\(|getByName\(instanceName\(' 'workers/cloud/*.ts' ':!workers/cloud/identity/did/did-alias.ts') || status=1
   raw=$(printf '%s\n' "$raw" | grep -v 'getByName(STORE_CATALOG)')
-  if [ -n "$raw" ]; then
-    echo "pre-push: name an app's AppStore or AppRunner through workers/cloud/identity/did/did-alias.ts (appStore, appRunner):" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: name an app's AppStore or AppRunner through workers/cloud/identity/did/did-alias.ts (appStore, appRunner):"
   # A write to the dashboard's IndexedDB is kept once its transaction commits, not on its request's success (the browser
   # can still abort, a full quota): it is awaited with committed() or done() (workers/dashboard/src/platform/storage/db.ts), never req().
   raw=$(search -nE '(^|[^A-Za-z0-9_])req\(([A-Za-z_][A-Za-z0-9_]*|\(await store\([^)]*\)\))\.(put|delete|add|clear)\(' workers/dashboard/src) || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: await an IndexedDB write with committed() (workers/dashboard/src/platform/storage/db.ts), not req():" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: await an IndexedDB write with committed() (workers/dashboard/src/platform/storage/db.ts), not req():"
   # What a person decided (a permission, a limit) is never saved with its failure dropped: the caller says so.
   raw=$(search -nE '(^|[^A-Za-z0-9_])void (setGrant|setLimit|enqueue)\(' workers/dashboard/src) || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: a person's decision is saved here with \`void\`; handle its failure where they decided:" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: a person's decision is saved here with \`void\`; handle its failure where they decided:"
   # A transaction's own wait settles on abort too (a quota abort at commit fires abort, no error): done() in
   # workers/dashboard/src/platform/storage/db.ts, or an onabort beside the oncomplete.
   raw=$(search -lE '\.oncomplete *=|addEventListener\("complete"' workers/dashboard/src ':!workers/dashboard/src/platform/storage/db.ts') || status=1
@@ -132,11 +127,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   # An app is forked only through the one fork flow (workers/dashboard/src/apps/fork/fork-flow.tsx: its confirm, then
   # the files offer), so no screen forks without asking.
   raw=$(search -lF 'forkApp' workers/dashboard/src ':!workers/dashboard/src/apps/fork/fork.ts' ':!workers/dashboard/src/apps/fork/fork-flow.tsx') || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: fork an app with useForkFlow (workers/dashboard/src/apps/fork/fork-flow.tsx), not forkApp:" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: fork an app with useForkFlow (workers/dashboard/src/apps/fork/fork-flow.tsx), not forkApp:"
   # What @alto-os/shell sends the sandbox's boot page (its alto:* messages, in packages/shell/src) changes only with a new version of the package: an installed host keeps sending the
   # old shape until it is updated, so a change to it is a release (h_oRkx5fZAQ-hY: 0.0.2 kept the copy key in the URL).
   case $remote_sha in *[!0]*)
@@ -175,34 +166,18 @@ while read -r _ local_sha remote_ref remote_sha; do
   ' "$remote_sha" "$local_sha" || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(search -nE 'keptDid\((app\)|([^)]*\.did|([^)]*[^)A-Za-z0-9_])?(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest))([^A-Za-z0-9_]|$))' 'workers/cloud/*.ts' ':!workers/cloud/identity/did/did-alias.ts') || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: keptDid is only for a DID read back from storage; map this one with storageDid (workers/cloud/identity/did/did-alias.ts):" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: keptDid is only for a DID read back from storage; map this one with storageDid (workers/cloud/identity/did/did-alias.ts):"
   # A key's isComposing is true while macOS only finishes a word, so a field that tests it drops the person's Enter. An
   # editor's own isComposing() is another thing.
   raw=$(search -nE 'isComposing([^(A-Za-z0-9_]|$)' 'apps/*.ts' 'apps/*.tsx' 'packages/*.ts' 'packages/*.tsx' 'workers/*.ts' 'workers/*.tsx' ':!packages/ui/src/input/keys.ts') || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: a key's isComposing is read only in packages/ui/src/input/keys.ts; use composing, commitFirst and escapes from alto-ui/keys:" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: a key's isComposing is read only in packages/ui/src/input/keys.ts; use composing, commitFirst and escapes from alto-ui/keys:"
   # An app's backend also runs on people's own hosts and on the stand-in its release is built with, which throw at what
   # only a Durable Object in the cloud has (packages/host-kit/durable-sql.ts CLOUD_CTX, CLOUD_STORAGE).
   raw=$(search -nE 'ctx\.((waitUntil|blockConcurrencyWhile|abort|acceptWebSocket|getWebSockets|getTags|set[A-Za-z]*WebSocket[A-Za-z]*|get[A-Za-z]*WebSocket[A-Za-z]*)|storage\.(get|put|delete|list|deleteAll|transaction|sync|setAlarm|getAlarm|deleteAlarm|getCurrentBookmark|getBookmarkForTime))[(<]' 'apps/*/backend/*.ts' 'packages/sdk/src/*.ts' 'packages/ui/src/*.ts') || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: only the cloud has this; on a person's own host the app would fail, and its release can't be built (packages/host-kit/durable-sql.ts):" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: only the cloud has this; on a person's own host the app would fail, and its release can't be built (packages/host-kit/durable-sql.ts):"
   # The kit's dialogs are no <dialog>, so dialog[open] never finds one: MODAL (alto-ui/kit) does. The shell's own are.
   raw=$(search -nF 'dialog[open]' 'apps/*.ts' 'apps/*.tsx' 'apps/*.css' 'packages/ui/src/*.ts' 'packages/ui/src/*.tsx' 'packages/ui/src/*.css') || status=1
-  if [ -n "$raw" ]; then
-    echo "pre-push: the kit's dialogs are no <dialog>; find an open one with MODAL (alto-ui/kit), not dialog[open]:" >&2
-    echo "$raw" >&2
-    status=1
-  fi
+  refuse_matches "$raw" "pre-push: the kit's dialogs are no <dialog>; find an open one with MODAL (alto-ui/kit), not dialog[open]:"
   for check in $checks; do
     wait "$check" || status=1
   done
