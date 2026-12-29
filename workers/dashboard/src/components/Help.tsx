@@ -3,7 +3,7 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
-import type { GooeyAction } from "./GooeyPlus";
+import type { GooeyAction } from "../shell/header/GooeyPlus";
 import { useTipsLeft } from "./Tips";
 import { headerBar } from "./looks";
 

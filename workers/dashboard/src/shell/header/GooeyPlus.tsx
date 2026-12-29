@@ -5,8 +5,8 @@
 // from under the account's bar. With no plus to go back to, Escape and a pick hand the keyboard back to the opener
 // (`onClose(true)`: the account's button); a press elsewhere leaves it where that press put it.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Icon, type IconName } from "./Icon";
-import { Tooltip } from "./Tooltip";
+import { Icon, type IconName } from "../../components/Icon";
+import { Tooltip } from "../../components/Tooltip";
 
 export interface GooeyAction {
   icon: IconName;

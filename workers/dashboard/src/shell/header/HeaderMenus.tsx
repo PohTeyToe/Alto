@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
-import { isUnread, notifications, sawNotice, signOutPressed, type CloudNotice } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
-import { useAccounts, useCloudSignIn } from "../lib/accounts";
-import { appWithBundleId, type InstalledApp } from "../lib/apps";
-import { setDefaultHost } from "../lib/live-workers/saved-hosts";
-import { CLOUD } from "../lib/live-workers/model";
-import { grantsOf, requestPermission } from "../permissions/permissions";
-import { shownName } from "../lib/shown-name";
-import { useUpdate } from "../updates/update";
-import { openSettings } from "../settings/open";
-import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
-import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../name";
+import { isUnread, notifications, sawNotice, signOutPressed, type CloudNotice } from "../../lib/cloud";
+import { signIn } from "../../lib/sign-in";
+import { useAccounts, useCloudSignIn } from "../../lib/accounts";
+import { appWithBundleId, type InstalledApp } from "../../lib/apps";
+import { setDefaultHost } from "../../lib/live-workers/saved-hosts";
+import { CLOUD } from "../../lib/live-workers/model";
+import { grantsOf, requestPermission } from "../../permissions/permissions";
+import { shownName } from "../../lib/shown-name";
+import { useUpdate } from "../../updates/update";
+import { openSettings } from "../../settings/open";
+import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
+import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { GithubLogo } from "alto-ui/kit/logos";
-import { Avatar } from "./Avatar";
-import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuWords } from "./Menu";
+import { Avatar } from "../../components/Avatar";
+import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuWords } from "../../components/Menu";
 import type { GooeyAction } from "./GooeyPlus";
-import { useHelp } from "./Help";
-import { Icon } from "./Icon";
-import { waited } from "../lib/stale-chunks";
+import { useHelp } from "../../components/Help";
+import { Icon } from "../../components/Icon";
+import { waited } from "../../lib/stale-chunks";
 
 /** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out (alto-ui/kit/sidebar.css). */
 export const GuestFigure = ({ size = 20 }: { size?: number }) => (

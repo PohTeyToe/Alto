@@ -12,7 +12,7 @@ import { MORE_VIEWS, type MoreView } from "../lib/more";
 import type { TabFile } from "../agents/sessions/file-agents";
 import { failed } from "../lib/say";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
-import { useTopBarCanHide } from "../lib/top-bar";
+import { useTopBarCanHide } from "../shell/header/top-bar";
 import { openSettings } from "../settings/open";
 import { SETTINGS_FINDS } from "../settings/panes";
 import { HOME_TAB_ID } from "../tabs/tab-ids";

@@ -22,7 +22,7 @@ import { FileCards } from "../components/FileCards";
 import { isIdea, someIdeas } from "../../../../apps/chat/src/ideas";
 import { useAddMenu } from "../apps/NewApp";
 import { AppIcon } from "../components/AppIcon";
-import { AccountButton } from "../components/HeaderMenus";
+import { AccountButton } from "../shell/header/HeaderMenus";
 import { Icon, type IconName } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";

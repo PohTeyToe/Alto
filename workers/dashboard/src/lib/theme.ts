@@ -123,7 +123,7 @@ export function panelsFloat(): boolean {
   return current.panelsFloat;
 }
 
-/** Whether the top bar is out of sight until the pointer is at the window's top, where it can be (lib/top-bar.ts). */
+/** Whether the top bar is out of sight until the pointer is at the window's top, where it can be (shell/header/top-bar.ts). */
 export function topBarHides(): boolean {
   return current.barHides;
 }
