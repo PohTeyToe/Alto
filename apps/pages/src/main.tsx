@@ -93,7 +93,7 @@ import { useStatewire, type Statewire } from "statewire";
 import type { SandboxFile } from "../../shared/sandbox/files";
 import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../shared/doc";
 import type { About, Commands, State } from "../backend/src/host";
-import { GLYPHS } from "../backend/src/glyphs";
+import { GLYPHS } from "../shared/glyphs";
 import { assistantOf } from "./assistant";
 import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";

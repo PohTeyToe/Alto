@@ -1,11 +1,11 @@
 // The assistant in the page: Ask Alto (alto-ui/assistant), with the page's two tools, read and edit, worded as the file's
-// MCP server words them (backend/src/tools.ts). It changes the page as the person it works for: through the editor, so
+// MCP server words them (shared/tools.ts). It changes the page as the person it works for: through the editor, so
 // each change is drawn at once and is theirs to undo.
 import type { LanguageModelTool, LiveWorkerProfile } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
 import { notDone } from "alto-ui/as-seen";
 import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../shared/doc";
-import { EDIT, GUIDE, READ } from "../backend/src/tools";
+import { EDIT, GUIDE, READ } from "../shared/tools";
 import type { Editor } from "./editor";
 
 /**

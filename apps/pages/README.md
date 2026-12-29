@@ -61,7 +61,7 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   dictated.
 
 Agents reach a file through its MCP server, at the file's address + `/mcp`
-(`backend/src/host.ts`, `backend/src/tools.ts`): `read` answers the page and
+(`backend/src/host.ts`, `shared/tools.ts`): `read` answers the page and
 its comments, `edit` changes it by block id, `comment` adds a comment or an
 answer, and `resolve_comment` settles a thread. `changed` is raised when the
 page or its comments change, once a second at most.

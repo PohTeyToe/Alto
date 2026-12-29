@@ -1,11 +1,11 @@
-// The glyphs a page's icon may be (backend/src/glyphs.ts has their names), drawn for Pages: small line pictures on a
+// The glyphs a page's icon may be (shared/glyphs.ts has their names), drawn for Pages: small line pictures on a
 // 24 grid, in one line 1.5 wide with round ends, in the color of where they stand. What a thing is is drawn in full;
 // what is inside it or behind it is lighter, by opacity, so a glyph reads the same in light and in dark. They are
 // shown from 16px to 44px, so each is a few lines and nothing is finer than the grid.
 import { File01Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "alto-ui/kit";
 import type { ReactNode } from "react";
-import type { GlyphName } from "../backend/src/glyphs";
+import type { GlyphName } from "../shared/glyphs";
 
 /** What a page's icon starts with when it is a glyph: "glyph:rocket". */
 export const GLYPH = "glyph:";
@@ -20,7 +20,7 @@ const SOFT = 0.45;
  */
 const dot = (cx: number, cy: number, soft?: boolean, accent?: boolean) => <circle cx={cx} cy={cy} r=".75" opacity={soft ? SOFT : undefined} data-accent={accent ? "" : undefined} />;
 
-/** Every glyph's lines. A name in backend/src/glyphs.ts with none here is a type error. */
+/** Every glyph's lines. A name in shared/glyphs.ts with none here is a type error. */
 const DRAWN: Record<GlyphName, ReactNode> = {
   document: (
     <>

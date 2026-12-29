@@ -4,7 +4,7 @@
 import { Delete02Icon } from "@hugeicons/core-free-icons";
 import { EMOJI, Icon, Segments, Tip } from "alto-ui/kit";
 import { useState } from "react";
-import { GLYPHS } from "../backend/src/glyphs";
+import { GLYPHS } from "../shared/glyphs";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import "./icon-picker.css";
 
