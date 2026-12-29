@@ -22,6 +22,7 @@
 // that a bound token comes with its key's proof, and that a browser's request
 // comes from a shell origin, a CLI's from no browser at all (routing.ts checkShell).
 import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
+import type { Role } from "../../../../packages/protocol/src/live-workers.ts";
 import { toBase64Url, fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 import { OAUTH } from "../oauth/oauth.ts";
 
@@ -165,7 +166,7 @@ interface FileTokenClaims {
   aud: string;
   client_id: string;
   /** The role it was issued with: the person's role then, capped by their grant. Each request caps it again. */
-  role: "owner" | "editor" | "viewer";
+  role: Role;
   /** The file: its app's DID and its LiveWorker id. */
   app: string;
   lw: string;
