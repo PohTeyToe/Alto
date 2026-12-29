@@ -5,7 +5,7 @@
 // one limit per app; signed out, the shell calls the provider with the key
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "../account/session";
-import { RefusalError, answeredBody } from "./cloud-refusal";
+import { RefusalError, answeredBody } from "../platform/cloud/refusal";
 import { accountResource, decisionPut, type Clicked } from "../account/account-resource";
 import { moveSignedOutGrants } from "../runtime/permissions/permissions";
 import { flush } from "../runtime/permissions/grant-outbox";

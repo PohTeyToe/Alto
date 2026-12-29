@@ -1,4 +1,4 @@
-import { noAnswer } from "../../lib/cloud-refusal";
+import { noAnswer } from "../../platform/cloud/refusal";
 import { fileName } from "../../lib/shown-name";
 import { CloudError, cloudJson } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-tree";

@@ -18,7 +18,7 @@ import { isGuestApp } from "./guest";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "../files/listing/cloud-tree";
 import { guestOf, appProof, appToken, loadAccount } from "../account/session";
-import { noAnswer, readRefusal } from "./cloud-refusal";
+import { noAnswer, readRefusal } from "../platform/cloud/refusal";
 import { unpressed } from "./first-open";
 import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
 import { appBytes, isHosted } from "./hosted";

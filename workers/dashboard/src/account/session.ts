@@ -1,4 +1,4 @@
-import { noAnswer } from "../lib/cloud-refusal";
+import { noAnswer } from "../platform/cloud/refusal";
 import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";

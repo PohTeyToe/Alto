@@ -1,5 +1,5 @@
 // What an answer of /api/cloud/* that isn't ok says, and what to say when none came, here for everyone who asks there.
-import { ShellError } from "./shell-error";
+import { ShellError } from "../../lib/shell-error";
 
 /**
  * Whether the cloud said no on purpose, or gave no answer: accounts or the cloud out of reach, cut off by a deploy, too

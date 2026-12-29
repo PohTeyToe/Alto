@@ -1,5 +1,5 @@
 import { limited } from "../../lib/answer-limit";
-import { readRefusal } from "../../lib/cloud-refusal";
+import { readRefusal } from "./refusal";
 import { ShellError } from "../../lib/shell-error";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */

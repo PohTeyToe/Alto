@@ -96,7 +96,7 @@ function aiApp(app: string): boolean {
 
 /**
  * How each refusal answers (workers/cloud/integrations/connections/connections.ts): what the shell tells the person, or the app. Only
- * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/lib/cloud-refusal.ts).
+ * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/platform/cloud/refusal.ts).
  */
 const REFUSAL_STATUS: Record<RefusalCode, number> = {
   "bad-request": 400,

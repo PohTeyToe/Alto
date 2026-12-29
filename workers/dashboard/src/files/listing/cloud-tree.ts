@@ -1,5 +1,5 @@
 import type { EndedWhy } from "../../../../cloud/agents/sessions/protocol";
-import { noAnswer } from "../../lib/cloud-refusal";
+import { noAnswer } from "../../platform/cloud/refusal";
 import type { AppRef, HostFile } from "../../runtime/live-workers/hosts";
 import type { Role } from "../../lib/live-workers/model";
 import { signedInFetch, CloudError, cloudJson, cloudAnswer } from "../../platform/cloud/request";
