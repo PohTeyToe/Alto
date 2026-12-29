@@ -126,6 +126,8 @@ An app needs the appropriate declaration and access to the file. Use [`alto.agen
 
 `alto:embed` identifies a target, a rectangle and an embed ID. `alto:embed-size` reports content height. `alto:embed-end` removes the frame. `alto:selection` lets the shell pass the current selection to an embedded page. A selection is a hint about what to show. It doesn’t authorize a write. [Embed a page or file](#/app-sdk/embed-a-page-or-file).
 
+For the shell’s own file previews, `alto:picture` reports the file’s `address` and the preview’s `state`. The state is `waiting` while the preview loads, `shown` when it appears, or `none` when no preview is available.
+
 `alto:set-title` asks the shell to update the title. `alto:badge` shows a count on the running tab. Zero clears it. Resend on a new load.
 
 ### Assistant context
