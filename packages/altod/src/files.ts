@@ -1039,8 +1039,7 @@ function openFile(o: FilesOptions) {
       const caller = callerOf(c.req.raw);
       headers.set("x-alto-user", caller.user);
       headers.set("x-alto-roles", caller.roles.join(","));
-      // An agent's call is its person's, marked as the cloud marks a CLI's, and named as a host of one's own names it
-      // (runtime.ts caller()).
+      // An agent's call is its person's. Mark it as the cloud marks a CLI call (caller().via).
       if (agent) {
         headers.set("x-alto-via", "cli");
         headers.set("x-alto-agent", agent);
