@@ -80,6 +80,7 @@ function fromShell(e: MessageEvent, origin = parentOrigin()): boolean {
 }
 
 let seq = 0;
+const nextSeq = () => ++seq;
 
 /** This app's origin proof (the sandbox's /__alto/proof): its DID and chain. */
 async function originProof(): Promise<{ did: string; chain: string }> {
@@ -117,7 +118,7 @@ function ask<T>(
   transfer: Transferable[] = [],
 ): Promise<T> {
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
-  const id = `${Date.now()}-${++seq}`;
+  const id = `${Date.now()}-${nextSeq()}`;
   const origin = parentOrigin();
   // Alto's agent checked no parent here: the page framing this one is nobody's shell.
   if (origin === NO_CHECKED_PARENT) return Promise.reject(new CloudError("no-shell", "Alto couldn't check the page this app runs in."));
@@ -824,7 +825,7 @@ function askFront() {
  */
 function onInstalled(dids: string[], fn: (here: string[]) => void): () => void {
   if (typeof fn !== "function") throw new TypeError("alto.onInstalled takes the apps' DIDs and a function.");
-  const id = `installed-${Date.now()}-${++seq}`;
+  const id = `installed-${Date.now()}-${nextSeq()}`;
   const hear = (e: MessageEvent) => {
     const d = e.data as { type?: unknown; id?: unknown; here?: unknown } | null;
     if (fromShell(e) && d?.type === "alto:installed" && d.id === id && Array.isArray(d.here)) fn(d.here as string[]);
@@ -2657,7 +2658,7 @@ export const alto = {
    */
   delayShow(): () => void {
     if (window.parent === window) return () => {};
-    const hold = `${Date.now()}-${++seq}`;
+    const hold = `${Date.now()}-${nextSeq()}`;
     tell("alto:hold", { hold });
     let released = false;
     return () => {
