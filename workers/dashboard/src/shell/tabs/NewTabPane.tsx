@@ -142,7 +142,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
     // The files used last, the latest first, as the sidebar's Recents has them (shell/sidebar/NavSidebar.tsx): not one that is
-    // an app itself, not a file of it (live-files.ts), or its home file, nor one that is pinned, over them.
+    // an app itself, not a file of it (files/livefile/names.ts), or its home file, nor one that is pinned, over them.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const recents = files.flatMap((file) => (!file.at || file.home || (file.liveFile && isAppItself(file.app, file.liveFile, here)) || pins.includes(file.key) ? [] : [{ file, used: Math.max(file.at, file.updated ?? 0) }]));
     return { pinned, recents: recents.sort((a, b) => b.used - a.used).slice(0, RECENTS) };

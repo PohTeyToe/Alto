@@ -89,7 +89,7 @@ export const openFrames = (): ReadonlyMap<string, ReadonlySet<HTMLIFrameElement>
 export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
 
 /**
- * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
+ * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for files/livefile/remove.ts.
  * `mark`: called as each step starts.
  */
 export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {

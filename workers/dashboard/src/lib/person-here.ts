@@ -1,4 +1,4 @@
-// Whose this device's memory of the Alto cloud is to show: the files a person had here (live-files.ts), their tabs and what
+// Whose this device's memory of the Alto cloud is to show: the files a person had here (files/livefile/records.ts), their tabs and what
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
 import { onAccountChanged, personNow } from "../account/session";
 import { committed, META, req, store } from "./db";

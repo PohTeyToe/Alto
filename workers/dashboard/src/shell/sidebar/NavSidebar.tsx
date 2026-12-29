@@ -529,7 +529,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   // What the person pinned (lib/pinned.ts), the newest pin first, and not in Apps or Recents too.
   const pins = usePinned();
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
-  // Which of them are an app itself, not a file of it (live-files.ts), or its home file as its host says.
+  // Which of them are an app itself, not a file of it (files/livefile/names.ts), or its home file as its host says.
   const isApp = useMemo(() => {
     const here = files.flatMap((f) => f.liveFile ?? []);
     const apps = new Set(files.filter((f) => f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
@@ -611,7 +611,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
   /** The ones its filter leaves. */
   const own = useMemo(() => {
     const left = all.filter((a) => (appsView.which === "files" ? a.files.length > 0 : appsView.which === "added" ? !!added[a.app.id] : true));
-    // They come in Home's order (lib/apps.ts listApps).
+    // They come in Home's order (apps/records/store.ts listApps).
     return appsView.sort === "home" ? left : left.sort((a, b) => (appsView.sort === "used" && b.used - a.used) || a.app.name.localeCompare(b.app.name));
   }, [all, added, appsView]);
   const ownShown = appsView.all ? own : own.slice(0, APPS);

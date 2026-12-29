@@ -408,7 +408,7 @@ export function closeTab(id: string) {
   trimAwake();
 }
 
-/** Tabs of files that aren't for who is here to see (live-files.ts theirs), kept until they are again. */
+/** Tabs of files that aren't for who is here to see (files/livefile/records.ts filesOfOthers), kept until they are again. */
 interface Away {
   id: string;
   used?: number;

@@ -18,7 +18,7 @@ export interface HostList {
 
 /**
  * The user's LiveWorkers of this app, each host's as it answers: the cloud's first. `hosts`: the ones to ask besides the
- * cloud. The home file each names is remembered on this device (live-files.ts rememberHome). None is one made to try an
+ * cloud. The home file each names is remembered on this device (files/livefile/hosts.ts rememberHome). None is one made to try an
  * app on (try-list.ts).
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {

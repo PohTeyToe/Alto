@@ -118,7 +118,7 @@ export function pressedHere(): boolean {
   came = false;
   return was;
 }
-/** The way back to `url`, with the value of a press: to a file's page alone, the only one with a draft open (live-files.ts openDrafts). */
+/** The way back to `url`, with the value of a press: to a file's page alone, the only one with a draft open (files/drafts/local-drafts.ts openDrafts). */
 function marked(url: URL, pressed: boolean): string {
   const plain = url.pathname + url.search;
   try {
