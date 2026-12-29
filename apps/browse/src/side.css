@@ -1,0 +1,22 @@
+.side > .skeleton-reveal {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+}
+/* A file open in the right panel: one out of sight keeps its size, as its page keeps running. */
+.side {
+  position: relative;
+  height: 100%;
+}
+.side-file {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.side-file[hidden] {
+  visibility: hidden;
+}
+.side-file > .preview-live {
+  inset: 0;
+}

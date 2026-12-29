@@ -1,6 +1,7 @@
 // Every free Hugeicons icon and every brand's mark, to find and copy. They are a few megabytes, so they come when this page is opened.
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { copyText } from "alto-ui/clipboard";
+import { nameMatch } from "alto-ui/find";
 import { Icon, Segments, Tip } from "alto-ui/kit";
 import type { AnyIcon } from "alto-ui/kit/icons";
 import { useDeferredValue, useEffect, useState } from "react";
@@ -34,7 +35,7 @@ export function Icons({ say }: { say: (text: string, problem?: boolean) => void 
   useEffect(() => void load(), []);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const one = kind === "icons" ? "icon" : "brand";
-  const found = sets?.[kind].filter(([, , has]) => words.every((w) => has.includes(w) || (ALSO[w] && has.includes(ALSO[w]))));
+  const found = sets?.[kind].filter(([, , has]) => words.every((w) => nameMatch(has, w) !== undefined || (ALSO[w] && has.includes(ALSO[w]))));
   return (
     <>
       <div className="find-bar">

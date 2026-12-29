@@ -63,6 +63,10 @@
   padding: 64px 24px 24px;
   background: var(--ground);
 }
+/* The file keeps its name and people meanwhile. */
+.page:has(.arriving) > .bar {
+  z-index: 11;
+}
 .arriving > figure {
   display: grid;
   place-items: center;
@@ -78,7 +82,8 @@
   box-shadow: var(--shadow-card);
   opacity: 0.6;
 }
-.arriving .pill > span {
+.arriving .pill > span,
+.changing > span {
   padding: 0 4px 0 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -118,7 +123,7 @@
   border-radius: 16px;
   background: repeating-conic-gradient(var(--squares) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px;
   box-shadow: var(--shadow-card);
-  transition: border-radius 200ms var(--ease);
+  transition: border-radius 200ms var(--ease), opacity 400ms var(--ease);
 }
 :root {
   --squares: #f1f1f1;
@@ -579,11 +584,13 @@ body .chat-bubble {
   .dock {
     bottom: 16px;
     left: 12px;
-    max-width: calc(100% - 24px);
+    /* Ask Images is beside it. */
+    max-width: calc(100% - 64px);
     translate: none;
   }
   .dock[data-tool] {
     right: 12px;
+    max-width: none;
   }
   .dock[data-tool] .dock-in {
     flex-wrap: wrap;
@@ -593,7 +600,9 @@ body .chat-bubble {
     padding: 6px;
   }
   .dock-in > .ib {
+    flex-shrink: 1;
     width: 36px;
+    min-width: 0;
     height: 36px;
   }
   .dock .dock-size {
@@ -635,4 +644,132 @@ body .chat-bubble {
 /* Inside another page (main.tsx): the picture alone, as large as there is room. */
 :root[data-shown] :is(.bar, .dock, .chat-bubble, .pin-at) {
   display: none;
+}
+
+/* A picture from words: the composer, in an empty file and at the foot of the page. */
+.maker {
+  width: 100%;
+}
+.dock[data-tool="make"] {
+  width: min(560px, calc(100% - 16px));
+  background: none;
+  box-shadow: none;
+}
+.dock[data-tool="make"] > .dock-in {
+  flex: 1;
+  padding: 0;
+}
+.dock[data-tool="make"] .dock-grip {
+  display: none;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: max(72px, 14vh) 16px 40px;
+  overflow-y: auto;
+}
+.empty > .maker {
+  flex: none;
+  max-width: 560px;
+}
+.yours {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-3);
+}
+.yours > .pill {
+  color: var(--ink);
+}
+.empty > ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 12px;
+  width: 100%;
+  max-width: 720px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.empty > ul button {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  color: var(--ink-2);
+  text-align: center;
+}
+.empty > ul button:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.tile {
+  display: grid;
+  place-items: center;
+  height: 112px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--track);
+  transition: background-color 80ms ease-out;
+}
+.empty > ul button:is(:hover, :focus-visible) > .tile {
+  background: var(--press);
+}
+@media (max-width: 560px) {
+  .empty > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A template as it will look (templates.tsx), as large as there is room. */
+.art {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.on-card {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  padding: 7vmin;
+  background: var(--track);
+}
+.on-card > .art {
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+/* One that is being made, in its place. */
+.making {
+  align-self: center;
+  width: min(100%, 640px, calc((100dvh - 200px) * var(--ratio)));
+}
+
+/* The one that shows, while a model changes it: it stays where it is, and what is drawn on it with it. */
+.desk[data-changing] .picture {
+  opacity: 0.45;
+}
+.desk[data-changing] > .stage {
+  pointer-events: none;
+}
+/* Out of sight, but there: the words come back to it where no picture does. */
+.desk[data-changing] > .dock {
+  visibility: hidden;
+}
+.changing {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
 }

@@ -5,6 +5,7 @@ import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
 import { DRAW, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../shared/agent";
 import type { Look, Mark, Size, Stroke, Thread } from "../shared/picture";
+import { SHAPES } from "./make";
 
 /** What the page hands it: the picture now, and, only for who can change it, what changes it. */
 export type Desk = {
@@ -17,6 +18,8 @@ export type Desk = {
     unpaint: (ids: string[]) => Promise<unknown>;
     mark: (marks: Mark[]) => Promise<unknown>;
     unmark: (ids: string[]) => Promise<unknown>;
+    /** A new picture from words, or this one changed as they say. False where the person stopped it. */
+    make: (words: string, change: boolean, shape?: string) => Promise<boolean>;
     comment: (place: { x: number; y: number; w?: number; h?: number }, text: string) => Promise<unknown>;
   };
 };
@@ -93,6 +96,23 @@ export class PictureAssistant extends Assistant {
         },
       }),
       tool({
+        name: "make",
+        description: `Has a picture model, the one picked under Generate, make a picture: with change true, this picture changed as the words say (something put in, a new background, another style), and else a new one in its place. Takes up to a minute, and may cost the person money with the model's maker.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            words: { type: "string", description: "What the picture shows and how, or what changes and what stays: the subject, its place, the light, the style." },
+            change: { type: "boolean" },
+            shape: { type: "string", enum: SHAPES.map((one) => one.name.toLowerCase()), description: "Of a new one" },
+          },
+          required: ["words", "change"],
+        },
+        act: async ({ words, change, shape }: { words: string; change: boolean; shape?: string }) => {
+          if (!(await now().does.make(words, change, shape))) throw new Error("The person stopped it, or it couldn't be kept.");
+          return { said: change ? "Changed the picture" : "Made a new picture", answer: { done: true } };
+        },
+      }),
+      tool({
         name: "comment",
         description: `Writes a comment on a place of the picture, in the person's name as their assistant. ${WHERE}`,
         inputSchema: { type: "object", properties: { text: { type: "string" }, ...PLACE }, required: ["text", "x", "y"] },
@@ -125,6 +145,6 @@ const SYSTEM = `You are the assistant in Images, an app where one file is one pi
 `;
 const READS = `- They can look at this picture and not change it, and so can you. When they ask for a change, say that only the file's owner and editors can make one.`;
 const WRITES = `- Your tools change the picture for everyone on the file at once. The original stays, and each change comes off again with Undo, so do what is asked without asking back, and nothing more.
-- You can't make a new picture, or put something into this one that isn't in it: say so, and offer what you can do.
+- make has a picture model paint: a new picture, or this one with something new in it. Use it only when that is what they ask for, once for each time they ask, and do with your other tools what those can. The picture before it stays under Versions in the file's menu. If it fails for want of a key, say which is missing and that they can add it in AI Gateway.
 - To take a thing out, use touch with fill, over all of the thing with its shadow. That works on a plain or an even ground, and less where much is behind it.
 - After a change you see the picture again only with the next message, so say what you did, not how it looks.`;

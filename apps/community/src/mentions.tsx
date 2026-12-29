@@ -1,5 +1,6 @@
 // Mentions on the page: the list that comes up as a person types "@" (useMentionPicker), and the names a message
 // mentions, marked in its words (markMentions). Which names those are, the host reads (shared/mentions.ts).
+import { nameMatch } from "alto-ui/find";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Icon } from "alto-ui/kit";
 import { UserGroupIcon } from "@hugeicons/core-free-icons";
@@ -11,6 +12,8 @@ import { EVERYONE } from "../shared/mentions";
 /** Someone a message can mention: a person, or an agent. */
 export type Mentionable = { id: string; name: string; image?: string; agent?: boolean };
 
+/** Spaces as a mark nameMatch doesn't trim, so "@Ann " still asks for a name that goes on after "Ann", and the list closes when none does. */
+const unspaced = (s: string) => s.replace(/\s+/g, "_");
 /** What is typed of a name right before the caret, from its "@" on. */
 const TYPED = /(?:^|[\s(])@([^\n@]{0,40})$/;
 const SHOWN = 6;
@@ -27,10 +30,8 @@ export function useMentionPicker(box: RefObject<HTMLTextAreaElement | null>, tex
   const matches =
     typed === undefined || closed === from
       ? []
-      : people.filter((p) => {
-          const name = p.name.toLowerCase();
-          return name.startsWith(typed) || name.split(/\s+/).some((word) => word.startsWith(typed));
-        });
+      : // A word of the name starts with what was typed, case and accents not counting (0 or 1 of nameMatch).
+        people.filter((p) => (nameMatch(unspaced(p.name), unspaced(typed)) ?? 2) < 2);
   // A name typed whole needs no picking.
   const list = matches.length === 1 && matches[0]!.name.toLowerCase() === typed ? [] : matches.slice(0, SHOWN);
   const on = Math.min(at, list.length - 1);

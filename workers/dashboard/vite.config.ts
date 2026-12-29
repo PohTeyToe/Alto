@@ -114,7 +114,7 @@ export default defineConfig(() => ({
         });
       },
     },
-    // The deployed commit, for error reports (src/lib/error-filing.ts): in index.html, so no hashed chunk changes with it.
+    // The deployed commit, for error reports (src/platform/telemetry/error-filing.ts): in index.html, so no hashed chunk changes with it.
     {
       name: "alto-build",
       transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.ALTO_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],

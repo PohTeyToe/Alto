@@ -33,7 +33,7 @@ written under it.
 - **Ground.** The page is `--ground`. What the app is about stands on it: a canvas that fills the window, or one column up
   to 560 to 720px wide, 72px from the top so it clears the bar. A column that scrolls fades out under the bar
   (`mask-image: linear-gradient(transparent 16px, #000 60px)` on what scrolls), so no words show between the pills.
-- **Bar.** `.bar` with two `.bar-side`s: 7px from the top, 8px from the sides, pills 6px apart. With `import "alto-ui/kit/mark-space"` it starts after the mark a shell may draw there (an app open by itself); `Panels` does that by itself. One with words is `.pill.is-words`, the
+- **Bar.** `<Bar left={…} right={…} />` draws `.bar` with its two `.bar-side`s: 7px from the top, 8px from the sides, pills 6px apart. It starts after the mark a shell may draw there (an app open by itself), as `Panels` does. One with words is `.pill.is-words`, the
   words in a `span`. Left: the app
   (`AppPill`), what this is (`NamePill`, the trigger of its `Menu`), undo, and what you add. Right: view, the main action, and
   `SharePill`, with who is here. No full-width header and no line under it.

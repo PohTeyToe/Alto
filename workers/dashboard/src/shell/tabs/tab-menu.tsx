@@ -2,7 +2,7 @@
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { AgentDots } from "../../agents/sessions/agent-dots";
 import { appsOn } from "../../../../cloud/agents/sessions/protocol";
-import { useSetUpWords } from "../../lib/mac-app";
+import { useSetUpWords } from "../../platform/desktop/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../../agents/sessions/file-agents";
 import { NotConfirmed } from "../../account/identity/device-key";
 import type { AppSummary } from "../../apps/records/model";

@@ -14,7 +14,7 @@ import { promptQueue } from "./prompt-queue";
 import { authorLine } from "./publisher";
 import { loadRoles } from "../account/roles-account";
 import { shownName } from "./shown-name";
-import { notice } from "./stale-chunks";
+import { notice } from "../platform/browser/stale-chunks";
 
 export interface InsteadPrompt {
   id: number;

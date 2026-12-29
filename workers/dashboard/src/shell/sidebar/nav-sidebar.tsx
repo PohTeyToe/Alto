@@ -27,8 +27,8 @@ import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../account/session";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
 import { openHomeFile } from "../../files/opening/open-file";
-import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
-import { altoDesktop, useTitleBar, windowDrag } from "../../lib/alto-desktop";
+import { MAC_PAGE, onMac, useMacApp } from "../../platform/desktop/mac-app";
+import { altoDesktop, useTitleBar, windowDrag } from "../../platform/desktop/alto-desktop";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -40,7 +40,7 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
-import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
+import { PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
 import { Avatar, initials } from "../../components/avatar";
@@ -203,8 +203,6 @@ export function NavPanel({ nav, search, onHome, onNew, onPage }: { nav: ReturnTy
 /** Whether a press of a link is this page's to answer, and takes it: with a key held it opens as any link does. */
 const plain = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.preventDefault(), true);
 
-const inDocs = (path: string) => path === DOCS || path.startsWith(`${DOCS}/`);
-
 // A row of the menu, as Base's NavBar has one in its sheet (.os-navbar-sheetlink): 56px over a hairline, 18px words, quiet until it is where the person is or the pointer is on it.
 const menuLink =
   "flex items-center justify-between gap-2 w-full min-h-14 py-0 px-1 border-0 border-b border-b-border rounded-none bg-transparent text-ink-secondary text-[length:18px] leading-6 [font-family:inherit] font-normal text-start no-underline outline-none [transition:color_150ms_ease-out] [&:is(:hover,:focus-visible,[aria-current=page],[aria-expanded=true])]:text-ink";
@@ -218,7 +216,6 @@ const menuLink =
  */
 function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose: () => void; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const signedOut = useAccounts().cloud.status === "signed-out";
   const { signInLabel } = useCloudSignIn();
   const pages = usePages();
@@ -255,7 +252,7 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
         <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
           Home
         </a>
-        {pages.map((p) => (
+        {pages.first.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href, () => onPage(p.href))}>
             {p.name}
           </a>
@@ -267,12 +264,11 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
         >
           <Sections Section={MenuFold} />
         </div>
-        <a className={menuLink} aria-current={inDocs(pathname) ? "page" : undefined} {...to(DOCS)}>
-          {DOCS_NAME}
-        </a>
-        <a className={menuLink} aria-current={pathname === "/trash" ? "page" : undefined} {...to("/trash")}>
-          Trash
-        </a>
+        {pages.last.map((p) => (
+          <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href)}>
+            {p.name}
+          </a>
+        ))}
       </nav>
       <div className="flex-none flex flex-col gap-2 pt-4 pr-[max(16px,var(--safe-right))] pb-[calc(16px_+_var(--safe-bottom))] pl-[max(16px,var(--safe-left))]">
         <Button className={wide} onClick={() => (onClose(), onNew())}>
@@ -312,6 +308,7 @@ const pageOf = (at: "/" | DrawnAt, icon: ReactNode): RowPreview => (on) => <Page
 const fileOf = (file: HomeFile): RowPreview => (on) => <FilePicture file={file} on={on} />;
 const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPicture app={app} file={file} on={on} />;
 const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
+const rowPicture = (p: { drawn?: DrawnAt; media: ReactNode }) => (p.drawn ? pageOf(p.drawn, p.media) : iconOf(undefined, p.media));
 
 /**
  * What is in the panel, laid out as Agentbase's, under its top row (NavPanel): Home; New, a new tab, and under it the shell's other pages
@@ -339,8 +336,8 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
           <SidebarItem media={<Icon name="add-01" />} selected={onNewTab} preview={pageOf(newTab, <Icon name="add-01" />)} {...to(newTab, onNew)}>
             New
           </SidebarItem>
-          {pages.map((p) => (
-            <SidebarItem key={p.href} media={p.media} selected={p.selected} preview={p.drawn ? pageOf(p.drawn, p.media) : iconOf(undefined, p.media)} {...to(p.href, () => onPage(p.href))}>
+          {pages.first.map((p) => (
+            <SidebarItem key={p.href} media={p.media} selected={p.selected} preview={rowPicture(p)} {...to(p.href, () => onPage(p.href))}>
               {p.name}
             </SidebarItem>
           ))}
@@ -348,12 +345,11 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
       }
       last={
         <>
-          <SidebarItem media={<Icon name="book-open-01" />} selected={inDocs(pathname)} preview={pageOf(DOCS, <Icon name="book-open-01" />)} {...to(DOCS)}>
-            {DOCS_NAME}
-          </SidebarItem>
-          <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} preview={pageOf("/trash", <Icon name="delete-02" />)} {...to("/trash")}>
-            Trash
-          </SidebarItem>
+          {pages.last.map((p) => (
+            <SidebarItem key={p.href} media={p.media} selected={p.selected} preview={rowPicture(p)} {...to(p.href)}>
+              {p.name}
+            </SidebarItem>
+          ))}
         </>
       }
       foot={
@@ -403,7 +399,7 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Alto for Mac's page (lib/mac-app.ts), on a Mac, once a build is out; not in the app itself. */
+/** Alto for Mac's page (platform/desktop/mac-app.ts), on a Mac, once a build is out; not in the app itself. */
 function GetMac() {
   const navigate = useNavigate();
   const mac = useMacApp();

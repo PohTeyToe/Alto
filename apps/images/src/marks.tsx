@@ -175,7 +175,9 @@ export function draws({ pen, marks, picked, matrix, size, scale, pick, show, kee
       const [x, y] = to.shift ? straight(mark.kind, [mark.points[other]!, mark.points[other + 1]!], to) : [to.x, to.y];
       return { ...mark, points: Number(grip) ? [mark.points[0]!, mark.points[1]!, x, y] : [x, y, mark.points[2]!, mark.points[3]!] };
     };
-    return { move: (to) => show((now = hand(to))), done: (_, moved) => (show(undefined), moved && keep(now)), stop: () => show(undefined) };
+    // Words that are picked are written over with another press.
+    const again = mark.kind === "text" && mark.id === picked && grip === undefined;
+    return { move: (to) => show((now = hand(to))), done: (_, moved) => (show(undefined), moved ? keep(now) : again && write(mark)), stop: () => show(undefined) };
   }
   if (pen.hand === "text") {
     // On words that are there: those.

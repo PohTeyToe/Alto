@@ -29,7 +29,8 @@ import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refu
 import { movedDoc, pageAt, wordsAt } from "./explore/pages";
 import { ALTO_VIDEO } from "./src/name";
 import { miniAt, miniRoot, type MiniApp } from "./src/mini/apps";
-import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/shell/shell-paths";
+import { PAGE_NAMES } from "./src/shell/pages";
+import { isGuestPage, isNowhere } from "./src/shell/shell-paths";
 import { parseMintPath } from "../cloud/apps/publishing/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -575,7 +576,7 @@ const mayBeFirst = (request: Request, env: Env): boolean =>
   [...new URL(request.url).searchParams.keys()].every((name) => CAMPAIGN.test(name)) && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
 /** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile), and Apps' page is /apps alone. */
-const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
+const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${PAGE_NAMES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /** A file's address under /apps/ and Mint's /mint/, which no page of the shell has. */
@@ -725,7 +726,7 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 /**
  * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
  * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
- * (src/shell/shell-paths.ts GUEST_PAGES): the shell as it is with no account,
+ * (src/shell/pages.ts GUEST_PAGES): the shell as it is with no account,
  * and its code is served to run it. Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file
  * programs fetch is served to anyone.
  */
@@ -1435,7 +1436,7 @@ async function macDownload(request: Request, env: Env, pathname: string): Promis
 }
 
 /**
- * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/lib/error-filing.ts),
+ * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/platform/telemetry/error-filing.ts),
  * which the cloud's error-reports takes only signed in: the shell's own only, read as there (errorReportLines), each one
  * client-error line (shell-count for one of the shell's counts) in this Worker's log with a code the shell files, the error's name, its build and a count, marked guest (nomOS takes
  * a guest's report as unverified: one case per kind, never a flush). No sign-in, so counted
@@ -1482,7 +1483,7 @@ export default {
 /**
  * A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs); undefined when it
  * isn't there. When the bucket can't be asked, a 503: a 404 would tell an open tab that the file is gone for good
- * (src/lib/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
+ * (src/platform/browser/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
  */
 async function keptFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
   if (!env.BUILT_FILES || !HASHED_FILE.test(pathname) || (request.method !== "GET" && request.method !== "HEAD")) return undefined;

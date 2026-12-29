@@ -41,9 +41,9 @@
 // and the page reports why to Alto (stream-stopped: the reason and status only), unless the file was deleted.
 import { credential, serveHost, type StatewireHost } from "statewire/host";
 import type { StatewireMcp } from "statewire/mcp";
-import { DAY_MS, fileClients, withSocket, type Sql } from "./statewire-serve.ts";
+import { DAY_MS, fileClients, withSocket, type Sql } from "./statewire/statewire-serve.ts";
 
-export { cloudTransport } from "./cloud-transport.ts";
+export { cloudTransport } from "./statewire/cloud-transport.ts";
 export type { Sql };
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */

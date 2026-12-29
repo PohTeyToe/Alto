@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { AppName, useAppName } from "./app-name";
 import { errorText } from "./error-text";
 import type { HerePerson } from "./here";
-import { Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "./kit";
+import { Bar, Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "./kit";
 
 /** `file`: its LiveWorker's id. `items`: the app's own in the menu, for what is in the file. `run` does something and says why if it couldn't. */
 type Open = { file: string; canEdit: boolean; people: HerePerson[]; run: (work: () => Promise<unknown>) => Promise<boolean>; items: (name: string) => ReactNode };
@@ -14,30 +14,34 @@ type Open = { file: string; canEdit: boolean; people: HerePerson[]; run: (work: 
 /** Without `open` it says the app's name. `left`, `right`: the app's own, after the file's name and before Share. */
 export function FileBar({ open, left, right }: { open?: Open; left?: ReactNode; right?: ReactNode }) {
   return (
-    <header className="bar">
-      <div className="bar-side">
-        {open ? (
-          <NameMenu {...open} />
-        ) : (
-          <h1 className="pill is-words">
-            <img src="/icon.svg" alt="" />
-            <span><AppName /></span>
-          </h1>
-        )}
-        {left}
-      </div>
-      {open && (
-        <div className="bar-side">
-          {!open.canEdit && (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
+    <Bar
+      left={
+        <>
+          {open ? (
+            <NameMenu {...open} />
+          ) : (
+            <h1 className="pill is-words">
+              <img src="/icon.svg" alt="" />
+              <span><AppName /></span>
+            </h1>
           )}
-          {right}
-          <SharePill people={open.people} onShare={() => void open.run(() => alto.share(open.file))} />
-        </div>
-      )}
-    </header>
+          {left}
+        </>
+      }
+      right={
+        open && (
+          <>
+            {!open.canEdit && (
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            )}
+            {right}
+            <SharePill people={open.people} onShare={() => void open.run(() => alto.share(open.file))} />
+          </>
+        )
+      }
+    />
   );
 }
 

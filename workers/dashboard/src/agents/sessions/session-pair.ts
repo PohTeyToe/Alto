@@ -5,7 +5,7 @@ import { loadAccount } from "../../account/session";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { sessionHosts } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 
 /**
  * Two sessions that go together, one on each of two of the person's servers, so an agent can have files of both: the

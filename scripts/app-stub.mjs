@@ -62,8 +62,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { attach as attachStatewireNode } from "statewire/node";
 import { unclaimedResponse } from "statewire/host-internal";
-import { createServer, normalizePath } from "vite";
-import { backendReactShim } from "../apps/static-app.vite.ts";
+import { stubServer } from "./app-stub/vite.ts";
 import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -77,21 +76,8 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   const [className] = Object.keys(manifest.alto.actors ?? {});
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
 
-  // The platform's module (alto.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
-  let modules;
   // __altoRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
   let noMethod;
-  const facetModules = {
-    name: "app-stub-facet",
-    resolveId: (id, importer) => (id === "virtual:app-stub" ? "\0app-stub/alto.js" : importer === "\0app-stub/alto.js" && id.startsWith("./") && modules[id.slice(2)] ? "\0app-stub/" + id.slice(2) : null),
-    load: (id) => (id.startsWith("\0app-stub/") ? modules[id.slice("\0app-stub/".length)].js : null),
-  };
-  const cloudflareWorkers = {
-    name: "app-stub-cloudflare",
-    enforce: "pre",
-    resolveId: (id) => (id === "cloudflare:workers" ? join(repo, "packages/host-kit/cloudflare-workers.ts") : null),
-  };
-
   let worker;
   let stubFile;
   // The app's other files, by id, each a LiveWorker with storage and blobs of its own (makeFile), and its title.
@@ -268,26 +254,6 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const { op, input } = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8") || "{}");
     sendJson(res, 200, await connections(req.headers["x-alto-ticket"] ?? null, op, input));
   }
-  // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
-  // (window.altoStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
-  // Vite's ids are forward-slashed on every OS.
-  const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
-  const shellAsks = {
-    name: "app-stub-asks",
-    enforce: "pre",
-    transform(code, id) {
-      if (id.split("?")[0] !== clientIndex) return null;
-      const at = "\nfunction ask<T>(";
-      if (code.split(at).length !== 2) throw new Error(`app-stub: no one ask() in ${clientIndex} to stand in for.`);
-      return `${code.replace(at, "\nfunction shellAsk<T>(")}
-function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: number, transfer?: Transferable[]): Promise<T> {
-  const stub = (globalThis as { altoStub?: { ask(type: string, data: Record<string, unknown>): Promise<T> | undefined } }).altoStub;
-  return stub?.ask(type, data) ?? shellAsk<T>(type, data, timeoutMs, transfer);
-}
-`;
-    },
-  };
-
   // The stand-in shell around the page (above).
   const shellDoor = {
     name: "app-stub-shell",
@@ -307,16 +273,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     },
   };
 
-  const server = await createServer({
-    configFile: join(root, "vite.config.ts"),
-    // Its own deps cache: two stubs in one run (a page and a file it shows) would each re-optimize the other's.
-    cacheDir: join(repo, "node_modules/.vite", `app-stub-${app}`),
-    logLevel: "warn",
-    server: { strictPort: false },
-    resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub/client.ts") }] },
-    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
-    plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
-  });
+  const { server, loadBackend } = await stubServer(app, { className, startPage: manifest.alto.startPage === true }, shellDoor, doors);
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/integrations/connections/connections.ts"));
   // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
   // a fetch through GitHub or atproto "not-connected", through any other id "not-found".
@@ -337,9 +294,9 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/runtime/schedules/schedules.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/identity/auth/cookies.ts")));
-  modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
+  const modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));
-  const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
+  const LiveWorker = (await loadBackend(modules))[className];
 
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;

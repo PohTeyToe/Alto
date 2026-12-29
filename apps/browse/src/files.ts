@@ -400,7 +400,7 @@ export function byShape(entries: Entry[]): { as: Shape; entries: Entry[] }[] {
 }
 /** Whether a filter by these kinds lets it through. */
 export const ofKind = (kinds: string[], entry: Entry) => !kinds.length || kinds.includes(KINDS[entry.kind]);
-/** What an address asks Library to show (main.tsx askedAt): the shell's links to the person's apps, drafts and files. */
+/** What an address asks Library to show (visit.ts askedAt): the shell's links to the person's apps, drafts and files. */
 export const ASKS: Record<string, Filter> = { apps: { kind: [KINDS.app] }, drafts: { kind: [KINDS.draft] }, files: { kind: [KINDS.file] }, recents: { kind: [KINDS.file] } };
 export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };

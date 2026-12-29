@@ -21,15 +21,18 @@ const kept = new WeakMap<Segment, Set<string>>();
 const lineWords = (segment: Segment) => kept.get(segment) ?? (kept.set(segment, contentWords(segment.text)), kept.get(segment)!);
 type Weigh = (word: string) => number;
 /**
- * How much a word counts, by how rare it is in this transcript: whole (1) in up to one line in twenty, less the more
- * lines have it, nothing in all of them. So "это", "ます" or "meeting" link little by themselves, in any language.
- * Fewer than twenty lines can't tell which words are common: there every word counts whole.
+ * How much a word counts, by how rare it is in this transcript: 1 for a word in one line in forty (in one line, up
+ * to forty lines), more for a rarer one, less the more lines have it, nothing in all of them. So "это", "ます" or
+ * "meeting" link little by themselves, in any language, and a word said once in a long recording links by itself.
+ * Fewer than twenty lines can't tell which words are common: there every word counts 1, and the nearest line
+ * decides between equals (linkPoints, stampEntry).
  */
 function rarity(transcript: readonly Segment[]): Weigh {
   if (transcript.length < 20) return () => 1;
   const lines = new Map<string, number>();
   for (const s of transcript) for (const w of lineWords(s)) lines.set(w, (lines.get(w) ?? 0) + 1);
-  return (w) => (lines.has(w) ? Math.min(1, Math.log(transcript.length / lines.get(w)!) / Math.log(20)) : 1);
+  const all = Math.log(Math.min(transcript.length, 40));
+  return (w) => (lines.has(w) ? Math.log(transcript.length / lines.get(w)!) / all : 1);
 }
 const weight = (words: Iterable<string>, weigh: Weigh) => [...words].reduce((sum, w) => sum + weigh(w), 0);
 /** The words two texts share, each by its weight. */
@@ -43,8 +46,9 @@ const isFiller = (segment: Segment, weigh: Weigh) => lineWords(segment).size < 2
 export const LINK_WINDOW_SECONDS = 30;
 
 /**
- * Links points to the line that shares the most words with them, among non-filler lines near their time. Only
- * entries `needsLink` picks are touched; true when anything changed.
+ * Links points to the line that shares the most words with them, among non-filler lines near their time that share
+ * more than one word's weight; of lines that share as much, the nearest. Only entries `needsLink` picks are touched;
+ * true when anything changed.
  */
 function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Weigh, needsLink: (entry: SubjectsFile["timeline"][number]) => boolean) {
   let changed = false;
@@ -52,11 +56,12 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Wei
     if (entry.kind !== "point" || !needsLink(entry)) continue;
     const target = contentWords(entry.text);
     let match: Segment | undefined;
-    let score = 1;
+    let score = -Infinity;
     for (const s of segments) {
       if (s.end < entry.at - LINK_WINDOW_SECONDS || s.start > entry.at + LINK_WINDOW_SECONDS || isFiller(s, weigh)) continue;
       const n = shared(target, lineWords(s), weigh);
-      if (n > score) [match, score] = [s, n];
+      // Shared words first, then closeness, as stampEntry scores.
+      if (n > 1 && n * 100 - Math.abs(s.start - entry.at) > score) [match, score] = [s, n * 100 - Math.abs(s.start - entry.at)];
     }
     if (match && match.id !== entry.segmentId) {
       entry.segmentId = match.id;
@@ -67,13 +72,13 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Wei
   return changed;
 }
 
-/** Repairs links made before points were matched by their words: to filler, to a line sharing less than one word's weight, or missing. */
+/** Repairs links made before points were matched by their words: to filler, to a line sharing no words, or missing. */
 export function repairLinks(file: SubjectsFile, segments: readonly Segment[]) {
   const byId = new Map(segments.map((s) => [s.id, s]));
   const weigh = rarity(segments);
   return linkPoints(file, segments, weigh, (entry) => {
     const line = entry.segmentId ? byId.get(entry.segmentId) : undefined;
-    return !line || isFiller(line, weigh) || (entry.kind === "point" && shared(contentWords(entry.text), lineWords(line), weigh) < 1);
+    return !line || isFiller(line, weigh) || (entry.kind === "point" && shared(contentWords(entry.text), lineWords(line), weigh) === 0);
   });
 }
 

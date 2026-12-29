@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path/posix";
 import { parseSync } from "vite";
+import { filesAt, readSources } from "./commit-files.mjs";
 
 const ref = process.argv[2] ?? "HEAD";
 const kit = "packages/ui/src/kit";
@@ -22,8 +22,8 @@ function targetOf(file, spec) {
 function violation(file, spec) {
   const target = targetOf(file, spec)?.replace(/\.[cm]?[jt]sx?$/, "");
   if (file.startsWith(protocol + "/")) {
-    const consumer = /^(?:apps|workers|scripts|packages\/(?:sdk|host|host-kit|altod|ui))\//;
-    if (consumer.test(target) || /^(?:@alto-os\/(?:sdk|host)|alto-ui|altod)(?:\/|$)/.test(spec)) return "Keep protocols independent of their consumers.";
+    const consumer = /^(?:apps|workers|scripts|packages\/(?:sdk|shell|host-kit|altod|ui))\//;
+    if (consumer.test(target) || /^(?:@alto-os\/(?:sdk|shell)|alto-ui|altod)(?:\/|$)/.test(spec)) return "Keep protocols independent of their consumers.";
   }
   if (!target) return;
   const [, app, area] = appModule.exec(file) ?? [];
@@ -53,25 +53,13 @@ function* dependencies(file, source, staticOnly = false) {
   }
 }
 
-// Read the pushed blobs in one process, including when the working tree is ahead of the push.
-const tree = execFileSync("git", ["ls-tree", "-rz", ref, "--", "apps", protocol, kit, cloud, dashboard], { encoding: "utf8", maxBuffer: 8 << 20 });
-const files = [];
-for (const row of tree.split("\0")) {
-  const tab = row.indexOf("\t");
-  const file = row.slice(tab + 1);
-  if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file)) continue;
-  if (file.startsWith("apps/") && !appModule.test(file)) continue;
-  files.push({ file, id: row.slice(0, tab).split(" ")[2] });
-}
-const blobs = execFileSync("git", ["cat-file", "--batch"], { input: files.map((e) => e.id + "\n").join(""), maxBuffer: 64 << 20 });
+const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard], 8 << 20);
+const modules = [...files.keys()].filter((file) => {
+  if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file)) return false;
+  return !file.startsWith("apps/") || appModule.test(file);
+});
 const imports = new Map();
-let offset = 0;
-for (const { file, id } of files) {
-  const start = blobs.indexOf(10, offset) + 1;
-  const [hash, type, size] = blobs.toString("ascii", offset, start - 1).split(" ");
-  if (hash !== id || type !== "blob") throw new Error("Cannot read " + file);
-  const source = blobs.toString("utf8", start, start + Number(size));
-  offset = start + Number(size) + 1;
+for (const [file, source] of readSources(files, modules, 64 << 20)) {
   if (file.startsWith(dashboard + "/")) {
     imports.set(file, new Set(dependencies(file, source, true)));
     continue;

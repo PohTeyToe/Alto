@@ -114,10 +114,10 @@ while read -r _ local_sha remote_ref remote_sha; do
     status=1
   fi
   # A write to the dashboard's IndexedDB is kept once its transaction commits, not on its request's success (the browser
-  # can still abort, a full quota): it is awaited with committed() or done() (workers/dashboard/src/lib/db.ts), never req().
+  # can still abort, a full quota): it is awaited with committed() or done() (workers/dashboard/src/platform/storage/db.ts), never req().
   raw=$(search -nE '(^|[^A-Za-z0-9_])req\(([A-Za-z_][A-Za-z0-9_]*|\(await store\([^)]*\)\))\.(put|delete|add|clear)\(' workers/dashboard/src) || status=1
   if [ -n "$raw" ]; then
-    echo "pre-push: await an IndexedDB write with committed() (workers/dashboard/src/lib/db.ts), not req():" >&2
+    echo "pre-push: await an IndexedDB write with committed() (workers/dashboard/src/platform/storage/db.ts), not req():" >&2
     echo "$raw" >&2
     status=1
   fi
@@ -129,12 +129,12 @@ while read -r _ local_sha remote_ref remote_sha; do
     status=1
   fi
   # A transaction's own wait settles on abort too (a quota abort at commit fires abort, no error): done() in
-  # workers/dashboard/src/lib/db.ts, or an onabort beside the oncomplete.
-  raw=$(search -lE '\.oncomplete *=|addEventListener\("complete"' workers/dashboard/src ':!workers/dashboard/src/lib/db.ts') || status=1
+  # workers/dashboard/src/platform/storage/db.ts, or an onabort beside the oncomplete.
+  raw=$(search -lE '\.oncomplete *=|addEventListener\("complete"' workers/dashboard/src ':!workers/dashboard/src/platform/storage/db.ts') || status=1
   for f in $raw; do
     aborts=$(search -lE '\.onabort *=|addEventListener\("abort"' "$f") || status=1
     if [ -z "$aborts" ]; then
-      echo "pre-push: $f waits on a transaction's oncomplete with no abort: await done(tx) (workers/dashboard/src/lib/db.ts)" >&2
+      echo "pre-push: $f waits on a transaction's oncomplete with no abort: await done(tx) (workers/dashboard/src/platform/storage/db.ts)" >&2
       status=1
     fi
   done

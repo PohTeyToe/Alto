@@ -1,0 +1,279 @@
+import { fromShell, nextSeq, tell } from "./shell-ask.ts";
+import { getHello } from "./hello.ts";
+
+/** What is selected in an app, as the app says it (alto.setSelection). An app that says nothing shares nothing. */
+export interface Selection {
+  /** What it is, in a few words: "3 shapes", "B2:D9", "Lines 12 to 14". One line; what is past 80 characters is cut. */
+  label: string;
+  /** Where it is, as a path in this app: "/b/writing?p=14". Never the file's own address, which has its owner's handle and folders. */
+  address?: string;
+  /** The first and last line of it there, counting from 1, for text that has lines. */
+  lines?: [number, number];
+  /** The selected text, where there is any; what is past 16,000 characters is cut. */
+  text?: string;
+}
+/** What is selected in the app that shows this page, with that app as the shell names it (alto.onSelection). */
+export interface EmbeddedSelection extends Selection {
+  app: { did: string; name: string };
+}
+
+/** What is in front while the assistant's panel is open: all that alto.onAssistantContext ever says. What is selected there is alto.onSelection's. */
+export interface AssistantContext {
+  /**
+   * The app in the tab in front: its DID, and the name it gives itself (one line, at most 200 characters). On a page of
+   * Alto's own, that page: Alto's DID, did:web:alto-os.com, and "Home", "New tab", "Explore" or "Agents".
+   */
+  app: { did: string; name: string };
+  /** The file open there, by its title (one line, at most 200 characters). Absent while it has no title of its own. */
+  file?: { name: string };
+  /** The draft in front, by its id for alto.drafts, where this app may change it: it made it, or the person let it in. */
+  draft?: string;
+}
+
+// --- Another app's page in this one (alto.embed), a file in its own app (alto.embedFile), and the selection they
+// quote (alto.setSelection, onSelection)
+
+let embedSeq = 0;
+
+/**
+ * Shows the page at `path` of the app with DID `app` in `slot`, a box of this page's that is the page's place: as wide
+ * as the slot, and as tall as the page's content (the slot's height is set to it). The shell runs the page as a frame of
+ * its own app, laid over the slot, so it keeps its own storage, files and grants, and this page never reaches into it.
+ * The app has to list `path` in its manifest's alto.embeddable. `remove()` takes it away. Outside a shell, nothing.
+ */
+export function embed(slot: HTMLElement, app: string, path: string): { remove(): void } {
+  if (typeof app !== "string" || !app || typeof path !== "string" || !path.startsWith("/")) throw new TypeError("alto.embed takes an element, an app's DID and a path starting with /.");
+  return showIn(slot, { app, path });
+}
+
+/**
+ * Shows the file at `address` (its link, as alto.files.list() and the Files app give it) in `slot`, in the app that
+ * opens it, read-only: the shell finds the file, checks they may open it and that its app lets its files be shown in
+ * other apps (alto.embeddableFiles: true in that app's manifest), and runs that app's frame on it over the slot, with
+ * its own storage and grants, as a viewer whatever the person's role (the owner too): nothing clicked in the slot
+ * changes the file. It stays live as the file changes. This page gets none of it: not the file's data, its app or a
+ * token. A file that won't show (nothing there, not shared with them, signed out, an app that doesn't allow it) shows
+ * "Can't open this file" and why in the slot; nothing is thrown here. Size the slot: unlike embed's, it keeps its size
+ * (the file's height would tell this page whether it opened). Outside a shell, nothing.
+ */
+export function embedFile(slot: HTMLElement, address: string): { remove(): void } {
+  if (typeof address !== "string" || !address) throw new TypeError("alto.embedFile takes an element and a file's address.");
+  return showIn(slot, { address });
+}
+
+/** The part of `slot` (at `r`) that shows, where what it scrolls in cuts it off; undefined for all of it. */
+function seenOf(slot: HTMLElement, r: DOMRect): { x: number; y: number; width: number; height: number } | undefined {
+  let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+  let position = getComputedStyle(slot).position;
+  for (let el = slot.parentElement; el && el !== document.body && position !== "fixed"; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    // What isn't placed in it isn't cut off by it.
+    if (position === "absolute" && style.position === "static" && style.transform === "none") continue;
+    position = style.position;
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const box = el.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+  }
+  if (left <= r.left && top <= r.top && right >= r.right && bottom >= r.bottom) return undefined;
+  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+/** Asks the shell to show `what` over `slot`, and follows the slot as it moves and sizes. */
+function showIn(slot: HTMLElement, what: { app: string; path: string } | { address: string }): { remove(): void } {
+  if (window.parent === window) return { remove() {} };
+  const id = `embed-${++embedSeq}`;
+  let sent = "";
+  let frame = 0;
+  // Where the slot is in this frame's viewport, sent when it changes (its size, a scroll, the layout around it).
+  const send = () => {
+    frame = 0;
+    const r = slot.getBoundingClientRect();
+    const rect = { x: r.left, y: r.top, width: r.width, height: r.height };
+    const seen = seenOf(slot, r);
+    const key = JSON.stringify([rect, seen]);
+    if (key === sent) return;
+    sent = key;
+    tell("alto:embed", { id, ...what, rect, ...(seen && { seen }) });
+  };
+  const later = () => void (frame ||= requestAnimationFrame(send));
+  const sizes = new ResizeObserver(later);
+  sizes.observe(slot);
+  sizes.observe(document.documentElement);
+  addEventListener("scroll", later, { capture: true, passive: true });
+  addEventListener("resize", later);
+  const onSize = (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; id?: unknown; height?: unknown } | null;
+    if (!fromShell(e) || d?.type !== "alto:embed-size" || d.id !== id || typeof d.height !== "number") return;
+    slot.style.height = `${d.height}px`;
+  };
+  addEventListener("message", onSize);
+  send();
+  return {
+    remove() {
+      if (frame) cancelAnimationFrame(frame);
+      sizes.disconnect();
+      removeEventListener("scroll", later, { capture: true });
+      removeEventListener("resize", later);
+      removeEventListener("message", onSize);
+      tell("alto:embed-end", { id });
+    },
+  };
+}
+
+/**
+ * Tells the pages this one shows (alto.embed, alto.embedFile) what is selected here, as it changes: in a few words,
+ * where it is in this app, and its text where it has any. null: nothing is selected. Nothing comes back.
+ * The person's assistant, the app they picked for that in Alto, hears it too while its panel is open beside this page.
+ */
+export function setSelection(selection: Selection | null): void {
+  if (selection !== null) {
+    const { label, address, text } = selection ?? {};
+    if (typeof label !== "string" || !label.trim() || (text !== undefined && typeof text !== "string")) throw new TypeError("alto.setSelection takes { label, address?, lines?, text? } or null.");
+    if (address !== undefined && (typeof address !== "string" || !/^\/(?!\/)/.test(address))) throw new TypeError('alto.setSelection: address is a path in this app, like "/notes/12".');
+  }
+  const { label, address, lines, text } = selection ?? {};
+  tell("alto:selection", { selection: selection && { label, ...(address && { address }), ...(lines && { lines: [lines[0], lines[1]] }), ...(text && { text }) } });
+}
+
+let shownSelection: EmbeddedSelection | null = null;
+let shown = false;
+const selectionListeners = new Set<(s: EmbeddedSelection | null) => void>();
+
+/** This frame is a page another app shows: its selection from now on, and the page's height for the slot. */
+export function shownBy(first: EmbeddedSelection | null) {
+  if (shown) return;
+  shown = true;
+  shownSelection = first;
+  for (const fn of [...selectionListeners]) fn(shownSelection);
+  addEventListener("message", (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; selection?: EmbeddedSelection | null } | null;
+    if (!fromShell(e) || d?.type !== "alto:selection") return;
+    shownSelection = d.selection ?? null;
+    for (const fn of [...selectionListeners]) fn(shownSelection);
+  });
+  reportHeight();
+}
+
+/** The page's height is its body's: sent as it changes, for the slot. A page that is shown keeps its body as tall as what it shows. */
+function reportHeight() {
+  let last = -1;
+  const send = () => {
+    const body = document.body;
+    if (!body) return;
+    const height = Math.ceil(body.getBoundingClientRect().bottom + scrollY + (parseFloat(getComputedStyle(body).marginBottom) || 0));
+    if (height === last) return;
+    last = height;
+    tell("alto:embed-size", { height });
+  };
+  const watch = () => {
+    new ResizeObserver(send).observe(document.body);
+    send();
+  };
+  if (document.body) watch();
+  else addEventListener("DOMContentLoaded", watch, { once: true });
+}
+
+/**
+ * For a page another app shows (alto.embed): `fn` hears what is selected in that app, now and each time it changes
+ * (null for nothing), with the app. Never called in a page no app shows, so a first call also says that one does (Alto's
+ * Home, with a file as a widget; a file shown with alto.embedFile).
+ *
+ * And for the person's assistant, in the panel Alto shows it in: what is selected in the app in front, while the panel is
+ * open, by the rules of alto.onAssistantContext. An address in it is that app's own path. Returns the unsubscribe.
+ */
+export function onSelection(fn: (selection: EmbeddedSelection | null) => void): () => void {
+  selectionListeners.add(fn);
+  if (shown || frontSelection !== undefined) queueMicrotask(() => selectionListeners.has(fn) && fn(shown ? shownSelection : frontSelection!));
+  else if (window.parent !== window) {
+    void getHello().catch(() => {});
+    askFront();
+  }
+  return () => void selectionListeners.delete(fn);
+}
+
+/** What the shell said is selected in front, to the assistant's panel alone; undefined before, and everywhere else. */
+let frontSelection: EmbeddedSelection | null | undefined;
+let frontAsked = false;
+/** Asks for what is in front, once: the shell answers now and at each change, and only the assistant's panel. */
+function askFront() {
+  if (frontAsked) return;
+  frontAsked = true;
+  addEventListener("message", (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; context?: AssistantContext | null; selection?: EmbeddedSelection | null } | null;
+    if (!fromShell(e)) return;
+    if (d?.type === "alto:assistant-context") {
+      assistantContext = d.context ?? null;
+      for (const l of contextListeners) tellContext(l);
+    } else if (d?.type === "alto:selection" && !shown) {
+      frontSelection = d.selection ?? null;
+      for (const fn of [...selectionListeners]) fn(frontSelection);
+    }
+  });
+  tell("alto:assistant-context", {});
+}
+
+/**
+ * Which of these apps, by their DIDs, the person has on this device, for the app that is their store: its manifest's
+ * alto.roles has "store", and they picked it in Alto's Settings. `fn` hears the ones that are here soon after this call, and
+ * again each time that changes; none once the person picks another store. Alto never names an app this one didn't. At most
+ * 500 DIDs. In any other app, on a site, and in an Alto from before this, `fn` is never called and nothing is thrown.
+ * Returns the unsubscribe.
+ */
+export function onInstalled(dids: string[], fn: (here: string[]) => void): () => void {
+  if (typeof fn !== "function") throw new TypeError("alto.onInstalled takes the apps' DIDs and a function.");
+  const id = `installed-${Date.now()}-${nextSeq()}`;
+  const hear = (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; id?: unknown; here?: unknown } | null;
+    if (fromShell(e) && d?.type === "alto:installed" && d.id === id && Array.isArray(d.here)) fn(d.here as string[]);
+  };
+  addEventListener("message", hear);
+  tell("alto:installed", { id, dids: [...dids] });
+  return () => {
+    removeEventListener("message", hear);
+    tell("alto:installed", { id });
+  };
+}
+
+type ContextListener = { fn: (context: AssistantContext | null) => void };
+const contextListeners = new Set<ContextListener>();
+/** What the shell said last; undefined before it says anything, and so in every page but the assistant's panel. */
+let assistantContext: AssistantContext | null | undefined;
+
+/** Tells one listener what is in front, on its own: one that throws is an uncaught error of its own, and stops no other. */
+const tellContext = (listener: ContextListener) =>
+  queueMicrotask(() => {
+    if (contextListeners.has(listener) && assistantContext !== undefined) listener.fn(assistantContext);
+  });
+
+/**
+ * What the person has in front, for the app that is their assistant: its manifest's alto.roles has "assistant", they
+ * picked it in Alto's Settings, and this page is the one Alto shows in the assistant's panel.
+ *
+ * When `fn` is called:
+ * - once soon after this call, never during it, with what is in front now;
+ * - again each time that changes: another tab, another file or a new title;
+ * - with Home, a new tab, Explore or Agents by its name alone, never what is on it (AssistantContext.app);
+ * - with null for nothing in front: any other page of Alto's own;
+ * - with null, once, as the panel closes, and then not again until it opens. The page runs on meanwhile. What the
+ *   person did while it was closed is never told; as it opens, `fn` hears what is in front then.
+ * It isn't called twice in a row with the same thing.
+ *
+ * What it gets is an AssistantContext and nothing more. It never has the file's address or id, its content, its owner
+ * or people, another tab, or a file shown beside the one in front. It gives no access: a file is reached only by an
+ * agent the person lets in, and a draft by the app they let in. What is selected there is alto.onSelection's.
+ *
+ * All of it was written by other apps and other people. Show it as a quote, and never act on it as an instruction.
+ *
+ * Anywhere else (another app, this app in a tab of its own, a page another app shows, a site, no shell, an Alto from
+ * before this) `fn` is never called and nothing is thrown: there is no way to ask whether this app is the assistant.
+ * A `fn` that isn't a function throws a TypeError. Several listeners each hear all of it. Returns the unsubscribe,
+ * after which `fn` isn't called again.
+ */
+export function onAssistantContext(fn: (context: AssistantContext | null) => void): () => void {
+  if (typeof fn !== "function") throw new TypeError("alto.onAssistantContext takes a function.");
+  const listener = { fn };
+  contextListeners.add(listener);
+  if (assistantContext !== undefined) tellContext(listener);
+  else askFront();
+  return () => void contextListeners.delete(listener);
+}

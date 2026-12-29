@@ -8,7 +8,7 @@ import { listDevApps, promotedApp } from "../../developer/dev-store";
 import { getLogs } from "../../lib/logs";
 import { isDraftId } from "../../shell/tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 import { installFromUrl } from "../../apps/install/install-hosted";
 import { appStillHere, installBundle, replaceBundle } from "../../apps/install/install-bundle";
 

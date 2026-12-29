@@ -29,8 +29,7 @@ const PROTOCOL_FILES = [
   "workers/sandbox/src",
   "packages/shell/src",
   "packages/sdk/src/index.ts",
-  "packages/sdk/src/language-model.ts",
-  "packages/sdk/src/parent-origin.ts",
+  "packages/sdk/src/page",
   "packages/sdk/src/next/page.ts",
   // What an app's page hears through the kit: the shell names the account's changes from a variable (account/session.ts onSignIn).
   "packages/ui/src",

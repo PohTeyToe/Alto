@@ -1,6 +1,6 @@
-import { limited } from "../../lib/answer-limit";
+import { limited } from "./answer-limit";
 import { readRefusal } from "./refusal";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../telemetry/shell-error";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;

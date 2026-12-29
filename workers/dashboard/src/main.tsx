@@ -1,4 +1,4 @@
-import { Component, StrictMode, Suspense, lazy, use, useLayoutEffect, type ReactNode } from "react";
+import { Component, StrictMode, Suspense, lazy, use, useLayoutEffect, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { Layout } from "./layout";
@@ -16,9 +16,9 @@ import { warmLast } from "./lib/last-opened";
 import { splitAddress } from "./shell/tabs/navigation/addresses";
 import { tryFiles } from "./lib/try-list";
 import { resumeRemovals } from "./lib/remove-app";
-import { db, storageBlocked } from "./lib/db";
-import { isStaleChunk } from "./lib/chunk-retry";
-import { notice } from "./lib/stale-chunks";
+import { db, storageBlocked } from "./platform/storage/db";
+import { isStaleChunk } from "./platform/browser/chunk-retry";
+import { notice } from "./platform/browser/stale-chunks";
 import { listApps } from "./apps/records/store";
 import { watchBrought } from "./lib/brought";
 import { keepDecisions } from "./lib/decisions";
@@ -35,7 +35,7 @@ import { tellArrived } from "./lib/arrived";
 import { showHome } from "./shell/home/first-picture";
 import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
-import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
+import { fileShellError, tellEntryTries, watchShellErrors } from "./platform/telemetry/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
 import { errorText } from "./components/error-boundary";
 import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
@@ -45,6 +45,7 @@ import { reportMessage } from "./platform/telemetry/error-reports";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
+import type { PageName } from "./shell/pages";
 import { STORE_PATH } from "./shell/tabs/tab-ids";
 import { ownPage } from "./mini/apps";
 
@@ -92,6 +93,84 @@ const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default
 const BrowseOpen = lazy(() => import("./pages/browse-open").then((m) => ({ default: m.BrowseOpen })));
 const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash })));
 const WhatsNew = lazy(() => import("./pages/whats-new").then((m) => ({ default: m.WhatsNew })));
+
+type Paths = Record<string, ReactElement>;
+/**
+ * Each page's routes, by what follows its name in the address ("" is the page itself): `bare` with no shell around them,
+ * `layout` inside it. Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there.
+ */
+const ROUTES: Record<PageName, { bare: Paths; layout?: Paths } | { bare?: Paths; layout: Paths }> = {
+  a: { layout: { ":did/:id": <ShareOpen />, ":did": <ShareOpen /> } },
+  f: { layout: { ":id": <FileOpen /> } },
+  apps: {
+    layout: {
+      // Every app there is (src/pages/apps.tsx).
+      "": <Apps />,
+      // The App Store's tab, until Dec 24, 2026.
+      store: <Navigate to={STORE_PATH} replace />,
+      // An open file, then the page its app is on (src/shell/tabs/navigation/location.ts).
+      ":id/*": <AppRoute />,
+    },
+  },
+  // Agents: agent sessions (src/pages/agents.tsx).
+  agents: { layout: { "": <Agents />, ":id": <Agents />, "hosts/:host": <Agents /> } },
+  library: {
+    layout: {
+      // Where Library was: Browse has all of it (src/pages/browse-open.tsx). Reserved still, for the links there are.
+      "at/:host/:folder?": <BrowseOpen />,
+      // The unpublished apps are in the store, for who may see them.
+      unpublished: <Navigate to={STORE_PATH} replace />,
+      // The repository's apps, which run on the dev server.
+      repository: <Navigate to="/dev/run" replace />,
+      ":tab?": <BrowseOpen />,
+    },
+  },
+  // The files the person deleted (src/pages/trash.tsx).
+  trash: { layout: { "": <Trash /> } },
+  // What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/explore.tsx).
+  explore: { layout: { "": <StoreOpen /> } },
+  privacy: { layout: { "": <Explore /> } },
+  terms: { layout: { "": <Explore /> } },
+  docs: { layout: { ":slug?": <Explore /> } },
+  mac: { layout: { "": <Explore /> } },
+  // What changed in Alto, day by day, for everyone (src/pages/whats-new.tsx).
+  "whats-new": { layout: { "": <WhatsNew /> } },
+  // Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/chat-open.tsx).
+  chat: { layout: { ":thread?": <ChatOpen /> } },
+  dev: {
+    layout: {
+      // Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Browse, the unpublished apps in Explore.
+      "": <Navigate to="/chat" replace />,
+      "chat/:thread?": <ChatMoved />,
+      // The assistant's skills were a page of Developer.
+      connectors: <Navigate to="/" replace />,
+      // An app alto dev serves on this computer, from the link it prints (src/pages/dev-run.tsx).
+      run: <DevRun />,
+      // An app open to work on: a draft, or an installed app to look at.
+      ":id": <Dev />,
+    },
+  },
+  settings: {
+    // Where a custom connection's server sends its sign-in window back (src/account/connections/connections-account.ts): no shell around it.
+    bare: { connections: <ConnectionSignIn /> },
+    // Settings' addresses: Home, with the dialog open over it (Layout's paneAt). Sign-ins come back to them.
+    layout: { "": <Dashboard />, github: <Dashboard />, atproto: <Dashboard /> },
+  },
+  accounts: { layout: { "": <Dashboard /> } },
+  // Alto's consent page for agents: no shell around it either.
+  oauth: { bare: { authorize: <Authorize />, device: <Authorize device /> } },
+  // Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts).
+  dbcr: { bare: { callback: <DbcrCallback /> } },
+  // An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with.
+  admin: { bare: { "share/:id": <AdminShare />, passkey: <AdminPasskey /> } },
+};
+const routesOf = (kind: "bare" | "layout") =>
+  Object.entries(ROUTES).flatMap(([page, routes]) =>
+    Object.entries(routes[kind] ?? {}).map(([rest, element]) => {
+      const path = rest ? `${page}/${rest}` : page;
+      return <Route key={path} path={path} element={element} />;
+    }),
+  );
 
 /**
  * Alto itself failed. What it was goes in two steps, as the last words of a file are lost with a frame that is taken out at once.
@@ -274,69 +353,13 @@ function start() {
         <BrowserRouter>
           <Suspense fallback={null}>
             <Routes>
-              {/* A new first segment goes into shell/shell-paths.ts SHELL_PAGES too, or the worker answers it 404. */}
-              {/* Sign-ins' ways back and the consent pages stay on an origin the shell moved from (worker.ts STAYS): list a new one there. */}
-              {/* Alto's consent page for agents: no shell around it either. */}
-              <Route path="oauth/authorize" element={<Authorize />} />
-              <Route path="oauth/device" element={<Authorize device />} />
-              {/* An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with. "admin" is a reserved handle. */}
-              <Route path="admin/share/:id" element={<AdminShare />} />
-              <Route path="admin/passkey" element={<AdminPasskey />} />
-              {/* Where a custom connection's server sends its sign-in window back (src/account/connections/connections-account.ts): no shell around it. */}
-              <Route path="settings/connections" element={<ConnectionSignIn />} />
+              {routesOf("bare")}
               {/* An app by itself has a page of its own (src/mini/main.tsx): a way back that leads there from here loads it. */}
               <Route path="app/*" element={<OwnPage />} />
-              {/* Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts). */}
-              <Route path="dbcr/callback" element={<DbcrCallback />} />
               <Route element={<Layout />}>
                 {/* Home. */}
                 <Route index element={<Dashboard />} />
-                {/* Every app there is (src/pages/apps.tsx). */}
-                <Route path="apps" element={<Apps />} />
-                {/* The App Store's tab, until Dec 24, 2026. */}
-                <Route path="apps/store" element={<Navigate to={STORE_PATH} replace />} />
-                {/* An open file, then the page its app is on (src/shell/tabs/navigation/location.ts). */}
-                <Route path="apps/:id/*" element={<AppRoute />} />
-                <Route path="a/:did/:id" element={<ShareOpen />} />
-                <Route path="a/:did" element={<ShareOpen />} />
-                <Route path="f/:id" element={<FileOpen />} />
-                {/* Agents: agent sessions (src/pages/agents.tsx). "agents" is a reserved handle. */}
-                <Route path="agents" element={<Agents />} />
-                <Route path="agents/:id" element={<Agents />} />
-                <Route path="agents/hosts/:host" element={<Agents />} />
-                {/* Where Library was: Browse has all of it (src/pages/browse-open.tsx). Reserved still, for the links there are. */}
-                <Route path="library/at/:host/:folder?" element={<BrowseOpen />} />
-                {/* The unpublished apps are in the store, for who may see them. */}
-                <Route path="library/unpublished" element={<Navigate to={STORE_PATH} replace />} />
-                {/* The repository's apps, which run on the dev server. */}
-                <Route path="library/repository" element={<Navigate to="/dev/run" replace />} />
-                <Route path="library/:tab?" element={<BrowseOpen />} />
-                {/* The files the person deleted (src/pages/trash.tsx). Reserved too. */}
-                <Route path="trash" element={<Trash />} />
-                {/* What changed in Alto, day by day, for everyone (src/pages/whats-new.tsx). Reserved too. */}
-                <Route path="whats-new" element={<WhatsNew />} />
-                {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/explore.tsx). Reserved handles, as "agents" is. */}
-                <Route path="explore" element={<StoreOpen />} />
-                <Route path="mac" element={<Explore />} />
-                <Route path="privacy" element={<Explore />} />
-                <Route path="terms" element={<Explore />} />
-                <Route path="docs/:slug?" element={<Explore />} />
-                {/* Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/chat-open.tsx). Reserved, as "agents" is. */}
-                <Route path="chat/:thread?" element={<ChatOpen />} />
-                {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Browse, the unpublished apps in Explore. */}
-                <Route path="dev" element={<Navigate to="/chat" replace />} />
-                <Route path="dev/chat/:thread?" element={<ChatMoved />} />
-                {/* The assistant's skills were a page of Developer. */}
-                <Route path="dev/connectors" element={<Navigate to="/" replace />} />
-                {/* An app alto dev serves on this computer, from the link it prints (src/pages/dev-run.tsx). */}
-                <Route path="dev/run" element={<DevRun />} />
-                {/* An app open to work on: a draft, or an installed app to look at. */}
-                <Route path="dev/:id" element={<Dev />} />
-                {/* Settings' addresses: Home, with the dialog open over it (Layout's paneAt). Sign-ins come back to them. */}
-                <Route path="settings" element={<Dashboard />} />
-                <Route path="settings/github" element={<Dashboard />} />
-                <Route path="settings/atproto" element={<Dashboard />} />
-                <Route path="accounts" element={<Dashboard />} />
+                {routesOf("layout")}
                 {/* A person's page, /<handle> (src/pages/person.tsx), and a file's address: /<owner's handle>/<folders>/<name> (src/pages/path-open.tsx). Handles never name a route above. */}
                 <Route path=":handle/*" element={<PathOpen />} />
                 {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen says of any other non-address that nothing is there. */}

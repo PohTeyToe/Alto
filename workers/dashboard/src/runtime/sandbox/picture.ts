@@ -3,6 +3,7 @@
 // and nothing else, whichever app it is and whatever the person allowed it before. The rest answers "unavailable",
 // here only: nobody is asked, nothing is said to the person, and nothing is kept as a no.
 import { firstPartyDids, newApp } from "../../../app-moves";
+import { sdkRequest } from "./messages/sdk-requests";
 
 /** The sandbox flags of such a frame: no pages or tabs of its own, no downloads, no forms. */
 export const PICTURE_FLAGS = "allow-scripts allow-same-origin";
@@ -18,10 +19,9 @@ export const NOT_DRAWN = "There is no picture of it. Open it to see it.";
  */
 export const drawn = (did: string): boolean => !!newApp(firstPartyDids(did)[0]!);
 
-/** What such a frame may send. A message of a new kind is refused here until it is on this list. */
+/** What such a frame may send beside the SDK's requests (sdk-requests.ts inPicture). A message of a new kind is refused here until it is on this list. */
 const DRAWS: ReadonlySet<string> = new Set([
-  // That it starts, has painted, and what went wrong.
-  "alto:hello",
+  // That it has painted, and what went wrong.
   "alto:painted",
   "alto:hold",
   "alto:release",
@@ -31,14 +31,9 @@ const DRAWS: ReadonlySet<string> = new Set([
   "alto:error-report",
   "alto:perf-report",
   "alto:gone",
-  "alto:removed-done",
-  // The file, as a viewer at most, and the app's own files by name.
+  // The file, as a viewer at most.
   "alto:backend",
   "alto:live-file",
-  "alto:dbat-broker",
-  "alto:dbat-build",
-  "alto:files-list",
-  "alto:files-recent",
   // What its page kept on this device, only to read.
   "alto:keep-ask",
   "alto:keep-key-ask",
@@ -57,7 +52,7 @@ const quietHere = (msg: Record<string, unknown>) => quietAnswer(msg) ?? (msg.typ
 
 /** Whether a picture's message goes on to the shell. One that doesn't is answered here, where its page waits for an answer. */
 export function drawsWith(type: string, data: Record<string, unknown>, ports: readonly MessagePort[], post: (message: unknown) => void): boolean {
-  if (DRAWS.has(type)) return true;
+  if (sdkRequest(type)?.inPicture ?? DRAWS.has(type)) return true;
   const { error: code, message } = NOT_IN_PICTURE;
   if (type === "alto:ai") ports[0]?.postMessage({ error: { code, message } });
   else if (type === "alto:voice") {

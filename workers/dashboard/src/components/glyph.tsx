@@ -1,4 +1,4 @@
-// A location's icon, as Browse has it (apps/browse/src/pane.tsx placeIcon).
+// A location's icon, as Browse has it (its placeIcon).
 import { CloudIcon, LaptopIcon, ServerStack01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CLOUD } from "../lib/live-workers/model";

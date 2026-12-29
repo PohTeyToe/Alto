@@ -19,7 +19,7 @@
 // old one, still there because a tab from before the rename holds it, has it: a tab that old is rare now.
 //
 // Remove after Mar 15, 2027: a device not opened by then starts with empty databases under the new names.
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../telemetry/shell-error";
 
 const MOVES: [from: string, to: string][] = [
   ["appos", "alto"],
@@ -51,7 +51,7 @@ export function moveShellStorage(): Promise<void> {
           const there = (await indexedDB.databases().catch(() => [])).some((d) => d.name === to);
           if (!there) kept.add(to);
           const why = e instanceof MoveError ? e.cause : e;
-          void import("../../lib/error-filing").then((m) => m.fileShellError("storage-move", `Moving ${from} failed (${why instanceof DOMException ? why.name : "check"})`), () => {});
+          void import("../telemetry/error-filing").then((m) => m.fileShellError("storage-move", `Moving ${from} failed (${why instanceof DOMException ? why.name : "check"})`), () => {});
         });
       }
     };

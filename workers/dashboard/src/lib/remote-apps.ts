@@ -9,7 +9,7 @@
 // its host.
 import { addApp, getApp, notifyAppsChanged } from "../apps/records/store";
 import type { InstalledApp } from "../apps/records/model";
-import { committed, store } from "./db";
+import { committed, store } from "../platform/storage/db";
 import { removalLock } from "./remove-app";
 import { createLiveFile } from "../files/livefile/create";
 import { liveFilesOf, type LiveFile } from "../files/livefile/records";

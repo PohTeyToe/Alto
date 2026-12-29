@@ -1,6 +1,6 @@
 import { shownExtension } from "alto-ui/file-kinds";
 import { activeAppId, fileAddress, setFileAddress } from "../shell/tabs/navigation/addresses";
-import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
+import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../platform/telemetry/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { reportMessage } from "../platform/telemetry/error-reports";
 import { publisherLabel } from "../lib/publisher";
@@ -78,7 +78,7 @@ import { Button, ghostButton, pillButton } from "../components/button";
 import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/icon";
 import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/place-gone-notice";
-import { background } from "../lib/stale-chunks";
+import { background } from "../platform/browser/stale-chunks";
 import { OpenedBar } from "../apps/catalog/opened-bar";
 import { SaveBar } from "../files/drafts/save-bar";
 import { saveTab } from "../files/drafts/drafts";

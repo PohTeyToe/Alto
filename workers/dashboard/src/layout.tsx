@@ -47,7 +47,7 @@ import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, to
 import { useTopBarCanHide } from "./shell/header/top-bar";
 import { whenCame } from "alto-ui/kit/came";
 import { usePeek } from "alto-ui/kit/peek";
-import { onThisMac, useTitleBar, windowDrag, windowEnd } from "./lib/alto-desktop";
+import { onThisMac, useTitleBar, windowDrag, windowEnd } from "./platform/desktop/alto-desktop";
 import { answerPick, currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/said";

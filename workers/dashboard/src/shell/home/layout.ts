@@ -1,5 +1,5 @@
 import { copyOf } from "../../../app-moves";
-import { META, HOME_HIDDEN, req, transaction } from "../../lib/db";
+import { META, HOME_HIDDEN, req, transaction } from "../../platform/storage/db";
 import type { FolderLook } from "alto-ui/folder";
 import { DRAW_ENTRY, STARTER, STARTERS, slotKeys, standInKeys, starterKey } from "../../lib/public-apps";
 import { appIcon, type HomeApp } from "./home-records";

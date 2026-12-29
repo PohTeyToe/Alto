@@ -13,7 +13,7 @@
 // `confirms` has no question, and runs every start whose signature checks out. Nor does
 // this signature cover an agent that runs: what its files say reaches it through the cloud unsigned, and so does what the
 // person writes to it in an app that doesn't have their words signed. A start with no first message is signed as such, and that agent hears everything it is told that way.
-import { limited } from "../../lib/answer-limit";
+import { limited } from "../../platform/cloud/answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
 import type { HostResume, HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { randomId } from "../../../../cloud/b64";
@@ -22,7 +22,7 @@ import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "../
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "../../runtime/live-workers/hosts";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 
 const personNow = async (): Promise<string> => {
   const account = await loadAccount();

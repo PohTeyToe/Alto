@@ -19,8 +19,8 @@
 // to its authorization endpoint; the host sends it back to /accounts with a
 // code, and finishAddHost() trades it for the token. This shell's client_id is
 // its metadata document (/oauth-client.json, served by the dashboard worker).
-import { limited, takenBack } from "../../lib/answer-limit";
-import { META, SAVED_HOSTS, committed, req, store } from "../../lib/db";
+import { limited, takenBack } from "../../platform/cloud/answer-limit";
+import { META, SAVED_HOSTS, committed, req, store } from "../../platform/storage/db";
 import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost, type HostFile } from "./hosts";
 import {
   HostError,
@@ -38,7 +38,7 @@ import {
   type HostLogin,
 } from "./host-client";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { altoDesktop } from "../../lib/alto-desktop";
+import { altoDesktop } from "../../platform/desktop/alto-desktop";
 import { ownJar } from "../../account/sign-in/sign-in";
 
 const PENDING = "alto-host-pending";

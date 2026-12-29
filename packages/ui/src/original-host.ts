@@ -31,7 +31,7 @@ export class Store {
   constructor(sql: Sql, blobs: () => Blobs | undefined) {
     this.#sql = sql;
     this.#blobs = blobs;
-    // `shown`: 1 for the original the file shows; 0 for one on its way here.
+    // `shown`: 1 for the original the file shows; 0 for one on its way here; 2 for one shown before, which the app keeps.
     sql(`CREATE TABLE IF NOT EXISTS originals (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, shown INTEGER NOT NULL DEFAULT 0)`);
     sql(`CREATE TABLE IF NOT EXISTS parts (id TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, n)) WITHOUT ROWID`);
   }
@@ -64,17 +64,46 @@ export class Store {
     this.#sql(`INSERT OR IGNORE INTO parts (id, n) VALUES (?, ?)`, id, n);
   }
 
-  /** Shows an original once all of it is here, in place of the one before, whose bytes go. */
-  finish(id: string): Original {
+  /** Shows an original once all of it is here, in place of the one before, whose bytes go. With `keep` that one stays (kept), and the oldest of those go where they are more than that. */
+  finish(id: string, keep?: { count: number; bytes: number }): Original {
     const [row] = this.#sql(`SELECT id, name, type, size, at, shown FROM originals WHERE id = ?`, id);
     if (!row) return reject("This upload was given up. Start it again.", "no-upload");
     if (row.shown) return original(row);
     const [{ here }] = this.#sql(`SELECT COUNT(*) AS here FROM parts WHERE id = ?`, id) as [{ here: number }];
     if (Number(here) !== partsOf(Number(row.size))) reject("Some of the file hasn't arrived yet.", "missing-parts");
-    this.#sql(`DELETE FROM originals WHERE shown = 1`);
+    const before = this.shown();
+    if (keep) this.#sql(`UPDATE originals SET shown = 2 WHERE shown = 1`);
+    else this.#sql(`DELETE FROM originals WHERE shown = 1`);
     this.#sql(`UPDATE originals SET shown = 1, at = ? WHERE id = ?`, Date.now(), id);
+    if (keep) {
+      // The one just replaced is the last to go, however old it is: an undo asks for it.
+      let bytes = 0;
+      const all = this.kept().sort((a, b) => Number(b.id === before?.id) - Number(a.id === before?.id));
+      all.forEach((one, n) => {
+        bytes += one.size;
+        if (n && (n >= keep.count || bytes > keep.bytes)) this.#sql(`DELETE FROM originals WHERE id = ?`, one.id);
+      });
+    }
     void this.#sweep().catch(() => {});
     return this.shown()!;
+  }
+
+  /** The originals shown before that are still here, newest first. */
+  kept(): Original[] {
+    return this.#sql(`SELECT id, name, type, size, at FROM originals WHERE shown = 2 ORDER BY at DESC`).map(original);
+  }
+
+  /** Shows one of the kept ones again, and keeps the one it takes the place of. */
+  show(id: string): Original {
+    if (!this.kept().some((one) => one.id === id)) reject("This one was deleted.", "not-found");
+    this.#sql(`UPDATE originals SET shown = CASE id WHEN ? THEN 1 ELSE 2 END WHERE shown IN (1, 2)`, id);
+    return this.shown()!;
+  }
+
+  /** Deletes the kept ones. */
+  forget(): Promise<void> {
+    this.#sql(`DELETE FROM originals WHERE shown = 2`);
+    return this.#sweep();
   }
 
   /** Gives up an upload. One that is shown stays. */

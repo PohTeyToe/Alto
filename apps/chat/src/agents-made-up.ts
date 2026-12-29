@@ -2,8 +2,8 @@
 // until Alto's shell gives it the real ones. Loaded only by a page that asks for it (?agents=made-up). It behaves as the
 // real path is meant to: an answer grows a line at a time, a message the person sends stands at once under the id Chat
 // gave it and stays under it, and Stop cuts the turn that runs.
-import type { Message, MessageCall as CallPart } from "trajectory-next/convert";
-import { messageTree, TREE_VERSION } from "trajectory-next/tree";
+import type { Message, MessageCall as CallPart } from "@assistant-ui/trajectory/convert";
+import { messageTree, TREE_VERSION } from "@assistant-ui/trajectory/tree";
 import type { Agent, AgentError, Answer, Message as Tree, Sent, Source, Thread as Shown, ThreadHead, Watched } from "./agents";
 
 /** A conversation as it is here, before its messages are made into what Chat gets, as a host does before it sends them. */

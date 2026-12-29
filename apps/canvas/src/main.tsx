@@ -18,7 +18,7 @@ import { PARTS, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
 import { shownInside, useProfiles } from "alto-ui/here";
 import { templateOnCard } from "alto-ui/templates";
-import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
+import { Bar, Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { markOf } from "alto-ui/as-seen";
 import { MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -91,14 +91,14 @@ function Opening() {
 function Name() {
   const name = useAppName();
   return (
-    <header className="bar">
-      <div className="bar-side">
+    <Bar
+      left={
         <h1 className="pill is-words">
           <Icon name={CanvasIcon} />
           <span>{name}</span>
         </h1>
-      </div>
-    </header>
+      }
+    />
   );
 }
 

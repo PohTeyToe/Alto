@@ -6,11 +6,24 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
-const LISTED = ["push", "dev", "sign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
-export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
+type DevCommand = { optionalTarget?: true; hidden?: true };
+export const DEV_COMMANDS = new Map<string, DevCommand>([
+  ["push", {}],
+  ["dev", {}],
+  ["sign", {}],
+  ["pack", {}],
+  ["publish", {}],
+  ["promote", {}],
+  ["prune", {}],
+  ["keygen", { optionalTarget: true }],
+  ["origin", {}],
+  ["secrets", {}],
+  ["git-setup", { optionalTarget: true }],
+  ["git-credential", { hidden: true }],
+]);
+const listed = [...DEV_COMMANDS].filter(([, command]) => !command.hidden).map(([name]) => name);
 /** What alto help says of them, beside devCommandsFile(), which it describes. */
-export const DEV_HELP = `alto ${LISTED.join(" | ")} …
+export const DEV_HELP = `alto ${listed.join(" | ")} …
                                   Build, sign, publish and push apps, or run one in dev mode (alto dev).
                                   alto push --help lists them all. A CLI run from an Alto checkout runs
                                   that checkout's code.`;

@@ -1,0 +1,68 @@
+import { fromShell, PERSON_MS, ask } from "./shell-ask.ts";
+
+// Agent sessions for the file this frame runs (alto.agents, the "agents" entry of alto.apis): the person's sessions on
+// their hosts, as the shell answers for them. The app sees only sessions with its file open, never a host's
+// id, a folder, a token or what the agent did; Alto's own sheet picks the host, the agent and the folder.
+
+/** One of the person's agent sessions that has this frame's file open. */
+export interface AgentSession {
+  id: string;
+  /** Its name, as Agents shows it. */
+  name: string;
+  /** The host its agent runs on and the agent, as people call them ("Mac mini", "Claude Code", "Codex"); "" for neither. */
+  host: string;
+  provider: string;
+  /** "offline": Alto hasn't reached its host for half a minute or more, where the agent may go on. What it does comes back with the host. */
+  state: "starting" | "working" | "idle" | "offline" | "ended" | "error";
+  /** This app started it, from this file: the only kind it may end. */
+  startedHere: boolean;
+}
+
+/** The LiveWorkers this page opened (liveWorkers.open): alto.agents names the one, in a frame that runs no file. */
+export const opened = new Set<string>();
+/**
+ * The file an alto.agents call is for, as the page names it: the one LiveWorker it opened. The shell takes it only in
+ * a frame that runs no file (alto dev's), and only when it is this app's; a frame on a file always means that file.
+ */
+export const pageFile = (): { file?: string } => (opened.size === 1 ? { file: [...opened][0]! } : {});
+
+/** alto.agents.watch's listeners, and the sessions they heard last, by id. */
+export const agentWatchers = new Set<(s: AgentSession) => void>();
+export let watchedAgents = new Map<string, AgentSession>();
+
+/** The sessions as they are now: each listener hears each one that differs from the last heard, and each gone as ended. */
+function heardAgents(sessions: AgentSession[]) {
+  const now = new Map(sessions.map((s) => [s.id, s]));
+  const changed = [
+    ...sessions.filter((s) => JSON.stringify(watchedAgents.get(s.id)) !== JSON.stringify(s)),
+    ...[...watchedAgents.values()].filter((s) => !now.has(s.id)).map((s) => ({ ...s, state: "ended" as const })),
+  ];
+  watchedAgents = now;
+  for (const s of changed) for (const fn of [...agentWatchers]) fn(s);
+}
+
+function onAgentsMessage(e: MessageEvent) {
+  const d = e.data as { type?: unknown; sessions?: unknown } | null;
+  if (fromShell(e) && d?.type === "alto:agents" && Array.isArray(d.sessions)) heardAgents(d.sessions as AgentSession[]);
+}
+
+/**
+ * The shell's watch, for the first listener: its answer is the sessions now (it may wait on the person's Allow), then it
+ * posts them as they change.
+ */
+export function startWatchingAgents() {
+  addEventListener("message", onAgentsMessage);
+  ask<{ sessions: AgentSession[] }>("alto:agents-watch", pageFile(), PERSON_MS).then(
+    ({ sessions }) => agentWatchers.size && heardAgents(sessions),
+    (e: unknown) => console.warn("alto.agents.watch:", e),
+  );
+}
+
+export function stopWatchingAgents() {
+  removeEventListener("message", onAgentsMessage);
+  watchedAgents = new Map();
+  void ask("alto:agents-unwatch", pageFile()).catch(() => {});
+}
+
+/** A line a draft logged (alto.drafts.logs): `level` "system" is Alto's own word, such as that it started again. */
+export type DraftLog = { seq: number; level: "log" | "info" | "warn" | "error" | "debug" | "system"; text: string };

@@ -1,7 +1,7 @@
 {
   "name": "Images",
   "short_name": "Images",
-  "description": "Edit and mark up pictures, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
+  "description": "Make a picture from words or bring your own, one per file. Remove the background, erase, crop, resize, adjust and draw, with comments right where they belong. The original is never touched, so any edit comes off again. Live for everyone on it and for their agents.",
   "start_url": "/",
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
@@ -9,6 +9,16 @@
     "apis": ["files", "ai", "microphone"],
     "did": "did:web:alto-os.com:apps:images",
     "extension": "images",
+    "templates": [
+      { "name": "Welcome", "path": "/?template=Welcome" },
+      { "name": "Launch card", "path": "/?template=Launch%20card" },
+      { "name": "App of the day", "path": "/?template=App%20of%20the%20day" },
+      { "name": "What's new", "path": "/?template=What%27s%20new" },
+      { "name": "Game night", "path": "/?template=Game%20night" },
+      { "name": "Quote", "path": "/?template=Quote" },
+      { "name": "Feedback", "path": "/?template=Feedback" },
+      { "name": "Video cover", "path": "/?template=Video%20cover" }
+    ],
     "update": "https://alto-os.com/apps/images/feed.json",
     "actors": { "Images": { "main": "backend.js" } },
     "mcp": true,

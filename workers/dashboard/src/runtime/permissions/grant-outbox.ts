@@ -6,13 +6,13 @@
 // limit is a value like any other. An op is sent only to its own account (the cloud checks it, ?as=): one made under
 // another person's account waits for them to sign in here again. Every tab shares the list (IndexedDB), one tab sends
 // at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
-import { META, committed, req, store } from "../../lib/db";
+import { META, committed, req, store } from "../../platform/storage/db";
 import { loadAccount } from "../../account/session";
 import { DEFAULT_LIMIT, type SpendLimit, type AiDecision, type AppPolicy } from "../../../../../packages/ai/src/limits";
 import type { ConnectionPolicy } from "../../../../cloud/integrations/connections/connections";
 import type { PushPolicy } from "../../../../cloud/push";
 import { resourceLoaded, type Clicked } from "../../account/account-resource";
-import { background } from "../../lib/stale-chunks";
+import { background } from "../../platform/browser/stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
 type Policy = AiDecision | ConnectionPolicy | PushPolicy;

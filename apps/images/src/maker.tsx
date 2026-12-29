@@ -1,0 +1,89 @@
+// Where a picture is asked for in words: in an empty file, and as a tool over the picture there is, which it can change.
+import { ImageAdd02Icon, PencilEdit02Icon, RectangleHorizontalIcon, RectangleVerticalIcon, SquareIcon } from "@hugeicons/core-free-icons";
+import { keep, kept } from "alto-ui/kept";
+import { Composer, Icon, IconButton, Item, Menu, TrayButton } from "alto-ui/kit";
+import { useEffect, useRef, useState } from "react";
+import { CLAUDE, MODELS, modelOf, SHAPES, shapeOf } from "./make";
+
+/** What was picked last on this device, for the next one. */
+export const pickedModel = () => modelOf(kept<string>("model"));
+export const pickedShape = () => shapeOf(kept<string>("shape"));
+
+export type Wanted = { words: string; change: boolean };
+const HINTS = ["Describe a picture", "A paper boat on a still lake at dawn", "A bowl of lemons, painted in gouache", "A tiny shop on a corner, seen from above"];
+
+/** `tool`: over a picture, which the words can be about. `onFiles`: pictures of their own, pasted or dropped here. */
+export function Maker({ tool, busy, onMake, onFiles, onClose }: { tool?: boolean; busy: boolean; onMake: (wanted: Wanted) => void; onFiles?: (files: File[]) => void; onClose?: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [words, setWords] = useState("");
+  const [change, setChange] = useState(!!tool);
+  const [model, setModel] = useState(pickedModel);
+  const [shape, setShape] = useState(pickedShape);
+  useEffect(() => {
+    if (tool) form.current!.querySelector("textarea")!.focus();
+  }, [tool]);
+  // Claude draws and doesn't retouch.
+  const by = change && model.id === CLAUDE ? MODELS[0] : model;
+  return (
+    <div className="maker" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onClose?.()}>
+      <Composer
+        ref={form}
+        label={change ? "What should change in the picture" : "Describe a picture"}
+        hints={change ? ["Say what should change"] : HINTS}
+        text={words}
+        onText={setWords}
+        held={busy}
+        onSend={() => onMake({ words: words.trim(), change })}
+        onFiles={onFiles}
+        // The page has a button for them already, under this.
+        add={<></>}
+        tray={
+          <>
+            {tool && (
+              <Menu label="What it makes" width={220} side="top" trigger={<TrayButton icon={change ? PencilEdit02Icon : ImageAdd02Icon} label={change ? "Change this one" : "Make a new one"} on />}>
+                <Item icon={PencilEdit02Icon} checked={change} onSelect={() => setChange(true)}>
+                  Change this one
+                </Item>
+                <Item icon={ImageAdd02Icon} checked={!change} onSelect={() => setChange(false)}>
+                  Make a new one
+                </Item>
+              </Menu>
+            )}
+            {!change && (
+              <Menu label="Shape" width={190} side={tool ? "top" : "bottom"} trigger={<TrayButton icon={iconOf(shape)} label={shape.name} />}>
+                {SHAPES.map((one) => (
+                  <Item key={one.name} icon={iconOf(one)} end={one.ratio} checked={one === shape} onSelect={() => (setShape(one), keep("shape", one.name))}>
+                    {one.name}
+                  </Item>
+                ))}
+              </Menu>
+            )}
+            <Menu label="Model" width={280} side={tool ? "top" : "bottom"} trigger={<TrayButton icon={by.icon} label={by.name} />}>
+              <p className="menu-label" aria-hidden>
+                With your key in AI Gateway
+              </p>
+              {MODELS.map((one) => (
+                <Row key={one.id} one={one} on={one === by} off={change && one.id === CLAUDE} onPick={() => (setModel(one), keep("model", one.id))} />
+              ))}
+            </Menu>
+          </>
+        }
+        trayEnd={onClose && <IconButton icon="close" label="Close" side="top" onClick={onClose} />}
+      />
+    </div>
+  );
+}
+const iconOf = ({ w, h }: { w: number; h: number }) => (w === h ? SquareIcon : w > h ? RectangleHorizontalIcon : RectangleVerticalIcon);
+
+const Row = ({ one, on, off, onPick }: { one: (typeof MODELS)[number]; on: boolean; off: boolean; onPick: () => void }) => (
+  <>
+    {!one.by && (
+      <p className="menu-label" aria-hidden>
+        In Alto
+      </p>
+    )}
+    <Item media={<Icon name={one.icon} size={18} />} end={off ? "New ones only" : one.for} checked={on} disabled={off} onSelect={onPick}>
+      {one.name}
+    </Item>
+  </>
+);

@@ -3,7 +3,7 @@ import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { routeLiveWorker } from "../live-workers/hosts";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
 import { shellOnlyCall } from "../../../../../packages/protocol/src/shell-calls";
-import { controlCall } from "../../../../../packages/sdk/src/dbat";
+import { controlCall } from "../../../../../packages/sdk/src/page/dbat";
 import { buildOf } from "./app";
 import { backendUrl, pathOf, jsonError, sendToCloud, cloudSide } from "./cloud";
 import { allowBuildNetwork } from "./builds";

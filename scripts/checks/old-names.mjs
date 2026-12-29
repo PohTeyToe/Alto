@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { basename, dirname, join } from "node:path/posix";
 import { parseSync } from "vite";
+import { filesAt, readSources } from "./commit-files.mjs";
 
 // The exceptions: an old name that is meant as it stands, by the file that says it. A trailing slash is a whole folder.
 const ALLOWED = {
@@ -24,7 +25,8 @@ const ALLOWED = {
 };
 
 const [from = "HEAD~1", to = "HEAD"] = process.argv.slice(2);
-const git = (args, options) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 << 20, ...options });
+const maxBuffer = 256 << 20;
+const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer });
 /** A new branch or a first push has nothing to compare with. */
 if (/^0+$/.test(from)) process.exit(0);
 const old = new Map();
@@ -38,8 +40,7 @@ for (let i = 0; moved[i]; ) {
 }
 if (!old.size) process.exit(0);
 
-const tree = git(["ls-tree", "-rz", to]).split("\0").filter(Boolean);
-const files = new Map(tree.map((row) => [row.slice(row.indexOf("\t") + 1), row.split(" ")[2].slice(0, 40)]));
+const files = filesAt(to, [], maxBuffer);
 const named = new Map();
 for (const path of files.keys()) named.set(basename(path), [...(named.get(basename(path)) ?? []), path]);
 const area = (path) => path.split("/", 2).join("/");
@@ -78,13 +79,7 @@ try {
   if (e.status !== 1) throw e;
 }
 const readers = hits.split("\0").filter(Boolean).map((hit) => hit.slice(to.length + 1));
-const blobs = execFileSync("git", ["cat-file", "--batch"], { input: readers.map((file) => files.get(file) + "\n").join(""), maxBuffer: 256 << 20 });
-let offset = 0;
-for (const file of readers) {
-  const start = blobs.indexOf(10, offset) + 1;
-  const size = Number(blobs.toString("ascii", offset, start - 1).split(" ")[2]);
-  const source = blobs.toString("utf8", start, start + size);
-  offset = start + size + 1;
+for (const [file, source] of readSources(files, readers, maxBuffer)) {
   if (/^(?:\/\/|<!--) A copy of assistant-ui\//.test(source)) continue;
   for (const [start, text] of comments(file, source)) {
     for (const { 0: name, index } of text.matchAll(NAME)) {

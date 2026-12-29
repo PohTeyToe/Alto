@@ -1,9 +1,9 @@
 // Alto for Mac, at /mac: what it is, its download, and what to do with it. The one place that has the download
-// (../src/lib/mac-app.ts): the sidebar's button and the Agents page lead here.
+// (../src/platform/desktop/mac-app.ts): the sidebar's button and the Agents page lead here.
 import { useCopy } from "alto-ui/use-copy";
 import { useState } from "react";
-import { altoDesktop } from "../src/lib/alto-desktop";
-import { askMacApp, onMac, useMacApp, type MacApp } from "../src/lib/mac-app";
+import { altoDesktop } from "../src/platform/desktop/alto-desktop";
+import { askMacApp, onMac, useMacApp, type MacApp } from "../src/platform/desktop/mac-app";
 import { Button, Icon } from "./ds";
 import { MAC_NEEDS, MAC_NOTE, MAC_TEXT, MAC_TITLE } from "./mac-words";
 

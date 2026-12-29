@@ -6,12 +6,13 @@
 // under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
 import { composing } from "alto-ui/keys";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
+import { SHELL_PAGES } from "../../shell/pages";
 import { OPEN_DRAFT, OPEN_LIVE_FILE, OPEN_AGENT_SESSION } from "../../shell/shell-actions";
 import { NEW_TAB_ID, isStartId } from "../../shell/tabs/tab-ids";
 import { getTabInfo } from "../../shell/tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
 
-const PAGE: Readonly<Record<string, string>> = { "": "home", agents: "agents", library: "library", apps: "apps", trash: "trash", "whats-new": "whats-new", explore: "explore", docs: "docs", mac: "docs", privacy: "docs", terms: "docs", chat: "chat", dev: "dev", settings: "settings", accounts: "settings", oauth: "consent", dbcr: "consent" };
+const PAGE: Readonly<Record<string, string>> = { "": "home", ...Object.fromEntries(Object.entries(SHELL_PAGES).map(([name, page]) => [name, page.timing])) };
 
 const tabPlace = (id: string) => (id === NEW_TAB_ID ? "new-tab" : isStartId(id) ? "start-page" : appPlace(getTabInfo(id)?.app?.did));
 

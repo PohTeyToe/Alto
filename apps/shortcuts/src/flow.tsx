@@ -27,6 +27,7 @@ import {
 import { ChoiceField, Confirm, Icon, IconButton, Item, Line, Menu, Notice, NumberField, Switch, useDraft, type Toast } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
 import { escapes } from "alto-ui/keys";
+import { nameMatch } from "alto-ui/find";
 import { useRef, useState, type DragEvent } from "react";
 import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "../shared/model";
 import { errorText as message } from "alto-ui/error-text";
@@ -60,10 +61,10 @@ export function Actions({ add, drag }: { add?: (step: Step) => void; drag: DragA
   const { closeSheet } = usePanels();
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
-  const query = search.trim().toLowerCase();
+  const query = search.trim();
   const matches = groups.map(({ title, kinds }) => ({
     title,
-    entries: kinds.map((kind) => actions[kind]).filter((a) => (a.title + " " + a.hint).toLowerCase().includes(query)),
+    entries: kinds.map((kind) => actions[kind]).filter((a) => nameMatch(a.title + " " + a.hint, query) !== undefined),
   }));
   return (
     <section className="actions" aria-label="Action library">

@@ -5,7 +5,7 @@ import { getHomeLayout } from "../../shell/home/layout";
 import { manifestFields, type AppSource, type AppSummary, type InstalledApp } from "../records/model";
 import { showOnHome } from "../../shell/home/actions";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
-import { committed, req, store } from "../../lib/db";
+import { committed, req, store } from "../../platform/storage/db";
 import { removalLock } from "../../lib/remove-app";
 import { labelForId } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";

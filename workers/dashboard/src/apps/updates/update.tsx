@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { Icon } from "../../components/icon";
-import { useAppUpdate } from "../../lib/alto-desktop";
+import { useAppUpdate } from "../../platform/desktop/alto-desktop";
 import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
 
 /** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and it waits among the notifications (shell/notices). `seen`: they saw it there. */

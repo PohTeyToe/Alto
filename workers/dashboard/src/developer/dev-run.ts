@@ -10,7 +10,7 @@ import { appWithBundleId } from "../apps/records/store";
 import { readBundleMeta } from "../lib/bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "../lib/origins";
-import { waited } from "../lib/stale-chunks";
+import { waited } from "../platform/browser/stale-chunks";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";

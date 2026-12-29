@@ -12,10 +12,10 @@ import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount, onSignIn } from "../../account/session";
-import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
+import { fileHost } from "../../../../../packages/sdk/src/page/dbat.ts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
-import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
+import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../platform/telemetry/error-filing";
 import { getLiveFile, type LiveFile } from "../../files/livefile/records";
 import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
@@ -47,7 +47,7 @@ import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, runsOn } from "../../lib/origins";
-import { SDK_REQUESTS, READ_ONLY } from "./messages/sdk-requests";
+import { SDK_REQUESTS, sdkRequest, READ_ONLY } from "./messages/sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
@@ -87,14 +87,11 @@ async function keyOwner(): Promise<string | null> {
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
 const LINKS_QUIET = "Alto already asks the person about a link, or they said no twice in a row: it asks again a minute after that.";
 const NEEDS_OPEN_GESTURE = "A web page opens only from the person's click or key press in the app, within a few seconds of it.";
-const NEEDS_SIGN_IN_GESTURE = "Alto's sign-in opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
 /** How long after the person's click in the app its sign-in may still take the tab (sandbox's tappedAt). */
 const TAP_MS = 2 * 60_000;
 
-const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
-const NEEDS_DRAFT_GESTURE = "alto.drafts.open shows a draft only from the person's click or key press in the app, within a few seconds of it.";
-const NEEDS_SHOW_GESTURE = "alto.agents.show opens Agents only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_SHARE_GESTURE = SDK_REQUESTS["alto:share-sheet"].needsClick;
 
 /**
  * Whether the person just clicked or typed in `iframe`: this page has transient user activation (a click or key press
@@ -187,8 +184,6 @@ export interface LaunchHandlers {
  * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
  */
 export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account" | "needs-start";
-/** What an app asks for a file with: alto.files.open() and create(), and alto.newLiveFile(). */
-const WANTS_FILE = new Set(["alto:files-open", "alto:files-new", "alto:new-grain"]);
 
 export interface LaunchOptions {
   /**
@@ -684,20 +679,13 @@ export function launch(
       heardShown = undefined;
       if (!embed) tellShown();
     }
-    // The Share sheet, like Settings, opens only from the person's click or key press in the app.
-    if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
-      pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
-      reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
-      return;
-    }
-    // So does the sign-in, which takes the whole tab.
-    if (msg.type === "alto:sign-in" && !clickedIn(iframe)) {
-      reply({ error: "needs-user-gesture", message: NEEDS_SIGN_IN_GESTURE });
-      return;
-    }
-    // So does an agent session's page in Agents, which takes the person away from the app.
-    if (msg.type === "alto:agents-show" && !clickedIn(iframe)) {
-      reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
+    const request = sdkRequest(msg.type);
+    // The Share sheet, like Settings, opens only from the person's click or key press in the app. So does the sign-in,
+    // which takes the whole tab, an agent session's page in Agents, which takes the person away from the app, and a
+    // draft's page: a new one shows by itself as it is made (app-drafts.ts).
+    if (request?.needsClick && !clickedIn(iframe)) {
+      if (msg.type === "alto:share-sheet") pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+      reply({ error: "needs-user-gesture", message: request.needsClick });
       return;
     }
     // And an app's info beside Explore, one for each press.
@@ -730,11 +718,6 @@ export function launch(
         return reply(told(e));
       }
     }
-    // And a draft's page. A new one shows by itself as it is made (app-drafts.ts).
-    if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {
-      reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
-      return;
-    }
     // The person's press it comes from, told as it arrives: the shell's word, over any of the page's. One press opens one
     // app (Press.spend); without one, or for another app, Alto asks first (app-install.ts).
     let press: Press | undefined;
@@ -753,7 +736,7 @@ export function launch(
       (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;
     }
     if (waitsForPress(app, msg, liveFile?.actor)) {
-      if (WANTS_FILE.has(String(msg.type))) void wantsFile();
+      if (request?.wantsFile) void wantsFile();
       try {
         await started();
       } catch {
@@ -783,7 +766,7 @@ export function launch(
       }, (e: unknown) => {
         // It asked for a file and there is no account to have one in: the shell says so, with Sign in. Over the frame only
         // when it runs none; a file the person is reading (a shared one) stays in sight, under the bar.
-        if (e instanceof CloudError && e.code === "signed-out" && WANTS_FILE.has(String(msg.type))) {
+        if (e instanceof CloudError && e.code === "signed-out" && request?.wantsFile) {
           if (liveFile?.actor || liveFile?.actors || liveFile?.live) access.found("signed-out");
           else if (keepsFilesOnHosts(app)) access.found("needs-account");
         }
@@ -866,7 +849,7 @@ export function launch(
     if (type === "alto:pressed") maySwap = true;
     // Alto's agent on each page (inject.ts) says it before anything of the app's runs.
     if (type === "alto:hello" && data.preflight === true) (capabilities.newPage(), offers?.newPage());
-    if (SDK_REQUESTS.has(type)) return answerSdk(event, post);
+    if (sdkRequest(type)) return answerSdk(event, post);
     switch (type) {
       case "alto:painted":
         visibility.painted(isExploreApp(app.bundleId) ? undefined : onDrawn);
@@ -1001,7 +984,7 @@ export function launch(
         break;
       case "alto:error-report":
         // An error the app's page reports, filed with the host
-        // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
+        // of the file it has open, or the cloud's log (src/platform/telemetry/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
       case "alto:blank":

@@ -8,41 +8,45 @@
 // Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, FilterIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
-import { composing, escapes } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Menu, ScrollFade, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { composing } from "alto-ui/keys";
+import { Icon, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels } from "alto-ui/kit/panels";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { canMove, dropMoves, goesForGood, isDraft, ownsFile, pathTo, TRASH_ABOUT } from "alto-ui/files";
+import { canMove, dropMoves, goesForGood, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
-import { folderPicture, type FolderLook } from "alto-ui/folder";
+import { folderPicture } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
-import { addsLocations, allAnswered, appsOf, ASKS, awaited, backTo, byTab, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashSearch, trashUnread, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
-import { LookFields, LookPicture } from "alto-ui/kit/folder-look";
+import { addsLocations, allAnswered, appsOf, awaited, backTo, byTab, choicesIn, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, namesakes, ofKind, othersComing, filters, entrySearch, folderId, gathers, hostLabel, inOrder, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashSearch, trashUnread, unlisted, unlistedOf, withPin, type Entry, type FileEntry, type Made, type Order, type Place, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
-import { BrowseContext, filterOn, kindOnly, KindTabs, COLUMNS, DRAG, dragged, NewItems, PAGE_SIZES, Pane, placeIcon, ShowItems, TableFoot, useBrowse, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
+import { BrowseContext, placeIcon, WIDE, type Browse, type Had, type View } from "./browse-context";
+import { DRAG, dragged, Pane, type Dragged } from "./pane";
+import { TableFoot } from "./table";
+import { COLUMNS, PAGE_SIZES, type PageSize, type TableColumns } from "./table-columns";
+import { kindOnly } from "./view-menus";
+import { SORTS, type Kept, orderFrom, TRASH_SORTS, useKept } from "./kept-looks";
+import { placeAt, askedAt, addressOf, type Visit, VISIT, HAD, sideOf, type Scrolled, scrollers, visitAt, takenUp } from "./visit";
+import { Bar } from "./bar";
+import { PathBar } from "./path-bar";
+import { type Ask, Asking } from "./asking";
 
-/** The orders as they are kept: a "-" before one that runs the other way. */
-const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
-type Kept = (typeof SORTS)[number];
-const orderFrom = (kept: Kept): Order => ({ by: kept.replace("-", "") as SortBy, back: kept.startsWith("-") });
-/** Trash has an order of its own: what was deleted last is first. */
-const TRASH_SORTS = (["name", "kind", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
 /** A drag that began on this page. */
 let dragsOwn = false;
+
 const fromOutside = (data: DataTransfer | null) => !dragsOwn && !!data?.types.includes("Files");
 
 /** Browse runs no file of its own, so there is no connection to lose: the toasts only say what went wrong. */
 const ONLINE = { degraded: false as const, reconnect() {} };
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 const cancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
+
 /** Does it to each in turn, and throws the first failure once all have been tried: a no to Alto's question only where nothing failed. */
 async function each<T>(all: T[], work: (one: T) => Promise<unknown> | undefined) {
   const failed: unknown[] = [];
@@ -50,367 +54,30 @@ async function each<T>(all: T[], work: (one: T) => Promise<unknown> | undefined)
   if (failed.length) throw failed.find((e) => !cancelled(e)) ?? failed[0];
 }
 
-/** How the person likes to look at their files: kept in the page's own storage, which is only a cache. */
-function useKept<T extends string>(key: string, all: readonly T[], first: T) {
-  const [value, set] = useState<T>(() => {
-    try {
-      const kept = localStorage.getItem(`browse:${key}`) as T | null;
-      return kept && all.includes(kept) ? kept : first;
-    } catch {
-      return first;
-    }
-  });
-  const keep = (next: T) => {
-    set(next);
-    try {
-      localStorage.setItem(`browse:${key}`, next);
-    } catch {
-      // A private window: for this visit only.
-    }
-  };
-  return [value, keep] as const;
-}
-
-/**
- * The place Browse's address names: Library, Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there, and Alto takes a
- * running one there, as it opens a folder on Home. The address follows the person, so a reload is where they were. A
- * folder that is gone by then is its host's top, or Library (files.ts nearest).
- */
-function placeAt(): Place {
-  const at = new URLSearchParams(location.search);
-  if (at.has("trash")) return { at: "trash" };
-  const host = at.get("host");
-  return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "library" };
-}
-/** What of Library the address asks for, as the shell's own links do (/?drafts, /?recents): a filter, and for Recents the last opened first. */
-function askedAt(): { filter: Filter; lately: boolean } | undefined {
-  const ask = Object.keys(ASKS).find((name) => new URLSearchParams(location.search).has(name));
-  return ask ? { filter: ASKS[ask]!, lately: ask === "recents" } : undefined;
-}
-/** The address of a place (placeAt). */
-const addressOf = (place: Place) => (place.at === "library" ? "/" : place.at === "trash" ? "/?trash" : `/?${new URLSearchParams({ host: place.host, folder: place.folder })}`);
-
-/**
- * What a reload comes back to, beside the address: what was selected, searched and filtered there, how far it
- * was scrolled, and the files open in the right panel, by their ids alone.
- */
-interface Visit {
-  place: Place;
-  marked: string[];
-  query: string;
-  filter: Filter;
-  /** The last opened first, whatever order they like, as Recents' link asks. */
-  lately: boolean;
-  tabs: string[];
-  shown: string[];
-  scrolled: Scrolled;
-  /** The table's page. */
-  page: number;
-}
-/** By this version's name: a page that keeps something else under another one can't trip over it. */
-const VISIT = "visit:6";
-/** What a first visit is taken to have. */
-const HAD: Had = { here: 0, preview: false };
-/** What scrolls: the things here. */
-const SCROLLS = { pane: ".pane .pane-scroll", across: ".pane .rows > .pane-scroll" };
-/** Which way each is scrolled: a table goes sideways too. */
-const sideOf = (of: keyof typeof SCROLLS) => (of === "across" ? "scrollLeft" : "scrollTop");
-type Scrolled = Partial<Record<keyof typeof SCROLLS, number>>;
-const scrollers = () => (Object.keys(SCROLLS) as (keyof typeof SCROLLS)[]).map((of) => [of, document.querySelector(SCROLLS[of])] as const);
-
-/** The files open in the right panel, and its tabs by when each was last shown (pane.tsx Browse). */
+/** The files open in the right panel, and its tabs by when each was last shown (browse-context.ts Browse). */
 interface Beside {
   tabs: FileEntry[];
   shown: string[];
 }
+
 /** Without the tabs that are `gone`: the one shown before is shown then. */
 const without = ({ tabs, shown }: Beside, gone: (tab: FileEntry) => boolean): Beside => {
   const ids = tabs.filter(gone).map((t) => t.id);
   return { tabs: tabs.filter((t) => !gone(t)), shown: shown.filter((id) => !ids.includes(id)) };
 };
 
-/** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
-type Ask = { n: number } & (
-  /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's or a page's, with what to say of it, and `like`, one as an example. `dollars`: it is an amount, said the same way. */
-  | { kind: "name"; title: string; value: string; address?: string; like?: string; dollars?: true; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
-  | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string; media: ReactNode }[]; done: (folder: string) => void }
-  | { kind: "confirm"; title: string; text: string; action: string; harmless?: true; done: () => unknown }
-);
-type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
-
-// --- The bar, in the main panel's header, the same on every page. Left: the page's name, as Explore has its own, over a
-// line about it. Right: Search, what is shown and how (the views, the order and the filter, in one menu), then New.
-
-/** The field, always open: `/` goes to it (App). */
-function Search({ box }: { box: RefObject<HTMLInputElement | null> }) {
-  const { query, find, focusSoon } = useBrowse();
-  return (
-    <div className="pill search">
-      <Icon name={Search01Icon} />
-      <input
-        ref={box}
-        role="searchbox"
-        aria-label="Search files, folders and apps by name"
-        placeholder="Search"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="search"
-        value={query}
-        onChange={(e) => find(e.target.value)}
-        onKeyDown={(e) => {
-          // While an input method is choosing a word, its keys are its own.
-          if (composing(e)) return;
-          if (escapes(e)) {
-            e.preventDefault();
-            if (query) find("");
-            else e.currentTarget.blur();
-          } else if (e.key === "ArrowDown" || e.key === "Enter") {
-            // Down to what it found.
-            e.preventDefault();
-            focusSoon();
-          }
-        }}
-      />
-      {query && <IconButton icon="close" label="Clear search" size={14} onClick={() => (find(""), box.current?.focus())} />}
-    </div>
-  );
-}
-
-/** The line under the page's name: what Library or its Trash is, or for a folder what it is in, which it leads to. */
-function About() {
-  const { index, place, query, go } = useBrowse();
-  if (place.at === "trash") return <p>{TRASH_ABOUT}</p>;
-  if (place.at === "library" || query) return <p>Your files, folders and apps, all in one place.</p>;
-  if (!index)
-    return (
-      <p>
-        <Skeleton width={96} />
-      </p>
-    );
-  const parent: Place = place.folder ? { ...place, folder: index.folders.find((d) => d.host === place.host && d.id === place.folder)?.parent ?? "" } : { at: "library" };
-  return (
-    <p>
-      In{" "}
-      <button type="button" onClick={() => go(parent, place.folder && folderId(place.host, place.folder))}>
-        {parent.at === "library" ? "Library" : placeName(index, parent)}
-      </button>
-    </p>
-  );
-}
-
-function Bar({ box }: { box: RefObject<HTMLInputElement | null> }) {
-  const b = useBrowse();
-  const filtered = filters(filterOn(b));
-  // With the Info panel open the bar may be short of room on a wide page too, so where its tools go is by its own width (styles.css).
-  return (
-    <div className="page-head">
-      <h1>{b.place.at !== "folder" || b.query ? "Library" : b.index ? placeName(b.index, b.place) : <Skeleton width={120} />}</h1>
-      <About />
-      <div className="page-tools">
-        <Search box={box} />
-        <div className="pill">
-          <Menu label="Filter" align="end" width={200} trigger={<IconButton icon={FilterIcon} label={filtered ? "Filter, on" : "Filter"} className={cx(filtered && "is-on")} />}>
-            <ShowItems />
-          </Menu>
-        </div>
-        {b.place.at === "trash" ? (
-          <button type="button" className="outline-btn" disabled={!b.trash.length} onClick={b.emptyTrash}>
-            Empty Trash
-          </button>
-        ) : (
-          <Menu
-            label="New"
-            align="end"
-            width={160}
-            trigger={
-              <button type="button" className="solid-btn">
-                <Icon name={Add01Icon} />
-                <span>New</span>
-              </button>
-            }
-          >
-            <NewItems />
-          </Menu>
-        )}
-      </div>
-      <KindTabs />
-    </div>
-  );
-}
-
-// --- The path, under the pane
-
-/** To what is selected, wherever it is, or else to this place. */
-function PathBar() {
-  const b = useBrowse();
-  const index = b.index;
-  // They couldn't be listed, which the page says: nothing here is on its way.
-  if (!index && b.failed) return <footer className="path" />;
-  const found = index && b.gathered && b.picked ? holderOf(index, b.picked) : undefined;
-  const place = found ?? b.place;
-  const crumbs: { label: ReactNode; to?: Place; drop?: string }[] = [];
-  if (b.query && !found) crumbs.push({ label: "Search" });
-  else if (place.at === "trash") crumbs.push({ label: "Library", to: { at: "library" } }, { label: "Trash", to: place });
-  else if (place.at !== "folder") crumbs.push({ label: "Library" });
-  else if (!index) crumbs.push(...(place.folder ? [72, 48] : [72]).map((width) => ({ label: <Skeleton width={width} /> })));
-  else {
-    const path = pathTo(index, place.host, place.folder);
-    crumbs.push({ label: hostLabel(index, place.host), to: { ...place, folder: "" }, drop: "" });
-    for (const d of path) crumbs.push({ label: d.name, to: { ...place, folder: d.id }, drop: d.id });
-  }
-  if (b.picked) crumbs.push({ label: b.picked.name });
-  else delete crumbs.at(-1)!.to;
-  // The place alone is the page's name already.
-  if (crumbs.length === 1) crumbs.pop();
-  return (
-    <footer className="path">
-      <ScrollFade x className="path-crumbs">
-        {crumbs.map((c, i) => {
-          const id = `crumb:${c.drop}`;
-          const drop = c.drop !== undefined && place.at === "folder" ? { "data-over": b.over === id || undefined, ...b.dropOn(id, place.host, c.drop) } : {};
-          return (
-            <span key={i} className="path-crumb">
-              {i > 0 && <Icon name="chevron-right" size={12} />}
-              {c.to ? (
-                <button type="button" onClick={() => b.go(c.to!)} {...drop}>
-                  {c.label}
-                </button>
-              ) : (
-                <span aria-current={i === crumbs.length - 1 ? "page" : undefined} {...drop}>
-                  {c.label}
-                </span>
-              )}
-            </span>
-          );
-        })}
-      </ScrollFade>
-      <span className="path-note" role="status">
-        {/* Wherever this is, of every host. One not heard from yet has a skeleton for its count. */}
-        {index && unlisted(index, { at: "library" }, "")}
-      </span>
-      {b.short !== "unread" && (
-        <SkeletonReveal loading={b.short === "waiting"} skeleton={<Skeleton width={44} />}>
-          <span className="path-count">{b.several.length > 0 ? `${countOf(b.several)} selected` : [b.entries.length < b.total && `${b.entries.length} of`, b.query ? `${b.total} found` : items(b.total)].filter(Boolean).join(" ")}</span>
-        </SkeletonReveal>
-      )}
-    </footer>
-  );
-}
-
-// --- The questions
-
-function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean; onClose: () => void }) {
-  const form = useId();
-  const [name, setName] = useState(ask.value);
-  const [look, setLook] = useState(ask.look);
-  const [error, setError] = useState<string>();
-  const [tries, setTries] = useState(0);
-  const [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const next = name.replace(/\s+/g, " ").trim();
-    if (!next || busy) return;
-    setBusy(true);
-    const problem = await ask.done(next, look);
-    setBusy(false);
-    if (problem === undefined) return onClose();
-    // The name stays, with why it wasn't taken.
-    setError(problem);
-    setTries((n) => n + 1);
-  }
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => next || onClose()}
-      title={ask.title}
-      foot={
-        <>
-          <button type="button" className="outline-btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" form={form} className="solid-btn" disabled={!name.trim() || busy}>
-            {ask.action}
-          </button>
-        </>
-      }
-    >
-      <form id={form} className="ask" noValidate onSubmit={submit}>
-        {look && <LookPicture look={look} />}
-        {ask.address && <p>{ask.address}</p>}
-        <ErrorShake error={error} tries={tries}>
-          <label className="field">
-            <input aria-label={ask.dollars ? "Dollars a day" : ask.address ? "Address" : "Name"} {...(ask.address ? { placeholder: ask.like ?? "home.example.com", inputMode: ask.dollars ? ("decimal" as const) : ("url" as const), autoCapitalize: "off" } : {})} aria-invalid={!!error} maxLength={ask.like ? 2048 : ask.address ? 320 : 120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
-          </label>
-        </ErrorShake>
-        {look && <LookFields look={look} onChange={setLook} />}
-      </form>
-    </Dialog>
-  );
-}
-
-function MoveDialog({ ask, open, onClose }: { ask: AskOf<"move">; open: boolean; onClose: () => void }) {
-  const [to, setTo] = useState(ask.value);
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => next || onClose()}
-      title={ask.title}
-      foot={
-        <>
-          <button type="button" className="outline-btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="solid-btn" disabled={to === ask.value && !ask.draft} onClick={() => (onClose(), ask.done(to))}>
-            Move
-          </button>
-        </>
-      }
-    >
-      <ChoiceField label="Move to" value={to} options={ask.targets} onChange={setTo} />
-    </Dialog>
-  );
-}
-
-function Asking({ ask, onClose }: { ask: Ask | undefined; onClose: () => void }) {
-  // What it asked last stays in it while it closes.
-  const [last, setLast] = useState(ask);
-  if (ask && ask !== last) setLast(ask);
-  const shown = ask ?? last;
-  const of = <K extends Ask["kind"]>(kind: K) => (shown?.kind === kind ? (shown as AskOf<K>) : undefined);
-  const name = of("name");
-  const move = of("move");
-  const confirm = of("confirm");
-  return (
-    <>
-      {name && <NameDialog key={name.n} ask={name} open={ask === name} onClose={onClose} />}
-      {move && <MoveDialog key={move.n} ask={move} open={ask === move} onClose={onClose} />}
-      {confirm && (
-        <Confirm key={confirm.n} open={ask === confirm} onOpenChange={(next) => next || onClose()} title={confirm.title} action={confirm.action} harmless={confirm.harmless} onAction={confirm.done}>
-          {confirm.text}
-        </Confirm>
-      )}
-    </>
-  );
-}
-
 // --- The page
 
 const NO_TRASH: TrashedFile[] = [];
+
 let asked = 0;
+
 let said = 0;
 
 /** Where the person was, and what they looked for: theirs alone. The page is there before it is known whose it is. */
 const following: Follow = { left: () => {}, known: () => {} };
+
 const theirs: Own = ownKept({ left: () => following.left(), known: (...had) => following.known(...had) });
-/** A visit that begins at `place`. */
-const visitAt = (place: Place): Visit => ({ place, marked: [], query: "", filter: NO_FILTER, lately: false, tabs: [], shown: [""], scrolled: {}, page: 0 });
-/** `visit` as this page can take it up: Alto may have opened it somewhere else since, and then only the right panel is as it was. */
-const takenUp = (visit: Visit | undefined): Visit => {
-  const at = placeAt();
-  const asked = askedAt();
-  if (visit && !asked && samePlace(visit.place, at)) return visit;
-  return { ...visitAt(at), ...asked, ...(visit && { tabs: visit.tabs, shown: visit.shown }) };
-};
 
 function App() {
   const [listed, setListed] = useState<FileIndex>();

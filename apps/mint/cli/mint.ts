@@ -60,7 +60,7 @@ import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigne
 import { packFiles } from "../../../packages/app-bundle/src/pack.ts";
 import { innerBundle } from "../../../packages/app-bundle/src/swbn/integrity.ts";
 import { bundleMcpListingError } from "../../../packages/app-bundle/src/swbn/mcp-listing.ts";
-import { isBuildOutput, packedFolder } from "../../../packages/sdk/src/pack-walk.ts";
+import { isBuildOutput, packedFolder } from "../../../packages/sdk/src/build/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
 import { crashText, logFailure } from "../../../packages/cli/bin/failure-log.js";
 

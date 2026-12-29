@@ -19,7 +19,7 @@ import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../sandbox-frame";
 import type { Press } from "../../../lib/first-open";
 import { mustDeclare } from "./sdk-requests";
-import { CHUNK_FAILED, waited } from "../../../lib/stale-chunks";
+import { CHUNK_FAILED, waited } from "../../../platform/browser/stale-chunks";
 import { told } from "./sdk-handler";
 
 export function frameCapabilities({ appId, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart, ports }: {

@@ -101,7 +101,7 @@ export function Item({ icon, media, end, shortcut, checked, danger, soon, disabl
   );
 }
 
-/** A row that opens another menu beside it. `end`: what is picked in it now. `up`: it is over something with an end, so it opens to the start and upward; on a phone, which has no room at the start, over its row. */
+/** A row that opens another menu beside it. `end`: what is picked in it now. `up`: it is over something with an end, so it opens to the start and upward. A phone has no room beside a menu: there it opens under its row, or over it with `up`. */
 export function Sub({ icon, label, end, up, width, className, children }: { icon?: AnyIcon; label: string; end?: ReactNode; up?: boolean; width?: number; className?: string; children: ReactNode }) {
   const narrow = useNarrow();
   return (
@@ -114,7 +114,7 @@ export function Sub({ icon, label, end, up, width, className, children }: { icon
           <Icon name="chevron-right" size={16} />
         </span>
       </MenuSubTrigger>
-      <MenuSubContent className={cx("menu", className)} sideOffset={up && narrow ? 4 : 11} {...(up && { side: narrow ? "top" : "left", align: "end" })} aria-label={label} style={width ? { width } : undefined}>
+      <MenuSubContent className={cx("menu", className)} sideOffset={narrow ? 4 : 11} {...(up ? { side: narrow ? "top" : "left", align: "end" } : narrow && { side: "bottom" })} aria-label={label} style={width ? { width } : undefined}>
         {children}
       </MenuSubContent>
     </MenuSub>

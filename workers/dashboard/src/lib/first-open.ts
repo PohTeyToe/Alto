@@ -18,6 +18,7 @@ import { showOnHome } from "../shell/home/actions";
 import type { InstalledApp } from "../apps/records/model";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";
+import { sdkRequest } from "../runtime/sandbox/messages/sdk-requests";
 
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";
 
@@ -323,23 +324,6 @@ export function firstPress(presses: FramePresses, app: Pick<InstalledApp, "id">,
   return Promise.race([here, elsewhere]);
 }
 
-/** The requests of an unpressed app's page that don't wait: it starts, reads its own files and signs its own calls. */
-const PASSIVE = new Set([
-  "alto:hello",
-  "alto:removed-done",
-  "alto:move-file",
-  "alto:files-list",
-  "alto:files-recent",
-  "alto:check-update",
-  "alto:dbat-broker",
-  "alto:agents-unwatch",
-  // Only from a press as it is, so none waits for one.
-  "alto:sign-in",
-  "alto:share-sheet",
-  "alto:agents-show",
-  "alto:drafts-open",
-]);
-
 /**
  * Whether a page's request waits for the first press. Its build is told at once, but for its server's calls when it
  * lists hosts; where its token comes from too, but for another host than this Alto's, whose token names the person as
@@ -351,5 +335,5 @@ export function waitsForPress(app: Pick<InstalledApp, "network" | "bundleId">, m
   if (msg.type === "alto:dbat-broker" && (parseLiveWorkerId(to)?.host ?? CLOUD) !== CLOUD) return true;
   if (msg.type === "alto:dbat-build") return msg.to === "server" && !!app.network?.length;
   if (msg.type === "alto:files-all") return !mayListFiles(app.bundleId);
-  return !PASSIVE.has(msg.type);
+  return !sdkRequest(msg.type)?.beforePress;
 }

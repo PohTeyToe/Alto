@@ -1,6 +1,6 @@
 import type { InstalledApp } from "../../apps/records/model";
 import { loadAccount } from "../../account/session";
-import { LIVE_FILES, committed, req, store } from "../../lib/db";
+import { LIVE_FILES, committed, req, store } from "../../platform/storage/db";
 import { personHere, personKnown } from "../../lib/person-here";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, inCloud, unowned, whose, owned, sortRecent, unhide } from "./records";
 

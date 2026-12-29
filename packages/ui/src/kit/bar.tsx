@@ -1,10 +1,21 @@
 import { Share08Icon } from "@hugeicons/core-free-icons";
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Avatar } from "./avatar";
 import { Icon, type AnyIcon } from "./icons";
 import { Pop } from "./overlays/menu";
 import { Tip } from "./overlays/tip";
 import { useNarrow } from "./overlays/panel";
+import "./mark-space";
+
+/** The bar over an app's page: pills in two groups, `left` at its start and `right` at its end. It starts after a shell's own mark (mark-space.ts). */
+export function Bar({ left, right }: { left: ReactNode; right?: ReactNode }) {
+  return (
+    <header className="bar">
+      <div className="bar-side">{left}</div>
+      {right !== undefined && <div className="bar-side">{right}</div>}
+    </header>
+  );
+}
 
 /** The app's own mark, first in a bar. A press shows what the app is. */
 export function AppPill({ name, icon, on, onClick }: { name: string; icon: string; on?: boolean; onClick: () => void }) {

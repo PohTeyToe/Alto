@@ -31,7 +31,7 @@ const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Planning" : "Write", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, ...(name === "Board" ? { noExport: true as const } : {}), sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; newApp: true; newLocation: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; downloads: true; opensHere: true; previews: true; pictures: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const features = {
   newApp: true,
   newLocation: true,
   offHome: true,
@@ -48,6 +48,15 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; newApp: true; newL
   pictures: true,
   several: true,
   appsHome: true,
+} as const;
+
+const index: FileIndex & typeof features & {
+  apps: ReturnType<typeof listed>[];
+  drafts: { key: string; name: string; edited: number; added?: true }[];
+  favorites: string[];
+  account: { name: string; host: string } | null;
+} = {
+  ...features,
   drafts: [
     { key: "draft:dev-budget", name: "Budget", edited: now - 2 * HOUR },
     { key: "draft:dev-slides", name: "Slides", edited: now - 4 * DAY, added: true },

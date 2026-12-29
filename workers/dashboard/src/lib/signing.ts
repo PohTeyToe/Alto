@@ -2,7 +2,7 @@
 // key, generated with WebCrypto and stored non-extractable in IndexedDB. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
-import { KEYS, committed, req, store } from "./db";
+import { KEYS, committed, req, store } from "../platform/storage/db";
 import { didKeyFor } from "../../../../packages/app-bundle/src/swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { compressP384 } from "../../../../packages/app-bundle/src/swbn/keys";

@@ -9,7 +9,7 @@ import { CloudError } from "../../../platform/cloud/request";
 import { driveChange } from "../../../files/listing/cloud-cache";
 import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
-import { fileShellError } from "../../../lib/error-filing";
+import { fileShellError } from "../../../platform/telemetry/error-filing";
 import { ackRemoved, peekRemoved, takeRemoved } from "../../../files/livefile/removal-log";
 import { findLiveWorkerLiveFile, getLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../../files/livefile/records";
 import { liveFileTitle } from "../../../files/livefile/names";
@@ -34,13 +34,13 @@ import { type Press, unpressed } from "../../../lib/first-open";
 import { isTryFile } from "../../../lib/try-list";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";
-import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
+import { sdkRequest, mustDeclare, READ_ONLY, type SdkRequestName } from "./sdk-requests";
 import type { EmbedOf } from "../embeds";
 import { brokerHello } from "../../dbat/shell";
 import { brokerHelloFor } from "../../dbat/remote";
 import { connectHost, hostOffline } from "../../dbat/connect";
 import { loadHosts } from "../../live-workers/saved-hosts";
-import { onShellHost } from "../../../../../../packages/sdk/src/dbat";
+import { onShellHost } from "../../../../../../packages/sdk/src/page/dbat";
 import { eraseAppData } from "../erase";
 import { launchLinks, openShare } from "../../../files/sharing/open-share";
 import { openHomeFile } from "../../../files/opening/open-file";
@@ -88,7 +88,7 @@ export async function cloudRequest(
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). What an app does by itself as it opens is let go quietly (picture.ts).
-  const request = SDK_REQUESTS.get(String(msg.type));
+  const request = sdkRequest(String(msg.type));
   if (embed?.role === "viewer" && !request?.readOnly) {
     const quiet = quietAnswer(msg);
     if (quiet) return quiet;
@@ -157,14 +157,15 @@ export async function cloudRequest(
   }
   // The newest copy: an update may have replaced the bundle since launch.
   const current = await readCurrent();
-  mustDeclare(current, request?.api, (m) => new CloudError("not-declared", m));
+  if (request) mustDeclare(current, request.api, (m) => new CloudError("not-declared", m));
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
   if (current.remote && msg.type !== "alto:new-grain" && msg.type !== "alto:open-grain" && msg.type !== "alto:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no Alto cloud backend.");
   }
-  switch (msg.type) {
+  const name = msg.type as SdkRequestName;
+  switch (name) {
     case "alto:new-grain": {
       // alto.newLiveFile(): New, as the app's start page has it (files/create.ts newOf). Opens in its own tab.
       const at = window.location.pathname;
@@ -191,8 +192,7 @@ export async function cloudRequest(
     }
     case "alto:files-save": {
       // Canvas's builds of Dec 21, 2026 (0.0.14 on) ask for the Save dialog themselves, on their own ⌘S (alto.files.save(),
-      // never released): they get it, and its answer. Remove on Jan 21, 2027, with its lines in sdk-requests.ts,
-      // shell-actions.ts and SDK_REQUESTS.
+      // never released): they get it, and its answer. Remove on Jan 21, 2027, with its row in SDK_REQUESTS.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "Sign in to save files to your Drive.");
       const latest = await getLiveFile(liveFile.id);
@@ -474,6 +474,13 @@ export async function cloudRequest(
         if (other?.holdBuild) return { hash: await other.holdBuild(backendApp(current), msg.again === true) };
         return { hash: await uploadedBuild(backendApp(current), msg.again === true) };
       }
+    case "alto:hello":
+    case "alto:removed-done":
+    case "alto:sign":
+    case "alto:old-chats":
+      break;
+    default:
+      name satisfies never;
   }
   throw new CloudError("unknown", "Unknown request.");
 }

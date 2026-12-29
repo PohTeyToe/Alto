@@ -7,7 +7,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
-import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, useMoveSend } from "alto-ui/move-in";
@@ -103,11 +103,7 @@ export function App() {
           <p>{phase.kind === "error" ? phase.message : "Sign in to Alto to draw. A board is shared, so it lives in your account."}</p>
         </div>
       )}
-      <header className="bar">
-        <div className="bar-side">
-          <Name />
-        </div>
-      </header>
+      <Bar left={<Name />} />
     </>
   );
 }
@@ -342,39 +338,43 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     <>
       <canvas ref={canvas} className="canvas" data-view={writer ? undefined : ""} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
       {!state ? <Waiting connection={connection} worker={board} what="board" /> : blank && <p className="alone draw-blank">{writer ? "Draw anywhere." : "Nothing drawn yet."}</p>}
-      <header className="bar">
-        <div className="bar-side">
-          <Name />
-          {/* The pen is in the bar where there is room, and behind its color on a phone. */}
-          {writer &&
-            (narrow ? (
-              <Pop label="Pen" align="start" className="pen-pop" tip="Pen" trigger={<button type="button" className="pill draw-round pen-color" aria-label="Pen"><span style={{ background: shown(color) }} /></button>}>
-                {pen}
-              </Pop>
+      <Bar
+        left={
+          <>
+            <Name />
+            {/* The pen is in the bar where there is room, and behind its color on a phone. */}
+            {writer &&
+              (narrow ? (
+                <Pop label="Pen" align="start" className="pen-pop" tip="Pen" trigger={<button type="button" className="pill draw-round pen-color" aria-label="Pen"><span style={{ background: shown(color) }} /></button>}>
+                  {pen}
+                </Pop>
+              ) : (
+                pen
+              ))}
+          </>
+        }
+        right={
+          <>
+            {writer ? (
+              // Only over a board that shows: one still on its way isn't what they'd undo or clear.
+              <div className="pill">
+                <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo(seen()).catch((e: unknown) => flash(errorText(e)))} />
+                <IconButton icon={Delete02Icon} label="Clear" disabled={!state} onClick={() => setClearing(true)} />
+              </div>
             ) : (
-              pen
-            ))}
-        </div>
-        <div className="bar-side">
-          {writer ? (
-            // Only over a board that shows: one still on its way isn't what they'd undo or clear.
-            <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo(seen()).catch((e: unknown) => flash(errorText(e)))} />
-              <IconButton icon={Delete02Icon} label="Clear" disabled={!state} onClick={() => setClearing(true)} />
-            </div>
-          ) : (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
-          )}
-          <Tip label="Share">
-            <button type="button" className={narrow ? "pill draw-round" : "pill is-words"} aria-label="Share" onClick={() => void share()}>
-              <Icon name={Share08Icon} />
-              {!narrow && <span>Share</span>}
-            </button>
-          </Tip>
-        </div>
-      </header>
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            )}
+            <Tip label="Share">
+              <button type="button" className={narrow ? "pill draw-round" : "pill is-words"} aria-label="Share" onClick={() => void share()}>
+                <Icon name={Share08Icon} />
+                {!narrow && <span>Share</span>}
+              </button>
+            </Tip>
+          </>
+        }
+      />
       <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear(seen()).catch((e: unknown) => flash(errorText(e)))}>
         Every stroke is gone for everyone on it, and Undo can't bring them back.
       </Confirm>

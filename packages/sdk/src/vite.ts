@@ -23,12 +23,12 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../app-bundle/src/swbn/manifest.ts";
-import { ApiUses } from "./apis.ts";
-import { uncommented } from "./apis-gate.ts";
-import { bundleBackend } from "./backend-build.ts";
-import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./default-manifest.ts";
+import { ApiUses } from "./build/apis.ts";
+import { uncommented } from "./build/apis-gate.ts";
+import { bundleBackend } from "./build/backend-build.ts";
+import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./build/default-manifest.ts";
 import { pack } from "./pack.ts";
-import { startupInput } from "./startup.ts";
+import { startupInput } from "./build/startup.ts";
 
 /** The page side that runs the server where Alto has no cloud for it: next/page.ts, or the published next-page.js. */
 const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));

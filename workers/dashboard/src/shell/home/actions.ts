@@ -1,4 +1,4 @@
-import { done, META, HOME_HIDDEN, req, transaction } from "../../lib/db";
+import { done, META, HOME_HIDDEN, req, transaction } from "../../platform/storage/db";
 import { neverOnHome, SLOTS, TUCKED, slotKeys } from "../../lib/public-apps";
 import { STORE_ID } from "../tabs/tab-ids";
 import { notifyAppsChanged, listApps } from "../../apps/records/store";

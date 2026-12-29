@@ -5,7 +5,7 @@ import { onUnsaved, takesAway, type Decision } from "../../lib/decisions";
 import { CAPABILITIES } from "./permissions";
 import { openSettings } from "../../shell/settings/open";
 import { shownName } from "../../lib/shown-name";
-import { notice } from "../../lib/stale-chunks";
+import { notice } from "../../platform/browser/stale-chunks";
 
 export function tellUnsaved(): void {
   onUnsaved(async (failed) => {

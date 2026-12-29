@@ -7,7 +7,7 @@ import { ArrowDown01Icon, Download04Icon, File01Icon, Image01Icon, MusicNote01Ic
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { kindOf, type Kind } from "alto-ui/file-kinds";
 import { formatSize } from "alto-ui/files";
 import { useCanWrite } from "alto-ui/live";
@@ -139,46 +139,50 @@ function Preview({ worker }: { worker: LiveWorker }) {
         </div>
       )}
       {over && <div className="drop" aria-hidden />}
-      <header className="bar">
-        <div className="bar-side">
-          {original && canEdit ? (
-            <Menu
-              label="File"
-              trigger={
-                <button type="button" className="pill is-words">
-                  <Icon name={KINDS[kindOf(original.name, original.type)].icon} />
-                  <span>{original.name}</span>
-                  <Icon name={ArrowDown01Icon} size={14} />
-                </button>
-              }
-            >
-              <Item icon={PencilEdit02Icon} onSelect={() => setRenaming(true)}>
-                Rename
-              </Item>
-              <Item icon={Upload04Icon} disabled={!!sending} onSelect={() => picker.current?.click()}>
-                Replace with another file
-              </Item>
-            </Menu>
-          ) : (
-            <h1 className="pill is-words">
-              <Icon name={original ? KINDS[kindOf(original.name, original.type)].icon : File01Icon} />
-              <span>{original?.name ?? "Preview"}</span>
-            </h1>
-          )}
-        </div>
-        <div className="bar-side">
-          {state && !canEdit && (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
-          )}
-          {original && (
-            <div className="pill">
-              <IconButton icon={Download04Icon} label="Download" onClick={() => void download()} />
-            </div>
-          )}
-        </div>
-      </header>
+      <Bar
+        left={
+          <>
+            {original && canEdit ? (
+              <Menu
+                label="File"
+                trigger={
+                  <button type="button" className="pill is-words">
+                    <Icon name={KINDS[kindOf(original.name, original.type)].icon} />
+                    <span>{original.name}</span>
+                    <Icon name={ArrowDown01Icon} size={14} />
+                  </button>
+                }
+              >
+                <Item icon={PencilEdit02Icon} onSelect={() => setRenaming(true)}>
+                  Rename
+                </Item>
+                <Item icon={Upload04Icon} disabled={!!sending} onSelect={() => picker.current?.click()}>
+                  Replace with another file
+                </Item>
+              </Menu>
+            ) : (
+              <h1 className="pill is-words">
+                <Icon name={original ? KINDS[kindOf(original.name, original.type)].icon : File01Icon} />
+                <span>{original?.name ?? "Preview"}</span>
+              </h1>
+            )}
+          </>
+        }
+        right={
+          <>
+            {state && !canEdit && (
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            )}
+            {original && (
+              <div className="pill">
+                <IconButton icon={Download04Icon} label="Download" onClick={() => void download()} />
+              </div>
+            )}
+          </>
+        }
+      />
       {sending && original && (
         <div className="sending card" role="status">
           <p>{sending.name}</p>

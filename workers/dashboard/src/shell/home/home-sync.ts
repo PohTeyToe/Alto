@@ -15,7 +15,7 @@ import { fromOtherDevice } from "../../apps/install/opened";
 import { invalidateApps, listApps, notifyAppsChanged, onAppsChanged } from "../../apps/records/store";
 import { movedFromOf, type AppSummary } from "../../apps/records/model";
 import { accountNow, loadAccount, onAccountChanged } from "../../account/session";
-import { APPS, LIVE_FILES, META, done, req, transaction } from "../../lib/db";
+import { APPS, LIVE_FILES, META, done, req, transaction } from "../../platform/storage/db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "../../lib/first-open";
@@ -24,7 +24,7 @@ import { say } from "../../lib/say";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { HOME_OF, personHere } from "../../lib/person-here";
 import type { LiveFile } from "../../files/livefile/records";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 
 /** What this browser keeps of an account's Home. */
 interface Kept {
@@ -107,7 +107,7 @@ async function onHome<T>(fn: (tx: Tx) => Promise<{ changed?: boolean; answer: T 
   }
 }
 
-/** The files hidden on this device are kept in the same list as Home's icons off it (lib/db.ts HOME_HIDDEN): they are none of Home's. */
+/** The files hidden on this device are kept in the same list as Home's icons off it (platform/storage/db.ts HOME_HIDDEN): they are none of Home's. */
 const files = (home: SavedHome) => (home.hidden ?? []).filter((k) => parseLiveWorkerId(k));
 /**
  * Whether an app here that nobody asked to have on every device is this browser's alone (LocalHome's `foreign`), by what

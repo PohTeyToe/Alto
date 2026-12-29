@@ -1,4 +1,4 @@
-import { LIVE_FILES, META, committed, done, req, store } from "../../lib/db";
+import { LIVE_FILES, META, committed, done, req, store } from "../../platform/storage/db";
 import { parseLiveWorkerId } from "../../lib/live-workers/model";
 import { movePin } from "../../lib/pinned";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, listLiveFiles, owned, putLiveFile, getLiveFile } from "./records";
