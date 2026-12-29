@@ -6,6 +6,17 @@ export const LINGER_MS = 1200;
 /** How long it then has to go: one that hangs in its last handler goes with its frame. */
 const GO_MS = 1000;
 const going = new WeakMap<HTMLIFrameElement, Promise<void>>();
+const sent = new WeakSet<HTMLIFrameElement>();
+/** Whether the frame's page was sent away: it still names the app in its `src`, but there is no page to ask. */
+export const hasLeft = (iframe: HTMLIFrameElement): boolean => sent.has(iframe);
+/**
+ * The frame's page goes to about:blank in its own place. Not by `src`: on a frame that has loaded, that adds a step to the
+ * browser's history, so Forward is lost, and the next Back only undoes it and nothing moves.
+ */
+export function sendAway(iframe: HTMLIFrameElement): void {
+  sent.add(iframe);
+  iframe.contentWindow?.location.replace("about:blank");
+}
 
 /**
  * Takes an app's frame out of the page, the one way for all of them: hidden at once, it goes to about:blank first and is removed as
@@ -28,7 +39,7 @@ export function leaveFrame(iframe: HTMLIFrameElement): Promise<void> {
     if (!iframe.isConnected) return out();
     iframe.addEventListener("load", out);
     iframe.style.display = "none";
-    iframe.src = "about:blank";
+    sendAway(iframe);
   });
   going.set(iframe, gone);
   return gone;
@@ -45,7 +56,7 @@ export const appsLeave = (): Promise<unknown> =>
       (frame) =>
         new Promise((left) => {
           frame.addEventListener("load", left, { once: true });
-          frame.src = "about:blank";
+          sendAway(frame);
         }),
     ),
   );

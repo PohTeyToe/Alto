@@ -223,8 +223,6 @@ const NOTICE_AGAIN_MS = 24 * 60 * 60 * 1000;
 /** How long something a page wrote may stay unsaved, with the app waiting to move on it, before the tab says so. */
 const UNSAVED_MS = 3 * 60 * 1000;
 
-/** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
-
 /**
  * Open tabs' panes. Only active, side-window, start-page, and recently used
  * ("awake", src/shell/tabs/tabs.ts) app tabs keep an iframe mounted; older or idle

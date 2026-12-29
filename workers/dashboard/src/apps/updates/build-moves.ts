@@ -2,6 +2,7 @@
 // record and sandbox every tab of this browser shares; each other frame of the app then moves by itself, here: at once
 // where nobody looks and nothing waits, else at its first quiet moment. What waits, the page's agent says
 // (workers/sandbox/src/in-use.ts), asked again every ASK_MS; offline, the new build may not load, so nothing moves.
+import { hasLeft } from "../../runtime/sandbox/leave-frame";
 
 /** What holds a frame on the build it runs: the agent's words ("dropped": text whose field went, never seen sent), work the shell does for it ("call"), no network ("offline"), the app's own "not now" ("app", alto.onRestart), or a page that doesn't say ("unknown"). */
 export type Waits = "typing" | "drag" | "text" | "call" | "unsent" | "dropped" | "recording" | "playing" | "picking" | "touched" | "offline" | "app" | "unknown";
@@ -27,6 +28,8 @@ const LAST_WORD_MS = 3000;
 /** Asks the page in `frame` one thing (`type`, with `more`), which its agent answers; undefined when it doesn't in `ms`. */
 function askPage(frame: HTMLIFrameElement, type: string, ms: number, more?: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
   return new Promise((resolve) => {
+    // On its way out: there is no page to ask.
+    if (hasLeft(frame)) return resolve(undefined);
     const id = crypto.randomUUID();
     let origin: string;
     try {
@@ -34,8 +37,6 @@ function askPage(frame: HTMLIFrameElement, type: string, ms: number, more?: Reco
     } catch {
       return resolve(undefined);
     }
-    // On its way out (leave-frame.ts): there is no page to ask.
-    if (origin === "null") return resolve(undefined);
     const done = (answer?: Record<string, unknown>) => {
       clearTimeout(timer);
       window.removeEventListener("message", heard);
