@@ -24,16 +24,16 @@ export async function stubServer(app: string, page: StubPage, shellDoor: Plugin,
   // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
   // (window.altoStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
-  const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
+  const clientIndex = normalizePath(join(repo, "packages/sdk/src/page/shell-ask.ts"));
   const shellAsks: Plugin = {
     name: "app-stub-asks",
     enforce: "pre",
     transform(code, id) {
       if (id.split("?")[0] !== clientIndex) return null;
-      const at = "\nfunction ask<T>(";
+      const at = "\nexport function ask<T>(";
       if (code.split(at).length !== 2) throw new Error(`app-stub: no one ask() in ${clientIndex} to stand in for.`);
       return `${code.replace(at, "\nfunction shellAsk<T>(")}
-function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: number, transfer?: Transferable[]): Promise<T> {
+export function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: number, transfer?: Transferable[]): Promise<T> {
   const stub = (globalThis as { altoStub?: { ask(type: string, data: Record<string, unknown>): Promise<T> | undefined } }).altoStub;
   return stub?.ask(type, data) ?? shellAsk<T>(type, data, timeoutMs, transfer);
 }
