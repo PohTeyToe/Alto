@@ -4,11 +4,11 @@
 // reads, no DMs, no account or identity changes, no calls passed on to other services.
 //
 // That holds twice. `check` lets only those three calls through, and the sign-in itself asks the person's server for
-// no more than writing records (workers/cloud/atproto-client.ts), so a token Alto holds can't do more either.
+// no more than writing records (workers/cloud/integrations/connections/atproto-client.ts), so a token Alto holds can't do more either.
 //
 // Each person's account is on a server of their own (their PDS), found from their handle, so there is no client to
 // register ahead: Alto is a public OAuth client whose metadata each shell origin serves at /atproto-client.json
-// (workers/cloud/atproto-client.ts). Sign-ins are bound to a key that stays in the account (DPoP), and a PDS ends a public
+// (workers/cloud/integrations/connections/atproto-client.ts). Sign-ins are bound to a key that stays in the account (DPoP), and a PDS ends a public
 // client's sign-in after two weeks: the person connects again.
 //
 // The OAuth client is @atcute/oauth-node-client (PAR, PKCE, DPoP with server nonces, refresh), over web crypto and
@@ -23,9 +23,9 @@ import {
   WebDidDocumentResolver,
   WellKnownHandleResolver,
 } from "@atcute/identity-resolver";
-import { parseAtproto } from "../../packages/app-bundle/src/swbn/manifest";
+import { parseAtproto } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
+import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "../../connections";
 
 const REFUSALS = PROVIDER_REFUSALS.atproto;
 
@@ -205,7 +205,7 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
   };
 }
 
-/** The Atmosphere account's row of the provider table (workers/cloud/providers.ts). */
+/** The Atmosphere account's row of the provider table (workers/cloud/integrations/connections/providers.ts). */
 export const atproto: Provider = {
   id: "atproto",
   label: "Atmosphere account",

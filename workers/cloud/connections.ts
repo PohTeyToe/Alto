@@ -1,9 +1,9 @@
 // Connections: a person's accounts at other services, held by Alto
 // and used by apps that never see a credential. There are two kinds:
 //
-// - a provider's (workers/cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
-//   GitHub (workers/cloud/github.ts) is one OAuth client registered Alto-wide (githubSession); an Atmosphere account
-//   (workers/cloud/atproto.ts) is on a server of the person's own. The account sees one shape for both: ProviderSession.
+// - a provider's (workers/cloud/integrations/connections/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
+//   GitHub (workers/cloud/integrations/connections/github.ts) is one OAuth client registered Alto-wide (githubSession); an Atmosphere account
+//   (workers/cloud/integrations/connections/atproto.ts) is on a server of the person's own. The account sees one shape for both: ProviderSession.
 // - a custom one: a server the person chose (an MCP server, an API), with a key they typed into Alto's own dialog or
 //   a sign-in Alto ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
 //
@@ -111,7 +111,7 @@ export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
 
 /**
  * The words a provider's refusals go out with: what the person or the app can do about it. The cloud's provider calls
- * (workers/cloud/github.ts, atproto.ts) and the shell's own refusals (workers/dashboard/src/runtime/sandbox/sandbox.ts) send them.
+ * (workers/cloud/integrations/connections/github.ts, atproto.ts) and the shell's own refusals (workers/dashboard/src/runtime/sandbox/sandbox.ts) send them.
  */
 export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode, string>> = {
   github: {
@@ -405,7 +405,7 @@ export interface SessionStore {
   delete(name: "token" | "states"): void;
 }
 
-/** One person's sign-in at a provider: all the account (workers/cloud/connections-account.ts) knows of how it signs in and sends. */
+/** One person's sign-in at a provider: all the account (workers/cloud/integrations/connections/account.ts) knows of how it signs in and sends. */
 export interface ProviderSession {
   /**
    * The sign-in page, which sends the browser back to `redirectUri` with a state only finish() takes, once, for 10
@@ -425,7 +425,7 @@ export interface ProviderSession {
 }
 
 /**
- * One row of the provider table (workers/cloud/providers.ts): what an app may ask a service for, and how a person signs in
+ * One row of the provider table (workers/cloud/integrations/connections/providers.ts): what an app may ask a service for, and how a person signs in
  * there. Adding a provider is adding a row; the account, the shell's routes and env.alto.connections are the same
  * for all of them.
  */
@@ -457,7 +457,7 @@ export function grantedScopes(declared: readonly string[] | undefined, allowed: 
   return declared.filter((s) => allowed.includes(s));
 }
 
-// --- What the account answers the shell (workers/cloud/connections-account.ts summary(); the shell reads it as is)
+// --- What the account answers the shell (workers/cloud/integrations/connections/account.ts summary(); the shell reads it as is)
 
 /** What a user decided for one app at one provider: allowed or not, and the scopes they allowed. */
 export interface ConnectionPolicy {

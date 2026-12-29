@@ -191,12 +191,12 @@ export {
 // Agent sessions (kit 33): the session itself (workers/cloud/agents/sessions/session-core.ts SessionCore), as Alto Cloud runs it in a
 // Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
 // agents' sign-ins (workers/cloud/files/sharing/agent-grants.ts AgentGrants); and the person's custom connections with their MCP sign-in
-// (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
+// (workers/cloud/integrations/connections/custom.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
 // only unless its place has files. Kit 40: a connection's events/poll nextPollMs paces its polls (at least 1 s).
 export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/agents/sessions/session-core";
 export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile } from "../../workers/cloud/agents/sessions/protocol";
 export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/files/sharing/agent-grants";
-export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
+export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/integrations/connections/custom";
 export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
 
 /** The web shim apps run on (ALTO_SANDBOXES' default): `{key}` is an app's label. */
@@ -275,6 +275,6 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/agents/sessions/session-core").OpenFile>>,
   Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/agents/sessions/session-core").CallRow>>,
   Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/files/sharing/agent-grants").AgentGrant>>,
-  Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
+  Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/integrations/connections/custom").CustomPlace>>,
   Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
 ];

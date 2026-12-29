@@ -3,7 +3,7 @@
 // a token or key never leaves this object except as the Authorization of a request to its own connection's host
 // (withCredential): no route returns one and nothing logs one.
 //
-// - A provider's sign-in (workers/cloud/providers.ts; GitHub, an Atmosphere account): the tokens, who it is (for Settings),
+// - A provider's sign-in (workers/cloud/integrations/connections/providers.ts; GitHub, an Atmosphere account): the tokens, who it is (for Settings),
 //   and each app's decision { allowed, scopes }.
 // - Custom connections: a server the person chose, with a key they typed or a sign-in Alto ran there (MCP's OAuth),
 //   each added for one app, and for one of its files when a LiveWorker is to use it. Their rules and sign-in are
@@ -16,10 +16,10 @@
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
-import { loggedAlarm } from "./alarm-error";
-import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
+import { loggedAlarm } from "../../alarm-error";
+import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "../../decided";
 import { DurableObject } from "cloudflare:workers";
-import { aiKeysSecret, markOf, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
+import { aiKeysSecret, markOf, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../../ai-keys";
 import {
   CUSTOM,
   Refusal,
@@ -42,11 +42,11 @@ import {
   type ProviderSummary,
   type SharedSummary,
   type StreamedResult,
-} from "./connections";
-import { CUSTOM_ROW, CustomConnections, type CustomInput } from "./custom-connections";
-import { checkEgress } from "./runtime/network/egress";
+} from "../../connections";
+import { CUSTOM_ROW, CustomConnections, type CustomInput } from "./custom";
+import { checkEgress } from "../../runtime/network/egress";
 import { PROVIDERS, providerOf } from "./providers";
-import type { ConnectionsInfo } from "../../packages/app-bundle/src/swbn/manifest";
+import type { ConnectionsInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 
 /** How long a provider gets to end a sign-in the person disconnects. */
 const END_MS = 10_000;
@@ -73,7 +73,7 @@ interface Caller {
   by?: { id: string; name?: string };
 }
 
-export type { CustomInput } from "./custom-connections";
+export type { CustomInput } from "./custom";
 
 type Refused = { refused: RefusalCode; message: string };
 

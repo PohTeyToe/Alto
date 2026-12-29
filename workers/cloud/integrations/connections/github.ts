@@ -1,15 +1,15 @@
 // GitHub, the first provider of Alto's connections (workers/cloud/connections.ts): what an app may ask
 // GitHub for, and how. The user connects GitHub once (Settings → Connections, an OAuth sign-in to Alto's GitHub App);
-// their token stays in their account (workers/cloud/connections-account.ts), and Alto makes each call for the app. Apps send
+// their token stays in their account (workers/cloud/integrations/connections/account.ts), and Alto makes each call for the app. Apps send
 // a request without credentials and get GitHub's answer back: status, a few headers, the body. No route returns the
 // token.
 //
 // This file is the rules, with no Workers imports: which requests a scope allows, which headers
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
-import { parseGithub, type GithubScope } from "../../packages/app-bundle/src/swbn/manifest";
-import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, needsRefresh, noAnswer, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
-import { randomId } from "./b64";
+import { parseGithub, type GithubScope } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, needsRefresh, noAnswer, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "../../connections";
+import { randomId } from "../../b64";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_WEB = "https://github.com";
@@ -382,7 +382,7 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
   };
 }
 
-/** GitHub's row of the provider table (workers/cloud/providers.ts). */
+/** GitHub's row of the provider table (workers/cloud/integrations/connections/providers.ts). */
 export const github: Provider = {
   id: "github",
   label: "GitHub",

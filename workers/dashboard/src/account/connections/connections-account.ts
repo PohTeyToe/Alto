@@ -1,4 +1,4 @@
-// The person's connections in their Alto account (workers/cloud/connections-account.ts), as the
+// The person's connections in their Alto account (workers/cloud/integrations/connections/account.ts), as the
 // shell reaches them. Every credential stays in the cloud; the shell starts a sign-in, finishes it with the code the
 // service sends back, takes a key in its own dialog, and relays an app frame's calls (POST
 // /api/cloud/connections/call) with what the app's signed manifest declares.

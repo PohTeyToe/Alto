@@ -43,7 +43,7 @@ import { HookRelay } from "./agents/relay/relay";
 import { SignInRenewals } from "./renewals";
 import { AiAccount } from "./ai/account";
 import { MintStore } from "./apps/publishing/mint";
-import { ConnectionsAccount } from "./connections-account";
+import { ConnectionsAccount } from "./integrations/connections/account";
 import { settleAdminChanges } from "./admin-changes";
 import { AllStorage, amount } from "./files/storage/person-storage";
 import { log } from "./platform/log";

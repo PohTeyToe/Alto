@@ -51,7 +51,7 @@ import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/platform/telemetry/error-reports";
 import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/platform/telemetry/timings";
 import { MEMBERS_ONLY } from "../cloud/identity/auth/auth";
-import { atprotoClientMetadata } from "../cloud/atproto-client";
+import { atprotoClientMetadata } from "../cloud/integrations/connections/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "./guest";

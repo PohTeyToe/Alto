@@ -6,9 +6,9 @@
 //
 // Rows: "custom-row:<id>" (one per connection), "custom-states" (sign-ins in progress), "uses:<id>" and "former:<id>"
 // (who of a file's members called through one added for a file).
-import { randomId } from "./b64";
-import { SESSION_APP } from "./agents/sessions/protocol";
-import type { Kv } from "./files/sharing/agent-grants";
+import { randomId } from "../../b64";
+import { SESSION_APP } from "../../agents/sessions/protocol";
+import type { Kv } from "../../files/sharing/agent-grants";
 import {
   ANSWER_MS,
   CONNECT_TTL_MS,
@@ -35,7 +35,7 @@ import {
   type RefusalCode,
   type StreamedResult,
   type Tokens,
-} from "./connections";
+} from "../../connections";
 
 /** How long a server gets to answer one token's revocation. */
 const REVOKE_MS = 10_000;

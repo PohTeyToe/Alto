@@ -41,7 +41,7 @@ import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type Bl
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../connections";
-import { providerOf } from "../../providers";
+import { providerOf } from "../../integrations/connections/providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { appSealKey } from "../../apps/deployment/seal-key";
@@ -5264,7 +5264,7 @@ export class AppRunner extends DurableObject<Env> {
    * webhook, the open web): "no-caller".
    *
    * - fetch { id, request }: one call through a connection, made by its owner's account with their credential
-   *   (workers/cloud/connections-account.ts). A provider's ("github") is the caller's own, under what they allowed this app.
+   *   (workers/cloud/integrations/connections/account.ts). A provider's ("github") is the caller's own, under what they allowed this app.
    *   A custom one is the one added for this file, for its owner and editors, while whoever added it is still the
    *   file's owner or an editor (#connectionsNow); otherwise "not-found". Answers { ok: { status, headers, body } }
    *   or { refused, message }.

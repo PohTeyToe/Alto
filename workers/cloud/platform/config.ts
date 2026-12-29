@@ -33,7 +33,7 @@ export interface Env extends SealingEnv {
   ALTO_TEAM_NAMES?: string;
   /** "1": files can be handed over to somebody else (hand-over.ts). Off, nobody can ask or accept; what is under way is finished. */
   ALTO_HAND_OVER?: string;
-  /** Alto's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
+  /** Alto's GitHub App (workers/cloud/integrations/connections/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   /** Alto's GitHub App's slug, for Settings' install link: a Worker secret, so a deploy's vars block leaves it. */
