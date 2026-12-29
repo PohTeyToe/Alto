@@ -1,5 +1,10 @@
 import { lay } from "alto-ui/lay";
-import { ancestorsOf, boundsOfPoints, invert, IDENTITY, makeNode, newId, nextName, placementIn, samplePath, topIndex, transformPoint, worldMatrix, type Doc, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
+import { boundsOfPoints, IDENTITY, invert, samplePath, transformPoint, worldMatrix, type Matrix } from "../../shared/model/geometry";
+import { newId } from "../../shared/model/id";
+import { makeNode, nextName } from "../../shared/model/nodes";
+import { ancestorsOf, topIndex } from "../../shared/model/tree";
+import type { Doc, PathPoint, SceneNode, TextNode, Vec } from "../../shared/model/types";
+import { placementIn } from "../model/hierarchy-ops";
 import type { Editor, Tool } from "../state/editor";
 import { measureText } from "./measure";
 

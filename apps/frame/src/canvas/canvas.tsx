@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { nodeTransform, sceneSvg, type Doc } from "../model";
+import { nodeTransform, sceneSvg } from "../../shared/model/svg";
+import type { Doc } from "../../shared/model/types";
 import { useEditor, useEditorState } from "../state/editor";
 import { Overlay } from "./overlay";
 import { TextEditor } from "./text-editor";

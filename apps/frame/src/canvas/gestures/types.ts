@@ -1,4 +1,7 @@
-import { screenToWorld, SNAP_THRESHOLD_PX, type Doc, type LineNode, type Matrix, type NodeType, type Op, type Rect, type SceneNode, type Vec, type Viewport } from "../../model";
+import type { Matrix } from "../../../shared/model/geometry";
+import type { Doc, LineNode, NodeType, Op, SceneNode } from "../../../shared/model/types";
+import { SNAP_THRESHOLD_PX } from "../../model/snapping";
+import { screenToWorld, type Rect, type Vec, type Viewport } from "../../../../shared/viewport";
 import type { Editor, EditorState } from "../../state/editor";
 import type { HandleId, SelectionFrame } from "../handles";
 

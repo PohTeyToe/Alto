@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import type { Vec } from "../model";
+import type { Vec } from "../../../shared/viewport";
 import type { Editor } from "../state/editor";
 import { endDraw, endText, pointerDownPen, startDrawGesture, startTextGesture, updateDraw, updatePenHandle } from "./gestures/create";
 import { endMove, endTransform, pointerDownMove, updateHover, updateLineEnd, updateMarquee, updateMove, updateResize, updateRotate } from "./gestures/transform";

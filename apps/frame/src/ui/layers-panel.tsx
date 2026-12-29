@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ancestorsOf, childrenOf, isAncestor, isContainer, reparentOps, type Doc, type SceneNode } from "../model";
+import { ancestorsOf, childrenOf, isAncestor, isContainer } from "../../shared/model/tree";
+import type { Doc, SceneNode } from "../../shared/model/types";
+import { reparentOps } from "../model/hierarchy-ops";
 import { deleteSelection } from "../state/actions";
 import { useEditor, useEditorState } from "../state/editor";
 import { Icon, type IconName } from "./icons";

@@ -1,7 +1,7 @@
 import { AppName } from "alto-ui/app-name";
 import { useEffect, useRef, useState } from "react";
 import { selectTool, step } from "../canvas/tools";
-import { ZOOM_STEP } from "../model";
+import { ZOOM_STEP } from "../../../shared/viewport";
 import { zoomBy, zoomTo, zoomToFit } from "../state/actions";
 import { useEditor, useEditorState, type Tool } from "../state/editor";
 import { IconButton } from "./controls";

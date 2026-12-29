@@ -1,36 +1,13 @@
-import {
-  ancestorsOf,
-  apply,
-  changesOnly,
-  childrenOf,
-  constrainAngle,
-  frameAt,
-  hitTest,
-  invert,
-  lineBetween,
-  marqueeSelect,
-  moveOps,
-  parentMatrix,
-  rectCenter,
-  reparentOps,
-  resizeOps,
-  rotateOps,
-  scaleOps,
-  selectionTarget,
-  snapAngle,
-  snapRect,
-  snapTargets,
-  topLevelIds,
-  transact,
-  transformPoint,
-  worldBounds,
-  worldMatrix,
-  type Anchor,
-  type Doc,
-  type Guide,
-  type SceneNode,
-  type Vec,
-} from "../../model";
+import { apply, changesOnly } from "../../../shared/model/apply";
+import { constrainAngle, invert, lineBetween, parentMatrix, rectCenter, snapAngle, transformPoint, worldBounds, worldMatrix } from "../../../shared/model/geometry";
+import { transact } from "../../../shared/model/transact";
+import { ancestorsOf, childrenOf, topLevelIds } from "../../../shared/model/tree";
+import type { Doc, SceneNode, Vec } from "../../../shared/model/types";
+import { reparentOps } from "../../model/hierarchy-ops";
+import { frameAt, hitTest, marqueeSelect, selectionTarget } from "../../model/hit";
+import { moveOps } from "../../model/layout-ops";
+import { snapRect, snapTargets, type Anchor, type Guide } from "../../model/snapping";
+import { resizeOps, rotateOps, scaleOps } from "../../model/transform-ops";
 import { selectionBounds } from "../../state/actions";
 import type { Editor } from "../../state/editor";
 import { HANDLES, normalizeRect, resizeBox, selectionFrame, type HandleId } from "../handles";

@@ -15,7 +15,11 @@
 // with nothing written.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { apply, emptyDoc, parseNode, parseOps, transact, treeError, type Op, type SceneNode, type Vec } from "../../shared/model";
+import { apply } from "../../shared/model/apply";
+import { emptyDoc } from "../../shared/model/nodes";
+import { parseNode, parseOps, treeError } from "../../shared/model/serialize";
+import { transact } from "../../shared/model/transact";
+import type { Op, SceneNode, Vec } from "../../shared/model/types";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
 import { notDone } from "alto-ui/as-seen";

@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { exportNodes, type ExportFormat } from "../canvas/export";
 import { measureText } from "../canvas/measure";
-import { normalizeAngle, resizeOps, transact, type AlignMode, type Doc, type Fill, type FontFamily, type LayoutDirection, type NodeProps, type Op, type SceneNode, type Stroke, type TextAlign } from "../model";
+import { normalizeAngle } from "../../shared/model/geometry";
+import { transact } from "../../shared/model/transact";
+import type { Doc, Fill, FontFamily, LayoutDirection, NodeProps, Op, SceneNode, Stroke, TextAlign } from "../../shared/model/types";
+import type { AlignMode } from "../model/layout-ops";
+import { resizeOps } from "../model/transform-ops";
 import { alignSelection, distributeSelection } from "../state/actions";
 import { useEditor, useEditorState } from "../state/editor";
 import { ColorSwatch, HexField, IconButton, NumberField, Section, Segmented, SelectField } from "./controls";

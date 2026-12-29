@@ -1,4 +1,5 @@
-import { exportSvg, type Doc } from "../model";
+import { exportSvg } from "../../shared/model/svg";
+import type { Doc } from "../../shared/model/types";
 import { measureText } from "./measure";
 
 export type ExportFormat = "png1" | "png2" | "svg";

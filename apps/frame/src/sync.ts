@@ -3,7 +3,11 @@
 import { MOVING } from "alto-ui/move-in";
 import type { Statewire } from "statewire";
 import type { Commands, Presence, State } from "../backend/src/host";
-import { apply, emptyDoc, transact, treeError, type Vec } from "./model";
+import { apply } from "../shared/model/apply";
+import { emptyDoc } from "../shared/model/nodes";
+import { treeError } from "../shared/model/serialize";
+import { transact } from "../shared/model/transact";
+import type { Vec } from "../../shared/viewport";
 
 /**
  * Statewire's optimistic reducer: the file's nodes as the server has them, with each of this page's batches it hasn't

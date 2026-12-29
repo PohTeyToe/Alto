@@ -1,20 +1,8 @@
 import type { ReactNode } from "react";
-import {
-  boxCorners,
-  childrenOf,
-  matrixRotation,
-  multiply,
-  pathData,
-  round,
-  transformPoint,
-  worldMatrix,
-  worldToScreen,
-  type Doc,
-  type Matrix,
-  type SceneNode,
-  type Vec,
-  type Viewport,
-} from "../model";
+import { boxCorners, matrixRotation, multiply, pathData, round, transformPoint, worldMatrix, type Matrix } from "../../shared/model/geometry";
+import { childrenOf } from "../../shared/model/tree";
+import type { Doc, SceneNode } from "../../shared/model/types";
+import { worldToScreen, type Vec, type Viewport } from "../../../shared/viewport";
 import { useEditorState } from "../state/editor";
 import { CORNERS, HANDLES, HANDLE_SIZE, ROTATE_ZONE, handleCursor, selectionFrame, type HandleId } from "./handles";
 

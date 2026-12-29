@@ -1,5 +1,7 @@
 import { useEffect } from "react";
-import { childrenOf, type TextNode } from "../model";
+import { childrenOf } from "../../shared/model/tree";
+import type { TextNode } from "../../shared/model/types";
+import { ZOOM_STEP } from "../../../shared/viewport";
 import {
   copySelection,
   deleteSelection,
@@ -16,7 +18,6 @@ import {
   zoomTo,
   zoomToFit,
 } from "../state/actions";
-import { ZOOM_STEP } from "../model";
 import type { Editor, Tool } from "../state/editor";
 import { finishPen, selectTool, startTextEdit } from "./tools";
 

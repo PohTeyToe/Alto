@@ -3,7 +3,8 @@
 // (shared-file.tsx). The editor works on a pure document model (model/) whose every change is a batch of ops with its
 // inverse, so undo is a batch and a shared file sends the same batches.
 import "./styles.css";
-import { alto, CloudError } from "@alto-os/sdk";
+import { alto } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App, Problem } from "./app";
@@ -39,7 +40,7 @@ async function page(): Promise<ReactNode> {
     return <SharedFile worker={worker} viewport={fileStorage(`${id}:viewport`)} {...(kept !== undefined && { kept: { id, load: fileStorage(id).load, forget: (json) => forgetDesign(id, json) } })} />;
   } catch (error) {
     console.error("[frame] couldn't open the shared file:", error);
-    return <Problem title="This design can't be opened" text={error instanceof CloudError || error instanceof Error ? error.message : String(error)} />;
+    return <Problem title="This design can't be opened" text={errorText(error)} />;
   }
 }
 

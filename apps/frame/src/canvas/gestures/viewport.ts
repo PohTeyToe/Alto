@@ -1,4 +1,4 @@
-import { zoomAround, type Vec } from "../../model";
+import { zoomAround, type Vec } from "../../../../shared/viewport";
 import type { Editor } from "../../state/editor";
 import { distance, WHEEL_ZOOM_SPEED, type Gesture, type GestureEvent } from "./types";
 

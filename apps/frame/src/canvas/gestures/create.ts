@@ -1,4 +1,10 @@
-import { constrainAngle, frameAt, lineBetween, makeNode, nextName, topIndex, transact, transformPoint, worldToScreen, type SceneNode, type Vec } from "../../model";
+import { constrainAngle, lineBetween, transformPoint } from "../../../shared/model/geometry";
+import { makeNode, nextName } from "../../../shared/model/nodes";
+import { transact } from "../../../shared/model/transact";
+import { topIndex } from "../../../shared/model/tree";
+import type { SceneNode } from "../../../shared/model/types";
+import { frameAt } from "../../model/hit";
+import { worldToScreen, type Vec } from "../../../../shared/viewport";
 import type { Editor } from "../../state/editor";
 import { normalizeRect } from "../handles";
 import { newTextNode, startTextEdit, worldToParent } from "../tools";

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { screenToWorld, worldToScreen, type SceneNode, type Vec } from "../model";
+import type { SceneNode } from "../../shared/model/types";
+import { screenToWorld, worldToScreen, type Vec } from "../../../shared/viewport";
 import { useEditor, useEditorState } from "../state/editor";
 import type { Peer } from "../sync";
 import { Outline } from "./overlay";

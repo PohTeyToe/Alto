@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { commitFirst, escapes } from "alto-ui/keys";
 import { onPageAway } from "alto-ui/on-page-away";
-import { FONT_STACKS, LINE_HEIGHT, multiply, worldMatrix } from "../model";
+import { multiply, worldMatrix } from "../../shared/model/geometry";
+import { FONT_STACKS, LINE_HEIGHT } from "../../shared/model/text";
 import { useEditor, useEditorState } from "../state/editor";
 import { measureText } from "./measure";
 import { commitTextEdit, saveTextEdit } from "./tools";

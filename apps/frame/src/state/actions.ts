@@ -1,25 +1,11 @@
-import {
-  alignOps,
-  childrenOf,
-  copyNodes,
-  deleteOps,
-  distributeOps,
-  duplicateOps,
-  fitRect,
-  groupOps,
-  moveOps,
-  parseClipboard,
-  pasteOps,
-  reorderOps,
-  ungroupOps,
-  unionRects,
-  worldBounds,
-  zoomAround,
-  type AlignMode,
-  type Doc,
-  type Rect,
-  type SceneNode,
-} from "../model";
+import { unionRects, worldBounds } from "../../shared/model/geometry";
+import { parseClipboard } from "../../shared/model/serialize";
+import { childrenOf } from "../../shared/model/tree";
+import type { Doc, SceneNode } from "../../shared/model/types";
+import { copyNodes, duplicateOps, pasteOps } from "../model/clipboard-ops";
+import { deleteOps, groupOps, reorderOps, ungroupOps } from "../model/hierarchy-ops";
+import { alignOps, distributeOps, moveOps, type AlignMode } from "../model/layout-ops";
+import { fitRect, zoomAround, type Rect } from "../../../shared/viewport";
 import type { Editor } from "./editor";
 
 /** Offset for Cmd+D copies, in world units. */
