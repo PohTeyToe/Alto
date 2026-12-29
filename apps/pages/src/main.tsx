@@ -554,7 +554,7 @@ async function listPages(ready: (names: Listed[]) => boolean): Promise<Listed[]>
   const names = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
   if (!ready(names)) return [];
   let timer: ReturnType<typeof setTimeout>;
-  const deadline = new Promise<undefined>((done) => (timer = setTimeout(done, ABOUT_MS)));
+  const deadline = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), ABOUT_MS)));
   const pages = await Promise.all(
     names.map(async (named): Promise<Listed> => {
       const { file } = named;
