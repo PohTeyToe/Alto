@@ -1,8 +1,8 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { useSyncExternalStore, type ReactElement } from "react";
+import { MAC } from "../input/keys";
 
-// A server may have no navigator.
-export const MAC = /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform);
+export { MAC };
 const never = () => () => {};
 /** Whether this is a Mac, for what draws a shortcut. A server doesn't know whose page it draws, so there it is no. */
 export const useMac = () => useSyncExternalStore(never, () => MAC, () => false);

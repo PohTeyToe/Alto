@@ -3,10 +3,10 @@
 // ground draws a band, and the things it touches are picked; Shift or ⌘ with a press on one takes it in or lets it go.
 // A touch scrolls instead.
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { MAC } from "./keys";
 
 /** How far the mouse moves before a press on the ground is a drag. */
 const SLOP = 4;
-const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 /** Whether a press is one that picks: with Shift, or with ⌘ (Ctrl where there is no ⌘). */
 export const chooses = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => e.shiftKey || (MAC ? e.metaKey : e.ctrlKey);

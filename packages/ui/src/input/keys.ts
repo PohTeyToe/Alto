@@ -1,5 +1,8 @@
 // Keys the way Alto's apps read them (alto-ui/keys: no components come with it).
 
+/** Whether this browser reports a Mac or iOS keyboard (⌘ rather than Ctrl). A server has no navigator. */
+export const MAC = /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform);
+
 /** A keydown's input-method fields, on the native event or a React one (whose `nativeEvent` is read when it has one). */
 export type ImeKey = { key?: string; keyCode?: number; isComposing?: boolean; nativeEvent?: { key?: string; keyCode?: number; isComposing?: boolean } };
 
