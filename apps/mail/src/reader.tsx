@@ -1,0 +1,176 @@
+import type { LiveWorker } from "@alto-os/sdk";
+import { Button } from "alto-ui";
+import { ago } from "alto-ui/ago";
+import { Boundary } from "alto-ui/boundary";
+import { errorText } from "alto-ui/error-text";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { callDirect } from "../../shared/direct";
+import type { Kept, MailMessage } from "../backend/src/index";
+import { keptGet, keptPut } from "./kept";
+import { safeMailHtml } from "./safe-html";
+
+export const shortDate = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
+};
+const fullDate = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
+/** "Ann Lee <ann@x.com>" → "Ann Lee". */
+export const nameOf = (from: string) => from.replace(/<[^>]*>/, "").replace(/"/g, "").trim() || from;
+
+// ---- A message's body
+
+/** An email as the text that came with it. */
+const Words = ({ text }: { text?: string }) => <pre className="whitespace-pre-wrap font-sans text-body [overflow-wrap:anywhere]">{text || "(No text)"}</pre>;
+
+/** The email's HTML in a shadow root: its styles stay inside, and nothing in it can load or run. Its text, where the HTML shows nothing. */
+function MailHtml({ html, text }: { html: string; text?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [blocked, setBlocked] = useState(0);
+  const [empty, setEmpty] = useState(false);
+  useLayoutEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    const safe = safeMailHtml(html);
+    setEmpty(!safe);
+    setBlocked(safe?.blocked ?? 0);
+    if (!safe) return root.replaceChildren();
+    const style = document.createElement("style");
+    style.textContent = ":host{display:block;color:#111;background:#fff;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.mail-body{padding:16px;overflow-x:auto}img{max-width:100%;height:auto}table{max-width:100%}";
+    const body = document.createElement("div");
+    body.className = "mail-body";
+    body.append(safe.body);
+    root.replaceChildren(style, body);
+  }, [html]);
+  return (
+    <>
+      {blocked > 0 && <p className="px-1 pb-2 text-meta text-muted-foreground">{blocked === 1 ? "1 image or style wasn't loaded" : `${blocked} images or styles weren't loaded`}, so the sender can't see you opened it.</p>}
+      {empty && <Words text={text} />}
+      {/* contain:paint keeps the email's position:fixed boxes inside. On a light-DOM wrapper: the email's own CSS can
+          restyle the host (:host, !important) but never its ancestors. */}
+      <div className="[contain:paint]" hidden={empty}>
+        <div ref={ref} className="overflow-hidden rounded-lg border" />
+      </div>
+    </>
+  );
+}
+
+function MessageBody({ message }: { message: MailMessage }) {
+  const [asText, setAsText] = useState(!message.html);
+  return (
+    <div>
+      {message.html && (
+        <div className="flex justify-end pb-1">
+          <Button variant="ghost" size="sm" onClick={() => setAsText(!asText)}>
+            {asText ? "Show formatted" : "Show plain text"}
+          </Button>
+        </div>
+      )}
+      {asText || !message.html ? (
+        <Words text={message.text} />
+      ) : (
+        <Boundary of={message.html} instead={<Words text={message.text} />}>
+          <MailHtml html={message.html} text={message.text} />
+        </Boundary>
+      )}
+      {message.attachments.length > 0 && (
+        <ul className="pt-3 text-meta text-muted-foreground">
+          {message.attachments.map((a, i) => (
+            <li key={i}>
+              {a.filename}
+              {a.size ? ` · ${Math.max(1, Math.round(a.size / 1024))} KB` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---- One message and its thread
+
+function useMessage(worker: LiveWorker, id: string | undefined) {
+  const [shown, setShown] = useState<{ id: string; message: MailMessage; at: number; stale?: string }>();
+  const [problem, setProblem] = useState<string>();
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    setProblem(undefined);
+    void keptGet<{ message: MailMessage; at: number }>(worker.id, `message:${id}`).then((k) => live && k && setShown((s) => (s?.id === id ? s : { id, ...k })));
+    callDirect<Kept<{ message: MailMessage }>>(worker, "message", id)
+      .then((r) => {
+        if (!live) return;
+        setShown({ id, message: r.message, at: r.at, ...(r.stale && { stale: r.stale }) });
+        void keptPut(worker.id, `message:${id}`, { message: r.message, at: r.at });
+      })
+      .catch((e) => live && setProblem(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [worker, id]);
+  return { message: shown?.id === id ? shown : undefined, problem };
+}
+
+export function Reader({ worker, id, onOpen, onBack }: { worker: LiveWorker; id: string; onOpen: (id: string) => void; onBack: () => void }) {
+  const { message: shown, problem } = useMessage(worker, id);
+  const m = shown?.message;
+  return (
+    <article className="min-w-0 flex-1 overflow-y-auto px-gutter pb-10">
+      <div className="sticky top-0 z-[1] flex items-center gap-2 bg-background py-2 md:hidden">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          Back
+        </Button>
+      </div>
+      {!m && <p className="py-6 text-center text-muted-foreground">{problem ?? "Opening…"}</p>}
+      {m && (
+        <>
+          <h2 className="pt-4 text-title [overflow-wrap:anywhere]">{m.subject || "(No subject)"}</h2>
+          <div className="py-3 text-meta text-muted-foreground">
+            <p className="text-body text-foreground">{m.from}</p>
+            {m.to && <p>To {m.to}</p>}
+            {m.cc && <p>Cc {m.cc}</p>}
+            <p>
+              {fullDate(m.date)}
+              {m.account && ` · ${m.account}`}
+              {m.url && (
+                <>
+                  {" · "}
+                  <a className="underline underline-offset-2" href={m.url} target="_blank" rel="noopener noreferrer">
+                    Open in {m.id.startsWith("microsoft") ? "Outlook" : "Gmail"}
+                  </a>
+                </>
+              )}
+            </p>
+            {shown.stale && <p className="text-destructive">Last updated {ago(shown.at)}. {shown.stale}</p>}
+          </div>
+          <MessageBody key={m.id} message={m} />
+          {m.thread.length > 1 && (
+            <section className="pt-6">
+              <h3 className="pb-1 text-meta font-medium text-muted-foreground">This thread ({m.thread.length})</h3>
+              {m.thread.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`block w-full border-b py-2 text-left ${t.id === m.id ? "font-medium" : "hover:bg-muted"}`}
+                  onClick={() => t.id !== m.id && onOpen(t.id)}
+                  aria-current={t.id === m.id}
+                >
+                  <span className="flex gap-2 text-meta">
+                    <span className="min-w-0 flex-1 truncate">{nameOf(t.from)}</span>
+                    <span className="text-muted-foreground">{shortDate(t.date)}</span>
+                  </span>
+                  <span className="block truncate text-meta text-muted-foreground">{t.snippet}</span>
+                </button>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
