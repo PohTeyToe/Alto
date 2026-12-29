@@ -320,6 +320,104 @@ You can see each other type. Pages combines edits to different parts of a paragr
 ## Every command
 Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
   },
+  {
+    name: "Project plan",
+    icon: "🚀",
+    about: "What you're making, who does what, and what comes when.",
+    text: `> [!NOTE] **In one sentence:** what this is, and who it is for.
+## Why now
+What gets better once this is done, and what happens if nobody does it.
+## Done looks like
+- [ ] Something you could show someone
+- [ ] A number that moved
+## Milestones
+| Milestone | Who | When | Status |
+| --- | --- | --- | --- |
+| First version to try |  |  | Not started |
+| Shown to five people |  |  | Not started |
+| Out to everyone |  |  | Not started |
+## Risks
+- What could stop this, and what we'd do then
+## Not doing
+- Good ideas for another time`,
+  },
+  {
+    name: "Weekly plan",
+    icon: "📅",
+    about: "The week on one page: what matters, day by day.",
+    text: `## This week
+> [!TIP] The one thing that makes the week a good one:
+## Days
+- **Monday**
+- **Tuesday**
+- **Wednesday**
+- **Thursday**
+- **Friday**
+## To do
+- [ ] The hardest thing first
+- [ ] Something I've put off
+- [ ] Something small
+## Looking back
+What went well, what didn't, and what to change next week.`,
+  },
+  {
+    name: "Meeting notes",
+    icon: "🗓️",
+    about: "Who was there, what was decided, and who does what next.",
+    text: `## Attendees
+-
+## Agenda
+1.
+## Notes
+-
+## Decisions
+-
+## Action items
+- [ ] `,
+  },
+  {
+    name: "Decision",
+    icon: "⚖️",
+    about: "A choice, its options and why you picked one.",
+    text: `> [!NOTE] **Decision:** not made yet. **By:** who decides, and when.
+## The question
+What we have to choose, in a sentence or two, and why it can't wait.
+## Options
+| Option | Good | Bad | Cost |
+| --- | --- | --- | --- |
+| The first one |  |  |  |
+| The other one |  |  |  |
+| Do nothing |  |  |  |
+## What we picked, and why
+The reason, so that nobody has to guess it in a year.
+## Next steps
+- [ ] Tell everyone it touches
+- [ ] Look at it again in three months`,
+  },
+  {
+    name: "Travel plan",
+    icon: "🧳",
+    about: "Bookings, days and what to pack for a trip.",
+    text: `## Booked
+| What | When | Where | Number |
+| --- | --- | --- | --- |
+| Getting there |  |  |  |
+| Place to stay |  |  |  |
+| Getting home |  |  |  |
+## Day by day
+### Day 1
+- Arrive, drop the bags, walk around
+### Day 2
+- One thing planned, the rest open
+### Day 3
+- What we'd be sad to miss
+## Pack
+- [ ] Passport
+- [ ] Charger
+- [ ] Something warm
+## Good to know
+- Money, tickets for getting around, a word or two of the language`,
+  },
   PROJECT,
   {
     name: "Components",
@@ -344,21 +442,6 @@ ${PIECES.map((p, i) => `\`\`\`html grid ${p.name}\n${p.html}\n\`\`\`\n${i % 2 ? 
 > What someone asks for
 What a good answer to that looks like.
 ## Before finishing
-- [ ] `,
-  },
-  {
-    name: "Meeting notes",
-    icon: "🗓️",
-    about: "Who was there, what was decided, and who does what next.",
-    text: `## Attendees
--
-## Agenda
-1.
-## Notes
--
-## Decisions
--
-## Action items
 - [ ] `,
   },
 ];
