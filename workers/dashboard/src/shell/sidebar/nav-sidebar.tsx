@@ -593,6 +593,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     const here = files.flatMap((f) => f.liveFile ?? []);
     const apps = new Set(files.filter((f) => f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
     return (f: HomeFile) => apps.has(f);
+  const inPinned = off.includes("pinned") ? none : pins;
   }, [files]);
   // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
   // A home file on a host says only the last.
@@ -608,7 +609,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const recents = useMemo(
     (): Recent[] => [
       ...files.flatMap((file): Recent[] => {
-        if (isApp(file) || pins.includes(file.key)) return [];
+        if (isApp(file) || inPinned.includes(file.key)) return [];
         // In one list are all of them, also the ones never opened here.
         if (by === "list") return [{ kind: "file", at: saved(file), used: Math.max(file.at ?? 0, saved(file)), name: file.title, file }];
         return file.at ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [];
@@ -616,7 +617,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       // An app only opened, which isn't in Apps. It has nothing to change, so it stays where it came in: by when it was
       // first opened here. Not one that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {
-        if (pins.includes(appPin(app.id))) return [];
+        if (inPinned.includes(appPin(app.id))) return [];
         if (!app.brought) {
           if (by !== "list" || above(app)) return [];
           const at = added[app.id] ?? app.addedAt;
@@ -629,7 +630,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
     ],
-    [files, isApp, ran, drafts, installed, pins, apps, opened, by, added, above],
+    [files, isApp, ran, drafts, installed, inPinned, apps, opened, by, added, above],
   );
   /** The types of file there are, for Filter by. The apps and the drafts are after them. */
   const types = useMemo(() => typesOf(files.filter((f) => !isApp(f))), [files, isApp]);
@@ -677,8 +678,8 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
           used: Math.max(opened[app.id]?.last ?? 0, added[app.id] ?? 0, ...its.map((f) => f.at ?? 0)),
         };
       })
-      .filter(({ app, files: its }) => (by === "app" && its.length > 0) || (own.has(app.id) && !pins.includes(appPin(app.id)) && !above(app)));
-  }, [apps, files, isApp, pins, opened, added, above, by]);
+      .filter(({ app, files: its }) => (by === "app" && its.length > 0) || (own.has(app.id) && !inPinned.includes(appPin(app.id)) && !above(app)));
+  }, [apps, files, isApp, inPinned, opened, added, above, by]);
   /** The ones its filter leaves. */
   const own = useMemo(() => {
     // An app all of whose files are of types that are off is left out with them.
