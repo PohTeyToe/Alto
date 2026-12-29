@@ -1,7 +1,7 @@
 // Settings → AI & voice, what this device keeps: the provider keys saved here and the choices. They live, as they were
 // typed, in the shell's IndexedDB (the dashboard origin), never in an app's origin, a bundle or a log line. Apps never
 // read them: the shell makes the calls. An Anthropic key is here only when it was saved signed out: one saved signed in
-// is the account's alone (src/runtime/capabilities/ai-account.ts). An ElevenLabs key is always here, since the browser calls ElevenLabs itself.
+// is the account's alone. An ElevenLabs key is always here, since the browser calls ElevenLabs itself.
 //
 // A stopgap until Alto has a credential vault (alto#3).
 import { META, committed, req, store } from "../../platform/storage/db";

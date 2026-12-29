@@ -1,4 +1,4 @@
-// Which build a boot page's alto:loaded may stand for (src/runtime/sandbox/sandbox.ts). The boot page shares the app's origin,
+// Which build a boot page's alto:loaded may stand for. The boot page shares the app's origin,
 // whose code can answer in its place, so the shell checks the answer against what it knows itself: the build it holds,
 // or for a bundle that follows its URL and says it moved, the head the shell reads at that URL.
 
@@ -11,7 +11,7 @@ export interface LoadedClaim {
 /** The head the shell read at the app's URL, as far as this check needs it. */
 export interface ReadHead {
   did: string;
-  /** Its build hash (swbn/integrity.ts bytesHash). */
+  /** Its build hash (bytesHash). */
   hash: string;
   /** "range:" and the SHA-256 of its signed head. */
   rangeHash: string;

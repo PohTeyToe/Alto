@@ -75,7 +75,7 @@ import { appHash, isHosted } from "../../apps/bundles/bytes";
 import { readHosted, takeRead } from "../../apps/bundles/hosted";
 
 /**
- * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
+ * Whose an app's device key is here (keepKey): the person signed in to Alto, "" on a shell with no one
  * signed in; null while the sign-in can't be read (the page then keeps its own and tells the shell nothing).
  */
 async function keyOwner(): Promise<string | null> {
@@ -96,11 +96,11 @@ const NEEDS_SHARE_GESTURE = SDK_REQUESTS["alto:share-sheet"].needsClick;
 /**
  * Whether the person just clicked or typed in `iframe`: this page has transient user activation (a click or key press
  * in a frame gives it to every frame above, for a few seconds) and the focus is in that frame, not elsewhere in the
- * shell; on a touch screen Safari moves no focus, and first-open.ts pressedIn tells. A browser without
+ * shell; on a touch screen Safari moves no focus, and pressedIn tells. A browser without
  * navigator.userActivation goes by the focus alone.
  *
  * Good enough for what the person then sees and can refuse. A press in the shell counts too, once the frame has the
- * focus, and a frame can take that itself: what must follow a press in this very app goes by first-open.ts
+ * focus, and a frame can take that itself: what must follow a press in this very app goes by
  * framePresses.
  */
 function clickedIn(iframe: HTMLIFrameElement): boolean {
@@ -169,7 +169,7 @@ export interface LaunchHandlers {
    */
   onDrawn?: (drawn: boolean) => void;
   /**
-   * The app threw and its page stayed empty (workers/sandbox/src/blank.ts): the error, or null once the page shows
+   * The app threw and its page stayed empty: the error, or null once the page shows
    * something after all. Never while the shell still owes the app an answer: it may be waiting for that.
    */
   onBlank?: (error: BlankError | null) => void;
@@ -179,8 +179,8 @@ export interface LaunchHandlers {
 
 /**
  * sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in.
- * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (files/create.ts keepsFilesOnHosts).
- * needs-start: a link brought the app, and it asked for a file before the person's first press (first-open.ts).
+ * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (keepsFilesOnHosts).
+ * needs-start: a link brought the app, and it asked for a file before the person's first press.
  * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
  */
 export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account" | "needs-start";
@@ -201,13 +201,13 @@ export interface LaunchOptions {
   covers?: boolean;
   /** The live file (file) this frame runs; the SDK reads it (alto.liveFile()). */
   liveFile?: LiveFile;
-  /** The frame is a page another app shows (src/runtime/sandbox/embeds.ts): who, the selection there, and where its height goes. */
+  /** The frame is a page another app shows: who, the selection there, and where its height goes. */
   embed?: EmbedOf;
-  /** The frame only draws (picture.ts): whatever else its app asks for isn't there. The copy the boot page checked is kept all the same. */
+  /** The frame only draws: whatever else its app asks for isn't there. The copy the boot page checked is kept all the same. */
   picture?: boolean;
   /** Nor does it keep the keyboard. */
   untouched?: boolean;
-  /** The frame is the assistant's, in its panel: what it hears of what is in front (assistant.ts). No other frame has it. */
+  /** The frame is the assistant's, in its panel: what it hears of what is in front. No other frame has it. */
   front?: Front;
   /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
   hold?: () => () => void;
@@ -215,8 +215,8 @@ export interface LaunchOptions {
   looked?: () => boolean;
   /**
    * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
-   * src/shell/tabs/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
-   * and shell actions, shell-actions.ts: tabs, pickers, dialogs, sign-in, Alto's delete and fork questions), so pointing at an app never asks anything. Such a call waits;
+   * or a tab launched in the background) puts no question to them till then (permission prompts,
+   * and shell actions: tabs, pickers, dialogs, sign-in, Alto's delete and fork questions), so pointing at an app never asks anything. Such a call waits;
    * one a grant already answers doesn't, but AI, the microphone and connections, which wait even where they are allowed. A frame stopped unseen ends the waits: each is refused ("closed"), so its
    * awake hold goes too. Default: seen.
    */
@@ -227,7 +227,7 @@ export interface LaunchOptions {
    * False: it never does, and whoever launched it takes the frame away.
    */
   known?: Promise<boolean>;
-  /** CSS px of the start of the app's top row that whoever shows the frame draws over (an app by itself: its mark, src/mini/main.tsx). The app hears it in its hello (alto.markSpace()). */
+  /** CSS px of the start of the app's top row that whoever shows the frame draws over (an app by itself: its mark). The app hears it in its hello (alto.markSpace()). */
   markSpace?: number;
   /**
    * Under what the app may keep a copy of what the file shows on this device, and show that while the file can't be reached:
@@ -250,7 +250,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 
 /** Each running launch's way to hear and answer its app no more, but for its open files, where the app's last words go. */
 const quiets = new Set<() => void>();
-/** Alto stopped (main.tsx): no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
+/** Alto stopped: no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
 export const quietApps = (): void => quiets.forEach((quiet) => quiet());
 
 /**
@@ -282,7 +282,7 @@ export function launch(
   /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
   const keeps = persist || picture;
   const abort = new AbortController();
-  // An app a link brought waits for the person's first press in it for whatever needs one (first-open.ts).
+  // An app a link brought waits for the person's first press in it for whatever needs one.
   const waiting = unpressed(app);
   /** The person's presses in this app. */
   const presses = framePresses(iframe);
@@ -333,7 +333,7 @@ export function launch(
   // A file on this device it began on moves to the person's host after that, as a first open's does before the page
   // loads. The frame starts again on it, so only where nobody sees: once its pane or the window is out of sight and
   // nothing in it waits to be saved. Else the next open moves it (alto:hello), or Share, which needs it there. One that
-  // began in its page is made in it, with no new start (files/move-to-host.ts makeBegun).
+  // began in its page is made in it, with no new start (makeBegun).
   const local = !embed && app.movesIn && liveFile?.kind === "local" && !liveFile.live && !(liveFile.unmade && beginsInPage(app)) ? liveFile.id : undefined;
   const moveIn = async (): Promise<string | undefined> => {
     if (!local || !onRestart || disposed) return undefined;
@@ -349,7 +349,7 @@ export function launch(
   }
   /**
    * Runs `act`, which puts something of the shell's before the person (a dialog, a sheet, a tab, its words) for this
-   * app: once they see the frame, and within the app's limit (shell-actions.ts). Every message that does so goes through
+   * app: once they see the frame, and within the app's limit. Every message that does so goes through
    * here, through `gate` (a request that only sometimes asks), or, where it needs the person's press in the frame,
    * through refusal below: nothing else asks mayAct.
    */
@@ -374,7 +374,7 @@ export function launch(
     reportOpenRefusal(app, code, message, liveFile?.actor);
     shown(message, code);
   };
-  // Set once the app is placed (src/runtime/sandbox/origins.ts): an app still on an old label is put on its origin first, where it
+  // Set once the app is placed: an app still on an old label is put on its origin first, where it
   // starts fresh. Until then no message is the app's.
   let origin = "";
   const start = takeOpenStart();
@@ -421,7 +421,7 @@ export function launch(
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
   const capabilities = frameCapabilities({ appId: app.id, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart: !!onRestart, ports });
   const offApps = onAppsChanged(() => (latest = undefined));
-  /** Keeps what this frame's open found of its app, and reads the app again: Alto's questions say who it is by (publisher.ts), as checked now. */
+  /** Keeps what this frame's open found of its app, and reads the app again: Alto's questions say who it is by, as checked now. */
   const saveApp = async (...write: Parameters<typeof updateApp>) => {
     await updateApp(...write);
     latest = undefined;
@@ -459,7 +459,7 @@ export function launch(
       frame.openBoot(bootUrl);
       return;
     }
-    // Resolves the app's placed origin and copy key for salted origins (src/runtime/sandbox/origins.ts).
+    // Resolves the app's placed origin and copy key for salted origins.
     void bootTarget(app).then(
       ({ url, key }) => {
         if (disposed) return;
@@ -470,7 +470,7 @@ export function launch(
     );
   };
 
-  // The pages of other apps this frame shows (src/runtime/sandbox/embeds.ts), from its first alto:embed; none for a shown page.
+  // The pages of other apps this frame shows, from its first alto:embed; none for a shown page.
   let embeds: ReturnType<typeof serveEmbeds> | undefined;
   const offers = onOffer && !embed && !picture && !app.remote
     ? frameOffers({
@@ -495,7 +495,7 @@ export function launch(
       // An app from a URL: the boot page checks the origin is its URL's.
       frame.post({ type: "alto:remote", url: app.remote.url, start: app.remote.start, path: startPath });
     } else if (app.bundleUrl) {
-      // An app its host serves (src/apps/bundles/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
+      // An app its host serves: the boot page reads its head (streamed when cold), checks it like an install,
       // and the service worker streams and serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
@@ -614,10 +614,10 @@ export function launch(
 
   const handleBootError = async (data: BootErrorData) => {
     bootGen++;
-    // A stale boot page's refusal never gets here: the frame opens it once more (sandbox-frame.ts staleBootPage).
+    // A stale boot page's refusal never gets here: the frame opens it once more (staleBootPage).
     let moved = false;
     const code = data.code;
-    // Gone from its host, or below the floor its publisher's DID document sets now (workers/sandbox/src/floor.ts keepFloor): its newest build.
+    // Gone from its host, or below the floor its publisher's DID document sets now (keepFloor): its newest build.
     // One that doesn't move shows AppView's TooOld, whose Update asks again.
     if (code === "gone" || code === "below-floor") {
       // Off the boot page first: the relaunch on the new build sets the same URL, which wouldn't load it again.
@@ -637,7 +637,7 @@ export function launch(
     }
     // Only text: whatever else a message carries never reaches the page as it is.
     let problem = data.message || "Unknown error";
-    // An app read from its URL that couldn't be read (no code: boot.ts fail) and that this device has no copy
+    // An app read from its URL that couldn't be read (no code: the boot page's fail) and that this device has no copy
     // of yet: say so plainly, offline above all.
     if (app.bundleUrl && code === undefined) {
       const host = new URL(app.bundleUrl).host;
@@ -663,7 +663,7 @@ export function launch(
   /** The page told of a press since it last had another app's info shown beside it (alto:store-show). */
   let maySwap = false;
   /**
-   * Counts, once a launch, whether the app's page sends the browser's word with its keys (inject.ts): one served by an
+   * Counts, once a launch, whether the app's page sends the browser's word with its keys: one served by an
    * older service worker doesn't. For when Alto may ask for that word.
    */
   const countKey = (event: MessageEvent) => {
@@ -674,14 +674,14 @@ export function launch(
   /** Until when no link is asked about: while "Open this link?" is up, and for a minute after the second no in a row. */
   let linksQuiet = 0;
   let linkNos = 0;
-  /** Chat's calls about the person's old conversations (old-chats.ts), in this launch. */
+  /** Chat's calls about the person's old conversations, in this launch. */
   let chatsCall: ReturnType<typeof import("../../lib/old-chats").oldChats> | undefined;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
-  /** What may be signed of their words in it (sign-words.ts). */
+  /** What may be signed of their words in it. */
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
 
   const answerSdk = async (event: MessageEvent, post: FramePost): Promise<void> => {
-    // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
+    // The @alto-os/sdk SDK in the frame. Answers go
     // to this app's own origin only.
     const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
     const reply = (body: Record<string, unknown>) =>
@@ -695,7 +695,7 @@ export function launch(
     const request = sdkRequest(msg.type);
     // The Share sheet, like Settings, opens only from the person's click or key press in the app. So does the sign-in,
     // which takes the whole tab, an agent session's page in Agents, which takes the person away from the app, and a
-    // draft's page: a new one shows by itself as it is made (app-drafts.ts).
+    // draft's page: a new one shows by itself as it is made.
     if (request?.needsClick && !clickedIn(iframe)) {
       if (msg.type === "alto:share-sheet") pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
       reply({ error: "needs-user-gesture", message: request.needsClick });
@@ -732,7 +732,7 @@ export function launch(
       }
     }
     // The person's press it comes from, told as it arrives: the shell's word, over any of the page's. One press opens one
-    // app (Press.spend); without one, or for another app, Alto asks first (app-install.ts).
+    // app (Press.spend); without one, or for another app, Alto asks first.
     let press: Press | undefined;
     if (msg.type === "alto:install") {
       const likely = clickedIn(iframe);
@@ -796,7 +796,7 @@ export function launch(
 
   const connectBackend = (event: MessageEvent, post: FramePost) => {
     // The backend handle: a port the frame made. Its requests carry the
-    // token only from here on (src/runtime/backend/port.ts).
+    // token only from here on.
     const port = event.ports[0];
     const id = (event.data as { id?: unknown }).id;
     if (!port) return;
@@ -863,7 +863,7 @@ export function launch(
     presses.hear(event);
     post = visibility.track(data.id, post);
     if (type === "alto:pressed") maySwap = true;
-    // Alto's agent on each page (inject.ts) says it before anything of the app's runs.
+    // Alto's agent on each page says it before anything of the app's runs.
     if (type === "alto:hello" && data.preflight === true) (capabilities.newPage(), offers?.newPage());
     if (sdkRequest(type)) return answerSdk(event, post);
     switch (type) {
@@ -874,7 +874,7 @@ export function launch(
         if (isExploreApp(app.bundleId)) onDrawn?.(false);
         break;
       case "alto:save-key":
-        // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
+        // From the app's page: ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
         // press in its frame (it loads out of sight, or another tab is shown) it is dropped.
         if (embed || !liveFile || !clickedIn(iframe)) break;
         countKey(event);
@@ -894,11 +894,11 @@ export function launch(
       case "alto:installed":
         return watches.installed(app, data);
       case "alto:assistant-key":
-        // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
+        // From the app's page: ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
         // it, from there or from a tab of its own. In the panel it closes it.
         // Open, the panel says which app and file are in front. So where the browser says where a press was, only one in this
-        // app opens it; any other, and one from a page with an older inject.ts, only closes it. Safari and Firefox don't
+        // app opens it; any other, and one from a page with an older agent of Alto's, only closes it. Safari and Firefox don't
         // say: there a likely press opens it, or the key would do nothing for the seconds that the press on an app's icon counts.
         if (embed || !clickedIn(iframe)) break;
         countKey(event);
@@ -912,7 +912,7 @@ export function launch(
         visibility.release(data.hold);
         break;
       case "alto:gone":
-        // From the app's page (inject.ts): a file of its build is gone. An app may say it falsely; it could already ask
+        // From the app's page: a file of its build is gone. An app may say it falsely; it could already ask
         // for its newest build (alto:check-update), which is all this does.
         void moveOn();
         break;
@@ -955,7 +955,7 @@ export function launch(
       case "alto:backend":
         return connectBackend(event, post);
       case "alto:live-file": {
-        // The live file this frame runs (src/files/livefile/serve.ts): the shell
+        // The live file this frame runs: the shell
         // holds the socket and the key; the frame gets the file's messages.
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
@@ -1000,20 +1000,20 @@ export function launch(
         break;
       case "alto:error-report":
         // An error the app's page reports, filed with the host
-        // of the file it has open, or the cloud's log (src/platform/telemetry/error-filing.ts).
+        // of the file it has open, or the cloud's log.
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
       case "alto:blank":
         visibility.report(data.error);
         break;
       case "alto:perf-report":
-        // The page's slow frames and web vitals (sandbox/src/slow-spots.ts), filed under this frame's app, as its errors.
+        // The page's slow frames and web vitals, filed under this frame's app, as its errors.
         fileAppPerfReport(app, (data as { report?: unknown }).report);
         break;
       case "alto:embed":
       case "alto:embed-end":
       case "alto:selection":
-        // Another app's page shown in this one, and what is selected here (src/runtime/sandbox/embeds.ts). One level only.
+        // Another app's page shown in this one, and what is selected here. One level only.
         // Which apps the person has, and which files they may open, show in what it answers.
         if (embed || app.remote) break;
         await started();
@@ -1034,7 +1034,7 @@ export function launch(
         break;
       }
       case "alto:keep":
-        // What the app's page keeps on this device, kept here too (src/platform/storage/kept.ts): WebKit keeps the storage of an
+        // What the app's page keeps on this device, kept here too: WebKit keeps the storage of an
         // app's origin, another site than the shell's, only while Safari or the app runs. No reply.
         void keep(app.id, event.data as Record<string, unknown>);
         break;
@@ -1050,7 +1050,7 @@ export function launch(
         break;
       }
       case "alto:keep-key": {
-        // The page's device key (src/platform/storage/kept.ts keepKey), for this app and the person signed in here: never used,
+        // The page's device key (keepKey), for this app and the person signed in here: never used,
         // exported or sent anywhere by the shell. No reply.
         const msg = event.data as { key?: unknown };
         void keyOwner().then((user) => (user === null ? undefined : keepKey(app.id, user, msg)));
@@ -1070,9 +1070,9 @@ export function launch(
         break;
       }
       case "alto:sign-in-redirect": {
-        // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/identity/oauth/sign-in.ts): the whole tab goes to the file's
+        // liveWorker.oauth's signIn (host-owned sign-in): the whole tab goes to the file's
         // host's /dbcr/<the app's DID, or one it had>/start, and nowhere else (no relay). From
-        // the person's tap in the app only, with the shell's part (src/runtime/dbat/dbcr.ts): its client metadata, its
+        // the person's tap in the app only, with the shell's part: its client metadata, its
         // /dbcr/callback, and a state naming this window, which opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
@@ -1140,7 +1140,7 @@ export function launch(
     }
   };
   const handlers: SandboxFrameOptions = {
-    // The shell's theme: a choice is the frame's; System, the device's, as color-scheme.ts takes "system".
+    // The shell's theme: a choice is the frame's; System, the device's, as the shell's color scheme takes "system".
     colorScheme: theme(),
     onBootReady: () => {
       const gen = ++bootGen;
@@ -1197,7 +1197,7 @@ export function launch(
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post).catch((e: unknown) => disposed || Promise.reject(e)),
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
-  // A frame booted early (store-boot.ts) started on "system".
+  // A frame booted early started on "system".
   frame.setColorScheme(theme());
   // Explore hears whose info is open beside it.
   let heardShown: string | undefined;
@@ -1239,7 +1239,7 @@ export function launch(
       isPrivateOrigin(origin, runsOn(app))
     ) {
       path = "direct";
-      // The service worker opens the page only if it serves the build the boot page last checked (sw.ts quickOpen), and
+      // The service worker opens the page only if it serves the build the boot page last checked (quickOpen), and
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
       // service worker serves the app the boot page bound this origin to, and the app never sees it.
       frame.openDirect(directOpenUrl(origin, known.bundleHash, startPath ?? known.primaryPath, app.trust?.identity?.keys));
@@ -1256,9 +1256,9 @@ export function launch(
       boot(false, initialBootUrl);
     }
   };
-  // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
+  // Placed first, as every boot of an installed app is (bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
-  // (did-moves.ts afterMove).
+  // (afterMove).
   void import("../../apps/moves/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))

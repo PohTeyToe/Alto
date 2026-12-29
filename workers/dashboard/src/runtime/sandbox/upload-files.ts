@@ -21,15 +21,15 @@ export const STOP_UPLOAD = "stop-upload:";
 
 const MARKDOWN = { did: "did:web:alto-os.com:apps:markdown", name: "Markdown" };
 const PREVIEW = { did: "did:web:alto-os.com:apps:preview", name: "Preview" };
-/** The most Markdown's document holds (apps/markdown/backend): a longer one is kept as it is, in Preview. */
+/** The most Markdown's document holds: a longer one is kept as it is, in Preview. */
 const MARKDOWN_BYTES = 900 * 1024;
 /** The most a call's JSON takes: a request is at most 1 MB, and a little of it is the call's own. */
 const JSON_BYTES = 1024 * 1024 - 1024;
-/** Preview's parts and the most it holds (packages/ui/src/original.ts). */
+/** Preview's parts and the most it holds. */
 const PART = 1024 * 1024;
 const PREVIEW_BYTES = 500 * PART;
 const AT_ONCE = 4;
-/** The longest name a file has (workers/cloud/files/drive/tree.ts). A longer one loses its start, not its extension. */
+/** The longest name a file has. A longer one loses its start, not its extension. */
 const MAX_NAME = 120;
 
 /** A call to the file being filled: a method of its LiveWorker, or bytes put at a path. Throws the host's refusal. */

@@ -1,4 +1,4 @@
-// A file on another host (one the shell is signed in to, host-client.ts) has its own host's broker: framed here the
+// A file on another host (one the shell is signed in to) has its own host's broker: framed here the
 // first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/shell's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../../packages/shell/src/dbat";

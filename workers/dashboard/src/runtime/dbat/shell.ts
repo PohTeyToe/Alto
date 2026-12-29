@@ -1,7 +1,7 @@
-// The shell's end of DBAT (workers/dashboard/dbat.ts): this host's broker, framed once while someone is signed in, so
+// The shell's end of DBAT: this host's broker, framed once while someone is signed in, so
 // each app asks it for its own token, window to window, and the shell never holds one. The shell names itself to the
 // broker first (its own client_id): the broker serves apps only in a shell that did. Each app learns where the broker
-// is from its hello (sandbox.ts): its frame name and this origin, the only origin it accepts an answer from.
+// is from its hello: its frame name and this origin, the only origin it accepts an answer from.
 import { useEffect, useRef, useState, createElement } from "react";
 import { guestOf, loadAccount, useAccount } from "../../account/session";
 import { wasSignedIn } from "../../files/opening/last-opened";
@@ -25,7 +25,7 @@ export function brokerHello(): { frame: string; host: string } | undefined {
  */
 export async function shellBroker(): Promise<{ dbat: { frame: string; host: string } } | { signedOut: boolean }> {
   const account = await loadAccount();
-  // A guest's drafts have it too (guest.ts): the broker gives their apps a token by the guest's cookie.
+  // A guest's drafts have it too: the broker gives their apps a token by the guest's cookie.
   if ((account.status === "signed-in" || guestOf(account)) && !mounted)
     await new Promise<void>((resolve) => {
       const done = () => (clearTimeout(late), mountWaiters.delete(done), resolve());

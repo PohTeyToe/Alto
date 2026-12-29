@@ -1,4 +1,4 @@
-// A file Alto shows as a picture of itself (inline-frames.ts showFileIn: a card in Library, a widget on Home, a preview beside
+// A file Alto shows as a picture of itself (showFileIn: a card in Library, a widget on Home, a preview beside
 // the sidebar, in Search, on a start page or in Info): its app runs, and only draws. Its frame gets what drawing takes
 // and nothing else, whichever app it is and whatever the person allowed it before. The rest answers "unavailable",
 // here only: nobody is asked, nothing is said to the person, and nothing is kept as a no.
@@ -40,7 +40,7 @@ export const NOT_IN_PICTURE = { error: "unavailable", message: "Not here: this p
 
 /**
  * What an app does by itself as it opens, with nobody asking: in a page only to see it changes nothing, and no error says
- * so, which would be the app's each time it is drawn. For any file another page shows (runtime/sandbox/messages/sdk-handler.ts cloudRequest), a
+ * so, which would be the app's each time it is drawn. For any file another page shows (cloudRequest), a
  * picture or not. Undefined: not one of these.
  */
 export const quietAnswer = (msg: Record<string, unknown>): Record<string, unknown> | undefined => (msg.type === "alto:set-title" ? {} : undefined);

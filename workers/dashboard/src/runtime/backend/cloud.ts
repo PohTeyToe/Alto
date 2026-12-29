@@ -33,7 +33,7 @@ export function backendUrl(path: unknown): URL | undefined {
 /** A backend path as the URL resolves it (dot segments gone): what is checked, and what goes on. */
 export const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
 
-/** `guest`: the app whose call it is, where one about a draft made without an account will do (guest.ts). */
+/** `guest`: the app whose call it is, where one about a draft made without an account will do. */
 export async function checkSignedIn(guest?: string) {
   // The app's token, which goes with every call, is refused to nobody and says so.
   if (early()) return;
@@ -83,7 +83,7 @@ export async function sendToCloud(app: BackendApp, url: URL, method: string, hea
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
     const path = url.pathname.slice(BASE.length);
-    // Of a guest's, only their drafts: a new one is made by files/move-to-host.ts makeBegun alone.
+    // Of a guest's, only their drafts: a new one is made by makeBegun alone.
     await checkSignedIn(path.startsWith("/actor/") ? app.did : undefined);
     // Nor does the shell's own look at who is on a file need the build (callByDid): it doesn't wait for one going up.
     const aboutFile = headers.has(SHELL_CALL_HEADER) && /^\/actor\/[^/]+\/_(?:info|members)$/.test(path);
@@ -127,7 +127,7 @@ const agreedTold = new Map<string, Promise<boolean>>();
 const AGREED_WAIT_MS = 5_000;
 
 /**
- * Tells the cloud the person said yes to the app knowing who they are (workers/cloud/identity/accounts/people.ts): they added it, or, with
+ * Tells the cloud the person said yes to the app knowing who they are: they added it, or, with
  * `file`, pressed in one of its files someone shared with them. Once per account and app on this device.
  */
 export async function tellAgreed(app: BackendApp, file?: string): Promise<void> {

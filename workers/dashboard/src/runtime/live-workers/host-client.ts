@@ -3,7 +3,7 @@
 // registers one per account the user adds on a host (Manage accounts → Add
 // account → Custom), each with its own token and DPoP key.
 //
-// packages/altod serves this wire from this repo, so a change to what a host must answer moves altod in the same
+// altod serves this wire from this repo, so a change to what a host must answer moves altod in the same
 // change: pnpm typecheck checks altod's types against the kit, not what it answers.
 //
 // A host is its own OAuth authorization server, and any shell is a public
@@ -29,10 +29,10 @@
 //            alto_agent_sessions?: true }
 //
 // alto_always_on: the host is a server that stays up (a home server, a VPS), not a computer that sleeps; the New
-// dialog's server-or-device rule reads it (hosts.ts, isServerHost).
+// dialog's server-or-device rule reads it (isServerHost).
 // alto_local_network: the host is on the person's own network (a LAN, a tailnet), which browsers guard (Chrome's
 // Local Network Access): once the person connected it here, an app opened on one of its files gets the local network
-// delegated to its frame, so its own calls reach the host (hosts.ts, onLocalNetwork).
+// delegated to its frame, so its own calls reach the host (onLocalNetwork).
 // alto_agent_sessions: the host runs agent sessions (Agents), as Alto Cloud does: the shell's own calls
 // /agents… and /connections/custom… below, with the bodies of the cloud's /api/cloud/agents and connections.
 //
@@ -49,8 +49,8 @@
 //        origin says who asks: any site may name itself Alto. The host shows it
 //        on a line of its own, never in one sentence with the client_name, whose
 //        letters could disguise it. The name is the site's own words: quoted,
-//        one short line, with no characters that draw nothing (shown-name.ts
-//        cleanText)
+//        one short line, with no characters that draw nothing
+//        (cleanText)
 //   POST <host>/alto-host/v1/token   (form: grant_type=authorization_code,
 //        code, code_verifier, client_id, redirect_uri; a DPoP proof)
 //        → { access_token, token_type: "DPoP", account?: { name?, email?,
@@ -68,7 +68,7 @@
 //                                        verified the bundle's signature)
 //
 // A token the host no longer takes (revoked there, its password changed), or none, is 401 { error: "invalid_token" }
-// (packages/protocol/src/live-workers.ts SIGN_IN_ENDED): the shell says "You're signed out of <host>", with the way back in. Any other 401 has another
+// (SIGN_IN_ENDED): the shell says "You're signed out of <host>", with the way back in. Any other 401 has another
 // code.
 //
 // and, on what the shell carries for a file shown inside another app (alto.embedFile, a widget on Home):
@@ -96,21 +96,21 @@
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
 //   POST /error-reports           errors in the app's pages while a file of it
 //                                 here was open: { reports } → 202 { kept }
-//                                 (packages/protocol/src/error-reports.ts has the wire)
+//                                 (the protocol's error reports have the wire)
 //   GET  /logins                  (no x-alto-app) the user's agents signed in to
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
 //   DELETE /logins/<id>           ends one at once
 //   *    /agents…, /connections/custom…
 //                                 (no x-alto-app) agent sessions, on a host whose metadata says
-//                                 alto_agent_sessions: the cloud's Agents calls (sessions/session-client.ts)
+//                                 alto_agent_sessions: the cloud's Agents calls
 //   PUT  /bundles/<hash>          the signed bundle (.wbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
 //   *    /actor/<id>/<rest>       one LiveWorker: _rpc, _info, or its fetch handler
 //
 // Requests for an app's LiveWorker code send x-alto-client-hash (the bundle's
-// hash, ../swbn/integrity.ts bytesHash). The host answers 409 bundle-unknown once per new build; this
+// hash, bytesHash). The host answers 409 bundle-unknown once per new build; this
 // sends the bundle and asks again. The host runs only code the bundle's own
 // signature vouches for, under the DID the shell names, and keeps each app's
 // LiveWorkers apart. Who the user is, is the host's own business: no Alto
@@ -118,7 +118,7 @@
 //
 // The host token stays in the shell. App frames never see it.
 //
-// Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
+// Pure: no DOM, no IndexedDB. The shell's wiring is its saved hosts.
 import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../../../../packages/protocol/src/live-workers";
 import { ownHome, type LiveWorkerEntry, type LiveWorkerHost, type LiveWorkerHostRequest, type HostFile, type HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
@@ -130,12 +130,12 @@ import { ShellError } from "../../platform/telemetry/shell-error";
 export const HOST_API = "/alto-host/v1";
 /**
  * Proofs signed ahead for error reports are signed again once they're this old, when a report is held: a report waits
- * at most a minute (error-reports.ts REPEAT_MS), so the proof it goes with is at most two minutes old.
+ * at most a minute (REPEAT_MS), so the proof it goes with is at most two minutes old.
  */
 const REPORT_PROOF_FRESH_MS = 60_000;
 /**
- * One older than this isn't sent: a new one is signed. Hosts accept a proof up to 5 minutes old
- * (packages/altod/src/dpop.ts); the 2 minutes left are for a shell whose clock runs behind the host's.
+ * One older than this isn't sent: a new one is signed. Hosts accept a proof up to 5 minutes old;
+ * the 2 minutes left are for a shell whose clock runs behind the host's.
  */
 const REPORT_PROOF_USE_MS = 180_000;
 /** How long a host may take to say which files it has: past it, it doesn't answer. */
@@ -150,7 +150,7 @@ export const APP_HEADER = "x-alto-app";
 
 /**
  * What a host token is bound to: a DPoP key of this browser's (ES256), or one kept outside the page, which only proves
- * a request (Alto Desktop's: saved-hosts.ts).
+ * a request (Alto Desktop's).
  */
 export type HostKey = CryptoKeyPair | { prove(method: string, url: string, token?: string): Promise<string> };
 const proofBy = (key: HostKey, method: string, url: string, token?: string) => ("prove" in key ? key.prove(method, url, token) : dpopProof(key, method, url, token));
@@ -491,11 +491,11 @@ const jsonError = (status: number, error: string, message: string, headers: Reco
 export class LiveWorkerHostClient implements LiveWorkerHost {
   /** The host's name in LiveWorker ids: its URL's host. */
   readonly id: string;
-  /** What its sign-in metadata says, once read (saved-hosts.ts): a device until then. */
+  /** What its sign-in metadata says, once read: a device until then. */
   alwaysOn = false;
-  /** Whether it's on the person's own network: its saved word, then its sign-in metadata's (saved-hosts.ts). */
+  /** Whether it's on the person's own network: its saved word, then its sign-in metadata's. */
   localNetwork = false;
-  /** Whether it runs agent sessions, once its sign-in metadata was read (saved-hosts.ts). */
+  /** Whether it runs agent sessions, once its sign-in metadata was read. */
   agentSessions = false;
   /** Whether it refused this sign-in when last asked for its files: signing in to it again mends that, asking again doesn't. */
   signedOut = false;
@@ -673,8 +673,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /**
-   * Files errors in the app's pages (packages/protocol/src/error-reports.ts), as a keepalive request that outlives the page while
-   * the page's keepalive budget has room, and as a plain one otherwise (keepalive.ts). With a proof prepareErrorReports signed, fetch is called
+   * Files errors in the app's pages, as a keepalive request that outlives the page while
+   * the page's keepalive budget has room, and as a plain one otherwise. With a proof prepareErrorReports signed, fetch is called
    * before anything is awaited; each proof goes once (hosts refuse a jti seen before). Throws for any answer but 2xx.
    */
   async errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void> {
@@ -753,7 +753,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
 
   /**
    * A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app
-   * sent overrides. Of `from`'s x-alto-* only the cap goes on: runtime/backend/requests.ts drops a frame's own and sets it for a frame
+   * sent overrides. Of `from`'s x-alto-* only the cap goes on: the shell drops a frame's own and sets it for a frame
    * that is shown inside another app.
    */
   #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {

@@ -33,7 +33,7 @@ export async function actorCall(app: FileApp, id: string, call: string, method: 
 
 /**
  * A host's refusal, as a CloudError: its JSON error, else its status, which is in its details either way. `unsent` there:
- * it was said here before the call went out (runtime/backend/cloud.ts sendToCloud), so nothing was done.
+ * it was said here before the call went out (sendToCloud), so nothing was done.
  */
 export function refusal(res: Response, out: { error?: string; message?: string; unsent?: boolean } | null): CloudError {
   return new CloudError(out?.error ?? "error", out?.message ?? `Something went wrong (${res.status}). Try again.`, { status: res.status, ...(out?.unsent === true && { unsent: true }) });
@@ -43,7 +43,7 @@ export function refusal(res: Response, out: { error?: string; message?: string; 
  * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), closing a file to
  * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), what a share link
  * gives and joining by it (askLink, joinByLink), or a copy to download (fileCopy). None runs app
- * code (the cloud's runner answers them before it picks a build, workers/cloud/runtime/runner/app-runner.ts), so they need no build, no
+ * code (the cloud's runner answers them before it picks a build), so they need no build, no
  * bundle and no app on this device. Nor do sharing a file, copying it, and moving it to Trash and back, which take the
  * app as it is here, or its DID (FileApp). Limited, and throws, as shareCall does; the download alone has no limit.
  */
@@ -62,7 +62,7 @@ export async function discardByDid(did: string, id: string): Promise<void> {
   await callByDid(did, id, "_purge", { deleted });
 }
 
-/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/identity/accounts/export.ts), as it starts to come. */
+/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export), as it starts to come. */
 export async function fileCopy(did: string, id: string, signal?: AbortSignal): Promise<Response> {
   const res = await sendByDid(did, id, "_export", "GET", undefined, signal);
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
@@ -70,7 +70,7 @@ export async function fileCopy(did: string, id: string, signal?: AbortSignal): P
 }
 
 /**
- * The answer of one of the shell's own calls on a file, sent by `send`: limited (answer-limit.ts), and the host's refusal
+ * The answer of one of the shell's own calls on a file, sent by `send`: limited, and the host's refusal
  * thrown. `kind`: whether it changes anything, which its method doesn't say (askLink posts a key). `still`: for a call
  * that takes something away, what may be so all the same when no answer says ("Ada may still have access"); without one
  * it isn't known, and that is what is thrown.
@@ -80,7 +80,7 @@ export async function limitedCall<T>(did: string, id: string, kind: "read" | "ch
   const host = parseLiveWorkerId(id)?.host ?? CLOUD;
   const from = host === CLOUD ? "The Alto cloud" : host;
   const asked = still ? "closing" : kind;
-  // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (messages/sdk-handler.ts told).
+  // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (told).
   const late = () => (still ? new CloudError("unsure", maybeStill(from, still)) : new CloudError("unreachable", `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`));
   return limited(asked, late, async (signal, heard) => {
     const res = await send(signal).catch((e: unknown) => {
@@ -92,7 +92,7 @@ export async function limitedCall<T>(did: string, id: string, kind: "read" | "ch
     if (res.ok && kind === "change") dropLiveWorkersCache(did);
     const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; unsent?: boolean }) | null;
     if (res.ok && out) return out;
-    // Taking away, a failure on the way (platform/cloud/refusal.ts) is no answer either, unless it was never asked.
+    // Taking away, a failure on the way is no answer either, unless it was never asked.
     if (still && !out?.unsent && out?.error !== "no-host" && (res.ok || (res.status >= 500 && !readRefusal(res.status, out).answered))) throw late();
     throw refusal(res, out);
   });

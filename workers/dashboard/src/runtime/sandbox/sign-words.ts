@@ -1,6 +1,6 @@
 // A person's words, signed by the shell for the app they wrote them in (alto:sign), so their agents' computers can tell
 // them from anyone else's, the cloud's included. The app names the event, the place and the words; the shell sets which
-// file they are for and signs with its own key (device-key.ts), which no app gets.
+// file they are for and signs with its own key, which no app gets.
 //
 // The shell doesn't judge the words: an app the person opened can have words signed that they never wrote, for a file of
 // its own alone. So a computer takes words only for the files its person listed there, and this signs only for a while
@@ -24,7 +24,7 @@ export class Signs {
   #left = 0;
   #signed: number[] = [];
 
-  /** Takes one signature on `press`, their last in the app's own frame (first-open.ts); false when none may be made now. */
+  /** Takes one signature on `press`, their last in the app's own frame; false when none may be made now. */
   take(press: Press | undefined, now = performance.now()): boolean {
     if (press !== this.#press) {
       this.#press = press;

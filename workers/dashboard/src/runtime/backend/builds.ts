@@ -22,13 +22,13 @@ const networkTaken = new Set<string>();
 /**
  * Tells the cloud this build runs here (POST /network): the build installed on this device is one the person allowed
  * (checkUpdate holds one that adds hosts till they do), and the cloud runs the app's server for the app's own calls
- * only within what they allowed (workers/cloud/runtime/network/server-network.ts). Waits for the first try; one that fails keeps
+ * only within what they allowed. Waits for the first try; one that fails keeps
  * trying in the background (the app keeps the build it was handed and doesn't ask again), and a later ask for the
  * same build joins it.
  */
 export async function allowBuildNetwork(app: BackendApp, hash: string): Promise<void> {
   const key = `${app.did} ${hash}`;
-  // Brought by a link and not pressed yet (first-open.ts): its hosts wait, as an update's that adds some do.
+  // Brought by a link and not pressed yet: its hosts wait, as an update's that adds some do.
   if (app.unpressed || networkTaken.has(key)) return;
   let tries = networkTries.get(key);
   if (!tries) {

@@ -43,7 +43,7 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   mark?.("stop");
   await stopFrames(app.id);
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this Alto's copy of the
-  // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
+  // app it names. On its erase page, not its boot page: the service worker never
   // answers that page, so a copy whose worker or boot page is broken still goes.
   const { url, key } = await eraseTarget(app, ERASE_PATH);
   await eraseAt(url, app.bundleId, key, mark);
@@ -51,7 +51,7 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
 
 /** Erases this Alto's copy of the app `id` on the erase page at `url`, with its copy key `key` when salted. */
 async function eraseAt(url: string, id: string, key: string | undefined, mark?: (step: EraseMark) => void): Promise<void> {
-  // Its companion origin may take 10 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
+  // Its companion origin may take 10 s, the origin itself 15 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
   // report, and with no answer, the step the page last said it was on ("load": it never started erasing). `begun`: it had
   // started, so some of the data may be gone.
@@ -68,29 +68,29 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
   );
 }
 
-/** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else (workers/sandbox/src/erase-page.ts). */
+/** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else. */
 async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string | number }): Promise<void> {
   const { url, key } = await eraseTarget(app, ERASE_PATH);
   await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
 }
 
-/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's begun.ts). */
+/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's). */
 export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
 
-/** Erases what pages of `app` kept on this device for a person alone (alto-ui's own-kept.ts), up to `before`, when they signed out. */
+/** Erases what pages of `app` kept on this device for a person alone (alto-ui's), up to `before`, when they signed out. */
 export const eraseOwn = (app: Parameters<typeof eraseTarget>[0], before: number): Promise<void> => eraseSome(app, { type: "alto:erase-own", before });
 
 /** The apps with a page open in this window, by id. */
 export const openFrames = (): ReadonlyMap<string, ReadonlySet<HTMLIFrameElement>> => appFrames;
 
 /**
- * Where an erase is, for its timing (remove-app.ts): stopping the app's frames and finding its origin, the erase page
+ * Where an erase is, for its timing: stopping the app's frames and finding its origin, the erase page
  * loading, its old and companion origins going, the origin itself, then what the shell kept for it.
  */
 export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
 
 /**
- * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for files/livefile/remove.ts.
+ * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for a removal.
  * `mark`: called as each step starts.
  */
 export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
@@ -105,7 +105,7 @@ async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step:
   const now = await getApp(given.id);
   if (now && !sameInstall(now, given)) throw replaced(given.name);
   const app = now ?? given;
-  // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over:
+  // The copies it left behind (formerOriginsOf: a relabel, a DID move), which kept the data they carried over:
   // found before anything is erased.
   const former = await formerOriginsOf(app);
   await eraseOrigin(app, mark);

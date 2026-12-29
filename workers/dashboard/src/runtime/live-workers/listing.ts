@@ -7,7 +7,7 @@ import { type BackendApp, declares } from "../backend/app";
 import { cloudSide } from "../backend/cloud";
 import { cachedHostList } from "./cache";
 
-/** How long the cloud may take to say which files an app has: twice a host's own (host-client.ts), as a signed-in read is sent twice. */
+/** How long the cloud may take to say which files an app has: twice a host's own, as a signed-in read is sent twice. */
 const CLOUD_LIST_MS = 20_000;
 
 /** One host's LiveWorkers of an app; undefined when it didn't answer, so what is there isn't known. */
@@ -18,8 +18,8 @@ export interface HostList {
 
 /**
  * The user's LiveWorkers of this app, each host's as it answers: the cloud's first. `hosts`: the ones to ask besides the
- * cloud. The home file each names is remembered on this device (files/livefile/hosts.ts rememberHome). None is one made to try an
- * app on (try-list.ts).
+ * cloud. The home file each names is remembered on this device (rememberHome). None is one made to try an
+ * app on.
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
   const said = async (host: string, entries: LiveWorkerEntry[]) => {
@@ -71,6 +71,6 @@ export interface TrashEntry {
   /** Who can open it again once it is put back: how many people besides its owner, and anyone with a link that still works. An older cloud doesn't say. */
   people?: number;
   link?: true;
-  /** Others may have work in it that only they can see, and it goes with it (workers/cloud/runtime/runner/app-runner.ts #othersWork). */
+  /** Others may have work in it that only they can see, and it goes with it (#othersWork). */
   othersWork?: true;
 }

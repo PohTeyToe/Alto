@@ -31,7 +31,7 @@ import { resolvePath } from "../../files/listing/cloud-tree";
 
 /**
  * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: it went with the caret or
- * the menu the person had in it, and a page of the app `name` comes next (the table in frame-focus.ts).
+   * the menu the person had in it, and a page of the app `name` comes next.
  */
 type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone?(name: string): void };
 
@@ -97,7 +97,7 @@ async function openToUse(box: HTMLElement, find: () => Promise<LiveFile | undefi
   };
 }
 
-/** The assistant's panel (agents/assistant/assistant-panel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
+  /** The assistant's panel: the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
 export async function showAssistant(box: HTMLElement, appId: string, front: Front, on: InBox & { file(id: string): void; key(): void }): Promise<() => void> {
   const id = await openApp(appId);
   if (!id) throw new CloudError("cancelled", "Nothing was opened.");
@@ -105,7 +105,7 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
   return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
 }
 
-/** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (apps/catalog/explore-info.tsx). Answers what takes it away. */
+  /** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (sandboxFile): in Library, and in the panel beside Explore. Answers what takes it away. */
 export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
   const tried = key.startsWith(OTHER) ? await openedOther(key) : await listedApp(key);
   if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
@@ -138,21 +138,21 @@ const PICTURES = 24;
 const PICTURE_WIDTH = 480;
 /** How many of them start at once: each is an app starting, and the page under them stays quick. */
 const PICTURES_STARTING = 8;
-/** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
+  /** And before an app's key, for a copy of the app to try, on a file that is nobody's (sandboxFile). `sandbox` on an app in alto.files.all() says this shell has it. */
 const TRY = "try:";
 
 /**
- * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
+   * How Alto shows another app's page in `app`'s frame: an app installed here, launched in a frame of its
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
- * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
+   * one). A file (alto.embedFile) is the cloud's file at its address, for the person here, in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
  * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
  * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, small (PICTURE), also behind its own page (UNDER), or an app to try (TRY). Browse is Alto's own, by
- * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
+   * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is.
  * A page that didn't show goes to `app`'s log.
  */
 export function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
-  /** What `show` starts in `box`, which says it when the person's place in it is gone (place-gone.ts). */
+    /** What `show` starts in `box`, which says it when the person's place in it is gone. */
   const shownIn = async <On extends Omit<InBox, "placeGone">>(box: HTMLElement, show: (on: On & InBox) => Promise<() => void>, on: On) => {
     const place = placeGoneIn(box);
     const stop = await show({ ...on, placeGone: place.gone });
@@ -164,7 +164,7 @@ export function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShe
   return {
     ...(isBrowseApp(app.bundleId) && { pictures: { is: (address: string) => address.startsWith(PICTURE) || address.startsWith(UNDER), under: (address: string) => address.startsWith(UNDER), most: PICTURES } }),
     async find(did) {
-      // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
+        // By its DID, or one it moved from or is to move to: the page names the app as it knew it.
       const listed = (await (await import("../../apps/moves/did-moves")).movedApp(did)).app;
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
@@ -284,7 +284,7 @@ const STILL_MS = 300;
 function whileInFront(box: HTMLElement, tell: (front: boolean) => void): () => void {
   let was: boolean | undefined;
   const look = () => {
-    // As embeds.ts hides a page that isn't.
+      // As a page shown inside another app is hidden when it isn't.
     const front = document.visibilityState === "visible" && !box.closest(".app-host:not(.active), .app-pane:not(.active)");
     if (front !== was) tell((was = front));
   };
@@ -388,11 +388,11 @@ function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): voi
 }
 
 /**
- * A file on Home, itself (a file shown as a widget, files/browser/file-widgets.tsx), or in Browse to see: the file in its own app, in a frame of
+   * A file on Home, itself (a file shown as a widget), or in Browse to see: the file in its own app, in a frame of
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
  * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
- * alone, kept nowhere, so showing a file doesn't open it; none for an app's own start page (alto.startPage). It only draws (picture.ts). `reads`: the person may press and
+   * alone, kept nowhere, so showing a file doesn't open it; none for an app's own start page (alto.startPage). It only draws. `reads`: the person may press and
  * scroll in it (Info), so `box` is as its caller sets it. `path`: a page of the app's own with no file, as a template's (alto.templates), which the app draws. Answers what takes the frame away.
  */
 export async function showFileIn(box: HTMLElement, appId: string, liveFile: LiveFile | undefined, on: { loaded(on: boolean): void; fail(why: string): void }, { reads = false, path }: { reads?: boolean; path?: string } = {}): Promise<() => void> {

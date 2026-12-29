@@ -1,5 +1,5 @@
-// "Connect <host>" for a host the browser kept out (runtime/dbat/connect.ts connectHost): how long the shell waits for its broker after.
-// And the trip to a host's DBAT sign-in and back (runtime/dbat/connect.ts connectHost, connectAddedHost): what the tab keeps for it.
+// "Connect <host>" for a host the browser kept out (connectHost): how long the shell waits for its broker after.
+// And the trip to a host's DBAT sign-in and back (connectHost, connectAddedHost): what the tab keeps for it.
 import { webOrigin } from "../../../../../packages/protocol/src/web-origin.ts";
 
 /**
@@ -18,7 +18,7 @@ export async function wordAfterSignIn<W>(signedIn: Promise<boolean>, listen: (sa
   });
 }
 
-/** How long a page kept for the return from a host's sign-in (runtime/dbat/connect.ts connectHost) stays good. */
+/** How long a page kept for the return from a host's sign-in (connectHost) stays good. */
 export const RETURN_MS = 15 * 60_000;
 
 /**

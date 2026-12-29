@@ -48,7 +48,7 @@ export async function chatNames(app: BackendApp, id: string): Promise<{ id: stri
 /** How long New waits to hear whether a draft is still blank before it makes another. */
 const BLANK_MS = 2_500;
 
-/** Whether the cloud is sure nobody ever changed draft `id`, and that only this browser opened it (app-runner.ts #blank); undefined when it didn't say. */
+/** Whether the cloud is sure nobody ever changed draft `id`, and that only this browser opened it (#blank); undefined when it didn't say. */
 export async function isBlank(app: BackendApp, id: string): Promise<boolean | undefined> {
   try {
     const res = await actorCall(app, id, "_blank", "GET", undefined, AbortSignal.timeout(BLANK_MS));
@@ -68,7 +68,7 @@ export async function liveWorkerCall(app: FileApp, id: string, call: "_delete" |
   dropLiveWorkersCache(app.did);
 }
 
-/** What the shell puts in a file it made for the person (upload-files.ts): a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal. */
+/** What the shell puts in a file it made for the person: a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal. */
 export async function liveWorkerRequest(app: BackendApp, id: string, path: string, body: { json: unknown } | { bytes: ArrayBuffer }, signal?: AbortSignal): Promise<unknown> {
   const res = await ("bytes" in body ? actorCall(app, id, path, "PUT", body.bytes, signal) : actorCall(app, id, path, "POST", body.json, signal));
   const out = await res.json().catch(() => null);
@@ -77,7 +77,7 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
 }
 
 /**
- * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): the shell's own call, made once the
+ * One step of forking a file (POST /actor/<id>/_fork): the shell's own call, made once the
  * file's owner said yes. `more`: the copy isn't whole yet, and the next step goes on with it.
  */
 export async function forkStep(app: FileApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {
@@ -91,7 +91,7 @@ export async function forkStep(app: FileApp, id: string, body: { app?: string; h
   return { id: out.id, title: out.title ?? "" };
 }
 
-/** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there; `draft`: unsaved draft; `once`: hosts.ts createLiveWorker). Throws the host's refusal. */
+/** A new LiveWorker of this app on the default host, made by the shell (`home`: its home file there; `draft`: unsaved draft; `once`: createLiveWorker). Throws the host's refusal. */
 export async function newLiveWorker(
   app: BackendApp,
   name: string,

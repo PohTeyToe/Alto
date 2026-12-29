@@ -5,10 +5,10 @@
 // gets the model's stream parts back. The shell picks the model, adds the
 // credentials and makes the call; the app never sees a key.
 //
-// Signed in, the account serves every call (src/runtime/capabilities/ai-account.ts): the
+// Signed in, the account serves every call: the
 // cloud holds the key, enforces each app's daily spend limit and meters it.
-// Signed out, the shell calls with the key on this device and meters here
-// (src/runtime/capabilities/ai-budget.ts), against the same limits and prices.
+// Signed out, the shell calls with the key on this device and meters here,
+// against the same limits and prices.
 import { CapabilityError, OtherProviderError } from "./errors";
 import { loadAiSettings } from "./settings";
 import { isUnread, loadAccount } from "../../account/session";
@@ -119,7 +119,7 @@ const count = (did: string, by: 1 | -1) => {
   waiting.forEach((end) => end());
   waiting.clear();
 };
-/** Resolves once no answer streams to the app's page: a question about its AI waits for that (ai-instead.ts). */
+/** Resolves once no answer streams to the app's page: a question about its AI waits for that. */
 export async function answersEnd(did: string): Promise<void> {
   while (answering.get(did)) await new Promise<void>((end) => waiting.add(end));
 }

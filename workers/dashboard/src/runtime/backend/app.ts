@@ -13,15 +13,15 @@ export interface BackendApp {
   name?: string;
   version?: string;
   build?: number;
-  /** A link brought it, and the person hasn't pressed in it yet (first-open.ts). */
+  /** A link brought it, and the person hasn't pressed in it yet. */
   unpressed?: true;
-  /** The person added it themselves (first-open.ts): their yes to its knowing who they are (tellAgreed). */
+  /** The person added it themselves: their yes to its knowing who they are (tellAgreed). */
   added?: true;
   /** Its build lists hosts its backend may reach (alto.network). */
   network?: true;
   /** The signed bundle; empty for an app its host serves (`hosted` then names it). */
   bundle: ArrayBuffer;
-  /** An app its host serves (src/apps/bundles/bytes.ts): its build's hash, and its bytes only when a host must be sent them. */
+  /** An app its host serves: its build's hash, and its bytes only when a host must be sent them. */
   hosted?: LazyBundle & { declares: boolean };
 }
 

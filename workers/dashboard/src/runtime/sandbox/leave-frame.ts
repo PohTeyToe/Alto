@@ -22,7 +22,7 @@ export function sendAway(iframe: HTMLIFrameElement): void {
  * Takes an app's frame out of the page, the one way for all of them: hidden at once, it goes to about:blank first and is removed as
  * that is there, GO_MS later at the latest. Safari runs a page's pagehide as its frame is removed, but drops whatever that sends
  * once it has waited for anything; as a page that leaves, it gets that out. The page can't object: its sandbox has no
- * allow-modals (sandbox-frame.ts SANDBOX_FLAGS), so its beforeunload asks nobody. Settles once the frame is gone.
+ * allow-modals (SANDBOX_FLAGS), so its beforeunload asks nobody. Settles once the frame is gone.
  */
 export function leaveFrame(iframe: HTMLIFrameElement): Promise<void> {
   const before = going.get(iframe);

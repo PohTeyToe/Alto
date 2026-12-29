@@ -1,6 +1,6 @@
-// The file an app shows inside its own (alto.embedFile, embeds.ts), and the app that opens it. The shell, never the
+// The file an app shows inside its own (alto.embedFile), and the app that opens it. The shell, never the
 // app that shows it, reads the address and asks the cloud for the file as the person here: only its owner and the
-// people it is shared with get an answer, as when they open the address itself (src/pages/path-open.tsx). The cloud's
+// people it is shared with get an answer, as when they open the address itself. The cloud's
 // answer names the app that opens the file. That app's frame runs it only when the app lets its files be shown inside
 // other apps (its manifest's alto.embeddableFiles: true), and read-only: a viewer's role, whatever the person's, so
 // another app can't lay a file's editor under the person's pointer and have a click change it. The app that shows it
@@ -9,7 +9,7 @@ import { splitAddress } from "../../shell/tabs/navigation/addresses";
 import { cleanHandle } from "../../lib/handles";
 import { cloudWord } from "../live-workers/hosts";
 
-/** The cloud's answer for an address (files/listing/cloud-tree.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
+/** The cloud's answer for an address (resolvePath): the file's app (DID), its LiveWorker, the person's role. */
 export type FileAt = { app: string; id: string; role: string; hash?: string };
 
 export const NOT_A_FILE = "This isn't the address of a file in Alto.";
@@ -48,7 +48,7 @@ type MayEmbed = { embeddableFiles?: boolean };
 export type EmbedFileDeps<App extends MayEmbed> = {
   /** The shell's origin: a file's address is on it. */
   origin: string;
-  /** The file at an address, for the person signed in here (files/listing/cloud-tree.ts resolvePath). Throws the cloud's refusal (`code`). */
+  /** The file at an address, for the person signed in here (resolvePath). Throws the cloud's refusal (`code`). */
   resolve(path: string): Promise<FileAt>;
   /** The file's app, ready to run (the build its `hash` names, when this device has none). Throws when it can't be got. */
   app(file: FileAt): Promise<App | null>;
@@ -75,7 +75,7 @@ export async function fileToEmbed<App extends MayEmbed>(address: string, deps: E
     return { refused: e instanceof Error && e.message ? e.message : NOT_NOW };
   }
   if (!app) return { refused: "The app this file opens in couldn't be found." };
-  // The file's app consents, as alto.embeddable's pages do (embeds.ts): a frame of it over another app's is its call.
+  // The file's app consents, as alto.embeddable's pages do: a frame of it over another app's is its call.
   if (app.embeddableFiles !== true) return { refused: NOT_EMBEDDABLE };
   // Read-only, whatever file.role says: the owner's own file too.
   return { app, actor: file.id, role: "viewer" };

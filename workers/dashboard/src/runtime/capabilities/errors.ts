@@ -10,7 +10,7 @@ export class CapabilityError extends ShellError {
   }
 }
 
-/** The person's AI has no key for the provider the app asked for, and they haven't let another answer it: signed in, the shell asks (ai-instead.ts). */
+/** The person's AI has no key for the provider the app asked for, and they haven't let another answer it: signed in, the shell asks. */
 export class OtherProviderError extends CapabilityError {
   constructor(message: string) {
     super("not-configured", message);

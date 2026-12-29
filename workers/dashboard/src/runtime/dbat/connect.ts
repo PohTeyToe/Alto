@@ -31,7 +31,7 @@ export function takeConnectReturn(): string | undefined {
 }
 
 /**
- * Add account's last step, right after the host's own sign-in (saved-hosts.ts finishAddHost): the tab goes on to the
+ * Add account's last step, right after the host's own sign-in (finishAddHost): the tab goes on to the
  * host's DBAT sign-in, where the person is signed in already. That visit sets the host's broker cookie (it is set only
  * by the host's own pages) and asks once whether this Alto may use the account for apps' tokens; it comes back to
  * /accounts, which goes to `then` (stays in Accounts when none), and takeConnectReturn frames the broker. Without it, an app's first
@@ -71,7 +71,7 @@ function forgetReturn(): void {
  * A host whose broker refused (login_required, consent_required): Continue leaves for its sign-in (this page comes
  * back after, and the app asks again). A host whose broker never spoke here: a sheet only when this browser is what
  * keeps it out, Chrome's local network check (a home server on a tailnet, its permission not granted). The shell's CSP
- * lets every host's /dbat/frame in (csp.ts), and frameRemote frames a broker nowhere else, so the CSP never keeps one
+ * lets every host's /dbat/frame in, and frameRemote frames a broker nowhere else, so the CSP never keeps one
  * out. A host that is offline or slow gets no sheet (the app shows its plain offline state), and that sheet shows once
  * per host per session, Cancel included. Its Continue asks the host from this page (which brings up the browser's
  * question), then frames its broker again; true once the broker speaks, and a host that wants a sign-in gets that

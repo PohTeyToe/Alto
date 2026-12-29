@@ -66,7 +66,7 @@ export async function takeWarmedInfo(app: BackendApp, path: string): Promise<Res
 /**
  * Pre-warms the signed-in person's app token, the build its own calls name (uploadedBuild), and open file's LiveWorker
  * `_info` read (waking its Durable Object) in parallel while the app's frame boots. For somebody who was here before, beside the
- * read of who is signed in (account/early.ts).
+ * read of who is signed in.
  */
 export function warmBackend(app: BackendApp, actors: readonly string[] = []): void {
   const hasHosts = liveWorkerHosts().length > 0;

@@ -1,19 +1,19 @@
 // The accounts this shell holds on hosts other than the Alto cloud (Manage
-// accounts, src/account/identity/accounts.tsx): one per host, each with its URL, host
+// accounts): one per host, each with its URL, host
 // token, DPoP key and who signed in, and the default host, kept in the shell's
 // IndexedDB on the dashboard origin. App frames run on their own origins and
-// never read them; requests to a host go from this page (host-client.ts).
+// never read them; requests to a host go from this page.
 // Every saved host is registered with the LiveWorker router, and its sign-in
 // metadata read again, for whether it says it's always on (a server, not a
-// device: the New dialog's rule, hosts.ts isServerHost) and on the person's
-// own network (its apps' frames get the local network: hosts.ts onLocalNetwork),
+// device: the New dialog's rule, isServerHost) and on the person's
+// own network (its apps' frames get the local network: onLocalNetwork),
 // which is kept with it, so a file opened before the read knows it.
 //
 // In Alto Desktop the DPoP key isn't here but in the app, which proves each request (keyOf): what a page stores is a
 // plain file there to every program of the person's.
 //
 // The Alto cloud can be the default too, as "cloud", but its account is the
-// Alto Cloud sign-in (src/account/session.ts), not added or removed here.
+// Alto Cloud sign-in, not added or removed here.
 //
 // Adding one: addHost() reads the host's sign-in metadata and sends the page
 // to its authorization endpoint; the host sends it back to /accounts with a
@@ -142,7 +142,7 @@ async function keepLocalNetwork(id: string, on: boolean) {
 }
 
 /**
- * Whether the app of a file (its LiveWorker id) gets the local network delegated to its frame: hosts.ts onLocalNetwork,
+ * Whether the app of a file (its LiveWorker id) gets the local network delegated to its frame: onLocalNetwork,
  * after the file's host's metadata was read this session (at most a few seconds), so a host that says so only now counts.
  */
 export async function fileOnLocalNetwork(actor: string | undefined): Promise<boolean> {
@@ -177,7 +177,7 @@ async function hostsRead(): Promise<void> {
  * Starts adding an account on a host, from what the user typed (an address,
  * or you@host): reads the host's sign-in metadata, then off to its
  * authorization endpoint. Throws with a message for the accounts page. `then`: the page to go back to once it's added
- * (a file's link on that host, src/pages/live-worker-open.tsx).
+ * (a file's link on that host).
  */
 export async function addHost(raw: string, then?: string): Promise<void> {
   const typed = parseHostInput(raw);
@@ -206,7 +206,7 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   const iss = q.get("iss");
   if ((iss !== null || pending.iss) && iss !== pending.url) throw new Error("That answer came from another host. Add the account again.");
   const error = q.get("error");
-  // Alto Desktop's word that the person closed the host's sign-in window (harness-sdk's apps/alto-desktop, rules.ts closedAnswer).
+  // Alto Desktop's word that the person closed the host's sign-in window (of harness-sdk).
   if (error === "closed") throw new Error(`The sign-in at ${new URL(pending.url).host} was closed before it was done. Add the account again to go on.`);
   if (error) throw new Error(error === "access_denied" ? "The host said no." : `The host refused: ${q.get("error_description") ?? error}.`);
   const key = altoDesktop()?.hostProof ? "app" : await newDpopKey();
@@ -288,7 +288,7 @@ export async function filesOnHost(id: string): Promise<HostFile[]> {
   return client.files();
 }
 
-/** One of the shell's own agent session calls to a saved host that runs them (host-client.ts shellCall). */
+/** One of the shell's own agent session calls to a saved host that runs them (shellCall). */
 export async function hostSessionCall(id: string, method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   if (!clients.get(id)?.agentSessions) await hostsRead();
   const client = clients.get(id);

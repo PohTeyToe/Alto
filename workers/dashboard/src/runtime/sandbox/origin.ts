@@ -6,7 +6,7 @@ import { KEEP_LABEL } from "../../../../sandbox/src/config";
  * VITE_ALTO_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
  * On localhost each app gets `<key>.localhost:10032`. Any other host has no
  * wildcard name for apps, and the sandbox runs no app on a host without one
- * (APP_HOST_SUFFIXES in workers/sandbox/src/config.ts): the origin built there
+ * (APP_HOST_SUFFIXES): the origin built there
  * names no app, and launch refuses it (NO_APP_HOST).
  * VITE_ALTO_SANDBOX_PORT moves the dev sandbox to another port.
  */

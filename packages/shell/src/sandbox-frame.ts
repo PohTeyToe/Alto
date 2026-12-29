@@ -1,5 +1,5 @@
-// Shared sandbox iframe core for both Alto's shell (sandbox.ts, origins.ts) and @alto-os/shell
-// (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + alto:empty fallback, hidden boot
+// Shared sandbox iframe core for both Alto's shell and @alto-os/shell:
+// boot-page document gating (AUI-874), direct-open + alto:empty fallback, hidden boot
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
 // Shared by dashboard and @alto-os/shell, so it imports only from lightweight local/swbn/ helpers.
@@ -34,7 +34,7 @@ export interface BootLoadedData {
 }
 
 /**
- * The sandbox's verified quick-open URL (workers/sandbox/src/sw.ts quickOpen): opens `path` directly without boot.html
+ * The sandbox's verified quick-open URL (quickOpen): opens `path` directly without boot.html
  * only if the sandbox's service worker serves `bundleHash`, signed by one of `keys` (the keys the parent's own record
  * says the app's DID lists: its origin's storage is the app's to write, so the parent's word is the one checked), else
  * answers the empty page (alto:empty) so the host boots.
@@ -51,7 +51,7 @@ const warmedOrigins = new Set<string>();
  * Because `*.auiusercontent.com` is on the Public Suffix List, each `<label>.apps.auiusercontent.com` is its own site,
  * cross-site to the host page: a top-level `<link rel="preconnect">` lands in the top-frame socket partition
  * (`is_cross_site = false`) and misses iframe navigations (`is_cross_site = true`). Navigating a hidden subframe to
- * `/__alto/warm` (workers/sandbox/api.ts: 204 No Content, so no document commits and no renderer process spawns)
+ * `/__alto/warm` (204 No Content, so no document commits and no renderer process spawns)
  * warms the exact H2 pool app frames coalesce onto.
  */
 export function warmSandboxOrigin(keepOrigin: string): void {
@@ -129,7 +129,7 @@ export interface SandboxFrameOptions {
   onAppLoad?: () => void;
   /** Why the app may not open a page now (alto:open-external), asked as its message comes; undefined when it may. */
   refuseOpen?: () => { error: string; message: string } | undefined;
-  /** Opens the link an app asks for (alto:open-external): true when it opened. Default openExternal (external-link.ts). */
+  /** Opens the link an app asks for (alto:open-external): true when it opened. Default openExternal. */
   openExternal?: (url: unknown) => boolean;
   /** All app-level messages from this frame's origin (after boot messages and alto:open-external). */
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost) => void;
@@ -309,7 +309,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     }
 
     if (type === "alto:open-external") {
-      // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
+      // Synchronous, so the tap that sent it still counts as a gesture.
       const id = typeof data.id === "string" ? data.id : "";
       const refused = options.refuseOpen?.();
       if (refused) post({ type: "alto:open-external:reply", id, ...refused });

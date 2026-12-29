@@ -9,7 +9,7 @@
 //                               there from the start, or back by itself    it doesn't ask, but for the next row
 //   either                      its newer page is there, and the one       it gets it, for up to 3 s: with a caret in a field by
 //                               before went with the person's caret or     then it keeps it, else it lets go and a notice says why
-//                               an open menu in it (place-gone-notice.tsx)
+//                               an open menu in it
 //   either                      while a dialog is open                     it waits for the last one to close
 //                               the person went on to a field or another   nothing: it is theirs
 //                               page they see
@@ -19,7 +19,7 @@
 //   a dialog that closes        nothing was opened from it                 what had it before has it again
 //                               something was                              that gets it, as above
 
-/** How often something was opened: a dialog that closes compares it (components/dialog.tsx). */
+/** How often something was opened: a dialog that closes compares it. */
 let opened = 0;
 export const openings = () => opened;
 /** A dialog that goes by failing gives the keyboard back to nobody: the rest of what the person types there would be the app's. */
@@ -40,7 +40,7 @@ export function letGo(): void {
 /**
  * Gives an app's frame the keyboard, by the rules above. Through its window, never the <iframe> element's focus(): in
  * Chrome, a frame the shell focused by its element keeps document.activeElement after a click in another frame (the side
- * window beside it), so the shell never saw that click (clickedIn in sandbox.ts) and the other app's sign-in was refused
+ * window beside it), so the shell never saw that click (clickedIn) and the other app's sign-in was refused
  * as not the person's. Through its window, a click elsewhere moves the focus as the person's own click into the frame
  * does. Its blur first lets go of an element focus it may hold already (the browser's own return of focus to it).
  */

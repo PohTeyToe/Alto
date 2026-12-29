@@ -1,13 +1,13 @@
 // The shell's hosts. An app asks for an
 // LiveWorker; the shell picks the host it runs on and routes every request to it.
 //
-// Requests arrive on the backend handle (src/runtime/backend/port.ts) as paths:
+// Requests arrive on the backend handle as paths:
 //   GET  /actors              the user's LiveWorkers on every host
 //   POST /actors/<Name>       a new LiveWorker, on the default host
 //   *    /actor/<id>/<rest>   one LiveWorker, on the host its id names
-// The Alto cloud is one host (Durable Objects, workers/cloud/worker.ts, reached
-// through CloudSide). The others are backends the shell is signed in to
-// (host-client.ts); they plug in with registerLiveWorkerHost.
+// The Alto cloud is one host (Durable Objects, reached
+// through CloudSide). The others are backends the shell is signed in to;
+// they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../../apps/install/cloud-bundles";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId, type LiveWorkerRef, type Role } from "../../../../../packages/protocol/src/live-workers.ts";
 import type { ErrorReport } from "../../../../../packages/protocol/src/error-reports";
@@ -50,7 +50,7 @@ export interface AppRef {
   name?: string;
   /** Where to get it: its signed bundle (.wbn) or its update feed (JSON). Relative to the host. */
   src: string;
-  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/apps/bundles/hosted.ts). */
+  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range. */
   bundle?: string;
 }
 
@@ -67,8 +67,8 @@ export interface HostFile extends LiveWorkerEntry {
  * A listed file as the shell takes it from a host: with the home mark only where the host also says the person owns it.
  * The mark alone is the host's word, and a host somebody else runs may put it on a file of theirs; a home file is the
  * person's own, in what opens as theirs and in every list. Asked where the answer of a host added to Alto enters
- * (host-client.ts list and files). The Alto cloud's own lists (listOnHosts, files/listing/cloud-tree.ts,
- * files/opening/host-file.ts) don't come through here: homeIn asks it of those.
+ * (the host client's list and files). The Alto cloud's own lists (listOnHosts, the cloud tree,
+ * a host's file as it opens) don't come through here: homeIn asks it of those.
  */
 export function ownHome<T extends { home?: true; role: Role }>(entry: T): T {
   if (!entry.home || entry.role === "owner") return entry;
@@ -100,7 +100,7 @@ export interface HostedApp {
   name?: string;
   /** Its signed bundle (.wbn), for hosts that run its LiveWorker code from it. */
   bundle?: ArrayBuffer;
-  /** An app its host serves (src/apps/bundles/bytes.ts): no bundle here, its hash, and its bytes once a host asks for them. */
+  /** An app its host serves: no bundle here, its hash, and its bytes once a host asks for them. */
   hosted?: LazyBundle;
 }
 
@@ -134,7 +134,7 @@ export interface LiveWorkerHost {
    * lacks it, so it goes up first.
    */
   holdBuild?(app: HostedApp, again: boolean): Promise<string>;
-  /** Files errors in the app's pages (POST /error-reports, packages/protocol/src/error-reports.ts), as a keepalive request within the page's budget. */
+  /** Files errors in the app's pages (POST /error-reports), as a keepalive request within the page's budget. */
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   /** Readies what the next `batches` errorReports need ahead (a signed proof each), so a page that's closing can send them all at once. */
   prepareErrorReports?(batches?: number): void;
@@ -159,7 +159,7 @@ export function liveWorkerHosts(): LiveWorkerHost[] {
   return [...hosts.values()];
 }
 
-/** What an error calls the Alto Cloud account that is missing: by its name for someone who has an account on another host (identity/host-accounts.ts useCloudSignIn). */
+/** What an error calls the Alto Cloud account that is missing: by its name for someone who has an account on another host (useCloudSignIn). */
 export const cloudWord = (): string => (hosts.size ? CLOUD_NAME : "Alto");
 export const cloudSignIn = (): string => (hosts.size ? `Sign in to ${CLOUD_NAME}` : "Sign in");
 
