@@ -9,8 +9,9 @@
 //            do what. Everything that says so elsewhere (the app's store, both file trees, both storages, connections,
 //            notices) hears it after, as often as it takes (AppRunner "handed", #index "owner")
 //
-// The owner's account is deleted (operator.ts) and the file is still theirs: it goes to who accepted it, else to the editor
-// who has been on it longest and can take it (AppRunner platformPassOn, #heirs), unless its owner said it is deleted with them
+// The owner's account is deleted (operator.ts) and the file is still theirs: it goes to who accepted it, else to an editor
+// who can take it, those the owner chose before those who joined by a link, longest on it first (AppRunner platformPassOn,
+// #heirs), unless its owner said it is deleted with them
 // ("hand-none"). Nobody was asked, so it is closed to the web whatever it was, and who got it can pass it on to the next
 // editor for HAND_OVER.leftMs ("hand-left"). With viewers only, or nobody who can take it, it is deleted as the owner's other
 // files are. An account we close for abuse passes nothing on (operator.ts `abuse`).

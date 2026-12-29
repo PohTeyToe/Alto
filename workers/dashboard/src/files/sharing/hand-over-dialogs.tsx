@@ -394,7 +394,7 @@ export function LeftDialog({ ask, onClose, onAnswered }: { ask: HandOverAsk; onC
             {app ? `A file of ${app}` : "A file of an app that isn't on this device"}, {size(look.bytes)}, with {look.people} {look.people === 1 ? "person" : "people"} on it.
           </li>
           <li>It was closed to the web, and agents were taken off it. Share links from before no longer work.</li>
-          <li>Pass it on, and it goes to the editor who has been on it longest after you. You stay as an editor.{look.left ? ` You can until ${day(look.left.until)}.` : ""}</li>
+          <li>Pass it on, and it goes to the next editor who can take it: those its owner added first, then those who joined by a link. You stay as an editor.{look.left ? ` You can until ${day(look.left.until)}.` : ""}</li>
           {look.path && (
             <li>
               <a className="text-foreground underline underline-offset-2" href={look.path} target="_blank" rel="noopener">

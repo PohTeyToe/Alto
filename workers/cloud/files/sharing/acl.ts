@@ -33,9 +33,11 @@ export interface Link {
 /** How a member got their role: a link's id, or "direct" (the owner granted it, or before links). */
 export interface Via {
   via: string;
+  /** The owner made them an editor by hand since: their choice, whichever way the person first came. Gone when a link gives them a role again. */
+  byOwner?: true;
 }
-/** Whether the owner put them on the file by name, not a share link they opened: none kept counts as named. */
-export const addedByName = (v: Via | undefined) => !v || v.via === "direct";
+/** Whether the owner put them on the file by name, or chose them since, not only a share link they opened: none kept counts as named. */
+export const addedByName = (v: Via | undefined) => !v || v.via === "direct" || v.byOwner === true;
 
 export type AccessType = "granted" | "role" | "revoked" | "left";
 

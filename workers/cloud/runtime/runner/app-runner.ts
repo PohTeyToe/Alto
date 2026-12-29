@@ -4053,6 +4053,9 @@ export class AppRunner extends DurableObject<Env> {
     // Still its owner's: the file doesn't change hands during this call (#ownerCalls).
     const done = await this.#setMember(meta, who, role, { before: () => (role !== null && removed.has(who) ? TAKEN_OFF : undefined) });
     if ("refused" in done) return refusal(done.refused);
+    // The owner's own choice of an editor, kept beside how they came (#heirs): the link they came by stays theirs (#linksLost).
+    const came = this.#vias()[who];
+    if (role === "editor" && came && came.via !== "direct" && !came.byOwner && this.#grants().grants[who] === "editor") this.#kv.put("grant-via", { ...this.#vias(), [who]: { ...came, byOwner: true } });
     const { rotated } = done;
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
     return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
@@ -4155,8 +4158,9 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || !this.#isHere() || (meta.owner !== user && h?.to !== user)) return meta?.owner === user ? no("no-file", "That file is in Trash.", 404) : NO_ASK;
     const [bytes, path] = await Promise.all([this.#stored(), this.#addressPath(meta).catch(() => undefined)]);
     const cant = this.#cantHandOver();
-    const [heir] = this.#heirs();
     const left = this.#left(user);
+    // Theirs unasked, and not answered yet: who is out for that chain is out here too (platformPassOn).
+    const [heir] = this.#heirs(left ? [...left.passed, user] : []);
     return {
       ...(h ? { ask: { id: h.id, to: h.to, at: h.at, expiresAt: h.expiresAt, ...(h.due === undefined ? {} : { due: h.due }) } } : {}),
       ...(cant ? { cant: cant.message } : {}),
@@ -4445,7 +4449,9 @@ export class AppRunner extends DurableObject<Env> {
       if (!(taken && "ok" in taken)) {
         // Who was asked and didn't answer is asked no more: it is somebody's without an answer now, or gone.
         this.#dropHandOver(meta);
-        const passed = await this.#passOn(owner, [], "closed");
+        // It came to them unasked and they hadn't answered: the same people stay out as if they had passed it on.
+        const left = this.#left(owner);
+        const passed = await this.#passOn(owner, left ? [...left.passed, owner] : [], "closed");
         if ("none" in passed) return passed;
       }
     }
