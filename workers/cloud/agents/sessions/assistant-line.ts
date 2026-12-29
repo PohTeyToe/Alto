@@ -18,6 +18,7 @@ import { rolesOf } from "../../roles";
 import { OWN_ASSISTANT } from "../../../../packages/app-bundle/src/app-roles";
 import { HOST_ID, LINE_APP, LINE_CLIENT, LINE_ID, LINE_URL, WATCH_OWNER, errorKind, hostViews, linesOn, twice } from "./agentbase";
 import { randomId } from "../../b64";
+import type { OfferedAgent } from "./offers";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 
 /** Why `app` may not read this person's agents now; undefined: it may. */
@@ -46,7 +47,13 @@ export async function lineRoute(request: Request, path: string, user: string, de
   const may = async () => ((await signedOut()) ? fail("signed-out", "Sign in with assistant-ui.", 401) : refused(exports, user, app));
   const no = await may();
   if (no) return no;
-  if (host === undefined) return json({ hosts: (await hostViews(exports, user)).map(({ id, name, online, hello }) => ({ id, name, online, ...(hello?.assistant ? {} : { old: true }) })) });
+  if (host === undefined) {
+    const hosts = (await hostViews(exports, user)).map(async ({ id, name, online, hello }) => {
+      const agents: OfferedAgent[] | undefined = hello?.assistant && (await exports.AgentbaseHost.getByName(id).offers(user));
+      return { id, name, online, ...(hello?.assistant ? {} : { old: true }), ...(agents && { agents }) };
+    });
+    return json({ hosts: await Promise.all(hosts) });
+  }
   if (!HOST_ID.test(host)) return fail("no-host", "No such host.", 404);
   const client = q.get("client") ?? "";
   if (!CLIENT_ID.test(client)) return fail("bad-request", "Send client: the Statewire client's id.", 400);

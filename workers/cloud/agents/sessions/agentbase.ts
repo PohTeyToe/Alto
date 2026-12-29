@@ -62,13 +62,15 @@
 // (Statewire's client id; the signature is the person's browser's for this one connection, which the host alone checks:
 // the shell sends it as its first word, { attach }), assistant.frame { c, data } and assistant.close { c }; from it: assistant.frame { c, data } and
 // assistant.close { c }; `why` goes along both ways (LINE_CLOSED; a host says "too-big" for a frame it can't take, "refused" while its owner hasn't let it be read, and what is wrong with the signature). Only to a host whose hello says `assistant`. `data` is one Statewire frame as text; the page's
-// never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does.
+// never has a command in it (readOnly). Nothing of it is kept, and all end when the host's own socket does. What its agents
+// offer such an app is kept, as the host says it in its hello's `offers` and in offers { agents } when it changed (offers.ts).
 //
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { randomId } from "../../b64";
+import { offersOf, type OfferedAgent } from "./offers";
 import { fail, json } from "../../answers";
 import { wakeBy } from "../../decided";
 import { readRequestCapped } from "../../platform/bodies";
@@ -439,6 +441,20 @@ export class AgentbaseHost extends DurableObject<Env> {
     return this.#sessions()[id] ?? null;
   }
 
+  /** What its agents offer, as it said last, also while it is away; undefined when it never did. */
+  offers(owner: string): OfferedAgent[] | undefined {
+    return this.#host()?.owner === owner ? this.#kv.get<OfferedAgent[]>("offers") : undefined;
+  }
+  /** Keeps what the computer says it offers, only where a chat app may read it; tells whether that is new. */
+  #offer(said: unknown): boolean {
+    const offers = linesOn(this.env, this.#host()?.owner ?? "") ? offersOf(said) : undefined;
+    const had = this.#kv.get<OfferedAgent[]>("offers");
+    if (JSON.stringify(had) === JSON.stringify(offers)) return false;
+    if (offers) this.#kv.put("offers", offers);
+    else this.#kv.delete("offers");
+    return true;
+  }
+
   view(owner: string): HostView | null {
     const h = this.#host();
     if (!h || h.owner !== owner) return null;
@@ -675,7 +691,12 @@ export class AgentbaseHost extends DurableObject<Env> {
       const approvers = Array.isArray(m.approvers) ? m.approvers.slice(0, APPROVERS_KEPT).flatMap((a) => (typeof a === "string" ? [a.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
       const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.ids === true ? { ids: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const before = this.#kv.get<Hello>("hello");
       this.#kv.put("hello", hello);
+      // One that lets no chat app read it any more offers it nothing either. One that just started doesn't know yet and says
+      // so in a moment: what it said last stands until then, unless its program is another now, which may never say.
+      if (!hello.assistant || (m.offers === undefined && before?.version !== hello.version)) this.#offer(undefined);
+      else if (m.offers !== undefined) this.#offer(m.offers);
       // What waits comes after this, each question anew.
       this.#kv.delete("questions");
       if (approvers) for (const a of this.#kv.get<ApproverKey[]>("approvers") ?? []) this.#send(ws, { t: "approver", ...a });
@@ -694,6 +715,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       this.#changed();
       return;
     }
+    if (m.t === "offers" && this.#kv.get<Hello>("hello")?.assistant && this.#offer(m.agents)) this.#changed();
     if (m.t === "session.state") {
       const before = this.#sessions()[String(m.id)]?.state;
       if (this.#state(m)) this.#changed();

@@ -1634,7 +1634,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     atEnd(box.current!);
   }, [reading]);
   // An agent on a computer: what can start there, and what is picked of it.
-  const { all, refused: refusedWhy } = useAgents(host?.id);
+  const { all, refused: refusedWhy } = useAgents(host);
   const [hostPick, setHostPick] = useState<Picked>();
   const providers = host && all ? providersOf(all, host) : undefined;
   const on = host ? settle(providers ?? [], hostPick?.place === host.id ? hostPick : { place: host.id }) : undefined;

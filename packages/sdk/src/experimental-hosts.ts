@@ -11,6 +11,19 @@ export interface ExperimentalHost {
   id: string;
   name: string;
   online: boolean;
+  /**
+   * What its agents offer, as the computer said last, also while it is offline; none where it never did. To choose from
+   * at once: what it answers to the query "agents" is newer, and it checks a start itself.
+   */
+  agents?: HostAgent[];
+}
+export interface HostAgent {
+  harness: string;
+  name: string;
+  signedIn: boolean;
+  why?: "signed-out" | "own-sign-in" | "not-running" | "not-yet" | "no-answer";
+  fullUntil?: string;
+  models?: { id: string; name: string; provider?: string; default?: true; efforts: string[]; effort?: string }[];
 }
 
 type Refusal = { code: string; message: string };

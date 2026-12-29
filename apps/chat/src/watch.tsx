@@ -106,7 +106,7 @@ const WHY: Record<NonNullable<Agent["why"]>, string> = { "signed-out": "signed o
 /** A computer's agents as the menu's providers: one that can't start there says why, and comes last. */
 export const providersOf = (all: Agent[], host: Host): Provider[] =>
   all
-    .map((a) => ({ id: a.harness, name: a.name, icon: markOf(a.harness), models: (a.models ?? []).map((m) => ({ id: m.id, name: m.name, default: m.default, efforts: levelsOf(m) })), problem: a.why ? WHY[a.why].replace("there", `on ${host.name}`) : a.signedIn ? undefined : WHY["signed-out"].replace("there", `on ${host.name}`) }))
+    .map((a) => ({ id: a.harness, name: a.name, icon: markOf(a.harness), models: (a.models ?? []).map((m) => ({ id: m.id, name: m.provider ? `${m.name}, ${m.provider}` : m.name, default: m.default, efforts: levelsOf(m) })), problem: a.why ? WHY[a.why].replace("there", `on ${host.name}`) : a.signedIn ? undefined : WHY["signed-out"].replace("there", `on ${host.name}`) }))
     .sort((a, b) => Number(!!a.problem) - Number(!!b.problem));
 /** How agents run today, said at the menu's foot. */
 export const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
@@ -114,7 +114,7 @@ export const MODES = { "acts on its own": "Full access", "asks first": "Asks fir
 /** The box under an agent's conversation: the person's words to it, and Stop while its turn runs. Where it runs and its agent stay as it started; its model and effort change where the agent can. */
 function Box({ host, thread, hosts = [host], onElsewhere, onProblem }: { host: Host; thread: Thread; onProblem: Told } & Elsewhere) {
   const [text, setText] = useState("");
-  const { all } = useAgents(host.id);
+  const { all } = useAgents(host);
   const refused = useRefused();
   const agent = all?.find((a) => a.harness === thread.harness);
   const tell = (e: unknown) => {

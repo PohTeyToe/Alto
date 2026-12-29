@@ -64,6 +64,8 @@ export interface Agent {
 export interface Model {
   id: string;
   name: string;
+  /** Whose agent runs it, where the program runs others': two of them may have the same name. */
+  provider?: string;
   default?: true;
   /** How hard it can think, lowest first; empty for a model without levels. `effort`: the one it takes when none is named, where the agent says it. */
   efforts: string[];
@@ -174,8 +176,9 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
-/** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
-export function useAgents(host?: string): { all?: Agent[]; refused?: string } {
+/** What can be started on a computer: as it answers, until then as Alto kept it, else as it answered last time in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
+export function useAgents(on?: Host): { all?: Agent[]; refused?: string } {
+  const host = on?.id;
   const now = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
   const { data, status, message } = now;
   const code = now.status === "ended" ? now.reason : undefined;
@@ -184,7 +187,7 @@ export function useAgents(host?: string): { all?: Agent[]; refused?: string } {
   useEffect(() => void (host && (code !== undefined ? refuse(host, { code, message: message ?? "" }) : data && refuse(host))), [code, !!data, message, host]);
   // Without a computer there is nothing to ask.
   if (!host) return {};
-  return status === "ended" ? { refused: message ?? "" } : { all: known ?? kept<Agent[]>(`agents:${host}`) };
+  return status === "ended" ? { refused: message ?? "" } : { all: known ?? on?.agents ?? kept<Agent[]>(`agents:${host}`) };
 }
 /** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
 interface Reading {

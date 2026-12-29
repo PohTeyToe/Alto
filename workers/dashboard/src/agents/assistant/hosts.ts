@@ -9,12 +9,13 @@
 //                                  and never on a line: a line only reads. One for each of the person's presses in the page
 //   { close }                      ends it, and { closed, ended? } says that Alto did, and why
 //
-// The app hears an id of its own for each computer, its name and whether it is online: never its address, a key or a token.
+// The app hears an id of its own for each computer, its name, whether it is online and what its agents
+// offer, as it said last: never its address, a key or a token.
 // Alto Cloud checks the same again, and that nothing but reading goes through (workers/cloud/agents/sessions/assistant-line.ts). Losing
 // the role ends every one here at once; in other windows and on other devices the cloud does.
 import type { InstalledApp } from "../../apps/records/model";
 import type { LiveFile } from "../../files/livefile/records";
-import type { FromHosts } from "../../../../../packages/sdk/src/experimental-hosts";
+import type { ExperimentalHost, FromHosts } from "../../../../../packages/sdk/src/experimental-hosts";
 import { getLiveFile } from "../../files/livefile/records";
 import { loadAccount, onAccountChanged, personNow } from "../../account/session";
 import { readRefusal } from "../../platform/cloud/refusal";
@@ -29,7 +30,7 @@ import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";
 import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles";
 
-type Host = { id: string; name: string; online: boolean; old?: true };
+type Host = ExperimentalHost & { old?: true };
 type Closed = Extract<FromHosts, { closed: unknown }>;
 const closed = (code: string, message: string, ended?: true): Closed => ({ closed: { code, message }, ...(ended && { ended }) });
 /** What asking again won't change. */
@@ -148,7 +149,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
     if (isCall(asked) && did !== OWN_ASSISTANT) return end(OWN_CHAT_ONLY);
     const as = user;
-    const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online });
+    const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online, ...(h.agents && { agents: h.agents }) });
     if (asked.connect === undefined && !isCall(asked)) {
       let last = "";
       const read = async () => {
