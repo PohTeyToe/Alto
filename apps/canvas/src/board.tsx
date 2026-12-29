@@ -2,7 +2,7 @@
 // is drawn is the board's state with this person's gesture in hand laid over it (a drag, a stroke half drawn); a
 // gesture becomes commands only when it is let go, as one step of undo. The bar, the tools, what is over the
 // selection and the settings are their own files, and get what they need from here.
-import { carriedOut, errorText } from "alto-ui/error-text";
+import { errorText } from "alto-ui/error-text";
 import { composing } from "alto-ui/keys";
 import { Confirm, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useTemplateAsked } from "alto-ui/templates";
@@ -12,8 +12,9 @@ import type { Commands } from "../backend/src/host";
 import { R, align, boundsOf, distribute, union, type ById, type Edge, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
 import { useBoardGestures } from "./gestures";
+import { useBoardHistory } from "./history";
 import type { Pictures } from "./items";
-import { batches, copies, inverse, newId, removals, restack, sawIn, settle, type Op } from "./ops";
+import { copies, newId, restack, settle } from "./ops";
 import type { Other } from "./overlay";
 import { pictureOf } from "./pictures";
 import { useBoardPresence } from "./presence";
@@ -46,12 +47,6 @@ export type Actions = {
   duplicate(): void;
   remove(): void;
 };
-
-/** One step of undo: what was done, and what takes it back. */
-export type Step = { undo: Op; redo: Op };
-
-/** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
-export type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
 
 /** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */
 const elsewhere = (target: EventTarget | null) => target instanceof Element && !!target.closest("input, textarea, [contenteditable], [role='menu'], [role='dialog'], [popover], .panel");
@@ -104,57 +99,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const flash = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
   const real = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
 
-  // Undo and redo: each step is what was done and what takes it back, as commands.
-  const steps = useRef<Step[]>([]);
-  const undone = useRef<Step[]>([]);
-  const [, setTick] = useState(0);
-  /** The items this page changed last: their words are fitted here (fit). */
-  const touched = useRef(new Set<string>());
-  /** When this page last changed each item itself: what it changed is there at once, where another's change glides. */
-  const moved = useRef(new Map<string, number>());
-  const sendOp = async (op: Op, onChanged?: Changed) => {
-    for (const batch of batches(op.add ?? [])) await send.add(batch);
-    if (op.change?.length) {
-      const made = (await send.change(op.change, op.was)) as { ids?: string[]; below?: string[] } | undefined;
-      onChanged?.(made?.ids, made?.below);
-    }
-    if (op.remove?.length) {
-      const kept: string[] = [];
-      for (const ids of removals(op.remove, op.saw)) {
-        const saw = op.saw && Object.fromEntries(ids.flatMap((id) => (op.saw![id] === undefined ? [] : [[id, op.saw![id]!]])));
-        kept.push(...((((await send.remove(ids, saw)) ?? {}) as { kept?: string[] }).kept ?? []));
-      }
-      if (kept.length) flash(kept.length > 1 ? "Someone has written in some of those since, so they stay." : "Someone has written in that since, so it stays.");
-    }
-  };
-  /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. `onChanged`: the items the file says it changed. Answers whether the board took it. */
-  async function run(op: Op, record = true, before: ById = real, onChanged?: Changed): Promise<boolean> {
-    if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
-    // What a remove takes away is what its person sees now.
-    if (op.remove?.length && !op.saw) op = { ...op, saw: sawIn(op.remove.flatMap((id) => real.get(id) ?? [])) };
-    if (record) {
-      // Done again it takes away what its undo brought back: the items as they were in `before`.
-      const again = op.remove?.length ? { ...op, saw: sawIn(op.remove.flatMap((id) => before.get(id) ?? [])) } : op;
-      steps.current.push({ undo: inverse(op, before), redo: again });
-      if (steps.current.length > 200) steps.current.shift();
-      undone.current = [];
-      setTick((n) => n + 1);
-    }
-    for (const { id } of [...(op.add ?? []), ...(op.change ?? [])]) {
-      touched.current.add(id);
-      moved.current.set(id, performance.now());
-    }
-    try {
-      await sendOp(op, onChanged);
-      return true;
-    } catch (e) {
-      // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
-      gestures.clear();
-      flash(errorText(e));
-      // One still on its way as the connection ended is sent once it is back: it isn't given again.
-      return carriedOut(e) === "no";
-    }
-  }
+  const history = useBoardHistory({ real, send, flash, onRefused: () => gestures.clear() });
+  const { run } = history;
   const top = () => items.at(-1)?.z ?? 0;
   const full = (adding = 1) => {
     if (items.length + adding <= MAX_ITEMS) return false;
@@ -176,8 +122,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
 
   // AI, words, gestures, and presence
 
-  const ai = useAiBoard({ items, real, canEdit, send, steps, undone, touched, moves, setTick, setSel, setToasts, flash, top, full, rect, toBoard, viewOf, glide });
-  const { editing, setEditing, onText, onFit } = useBoardWords({ real, canEdit, send, root, steps, touched, holding: () => gestures.holding(), drawingParts: ai.drawing.parts, run, top, setSel, setToasts, movingOut, begun });
+  const ai = useAiBoard({ items, real, canEdit, send, history, moves, setSel, setToasts, flash, top, full, rect, toBoard, viewOf, glide });
+  const { editing, setEditing, onText, onFit } = useBoardWords({ real, canEdit, send, root, history, holding: () => gestures.holding(), drawingParts: ai.drawing.parts, top, setSel, setToasts, movingOut, begun });
   const gestures = useBoardGestures({ items, real, byId: () => byId, sel, setSel, look, tool, setTool, shape, canEdit, space, view, setView, editing, setEditing, run, full });
   const { preview, draft, faint, band, guides, joining, busy, panning, cancel, onPointerDown, onPointerMove, onPointerUp } = gestures;
   const { onCursorMove, onCursorLeave } = useBoardPresence({ peersCount: peers.length, onPresence, sel, preview, draft, real, toBoard });
@@ -213,8 +159,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   useLayoutEffect(() => fit(boxes(items), 1), []);
   const mine = useEvent((id: string) => {
     // An item the agent draws has its size from the drawing in every frame.
-    if (ai.drawing.parts.has(id)) moved.current.set(id, performance.now());
-    return !!preview?.has(id) || draft?.id === id || performance.now() - (moved.current.get(id) ?? -Infinity) < 1000;
+    if (ai.drawing.parts.has(id)) history.markMoved(id);
+    return !!preview?.has(id) || draft?.id === id || history.isRecent(id);
   });
 
   // What is done to the selection
@@ -297,15 +243,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   const chooser = useRef<HTMLInputElement>(null);
 
   function undo(back: boolean) {
-    const step = (back ? steps : undone).current.pop();
-    if (!step) return;
-    ai.stopIfMaking(step);
-    (back ? undone : steps).current.push(step);
-    setTick((n) => n + 1);
-    const op = back ? step.undo : step.redo;
-    run(op, false);
-    // What it brought back or changed is picked, each once: a line that moved with what it is joined to is in the step twice.
-    setSel([...new Set([...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id))]);
+    const ids = history.undo(back, ai.stopIfMaking);
+    if (ids) setSel(ids);
   }
 
   // While it goes on a toast says so, with Stop, and no other message takes its place. Undoing the board stops it too (undo).
@@ -407,8 +346,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       <TopBar
         narrow={narrow}
         canEdit={canEdit}
-        canUndo={steps.current.length > 0}
-        canRedo={undone.current.length > 0}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
         onUndo={() => undo(true)}
         onRedo={() => undo(false)}
         people={people}

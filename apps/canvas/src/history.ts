@@ -1,0 +1,114 @@
+// Board undo/redo history, operation dispatch, and local edit tracking (which items this page
+// touched for text fitting, and which items moved locally so they snap instead of gliding).
+import { carriedOut, errorText } from "alto-ui/error-text";
+import { useRef, useState } from "react";
+import type { ById } from "../shared/geometry";
+import type { Send } from "./board";
+import { batches, inverse, removals, sawIn, type Op } from "./ops";
+
+/** One step of undo: what was done, and what takes it back. */
+export type Step = { undo: Op; redo: Op };
+
+/** What the file says of a change: the items it changed, and those where somebody else's words stand above the first ones from here. */
+export type Changed = (ids: string[] | undefined, below: string[] | undefined) => void;
+
+export function useBoardHistory({
+  real,
+  send,
+  flash,
+  onRefused,
+}: {
+  real: ById;
+  send: Send;
+  flash: (text: string) => void;
+  onRefused: () => void;
+}) {
+  // Undo and redo: each step is what was done and what takes it back, as commands.
+  const steps = useRef<Step[]>([]);
+  const undone = useRef<Step[]>([]);
+  const [, setTick] = useState(0);
+  /** The items this page changed last: their words are fitted here. */
+  const touched = useRef(new Set<string>());
+  /** When this page last changed each item itself: what it changed is there at once, where another's change glides. */
+  const moved = useRef(new Map<string, number>());
+
+  const push = (step: Step) => {
+    steps.current.push(step);
+    if (steps.current.length > 200) steps.current.shift();
+    undone.current = [];
+    setTick((n) => n + 1);
+  };
+
+  const sendOp = async (op: Op, onChanged?: Changed) => {
+    for (const batch of batches(op.add ?? [])) await send.add(batch);
+    if (op.change?.length) {
+      const made = (await send.change(op.change, op.was)) as { ids?: string[]; below?: string[] } | undefined;
+      onChanged?.(made?.ids, made?.below);
+    }
+    if (op.remove?.length) {
+      const kept: string[] = [];
+      for (const ids of removals(op.remove, op.saw)) {
+        const saw = op.saw && Object.fromEntries(ids.flatMap((id) => (op.saw![id] === undefined ? [] : [[id, op.saw![id]!]])));
+        kept.push(...((((await send.remove(ids, saw)) ?? {}) as { kept?: string[] }).kept ?? []));
+      }
+      if (kept.length) flash(kept.length > 1 ? "Someone has written in some of those since, so they stay." : "Someone has written in that since, so it stays.");
+    }
+  };
+
+  /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. `onChanged`: the items the file says it changed. Answers whether the board took it. */
+  async function run(op: Op, record = true, before: ById = real, onChanged?: Changed): Promise<boolean> {
+    if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
+    // What a remove takes away is what its person sees now.
+    if (op.remove?.length && !op.saw) op = { ...op, saw: sawIn(op.remove.flatMap((id) => real.get(id) ?? [])) };
+    if (record) {
+      // Done again it takes away what its undo brought back: the items as they were in `before`.
+      const again = op.remove?.length ? { ...op, saw: sawIn(op.remove.flatMap((id) => before.get(id) ?? [])) } : op;
+      push({ undo: inverse(op, before), redo: again });
+    }
+    for (const { id } of [...(op.add ?? []), ...(op.change ?? [])]) {
+      touched.current.add(id);
+      moved.current.set(id, performance.now());
+    }
+    try {
+      await sendOp(op, onChanged);
+      return true;
+    } catch (e) {
+      // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
+      onRefused();
+      flash(errorText(e));
+      // One still on its way as the connection ended is sent once it is back: it isn't given again.
+      return carriedOut(e) === "no";
+    }
+  }
+
+  function undo(back: boolean, onStep?: (step: Step) => void): string[] | undefined {
+    const step = (back ? steps : undone).current.pop();
+    if (!step) return undefined;
+    onStep?.(step);
+    (back ? undone : steps).current.push(step);
+    setTick((n) => n + 1);
+    const op = back ? step.undo : step.redo;
+    void run(op, false);
+    // What it brought back or changed is picked, each once: a line that moved with what it is joined to is in the step twice.
+    return [...new Set([...(op.add ?? []), ...(op.change ?? [])].map((i) => i.id))];
+  }
+
+  return {
+    run,
+    undo,
+    canUndo: steps.current.length > 0,
+    canRedo: undone.current.length > 0,
+    push,
+    touch: (id: string) => void touched.current.add(id),
+    wasTouched: (id: string) => touched.current.has(id),
+    markMoved: (id: string) => void moved.current.set(id, performance.now()),
+    isRecent: (id: string) => performance.now() - (moved.current.get(id) ?? -Infinity) < 1000,
+    hasStep: (step: Step) => steps.current.includes(step),
+    lastStep: () => steps.current.at(-1),
+    dropStep: (step: Step) => {
+      steps.current = steps.current.filter((s) => s !== step);
+    },
+  };
+}
+
+export type BoardHistory = ReturnType<typeof useBoardHistory>;

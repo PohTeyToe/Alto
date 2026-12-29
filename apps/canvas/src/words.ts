@@ -6,10 +6,11 @@ import { rebase } from "alto-ui/rebase";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Item } from "../shared/board";
 import type { ById } from "../shared/geometry";
-import type { Changed, Send, Step } from "./board";
+import type { Send } from "./board";
 import type { Drawing } from "./draw";
+import type { BoardHistory, Changed, Step } from "./history";
 import { resumeAt, type OnText, type Wordy } from "./items";
-import { newId, type Op } from "./ops";
+import { newId } from "./ops";
 import { useEvent } from "./use-event";
 
 export const hasWords = (item: Item): item is Wordy => item.kind === "shape" || item.kind === "note" || item.kind === "text";
@@ -19,11 +20,9 @@ export function useBoardWords({
   canEdit,
   send,
   root,
-  steps,
-  touched,
+  history,
   holding,
   drawingParts,
-  run,
   top,
   setSel,
   setToasts,
@@ -34,11 +33,9 @@ export function useBoardWords({
   canEdit: boolean;
   send: Send;
   root: RefObject<HTMLDivElement | null>;
-  steps: RefObject<Step[]>;
-  touched: RefObject<Set<string>>;
+  history: BoardHistory;
   holding: () => boolean;
   drawingParts: Drawing["parts"];
-  run: (op: Op, record?: boolean, before?: ById, onChanged?: Changed) => Promise<boolean>;
   top: () => number;
   setSel: (ids: string[]) => void;
   setToasts: (toasts: Toast[]) => void;
@@ -63,7 +60,7 @@ export function useBoardWords({
   const keepWords = useEvent((id: string, text: string, from: string, resume?: number) => {
     const was = wrote.current.get(id);
     if (!was || !text.trim()) return Promise.resolve(true);
-    if (was.instead) return run({ change: [{ id: was.instead, text }], was: { [was.instead]: from } }, false);
+    if (was.instead) return history.run({ change: [{ id: was.instead, text }], was: { [was.instead]: from } }, false);
     const gone = !real.has(id);
     const by = gone ? 0 : 24;
     const { group: _, lock: __, ...item } = was.item;
@@ -75,7 +72,7 @@ export function useBoardWords({
       setEditing(next.id);
     }
     setToasts([{ id: Date.now(), text: gone ? "Someone removed that while you wrote in it. Your words are in a new one." : "There is no room there for what each of you wrote. Yours is in a new one." }]);
-    return run({ add: [next] });
+    return history.run({ add: [next] });
   });
   /** What was written in an item (Given): text the caret left with no words goes. */
   const onText = useEvent<Parameters<OnText>, ReturnType<OnText>>(async (id, typed, need, how, from, caret) => {
@@ -98,18 +95,18 @@ export function useBoardWords({
     const laid = typed === undefined ? { text: item.text, below: undefined } : lay(from, typed, item.text);
     const { text } = laid;
     if (item.kind === "text" && !text.trim()) {
-      if (now.step) steps.current = steps.current.filter((step) => step !== now.step);
-      return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
+      if (now.step) history.dropStep(now.step);
+      return history.run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
     }
     const h = item.kind === "shape" ? item.h : Math.max(now.h, need);
-    const recorded = !!now.step && steps.current.includes(now.step);
+    const recorded = !!now.step && history.hasStep(now.step);
     if (recorded) {
       // Only what the typing changed: a size or words someone else gave it since stay, undone or done again.
       const put = (to: { text: string; h: number }, from: string) => ({ change: [{ id, ...(text !== now.text ? { text: to.text } : {}), ...(h !== now.h ? { h: to.h } : {}) }], was: { [id]: from } });
       now.step!.undo = put(now, text);
       now.step!.redo = put({ text, h }, now.text);
       // All of it is someone else's by now: nothing to undo.
-      if (text === now.text && h === now.h) steps.current = steps.current.filter((step) => step !== now.step);
+      if (text === now.text && h === now.h) history.dropStep(now.step!);
     }
     if (text === item.text && h === item.h) return true;
     const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }], was: { [id]: item.text } };
@@ -120,8 +117,8 @@ export function useBoardWords({
       if (under?.includes(id)) below = true;
       if (typed !== undefined && text !== item.text && ids && !ids.includes(id)) void keepWords(id, typed, from);
     };
-    const took = run(op, !recorded, real, changed);
-    if (!recorded) now.step = steps.current.at(-1);
+    const took = history.run(op, !recorded, real, changed);
+    if (!recorded) now.step = history.lastStep();
     return (await took) && (below ? "below" : true);
   });
   /**
@@ -133,7 +130,7 @@ export function useBoardWords({
     // Not one that is being drawn, that anyone has in hand, or that is on its way (Stage): only as the board has it.
     if (!canEdit || holding() || drawingParts.has(item.id) || real.get(item.id) !== item) return;
     if (Math.abs(need - item.h) < 1 || begun?.() === false) return;
-    if (need > item.h || (item.kind === "text" && touched.current.has(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
+    if (need > item.h || (item.kind === "text" && history.wasTouched(item.id))) send.change([{ id: item.id, h: need }]).catch(() => {});
   });
 
   return { editing, setEditing, onText, onFit };

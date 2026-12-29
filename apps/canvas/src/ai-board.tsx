@@ -3,10 +3,11 @@
 import { commitFirst } from "alto-ui/keys";
 import { errorText } from "alto-ui/error-text";
 import { Dialog, Notice, type Toast } from "alto-ui/kit";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Item } from "../shared/board";
 import { boundsOf, touches, union, type Box, type ById, type Pt } from "../shared/geometry";
-import type { Send, Step } from "./board";
+import type { Send } from "./board";
+import type { BoardHistory, Step } from "./history";
 import type { View } from "./viewport";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
@@ -27,11 +28,8 @@ export function useAiBoard({
   real,
   canEdit,
   send,
-  steps,
-  undone,
-  touched,
+  history,
   moves,
-  setTick,
   setSel,
   setToasts,
   flash,
@@ -46,11 +44,8 @@ export function useAiBoard({
   real: ById;
   canEdit: boolean;
   send: Send;
-  steps: RefObject<Step[]>;
-  undone: RefObject<Step[]>;
-  touched: RefObject<Set<string>>;
+  history: BoardHistory;
   moves: RefObject<number>;
-  setTick: Dispatch<SetStateAction<number>>;
   setSel: (ids: string[]) => void;
   setToasts: (toasts: Toast[]) => void;
   flash: (text: string) => void;
@@ -111,14 +106,12 @@ export function useAiBoard({
     if (!now || !item) return undefined;
     if (!now.step) {
       now.step = { undo: { remove: [] }, redo: { add: [] } };
-      steps.current.push(now.step);
-      undone.current = [];
-      setTick((n) => n + 1);
+      history.push(now.step);
     }
     now.step.undo.remove!.push(item.id);
     Object.assign((now.step.undo.saw ??= {}), sawIn([item]));
     now.step.redo.add!.push(item);
-    touched.current.add(item.id);
+    history.touch(item.id);
     send.add([item]).catch((e: unknown) => {
       if (making.current === now) stopMaking();
       flash(errorText(e));
