@@ -188,7 +188,9 @@ const FILES: Record<string, string> = {
 const ALSO: Record<string, string> = { browse: "library", codestorage: "forge", examples: "altoexamples", prsummary: "prsummaries" };
 /** Draw's and Board's DIDs, which aren't under Alto's name. */
 const ELSEWHERE: Record<string, string> = { draw: "did:web:simonfarshid.com:apps:draw", board: "did:web:assistant-ui.com:apps:board" };
-const ofApp = (folder: string): string | undefined => APPS[ALSO[folder] ?? folder];
+/** What a table has under a name that a file or an app brings, never what every object has ("constructor"). */
+const own = (table: Record<string, string>, name: string): string | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
+const ofApp = (folder: string): string | undefined => own(APPS, own(ALSO, folder) ?? folder);
 /** Extensions drawn as another's. */
 const LIKE: Record<string, string> = { oga: "ogg", weba: "opus" };
 const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "mk" };
@@ -204,9 +206,9 @@ function mark(body: string): LogoMark {
 
 /** A file's icon, asked for as fileIcon is: a plain page for a kind the set has none of. */
 export function fileMark(app: { did: string; ext?: string }, name: string): LogoMark {
-  if (app.ext !== "preview") return mark(ofApp(app.did.split(":").at(-1)!) ?? APPS[app.ext ?? ""] ?? FILES.txt!);
+  if (app.ext !== "preview") return mark(ofApp(app.did.split(":").at(-1)!) ?? own(APPS, app.ext ?? "") ?? FILES.txt!);
   const ext = extensionOf(name);
-  return mark(FILES[LIKE[ext] ?? ext] ?? FILES[NAMES[name.toLowerCase()] ?? KINDS[plainKind(app, name) ?? "other"]]!);
+  return mark(own(FILES, own(LIKE, ext) ?? ext) ?? FILES[own(NAMES, name.toLowerCase()) ?? KINDS[plainKind(app, name) ?? "other"]]!);
 }
 
 /** The pictures of Alto's own apps, by the key an app is known by here (labelForId of any DID it has had), and of Explore's place. */
