@@ -19,13 +19,10 @@ import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";
 import { ADD, OTHER } from "../../apps/catalog/other-apps";
-import { CHAT_ENTRY, isExploreApp } from "../../lib/public-apps";
-import { watchAiGateway } from "../../account/roles-account";
-import { giveTold } from "../../agents/assistant/told";
+import { isExploreApp } from "../../lib/public-apps";
 import { onStoreShown, toldTo } from "../../lib/store-shown";
-import { watchInstalled } from "../../apps/install/app-install";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
-import { appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
+import { appDids } from "../../agents/sessions/agent-start";
 import { liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
@@ -62,6 +59,7 @@ import { inlineFrames } from "./inline-frames";
 import { framePorts } from "./frame-ports";
 import { frameCapabilities } from "./frame-capabilities";
 import { frameAccess } from "./frame-access";
+import { frameWatches } from "./frame-watches";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -99,9 +97,6 @@ function clickedIn(iframe: HTMLIFrameElement): boolean {
   const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
   return ((activation?.isActive ?? true) && document.activeElement === iframe) || pressedIn(iframe);
 }
-
-/** The most listeners alto.onInstalled keeps for one frame. */
-const WATCHES_MAX = 8;
 
 /** True when the origin belongs to this app alone, so what it holds is ours. */
 function isPrivateOrigin(origin: string, key: string) {
@@ -341,18 +336,6 @@ export function launch(
   // Set once the app is placed (src/lib/origins.ts): an app still on an old label is put on its origin first, where it
   // starts fresh. Until then no message is the app's.
   let origin = "";
-  // The frame's alto.agents.watch: its sessions, posted to it alone as they change, until it stops watching or closes.
-  let unwatchAgents: (() => void) | undefined;
-  const agentsWatch: AgentsWatch = {
-    watch: (file, first) => {
-      unwatchAgents?.();
-      unwatchAgents = watchAgents(file, first, (sessions) => frame.post({ type: "alto:agents", sessions }));
-    },
-    unwatch: () => {
-      unwatchAgents?.();
-      unwatchAgents = undefined;
-    },
-  };
   const start = takeOpenStart();
   let disposed = false;
   let path: OpenPath = "boot-cached";
@@ -448,27 +431,7 @@ export function launch(
 
   // The pages of other apps this frame shows (src/runtime/sandbox/embeds.ts), from its first alto:embed; none for a shown page.
   let embeds: ReturnType<typeof serveEmbeds> | undefined;
-  // A shown page hears the selection of the app that shows it as it changes.
-  const offSelection = embed?.selection.subscribe(() => frame.post({ type: "alto:selection", selection: embed.selection.get() }));
-
-  // The assistant's page asked for what is in front (alto.onAssistantContext, alto.onSelection): it hears each change of
-  // either from then on.
-  let offFront: (() => void) | undefined;
-  /** Chat asked whether an app holds the AI gateway role. */
-  let offGateway: (() => void) | undefined;
-  /** Chat's page takes what the person said to it elsewhere in Alto. */
-  let said: ReturnType<typeof giveTold> | undefined;
-  /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
-  const watches = new Map<string, () => void>();
-  let sent: string[] = [];
-  const tellFront = () => {
-    const { context, selection } = front!.get();
-    const now = [JSON.stringify(context), JSON.stringify(selection)];
-    if (now[0] !== sent[0]) frame.post({ type: "alto:assistant-context", context });
-    if (now[1] !== sent[1]) frame.post({ type: "alto:selection", selection });
-    sent = now;
-  };
-
+  const watches = frameWatches(front, embed, liveFile, (message) => frame.post(message), abort.signal);
   /** The app went back or forward by itself (alto:location `by`), with no press since its last step. */
   let wentAlone = false;
   /** The boot page's alto:ready: what it should load. */
@@ -766,7 +729,7 @@ export function launch(
         // what sharing takes, and a link of its own (alto:share-file) is made only for someone signed in.
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
-        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press, picture);
+        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
         await openShare(app, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
@@ -809,44 +772,13 @@ export function launch(
         );
         break;
       case "alto:assistant-context":
-        // Only the frame the shell put in the assistant's panel is told anything.
-        if (!front) break;
-        offFront ??= front.subscribe(tellFront);
-        sent = [];
-        tellFront();
-        break;
+        return watches.context();
       case "alto:ai-gateway":
-        // Chat's alone (apps/chat/src/gateway.ts): which models it can offer. Not whose app it is.
-        if (embed || app.bundleId !== CHAT_ENTRY.id) break;
-        offGateway?.();
-        offGateway = watchAiGateway((held) => !disposed && frame.post({ type: "alto:ai-gateway", held }));
-        break;
+        return watches.gateway(app);
       case "alto:said":
-        // Chat's alone, the person's words with it: in its own tab, not in the assistant's panel (agents/assistant/told.ts).
-        if (embed || app.bundleId !== CHAT_ENTRY.id) break;
-        if (typeof data.took === "string") {
-          said?.took(data.took);
-          break;
-        }
-        said?.stop();
-        said = giveTold(front ? undefined : liveFile?.id, (what) => !disposed && frame.post({ type: "alto:said", ...what }));
-        break;
+        return watches.conversation(app, data);
       case "alto:installed":
-        // alto.onInstalled: only the person's store is told anything (app-install.ts). `dids` missing: it stops listening.
-        if (embed || typeof data.id !== "string") break;
-        watches.get(data.id)?.();
-        watches.delete(data.id);
-        if (data.dids !== undefined && watches.size < WATCHES_MAX) {
-          const id = data.id;
-          let over = false;
-          let off = () => {};
-          watches.set(id, () => ((over = true), off()));
-          void watchInstalled(app, data.dids, (here) => !over && !disposed && frame.post({ type: "alto:installed", id, here })).then(
-            (stop) => (over || disposed ? stop() : (off = stop)),
-            (e: unknown) => pushLog(app.id, { level: "warn", text: `alto.onInstalled hears nothing: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
-          );
-        }
-        break;
+        return watches.installed(app, data);
       case "alto:assistant-key":
         // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
@@ -1292,12 +1224,7 @@ export function launch(
     unmark();
     offKeyboard?.();
     offApps();
-    agentsWatch.unwatch();
-    offSelection?.();
-    offFront?.();
-    offGateway?.();
-    said?.stop();
-    for (const off of watches.values()) off();
+    watches.dispose();
     embeds?.dispose();
     clearInterval(tapWatch);
     presses.stop();
