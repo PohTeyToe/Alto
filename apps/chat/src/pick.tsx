@@ -4,6 +4,7 @@
 // of their own, no rail for one provider, no last column for a model without levels. On a narrow page it is a step at a
 // time, opening on the models, with a way back to the places. Experimental, for the agents on a person's computers (agents.ts).
 import { ArrowLeft01Icon, Search01Icon, ShieldUserIcon, StarIcon } from "@hugeicons/core-free-icons";
+import { nameMatch } from "alto-ui/find";
 import { type AnyIcon, Icon, IconButton, LikeIcon, Pop, Tip, TrayButton } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -105,7 +106,7 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
     remember(whole);
     onChange(whole);
   };
-  const models = provider?.models.filter((m) => m.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
+  const models = provider?.models.filter((m) => nameMatch(m.name, find) !== undefined) ?? [];
   // An effort the model takes by itself has no word in the button.
   const what = [model?.name ?? provider?.name, effort?.id ? effort.name : undefined].filter(Boolean).join(" ");
   const label = [several && place.id !== given[0]!.id ? place.name : undefined, what].filter(Boolean).join(" · ") || place.name;

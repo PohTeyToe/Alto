@@ -1,7 +1,7 @@
 // Ask Alto over the components (assistant.ts): what to ask it first, and its "@", which names one of them.
 import { ComponentIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, type Offers } from "alto-ui/ask-alto";
-import { findByName } from "alto-ui/find";
+import { findByName, nameMatch } from "alto-ui/find";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
 import { useCallback, useState } from "react";
@@ -26,7 +26,7 @@ export function Ask({ assistant, mode, components = NONE }: { assistant: Registr
         typed === undefined
           ? []
           : [
-              ...first.filter((row) => row.label.toLowerCase().includes(typed)),
+              ...first.filter((row) => nameMatch(row.label, typed) !== undefined),
               ...found(components, (c) => c.title).map((c) => ({ kind: "component", label: c.title, icon: ComponentIcon, group: "Team", href: c.id })),
               ...found(ALL, ([, title]) => title).map(([name, title]) => ({ kind: "component", label: title, icon: AltoLogo, group: "Alto", href: name })),
             ];

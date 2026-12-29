@@ -1715,7 +1715,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const sources = useMemo((): TagSources => ({ file, self: self.id, members, onMembers, onShare, listed, linkable, onLinkable: readLinkable }), [file, self.id, members, onMembers, onShare, listed, linkable, readLinkable]);
   const offers = useOffers(sources);
   const tags = useTags(typed, sources);
-  const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && k.kind !== "media" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && k.kind !== "media" && (k.kind !== "example" || project) && nameMatch(`${k.label} ${k.kind} ${k.find}`, slash.query) !== undefined) : [];
   /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
   const choose = (k: Offer) => {
     if (k.kind === "tag") return held.current?.tag(k.href!, k.text!);

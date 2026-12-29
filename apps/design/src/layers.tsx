@@ -1,4 +1,5 @@
 import { MoreHorizontalIcon, ArrowDown01Icon, ArrowRight01Icon, Image01Icon, Layers01Icon, Search01Icon, SquareLock01Icon, SquareUnlock01Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
+import { nameMatch } from "alto-ui/find";
 import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Sheet, PageEdit } from "../backend/src/store";
@@ -97,8 +98,8 @@ export function LayerList({ doc, chosen, width, size, pick, close, edit, library
   const [drop, setDrop] = useState<{ id: string; side: "before" | "after" | "inside" }>();
   const tree = useRef<HTMLUListElement>(null);
   const narrow = useNarrow();
-  const needle = query.trim().toLowerCase();
-  const matches = (n: Layer) => [n.name, n.kind, n.text, n.bind && doc.data[n.bind]].some((value) => value?.toLowerCase().includes(needle));
+  const needle = query.trim();
+  const matches = (n: Layer) => [n.name, n.kind, n.text, n.bind && doc.data[n.bind]].some((value) => value && nameMatch(value, needle) !== undefined);
   const { all, parents, collapsed } = useMemo(() => {
     const all = layers(doc.boards);
     const parents = new Map<string, string>();

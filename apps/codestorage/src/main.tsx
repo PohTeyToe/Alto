@@ -90,6 +90,7 @@ import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "../shared/fs";
 import { cleanPath, DEFAULT_BRANCH, isSubmodule, madeBy, OBJECT_MAX, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "../shared/git";
+import { nameMatch } from "alto-ui/find";
 import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
@@ -976,7 +977,7 @@ const POP_RULE = "-mx-1 my-1 h-px bg-border";
 function BranchPicker() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const list = branchNames.filter((b) => b.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = branchNames.filter((b) => nameMatch(b, q) !== undefined);
   const choose = (b: string) => {
     setOpen(false);
     void switchBranch(b);
