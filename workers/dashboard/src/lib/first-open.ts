@@ -177,10 +177,10 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
     forTurn: () => {
       if (TELLS_PRESS) return Promise.resolve(undefined);
       // All of it is read now, as the message arrives: a press counts for the page, none was in Alto's own page while one
-      // could still count from it, and it was in this frame as far as that can be told: the frame has the focus, or its page
-      // just told of a press (on a touch screen Safari gives a tapped frame no focus).
+      // could still count from it, and it was in this frame as far as that can be told: the frame has the focus, or no frame
+      // has it and this one's page just told of a press (on a touch screen Safari gives a tapped frame no focus).
       const at = performance.now();
-      if (!activation?.isActive || at - shellInput <= ACTIVATION_MS || !(document.activeElement === iframe || at - told <= TOLD_MS)) return Promise.resolve(undefined);
+      if (!activation?.isActive || at - shellInput <= ACTIVATION_MS || !(document.activeElement === iframe || (document.activeElement?.tagName !== "IFRAME" && at - told <= TOLD_MS))) return Promise.resolve(undefined);
       const heard = shellInput;
       // Alto's own listener may hear its press a moment after it counts: one heard by then makes this Alto's, and none.
       return new Promise((resolve) =>
