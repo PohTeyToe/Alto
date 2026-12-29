@@ -331,3 +331,15 @@ async function saveWorkspace(app: Pick<InstalledApp, "id" | "bundleId" | "name">
   const had = (await liveFilesOf(app.id)).find((g) => g.actors && [...g.actors].sort().join(" ") === key);
   return had ?? createLiveFile(app, { kind: "cloud", actors: liveWorkers, from: "new", title: `${app.name} workspace` });
 }
+
+/** The class an app's new LiveWorkers are: the first its manifest declares. */
+export function firstClass(app: InstalledApp): string | undefined {
+  try {
+    return appManifest(app).backend?.classes[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
+export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));

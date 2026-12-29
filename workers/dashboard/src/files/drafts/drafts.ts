@@ -7,11 +7,10 @@ import { backendApp, isBlank } from "../../lib/backend";
 import { accountNow, guestOf, loadAccount } from "../../lib/cloud";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";
-import { classMovedTo } from "../../lib/files";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../../lib/live-files";
 import { cloudSignIn } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { classesOf, currentPick, saveFile } from "../picker/picker";
+import { classesOf, currentPick, saveFile, classMovedTo } from "../picker/picker";
 import { failed, say } from "../../lib/say";
 import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";
 

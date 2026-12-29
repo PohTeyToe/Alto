@@ -25,7 +25,7 @@ import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agen
 import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, guestDrafts, loadAccount, makeGuestDraft, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { personHere } from "./person-here";
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
-import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
+import { installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "../apps/install/offered";
 import { askWithout, tellOther, type WithoutQuestion } from "../shell/home/home-question";
 import { firstPartyDids } from "../../app-moves";
@@ -33,7 +33,7 @@ import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "../files/partial-results";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
-import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "../files/picker/picker";
+import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass, classMovedTo } from "../files/picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../files/drafts/drafts";
 import { getTabs } from "../shell/tabs/tabs";
 import { startId } from "../shell/tabs/tab-ids";
@@ -648,15 +648,6 @@ export async function openHomeFile(f: HomeFile): Promise<string> {
   return found(await liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined));
 }
 
-/** The class an app's new LiveWorkers are: the first its manifest declares. */
-function firstClass(app: InstalledApp): string | undefined {
-  try {
-    return appManifest(app).backend?.classes[0];
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Where opening a file-based app goes: its tab when one is open, its start
  * page's or else its file's used last; else its start page, a new tab. `tabs`: the open tabs' ids.
@@ -1098,9 +1089,6 @@ const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavail
  * the LiveWorker it made. The device and the time are in it because an app's first file has the app's own id, everywhere and again.
  */
 const onceFor = (g: LiveFile): Promise<string> => bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
-
-/** The class a file on this device becomes on a host, for an app whose files move there once the person is signed in; undefined for one whose files stay. */
-export const classMovedTo = (app: InstalledApp): string | undefined => (app.remote || !app.movesIn ? undefined : firstClass(app));
 
 /**
  * A file on this device of an app with LiveWorkers moves to a host when it opens (sandbox.ts, at the app's hello): the
