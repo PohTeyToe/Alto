@@ -120,15 +120,10 @@ import { carried, lay } from 'alto-ui/lay';
 `  /* What the element shows: \`value\`, but for a word being composed, when what someone else writes waits. */
   const shown = useRef(value);
   const composing = useRef(false);
-  /* In code, Enter inserts a <br>. The final <br> holds the caret on the last line and isn't part of the text. */
-  const read = (el: HTMLElement) => {
-    if (as !== 'pre' || !el.childElementCount) return el.textContent ?? '';
-    return el.lastChild instanceof HTMLBRElement ? el.innerText.replace(/\\n$/, '') : el.innerText;
-  };
   const show = () => {
     const el = ref.current;
     if (!el || composing.current) return;
-    const was = read(el);
+    const was = wordsIn(el);
     shown.current = value;
     if (was === value) return;
     const places = caretIn(el)?.map((at) => carried(was, value, at));
@@ -156,7 +151,7 @@ import { carried, lay } from 'alto-ui/lay';
   }, [value, as]);
 `,
     ],
-    ["const text = el.textContent ?? '';", "const text = read(el);"],
+    ["const text = el.textContent ?? '';", "const text = wordsIn(el);"],
     [
 `      onChange?.(text);
     },
@@ -183,7 +178,13 @@ import { carried, lay } from 'alto-ui/lay';
     ],
     [
 `/** A plain-text \`contentEditable\` element`,
-`/** Where the selection starts and ends in an element's text, or null when it isn't in it. */
+`/** An element's text. In code, Enter inserts a <br> (Chromium) or a newline (WebKit), and one more at the end holds the caret on the last line: that one isn't part of the text. */
+export function wordsIn(el: HTMLElement): string {
+  if (el.tagName !== 'PRE') return el.textContent ?? '';
+  return ((el.childElementCount ? el.innerText : el.textContent) ?? '').replace(/\\n$/, '');
+}
+
+/** Where the selection starts and ends in an element's text (wordsIn), or null when it isn't in it. */
 export function caretIn(el: HTMLElement): [number, number] | null {
   const selection = window.getSelection();
   if (!selection?.rangeCount || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) return null;

@@ -17,6 +17,7 @@ import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/doc-editor";
 import { DocOutline, type DocOutlineHeading } from "./base/doc-outline";
 import { DocTopBar } from "./base/doc-top-bar";
+import { caretIn, wordsIn } from "./base/shared/doc-editable";
 import { pasteList } from "./paste-list";
 
 
@@ -31,12 +32,8 @@ const START: Block[] = [{ id: "b0", type: "paragraph", text: "" }];
 /** Where the caret is: a block, by its id, how many of its characters come before it, and the words it shows, which these are counted in. */
 function caretNow() {
   const block = document.activeElement?.closest<HTMLElement>("[data-doc-block]");
-  const selection = window.getSelection();
-  if (!block?.dataset.docBlock || !selection?.focusNode || !block.contains(selection.focusNode)) return undefined;
-  const before = document.createRange();
-  before.selectNodeContents(block);
-  before.setEnd(selection.focusNode, selection.focusOffset);
-  return { id: block.dataset.docBlock, at: before.toString().length, words: block.textContent ?? "" };
+  const at = block && caretIn(block)?.[1];
+  return block?.dataset.docBlock && typeof at === "number" ? { id: block.dataset.docBlock, at, words: wordsIn(block) } : undefined;
 }
 /** Puts it there. */
 function putCaret({ id, at }: { id: string; at: number }) {
@@ -119,7 +116,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
     if (!selection?.isCollapsed || !target.contains(selection.anchorNode)) return;
     const index = visible.findIndex((b) => b.id === target.dataset.docBlock && b.type === "paragraph" && !b.text);
     if (index < 0) return;
-    const list = pasteList(event.clipboardData.getData("text/plain"));
+    const list = pasteList(event.clipboardData.getData("text/plain"), visible[index - 1]?.type);
     if (!list) return;
     event.preventDefault();
     // Leave the paragraph under the caret. A concurrent edit to it should survive the paste.

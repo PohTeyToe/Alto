@@ -17,8 +17,8 @@ code, a table or a divider.
   words in one block both stay, and where both changed the same words both versions stand, one below the other. Agents use its MCP tools: `read`, `edit` (the
   same edit), and `wait_for_events` for `changed`, raised once a second at most.
 
-Paste a Markdown heading, a blank line and a flat list into an empty paragraph. Docs turns the heading and
-each item into editable blocks. For example, this creates two to-dos with the first already checked.
+Paste a flat Markdown list into an empty paragraph, with a heading over it (`#`, `##` or `###`) or none. Docs turns the
+heading and each item into editable blocks. For example, this creates two to-dos with the first already checked.
 
 ```md
 # Groceries

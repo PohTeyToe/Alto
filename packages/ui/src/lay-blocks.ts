@@ -153,14 +153,20 @@ function putInto(words: string, text: string): boolean {
 /**
  * Whether a block's `words` were cut into the first of `pieces` and the last, with others between them or not (Enter, a
  * paste): together they are what it said, or the last one ends with all that the first gave up. A letter or two at the end,
- * and an end the first one still has, can be another block's by chance ("Buy milk." and "Call Bob.").
+ * and an end the first one still has, can be another block's by chance ("Buy milk." and "Call Bob."). With words selected,
+ * what was between the first one and the last is gone (cutOver).
  */
 function isCut(words: string, pieces: string[]): boolean {
   if (pieces.length < 2) return false;
-  if (pieces.join("") === words) return true;
+  if (pieces.join("") === words || cutOver(words, pieces)) return true;
   const gone = words.slice(stretch(words, pieces[0]!).from);
   return gone.length > 2 && pieces.at(-1)!.endsWith(gone) && !pieces[0]!.endsWith(gone);
 }
+/** Whether `pieces` are `words` cut in two where some of them were selected: how they began, and all of how they ended. */
+const cutOver = (words: string, pieces: string[]): boolean => {
+  const [first, last] = [pieces[0]!, pieces.at(-1)!];
+  return !!last.trim() && first.length + last.length < words.length && words.startsWith(first) && words.endsWith(last);
+};
 /**
  * The blocks the words of `was` are in now that somebody else changed it: the one put beside it, which has them all; it
  * and the ones after it, where it was cut into those; or the one it was made part of. Undefined where they are in none.
@@ -197,6 +203,8 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
     const all = cut.map((piece) => of.words(piece)!);
     const d = stretch(words, all.join(END));
     if (all.join("") === words || (d.to === d.from && isCut(words, all))) return cut;
+    // Or cut with some of them selected. Only into it and the next one: a line further down can end as it did by chance.
+    if (cut.length === 2 && all[1]!.trim().length > 2 && cutOver(words, all)) return cut;
     // Or written in at a few places besides, by a third one: nothing of it is gone, and it ends as it did, but no more in the first.
     if (words.length > 8 && all.at(-1)!.endsWith(words.slice(-3)) && !all[0]!.endsWith(words.slice(-3))) {
       const hunks = hunksOf(words.split(""), all.join(END).split(""));
@@ -305,6 +313,11 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
     if (laid.lost) continue;
     const texts = laid.text.split(END);
     if (texts.length !== all.length) continue;
+    // The next one may be another block that ends alike (went, cutOver): words may come into it, none of its own go.
+    if (all.length === 2 && cutOver(base, all.map((piece) => of.words(piece)!))) {
+      const d = stretch(of.words(all[1]!)!, texts[1]!.replaceAll(CUT, ""));
+      if (d.to > d.from) continue;
+    }
     for (const [i, piece] of all.entries()) {
       const [head, ...parts] = texts[i]!.split(CUT);
       if (piece.id === b.id) settle(head!);
