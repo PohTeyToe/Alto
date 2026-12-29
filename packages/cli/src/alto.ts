@@ -24,7 +24,7 @@ import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./ho
 import { agentHostCommand } from "./agent-host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { markInUse, startUpdate, updateNews } from "./self-update.ts";
-import { sessionCommand } from "./agent-session.ts";
+import { SESSION_HELP, sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
 import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/lane.ts";
@@ -85,14 +85,7 @@ Every command:
                                   sign-in for host actions.
 ${HOST_HELP}
 ${DRIVE_HELP}
-  alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
-                                  Your Alto agent sessions (in Alto's Settings, under Agents): one MCP server you
-                                  connect any agent to, and the files you open in it for the agent.
-  alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
-                                  headers (harness-launcher's headersCommand).
-  alto session … --host <host>    The same on a personal host that runs agent sessions (like nomOS), after
-                                  alto session login --host <host> (approved there in person). You open its
-                                  connections and that host's files on its page in Alto.
+${SESSION_HELP}
   alto stream                     The attached boards' events, as the plugin's monitor runs it.
   alto events | ping | hook <Event> | skill | connect | rename '<name>' | leave
                                   The Board's commands of these names (alto board help describes each).
@@ -229,19 +222,8 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
     if (APPS.has(command)) return await boardCommand(rest, io);
     if (command === "files") return listFiles(rest, io);
     if (command === "headers") return await headersCommand(rest, io);
-    if (command === "inbox") {
-      const { found, more } = await inboxOf(attached());
-      io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
-      return 0;
-    }
-    if (command === "dismiss") {
-      const [id, ...why] = rest;
-      if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: alto dismiss <item> '<why it needs nothing>' (alto inbox lists the items).");
-      const board = await dismiss(attached(), id, why.join(" ").trim());
-      if (!board) throw new Usage(`No item ${id} waits on you on your boards (handled already, or another agent's).`);
-      io.out(`Dismissed ${id} on ${board.prefix}: its owner sees why.`);
-      return 0;
-    }
+    if (command === "inbox") return await inboxCommand(rest, io);
+    if (command === "dismiss") return await dismissCommand(rest, io);
     if (command === "attach") {
       const attached = await attachFile(rest, io);
       if (attached !== undefined) return await afterAttach(attached, io);
@@ -365,3 +347,17 @@ function listFiles(argv: string[], io: Out): number {
   return 0;
 }
 
+async function inboxCommand(rest: string[], io: Out): Promise<number> {
+  const { found, more } = await inboxOf(attached());
+  io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
+  return 0;
+}
+
+async function dismissCommand(rest: string[], io: Out): Promise<number> {
+  const [id, ...why] = rest;
+  if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: alto dismiss <item> '<why it needs nothing>' (alto inbox lists the items).");
+  const board = await dismiss(attached(), id, why.join(" ").trim());
+  if (!board) throw new Usage(`No item ${id} waits on you on your boards (handled already, or another agent's).`);
+  io.out(`Dismissed ${id} on ${board.prefix}: its owner sees why.`);
+  return 0;
+}
