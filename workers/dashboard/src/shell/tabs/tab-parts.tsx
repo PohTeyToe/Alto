@@ -10,7 +10,9 @@ import { Icon } from "../../components/icon";
 export function TabIcon({ info, name, id, size }: { info: ReturnType<typeof useTabInfo>; name: string; id: string; size: number }) {
   // A new tab's is a plus, as Base's TabStrip has it.
   if (id === NEW_TAB_ID) return <Icon name="add-01" size={size} />;
-  return <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />;
+  // What it is of isn't read yet, for a moment as Alto starts: only its place, not a letter that an icon then takes the place of.
+  if (!info) return <span className="size-(--icon) flex-none" aria-hidden />;
+  return <AppIcon name={name} icon={info.icon} appKey={info.appKey} />;
 }
 
 /** Where a tab's link goes. */
