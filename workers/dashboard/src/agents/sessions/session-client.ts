@@ -2,7 +2,7 @@
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each. And their Agentbase hosts (workers/cloud/agents/sessions/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
-import type { BesideFile } from "../../../../cloud/agents/sessions/protocol";
+import type { BesideFile, ToolAccess } from "../../../../cloud/agents/sessions/protocol";
 import type { SessionPair } from "../../../../cloud/agents/sessions/session-core";
 import { readRefusal } from "../../platform/cloud/refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
@@ -21,7 +21,8 @@ export interface SessionFile {
   kind?: "connection";
   connection?: string;
   url?: string;
-  /** Its switches: only read-only tools, and tools off. */
+  /** Only the names selected, including none. Absent on older servers and in the other modes. */
+  selected?: string[];
   readOnly: boolean;
   /** Opened to view only: the session relays its reading tools alone, whatever the switches say. */
   viewing?: true;
@@ -82,6 +83,8 @@ export interface AgentSessionView {
   trace?: true;
   /** "Agents can open files": files.open, and files.list's available files. */
   agentsOpen: boolean;
+  /** Older servers would ignore access when opening a file or connection. */
+  toolAccess?: true;
   /** How many calls the session's log keeps. */
   logCount: number;
   /**
@@ -195,7 +198,7 @@ async function ask<T>(where: Where, path: string, init: Init, signal: AbortSigna
 export const channelOf = (s: Pick<AgentSessionView, "channel">): string[] | undefined => (s.channel === undefined ? undefined : Array.isArray(s.channel) ? s.channel : [s.channel]);
 
 /** What is known of a session wherever it is listed: not its agents, its log's count or its files' tools, which are unknown of an unread one. */
-export type SessionBrief = Omit<AgentSessionView, "agents" | "logCount" | "files"> & { files: Omit<SessionFile, "off" | "tools" | "readOnlyTools" | "events">[] };
+export type SessionBrief = Omit<AgentSessionView, "agents" | "logCount" | "files"> & { files: Omit<SessionFile, "off" | "selected" | "tools" | "readOnlyTools" | "events">[] };
 /** A session as listSessions has it, with where it runs. `unread`: the cloud couldn't read it just now, and it is as it was last read. */
 export type PlacedSession = ((AgentSessionView & { unread?: undefined }) | (SessionBrief & { unread: true })) & { where: Where };
 
@@ -243,17 +246,21 @@ export const filesBeside = async (where: Where, f: { app: string; lw: string }):
   }
 };
 /** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
-export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string }, as?: string) =>
+export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string; access?: ToolAccess }, as?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { as, method: "POST", body: file })).session;
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
 export const attachInSession = async (id: string, file: { app: string; lw: string; name?: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
 /** Closes a file on its own server alone: session-pair.ts's closeFile is the whole close, and the only caller. */
 export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE", asked: "closing" })).session;
-export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
-  (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
-/** What a page changes of an open file's switches: `off` with `was`, `off` as the page had it, so two pages don't undo each other. */
-export type Switches = { readOnly?: boolean; refresh?: true } & ({ off: string[]; was: string[] } | { off?: undefined; was?: undefined });
+export const openConnection = async (where: Where, id: string, connection: string, alias?: string, access?: ToolAccess) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, access, ...(alias ? { alias } : {}) } })).session;
+/** Access comes with what the page saw, so two pages don't undo each other's choices. */
+export type Switches =
+  | { refresh: true }
+  | { access: ToolAccess; was: Pick<SessionFile, "at" | "readOnly" | "off" | "selected"> }
+  | { readOnly: boolean }
+  | { off: string[]; was: string[] };
 export const setSwitches = async (where: Where, id: string, alias: string, switches: Switches, as?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "PATCH", body: switches })).session;
 /**

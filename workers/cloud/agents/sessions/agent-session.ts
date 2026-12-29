@@ -25,7 +25,7 @@ import type { Call } from "../../runtime/requests";
 import type { Env } from "../../platform/config";
 import { HOST_ID, errorKind, twice } from "./agentbase";
 import { fileToOpen } from "./open-file";
-import { SESSION_APP, sessionIdIn, type EndedWhy } from "./protocol";
+import { SESSION_APP, sessionIdIn, type EndedWhy, type ToolAccess } from "./protocol";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
 export type { CallRow, OpenFile } from "./session-core";
@@ -58,6 +58,7 @@ export class AgentSession extends DurableObject<Env> {
     super(ctx, env);
     const exports = ctx.exports;
     const place: SessionPlace = {
+      toolAccess: true,
       kv: ctx.storage.kv,
       sql: ctx.storage.sql,
       alarm: {
@@ -111,10 +112,10 @@ export class AgentSession extends DurableObject<Env> {
     const stop = this.ctx.storage.kv.get<Stop>("stop");
     return v?.ended !== undefined && stop?.tries ? { ...v, stop: stop.next === undefined ? ("failed" as const) : ("trying" as const) } : v;
   }
-  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string) {
+  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string; access?: ToolAccess }, handle?: string) {
     return this.#core.openFile(user, input, handle);
   }
-  openConnection(user: string, input: { alias?: string; connection: string }) {
+  openConnection(user: string, input: { alias?: string; connection: string; access?: ToolAccess }) {
     return this.#core.openConnection(user, input);
   }
   closeFile(user: string, alias: string) {
