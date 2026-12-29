@@ -156,13 +156,14 @@ export function NoticeList({ notes, update, close }: { notes?: Note[]; update: U
   if (!items.length) return <p className="m-0 text-ui leading-ui text-muted-foreground">{NONE}</p>;
   return (
     <ul className="m-0 p-0 list-none" aria-label="Notifications">
-      {items.map(({ id, icon, media, title, about, more, still, stays }) => (
+      {items.map(({ id, icon, media, title, about, more, still, stays }, at) => (
         <li key={id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 py-3 border-t border-t-(color:--dialog-line) [--border:var(--dialog-line)] text-ui leading-ui [&_.icon-tile]:size-7 [&_.icon-tile]:rounded-sm">
           {media ?? (icon && <KitIcon name={icon} size={28} />)}
           <div className="min-w-0 wrap-anywhere">
             <p className="m-0 font-medium">{title}</p>
             {about && <p className="m-0 text-muted-foreground">{about}</p>}
-            {more && <div className="mt-2.5">{more}</div>}
+            {/* New where its row moves, as in the pile: a yes that waits until it was seen counts from there. */}
+            {more && <div key={at} className="mt-2.5">{more}</div>}
           </div>
           <span className="flex items-start -mt-1">
             {!still && <IconButton size="sm" icon="arrow-right-02" label={`Open: ${title}`} tip="Open" onClick={() => open(id)} />}
