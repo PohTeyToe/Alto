@@ -6,6 +6,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  */
 const MAX_UPLOAD = 128 * 1024 * 1024;
 
+export interface Reply {
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+}
+
+export type Ask = (event: "push" | "call", data: { id: string }, timeoutMs: number) => Promise<Reply>;
+
 export function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));

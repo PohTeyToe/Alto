@@ -21,7 +21,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { createRepoApps } from "./repo-builds.ts";
-import { json, readBody } from "./relay-requests.ts";
+import { json, readBody, type Ask, type Reply } from "./relay-requests.ts";
 import { TOOL_DEFS } from "../../workers/dashboard/src/agents/tools/tool-defs.ts";
 import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
@@ -54,12 +54,6 @@ interface Client {
 interface Pending {
   resolve: (reply: Reply) => void;
   timer: NodeJS.Timeout;
-}
-
-interface Reply {
-  ok: boolean;
-  result?: unknown;
-  error?: string;
 }
 
 interface StoredPush {
@@ -113,7 +107,7 @@ function createRelay(
   };
 
   /** Sends an event to the newest dashboard and waits for its reply. */
-  const ask = (event: "push" | "call", data: { id: string }, timeoutMs: number) =>
+  const ask: Ask = (event, data, timeoutMs) =>
     new Promise<Reply>((resolve) => {
       const client = newest();
       if (!client) {
