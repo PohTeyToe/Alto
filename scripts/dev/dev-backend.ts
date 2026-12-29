@@ -9,7 +9,8 @@
 // which would skip that page: accounts gives a dev client only http://localhost:3000 to 3009, where accounts and the
 // other dashboards run, and the relay, the CLI and the docs name :10031. Staging lets in only addresses in its
 // `staff_access` table (shared test account: staging@assistant-ui.com, password `STAGING_TEST_PASSWORD` in Infisical
-// `/accounts`). AUI_ISSUER=http://localhost:3000 signs in through a local accounts instead. The local cloud
+// `/accounts`). AUI_ISSUER=http://localhost:3000 signs in through a local accounts instead, and ALTO_DEV_STATE names a folder to keep the
+// cloud's data in, in place of .wrangler/ (apps/examples/scripts/guide-shots.ts uses both). The local cloud
 // takes that issuer's tokens for http://localhost:10031; the deployed cloud refuses them (its issuer is production
 // accounts), and the dev server never talks to it.
 //
@@ -46,7 +47,7 @@ const WRANGLER = join(dirname(createRequire(import.meta.url).resolve("wrangler/p
 const BINDINGS = /^(Your Worker has access to the following bindings:|Binding\s+Resource\s+Mode|env\.\w+ .*|Service bindings, Durable Object bindings, and Tail consumers connect to .*)\s*$/;
 
 function wrangler(config: string, port: number, vars: Record<string, string>, more: string[] = []): ChildProcess {
-  const args = [WRANGLER, "dev", "-c", config, "--port", String(port), "--inspector-port", "0", "--show-interactive-dev-session=false", ...more];
+  const args = [WRANGLER, "dev", "-c", config, "--port", String(port), "--inspector-port", "0", "--show-interactive-dev-session=false", ...(process.env.ALTO_DEV_STATE ? ["--persist-to", process.env.ALTO_DEV_STATE] : []), ...more];
   for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
   const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, ...(process.stdout.isTTY && !process.env.NO_COLOR && { FORCE_COLOR: "1" }) } });
   // Without its table of bindings: their names are Cloudflare's to know (many from before Alto had its name).
@@ -73,7 +74,8 @@ export function devBackend(): Plugin {
         }),
         wrangler("workers/dashboard/wrangler.jsonc", DASHBOARD_PORT, {
           AUI_ENV: "dev",
-          ...(process.env.AUI_ISSUER ? { AUI_ISSUER: process.env.AUI_ISSUER } : {}),
+          // Accounts of one's own have nobody in Alto's Discord.
+          ...(process.env.AUI_ISSUER ? { AUI_ISSUER: process.env.AUI_ISSUER, ALTO_DISCORD_GATE: "0" } : {}),
           ALTO_SANDBOXES: "http://{key}.localhost:10032",
           // Requests keep the dev server's origin: wrangler would hand the Worker its first route's (alto-os.com), and
           // sign-in would send the person back there.

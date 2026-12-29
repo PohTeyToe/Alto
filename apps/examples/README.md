@@ -212,6 +212,9 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
   lacks when a push touches the protocol's code or its two pages: a note, which stops no push.
 - `node scripts/shots.ts <dir> <base URL>`: screenshots of every example's App and Code tabs, desktop (Chromium) and
   phone (WebKit).
+- `node scripts/guide-shots.ts`: the guides' pictures of Home, a first board, Library and the project folder, wide and
+  on a phone, from this checkout's Alto with made-up people and files, and the tours' places on them
+  (`gallery/tour-boxes.json`). Look at each one before you commit it.
 
 ## Deploy
 
