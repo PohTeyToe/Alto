@@ -210,17 +210,17 @@ function numbers(text: string) {
  */
 const marks = String.raw`(?:(?!\ufe0f)\p{M})*`;
 /** One letter or number, or one of `also`, with its marks: what emails, tags and mentions are made of. */
-const sign = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
-/** Not right after a sign: a tag or mention begins a word. After an emoji it does. */
-const notAfter = (also: string) => String.raw`(?<!${sign(also)})`;
-const emailLocal = String.raw`(?<!${sign("._%+-")}|${sign()}['’])(?:${sign("._%+-")})+(?:['’](?:${sign("._%+-")})+)*`;
-const emailDomain = String.raw`(?:(?:${sign("-")})+\.)+(?:(?:\p{L}${marks}){2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
-const mentionName = String.raw`${notAfter("_.@/")}@${sign("_")}(?:[.-]*${sign("_")})*`;
-const mentionLabel = String.raw`(?:${sign()}|-)+`;
+const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
+/** Not right after a letter: a tag or mention begins a word. After an emoji it does. */
+const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
+const emailLocal = String.raw`(?<!${letter("._%+-")}|${letter()}['’])(?:${letter("._%+-")})+(?:['’](?:${letter("._%+-")})+)*`;
+const emailDomain = String.raw`(?:(?:${letter("-")})+\.)+(?:(?:\p{L}${marks}){2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
+const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
+const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
   // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
   emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
-  tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${sign("_")}|-)*`, "gu"),
+  tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${letter("_")}|-)*`, "gu"),
   mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
 const none = {
