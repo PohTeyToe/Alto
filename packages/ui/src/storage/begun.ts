@@ -18,6 +18,7 @@
 import { alto, CloudError, LiveWorker, type LiveFile } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
 import { brokeOver, carriedOut, errorText, refusedAs } from "../error-text";
+import { shownInside } from "../here";
 import type { Connection, Toast } from "../kit/toasts";
 import { since, type Thing, type Things } from "../since";
 import { BEGUN_CHANNEL, UNSENT, unsentKey } from "./kept-names";
@@ -33,10 +34,6 @@ export const madeForKept = async (file: LiveFile, name: string): Promise<string 
 
 /** The id of a draft made without an account, whose page keeps what it has if it is deleted under it; undefined for any other file, of which nothing is kept. In no SDK type. */
 export const draftOf = (file: LiveFile | undefined): string | undefined => ((file as { guest?: true } | undefined)?.guest ? file!.id : undefined);
-
-/** This page is only shown inside another (a widget on Home): nothing is done on it, so it neither sends nor takes what another left. Alto says so before it says which file this is. */
-let onlyShown = false;
-alto.onSelection(() => void (onlyShown = true));
 
 /** One command of a page's to its file. */
 export interface Sent {
@@ -98,7 +95,8 @@ const unsentOf = (file: string): Left[] =>
 unsentKeys("");
 /** What a page before this one had of `file` that the file doesn't, the first to go first. `anew`: the file isn't made (again), so all that was on it counts. */
 export const leftOf = (file: string, anew = false): Sent[] => {
-  if (onlyShown) return [];
+  // Nothing is done on a page only shown inside another, so it neither sends nor takes what another left.
+  if (shownInside()) return [];
   const unsent = unsentOf(file).flatMap((left) => left.sent);
   return unsent.length || !anew ? unsent : (leftIn(tab, allKey(file))?.sent ?? []);
 };
@@ -465,7 +463,7 @@ class Queue<S> {
 export function useQueue<S>(file: string | undefined, of: QueueOf<S>): { queue?: Queue<S>; refused?: unknown } {
   const [, draw] = useState(0);
   const [refused, setRefused] = useState<unknown>();
-  const [queue] = useState(() => (file && !onlyShown ? new Queue<S>(file, of, () => draw((n) => n + 1), setRefused) : undefined));
+  const [queue] = useState(() => (file && !shownInside() ? new Queue<S>(file, of, () => draw((n) => n + 1), setRefused) : undefined));
   return { queue, refused };
 }
 

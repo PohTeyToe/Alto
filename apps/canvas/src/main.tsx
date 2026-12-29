@@ -16,7 +16,7 @@ import { onPageAway } from "alto-ui/on-page-away";
 import { useAppName } from "alto-ui/app-name";
 import { PARTS, type Sent } from "alto-ui/begun";
 import type { Thing } from "alto-ui/since";
-import { useProfiles } from "alto-ui/here";
+import { shownInside, useProfiles } from "alto-ui/here";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { markOf } from "alto-ui/as-seen";
@@ -37,11 +37,7 @@ import { isWelcome, welcome, WELCOME_FILE } from "./welcome";
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
 // board alone, with none of its bars or tools (styles.css :root[data-shown]). Nothing there changes it, and whoever looks
 // at that page isn't one more person on the board (useHere). Alto says so with its hello, before it says which file this is.
-let shownInside = false;
-alto.onSelection(() => {
-  shownInside = true;
-  document.documentElement.setAttribute("data-shown", "");
-});
+alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
 
 /** A board in this browser has no connection to lose. */
 const HERE: Connection = { reconnect: () => {}, degraded: false };
@@ -128,7 +124,7 @@ function useHere(): boolean {
       signs.forEach((sign) => removeEventListener(sign, come));
     };
   }, [here]);
-  return here && !shownInside;
+  return here && !shownInside();
 }
 
 /** How a draft's page sends (alto-ui/begun useQueue): a command's change in a board, a command in parts, and changes done over by later ones left out. */
