@@ -42,6 +42,14 @@ const shared = (a: Set<string>, b: Set<string>, weigh: Weigh) => weight([...a].f
  * that together weigh less than one: "Budget approved." is a line of meaning however often the budget comes up.
  */
 const isFiller = (segment: Segment, weigh: Weigh) => lineWords(segment).size < 2 || weight(lineWords(segment), weigh) < 1;
+/** How a line fits a point: what the two share, by weight, and how many seconds the line is from the point's time. */
+type Fit = { shares: number; away: number };
+/**
+ * Whether line `a` fits a point better than line `b`, for linkPoints and stampEntry alike: it shares more, or as much
+ * and is nearer. Never nearness against words: a line with "falcon launch" 24 s nearer doesn't beat "falcon launch
+ * budget", however common "budget" is.
+ */
+const better = (a: Fit, b: Fit) => (a.shares !== b.shares ? a.shares > b.shares : a.away < b.away);
 /** How far back from an entry's time its line is looked for. */
 export const LINK_WINDOW_SECONDS = 30;
 
@@ -56,12 +64,11 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Wei
     if (entry.kind !== "point" || !needsLink(entry)) continue;
     const target = contentWords(entry.text);
     let match: Segment | undefined;
-    let score = -Infinity;
+    let fit: Fit | undefined;
     for (const s of segments) {
       if (s.end < entry.at - LINK_WINDOW_SECONDS || s.start > entry.at + LINK_WINDOW_SECONDS || isFiller(s, weigh)) continue;
-      const n = shared(target, lineWords(s), weigh);
-      // Shared words first, then closeness, as stampEntry scores.
-      if (n > 1 && n * 100 - Math.abs(s.start - entry.at) > score) [match, score] = [s, n * 100 - Math.abs(s.start - entry.at)];
+      const now = { shares: shared(target, lineWords(s), weigh), away: Math.abs(s.start - entry.at) };
+      if (now.shares > 1 && (!fit || better(now, fit))) [match, fit] = [s, now];
     }
     if (match && match.id !== entry.segmentId) {
       entry.segmentId = match.id;
@@ -93,22 +100,19 @@ export function stampEntry(segments: readonly Segment[], partial: Utterance | nu
   const target = text ? contentWords(text) : undefined;
   const weigh = rarity(segments);
   let best: Segment | undefined;
-  let bestScore = 0;
+  let fit: Fit = { shares: 0, away: 0 };
   for (let i = segments.length - 1; i >= 0 && segments[i]!.end >= Math.min(time, fallback) - LINK_WINDOW_SECONDS; i--) {
     const segment = segments[i]!;
     if (isFiller(segment, weigh)) continue;
-    // Shared words first, then closeness to the hinted time.
-    const score = (target ? shared(target, lineWords(segment), weigh) : 0) * 100 - Math.abs(segment.start - time);
+    const now = { shares: target ? shared(target, lineWords(segment), weigh) : 0, away: Math.abs(segment.start - time) };
     const contains = segment.start - 1 <= time && time <= segment.end + 1;
-    if (!best || score > bestScore || (score === bestScore && contains)) {
-      best = segment;
-      bestScore = score;
-    }
+    if (!best || better(now, fit) || (!better(fit, now) && contains)) [best, fit] = [segment, now];
   }
-  if (target && partial && shared(target, contentWords(partial.text), weigh) * 100 - Math.abs(partial.start - time) > bestScore) {
+  if (target && partial && better({ shares: shared(target, contentWords(partial.text), weigh), away: Math.abs(partial.start - time) }, fit)) {
     return { at: partial.start };
   }
-  if (!best || (target && bestScore < 100 && !(best.start - 1 <= time && time <= best.end + 1))) return { at: time };
+  // A line that isn't at its time needs more than one word's weight, and more the farther it is.
+  if (!best || (target && fit.shares * 100 - fit.away < 100 && !(best.start - 1 <= time && time <= best.end + 1))) return { at: time };
   return { at: best.start, segmentId: best.id };
 }
 
