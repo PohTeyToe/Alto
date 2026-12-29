@@ -3,7 +3,6 @@
 
 import type { AppSummary, InstalledApp } from "../records/model";
 import { canOpenCached, isPlatformHost, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
-import { hostedBy } from "../../../../../packages/protocol/src/remote-app-url.ts";
 import { readMintDid } from "../../../../cloud/apps/publishing/mint-did.ts";
 import { readTownDid, TOWN } from "../../../../cloud/town-did.ts";
 
@@ -57,6 +56,15 @@ const provenanceOf = (app: PublisherOf) =>
 
 /** Whether the person can publish the app: one made or forked on this device. For each kind it allows, what it is published as (publishedAs) must outlive its removal (removeApp). */
 export const canPublish = (app: PublisherOf): boolean => !app.remote && parseDid(app.bundleId)?.method === "key" && provenanceOf(app) === "created";
+
+/** "Hosted by example.com": who an app from a URL is by. */
+function hostedBy(base: string): string {
+  try {
+    return `Hosted by ${new URL(base).host}`;
+  } catch {
+    return "Hosted on the web";
+  }
+}
 
 /**
  * Who an app is by: "by simonfarshid.com ✓" (did:web), "by example.com/apps/riff" or "by did:plc:…"

@@ -45,15 +45,6 @@ export function normalizeAppUrl(raw: unknown, devOrigins: readonly string[] = []
   return `${url.origin}${path}`;
 }
 
-/** "Hosted by example.com": who an app from a URL is by. */
-export function hostedBy(base: string): string {
-  try {
-    return `Hosted by ${new URL(base).host}`;
-  } catch {
-    return "Hosted on the web";
-  }
-}
-
 /** True if `target` is on the app's own server (Alto reads nothing else for it). */
 export function onAppServer(base: string, target: URL): boolean {
   return new URL(base).origin === target.origin;
