@@ -29,7 +29,7 @@
 import "../shared/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite } from "@alto-os/sdk/statewire";
-import { leanCommit, MovedError, OBJECT_MAX, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../src/git";
+import { leanCommit, MovedError, OBJECT_MAX, OID, RefClash, Repo as GitRepo, StoreFull, type Author, type Changes } from "../shared/git";
 import { unframeFiles } from "../shared/batch";
 import { sqlAnswers } from "./answers";
 import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, perSecond, readBody, readHead, type Deadline } from "./body";

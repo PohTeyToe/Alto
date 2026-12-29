@@ -5,7 +5,7 @@ import { cn } from "alto-ui";
 import { useRef, useState } from "react";
 import { showMarks } from "alto-ui/hidden-marks";
 import { formatSize } from "../shared/content";
-import type { Activity, Contributor, LanguageBytes } from "./git";
+import type { Activity, Contributor, LanguageBytes } from "../shared/git";
 import { languageColor } from "../shared/languages";
 import { Avatar, plural, When, whoOf } from "./ui";
 

@@ -7,11 +7,11 @@
 // null to delete), so stock git clones it.
 import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TreeEntry } from "isomorphic-git";
-import { buildBundle, parseBundle } from "../shared/bundle";
-import { asText } from "../shared/content";
-import type { RepoFs } from "../shared/fs";
-import { isVendored, languageFor } from "../shared/languages";
-import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "../shared/pack";
+import { buildBundle, parseBundle } from "./bundle";
+import { asText } from "./content";
+import type { RepoFs } from "./fs";
+import { isVendored, languageFor } from "./languages";
+import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "./pack";
 
 export type { ObjectType };
 
@@ -21,10 +21,10 @@ interface GitFs {
   flush(): Promise<void>;
 }
 
-import { parentsOf, targetOf, treeOf } from "../shared/links";
-import { GITDIR, RefClash, validRef } from "../shared/refs";
-import { readTree, treeBytes, unsafeName } from "../shared/tree";
-export { GITDIR, RefClash, StoreFull, TooManyRefs } from "../shared/refs";
+import { parentsOf, targetOf, treeOf } from "./links";
+import { GITDIR, RefClash, validRef } from "./refs";
+import { readTree, treeBytes, unsafeName } from "./tree";
+export { GITDIR, RefClash, StoreFull, TooManyRefs } from "./refs";
 export const DEFAULT_BRANCH = "main";
 
 export interface Author {

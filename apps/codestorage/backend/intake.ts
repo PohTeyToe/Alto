@@ -8,7 +8,7 @@
 // only its index and its rows in git_objects (objects.ts) are read by it. One whose push stopped (its LiveWorker gone
 // mid-body) is dropped by the next request of any kind past UNFINISHED_MS (index.ts, SqlFs.sweepSync): a file over its
 // storage quota gets only GETs, and those sweep too.
-import { BLOB_MAX, GITDIR, OBJECT_MAX } from "../src/git";
+import { BLOB_MAX, GITDIR, OBJECT_MAX } from "../shared/git";
 import { indexPack, PackError, type PackSource } from "../shared/pack";
 import type { PackObjects } from "./objects";
 import { Sha1 } from "../shared/sha1";

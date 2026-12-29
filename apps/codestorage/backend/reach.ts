@@ -24,7 +24,7 @@
 // the last write, and the next goes on from there. It stops while its request still has RESERVE of its budget to answer
 // with; a question it hasn't reached the answer to by then is told to ask again (StillWalking). So a history of any
 // length is walked in parts.
-import type { Repo } from "../src/git";
+import type { Repo } from "../shared/git";
 import { parentsOf, targetOf } from "../shared/links";
 import { ifThere } from "./fetch";
 import { NoTurn } from "./gate";

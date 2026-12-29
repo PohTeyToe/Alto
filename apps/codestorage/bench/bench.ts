@@ -20,7 +20,7 @@ import { SqlFs, type Sql } from "../backend/sqlfs";
 import { sqlAnswers } from "../backend/answers";
 import { PackObjects } from "../backend/objects";
 import { runs } from "../shared/batch";
-import { leanCommit, Repo, ZERO_OID } from "../src/git";
+import { leanCommit, Repo, ZERO_OID } from "../shared/git";
 
 const MB = 1024 * 1024;
 const OPEN_WEB_MAX = 100 * MB;
