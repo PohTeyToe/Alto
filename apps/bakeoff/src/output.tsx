@@ -7,7 +7,7 @@ import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../backend/src/store";
+import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../shared/runs";
 
 /** The trace as a trajectory, or why it can't be read. */
 function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: TrajectoryDocument; problem?: undefined } | { document?: undefined; problem: string } {

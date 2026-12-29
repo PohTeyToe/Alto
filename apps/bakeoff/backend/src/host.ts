@@ -69,7 +69,8 @@ import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "../../shared/craft";
-import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TEST_NAMES, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, isTest, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Store, type Test, type TraceChunk, type TracePart } from "./store";
+import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TEST_NAMES, TRACE_RECORD, defaultModel, isAgent, isEffort, isModel, isTest, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Test, type TraceChunk, type TracePart } from "../../shared/runs";
+import { appKey, convertPrompt, type Store } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };

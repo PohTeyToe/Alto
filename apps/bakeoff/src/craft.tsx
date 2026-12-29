@@ -8,7 +8,7 @@ import { errorText } from "alto-ui/error-text";
 import { AppWindow, Check, ChevronRight, CircleCheck, CircleX, ImageOff, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../shared/craft";
-import type { Run } from "../backend/src/store";
+import type { Run } from "../shared/runs";
 import { plural, size } from "./words";
 
 const ORDER = Object.keys(STEPS) as Step[];

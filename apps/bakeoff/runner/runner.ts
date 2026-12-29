@@ -66,7 +66,7 @@ import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut } from "../../../packages/cli/src/auth.ts";
 import { connect } from "../../../packages/cli/src/mcp/app.ts";
-import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type SetupRan, type TracePart } from "../backend/src/store.ts";
+import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type SetupRan, type TracePart } from "../shared/runs.ts";
 import dockerfile from "./Dockerfile?raw";
 import firewall from "./firewall.sh?raw";
 import sandbox from "./sandbox.sh?raw";

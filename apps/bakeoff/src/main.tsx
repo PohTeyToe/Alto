@@ -22,7 +22,7 @@ import manifest from "../manifest.json";
 import { MODES, PLACES, type Mode, type Place as RunsOn } from "../shared/craft";
 import { DETAIL_PROTOCOL } from "../shared/protocol";
 import type { Commands, State } from "../backend/src/host";
-import { AGENTS, EFFORTS, MODELS, TESTS, TEST_NAMES, defaultModel, type Agent, type Detail, type Run, type RunBase, type Test } from "../backend/src/store";
+import { AGENTS, EFFORTS, MODELS, TESTS, TEST_NAMES, defaultModel, type Agent, type Detail, type Run, type RunBase, type Test } from "../shared/runs";
 import { baseOfQuery, defaultBase, type Base } from "./compare";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";

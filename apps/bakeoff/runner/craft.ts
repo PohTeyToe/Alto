@@ -26,7 +26,7 @@ import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport, type StdioServerParameters } from "@modelcontextprotocol/client/stdio";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, STEPS, type Answer, type Check, type Report, type Step } from "../shared/craft.ts";
-import { LIMITS, type Commit, type Run } from "../backend/src/store.ts";
+import { LIMITS, type Commit, type Run } from "../shared/runs.ts";
 import allowStart from "./allow-start.mjs?raw";
 import craftSh from "./craft.sh?raw";
 import imagesScript from "./images.mjs?raw";
