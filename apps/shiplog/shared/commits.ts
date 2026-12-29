@@ -21,7 +21,7 @@ export interface Commit {
 
 export type Order = "newest" | "oldest";
 
-/** The longest subject, and name or person, the index keeps (backend/index.ts refuses a batch with a longer one). */
+/** The longest subject, and name or person, the index keeps (the index refuses a batch with a longer one). */
 export const MAX_SUBJECT = 1000;
 export const MAX_NAME = 200;
 

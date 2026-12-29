@@ -1,4 +1,4 @@
-// Keeping the index (the home file's LiveWorker, backend/index.ts) up to date with GitHub. On open: the commits since
+// Keeping the index (the home file's LiveWorker) up to date with GitHub. On open: the commits since
 // the head it was last brought up to (`top`), from GitHub's compare, which also has the commits of branches merged
 // since, however old; then the backfill, one page further back at a time, until the repository's first commit. The
 // backfill pages the list from the head it began at, so a push meanwhile doesn't shift its pages. Everything is kept as
@@ -6,7 +6,7 @@
 import { merge, type Commit } from "./commits.ts";
 
 export const PER_PAGE = 100;
-/** At most this many commits come in one answer of the LiveWorker's index (backend/index.ts): the page asks for the rest after the last. */
+/** At most this many commits come in one answer of the LiveWorker's index: the page asks for the rest after the last. */
 export const INDEX_PAGE = 5000;
 
 export interface Cursor {

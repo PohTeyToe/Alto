@@ -1,6 +1,6 @@
 // Shiplog's page: a repository's commits, drawn as GitHub's commit list is (a timeline, a dot per commit, grouped by
 // day, subject over person and how long ago), newest or oldest first, everyone's or one person's. It opens on the
-// index in the person's home file (backend/index.ts) and brings it up to date from GitHub (shared/sync.ts), through
+// index in the person's home file and brings it up to date from GitHub, through
 // Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -65,7 +65,7 @@ function App() {
   const [person, setPerson] = useState("");
   const [order, setOrder] = useState<Order>("newest");
 
-  // Run again by Try again: the index keeps where a sync stopped (sync.ts), so it goes on from there.
+  // Run again by Try again: the index keeps where a sync stopped, so it goes on from there.
   const run = useCallback(() => {
     setProblem(undefined);
     openIndex()
