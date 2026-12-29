@@ -23,13 +23,14 @@
 //
 // Runs from source on Node 24+ (type stripping): `node packages/trajectory-tail/src/cli.ts watch`.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { defaultStores, findSession, kinds, sessionOfLog, type Found } from "./agents.ts";
+import { kinds } from "./agents.ts";
 import { listen } from "./host.ts";
-import { newestLog, serveTraces } from "./serve.ts";
+import { defaultStores, newestLog, sessionOf, sessionOfLog, type Found } from "./logs.ts";
+import { serveTraces } from "./serve.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
 import { verify } from "./verify.ts";
@@ -39,31 +40,6 @@ const { projects } = stores;
 const here = import.meta.dirname;
 const viewer = resolve(here, "../viewer/dist");
 const fonts = resolve(here, "../../ui/fonts");
-
-/** A session by its id, or its log by its path in one of the agents' stores. */
-function sessionOf(arg: string): Found {
-  if (isAbsolute(arg) || arg.endsWith(".jsonl")) {
-    const log = resolve(arg);
-    const roots: [string, Found["kind"]][] = [[projects, kinds["claude-code"]], [stores.antigravity, kinds["antigravity-cli"]], ...stores.codexHomes().map((h): [string, Found["kind"]] => [h, kinds.codex])];
-    for (const [root, kind] of roots) {
-      if (!log.startsWith(`${root}/`)) continue;
-      const role = kind.roleOf(log.slice(root.length + 1));
-      if (!role?.log) continue;
-      if (role.role !== "main")
-        throw new Error(
-          `${log} is a subagent's log, and the viewer shows only a session's own. To see the parent session's: \`trajectory-tail watch ${role.session}\`.`,
-        );
-      const file = statSync(log, { throwIfNoEntry: false });
-      if (file && !file.isFile())
-        throw new Error(`${log} isn't a regular file. Pass a session ID or log file.`);
-      return { kind, root, log };
-    }
-    throw new Error(`${log} isn't a session log in Claude Code's, Antigravity's or Codex's folders`);
-  }
-  const found = findSession(stores, arg);
-  if (!found) throw new Error(`no session ${arg} of Claude Code, Antigravity or Codex on this machine`);
-  return found;
-}
 
 /** Builds the viewer when it's missing or was built from another commit (the stamp in dist). */
 function buildViewer() {
@@ -115,7 +91,7 @@ async function watch(args: string[]) {
   buildViewer();
   const follow = positionals[0] === undefined;
   const find = (): Found | undefined => {
-    if (!follow) return sessionOf(positionals[0]!);
+    if (!follow) return sessionOf(stores, positionals[0]!);
     const log = newestLog(projects, process.cwd());
     return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
   };

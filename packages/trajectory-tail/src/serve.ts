@@ -6,7 +6,7 @@
 //               file whose `sessionId` names the session (nomOS Server's nom-session.json: nom's own, which sub-agents'
 //               and other sessions in the same folder can't take over).
 //   /<id>/…     a session on this machine by its id: Claude Code's, Antigravity's conversation or Codex's thread
-//               (agents.ts finds it, only in those agents' own folders). Started on the first request and stopped once
+//               (logs.ts finds it, only in those agents' own folders). Started on the first request and stopped once
 //               no page has had it open for IDLE_MS. At most MAX_ON_DEMAND at once (a big log's trace holds about 1.5x
 //               its size).
 //
@@ -20,10 +20,9 @@
 // `token` (TRAJECTORY_TAIL_TOKEN), every request must carry it as `Authorization: Bearer <token>`: then only the server that
 // holds it reads (nomOS Server makes one per run), not every process or page on the machine.
 import { timingSafeEqual } from "node:crypto";
-import { readdirSync, readFileSync, statSync, type Stats } from "node:fs";
-import { basename, join } from "node:path";
-import { findSession, kinds, sessionLog, sessionOfLog, type Found, type Stores } from "./agents.ts";
+import { basename } from "node:path";
 import { listenLocal, staticFile, traceHandler, type TraceHandler } from "./host.ts";
+import { findSession, sessionOfLog, sourceLog, type Found, type Stores } from "./logs.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
 
@@ -36,7 +35,7 @@ const NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
 export interface ServeOptions {
   port: number;
-  /** The agents' stores (agents.ts). */
+  /** The agents' stores (logs.ts). */
   stores: Stores;
   viewer: string;
   fonts: string;
@@ -56,63 +55,6 @@ interface Running {
   /** Pages attached now (open `stream` answers), and when the last request came. */
   open: number;
   usedAt: number;
-}
-
-/** Claude Code's folder for the project at `cwd`: its path with a dash for each other character, a long one cut and told apart by a hash. */
-function projectName(cwd: string): string {
-  const name = cwd.replace(/[^A-Za-z0-9]/g, "-");
-  if (name.length <= 200) return name;
-  let hash = 0;
-  for (let i = 0; i < cwd.length; i++) hash = ((hash << 5) - hash + cwd.charCodeAt(i)) | 0;
-  return `${name.slice(0, 200)}-${Math.abs(hash).toString(36)}`;
-}
-
-/** The newest session log of the project for `cwd`. */
-export function newestLog(projects: string, cwd: string): string | undefined {
-  const project = projectName(cwd);
-  const dir = join(projects, project);
-  const ifPresent = <T>(read: () => T) => {
-    try {
-      return read();
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-  };
-  let newest: { path: string; at: number } | undefined;
-  for (const name of ifPresent(() => readdirSync(dir)) ?? []) {
-    const role = kinds["claude-code"].roleOf(`${project}/${name}`);
-    if (!role?.log || role.role !== "main") continue;
-    const path = join(dir, name);
-    const file = ifPresent(() => statSync(path));
-    if (file?.isFile() && (!newest || file.mtimeMs > newest.at)) {
-      newest = { path, at: file.mtimeMs };
-    }
-  }
-  return newest?.path;
-}
-
-/** The Claude Code log a warm source names now. */
-function sourceLog(projects: string, source: string): Found | undefined {
-  let entry: Stats | undefined;
-  try {
-    entry = statSync(source, { throwIfNoEntry: false });
-  } catch {
-    return undefined;
-  }
-
-  let log: string | undefined;
-  // Project logs can outlive their folder. Only a missing source needs the suffix rule.
-  if (entry?.isDirectory() || (!entry && !source.endsWith(".json"))) {
-    log = newestLog(projects, source);
-  } else if (entry?.isFile()) {
-    try {
-      const id = (JSON.parse(readFileSync(source, "utf8")) as { sessionId?: unknown }).sessionId;
-      log = typeof id === "string" ? sessionLog(projects, id) : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
 }
 
 const sameToken = (given: string | null, token: string) => {
