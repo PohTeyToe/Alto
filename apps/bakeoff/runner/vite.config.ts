@@ -4,7 +4,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { mergeConfig, type Plugin } from "vite";
+import { staticCli } from "../../static-cli.vite.ts";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 /** Where the kit's CLI starts: Alto's CLI's developer commands (kit.ts, KIT_CLI). */
@@ -43,9 +44,7 @@ function kitCli(): Plugin {
   };
 }
 
-export default defineConfig({
-  root: import.meta.dirname,
-  logLevel: "warn",
+export default mergeConfig(staticCli(import.meta.dirname, "bakeoff-runner", "bin.ts"), {
   plugins: [
     kitCli(),
     {
@@ -54,13 +53,4 @@ export default defineConfig({
       buildStart: () => void execFileSync("pnpm", ["client:build"], { cwd: `${import.meta.dirname}/../../..` }),
     },
   ],
-  ssr: { noExternal: true, target: "node" },
-  build: {
-    ssr: "bin.ts",
-    outDir: "dist",
-    emptyOutDir: true,
-    target: "node22",
-    minify: false,
-    rolldownOptions: { output: { entryFileNames: "bakeoff-runner.mjs", format: "es" } },
-  },
 });
