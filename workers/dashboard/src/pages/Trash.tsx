@@ -15,7 +15,7 @@ import { dropCloudTreeCache } from "../lib/cloud";
 import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
-import { endedWhy } from "../lib/agent-sessions";
+import { endedWhy } from "../agents/sessions/session-client";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */

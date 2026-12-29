@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { firstPartyDids } from "../../../app-moves";
-import { filesBeside, type BesideFile } from "../../lib/agent-sessions";
+import { filesBeside, type BesideFile } from "./session-client";
 import { ownCloudTree, WHOLE } from "../../lib/cloud";
 import { withoutTryFiles } from "../../lib/try-list";
 import { loadFileTree } from "../../lib/files";

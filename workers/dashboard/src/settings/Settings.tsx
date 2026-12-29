@@ -48,7 +48,7 @@ import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePus
 import type { PushDeviceSummary } from "../../../cloud/push";
 import { ghostButton } from "../components/Button";
 import { SignInAgain } from "../components/SignInAgain";
-import { SESSION_APP } from "../lib/agent-sessions";
+import { SESSION_APP } from "../agents/sessions/session-client";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";

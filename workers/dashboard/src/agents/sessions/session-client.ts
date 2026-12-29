@@ -2,17 +2,17 @@
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
-import type { BesideFile } from "../../../cloud/agent-sessions";
-import type { SessionPair } from "../../../cloud/session-core";
-import { readRefusal } from "./cloud-refusal";
-import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
-import { limited, type Asked } from "./answer-limit";
-import { hostSessionCall } from "./live-workers/saved-hosts";
-import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "../agents/sessions/agent-commands";
-import { signStart, thisDevice, type ThisDevice } from "./device-key";
-import type { AddedDevice } from "../../../cloud/agentbase";
-import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
-import { ShellError } from "./shell-error";
+import type { BesideFile } from "../../../../cloud/agent-sessions";
+import type { SessionPair } from "../../../../cloud/session-core";
+import { readRefusal } from "../../lib/cloud-refusal";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { limited, type Asked } from "../../lib/answer-limit";
+import { hostSessionCall } from "../../lib/live-workers/saved-hosts";
+import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
+import { signStart, thisDevice, type ThisDevice } from "../../lib/device-key";
+import type { AddedDevice } from "../../../../cloud/agentbase";
+import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agent-sessions";
+import { ShellError } from "../../lib/shell-error";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */

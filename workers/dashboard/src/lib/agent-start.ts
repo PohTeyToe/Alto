@@ -30,7 +30,7 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "../agents/sessions/session-client";
 import { findLiveWorkerLiveFile, liveFileTitle } from "./live-files";
 import { closeFile, tellLeft } from "../agents/sessions/session-pair";
 import { promptQueue } from "./prompt-queue";

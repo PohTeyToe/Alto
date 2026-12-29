@@ -72,7 +72,7 @@ import {
   type SessionLogin,
   type Switches,
   type Where,
-} from "../lib/agent-sessions";
+} from "../agents/sessions/session-client";
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../agents/sessions/agent-commands";
 import { sawOf } from "../agents/sessions/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
