@@ -10,18 +10,11 @@ import { Looks } from "./bar";
 /** Not a cell's id by itself, which the browser would scroll to. */
 const START = "#view/";
 const now = () => (location.hash.startsWith(START) ? decodeURIComponent(location.hash.slice(START.length)) : undefined);
-/** Who hears of a step taken here, which the browser tells nobody of. */
-const told = new Set<() => void>();
-const tell = () => told.forEach((changed) => changed());
+/** The browser tells nobody of a step taken here. */
+const tell = () => dispatchEvent(new PopStateEvent("popstate"));
 const listen = (changed: () => void) => {
-  told.add(changed);
   addEventListener("popstate", changed);
-  addEventListener("hashchange", changed);
-  return () => {
-    told.delete(changed);
-    removeEventListener("popstate", changed);
-    removeEventListener("hashchange", changed);
-  };
+  return () => removeEventListener("popstate", changed);
 };
 /** Its step says that the components are the one before it. */
 export function openFull(id: string) {
