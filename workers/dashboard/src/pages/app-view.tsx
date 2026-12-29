@@ -91,7 +91,7 @@ import { useCloudSignIn } from "../account/identity/host-accounts";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { launchLinks } from "../files/sharing/open-share";
 import { type Account, loadAccount, useAccount } from "../account/session";
-import { Name } from "../components/file-name";
+import { Name, Marked, type Question } from "../components/file-name";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -1193,7 +1193,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
       <p>Update it to keep using it. Its data is kept.</p>
       {failed && <p role="alert">{failed}</p>}
       <button disabled={updating} aria-busy={updating} onClick={() => void update()}>
-        {updating ? `Updating ${app.name}…` : "Update"}
+        <Marked names={[app.name]}>{updating ? `Updating ${app.name}…` : "Update"}</Marked>
       </button>
       <RemoveApp app={app} className={ghostButton} />
     </div>
@@ -1203,7 +1203,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
 /** Remove, asked first with its files counted (removeAppConfirm), for an app that can't open as it is. */
 function RemoveApp({ app, className }: { app: InstalledApp; className: string }) {
   const [failed, setFailed] = useState<string>();
-  const [asking, setAsking] = useState<{ title: string; text: string; action: string; local: string[] }>();
+  const [asking, setAsking] = useState<Question & { local: string[] }>();
   const ask = () => removeAppConfirm(app).then(setAsking, (e: unknown) => setFailed(shownError(e)));
   const navigate = useNavigate();
   // To Home, as its own Remove: the app is gone from there at once and erased behind it, and back there with why if that
@@ -1219,7 +1219,7 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
       <button className={className} onClick={() => void ask()}>
         Remove <Name>{app.name}</Name>
       </button>
-      {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} onClose={() => setAsking(undefined)} onConfirm={remove} />}
+      {asking && <ConfirmDialog title={asking.title} text={asking.text} names={asking.names} action={asking.action} onClose={() => setAsking(undefined)} onConfirm={remove} />}
     </>
   );
 }
@@ -1289,11 +1289,11 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
   };
   return (
     <div className={appMessage} role="status" data-too-old>
-      <h2>{title}</h2>
+      <h2><Marked names={[app.name]}>{title}</Marked></h2>
       <p>{floor ? "" : "Alto won't run it. "}Update it to keep using it.</p>
       {failed && <p role="alert">{failed}</p>}
       <button disabled={state !== "update"} aria-busy={state !== "update"} onClick={() => void update()}>
-        {state === "checking" ? "Checking for updates…" : state === "updating" ? `Updating ${app.name}…` : "Update"}
+        <Marked names={[app.name]}>{state === "checking" ? "Checking for updates…" : state === "updating" ? `Updating ${app.name}…` : "Update"}</Marked>
       </button>
       <ForkButton app={app} />
     </div>
@@ -1331,8 +1331,8 @@ function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { proble
         : [`This ${app} file isn't here`, "It was deleted, or the link is incomplete. Ask the person who sent it to send it again. If the file is yours, look in Trash."];
   return (
     <div className={appMessage} role="status" data-access={problem}>
-      <h2>{title}</h2>
-      <p>{text}</p>
+      <h2><Marked names={[app]}>{title}</Marked></h2>
+      <p><Marked names={[whoIs(account)]}>{text}</Marked></p>
       {act && <Button onClick={act}>{action}</Button>}
       {problem === "guest-gone" && (
         <button type="button" className={ghostButton} onClick={onSignIn}>

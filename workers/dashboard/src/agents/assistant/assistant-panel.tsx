@@ -80,7 +80,7 @@ function Sees({ glance: { context, selection }, inside }: { glance: Glance; insi
       <span className="flex-none">{inside ? "In" : "Sees"}</span>
       {context ? (
         <>
-          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink">{context.file?.name ?? context.app.name}</bdi>
+          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink"><Name>{context.file?.name ?? context.app.name}</Name></bdi>
           {/* What the app in front calls it: its words, so they end before Alto's do. */}
           {selection && (
             <>
@@ -124,7 +124,7 @@ function LetIn({ file, name, app, sessions }: { file: TabFile; name: string; app
           </button>
         }
       >
-        Let {app}'s agent use {name}
+        Let <Name>{app}</Name>'s agent use <Name>{name}</Name>
       </Tooltip>
       {picking && (
         <Menu label={`Let into ${name}`} anchor={trigger.current} align="end" onClose={() => setPicking(false)}>
@@ -152,7 +152,7 @@ function LetInDraft({ id, name, app, did }: { id: string; name: string; app: str
         </button>
       }
     >
-      {app} can then change {name}'s code, and with it reach what {name} keeps. {name} asks you again for AI and anything else you allowed it.
+      <Name>{app}</Name> can then change <Name>{name}</Name>'s code, and with it reach what <Name>{name}</Name> keeps. <Name>{name}</Name> asks you again for AI and anything else you allowed it.
     </Tooltip>
   );
 }
@@ -297,7 +297,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
         {place.name && loaded && !error && <PlaceGoneNotice name={place.name} onClose={place.back} />}
         {signedOut ? (
           <div className={`${alone} h-full text-balance`}>
-            <p>{signInLabel} to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>
+            <p>{signInLabel} to talk to {assistant.own ? "Alto" : <Name>{name}</Name>}. Your conversations are kept in your account.</p>
             {assistant.own && open && <EarlierChats />}
             <Button onClick={() => signIn()}>{signInLabel}</Button>
           </div>

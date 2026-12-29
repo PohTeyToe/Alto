@@ -97,7 +97,7 @@ export function GuestDrafts() {
             {drafts.map((d) => (
               <li key={d.id} className="break-words">
                 <Name>{d.name}</Name>
-                {d.app && ` in ${d.app}`}
+                {d.app && <> in <Name>{d.app}</Name></>}
               </li>
             ))}
           </ul>
