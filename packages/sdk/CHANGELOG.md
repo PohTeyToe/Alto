@@ -8,6 +8,18 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.13
 
+What breaks:
+
+1. Update `statewire` to [number] together with the SDK. Older versions no longer fit.
+2. Changes made while a page is disconnected no longer fail. They wait and are sent once it is connected again, so tell
+   people on the page that they are disconnected. To turn this off, pass `keepCommandsOnStop: false` to `cloudTransport`.
+3. `alto.shareFile()` takes no argument and makes no new links. Use `alto.share()`.
+4. TypeScript may ask for small changes: `alto.checkForUpdate()` now has a fixed list of answers. Agent sessions that no
+   host lists are now "starting" or "offline", not "idle".
+5. Packing now stops if the manifest names a backend file that isn't in the bundle. Before, the deploy failed instead.
+
+Everything that changed:
+
 - `alto.onRestart`: Alto now also asks before the person closes the app's tab. With `false`, it asks them whether to
   close anyway; with `true`, or no answer within about a second, the tab closes as before, unless Alto itself sees
   something the page hasn't sent yet. Nothing to change in an app.
