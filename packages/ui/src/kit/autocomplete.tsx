@@ -1,5 +1,5 @@
-import { Autocomplete as Root, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteItemText, AutocompleteList } from "@ui-sdk/react/autocomplete";
-import { useState } from "react";
+import { Autocomplete as Root, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteItemText, AutocompleteList, createAutocompleteController } from "@ui-sdk/react/autocomplete";
+import { useRef, useState } from "react";
 import { useName } from "./field";
 import type { AnyIcon } from "./icons";
 import { LineField } from "./text-field";
@@ -17,16 +17,28 @@ export function Autocomplete({ label, icon, value, options, placeholder, clear, 
   // The list is as wide as the field, not as its input.
   const [field, setField] = useState<HTMLLabelElement | null>(null);
   const name = useName(label);
+  const [controller] = useState(createAutocompleteController);
+  // A tap need not highlight the item, and filling in a label can move the highlight before the list closes.
+  const pressed = useRef<string | null>(null);
   return (
     <Root
+      controller={controller}
       value={value}
       disabled={disabled}
       filter={found ? false : undefined}
       autoHighlight={found}
       status={loading ? "loading" : "idle"}
-      onValueChange={(to: string, details) => {
+      onValueChange={(to, details) => {
+        if (details.item) pressed.current = details.item.value;
         onChange(to, details.reason);
-        if (details.reason === "item-press" && details.item) onPick?.(details.item.value);
+      }}
+      onOpenChange={(_, { reason }) => {
+        // Choosing the exact words already in the field closes the list without a value change.
+        if (reason === "item-press") {
+          const picked = pressed.current ?? controller.getHighlighted();
+          if (picked !== null) onPick?.(picked);
+        }
+        pressed.current = null;
       }}
     >
       <LineField ref={setField} label={name} icon={icon} value={value} clear={clear} still={disabled} onEmpty={() => onChange("")}>
@@ -37,7 +49,7 @@ export function Autocomplete({ label, icon, value, options, placeholder, clear, 
           {options.map((option) => {
             const { value, label, end } = typeof option === "string" ? { value: option, label: option, end: undefined } : option;
             return (
-              <AutocompleteItem key={value} className="mi" value={value} label={label}>
+              <AutocompleteItem key={value} className="mi" value={value} label={label} onClickCapture={() => void (pressed.current = value)}>
                 <span className="mi-text">
                   <AutocompleteItemText />
                 </span>

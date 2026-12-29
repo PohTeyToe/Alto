@@ -14,7 +14,7 @@ come next (PLAN.md).
   `tiles/`, which git ignores and the dev server serves. `apps/maps/tiles.sh host` puts the whole planet (about 140 GB)
   on R2 at `https://tiles.alto-os.com/planet.pmtiles`; it says what it needs.
 
-The page logs as `[maps]`: the tile archive it opened, how long the map took to be ready, each search and its time, and
-any frame over 34 ms while the map moves.
+The `[maps]` log records the tile archive, startup time, search result counts and timings, and frames over 34 ms
+while the map moves.
 
 See it with no shell: `apps/maps/tiles.sh dev && pnpm app:stub maps`.

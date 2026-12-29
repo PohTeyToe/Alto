@@ -31,7 +31,7 @@ export function Search({ near, onPlace, onProblem }: { near: () => { lng: number
       const res = await fetch(url, { signal });
       if (!res.ok) throw new Error(`Photon answered ${res.status}`);
       const { features } = (await res.json()) as { features: Found[] };
-      console.info(`[maps] search ${JSON.stringify(words)}: ${features.length} places in ${Math.round(performance.now() - started)}ms`);
+      console.info(`[maps] search returned ${features.length} places in ${Math.round(performance.now() - started)}ms`);
       // Photon can answer one OpenStreetMap element twice.
       return [...new Map(features.map(suggestion).map((place) => [place.value, place])).values()];
     },

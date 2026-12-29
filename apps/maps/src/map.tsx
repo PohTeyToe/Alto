@@ -11,16 +11,16 @@ import MapsIcon from "@hugeicons/core-free-icons/MapsIcon";
 import MinusSignIcon from "@hugeicons/core-free-icons/MinusSignIcon";
 import ThreeDViewIcon from "@hugeicons/core-free-icons/ThreeDViewIcon";
 import { language_script_pairs } from "@protomaps/basemaps";
-import { cx, Fold, GlassGroup, IconButton, Pop } from "alto-ui/kit";
+import { cx, Fold, GlassGroup, IconButton, Pop, useNarrow } from "alto-ui/kit";
 import { useDark } from "alto-ui/kit/theme";
 import { addProtocol, Map as MapLibre, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { PMTiles, Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 import { drawBadges } from "./badges";
-import { kindName } from "./place";
+import { Credits, kindName } from "./place";
 import "./occlusion";
-import { CREDITS, TILES } from "./sources";
+import { TILES } from "./sources";
 import { style } from "./style";
 
 /** Where the map looks. */
@@ -57,6 +57,7 @@ export default function MapView({ view, place, onPick, onView, onProblem }: { vi
   /** Whether the person has moved the map: the credits show in full until then, and fold into a button after. */
   const [moved, setMoved] = useState(false);
   const dark = useDark();
+  const narrow = useNarrow();
   const said = useRef({ onPick, onView, onProblem });
   said.current = { onPick, onView, onProblem };
 
@@ -168,7 +169,7 @@ export default function MapView({ view, place, onPick, onView, onProblem }: { vi
           )}
         </div>
       )}
-      {!moved && (
+      {!moved && !(place && narrow) && (
         <div className="map-credits">
           <Credits />
         </div>
@@ -176,17 +177,6 @@ export default function MapView({ view, place, onPick, onView, onProblem }: { vi
     </>
   );
 }
-
-/** Who the map's data is from, as each asks to be named. In full until the map is moved, as OpenStreetMap asks of a map that folds them away. */
-const Credits = () => (
-  <p className="credits">
-    {CREDITS.map((credit) => (
-      <a key={credit.name} href={credit.href}>
-        © {credit.name}
-      </a>
-    ))}
-  </p>
-);
 
 /** Logs a frame that took too long while the map moved, once a second at most, with where the map was: its zoom and tilt. */
 function watchFrames(map: MapLibre) {

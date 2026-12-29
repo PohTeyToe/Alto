@@ -16,7 +16,8 @@
   height: 100%;
 }
 .map canvas:focus-visible {
-  outline: none;
+  outline: 2px solid var(--navy);
+  outline-offset: -2px;
 }
 
 /* Search floats beside the file's name, as a pill of its own; on a phone it is a row under the bar. */
@@ -50,12 +51,15 @@
 .map-controls {
   position: fixed;
   right: 12px;
-  bottom: 32px;
+  bottom: 12px;
   display: flex;
   flex-direction: column;
   align-items: end;
   gap: 8px;
   transition: right 300ms var(--ease);
+}
+.map-controls:has(+ .map-credits) {
+  bottom: 48px;
 }
 .map-controls.is-beside {
   right: calc(296px + 20px);
@@ -69,6 +73,9 @@
   margin-bottom: -8px;
 }
 @media (max-width: 720px) {
+  .map-controls:has(+ .map-credits) {
+    bottom: 84px;
+  }
   .map-controls.is-beside {
     display: none;
   }
@@ -85,18 +92,24 @@
 }
 .credits {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin: 0;
   color: var(--ink-3);
   font-size: 12px;
   line-height: 16px;
 }
+.credits > span {
+  flex-basis: 100%;
+}
 .pop .credits {
+  max-width: 260px;
   flex-direction: column;
   gap: 4px;
   padding: 8px 12px;
 }
 .credits a {
+  white-space: nowrap;
   color: inherit;
   text-decoration: none;
 }
