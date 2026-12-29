@@ -6,7 +6,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## Unreleased
+## 0.0.13
 
 - `alto.onRestart`: Alto now also asks before the person closes the app's tab. With `false`, it asks them whether to
   close anyway; with `true`, or no answer within about a second, the tab closes as before, unless Alto itself sees
