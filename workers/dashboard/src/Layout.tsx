@@ -68,15 +68,15 @@ import { barInPanel, floatBar, glass, appMessage, pageWait } from "./components/
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
 /** Only where somebody signed in with drafts here that they haven't said a word about: its code comes then. */
-const GuestDrafts = lazy(() => import("./files/drafts/GuestDrafts").then((m) => ({ default: m.GuestDrafts })));
+const GuestDrafts = lazy(() => import("./files/drafts/guest-drafts").then((m) => ({ default: m.GuestDrafts })));
 function DraftsLeft() {
   const account = useAccount();
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
 }
 const DraftBeside = lazy(() => import("./pages/draft-beside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./apps/catalog/StoreInfo").then((m) => ({ default: m.StoreInfo })));
-const FilePicker = lazy(() => import("./files/picker/FilePicker").then((m) => ({ default: m.FilePicker })));
-const ShareSheet = lazy(() => import("./files/sharing/ShareSheet").then((m) => ({ default: m.ShareSheet })));
+const FilePicker = lazy(() => import("./files/picker/file-picker").then((m) => ({ default: m.FilePicker })));
+const ShareSheet = lazy(() => import("./files/sharing/share-sheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialog").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./runtime/permissions/permission-prompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
