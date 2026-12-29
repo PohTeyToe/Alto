@@ -1,7 +1,7 @@
 // The community as a file on the person's computer (backend/src/copy.ts): downloading its copy, and bringing one in.
 import type { LiveWorker } from "@alto-os/sdk";
 import { fileName } from "../shared/community";
-import { FORMAT, LISTS, PARTS_CHARS, type CopyPart } from "../backend/src/copy";
+import { FORMAT, LISTS, PARTS_CHARS, type CopyPart } from "../shared/copy-format";
 import type { Send } from "./main";
 
 export async function downloadCopy(worker: LiveWorker, name: string): Promise<void> {
