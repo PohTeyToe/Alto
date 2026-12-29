@@ -10,15 +10,15 @@
     "did": "did:web:alto-os.com:apps:pages",
     "extension": "pages",
     "templates": [
+      { "name": "Meet Alto", "path": "/?template=Meet%20Alto" },
       { "name": "Guide to Pages", "path": "/?template=Guide%20to%20Pages" },
-      { "name": "Project plan", "path": "/?template=Project%20plan" },
-      { "name": "Weekly plan", "path": "/?template=Weekly%20plan" },
+      { "name": "App plan", "path": "/?template=App%20plan" },
+      { "name": "Launch week", "path": "/?template=Launch%20week" },
       { "name": "Meeting notes", "path": "/?template=Meeting%20notes" },
       { "name": "Decision", "path": "/?template=Decision" },
-      { "name": "Travel plan", "path": "/?template=Travel%20plan" },
       { "name": "Design system", "path": "/?template=Design%20system" },
       { "name": "Components", "path": "/?template=Components" },
-      { "name": "Skill", "path": "/?template=Skill" }
+      { "name": "Make an Alto app", "path": "/?template=Make%20an%20Alto%20app" }
     ],
     "update": "https://alto-os.com/apps/pages/feed.json",
     "actors": { "Pages": { "main": "backend.js" } },

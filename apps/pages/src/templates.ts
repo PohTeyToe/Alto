@@ -1,7 +1,8 @@
 // The pages a person can start from: each a name, an icon and what it is for, and its writing as lines of Markdown
 // (clip.ts reads a line as a block, the same way it reads pasted lines). A list's mark alone ("-", "1.", "- [ ]") is an
-// empty row of that list, and an empty line an empty line of text to write on. The first is the guide to the app itself. Picking one fills an empty page, or
-// starts a new page when this one has writing on it (main.tsx). Alto shows them on the app's start page too, by their names
+// empty row of that list, and an empty line an empty line of text to write on. They are about Alto, filled in, so that each
+// shows what a page can be: Scorekeeper, the app the guides make, is the one they plan, launch and decide about. Picking one
+// fills an empty page, or starts a new page when this one has writing on it (main.tsx). Alto shows them on the app's start page too, by their names
 // in the manifest's alto.templates.
 import { fenceAt, fromText, type Loose } from "./clip";
 import { PIECES } from "./pieces";
@@ -105,6 +106,43 @@ export function Card({ title, about, children }: { title: string; about?: string
 };
 
 export const TEMPLATES: Template[] = [
+  {
+    name: "Meet Alto",
+    icon: "👋",
+    about: "What Alto is and what to try first, on one page.",
+    text: `> [!NOTE] **In one sentence:** Alto is a desktop in your browser, where every app is a file, and so is everything you make.
+## What's different
+Most web apps keep your work on their own servers. In Alto, an app is a screen over files you own.
+| | Most web apps | Alto |
+| --- | --- | --- |
+| The app | A site someone hosts | One file you can send |
+| What you make | Rows in their database | A file of its own |
+| Working together | An account for each app | One account, and each file has its own people |
+| Your agent | Needs an integration | Opens the same file you do |
+## Try it
+1. Open [Explore](https://alto-os.com/explore) and add **Canvas** to Home.
+2. Start a board and draw on it. It's a file now: find it in **Library**.
+3. Sign in, choose **Share** and invite someone. You see each other draw.
+4. Ask **Chat** for an app that doesn't exist yet.
+> Make a two-player scorekeeper, with a big +1 for each player and Undo.
+## What people make with it
+- **Pages** to write on, like this one
+- **Canvas** boards to think on, and **Slides** to present
+- **Stickies** for what you'd forget
+- **Community**, a place to talk that is one file
+- An app of their own, sent to a friend like a photo
+## Made for agents too
+Connect the assistant you already use to a file. It works in there beside you, through the app's own tools, and you choose which files it can open.
+## Good to know
+> [!WARNING] Alto is a developer preview, so things change. Keep a copy of anything you can't replace.
+- An account is free for now, and signing in includes joining Alto's Discord.
+- AI is optional. It runs on your own key, and your provider bills you for it.
+## Read more
+- [Make your first board](https://alto-os.com/docs/first-board)
+- [Web apps as files](https://alto-os.com/docs/web-apps-as-files)
+- [Make an app with Chat](https://alto-os.com/docs/make-an-app)
+- [Connect an agent to a file](https://alto-os.com/docs/connect-an-agent)`,
+  },
   {
     name: "Guide to Pages",
     icon: "📖",
@@ -321,128 +359,271 @@ You can see each other type. Pages combines edits to different parts of a paragr
 Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
   },
   {
-    name: "Project plan",
+    name: "App plan",
     icon: "🚀",
-    about: "What you're making, who does what, and what comes when.",
-    text: `> [!NOTE] **In one sentence:** what this is, and who it is for.
-## Why now
-What gets better once this is done, and what happens if nobody does it.
+    about: "An app to make for Alto: what it does, a version to play with, and what's left.",
+    text: `> [!NOTE] **In one sentence:** Scorekeeper keeps the score of any two-player game, so nobody has to remember it.
+## Try the first version
+Press **Run**, then give Ada two points and Jo one. The **Code** tab has its files, and you can change them right here.
+\`\`\`html sandbox index.html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Scorekeeper</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main>
+      <section>
+        <h2>Ada</h2>
+        <output>0</output>
+        <button class="add" aria-label="Add a point for Ada">+1</button>
+      </section>
+      <section>
+        <h2>Jo</h2>
+        <output>0</output>
+        <button class="add" aria-label="Add a point for Jo">+1</button>
+      </section>
+    </main>
+    <footer>
+      <button id="undo" disabled>Undo</button>
+      <button id="again" disabled>New game</button>
+    </footer>
+    <script src="main.js"></script>
+  </body>
+</html>
+\`\`\`
+\`\`\`js sandbox main.js
+// Every point of the game, in order: 0 for Ada, 1 for Jo. The score is counted from it, so Undo only takes the last one off.
+let points = [];
+
+const players = [...document.querySelectorAll("section")];
+const undo = document.querySelector("#undo");
+const again = document.querySelector("#again");
+
+function show() {
+  const scores = players.map((_, i) => points.filter((p) => p === i).length);
+  players.forEach((player, i) => {
+    player.querySelector("output").textContent = scores[i];
+    player.classList.toggle("ahead", scores[i] > scores[1 - i]);
+  });
+  undo.disabled = again.disabled = !points.length;
+}
+
+players.forEach((player, i) => {
+  player.querySelector(".add").addEventListener("click", () => {
+    points.push(i);
+    show();
+  });
+});
+undo.addEventListener("click", () => {
+  points.pop();
+  show();
+});
+again.addEventListener("click", () => {
+  points = [];
+  show();
+});
+\`\`\`
+\`\`\`css sandbox styles.css
+:root {
+  --ink: light-dark(#171717, #ededed);
+  --ground: light-dark(#f4f4f4, #ffffff12);
+  --ahead: light-dark(#dfe8fb, #2c4374);
+}
+body {
+  margin: 0;
+  padding: 20px;
+  color: var(--ink);
+  font: 14px/20px system-ui, sans-serif;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+section {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--ground);
+  transition: background 0.2s;
+}
+.ahead {
+  background: var(--ahead);
+}
+h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+output {
+  font-size: 56px;
+  line-height: 64px;
+  font-variant-numeric: tabular-nums;
+}
+button {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ground);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.add {
+  width: 100%;
+  background: var(--ink);
+  color: light-dark(#ffffff, #171717);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+\`\`\`
+## What one file is
+One file is one match. Share the match and both players keep the same score, each on their own phone.
 ## Done looks like
-- [ ] Something you could show someone
-- [ ] A number that moved
+- [x] Two players, each with a big +1
+- [x] Undo takes back the last point
+- [ ] A match is a file, so it's there tomorrow
+- [ ] Both phones show a point the moment it's scored
+- [ ] An agent can read the score, and call the match
 ## Milestones
 | Milestone | Who | When | Status |
 | --- | --- | --- | --- |
-| First version to try |  |  | Not started |
-| Shown to five people |  |  | Not started |
-| Out to everyone |  |  | Not started |
-## Risks
-- What could stop this, and what we'd do then
+| Made with Chat, and played once | Ada | Monday | Done |
+| A match saved as a file | Jo | Wednesday | In progress |
+| Live on two phones | Jo | Thursday | Not started |
+| Published | Ada | Friday | Not started |
 ## Not doing
-- Good ideas for another time`,
+- Leagues, tables and seasons
+- An account of its own: Alto already knows who is playing`,
   },
   {
-    name: "Weekly plan",
+    name: "Launch week",
     icon: "📅",
-    about: "The week on one page: what matters, day by day.",
-    text: `## This week
-> [!TIP] The one thing that makes the week a good one:
+    about: "Five days from a draft to an app anyone can add.",
+    text: `> [!TIP] **The one thing this week:** someone we've never met adds Scorekeeper to their Home.
 ## Days
-- **Monday**
-- **Tuesday**
-- **Wednesday**
-- **Thursday**
-- **Friday**
-## To do
-- [ ] The hardest thing first
-- [ ] Something I've put off
-- [ ] Something small
+### Monday
+- [x] Add the draft to Home, and play a full match on it
+- [x] Fix what got in the way
+### Tuesday
+- [x] Send the app to three friends, as a file
+- [ ] Watch one of them open it, and say nothing
+### Wednesday
+- [ ] Try it on a phone, in the dark theme and with the keyboard
+- [ ] Open it with nothing in it yet: does it say what to do?
+### Thursday
+- [ ] Check the bundle for keys, private links and test data
+- [ ] Write the description: what it does, in one line
+- [ ] Draw the icon
+### Friday
+- [ ] Choose **Publish…** on Home, and open the link signed out
+- [ ] Share the link in Alto's Discord
+- [ ] Read every reply
+## What we'll say
+> Keep score of any game with a friend. It's one file: open it, play, send it on.
 ## Looking back
-What went well, what didn't, and what to change next week.`,
+| What we hoped | What happened |
+| --- | --- |
+| Friends could start without asking us |  |
+| Someone we don't know added it |  |
+| Someone made their own version |  |`,
   },
   {
     name: "Meeting notes",
     icon: "🗓️",
-    about: "Who was there, what was decided, and who does what next.",
-    text: `## Attendees
--
+    about: "What was said and decided about an app, and who does what next.",
+    text: `**Scorekeeper, Tuesday.** Ada, Jo and Sam. Everyone wrote on this page at once.
 ## Agenda
-1.
+1. What three friends did with the first version
+2. Where a match is kept
+3. What goes out on Friday
 ## Notes
--
+- Everyone found +1 without help. Nobody found **Undo** until they needed it.
+- Two of them asked the same thing: *“Can we both have it open?”*
+  - Sending the app gives each of them a score of their own.
+  - Sharing a **file** gives them the same one.
+- Sam's agent read these notes and drafted the description for its public page.
 ## Decisions
--
+> [!NOTE] **A match is a file.** Whoever starts it owns it, and invites the other player as an editor.
+- Friday's version has two players. More can wait.
 ## Action items
-- [ ] `,
+- [x] Ada: put Undo beside the score
+- [ ] Jo: keep each match in a file
+- [ ] Sam: try it on a phone with no signal
+- [ ] Everyone: play one real game before Friday`,
   },
   {
     name: "Decision",
     icon: "⚖️",
-    about: "A choice, its options and why you picked one.",
-    text: `> [!NOTE] **Decision:** not made yet. **By:** who decides, and when.
+    about: "A choice about an app, its options and why you picked one.",
+    text: `> [!NOTE] **Decision:** a match is a file. **By:** Ada and Jo, before Friday's launch.
 ## The question
-What we have to choose, in a sentence or two, and why it can't wait.
+Where does Scorekeeper keep the score? Today it's only on the page, and gone when the page closes.
 ## Options
-| Option | Good | Bad | Cost |
+| Option | Good | Bad | Work |
 | --- | --- | --- | --- |
-| The first one |  |  |  |
-| The other one |  |  |  |
-| Do nothing |  |  |  |
+| Only on the page | Nothing to build | Gone on reload, and one screen only | None |
+| In this browser | Works signed out | The other player can't see it, and the browser may clear it | Small |
+| In a file | Both players see it, and it's there tomorrow | Sharing it takes an account | A small backend |
+| On a server of ours | We can do anything | We'd run it, pay for it and hold everyone's scores | Large |
 ## What we picked, and why
-The reason, so that nobody has to guess it in a year.
+**In a file.** Each match gets its own small database and its own people, and Alto runs it. We write the app and never see the scores. They belong to whoever played.
+## What it costs us
+- Someone signed out can play, but can't invite the other player.
+- We can't count how many matches people play. We're fine with that.
 ## Next steps
-- [ ] Tell everyone it touches
-- [ ] Look at it again in three months`,
-  },
-  {
-    name: "Travel plan",
-    icon: "🧳",
-    about: "Bookings, days and what to pack for a trip.",
-    text: `## Booked
-| What | When | Where | Number |
-| --- | --- | --- | --- |
-| Getting there |  |  |  |
-| Place to stay |  |  |  |
-| Getting home |  |  |  |
-## Day by day
-### Day 1
-- Arrive, drop the bags, walk around
-### Day 2
-- One thing planned, the rest open
-### Day 3
-- What we'd be sad to miss
-## Pack
-- [ ] Passport
-- [ ] Charger
-- [ ] Something warm
-## Good to know
-- Money, tickets for getting around, a word or two of the language`,
+- [ ] Decide who may change the score: editors, and never viewers
+- [ ] Check that in the file's backend, not only by hiding the button
+- [ ] Look at this again once someone asks for three players`,
   },
   PROJECT,
   {
     name: "Components",
     icon: "🧩",
-    about: "A grid of components, each with its look and its code to change.",
-    text: `The pieces our apps are made of. Press Code on any of them to change it, or add your own beside it from its menu.
+    about: "The pieces Alto apps are made of, each with its look and its code to change.",
+    text: `The pieces Alto apps are made of, in the look of Alto's own kit. Press Code on any of them to change it, or add your own beside it from its menu.
 ${PIECES.map((p, i) => `\`\`\`html grid ${p.name}\n${p.html}\n\`\`\`\n${i % 2 ? "\n" : ""}`).join("")}`,
   },
   {
-    name: "Skill",
+    name: "Make an Alto app",
     icon: "🪄",
-    about: "Teach agents how you do something, so they do it your way.",
-    skill: "",
-    text: `What an agent has made or done once it has followed this page, in a sentence or two.
+    about: "A skill: teach your agent to make apps for Alto, your way.",
+    skill: "Makes a small app for Alto from a one-line idea. Use it when someone asks for an app, a tool or a game to open in Alto.",
+    text: `A working Alto app in a folder of its own, built as one \`.wbn\` file, and tried before it is handed over.
 ## Steps
-1.
-2.
-3.
+1. Say back in one sentence what the app does and what **one file** of it is: a match, a trip, a list. Ask only if a wrong guess would mean starting over.
+2. Read [Run your app locally](https://alto-os.com/explore/docs/local-development.md).
+3. Build the one screen people use most. Use Vite and \`@alto-os/sdk/vite\`, and make \`npm run build\` write \`dist/app.wbn\`.
+4. If people should come back to it or share it, keep it in a file: read [Save a shared counter](https://alto-os.com/explore/docs/live-files.md) first.
+5. Run \`alto dev .\` and use the app as a person would, on a narrow screen too.
+6. Say what you made, how to open it, and what you didn't do.
 ## Rules
--
+- Start with one screen. Leave out settings nobody asked for.
+- Real work goes in the file. The page's own storage can be cleared at any time.
+- Check who may change the file in its backend, not only on the page.
+- Ask for no permission the app doesn't need.
+- Leave signing and publishing to the person.
 ## Example
-> What someone asks for
-What a good answer to that looks like.
+> Make something to keep score when we play cards.
+Scorekeeper: two names, a big +1 for each, and Undo. One file is one match, so both players can have it open.
 ## Before finishing
-- [ ] `,
+- [ ] It opens with nothing in it, and says what to do first
+- [ ] It works on a phone, in the dark theme and with the keyboard
+- [ ] There are no keys or private links in the code`,
   },
 ];
 

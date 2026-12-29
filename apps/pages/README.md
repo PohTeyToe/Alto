@@ -63,7 +63,7 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   down for agents. It says so under its title, with the name agents call it by
   and when to use it, agents that read the page are told, and it downloads as a
   `SKILL.md`. An agent follows it only when its person asks for it: anyone who
-  edits the page can write one. The Skill template makes one.
+  edits the page can write one. The Make an Alto app template is one.
 - **Ask Pages**, the assistant in the corner (`alto-ui/ask-alto`), answers, writes
   and edits through `alto.LanguageModel`, with the page's own read and edit
   tools (`src/assistant.ts`). Pictures, text files and the person's other pages

@@ -46,8 +46,8 @@ Type `@` to refer to a person, page or date. A mention by itself won’t notify 
 
 A skill is a set of instructions you can reuse. Suppose you want a short reminder for the group before every walk.
 
-1. Start a blank page and choose **Templates → Skill**. Title it *Walk brief*. The skill name under the title becomes `walk-brief`.
-2. Describe when to use it under the name. Try *Use this to turn walk notes into a reminder.*
+1. Start a blank page and choose **Templates → Make an Alto app**, which is a skill. Change its title to *Walk brief*. The skill name under the title becomes `walk-brief`.
+2. Under the name, replace the description with when to use yours. Try *Use this to turn walk notes into a reminder.*
 3. Replace the sample instructions with your own. For example, *Write three lines for the group. Include where and when to meet, what to bring and what to do if it rains. Ask about missing details before writing.*
 4. Review the instructions, especially if others can edit the page. Open the **page title at the top left** and choose **Download → Skill**.
 
