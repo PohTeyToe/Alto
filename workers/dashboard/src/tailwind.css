@@ -39,7 +39,6 @@
 @import "alto-ui/kit/usage-ring.css";
 @import "alto-ui/kit/usage-meter.css";
 /* The backgrounds, in Customize (background-choice.tsx). */
-@import "alto-ui/kit/glass-bar.css";
 @import "alto-ui/kit/carousel.css";
 /* The rows in its panels (components/app-info.tsx, apps/start/new-file-panel.tsx). */
 @import "alto-ui/kit/settings.css";
