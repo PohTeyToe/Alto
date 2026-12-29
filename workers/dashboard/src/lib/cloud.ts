@@ -368,7 +368,7 @@ export function signOut() {
   // signed out (startPush), and the account drops it when its next push answers 410.
   const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
-  const left = import("./home-sync").then((m) => m.leaveHome()).catch(() => {});
+  const left = import("../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
   const opened = import("./last-opened").then((m) => m.forgetOpened()).catch(() => {});
   // And what was written to agents.
   try {

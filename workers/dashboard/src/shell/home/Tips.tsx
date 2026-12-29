@@ -1,4 +1,4 @@
-// Home's tips, while they are on (Help's Tips, from the account's menu: components/Help.tsx; lib/home-view.ts): a tour of how to get around
+// Home's tips, while they are on (Help's Tips, from the account's menu: components/Help.tsx; shell/home/home-view.ts): a tour of how to get around
 // Alto. Each tip is a card, and the cards are a pile laid as the kit's CardStack lays three
 // (packages/ui/src/kit/motion.css .card-stack): the top one straight, one leaning out behind it at each side, the rest
 // under them. The pile sits beside what its top tip is about, which has a ring around it, and the card has a small
@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from "react-dom";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
-import { setHomeView } from "../../lib/home-view";
+import { setHomeView } from "./home-view";
 import { Icon } from "../../components/Icon";
 
 const homeTips = "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!";

@@ -39,7 +39,7 @@ import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
-import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../lib/home-sync";
+import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../shell/home/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
@@ -72,7 +72,7 @@ import {
 import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";
-import { useHomeView } from "../lib/home-view";
+import { useHomeView } from "../shell/home/home-view";
 import { useStorePlace } from "../lib/store-role";
 import { STORE_ID, STORE_PATH } from "../tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
@@ -386,7 +386,7 @@ export function Dashboard() {
     takeRemoveFailure();
   }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
-  // Home became the person's from their other devices (lib/home-sync.ts): said once, with the way to the earlier one, in Customize.
+  // Home became the person's from their other devices (shell/home/home-sync.ts): said once, with the way to the earlier one, in Customize.
   useEffect(() => {
     void earlierHome().then((e) => {
       if (!e?.untold) return;
@@ -661,7 +661,7 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: entry.name, icon: entry.icon, appKey: entry.id, description: entry.description, open: () => openFromStore(entry) });
   }
-  // The apps on the person's Home that only their other devices have (lib/home-sync.ts): each is added by its first open.
+  // The apps on the person's Home that only their other devices have (shell/home/home-sync.ts): each is added by its first open.
   const away = new Map((saved.away ?? []).filter(({ app }) => !copyOf(homeApps, app.did) && !leaving(app.did)).map((a) => [a.key, a]));
   for (const [key, { app }] of away) {
     // One of SLOTS has its icon already, once the store's list is in.

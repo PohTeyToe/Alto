@@ -19,7 +19,7 @@ import { deviceStore } from "./device-store";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
 import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "./hosted";
-import { appIcon, type HomeApp } from "./home-records";
+import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
 import { personHere } from "./person-here";

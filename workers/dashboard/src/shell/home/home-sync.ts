@@ -9,19 +9,19 @@
 //
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.
-import { deviceId } from "./account-resource";
-import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "./apps";
-import { accountNow, loadAccount, onAccountChanged } from "./cloud";
-import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
+import { deviceId } from "../../lib/account-resource";
+import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "../../lib/apps";
+import { accountNow, loadAccount, onAccountChanged } from "../../lib/cloud";
+import { APPS, LIVE_FILES, META, done, req, transaction } from "../../lib/db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
-import { unpressed } from "./first-open";
-import { STARTER } from "./public-apps";
-import { say } from "./say";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { HOME_OF, personHere } from "./person-here";
-import type { LiveFile } from "./live-files";
-import { ShellError } from "./shell-error";
+import { unpressed } from "../../lib/first-open";
+import { STARTER } from "../../lib/public-apps";
+import { say } from "../../lib/say";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { HOME_OF, personHere } from "../../lib/person-here";
+import type { LiveFile } from "../../lib/live-files";
+import { ShellError } from "../../lib/shell-error";
 
 /** What this browser keeps of an account's Home. */
 interface Kept {

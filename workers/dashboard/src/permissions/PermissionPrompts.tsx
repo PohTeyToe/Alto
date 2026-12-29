@@ -18,7 +18,7 @@ import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
 import { AI_BILLING_DOCS } from "../name";
-import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../lib/home-question";
+import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../shell/home/home-question";
 import { signInAgain } from "../lib/live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../install/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../install/install-question";

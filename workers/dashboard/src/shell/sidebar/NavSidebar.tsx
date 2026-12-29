@@ -24,7 +24,7 @@ import { openHomeFile, type HomeFile } from "../../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
 import { altoDesktop } from "../../lib/alto-desktop";
 import { useUpdate } from "../../updates/update";
-import { useHomeView } from "../../lib/home-view";
+import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../lib/sign-in";
 import { useFiles } from "../../files/use-files";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { setHomeView, useHomeView } from "../lib/home-view";
+import { setHomeView, useHomeView } from "../shell/home/home-view";
 import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";

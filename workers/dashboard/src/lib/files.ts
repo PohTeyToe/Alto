@@ -26,7 +26,7 @@ import { accountNow, appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnr
 import { allLiveFiles, beginAgain, claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, findOrCreateLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, keepGuestDrafts, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
-import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
+import { askWithout, tellOther, type WithoutQuestion } from "../shell/home/home-question";
 import { firstPartyDids } from "../../app-moves";
 import { fileName } from "./shown-name";
 import { say } from "./say";

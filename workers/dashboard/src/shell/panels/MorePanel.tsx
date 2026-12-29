@@ -6,8 +6,8 @@ import { SidebarItem } from "alto-ui/kit/sidebar";
 import { TabName } from "../../components/FileName";
 import { onAppsChanged } from "../../lib/apps";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
-import { earlierHome, restoreEarlier } from "../../lib/home-sync";
-import { setHomeView, useHomeView } from "../../lib/home-view";
+import { earlierHome, restoreEarlier } from "../home/home-sync";
+import { setHomeView, useHomeView } from "../home/home-view";
 import { MORE_VIEWS, type MoreView } from "./more";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { failed } from "../../lib/say";
@@ -215,11 +215,11 @@ function Customize({ children }: { children?: ReactNode }) {
   );
 }
 
-/** How Home shows its apps (lib/home-view.ts), for Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
+/** How Home shows its apps (shell/home/home-view.ts), for Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
 function HomeChoices({ earlier: wanted }: { earlier?: boolean }) {
   const phone = useIsMobile();
   const view = useHomeView();
-  // This device's Home from before it was joined with the person's others, for a while (lib/home-sync.ts).
+  // This device's Home from before it was joined with the person's others, for a while (shell/home/home-sync.ts).
   const [earlier, setEarlier] = useState(false);
   useEffect(() => {
     const read = () => void earlierHome().then((e) => setEarlier(!!e), () => {});

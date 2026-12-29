@@ -20,7 +20,7 @@ import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
 import { offered } from "./offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
-import { appIcon, type HomeApp } from "./home-records";
+import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { canPublish } from "./publisher";
 import { removalLock, removalOf } from "./remove-app";
 import { say } from "./say";

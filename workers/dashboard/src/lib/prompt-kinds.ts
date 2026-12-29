@@ -5,7 +5,7 @@ import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from
 import { currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
 import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
 import { currentDeletePrompt, onDeletePrompts } from "./delete-question";
-import { currentHomePrompt, onHomePrompts } from "./home-question";
+import { currentHomePrompt, onHomePrompts } from "../shell/home/home-question";
 import { currentAddPrompt, onAddPrompts } from "../install/add-question";
 import { currentUrlInstallPrompt, onUrlInstallPrompts } from "../install/install-question";
 import { currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";

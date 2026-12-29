@@ -13,11 +13,11 @@
 // "chat"; one that only this browser has (a build made here, a file kept here or on a host of the person's own) is "here:" and its id, and its records stay.
 // Pure: home-sync.ts reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
-import { firstPartyDids, newApp, newDid } from "../../app-moves";
-import type { HomePin, InstalledApp, SavedHome } from "./apps";
+import { firstPartyDids, newApp, newDid } from "../../../app-moves";
+import type { HomePin, InstalledApp, SavedHome } from "../../lib/apps";
 import { goneMark, onOwnHost } from "./home-icons";
-import { SLOTS, STARTERS, TUCKED, standInKeys, starterKey } from "./public-apps";
-import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
+import { SLOTS, STARTERS, TUCKED, standInKeys, starterKey } from "../../lib/public-apps";
+import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 
 export interface Place {
   zone: "grid" | "dock";

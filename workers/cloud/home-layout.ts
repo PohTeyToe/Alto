@@ -1,8 +1,8 @@
 import { stands, type By } from "./decided";
 import type { Sql } from "./drive";
-import { goneMark, onOwnHost } from "../dashboard/src/lib/home-icons";
+import { goneMark, onOwnHost } from "../dashboard/src/shell/home/home-icons";
 // One person's Home, the same on all their devices: small records, each about one thing of one icon (where it stands,
-// whether it is on Home, what it is), as the shell writes and reads them (workers/dashboard/src/lib/home-sync.ts). Of two
+// whether it is on Home, what it is), as the shell writes and reads them (workers/dashboard/src/shell/home/home-sync.ts). Of two
 // writes of one record the later stands, by when the person made it (decided.ts), so a device that was offline undoes
 // nothing done since.
 //
