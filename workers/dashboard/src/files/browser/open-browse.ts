@@ -1,6 +1,6 @@
-// Browse opened at a place of its own, by its address (Browse's placeAt): a folder on Home, where a
-// file in the sidebar is, the drafts, and an old link to Library (pages/browse-open.tsx). For a person who removed Browse,
-// opening one adds it again. Trash has a page of the shell's own too (pages/trash.tsx).
+// Browse opened at a place of its own, by its address: a folder on Home, where a
+// file in the sidebar is, the drafts, and an old link to Library. For a person who removed Browse,
+// opening one adds it again. Trash has a page of the shell's own too.
 import { copyOf } from "../../../app-moves";
 import { listApps } from "../../apps/records/store";
 import { catalogEntry, storeApp } from "../../apps/catalog/catalog";

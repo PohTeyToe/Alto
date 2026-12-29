@@ -767,8 +767,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
   // Not Explore for someone yet to join the Discord: its + sends people to sign in and back to it, so the gate asks them there.
   if (atLanding && (!isPageLoad(request) || (session && no && !(gate && landing === "explore")))) return withCookies(await landingPage(request, env), setCookies);
-  // A guest: signed out at Home, one of those pages or one that shows what is on the device (shell-paths.ts
-  // GUEST_PAGES: a board of theirs opens again on a reload), or fetching what they run on (scripts, styles and fonts).
+  // A guest: signed out at Home, one of those pages or one that shows what is on the device
+  // (GUEST_PAGES: a board of theirs opens again on a reload), or fetching what they run on (scripts, styles and fonts).
   // Any other page of the shell asks a guest to sign in first, and comes back to it. Someone whose sign-in couldn't be read
   // just now gets the shell too, which says so and reads it again.
   const guest = !session && (atHome || atLanding || (read && isGuestPage(pathname)) || nowhere || unknown || !isPageLoad(request));

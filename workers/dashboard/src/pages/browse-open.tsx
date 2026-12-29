@@ -8,7 +8,7 @@ import { appLoading, appMessage } from "../components/looks";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { openAt } from "../lib/opening";
 
-/** The page's tabs that are places in Browse, by the same names (Browse's placeAt). */
+/** The page's tabs that Browse's address asks for by the same names. */
 const LISTS = ["apps", "files", "drafts"];
 
 export function BrowseOpen() {
