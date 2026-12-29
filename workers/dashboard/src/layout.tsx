@@ -62,7 +62,7 @@ import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { withParam } from "./shell/tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./platform/telemetry/timing-watch";
-import { barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
+import { barFocus, barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -106,8 +106,9 @@ const ALL_TABS_KEY = "alt+shift+t";
 /** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
 const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 
-/** The room the sidebar's toggle, Back, Forward, Search and Home take before the tabs while the sidebar is shut, or on the page while the header is put away too, in px: the five, and 6 after them. */
-const NAV_ROOM = 158;
+/** The room the sidebar's toggle, Back, Forward and Home take before the tabs while the sidebar is shut, or on the page while the header is put away too, in px: the four, and 6 after them; and what Search takes among them then. */
+const NAV_ROOM = 178;
+const SEARCH_ROOM = 30;
 
 /** The least a page keeps beside More: with less, More lies over it. */
 const PAGE_LEAST = 320;
@@ -428,9 +429,9 @@ export function Layout() {
   const appUnder = (inApp && !onPane) || location.pathname.startsWith("/dev/");
   // With the sidebar shut, the window's first buttons (.nav-bar) are over the page while the header is put away, where Customize is at the other end. An app has its own bar there, so over one they come and go with the header.
   const navOnPage = barHides && !allTabs && !nav.open && !(appUnder || side);
+  const navRoom = barHides ? NAV_ROOM + SEARCH_ROOM : NAV_ROOM;
   const navAway = barOut && !nav.peek && !navOnPage;
   const searchButton = <IconButton icon="search-01" label="Search" tip="Search" shortcut="mod+k" aria-haspopup="dialog" onClick={() => setFinding(true)} />;
-  const homeButton = <IconButton icon="home-01" label="Home" tip="Home" aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")} />;
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. In front already, New has nowhere to go. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
@@ -460,7 +461,7 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--nav-room": navOnPage ? `${NAV_ROOM}px` : "0px", "--beside": `${onPane ? panePanels.taken : homePanels.covers + pageBeside.taken}px`, "--more": `${more.open && !sidebar.phone ? moreWidth + 16 : 0}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--nav-room": navOnPage ? `${navRoom}px` : "0px", "--beside": `${onPane ? panePanels.taken : homePanels.covers + pageBeside.taken}px`, "--more": `${more.open && !sidebar.phone ? moreWidth + 16 : 0}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
         {/* The sidebar that goes places (nav-sidebar.tsx) is the window's start, from its top to its foot. The header is the top of what is beside it, over the page and the panels that open at its end, the assistant's last (sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
@@ -475,13 +476,13 @@ export function Layout() {
            for the window's first buttons (.nav-bar). It is one row, of what is open: the apps' and files' tabs, and after the last
            one a new tab, whose page is where one goes from and searches (shell/tabs/new-tab-pane.tsx). The shell's own pages have no tab
            here: the sidebar has them. At its end are, while there are any, Update (a new version waits), the agents pinned
-           to it (PinnedAgents) and Home's Tips; then all tabs (all-tabs.tsx) and More, a menu of panels (more-panel.tsx), as one group. It has,
+           to it (PinnedAgents) and Home's Tips; then Search while the sidebar is shut, all tabs (all-tabs.tsx) and More, a menu of panels (more-panel.tsx), as one group. It has,
            with a keyboard, no button for the assistant: over an open app its keys open it (agents/assistant/assistant.ts);
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: first in it is a menu button (nav-sidebar.tsx NavMenu), which has the pages too, then Home, Search is at its end, and what is in the row is 36px. */}
         {/* What the pointer rests on: under the bar once that is in, so the pointer never leaves both on the way. */}
         {barHides && <div className="top-edge absolute top-0 right-0 z-10 h-1.5" style={{ left: besideNav }} onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
-        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx), Search (quick-open.tsx) and Home. The sidebar has them itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
+        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx) and Home, with its name, lit while that is where the person is; and Search (quick-open.tsx) while the header, which has it at its end, is one that is put away. The sidebar has them itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
         {!NATIVE_BAR && !sidebar.phone && (
           <div
             className={`nav-bar absolute top-0 left-0 z-11 h-[var(--bar-h)] pt-[var(--safe-top)] flex items-center ${nav.open || nav.peek ? "opacity-0" : "motion-safe:[transition:opacity_150ms_150ms_var(--kit-ease),translate_300ms_var(--kit-ease)]"} pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))] ${navAway ? "not-has-focus-visible:-translate-y-full" : ""} ${navOnPage && barOut && !nav.peek ? "" : barInPanel} ${titleBar ? windowDrag : ""}`}
@@ -490,19 +491,22 @@ export function Layout() {
             <div className={floatBar}>
               <NavToggle nav={nav} />
               <HistoryButtons />
-              {searchButton}
-              {homeButton}
+              {barHides && searchButton}
+              <button type="button" className={`w-[78px] h-7 flex-none flex items-center justify-center gap-1.5 p-0 border-0 rounded-full bg-transparent text-ui leading-ui font-normal text-(color:--bar-icon) hover:bg-(color:--bar-hover) active:bg-(color:--bar-press) aria-[current=page]:bg-kit-hover aria-[current=page]:text-ink [transition:background-color_80ms_ease-out] ${barFocus}`} aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")}>
+                <Icon name="home-01" size={16} />
+                Home
+              </button>
             </div>
           </div>
         )}
         {!NATIVE_BAR && (
           <header style={{ left: besideNav }} className={`header absolute top-0 right-0 z-10 h-[var(--bar-h)] motion-safe:[transition:left_300ms_var(--kit-ease),translate_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
-            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] ${sidebar.phone ? "pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))]" : "pl-2 motion-safe:[transition:margin_300ms_var(--kit-ease)]"} ${titleBar ? `${windowDrag} ${windowEnd}` : ""}`} style={{ marginLeft: sidebar.phone || nav.open ? 0 : `calc(max(8px, env(titlebar-area-x, 0px), var(--safe-left)) + ${NAV_ROOM - 10}px)` }}>
+            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] ${sidebar.phone ? "pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))]" : "pl-2 motion-safe:[transition:margin_300ms_var(--kit-ease)]"} ${titleBar ? `${windowDrag} ${windowEnd}` : ""}`} style={{ marginLeft: sidebar.phone || nav.open ? 0 : `calc(max(8px, env(titlebar-area-x, 0px), var(--safe-left)) + ${navRoom - 10}px)` }}>
               {sidebar.phone && (
                 <>
                   <NavToggle nav={nav} />
-                  {homeButton}
+                  <IconButton icon="home-01" label="Home" tip="Home" className="aria-[current=page]:bg-kit-hover aria-[current=page]:text-ink" aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")} />
                 </>
               )}
               <AppTabs side={side} onPick={allTabs ? (id) => zoom.current?.leave(id) : undefined} />
@@ -521,8 +525,8 @@ export function Layout() {
                 )}
                 {onHome && <TipsBar />}
                 <div role="group" aria-label="Tabs" className={sidebar.phone ? "flex-none flex items-center" : floatBar}>
-                  {/* A phone's, but not over an app, where the tabs need the room. */}
-                  {sidebar.phone && !(inApp && !onPane) && searchButton}
+                  {/* A phone's, but not over an app, where the tabs need the room; else while the sidebar is shut, as it has its own, also while it peeks in. */}
+                  {sidebar.phone ? !(inApp && !onPane) && searchButton : !nav.open && !barHides && <div className={nav.peek ? "invisible" : "contents"}>{searchButton}</div>}
                   <IconButton icon="copy-01" label="All tabs" tip="All tabs" shortcut={ALL_TABS_KEY} aria-expanded={allTabs} onClick={toggleAllTabs} />
                   <IconButton ref={moreButton} icon="more-horizontal" label="More" tip="More" aria-haspopup="menu" aria-expanded={moreMenu} onClick={() => setMoreMenu((was) => !was)} />
                   {moreMenu && (
