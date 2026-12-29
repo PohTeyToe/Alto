@@ -1037,6 +1037,7 @@ export interface FileToOpen {
   lw: string;
   name: string;
   role: Role;
+  /** Kit 69: not needed any more. The session keeps every file opened as a viewer to the tools that say readOnlyHint. */
   viewing?: true;
   aud: string;
 }

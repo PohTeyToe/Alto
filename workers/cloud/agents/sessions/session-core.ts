@@ -55,7 +55,7 @@ export interface FileToOpen {
   lw: string;
   name: string;
   role: Role;
-  /** Opened to view only, by someone who may do more: only its reading tools are relayed (OpenFile.viewing). */
+  /** Not needed from kit 69: the session marks every file opened as a viewer itself (OpenFile.viewing). */
   viewing?: true;
   aud: string;
 }
@@ -280,8 +280,9 @@ export interface OpenFile {
   name: string;
   role: Role;
   /**
-   * Opened as a viewer though the person may do more: the session relays only the tools that say readOnlyHint, whatever
-   * the app does with the role it is told. A file the person themself only views has no such cut: what a viewer may do there is the app's.
+   * Opened as a viewer, by choice or because the person themself only views it: the session relays only the tools that
+   * say readOnlyHint, whatever the app does with the role it is told. Set from the role as it opens. A file opened
+   * before kit 69 by somebody who only views it has no such mark: there its app alone refuses what a viewer may not do.
    */
   viewing?: true;
   /** Its app knows the session by an id of its own (sessions/protocol.ts sessionIdIn). None: opened before there were any, by the session's. */
@@ -574,7 +575,8 @@ export class SessionCore {
       this.#dropSession(draft);
       return no;
     }
-    const file: OpenFile = { ...draft, tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
+    // A viewer's file, whoever opens it (the person, or an agent's files.open): no tool is listed that its role would be refused.
+    const file: OpenFile = { ...draft, ...(draft.role === "viewer" && { viewing: true as const }), tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
     // Even an agent already connected must see the chosen limits from the first listing.
     if (access !== undefined) {
       const refusal = setAccess(file, access);
