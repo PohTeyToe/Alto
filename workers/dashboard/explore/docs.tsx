@@ -9,7 +9,7 @@ import { DocStarts } from "./doc-starts";
 import { DocSearch } from "./doc-search";
 import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
-import { PlacesHere } from "./places";
+import { Pictured, PlacesHere } from "./places";
 import { ErrorBoundary } from "../src/components/error-boundary";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { GithubLogo } from "alto-ui/kit/logos";
@@ -384,6 +384,7 @@ function decorateBlock(el: Element, i: number): ReactNode {
 /** The article's text, once its chapter is here. */
 function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof readChapter>; onDrawn: (doc: Doc) => void }) {
   const places = useContext(PlacesHere);
+  const pictured = useContext(Pictured);
   const pages = useDownload(chapter);
   const from = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -392,11 +393,11 @@ function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof 
       return;
     }
     // With a cached chapter there was no wait. Focus is still on the control that opened the section.
-    toHeading(location.hash, from.current ?? document.activeElement);
+    if (!pictured) toHeading(location.hash, from.current ?? document.activeElement);
     // Back here, it goes on where it was left.
     places.current?.goToPlace();
     onDrawn(doc);
-  }, [doc, onDrawn, pages, places]);
+  }, [doc, onDrawn, pages, pictured, places]);
   return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
 }
 
@@ -466,10 +467,12 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
 
 export default function Docs({ article, go, missing, focusOnOpen }: { article?: Reading; go: Go; missing: boolean; focusOnOpen: boolean }) {
   const places = useContext(PlacesHere);
+  const pictured = useContext(Pictured);
   const root = useRef<HTMLDivElement>(null);
   const doc = article?.doc;
   const previous = useRef(focusOnOpen ? null : doc);
   useLayoutEffect(() => {
+    if (pictured) return;
     // An article handles its own anchor when the chapter arrives. On a change of page without
     // an anchor, continue from its title, even when the link in the sidebar is still mounted.
     if (!doc) toHeading(location.hash);
@@ -478,10 +481,11 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
       if (active === document.body || root.current?.contains(active)) root.current?.querySelector("h1")?.focus({ preventScroll: true });
     }
     previous.current = doc;
-  }, [doc]);
+  }, [doc, pictured]);
   // Back or Forward within this article: alto-ui/places goes to where the reader left it. The section in the address gets
   // the focus as well when it is in view there, or when nothing has it (Firefox).
   useEffect(() => {
+    if (pictured) return;
     const path = location.pathname;
     const back = () => {
       if (!doc || location.pathname !== path || !location.hash) return;
@@ -492,7 +496,7 @@ export default function Docs({ article, go, missing, focusOnOpen }: { article?: 
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [doc, places]);
+  }, [doc, pictured, places]);
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;

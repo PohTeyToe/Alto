@@ -4,6 +4,7 @@
 // shell that isn't in front is shown as it was when it was left, or, not opened since Alto loaded, drawn for the picture.
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes, useParams } from "react-router";
+import { Pictured } from "../../../explore/places";
 import { HOME_ID, NEW_TAB_ID, PAGE_PATHS, pageIdAt } from "./tab-ids";
 import { onPersonHere } from "../../lib/person-here";
 import { ErrorBoundary } from "../../components/error-boundary";
@@ -98,9 +99,9 @@ export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; pag
             <Suspense fallback={null}>
               <Routes location={at}>
                 {/* Explore itself, not its route's StoreOpen, which goes to the person's store. */}
-                <Route path="explore" element={draw(<Explore />)} />
+                <Route path="explore" element={draw(<Pictured value><Explore /></Pictured>)} />
                 <Route path="apps" element={draw(<Apps />)} />
-                <Route path="docs/:slug?" element={draw(<Explore />)} />
+                <Route path="docs/:slug?" element={draw(<Pictured value><Explore /></Pictured>)} />
                 <Route path="trash" element={draw(<Trash />)} />
                 {/* Not in front, so its pane is out of sight but for this, and it takes no focus. */}
                 <Route path={`apps/${NEW_TAB_ID}`} element={draw(<div className="contents [&_.app-pane]:visible!"><NewTabPane active={false} side /></div>)} />

@@ -15,7 +15,7 @@ import { keywordsFor } from "./doc-terms";
 import { SearchPreview, type Found } from "./search-preview";
 import { docAt, isLegal, pageAt } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
-import { PlacesHere } from "./places";
+import { Pictured, PlacesHere } from "./places";
 import { leave, signIn } from "../src/account/sign-in/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/error-boundary";
@@ -102,6 +102,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   const found = useMemo(() => new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const)]), [apps]);
   const go = (path: string) => (shell ? shell.go(path) : leave(path));
   const places = useContext(PlacesHere);
+  const pictured = useContext(Pictured);
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
    * #fragment (a link's key), so it is kept for the shell to put back as it starts (src/account/sign-in/sign-in.ts).
@@ -156,7 +157,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (!shell) places.current?.goToPlace();
   }, [path, shell, places]);
   useEffect(() => {
-    const linked = page === "explore" && docsLink();
+    const linked = !pictured && page === "explore" && docsLink();
     if (linked) turnTo(linked, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
@@ -198,10 +199,11 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (!shell) document.documentElement.lang = lang;
   }, [lang, shell]);
   useEffect(() => {
+    if (pictured) return;
     document.title = isLegal(page) ? `${legal[page].title} · Alto` : page === "docs" ? `${doc?.title ?? t.docs} · Alto` : page === "mac" ? `${MAC_TITLE} · Alto` : "Alto";
     // The shell's other pages don't name the tab.
     return () => void (document.title = "Alto");
-  }, [page, doc, t]);
+  }, [pictured, page, doc, t]);
   const search = {
     label: t.searchAlto,
     placeholder: t.searchAlto,
