@@ -43,7 +43,8 @@ written under it.
 - **Few controls.** Show what is used all the time. The rest goes in a menu, or appears with what it acts on once that is
   selected.
 - **The app hears of every change.** When an app keeps what a widget shows, each control in the widget that changes it
-  hands the change to the app: writing, and also clearing, a new one, reordering, marking done and undoing.
+  hands the change to the app: writing, and also clearing, a new one, reordering, marking done and undoing. What it hands
+  the app it also takes back and draws, so what was kept shows again after a reload.
 
 ## Which piece
 
