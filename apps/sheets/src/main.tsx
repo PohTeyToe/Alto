@@ -304,6 +304,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   drawn.current = state;
   /** The changes, undos and redos whose answers are still to come, one behind the other. */
   const turns = useRef<Promise<unknown>>(Promise.resolve());
+  const [refusedSteps] = useState(() => new Set<Step>());
   const waiting = useRef(0);
 
   useEffect(
@@ -492,6 +493,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       const step = from.current.at(-1);
       const sheet = getState();
       if (!step || !sheet) return undefined;
+      if (refusedSteps.has(step)) return false;
       const plan = replaying(step, back, sheet);
       if ("problem" in plan) {
         // Nothing of the step is left to replay, now or later.
@@ -509,7 +511,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           // A sort or a row move that the file refuses because of what happened since will be refused every time:
           // the step goes, so the ones under it can still be reached. Any other refusal may pass, and the step stays.
           const code = e instanceof StatewireSendError && e.failure.fate === "rejected" ? e.failure.code : undefined;
-          if (step.kind === "cells" || (code !== "changed" && code !== "moved")) throw e;
+          if (step.kind === "cells" || (code !== "changed" && code !== "moved")) {
+            // A press already waiting could drop this step as stale on the updated sheet. Leave it for a fresh press.
+            refusedSteps.add(step);
+            void turns.current.then(() => refusedSteps.delete(step));
+            throw e;
+          }
           from.current = from.current.filter((s) => s !== step);
           setProblem(`${errorText(e)} That step is off your ${back ? "undo" : "redo"} list; the ones before it are still there.`);
           return false;
