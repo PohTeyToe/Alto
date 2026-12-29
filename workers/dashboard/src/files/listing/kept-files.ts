@@ -1,7 +1,7 @@
 // The person's files as they were last listed, so that what shows them has them at once: the sidebar each time it opens,
 // and as Alto starts. The hosts are asked all the same, and what they say takes its place. In memory, and what is on
 // hosts on this device too, while they are signed in (lib/person-here.ts personStore).
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { onPersonHere, personHere, personStore } from "../../lib/person-here";
 import { listApps } from "../../apps/records/store";
 import { listLiveFiles } from "../livefile/records";

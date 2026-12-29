@@ -6,7 +6,7 @@
 // Every change hashes what it needs first and then reads and writes the grant with no await in between, so two
 // requests on the same Durable Object never interleave inside one (the runtime runs synchronous code to completion).
 import { timingSafeEqual } from "../../b64";
-import type { Role } from "../../../dashboard/src/lib/live-workers/model";
+import type { Role } from "../../../../packages/protocol/src/live-workers";
 import { OAUTH, grantVia, capRole, newGrantId, newSecret, sha256B64, type ClientKind, type Via } from "../../identity/oauth/oauth";
 
 export interface AgentGrant {

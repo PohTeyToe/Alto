@@ -21,7 +21,7 @@
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
 //                                      its owner opened it (workers/dashboard/src/lib/address.ts)
 import { labelForId } from "../../packages/app-bundle/src/swbn/identity";
-import { CLASS_RE, KEY_RE, parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
+import { CLASS_RE, KEY_RE, parseLiveWorkerId } from "../../packages/protocol/src/live-workers";
 /** Alto's own hosts: backends never fetch these by URL, even when listed. */
 export { isPlatformHost } from "../../packages/app-bundle/src/swbn/identity";
 

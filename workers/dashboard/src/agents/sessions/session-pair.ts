@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, tellClosed, tellOpened, type AgentSessionView, type SessionFile } from "./session-client";
 import { PAIR_MARK, closesWith, type ToolAccess } from "../../../../cloud/agents/sessions/protocol";
 import { loadAccount } from "../../account/session";
-import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { sessionHosts } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 import { ShellError } from "../../platform/telemetry/shell-error";

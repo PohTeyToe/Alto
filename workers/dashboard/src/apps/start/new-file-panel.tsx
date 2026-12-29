@@ -17,7 +17,7 @@ import { isUnread, useAccount } from "../../account/session";
 import { DRAFT_LASTS } from "../../lib/guest";
 import type { NewFileAt } from "../../files/create";
 import { isServerHost } from "../../runtime/live-workers/hosts";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { lastPlace } from "../../files/picker/picker";
 import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
 import { AppCover, CardPage } from "./cards";

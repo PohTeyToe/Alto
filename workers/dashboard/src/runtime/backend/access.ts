@@ -1,6 +1,6 @@
 import type { BackendFrame } from "./port";
 import { readRefusal } from "../../platform/cloud/refusal";
-import { isRole, type Role } from "../../lib/live-workers/model";
+import { isRole, type Role } from "../../../../../packages/protocol/src/live-workers";
 import { ROLE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
 
 /** Whether one of the app server's model calls since `since` (the cloud's ms) was refused, and why. */

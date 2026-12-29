@@ -15,7 +15,7 @@ import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { handleFrom } from "../../../dashboard/src/lib/handles";
 import { readRequestCapped } from "../../platform/bodies";
 import { isConfirmed, isMember } from "../../../dashboard/store";
-import { AGENT_SCOPES, agentScopes, type AgentScope } from "../../../dashboard/src/lib/agent-scopes";
+import { AGENT_SCOPES, agentScopes, type AgentScope } from "../../../../packages/protocol/src/agent-scopes";
 import { json } from "../../answers";
 
 /** What isMember (workers/dashboard/store.ts) reads of a sign-in. */

@@ -1,5 +1,5 @@
 import { pathTo } from "alto-ui/files";
-import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId, type Role } from "../../../../../packages/protocol/src/live-workers";
 import type { LiveWorkerEntry, AppRef, HostFile } from "../../runtime/live-workers/hosts";
 import type { AppSummary } from "../../apps/records/model";
 import type { CloudFolder } from "./cloud-tree";

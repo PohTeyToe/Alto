@@ -30,7 +30,7 @@ import type { ConnectionPolicy, CustomSummary as CustomConnection, ProviderSumma
 import { promptQueue } from "../../lib/prompt-queue";
 import { answerAddPrompt } from "../../shell/shell-actions";
 import { standing } from "../../lib/ai-account";
-import { SIGN_IN_ENDED } from "../../lib/live-workers/model";
+import { SIGN_IN_ENDED } from "../../../../../packages/protocol/src/live-workers";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 

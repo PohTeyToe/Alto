@@ -25,7 +25,7 @@
 //   GET /dbcr/<DID>/start?flow=…[&redirect_uri&state: the shell's way back]   sets the flow cookie, 302 to the provider
 //   GET /dbcr/<DID>/callback?code&state (or ?error&state)                     the code to the file's runtime, 302 back to the shell
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
-import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model.ts";
+import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers.ts";
 import { isPlatformHost, isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { loopback } from "../../../../packages/protocol/src/web-origin.ts";
 

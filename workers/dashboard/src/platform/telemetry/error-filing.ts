@@ -6,7 +6,7 @@
 import { ENTRY_TRIES } from "../../../entry-retry";
 import { accountNow, loadAccount } from "../../account/session";
 import { isDevRun, type InstalledApp } from "../../apps/records/model";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
 import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../../../../../packages/protocol/src/error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "../../../../../packages/protocol/src/perf-reports";

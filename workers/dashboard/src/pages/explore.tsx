@@ -38,7 +38,7 @@ import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../account/identity/host-accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 
 const loadInfo = () => import("../apps/catalog/explore-info");
 const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));

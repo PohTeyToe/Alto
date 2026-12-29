@@ -18,7 +18,7 @@ import { compareReleases, releaseLabel, sameRelease, type Release } from "../../
 import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/network";
 import { instanceName, type InstanceTarget } from "../../routing";
 import { declares, notDeclared } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../../../../packages/protocol/src/live-workers";
 import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "../../files/sharing/agent-grants";
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "../../identity/oauth/oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "../../files/sharing/acl";

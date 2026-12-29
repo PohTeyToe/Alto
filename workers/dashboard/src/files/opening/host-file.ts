@@ -5,7 +5,7 @@ import { CloudError } from "../../platform/cloud/request";
 import { cloudFile } from "../listing/cloud-tree";
 import { loadAccount } from "../../account/session";
 import type { HostFile } from "../../runtime/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { hostClient, loadHosts } from "../../runtime/live-workers/saved-hosts";
 
 /**

@@ -245,7 +245,7 @@ const isUrl = (src: AppSource): src is BundleUrl => "url" in src;
 /** An app from a URL (`bundle: { remote }`): what alto:remote sends. */
 interface RemoteApp {
   remote: true;
-  /** Its normalized URL: its id, and what its origin's label hashes (workers/dashboard/src/lib/remote.ts). */
+  /** Its normalized URL: its id, and what its origin's label hashes (packages/protocol/src/remote-app-url.ts). */
   id: string;
   start: string;
   signed: false;

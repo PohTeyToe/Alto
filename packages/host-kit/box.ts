@@ -7,7 +7,7 @@
 import type { BlobInfo } from "../../workers/cloud/files/storage/blobs";
 import { backendModules, isUnattached, noMethod } from "../../workers/cloud/runtime";
 import { NotReached } from "../../workers/cloud/runtime/schedules/schedules";
-import type { GrantRole, Role } from "../../workers/dashboard/src/lib/live-workers/model";
+import type { GrantRole, Role } from "../protocol/src/live-workers";
 import entry from "./box-entry.ts?raw";
 import { PLATFORM_CALLS, fromBody, toBody } from "./box-wire";
 import boxWire from "./box-wire.ts?raw";

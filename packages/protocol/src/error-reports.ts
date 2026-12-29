@@ -67,7 +67,7 @@ const SHELL_BUILD = /^(?:[0-9a-f]{12}|dev)$/;
 const OLD_SHELL_APP = "appos-shell";
 
 /**
- * What a report names an app from a URL by (src/lib/remote.ts), which has no DID: its URL's origin and its origin
+ * What a report names an app from a URL by (packages/protocol/src/remote-app-url.ts), which has no DID: its URL's origin and its origin
  * label, the hash of its whole URL (swbn/identity.ts labelForUrl), as in "https://app.example#<label>". Who serves
  * it, and which of that server's apps, without the URL's path.
  */

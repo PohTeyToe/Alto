@@ -18,7 +18,7 @@ import { openAt } from "../lib/opening";
 import { signIn } from "../account/sign-in/sign-in";
 import { toldAssistant, toldTo } from "../agents/assistant/told";
 import { useCloudSignIn } from "../account/identity/host-accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 
 /** Where the last opening is kept (last-opened.ts). */
 const CHAT = "/chat";

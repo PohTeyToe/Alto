@@ -10,7 +10,7 @@
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { randomId, timingSafeEqual } from "../../b64";
-import type { GrantRole } from "../../../dashboard/src/lib/live-workers/model";
+import type { GrantRole } from "../../../../packages/protocol/src/live-workers";
 
 const LINK_TTL_MS = 7 * 86400_000;
 export const LIMITS_ACL = {

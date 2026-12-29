@@ -1,7 +1,7 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
 // delete or share it, as the Files app does (files/library.ts).
 import type { FolderLook } from "alto-ui/folder";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { createAnyFile } from "./picker/picker";
 import { driveChange } from "./listing/cloud-cache";
 import { notifyLiveFilesChanged } from "./livefile/records";

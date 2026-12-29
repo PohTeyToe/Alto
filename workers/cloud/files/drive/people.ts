@@ -2,7 +2,7 @@
 // one Inbox for each person in them, and nothing that opens a file waits for that.
 import { appStore, keptDid } from "../../identity/did/did-alias";
 import type { AppStore } from "../../apps/store/app-store";
-import type { Role } from "../../../dashboard/src/lib/live-workers/model";
+import type { Role } from "../../../../packages/protocol/src/live-workers";
 import { log } from "../../platform/log";
 import type { Profile } from "../sharing/inbox";
 import { MAX_UNSHARED_BYTES, UNSHARED_APPS } from "../../../../packages/protocol/src/cloud-headers";

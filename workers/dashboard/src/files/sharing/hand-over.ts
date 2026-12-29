@@ -4,7 +4,7 @@
 import { shareCall } from "../../runtime/live-workers/sharing";
 import { limited } from "../../platform/cloud/answer-limit";
 import { fileName } from "../../../../../packages/protocol/src/shown-name";
-import type { Role } from "../../lib/live-workers/model";
+import type { Role } from "../../../../../packages/protocol/src/live-workers";
 import type { Declined, HandOverLook } from "../../../../cloud/files/sharing/hand-over";
 import { cloudJson, CloudError } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";

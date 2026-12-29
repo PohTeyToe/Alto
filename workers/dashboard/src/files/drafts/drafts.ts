@@ -11,7 +11,7 @@ import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "../livefile/records";
 import { cloudSignIn } from "../../runtime/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { classesOf, currentPick, saveFile, classMovedTo } from "../picker/picker";
 import { failed, say } from "../../lib/say";
 import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";

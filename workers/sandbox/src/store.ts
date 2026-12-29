@@ -27,7 +27,7 @@ const BUNDLES = "bundles";
  * The builds this copy ran (release.ts RanBuilds). Only goes up; erasing the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
  */
 const HIGHEST_KEY = "highest";
-/** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
+/** An app from a URL: { base } (packages/protocol/src/remote-app-url.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
 
 /** An unsigned bundle from the parent's own URL (alto:load-url). Never alongside a signed one. */

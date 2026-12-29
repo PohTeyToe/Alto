@@ -19,7 +19,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { isIos } from "../lib/pwa";
 import { linkedPage } from "../shell/shell-paths";
 import { liveFileUrl } from "../files/livefile/protocol";
-import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
+import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import {
   clearTabBadges,
   bringTabsBack,

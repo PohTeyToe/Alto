@@ -14,7 +14,7 @@ import { AppRoute } from "./app-view";
 import { Person } from "./person";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 import { resolvePath } from "../files/listing/cloud-tree";
 
 /** `path` with each segment decoded once; undefined when one isn't valid percent-encoding. */

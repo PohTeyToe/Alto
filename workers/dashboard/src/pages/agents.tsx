@@ -28,7 +28,7 @@ import { isUnread, UNREAD_WORDS, useAccount } from "../account/session";
 import { withoutTryFiles } from "../lib/try-list";
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../platform/desktop/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../platform/desktop/alto-desktop";
-import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../../../../packages/protocol/src/live-workers";
 import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../agents/sessions/session-pair";
 import { signIn } from "../account/sign-in/sign-in";
 import { type HostFile } from "../runtime/live-workers/hosts";

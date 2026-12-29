@@ -1,4 +1,4 @@
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { homeIn, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";

@@ -16,7 +16,7 @@ import { isDisplayVersion, parseBuild } from "../../packages/app-bundle/src/swbn
 import { hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
 import { proofKey } from "./identity/auth/auth";
-import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
+import { liveWorkerId, parseLiveWorkerId, type Role } from "../../packages/protocol/src/live-workers";
 import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./identity/oauth/oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
 import { isOldObject, toRunner } from "./runtime/runner/runner-reset";

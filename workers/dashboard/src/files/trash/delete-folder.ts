@@ -2,7 +2,7 @@
 // in its folders: the ticked ones go to Trash with it, and the others move to where the folder was.
 // Put back from Trash, a file brings its folder back (workers/cloud/files/drive/tree.ts).
 import { byName } from "alto-ui/files";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { sayWhile } from "../../lib/say";
 import { CloudError } from "../../platform/cloud/request";
 import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";

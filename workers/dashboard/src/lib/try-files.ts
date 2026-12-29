@@ -13,7 +13,7 @@ import { CloudError } from "../platform/cloud/request";
 import { loadAccount } from "../account/session";
 import type { LiveFile } from "../files/livefile/records";
 import { cloudSignIn } from "../runtime/live-workers/hosts";
-import { CLOUD } from "./live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { classesOf, sandboxed, type Tried } from "../files/picker/picker";
 import { mayListFiles } from "./public-apps";
 import { dropTryFile, noteTryFile, tryFiles, type TryFile } from "./try-list";

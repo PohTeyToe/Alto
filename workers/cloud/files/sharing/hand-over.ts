@@ -18,7 +18,7 @@
 // kept of its owner's in the file goes with it: Alto can't see that, and says so before.
 import { appRunner, didBatch, storageDid } from "../../identity/did/did-alias";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { fail, json } from "../../answers";
 import { jsonBody } from "../../runtime/requests";

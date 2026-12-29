@@ -1,4 +1,4 @@
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { OPEN_LIVE_FILE } from "../../shell/shell-actions";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { askHostsAgain, homeIn, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";

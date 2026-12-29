@@ -14,7 +14,7 @@ import { useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { isServerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { hostInSentence, hostLabel } from "../location";
 import {
   answerPick,

@@ -5,7 +5,7 @@ import { WHOLE } from "../../files/listing/cloud-tree";
 import { withoutTryFiles } from "../../lib/try-list";
 import { loadFileTree } from "../../files/listing/tree";
 import { liveWorkerHosts, type HostFile } from "../../runtime/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId, type Role } from "../../../../../packages/protocol/src/live-workers";
 import { filesOnHost } from "../../runtime/live-workers/saved-hosts";
 import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";
 import { fileName } from "../../../../../packages/protocol/src/shown-name";

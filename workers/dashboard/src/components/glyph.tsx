@@ -1,7 +1,7 @@
 // A location's icon, as Browse has it (its placeIcon).
 import { CloudIcon, LaptopIcon, ServerStack01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { DEVICE } from "../files/location";
 
 const touch = typeof matchMedia === "function" && matchMedia("(hover: none)").matches;

@@ -1,6 +1,6 @@
 import { type InstalledApp } from "../records/model";
 import { hostClient, loadHosts } from "../../runtime/live-workers/saved-hosts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { CloudError } from "../../platform/cloud/request";
 import { latestCloudBundleOrThrow } from "../install/cloud-bundles";
 import { appHash } from "../bundles/bytes";

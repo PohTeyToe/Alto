@@ -7,10 +7,10 @@ import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, 
 import { labelForId, labelForUrl, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, type Deployed } from "./apps/deployment/deploy";
-import { normalizeAppUrl } from "../dashboard/src/lib/remote";
+import { normalizeAppUrl } from "../../packages/protocol/src/remote-app-url";
 import { API_PREFIX, cliUrlApp, isPlatformHost, parseTarget } from "./routing";
 import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, parseFileRef, shellReturn } from "./identity/oauth/sign-in";
-import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, type Role } from "../../packages/protocol/src/live-workers";
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./identity/auth/accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";

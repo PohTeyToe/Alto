@@ -14,7 +14,7 @@ import { ipBucket } from "../../../dashboard/src/files/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../../../../packages/protocol/src/guest-calls";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
-import { liveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { liveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fail, json } from "../../answers";
 import { randomId, timingSafeEqual } from "../../b64";

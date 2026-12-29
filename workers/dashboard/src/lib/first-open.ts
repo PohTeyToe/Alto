@@ -16,7 +16,7 @@ import { noteAppAdded } from "../apps/catalog/added-apps";
 import { getApp, onAppsChanged, updateApp } from "../apps/records/store";
 import { showOnHome } from "../shell/home/actions";
 import type { InstalledApp } from "../apps/records/model";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { mayListFiles } from "./public-apps";
 import { sdkRequest } from "../runtime/sandbox/messages/sdk-requests";
 

@@ -1,5 +1,5 @@
 import type { HostFile } from "../../runtime/live-workers/hosts";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { type CloudFolder, type CloudTrashed, type Enough, cloudFile, cloudFolders, cloudTree } from "./cloud-tree";
 import { loadAccount } from "../../account/session";
 

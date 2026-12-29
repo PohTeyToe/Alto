@@ -92,7 +92,7 @@ import { OAUTH } from "../../identity/oauth/oauth";
 import { HOST_ID, HOSTS_CLOSED, LINE_CLOSED, PROVIDER_NAMES, SESSION_APP, appOn, appsOn, cantStart, WORDS_ID, isChoice, isProvider, resumeAsSent, startAsSent, ENDED_AT, type EndedWhy, type HostResume, type HostStart } from "./protocol";
 import { DISCORD_REQUIRED } from "../../integrations/discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
-import type { Role } from "../../../dashboard/src/lib/live-workers/model";
+import type { Role } from "../../../../packages/protocol/src/live-workers";
 import { UNCONFIRMED_OWNER } from "../../identity/auth/auth";
 import type { MembershipNow } from "../../identity/oauth/routes";
 

@@ -28,7 +28,7 @@ import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, Publisher
 import { People, type AppPerson } from "../../identity/accounts/people";
 import { allowNetwork, forgetNetwork, knowsNetwork, unallowedHosts } from "../../runtime/network/server-network";
 import { type InstanceTarget } from "../../routing";
-import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../../../../packages/protocol/src/live-workers";
 import { loggedAlarm } from "../../alarm-error";
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "../../ai-keys";
 import { readRequestCapped } from "../../platform/bodies";

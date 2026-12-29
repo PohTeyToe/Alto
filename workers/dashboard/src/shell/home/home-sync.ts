@@ -21,7 +21,7 @@ import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince
 import { unpressed } from "../../lib/first-open";
 import { STARTER } from "../../lib/public-apps";
 import { say } from "../../lib/say";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { HOME_OF, personHere } from "../../lib/person-here";
 import type { LiveFile } from "../../files/livefile/records";
 import { ShellError } from "../../platform/telemetry/shell-error";

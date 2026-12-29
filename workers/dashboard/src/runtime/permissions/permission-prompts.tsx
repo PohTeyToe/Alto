@@ -51,7 +51,7 @@ import { useSetUpWords } from "../../platform/desktop/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agents/sessions/protocol";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../../agents/sessions/session-client";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
-import { CLOUD_NAME } from "../../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../../packages/protocol/src/live-workers";
 import { Name } from "../../components/file-name";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */

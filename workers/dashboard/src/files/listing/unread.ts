@@ -1,4 +1,4 @@
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { CloudError } from "../../platform/cloud/request";
 

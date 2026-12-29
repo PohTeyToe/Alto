@@ -1,4 +1,4 @@
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import type { HomeFile } from "./listing/entries";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */

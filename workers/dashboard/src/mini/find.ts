@@ -11,7 +11,7 @@ import { fileAtHost, type AtHost } from "../files/opening/host-file";
 import { hostInSentence } from "../files/location";
 import { getLiveFile, liveFilesOf, type LiveFile } from "../files/livefile/records";
 import { rememberHome } from "../files/livefile/hosts";
-import { parseLiveWorkerId } from "../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { homeIn } from "../runtime/live-workers/hosts";
 import { pressedInAlto } from "../lib/first-open";
 import { CHAT_ENTRY } from "../lib/public-apps";

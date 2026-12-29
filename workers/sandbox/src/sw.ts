@@ -30,7 +30,7 @@ import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn
 import { platformFields } from "../../../packages/app-bundle/src/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../../packages/app-bundle/src/swbn/identity";
-import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
+import { fetchOnAppServer } from "../../../packages/protocol/src/remote-app-url";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../../packages/app-bundle/src/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../../packages/app-bundle/src/swbn/manifest";
 import { compile } from "../../../packages/sdk/src/next/routes";
@@ -275,7 +275,7 @@ async function verifiedLookup(database: IDBDatabase, meta: OriginMeta, path: str
 
 let remote: { meta: OriginMeta; app: RemoteMeta | undefined } | undefined;
 /**
- * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
+ * An app from a URL (packages/protocol/src/remote-app-url.ts), if this origin is one: its stored URL and the recorded parent must hash to this
  * origin's label (no salt). Checked once per META snapshot (servedMeta).
  */
 async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {

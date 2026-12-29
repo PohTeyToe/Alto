@@ -2,7 +2,7 @@
 // names. The cloud closes a file by its app's DID alone, app on this device or not; this picks that file's DID and
 // LiveWorker, and nothing else, so a key can never reach another file.
 import type { HomeFile } from "../listing/entries.ts";
-import { CLOUD } from "../../lib/live-workers/model.ts";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers.ts";
 
 /**
  * For the file `key` names: the DID and LiveWorker to close it by; "closed" when it isn't open to the web (nothing to

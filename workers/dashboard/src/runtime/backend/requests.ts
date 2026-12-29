@@ -1,5 +1,5 @@
 import { CloudError } from "../../platform/cloud/request";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { routeLiveWorker } from "../live-workers/hosts";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
 import { shellOnlyCall } from "../../../../../packages/protocol/src/shell-calls";

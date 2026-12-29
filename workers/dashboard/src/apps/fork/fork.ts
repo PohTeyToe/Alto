@@ -14,7 +14,7 @@ import { driveChange } from "../../files/listing/cloud-cache";
 import { appBytes } from "../bundles/bytes";
 import { fileApp } from "../../files/file-app";
 import { notifyLiveFilesChanged } from "../../files/livefile/records";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { installBundle } from "../install/install-bundle";

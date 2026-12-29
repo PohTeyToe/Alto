@@ -7,7 +7,7 @@ import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/
 import { readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
 import { hostClient, loadHosts } from "../../runtime/live-workers/saved-hosts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { UpdateError } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { appHash } from "../bundles/bytes";
 import { readHosted, servedFrom } from "../bundles/hosted";

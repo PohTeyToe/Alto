@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
 import { isUnread } from "../../account/session";
 import { signOutPressed } from "../../account/sign-in/sign-out";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { failed, say } from "../../lib/say";
 import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
 import { signIn } from "../../account/sign-in/sign-in";

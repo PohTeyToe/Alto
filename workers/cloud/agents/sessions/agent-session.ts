@@ -18,7 +18,7 @@ import { textAnswer } from "../../integrations/connections/connections";
 import { toRunner } from "../../runtime/runner/runner-reset";
 import { ROOT } from "../../files/drive/tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
-import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../../../../packages/protocol/src/live-workers";
 import { loggedAlarm } from "../../alarm-error";
 import { log } from "../../platform/log";
 import type { Call } from "../../runtime/requests";

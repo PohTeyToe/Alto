@@ -1,6 +1,6 @@
 import { isPlatformHeader, isProxyHeader } from "../../../packages/protocol/src/cloud-headers";
 import type { InstanceTarget } from "../routing";
-import type { Role } from "../../dashboard/src/lib/live-workers/model";
+import type { Role } from "../../../packages/protocol/src/live-workers";
 import { readJson } from "../platform/bodies";
 import type { RoleName } from "../../../packages/app-bundle/src/app-roles";
 import { fail } from "../answers";

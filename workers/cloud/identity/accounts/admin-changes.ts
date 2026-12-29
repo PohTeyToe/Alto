@@ -29,7 +29,7 @@ import { randomId } from "../../b64";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
-import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../../../dashboard/src/lib/live-workers/model";
+import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../../../../packages/protocol/src/live-workers";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { sha256 } from "../../../../packages/app-bundle/src/swbn/digest";

@@ -11,7 +11,7 @@ import { randomId } from "../../b64.ts";
 import { cleanHandle } from "../../../dashboard/src/lib/handles.ts";
 import { isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys.ts";
-import type { Role } from "../../../dashboard/src/lib/live-workers/model.ts";
+import type { Role } from "../../../../packages/protocol/src/live-workers.ts";
 
 export const OAUTH = {
   /** Access tokens: as long as an app token. */

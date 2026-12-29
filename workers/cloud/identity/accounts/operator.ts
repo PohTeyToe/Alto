@@ -32,7 +32,7 @@ import { log } from "../../platform/log";
 import type { Env } from "../../platform/config";
 import type { Invite } from "../../files/sharing/inbox";
 import { notYet, type Closing } from "./closing";
-import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { deleteSession, removeHost } from "../../agents/sessions/agentbase";
 import { SESSION_APP } from "../../agents/sessions/protocol";
 import { personStore } from "../../town";

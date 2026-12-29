@@ -40,7 +40,7 @@ import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
 import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
 import { signIn } from "../../account/sign-in/sign-in";
 import { askHostsAgain } from "../../runtime/live-workers/hosts";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";

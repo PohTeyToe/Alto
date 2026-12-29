@@ -2,7 +2,7 @@ import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED,
 import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages/app-bundle/src/swbn/did-fetch";
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
-import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
+import { normalizeAppUrl } from "../../../packages/protocol/src/remote-app-url";
 import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, originLabel } from "./config";
 import { registerAppWorker } from "./service-worker";
 import { frameParent, type FrameParent } from "./frame-policy";
@@ -61,7 +61,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No
 //                     navigation.
 //   boot   -> parent  alto:staged { hash, primaryPath, version, build?, identity, applied }
-//   parent -> boot    alto:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
+//   parent -> boot    alto:remote { url, start, path? }  an app from a URL (packages/protocol/src/remote-app-url.ts):
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
 //   parent -> boot    alto:load-url { bundle, url, path? }  an unsigned

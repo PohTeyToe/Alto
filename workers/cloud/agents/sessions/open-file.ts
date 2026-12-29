@@ -1,4 +1,4 @@
-import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, type Role } from "../../../../packages/protocol/src/live-workers";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { aliasFrom } from "./protocol";
 import { appStore, storageDid } from "../../identity/did/did-alias";

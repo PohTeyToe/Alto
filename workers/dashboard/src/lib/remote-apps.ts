@@ -1,4 +1,4 @@
-// Opening an app from a URL in the dashboard (src/lib/remote.ts
+// Opening an app from a URL in the dashboard (packages/protocol/src/remote-app-url.ts
 // for the rules). Its manifest is read straight from its server
 // (readRemoteManifest), which must send CORS; the app record has no bundle:
 // its sandbox origin's service worker serves the URL's server.
@@ -13,7 +13,7 @@ import { committed, store } from "../platform/storage/db";
 import { removalLock } from "./remove-app";
 import { createLiveFile } from "../files/livefile/create";
 import { liveFilesOf, type LiveFile } from "../files/livefile/records";
-import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
+import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "../../../../packages/protocol/src/remote-app-url";
 import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
 import { checkUpdateUrl } from "../../../../packages/app-bundle/src/swbn/updates";
 import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";

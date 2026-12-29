@@ -5,7 +5,7 @@
 // The cloud's addresses come percent-encoded already (src/lib/address.ts addressPath), and go in the URL as they are:
 // encoding them again made a name with a space or a "·" an address nothing is at once reloaded.
 
-import { parseLiveWorkerId } from "../../../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../../../packages/protocol/src/live-workers";
 
 type Address = { path: string; shown: string };
 const byId = new Map<string, Address>();

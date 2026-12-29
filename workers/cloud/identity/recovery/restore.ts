@@ -19,7 +19,7 @@
 // finish goes on from wherever it broke off. Until it did, the file is shut from its object's next start on, rewound or not;
 // cancel opens one that isn't rewound.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { typedSegments } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
 import { appRunner, storageDid, type StorageDid } from "../did/did-alias";

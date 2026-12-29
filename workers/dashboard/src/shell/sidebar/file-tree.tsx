@@ -13,7 +13,7 @@ import { PinItem } from "../../components/pin-button";
 import { canMove, changeFile, changeFolder, dropFolder } from "../../files/change-file";
 import type { HomeFile, HostFolder } from "../../files/listing/entries";
 import { notifyLiveFilesChanged } from "../../files/livefile/records";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { folderPin, setPinned, usePinned } from "../../lib/pinned";
 import { failed } from "../../lib/say";
 import { More } from "./row-more";

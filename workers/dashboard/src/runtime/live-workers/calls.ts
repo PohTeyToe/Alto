@@ -1,6 +1,6 @@
 import { CloudError } from "../../platform/cloud/request";
 import { noAnswer, readRefusal } from "../../platform/cloud/refusal";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHost, routeLiveWorker } from "./hosts";
 import { limited, maybeStill } from "../../platform/cloud/answer-limit";
 import { SHELL_CALL_HEADER } from "../../../../../packages/protocol/src/cloud-headers";

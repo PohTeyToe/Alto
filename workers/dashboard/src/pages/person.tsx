@@ -18,7 +18,7 @@ import { hostsThat, useFiles } from "../files/listing/use-files";
 import { CloudError } from "../platform/cloud/request";
 import { UNREAD_WORDS, useAccount } from "../account/session";
 import { openHomeFile } from "../files/opening/open-file";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { failed, say } from "../lib/say";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { openSettings } from "../shell/settings/open";

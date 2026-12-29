@@ -36,7 +36,7 @@ import { stillComing } from "../../files/listing/tree";
 import { hasKept } from "../../files/listing/kept-files";
 import { useFiles } from "../../files/listing/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";

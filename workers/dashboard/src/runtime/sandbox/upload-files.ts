@@ -11,7 +11,7 @@ import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catal
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";
 import { classesOf } from "../../files/picker/picker";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { driveChange, dropCloudTreeCache } from "../../files/listing/cloud-cache";
 import { discardByDid } from "../live-workers/calls";
 

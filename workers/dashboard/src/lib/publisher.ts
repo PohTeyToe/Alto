@@ -3,7 +3,7 @@
 
 import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { canOpenCached, isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
-import { hostedBy } from "./remote.ts";
+import { hostedBy } from "../../../../packages/protocol/src/remote-app-url.ts";
 import { readMintDid } from "../../../cloud/apps/publishing/mint-did.ts";
 import { readTownDid, TOWN } from "../../../cloud/town-did.ts";
 

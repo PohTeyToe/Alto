@@ -68,7 +68,7 @@
 //                                        verified the bundle's signature)
 //
 // A token the host no longer takes (revoked there, its password changed), or none, is 401 { error: "invalid_token" }
-// (model.ts SIGN_IN_ENDED): the shell says "You're signed out of <host>", with the way back in. Any other 401 has another
+// (packages/protocol/src/live-workers.ts SIGN_IN_ENDED): the shell says "You're signed out of <host>", with the way back in. Any other 401 has another
 // code.
 //
 // and, on what the shell carries for a file shown inside another app (alto.embedFile, a widget on Home):
@@ -119,7 +119,7 @@
 // The host token stays in the shell. App frames never see it.
 //
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
-import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../lib/live-workers/model";
+import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "../../../../../packages/protocol/src/live-workers";
 import { ownHome, type LiveWorkerEntry, type LiveWorkerHost, type LiveWorkerHostRequest, type HostFile, type HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../../../../../packages/protocol/src/error-reports";

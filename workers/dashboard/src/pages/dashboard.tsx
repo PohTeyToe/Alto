@@ -52,7 +52,7 @@ import { signIn, signingIn } from "../account/sign-in/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import type { TrashEntry } from "../runtime/live-workers/listing";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, type LiveFile } from "../files/livefile/records";
 import { removeAppsConfirm } from "../files/livefile/remove";

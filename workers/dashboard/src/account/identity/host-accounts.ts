@@ -5,7 +5,7 @@
 // allFiles): each file names its host, and the shell sends its requests with that host's credential.
 import { useEffect, useState } from "react";
 import { loadHosts, onHostsChanged, type SavedHosts } from "../../runtime/live-workers/saved-hosts";
-import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
+import { CLOUD, CLOUD_NAME } from "../../../../../packages/protocol/src/live-workers";
 import { type Account, useAccount } from "../session";
 import { useAccountShown } from "../../lib/person-here";
 

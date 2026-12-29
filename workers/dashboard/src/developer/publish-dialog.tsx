@@ -17,7 +17,7 @@ import { Dialog, dialogActions } from "../components/dialog";
 import { Skeleton } from "../components/skeleton-reveal";
 import { appFieldError, sheetLook } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 import { publishApp, publishing, unpublishApp } from "./publishing";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -17,7 +17,7 @@ import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { loadFileTree } from "./listing/tree";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./livefile/records";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import { mayListFiles } from "../lib/public-apps";
 import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { asTheyCome } from "./listing/partial-results";

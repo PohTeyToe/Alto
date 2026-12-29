@@ -4,7 +4,7 @@ import { signIn } from "./sign-in";
 import { signInProblem } from "./sign-in-problem";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useCloudSignIn } from "../identity/host-accounts";
-import { CLOUD_NAME } from "../../lib/live-workers/model";
+import { CLOUD_NAME } from "../../../../../packages/protocol/src/live-workers";
 
 /** Says that a sign-in didn't finish, to someone who isn't signed in. */
 export function SignInProblem() {

@@ -20,7 +20,7 @@
 // server (/agents/<id>/mcp, sessions/protocol.ts): its grants live on the session (AgentSession), which answers the same calls.
 import { ipKey } from "../../ip-key";
 import { appRunner, appStore, keptDid, storageDid } from "../did/did-alias";
-import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, type Role } from "../../../../packages/protocol/src/live-workers";
 import {
   ALTO_CLIENTS,
   DEVICE_GRANT,

@@ -20,7 +20,7 @@
 // out, and one replaced half way ends the download with an error.
 import type { Deployed } from "../../apps/deployment/deploy";
 import { SKIPPED } from "../../apps/store/fork-copy";
-import { worksOutside } from "../../../dashboard/src/lib/works-outside";
+import { worksOutside } from "../../../../packages/protocol/src/works-outside";
 
 export const EXPORT_LIMITS = {
   /** Attachments in one download, in bytes: the room every file has. */

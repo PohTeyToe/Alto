@@ -1,4 +1,4 @@
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD } from "../../../../packages/protocol/src/live-workers";
 import type { InstalledApp } from "../apps/records/model";
 import { backendApp } from "../runtime/backend/app";
 import { newLiveWorker } from "../runtime/live-workers/files";

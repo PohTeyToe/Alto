@@ -13,7 +13,7 @@ import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/s
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount, onSignIn } from "../../account/session";
 import { fileHost } from "../../../../../packages/sdk/src/page/dbat.ts";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../platform/telemetry/error-filing";
 import { getLiveFile, type LiveFile } from "../../files/livefile/records";

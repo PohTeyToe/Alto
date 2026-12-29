@@ -1,5 +1,5 @@
 import { CloudError } from "../../platform/cloud/request";
-import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { ROLE_CAP_PARAM } from "../../../../../packages/protocol/src/cloud-headers";
 import { ensureUploaded } from "../../apps/install/cloud-bundles";
 import { buildOf, uploadOf } from "./app";

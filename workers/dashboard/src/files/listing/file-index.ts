@@ -1,5 +1,5 @@
 import { forksOf, mayFork } from "../file-fork";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import type { AppSummary } from "../../apps/records/model";
 import type { FilePeople } from "./cloud-tree";
 import { personHere } from "../../lib/person-here";

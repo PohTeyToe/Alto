@@ -9,7 +9,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import { guestOf, useAccount } from "../../account/session";
 import { getLiveFile, onLiveFilesChanged } from "../../files/livefile/records";
 import { liveFileTitle } from "../../files/livefile/names";
-import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { isBuiltinId } from "../../shell/tabs/tab-ids";
 import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./session-client";
 import { closeFile, tellLeft } from "./session-pair";

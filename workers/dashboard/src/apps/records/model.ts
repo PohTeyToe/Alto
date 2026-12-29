@@ -105,7 +105,7 @@ export interface InstalledApp {
   /** A whole update queued for the next launch. Hosted updates store only `updates.pending` metadata. */
   pendingBundle?: ArrayBuffer;
   /**
-   * An app from a URL (src/lib/remote.ts): `bundleId` is the URL, `bundle`
+   * An app from a URL (packages/protocol/src/remote-app-url.ts): `bundleId` is the URL, `bundle`
    * is empty, and the sandbox serves the URL's server. No signature, no
    * updates (it is always what the server serves), no cloud backend.
    */

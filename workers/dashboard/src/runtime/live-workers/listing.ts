@@ -1,5 +1,5 @@
 import { loadAccount } from "../../account/session";
-import { CLOUD } from "../../lib/live-workers/model";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { homeIn, listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
 import { noteHostApps, rememberHome } from "../../files/livefile/hosts";
 import { withoutTryFiles } from "../../lib/try-list";

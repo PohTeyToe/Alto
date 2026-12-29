@@ -150,7 +150,7 @@ export async function labelForId(id: string): Promise<string> {
 }
 
 /**
- * The own label of an app served from a URL (workers/dashboard/src/lib/remote.ts), as labelForId
+ * The own label of an app served from a URL (packages/protocol/src/remote-app-url.ts), as labelForId
  * is a DID's: the same hash, of its normalized URL. No origin's since AUI-856. A
  * URL starts with "https:" or "http:", a DID with "did:", so the two never collide.
  */

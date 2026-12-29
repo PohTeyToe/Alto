@@ -1,6 +1,6 @@
 import type { Access } from "../../backend/access";
 import { accountNow, onAccount } from "../../../account/session";
-import type { Role } from "../../../lib/live-workers/model";
+import type { Role } from "../../../../../../packages/protocol/src/live-workers";
 import type { LiveFile } from "../../../files/livefile/records";
 import { tellRefused } from "../../../lib/guest";
 import { DAY_OVER } from "../../../../../../packages/protocol/src/guest-calls";

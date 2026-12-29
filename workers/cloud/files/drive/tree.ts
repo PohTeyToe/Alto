@@ -2,7 +2,7 @@ import { randomId } from "../../b64";
 import { typedSegments } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
-import { parseLiveWorkerId, type LiveWorkerRef } from "../../../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, type LiveWorkerRef } from "../../../../packages/protocol/src/live-workers";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
 // role in them and what is in Trash; this only places and names them. One Drive per person (owner.ts).

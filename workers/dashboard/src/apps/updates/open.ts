@@ -5,7 +5,7 @@ import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
 import { bootTarget } from "../../lib/origins";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { heldFor, releaseOf, takesUpdates, updateMode } from "./feed";
 import { running } from "./one-at-a-time";
 import { checkForUpdate } from "./check";

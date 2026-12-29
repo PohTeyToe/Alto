@@ -7,7 +7,7 @@ import { uploadedBuild } from "../../backend/builds";
 import { accountNow, loadAccount } from "../../../account/session";
 import { CloudError } from "../../../platform/cloud/request";
 import { driveChange } from "../../../files/listing/cloud-cache";
-import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "../../../../../../packages/protocol/src/live-workers";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
 import { fileShellError } from "../../../platform/telemetry/error-filing";
 import { ackRemoved, peekRemoved, takeRemoved } from "../../../files/livefile/removal-log";

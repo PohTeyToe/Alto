@@ -294,7 +294,7 @@ export declare function isPrivateAddress(addr: string): boolean;
  */
 export declare function fetchDidDocument(url: URL, fetcher?: (input: string, init?: RequestInit) => Promise<Response>): Promise<Response>;
 
-// --- Actors (workers/dashboard/src/lib/live-workers/model.ts, src/runtime/live-workers/hosts.ts)
+// --- Actors (packages/protocol/src/live-workers.ts, src/runtime/live-workers/hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];
 export type Role = "owner" | "editor" | "viewer";
 export interface LiveWorkerRef {

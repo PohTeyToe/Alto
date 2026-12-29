@@ -1,6 +1,6 @@
 import { appToken, loadAccount } from "../../account/session";
 import { early } from "../../account/early";
-import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHosts, routeLiveWorker } from "../live-workers/hosts";
 import { type BackendApp, buildOf, declares } from "./app";
 import { backendUrl, sendToCloud, cloudSide } from "./cloud";
