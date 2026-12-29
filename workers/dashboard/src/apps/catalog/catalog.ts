@@ -136,7 +136,7 @@ function parseCatalog(json: unknown, base: string): CatalogApp[] {
 }
 
 /**
- * The apps in the repository that the store doesn't list yet (unpublished), as the catalog has
+ * The apps in the repository that the store doesn't list yet (`unpublished`), as the catalog has
  * its own: for members alone, with open sign-up too (useUnpublishedAccess). One with a build uploaded has it as `latest` and opens as a store app does; one without
  * has nothing to open.
  */

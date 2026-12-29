@@ -14,7 +14,7 @@ import { showFileIn } from "../../runtime/sandbox/inline-frames";
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";
 
-/** `shown`: its file is drawn. `still`: its app draws none (drawn), so its icon stands for it. `failed`: it can't be (its app is gone, the file is, or its app says why). */
+/** `shown`: its file is drawn. `still`: its app draws none (`drawn`), so its icon stands for it. `failed`: it can't be (its app is gone, the file is, or its app says why). */
 export type WidgetState = "shown" | "still" | "failed";
 
 export interface FileWidget {

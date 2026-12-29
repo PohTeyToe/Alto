@@ -35,7 +35,7 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
     tx.objectStore(META).delete(REMOVED_PREFIX + id);
     if (app?.publishedAs || app?.publishing) {
       const { publishedAs, publishing, bundleId, moving } = app;
-      // A move to a new key cut short (settle): its dev app may sign with the old one still.
+      // A move to a new key cut short (`settle`): its dev app may sign with the old one still.
       for (const did of new Set([bundleId, moving?.from ?? bundleId])) tx.objectStore(META).put({ publishedAs, publishing }, PUBLISHED_PREFIX + did);
     }
     // Another copy of it here, under its other DID, goes on being it.

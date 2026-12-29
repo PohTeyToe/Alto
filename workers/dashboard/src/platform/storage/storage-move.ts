@@ -1,6 +1,6 @@
 // The shell's IndexedDB databases under their Alto names (AUI-1105): "appos" is "alto", "appos-kept" "alto-kept" (the
 // Board's drafts, uploads on their way and device keys) and "appos-dev" "alto-dev". Each moves once, before this tab
-// opens any of them (connection), one tab at a time (a Web Lock): its stores, as the old one has them, then every
+// opens any of them (`connection`), one tab at a time (a Web Lock): its stores, as the old one has them, then every
 // record the new one lacks (add only: what the new one holds wins), a check that each is there, then the old one deleted.
 // A CryptoKey (a device key) moves as the browser clones it, its private key still not extractable. localStorage and
 // sessionStorage keys move in the page's first script (STARTUP).

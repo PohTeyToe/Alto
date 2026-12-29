@@ -72,7 +72,7 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's alto.permissions: what its frame is delegated. */
   permissions?: FramePermission[];
-  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (declares). */
+  /** The signed manifest's alto.apis: the Alto APIs it may use. Undefined for a manifest from before it (`declares`). */
   apis?: Api[];
   /** The signed manifest's alto.network: what its backend may fetch, shown in App info. */
   network?: "public" | string[];

@@ -37,7 +37,7 @@ type Result = { content?: Content[]; structuredContent?: unknown; isError?: bool
 
 /**
  * A file's MCP server as this CLI reaches it: its CLI URL (which its app token covers), its command, and its endpoint.
- * `dev`: a file on this machine (a dev server), signed in as that member (bearer).
+ * `dev`: a file on this machine (a dev server), signed in as that member (`bearer`).
  */
 export type McpFile = Pick<FileEntry, "url" | "command" | "endpoint"> & { dev?: string };
 

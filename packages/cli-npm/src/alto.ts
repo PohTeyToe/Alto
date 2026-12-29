@@ -11,7 +11,7 @@
  *
  * The release goes in a folder of this account's own, laid out as the CLI's updater leaves an npm global prefix: each
  * release in a folder of its own, a link to the current one. A command still running from an older release keeps it, and
- * the updater removes that folder by its own rule (sweep), never this file.
+ * the updater removes that folder by its own rule (`sweep`), never this file.
  * npm's own global folder stays npm's: installing, updating or removing this package never meets a file the CLI wrote.
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";

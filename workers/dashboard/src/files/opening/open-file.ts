@@ -33,7 +33,7 @@ export async function openHomeFile(f: HomeFile): Promise<string> {
  * What a file runs as where Alto shows it itself, on Home or in Browse (showFileIn): its app here, and this
  * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing a
  * file doesn't open it (it isn't in Recents). And it adds no app: one that isn't here comes only opened, for
- * a file of the person's own that has a picture (drawn). Someone else's file brings none until it is opened.
+ * a file of the person's own that has a picture (`drawn`). Someone else's file brings none until it is opened.
  */
 export async function fileShown(f: HomeFile): Promise<{ appId: string; liveFile: LiveFile }> {
   const app = f.install ? await appToShow(f) : f.app;

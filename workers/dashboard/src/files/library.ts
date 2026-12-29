@@ -281,7 +281,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     picturesSay: true,
     // And they can be behind Library's page (UNDER), so its cards' buttons are over them.
     picturesUnder: true,
-    // The apps, by DID, whose files have neither (drawn).
+    // The apps, by DID, whose files have neither (`drawn`).
     ...(still.length ? { notDrawn: still } : {}),
     several: true,
     // The person's own files whose app isn't here can be renamed, moved, shared, copied and deleted (alto-ui/files ownsFile).

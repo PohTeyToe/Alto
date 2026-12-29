@@ -1,6 +1,6 @@
 // "Use Google for Canvas?": the person's AI gateway app has no key for the provider an app asks for, and another
-// would answer; or, with no such app, Alto's built-in AI would, which only has Claude. Alto asks once per app and provider that takes over, and the account keeps the answer
-// (instead). It asks as a call of the app's is refused for it, or, for one refused with nobody
+// would answer; or, with no such app, Alto's built-in AI would, which only has Claude. Alto asks once per app and provider that takes over, and the account keeps the answer.
+// It asks as a call of the app's is refused for it, or, for one refused with nobody
 // there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
 import type { OtherProvider } from "../../../../../packages/ai/src/providers";

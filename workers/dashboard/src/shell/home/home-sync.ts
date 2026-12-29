@@ -281,7 +281,7 @@ const keepEarlier = async (tx: Tx, user: string, { apps: _, away: __, removed: _
 /** The ones kept, less those whose time is over. */
 const earliers = async (tx: IDBTransaction) => ((await get<Earlier[]>(tx, EARLIER)) ?? []).filter((e) => Date.now() - e.at < EARLIER_MS);
 
-/** The first sync: the account's Home and this browser's, joined (join). */
+/** The first sync: the account's Home and this browser's, joined (`join`). */
 async function first(user: string): Promise<void> {
   const { answer, offset } = await post(user, { since: 0, writes: [] });
   await onHome(async (tx) => {

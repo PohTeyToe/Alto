@@ -80,7 +80,7 @@ export async function limitedCall<T>(did: string, id: string, kind: "read" | "ch
   const host = parseLiveWorkerId(id)?.host ?? CLOUD;
   const from = host === CLOUD ? "The Alto cloud" : host;
   const asked = still ? "closing" : kind;
-  // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (told).
+  // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (`told`).
   const late = () => (still ? new CloudError("unsure", maybeStill(from, still)) : new CloudError("unreachable", `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`));
   return limited(asked, late, async (signal, heard) => {
     const res = await send(signal).catch((e: unknown) => {

@@ -194,8 +194,8 @@ async function keepSalt(value: string): Promise<string | undefined> {
 /**
  * Where `app` boots, the one way there: placed first (placeApp), then its origin, boot/erase page URL, and (for a
  * salted origin) the app's copy key (`key`) to pass in boot/erase postMessage commands. Every boot of an installed app
- * goes through here: opening it (launch), staging an update (an update's stage), following a DID move
- * (follow) and erasing its origin (eraseTarget, but for one on its legacy label), so an app not opened
+ * goes through here: opening it (`launch`), staging an update (an update's stage), following a DID move
+ * (`follow`) and erasing its origin (eraseTarget, but for one on its legacy label), so an app not opened
  * since a cut boots on its new origin whichever comes first.
  */
 export async function bootTarget<T extends Placeable>(app: T, path = BOOT_PATH): Promise<{ app: T; origin: string; url: string; key?: string }> {

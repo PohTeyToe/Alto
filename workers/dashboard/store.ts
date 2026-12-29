@@ -40,7 +40,7 @@ export function normalize(pathname: string) {
   return p.replace(/[\\/]+/g, "/").toLowerCase();
 }
 
-/** The catalog, the apps it doesn't list yet (unpublished), and a store-only app's folder but its DID document. */
+/** The catalog, the apps it doesn't list yet (`unpublished`), and a store-only app's folder but its DID document. */
 export function isStorePath(pathname: string) {
   const p = normalize(pathname);
   if (p === "/apps/catalog.json" || p === "/apps/unpublished.json") return true;

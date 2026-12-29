@@ -614,7 +614,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Somebody signed out, with this access token of the sign-in. Until their browser has the answer it still sends that
-   * token's cookie, which would open a new broker (mint). Not by the broker cookie: a browser may
+   * token's cookie, which would open a new broker (the DBAT broker's `mint`). Not by the broker cookie: a browser may
    * have none.
    */
   async dbatSignOut(accessToken: string): Promise<void> {

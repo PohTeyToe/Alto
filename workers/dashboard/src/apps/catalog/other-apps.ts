@@ -179,7 +179,7 @@ export async function otherOnHome(key: string, on: boolean): Promise<void> {
 /** Its newest build here, to try before it is added: only opened, so it is in none of the person's lists until they add it. */
 export async function openedOther(key: string): Promise<InstalledApp> {
   const app = await otherApp(key);
-  // At its own address: its server keeps what is done in it (sandboxed), and opening it adds it.
+  // At its own address: its server keeps what is done in it (`sandboxed`), and opening it adds it.
   if (app.away?.url) throw new CloudError("unsupported", `${app.name} has no copy to try.`);
   const here = copyOf(await listApps(), app.id);
   const build = app.latest ?? (await newestBuild(app));

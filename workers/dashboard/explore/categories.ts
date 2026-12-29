@@ -16,7 +16,7 @@ export const CATEGORIES = {
   review: "Review",
   help: "Help",
 };
-/** The category of each app the catalog doesn't list yet, by its folder in apps/ (unpublished): Explore shows those to the team. */
+/** The category of each app the catalog doesn't list yet, by its folder in apps/ (`unpublished`): Explore shows those to the team. */
 export const UNPUBLISHED_CATEGORIES: Record<string, keyof typeof CATEGORIES> = { clock: "planning", ide: "coding", kit: "design", sheets: "write", tips: "help" };
 /** One that isn't among them. */
 export const OTHER_CATEGORY = "Other";

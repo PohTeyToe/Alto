@@ -12,7 +12,7 @@
 //                                                      owner, editor: a new item, as `harvest "<text>" --card` posts one,
 //                                                      with where it came from as the caller says (the CLI finds it);
 //                                                      with a key (an error or perf case's), the item of that source and
-//                                                      key is updated in place instead, if there is one (upsert)
+//                                                      key is updated in place instead, if there is one (`upsert`)
 //           list { id?, status?, source?, key?, card?, since?, changedSince?, before? }
 //                                                      anyone on the file: newest first, each text whole; a page holds
 //                                                      what fits in LIST_CHARS, and `next` passed as `before` goes on
