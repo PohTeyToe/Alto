@@ -1,0 +1,85 @@
+.table-scroll {
+  top: 47px;
+  outline: none;
+}
+.table-scroll > [role="rowgroup"] {
+  box-sizing: content-box;
+  width: max-content;
+  min-width: 100%;
+  margin-bottom: 60px;
+}
+.table-scroll > [style*="padding-top"] {
+  box-sizing: border-box;
+}
+.table-head,
+.table-row {
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.table-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ground);
+}
+.table-head button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+.table-head button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.table-head button.is-number {
+  justify-content: flex-end;
+}
+.table-head span,
+.table-row > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-row > div {
+  padding: 6px 10px;
+  user-select: text;
+}
+.table-row > .is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table-row > div:hover {
+  background: var(--hover);
+}
+.table-row > div[data-picked] {
+  background: var(--pick);
+}
+.cell {
+  position: absolute;
+  inset: auto 8px 12px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.cell > p {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  margin: 5px 8px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -1,4 +1,4 @@
-// Markdown as the document it makes: alto-ui/markdown's reading of it, in the kit's look (styles.css .prose), its fenced
+// Markdown as the document it makes: alto-ui/markdown's reading of it, in the kit's look (.prose), its fenced
 // code in color.
 import { Code } from "alto-ui/kit/code";
 import { Markdown } from "alto-ui/markdown";
