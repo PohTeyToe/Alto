@@ -27,10 +27,6 @@ minimumReleaseAgeExclude:
   - "toolport@0.4.5"
   # @statewire/query 0.0.4 (Dec 29 UTC), assistant-ui's own: Chat reads an agent's conversation with it. Can go after Jan 1.
   - "@statewire/query@0.0.4"
-  # tw-shimmer 0.4.16 (Dec 25 UTC), assistant-ui's own: ShimmerText's band shows whole on a word narrower than it. Can go after Dec 28.
-  - "tw-shimmer@0.4.16"
-  # @assistant-ui/pinboard 0.21.10 (Dec 26 UTC), assistant-ui's own: a box's error in parts, and big bodies refused. Can go after Dec 29.
-  - "@assistant-ui/pinboard@0.21.10"
   # @assistant-ui/trajectory 0.1.6 and the cmdfold 0.2.4 and unist-util-statepatch 0.1.2 it needs (Dec 29 UTC),
   # assistant-ui's own: /react/tree draws single messages, which Chat shows an agent's conversation with. Can go after Jan 1.
   - "@assistant-ui/trajectory@0.1.6"
