@@ -66,6 +66,10 @@ const pathArg = (path) => resolve(typedIn, path);
 /** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
 let keepAlive = false;
 
+function keepWatchingOnError() {
+  keepAlive = true;
+}
+
 function die(message) {
   if (keepAlive) throw new Error(message);
   console.error(printable(message));
@@ -1004,7 +1008,7 @@ async function dev(target, opts) {
     die(e.code === "EADDRINUSE" ? `Port ${port} is in use: is alto dev already running for this folder? Stop it, or pass --port <port>.` : `Couldn't serve on 127.0.0.1:${port}: ${e.message}`),
   );
   const link = `${shellOrigin}/dev/run#${port}.${kept.key}`;
-  keepAlive = true;
+  keepWatchingOnError();
 
   let lastHash;
   let first = true;
