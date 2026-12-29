@@ -154,7 +154,7 @@ const host = resource((store: Store) => {
         },
       }),
       get_tree: tool({
-        description: "Read a page or subtree. Its pictures and fonts are named in assetRefs. Read one with get_asset.",
+        description: "Read a page, or with id one layer and what is in it. A page's pictures and fonts are named in assetRefs, a layer's pictures in src and fill. Read one with get_asset.",
         parameters: { type: "object", properties: { page, id } }, annotations: read,
         execute: ({ page, id }) => {
           const item = sheet(state, page);
