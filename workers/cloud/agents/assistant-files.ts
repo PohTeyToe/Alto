@@ -45,8 +45,12 @@ export interface Chat {
   went: Record<string, string[]>;
   /** How often files it can't name any more were added to what it read: each time is news to whoever was allowed to go on before. */
   unnamed?: number;
-  /** The conversations whose words it has, as copies or linked in it, by their names: how often each had added unnamed files when it was told last, -1 for one that had no record then. */
-  told?: Record<string, number>;
+  /**
+   * The conversations whose words it has, as copies or linked in it, by their names, each as it was when this one was told last: when
+   * its record was written (`at`, 0 for none) and how often it had added unnamed files (-1 without a record). A bare number is the
+   * count alone, as it was kept at first.
+   */
+  told?: Record<string, { at: number; unnamed: number } | number>;
   at: number;
 }
 /** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. `shared`: others can open the file it would begin to work in. */
@@ -118,13 +122,16 @@ const TOLD_MAX = 200;
  * with its own before. Told the same again, nothing changes: `talk` keeps how far it was told of each.
  */
 export function merge(talk: Chat, of: string, from: Chat) {
-  for (const [id, read] of Object.entries(from.reads)) if (id !== MORE) talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
   const told = (talk.told ??= {});
   // One without a record is its own state: a count that begins again after a record was lost never passes for an old one.
   const unnamed = from.at ? (from.unnamed ?? 0) : NO_RECORD;
-  if (from.reads[MORE] && told[of] !== unnamed) more(talk);
+  const was = told[of];
+  // Told the same again: nothing changes, also where names of its files were folded away here since.
+  if (typeof was === "object" && was.at === from.at && was.unnamed === unnamed) return;
+  for (const [id, read] of Object.entries(from.reads)) if (id !== MORE) talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
+  if (from.reads[MORE] && (typeof was === "object" ? was.unnamed : was) !== unnamed) more(talk);
   delete told[of];
-  told[of] = unnamed;
+  told[of] = { at: from.at, unnamed };
   for (const old of Object.keys(told).slice(0, -TOLD_MAX)) delete told[old];
   fold(talk);
 }
