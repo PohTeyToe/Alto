@@ -334,17 +334,17 @@ export class AgentbaseHost extends DurableObject<Env> {
       // Already closing.
     }
   }
-  /** Ends the chat apps' connections, or the one named: the person picked another app. */
-  endLines(owner: string, c?: string): void {
+  /** Ends the chat apps' connections, or the one named (assistant-line.ts endLines). */
+  endLines(owner: string, why: "ended" | "again", c?: string): void {
     if (this.#host()?.owner !== owner) return;
-    for (const ws of this.#lines()) if (c === undefined || this.#line(ws)?.c === c) this.#endLine(ws, "ended");
+    for (const ws of this.#lines()) if (c === undefined || this.#line(ws)?.c === c) this.#endLine(ws, why);
   }
   #linesOffline() {
     for (const ws of this.#lines()) this.#endLine(ws, "offline");
   }
   /** Whether one may pass `data` on; one that may not ends. */
   #passes(ws: WebSocket, data: string | undefined, or: "refused" | "too-big"): data is string {
-    const why = !this.#connected() ? "offline" : data === undefined ? or : Date.now() - this.#line(ws)!.at > LINE_LIFE_MS ? "again" : undefined;
+    const why = !linesOn(this.env, this.#host()?.owner ?? "") ? "ended" : !this.#connected() ? "offline" : data === undefined ? or : Date.now() - this.#line(ws)!.at > LINE_LIFE_MS ? "again" : undefined;
     if (why) this.#endLine(ws, why);
     return !why;
   }
@@ -1091,6 +1091,12 @@ async function sessionToken(exports: any, owner: string, host: string, id: strin
 export const mayAddHost = (env: { ALTO_HOST_OWNERS?: string }, user: string): boolean => {
   const owners = (env.ALTO_HOST_OWNERS ?? "").split(/\s+/);
   return owners.includes("*") || owners.includes(user);
+};
+
+/** For whom the chat app they chose may read their computers (assistant-line.ts): accounts' ids with spaces between, "*" for everyone; nobody without it. */
+export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => {
+  const on = (env.ALTO_ASSISTANT_HOSTS ?? "").split(/\s+/);
+  return on.includes("*") || on.includes(user);
 };
 
 /** A new computer of `user`'s, from either way there is to add one: agentbase login, and Alto's app on it. A removed one that comes back is a new one. */

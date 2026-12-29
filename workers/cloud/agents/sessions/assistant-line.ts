@@ -6,7 +6,7 @@
 //                                                     (agentbase.ts AgentbaseHost, "assistant")
 //
 // The shell alone asks, for a frame it knows runs `app`. The cloud checks again, on what it has itself: the app holds the
-// person's role now, and the computer is theirs. Another app picked ends every connection, on every device (endLines).
+// person's role now, and the computer is theirs. Another app picked, or a sign-out, ends every connection, on every device (endLines).
 //
 // Statewire frames go through, for reading alone: one with a command in it ends the connection (readOnly). Nothing is
 // signed by the person's browser, so a computer mustn't act on what comes this way either. Nothing of it is kept here.
@@ -15,15 +15,9 @@ import { log } from "../../platform/log";
 import { storageDid } from "../../identity/did/did-alias";
 import { rolesOf } from "../../roles";
 import { OWN_ASSISTANT } from "../../../../packages/app-bundle/src/app-roles";
-import { HOST_ID, LINE_APP, LINE_CLIENT, LINE_ID, LINE_URL, WATCH_OWNER, errorKind, hostViews, twice } from "./agentbase";
+import { HOST_ID, LINE_APP, LINE_CLIENT, LINE_ID, LINE_URL, WATCH_OWNER, errorKind, hostViews, linesOn, twice } from "./agentbase";
 import { randomId } from "../../b64";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-
-/** Whether it is switched on for `user`: accounts' ids with spaces between, "*" for everyone; nobody without it. */
-export const linesOn = (env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): boolean => {
-  const on = (env.ALTO_ASSISTANT_HOSTS ?? "").split(/\s+/);
-  return on.includes("*") || on.includes(user);
-};
 
 /** Why `app` may not read this person's agents now; undefined: it may. */
 async function refused(exports: any, user: string, app: string): Promise<Response | undefined> {
@@ -59,14 +53,18 @@ export async function lineRoute(request: Request, path: string, user: string, de
   if (res.status !== 101) return res;
   // Another app may have been picked meanwhile, its endLines done before this one was there to end.
   const since = await refused(exports, user, app).catch(() => fail("try-again", "Try again.", 503));
-  if (since) await stub.endLines(user, id);
+  if (since) await stub.endLines(user, "ended", id);
   return since ?? res;
 }
 
-/** The person's assistant changed: every connection there is ends now, whichever device or window it is from. One that couldn't be told ends by its age (agentbase.ts LINE_LIFE_MS). */
-export async function endLines(exports: any, env: { ALTO_ASSISTANT_HOSTS?: string }, user: string): Promise<void> {
+/**
+ * Every connection of the person's ends now, whichever device or window it is from: for good as another app is picked
+ * ("ended"), or to be asked for anew by whoever is still signed in, as they signed out somewhere ("again"). One that
+ * couldn't be told ends by its age (agentbase.ts LINE_LIFE_MS).
+ */
+export async function endLines(exports: any, env: { ALTO_ASSISTANT_HOSTS?: string }, user: string, why: "ended" | "again"): Promise<void> {
   if (!linesOn(env, user)) return;
   const failed = (e: unknown) => log("assistant-line-end-failed", { error: errorKind(e) });
-  const ids: string[] = await twice<string[]>(() => exports.Workspace.getByName(user).agentbaseHosts()).catch((e: unknown) => (failed(e), []));
-  await Promise.all(ids.map((id) => twice(() => exports.AgentbaseHost.getByName(id).endLines(user)).catch(failed)));
+  const ids = await twice<string[]>(() => exports.Workspace.getByName(user).agentbaseHosts()).catch((e: unknown) => (failed(e), []));
+  await Promise.all(ids.map((id) => twice(() => exports.AgentbaseHost.getByName(id).endLines(user, why)).catch(failed)));
 }

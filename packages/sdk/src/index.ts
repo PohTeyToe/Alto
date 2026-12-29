@@ -1767,18 +1767,26 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
 export type PermissionState = "granted" | "denied" | "prompt";
 
+/** This page's, on each `line`: Alto ends what a page before it in this frame had open. */
+const HOSTS_PAGE = crypto.randomUUID();
 /** One ask of alto.experimental.hosts: `line` names it on the messages both ways. */
 const hostsLine: AskHosts = (hear) => {
   const type = "alto:experimental-hosts";
-  const line = crypto.randomUUID();
+  const line = `${HOSTS_PAGE} ${crypto.randomUUID()}`;
   const origin = parentOrigin();
   const sure = window.parent !== window && origin !== NO_CHECKED_PARENT;
   const onMessage = (e: MessageEvent) => {
     if (fromShell(e, origin) && e.data?.type === type && e.data.line === line) hear(e.data as FromHosts);
   };
-  const stop = () => removeEventListener("message", onMessage);
-  if (sure) addEventListener("message", onMessage);
-  else queueMicrotask(() => hear({ closed: { code: "no-shell", message: "Open this app from Alto." }, ended: true }));
+  const leave = () => tell(type, { line, close: true });
+  const stop = () => {
+    removeEventListener("message", onMessage);
+    removeEventListener("pagehide", leave);
+  };
+  if (sure) {
+    addEventListener("message", onMessage);
+    addEventListener("pagehide", leave);
+  } else queueMicrotask(() => hear({ closed: { code: "no-shell", message: "Open this app from Alto." }, ended: true }));
   return { say: (m) => sure && tell(type, { line, ...m }), stop };
 };
 

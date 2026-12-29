@@ -368,7 +368,7 @@ async function rolesRoute(request: Request, user: string, env: Env, exports: any
   const r = await pickHolder(exports, user, body.role, body.app ?? null);
   if (r instanceof Response) return r;
   // The app that was the assistant reads no agent from here on.
-  if (body.role === "assistant") await endLines(exports, env, user);
+  if (body.role === "assistant") await endLines(exports, env, user, "ended");
   log("role-set", { role: body.role, app: body.app ?? null });
   return json(r);
 }
@@ -620,6 +620,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const sub = await this.#dbatPerson(accessToken).catch(() => undefined);
     const { sid, iat } = claimsIn(accessToken);
     if (sub && sid) await this.#dbatStore(sub).signedOut(sid, iat);
+    // What their chat app had open to their computers from there ends too; another device's asks again.
+    if (sub) await endLines(this.ctx.exports, this.env, sub, "again");
   }
 
   /** Sign-out, or the sign-in gone: ends the broker cookie's sign-in and its refresh cookies. */

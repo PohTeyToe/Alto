@@ -62,6 +62,9 @@ export function frameHosts(app: InstalledApp, file: LiveFile | undefined, post: 
       if (typeof line !== "string") return;
       const had = lines.get(line);
       if (had) return had.hear({ data, read, close } as Partial<Record<"data" | "read" | "close", unknown>>);
+      // The first word of a new page in this frame: the one before it is gone, whether or not it could say so.
+      const page = line.split(" ")[0]!;
+      for (const [other, l] of [...lines]) if (other.split(" ")[0] !== page) l.end();
       if (!ask || typeof ask !== "object" || lines.size >= LINES_MAX) return;
       lines.set(line, serveHosts((m) => post({ type: "alto:experimental-hosts", line, ...m }), app, file, ask, () => lines.delete(line)));
     },
