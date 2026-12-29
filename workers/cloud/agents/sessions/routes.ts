@@ -65,7 +65,7 @@ import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "../../agent-sessions";
 import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
-import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "../../agentbase";
+import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);

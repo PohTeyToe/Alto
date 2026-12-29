@@ -61,22 +61,22 @@
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { randomId } from "./b64";
-import { fail, json } from "./answers";
-import { readRequestCapped } from "./bodies";
-import { sha256B64 } from "./oauth";
-import { cleanText } from "../dashboard/src/lib/shown-name";
-import { log } from "./platform/log";
-import { platformKeys } from "./identity/keys";
-import type { Env } from "./platform/config";
-import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
-import { OAUTH } from "./oauth";
-import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./agent-sessions";
-import { DISCORD_REQUIRED } from "./discord";
-import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./agents/sessions/session-core";
-import type { Role } from "../dashboard/src/lib/live-workers/model";
-import { UNCONFIRMED_OWNER } from "./auth";
-import type { MembershipNow } from "./oauth-routes";
+import { randomId } from "../../b64";
+import { fail, json } from "../../answers";
+import { readRequestCapped } from "../../bodies";
+import { sha256B64 } from "../../oauth";
+import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { log } from "../../platform/log";
+import { platformKeys } from "../../identity/keys";
+import type { Env } from "../../platform/config";
+import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../token";
+import { OAUTH } from "../../oauth";
+import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "../../agent-sessions";
+import { DISCORD_REQUIRED } from "../../discord";
+import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
+import type { Role } from "../../../dashboard/src/lib/live-workers/model";
+import { UNCONFIRMED_OWNER } from "../../auth";
+import type { MembershipNow } from "../../oauth-routes";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
 /** A page's watch of a host: the tag of its socket, the URL only agent-sessions-routes.ts asks for, and the header naming its owner. */

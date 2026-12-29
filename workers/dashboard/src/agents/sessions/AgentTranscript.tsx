@@ -1,5 +1,5 @@
 // A session's agent, live: its Claude Code or Codex log as its Agentbase host sent it (the cloud keeps the raw chunks,
-// workers/cloud/agentbase.ts AgentTrace), folded here with @assistant-ui/trajectory's LogFold, a line at a time, and
+// workers/cloud/agents/sessions/agentbase.ts AgentTrace), folded here with @assistant-ui/trajectory's LogFold, a line at a time, and
 // drawn with its TrajectoryTreeTranscript (trajectory-ui, styled by the shell's Tailwind, src/tailwind.css). The transcript
 // tree is made here as trajectory-tail's host makes it, without its code colored: only the steps the fold changed are
 // made again, so the others keep their nodes. Loaded only on the page of a session that runs on a host (Agents.tsx).

@@ -123,7 +123,7 @@ const isFilesPath = (p: string) => p.startsWith("/api/cloud/files/");
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
-/** An Agentbase host's own calls (workers/cloud/agentbase.ts): its socket and its sessions' logs, on the host's token. */
+/** An Agentbase host's own calls (workers/cloud/agents/sessions/agentbase.ts): its socket and its sessions' logs, on the host's token. */
 const isAgentbasePath = (p: string) => p.startsWith("/api/cloud/agentbase/");
 /** A build uploaded to the App Store (workers/dashboard/store-uploads.ts): its signature is the credential. */
 const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
@@ -1026,7 +1026,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/agentbase/*: an Agentbase host's daemon (workers/cloud/agentbase.ts), on its own token, never a page's: no
+ * /api/cloud/agentbase/*: an Agentbase host's daemon (workers/cloud/agents/sessions/agentbase.ts), on its own token, never a page's: no
  * session and no cookie go along, and a request with an Origin, fetch metadata or a cookie is refused. Its WebSocket's
  * handshake and the tailer's chunk headers pass on.
  */
@@ -1054,7 +1054,7 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/mint/*                       Mint (workers/cloud/mint.ts), as the person
  *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/admin-changes.ts)
- *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agentbase.ts)
+ *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agents/sessions/agentbase.ts)
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as
  *     /api/cloud/app/v1/<rest> with that app token as the bearer. So one URL
  *     names a LiveWorker for a CLI: …/cli/app/<DID>/actor/<id>, and its routes

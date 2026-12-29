@@ -1,6 +1,6 @@
 // The Agents page's calls to the cloud (workers/cloud/agents/sessions/routes.ts), or to a host that runs agent sessions
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
-// to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
+// to each. And their Agentbase hosts (workers/cloud/agents/sessions/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
 import type { BesideFile } from "../../../../cloud/agent-sessions";
 import type { SessionPair } from "../../../../cloud/agents/sessions/session-core";
@@ -10,7 +10,7 @@ import { limited, type Asked } from "../../lib/answer-limit";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
-import type { AddedDevice } from "../../../../cloud/agentbase";
+import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../../cloud/agent-sessions";
 import { ShellError } from "../../lib/shell-error";
 
@@ -265,7 +265,7 @@ export const disconnectAgent = async (where: Where, id: string, grant: string) =
 /** Lets a CLI's sign-in on a personal host use this session, or takes that back: its agents there are disconnected. */
 export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE", asked: "closing" })).session;
 
-/** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agentbase.ts HostSession). */
+/** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agents/sessions/agentbase.ts HostSession). */
 export interface HostSessionView {
   id: string;
   provider: string;
@@ -285,7 +285,7 @@ export interface HostSessionView {
   waits?: true;
 }
 
-/** One of the person's Agentbase hosts (workers/cloud/agentbase.ts HostView). */
+/** One of the person's Agentbase hosts (workers/cloud/agents/sessions/agentbase.ts HostView). */
 export interface AgentbaseHostView {
   id: string;
   name: string;
@@ -306,7 +306,7 @@ export interface TraceRow {
   text: string;
 }
 
-/** `mayAdd`: whether the person may connect another (workers/cloud/agentbase.ts mayAddHost). */
+/** `mayAdd`: whether the person may connect another (workers/cloud/agents/sessions/agentbase.ts mayAddHost). */
 export const readHosts = () => call<{ hosts: AgentbaseHostView[]; mayAdd?: boolean }>(undefined, "/hosts");
 export const listHosts = async () => (await readHosts()).hosts;
 export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE", asked: "closing" }));
@@ -492,7 +492,7 @@ let unwatchHosts: (() => void) | undefined;
 
 /**
  * Calls `fn` when the person's agent sessions may have changed: each time one of their hosts says a session's state
- * changed (its watch, workers/cloud/agentbase.ts), and on a slow read besides for what no host says (a host's sessions
+ * changed (its watch, workers/cloud/agents/sessions/agentbase.ts), and on a slow read besides for what no host says (a host's sessions
  * ended while the watch was down, a file opened or closed elsewhere). The caller reads the sessions again. One watch per
  * host, however many watch. Returns the unsubscribe.
  */

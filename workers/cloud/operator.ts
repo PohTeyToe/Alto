@@ -33,7 +33,7 @@ import type { Env } from "./platform/config";
 import type { Invite } from "./files/sharing/inbox";
 import { notYet, type Closing } from "./closing";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
-import { deleteSession, removeHost } from "./agentbase";
+import { deleteSession, removeHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agent-sessions";
 import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";

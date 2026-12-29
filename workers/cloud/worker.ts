@@ -38,7 +38,7 @@
 
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
-import { liveSessions } from "./agentbase";
+import { liveSessions } from "./agents/sessions/agentbase";
 import { HookRelay } from "./relay";
 import { SignInRenewals } from "./renewals";
 import { AiAccount } from "./ai-account";
@@ -72,7 +72,7 @@ export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients
 export { DbatStore } from "./dbat";
 export { Guest, GuestCount } from "./guest";
 export { AgentSession } from "./agents/sessions/agent-session";
-export { AgentbaseHost, AgentTrace } from "./agentbase";
+export { AgentbaseHost, AgentTrace } from "./agents/sessions/agentbase";
 export { DidMoves } from "./did-moves";
 export { RecoveryLog } from "./recovery-log";
 export { RestoreEntry } from "./restore";

@@ -2,7 +2,7 @@
 // and the Drives name and place them. A store nobody asked for hours can take seconds to its first answer, so the listing
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
-import { errorKind, twice } from "../agentbase";
+import { errorKind, twice } from "../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../did-alias";
 import type { AppStore } from "../app-store";
 import { ROOT, type DriveFile } from "../drive";

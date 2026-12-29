@@ -1,6 +1,6 @@
 // Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agents/sessions/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
-// agent's tools and events. Or a session whose agent runs on one of their hosts (workers/cloud/agentbase.ts):
+// agent's tools and events. Or a session whose agent runs on one of their hosts (workers/cloud/agents/sessions/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
 // Alto (harness-sdk's apps/alto-desktop) or Agentbase (apps/agentbase-desktop). GetMacApp offers Alto once it is out.

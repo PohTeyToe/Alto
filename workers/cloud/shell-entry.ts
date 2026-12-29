@@ -51,7 +51,7 @@ import type { AppPerson } from "./people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agents/sessions/routes";
-import { agentbaseHostRoute, registerHost } from "./agentbase";
+import { agentbaseHostRoute, registerHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";

@@ -9,7 +9,7 @@
 import { cleanText } from "../../lib/shown-name";
 import { sign } from "@statewire/signature";
 import { randomId } from "../../../../cloud/b64";
-import type { CommandAnswer } from "../../../../cloud/agentbase";
+import type { CommandAnswer } from "../../../../cloud/agents/sessions/agentbase";
 import { MESSAGE_MAX } from "../../../../cloud/agent-sessions";
 import { limited, type Asked } from "../../lib/answer-limit";
 import { loadAccount } from "../../lib/cloud";
