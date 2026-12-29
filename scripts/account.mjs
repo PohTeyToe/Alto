@@ -22,7 +22,7 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { operator } from "./operator.mjs";
-import { ALL as NAMING } from "../workers/cloud/identity/accounts/operator-policy.ts";
+import { ALL as NAMING, GRACE_MS as GRACE } from "../workers/cloud/identity/accounts/operator-policy.ts";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
@@ -65,7 +65,6 @@ if (!by) die("Set git's user.email: the account's record says who ran this.");
 const { call, ready, everyObject } = await operator({ local: flags.has("--local") });
 
 const day = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC";
-const GRACE = 30 * 86_400_000;
 const n = (count, word) => count && `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** What becomes of a handle, in words. */
