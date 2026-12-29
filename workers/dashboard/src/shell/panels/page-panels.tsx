@@ -12,10 +12,9 @@ import { useAssistant } from "../../agents/assistant/assistant";
 import { mine } from "../../lib/brought";
 import { useStoreAccess } from "../../apps/catalog/catalog";
 import { openApp } from "../../files/opening/open-app";
-import { removeAppsConfirm } from "../../files/livefile/remove";
 import { appPin } from "../../lib/pinned";
 import { isExploreApp } from "../../lib/public-apps";
-import { removeSaid, useRemovals } from "../../lib/remove-app";
+import { useRemovals } from "../../lib/remove-app";
 import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { glassParts, onThemeChanged, panelsFloat } from "../../lib/theme";
@@ -27,9 +26,8 @@ import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "../../apps/catalog/app-acts";
 import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
-import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon, type IconName } from "../../components/icon";
-import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
+import { Menu, MenuItem } from "../../components/menu";
 import { UnderPanel, useIsMobile } from "../../components/panels";
 import type { Where } from "../search/results";
 import { useHomeDrag } from "../home/use-home-drag";
@@ -310,7 +308,6 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
   const store = useStorePlace().name;
   const storeShown = useStoreAccess();
   const [menu, setMenu] = useState<{ of: string; x: number; y: number } | null>(null);
-  const [ask, setAsk] = useState<{ title: string; text: string; action: string; run: () => void }>();
   const { add } = useAdding();
   // Where a drag has put them, till the list is read again with that saved.
   const [moved, setMoved] = useState<string[] | null>(null);
@@ -328,11 +325,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
     },
   });
   const openMine = (app: AppSummary) => open(() => openApp(app.id));
-  const acts = useAppActs(apps ?? [], { openApp: openMine, open, fail: failed });
-  const remove = async (app: AppSummary) => {
-    const { local, ...words } = await removeAppsConfirm([app]);
-    setAsk({ ...words, run: () => void removeSaid([{ id: app.id, local: local[0]!, install: app.install }]) });
-  };
+  const acts = useAppActs(apps ?? [], { openApp: openMine, open, removes: true, fail: failed });
   const at = (of: string) => (e: MouseEvent) => {
     e.preventDefault();
     setMenu({ of, x: e.clientX, y: e.clientY });
@@ -369,13 +362,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
       {menu && (app || other) && (
         <Menu label={(app ?? other)!.name} x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           {app ? (
-            <>
-              {acts.items(app)}
-              <MenuSeparator />
-              <MenuItem icon="delete-02" danger onClick={() => void remove(app).catch(failed)}>
-                Remove
-              </MenuItem>
-            </>
+            acts.items(app)
           ) : (
             <>
               <MenuItem icon="arrow-up-right-01" onClick={() => open(other!.open)}>
@@ -389,7 +376,6 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
         </Menu>
       )}
       {acts.info}
-      {ask && <ConfirmDialog title={ask.title} text={ask.text} action={ask.action} onClose={() => setAsk(undefined)} onConfirm={() => (ask.run(), setAsk(undefined))} />}
     </>
   );
 }
