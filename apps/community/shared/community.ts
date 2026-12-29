@@ -90,7 +90,7 @@ export type Pin = { channel: string; message: string; by: string; at: number };
  * page lets go of a removed agent's. `here`: who has the community open now.
  * `removed`: who was removed, by id, for the owner's pages alone (null for anyone else's). `touched`: the last messages
  * changed or deleted and the stream each is in, `v` counting up: a page that has one its stream's document no longer
- * holds reads it again. `isNew`: whether a copy may still be brought in (host.ts Store.isNew). `v`: counts the changes a
+ * holds reads it again. `isNew`: whether a copy may still be brought in (Store.isNew). `v`: counts the changes a
  * late command could undo (Saw).
  */
 export type State = {

@@ -1,4 +1,4 @@
-// One session as the host holds it: its files by their paths in the agent's store (agents.ts: relative to
+// One session as the host holds it: its files by their paths in the agent's store (Stores: relative to
 // ~/.claude/projects, ~/.gemini/antigravity-cli or a Codex home, as its converter's roleOf names them), each log folded
 // as its bytes come. Claude Code's:
 //
