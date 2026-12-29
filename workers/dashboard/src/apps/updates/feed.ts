@@ -25,7 +25,7 @@ type FeedFields = Pick<AppSummary, "updateUrl" | "channels" | "updates" | "bundl
 
 /**
  * The app's stable feed: its DID document's AltoUpdates entry, as this shell last read it (its identity check, every
- * KEYS_RECHECK_MS while the app runs), else the bundle's alto.update (identity.ts followedFeed). An app opened by URL
+ * KEYS_RECHECK_MS while the app runs), else the bundle's alto.update (followedFeed). An app opened by URL
  * follows the URL, not a feed.
  */
 const withStable = (app: FeedFields) => ({ ...app, updateUrl: app.followsUrl ? undefined : followedFeed(app.bundleId, app.trust?.identity, app.updateUrl) });
@@ -70,7 +70,7 @@ export function takesUpdates(app: FeedFields): boolean {
 
 /**
  * The address an app opened by URL (Open by URL, a .wbn) follows instead of a feed: it is the build that is there.
- * Undefined for any other app, a pinned one too (app-source.ts hostedOverPin).
+ * Undefined for any other app, a pinned one too (hostedOverPin).
  */
 export const followedAddress = (app: FeedFields & Pick<AppSummary, "bundleUrl">): string | undefined => (app.followsUrl && !takesUpdates(app) ? app.bundleUrl : undefined);
 

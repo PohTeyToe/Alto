@@ -1,5 +1,5 @@
-// When each app was opened as an app (files/opening/open-app.ts openApp: from Home, Search, the App Store; its start
-// page shown), the first time and the last, for the sidebar (shell/sidebar/nav-sidebar.tsx): the last is what Apps can be sorted by, the first
+// When each app was opened as an app (openApp: from Home, Search, the App Store; its start
+// page shown), the first time and the last, for the sidebar: the last is what Apps can be sorted by, the first
 // the place in Recents of one that is only opened, which opening it again doesn't move. A file's own opening is
 // its live file's (openedAt). Kept on this device, by the app's id here.
 import { deviceStore } from "../../platform/storage/device-store";

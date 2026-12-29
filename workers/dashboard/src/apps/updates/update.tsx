@@ -12,9 +12,9 @@ export function useUpdate(): { label: string; run: () => void | Promise<void>; d
   return pwa.updateReady ? { label: "Reload to update", run: applyUpdate, desktop: false, dismissed: pwa.updateDismissed, seen: pwa.updateSeen } : undefined;
 }
 
-/** Its id among the shell's toasts, whose own count from 1 (shell/panels/said.tsx). */
+/** Its id among the shell's toasts, whose own count from 1. */
 const ID = 0;
-/** With nothing in use the page moves by itself, in less than this (shell/pwa.ts applyWhenQuiet): no toast flashes by before that. */
+/** With nothing in use the page moves by itself, in less than this (applyWhenQuiet): no toast flashes by before that. */
 const BY_ITSELF_MS = 2000;
 
 /** A new version waits, as a toast that stays until it is pressed or put away. */

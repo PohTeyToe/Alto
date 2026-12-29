@@ -1,5 +1,5 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
-// for word as the catalog lists it, which scripts/apps/app-icons.ts checkCatalog holds them to at build, and before a push to main (scripts/checks/catalog.mjs). And the apps Home
+// for word as the catalog lists it, which checkCatalog holds them to at build, and before a push to main. And the apps Home
 // has an icon for before the person has them (SLOTS), each of which can be removed as any app can.
 import { copyOf, firstPartyDids } from "../../../app-moves.ts";
 import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles.ts";
@@ -16,7 +16,7 @@ export const STICKIES_ENTRY = {
   bundle: "stickies/stickies.wbn",
 };
 
-/** Draw: its folder is public too (workers/dashboard/store.ts): its install links and feed predate the store. */
+/** Draw: its folder is public too (the Worker's store lets it be): its install links and feed predate the store. */
 export const DRAW_ENTRY = {
   id: "did:web:simonfarshid.com:apps:draw",
   name: "Draw",
@@ -60,7 +60,7 @@ export const BROWSE_ENTRY = {
  */
 export const STARTERS = [CANVAS_ENTRY, STICKIES_ENTRY];
 /**
- * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
+ * Chat, the app that is everyone's assistant until they pick another: added by its first open, as Browse is.
  */
 export const CHAT_ENTRY = {
   id: OWN_ASSISTANT,
@@ -74,15 +74,15 @@ export const CHAT_ENTRY = {
   bundle: "chat/chat.wbn",
 };
 
-/** The apps that work with nobody signed in, which a guest may add (explore/explore.tsx). Chat needs an account. */
+/** The apps that work with nobody signed in, which a guest may add. Chat needs an account. */
 export const FOR_GUESTS = [...STARTERS, BROWSE_ENTRY];
-/** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/apps/app-icons.ts checkCatalog). */
+/** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (checkCatalog). */
 export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
 
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
  * so its place, and its removal, are kept whether it is installed, updated or moved to another DID. Browse and Alto
- * examples start at Home's end, Files in Browse alone (shell/home/layout.ts LAST, TUCKED below).
+ * examples start at Home's end, Files in Browse alone (LAST in Home's layout, TUCKED below).
  */
 export const SLOTS: Record<string, string> = {
   browse: BROWSE_ENTRY.id,
@@ -106,7 +106,7 @@ export const STARTER = "starter:";
 /** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */
 export const starterKey = (did: string) => STARTER + firstPartyDids(did).at(-1);
 
-/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (apps/records/remove.ts removeApp), and adding it, however it is added, puts them back (addApp). */
+/** The keys of the icons that stand for the app `did` while it isn't here: none for most. Removing the app takes them off Home too (removeApp), and adding it, however it is added, puts them back (addApp). */
 export function standInKeys(did: string): string[] {
   const dids = firstPartyDids(did);
   return [...Object.keys(SLOTS).filter((key) => dids.includes(SLOTS[key]!)), ...STARTERS.filter((e) => dids.includes(e.id)).map((e) => starterKey(e.id))];
@@ -115,7 +115,7 @@ export function standInKeys(did: string): string[] {
 /** Whether the app with this DID, or another it has had, is the one of SLOTS `key` names. */
 const isSlot = (key: string, did: string | undefined): boolean => did !== undefined && firstPartyDids(SLOTS[key]!).includes(did);
 export const isBrowseApp = (did: string | undefined): boolean => isSlot("browse", did);
-/** Whether an app's name is one of Alto's own places, a word like any other that is translated with the page: Library, wherever its app is named (components/file-name.tsx `ours`). */
+/** Whether an app's name is one of Alto's own places, a word like any other that is translated with the page: Library, wherever its app is named (FileName's `ours`). */
 export const isOurPlace = (did: string | undefined): boolean => isBrowseApp(did);
 /**
  * Whether the app with this DID may list every file (alto.files.all) and open one in its app: Files and Browse. It holds
@@ -123,13 +123,13 @@ export const isOurPlace = (did: string | undefined): boolean => isBrowseApp(did)
  */
 export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(did) || isSlot("files", did);
 
-/** Explore's DID: the one app Alto hands the team's rows (store-lists.ts), whether or not EXPLORE_ENTRY is set. */
+/** Explore's DID: the one app Alto hands the team's rows, whether or not EXPLORE_ENTRY is set. */
 const EXPLORE_DID = "did:web:alto-os.com:apps:explore";
 export const isExploreApp = (did: string | undefined): boolean => did === EXPLORE_DID;
 
 /**
- * Explore, the app (apps/explore) that is everyone's store until they pick another (store-role.ts), for someone signed in. The
- * one switch between it and the shell's own page (pages/explore.tsx): undefined, and that page is there for everyone.
+ * Explore, the app that is everyone's store until they pick another, for someone signed in. The
+ * one switch between it and the shell's own page: undefined, and that page is there for everyone.
  * It isn't in the catalog: a store doesn't list itself.
  */
 export const EXPLORE_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;

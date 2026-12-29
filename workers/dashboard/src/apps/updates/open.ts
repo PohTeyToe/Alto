@@ -48,7 +48,7 @@ async function applyQueued(id: string): Promise<void> {
 
 /**
  * The app as it launches now, its queued update applied first. `asked`: the person opens the app, so the update applies
- * though other frames run it: they move to it by themselves (build-moves.ts). Else (a widget on Home, a page another app
+ * though other frames run it: they move to it by themselves. Else (a widget on Home, a page another app
  * shows) only while none does. Offline, the installed copy.
  */
 export async function appForLaunch(id: string, preloaded?: InstalledApp, { asked = false } = {}): Promise<InstalledApp | undefined> {

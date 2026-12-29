@@ -1,16 +1,16 @@
 // Letting go of an app for a moment, in every tab and window of this browser. An app that moves to another DID
-// (did-moves.ts) runs on another origin after, and its old copy hands its data over only while no page of it is open
-// (workers/sandbox/src/carry.ts). A person who keeps an app open all day would never move, so each frame of it says
-// here how it goes and comes back: a tab's pane (AppView), a page another app shows and a widget on Home (inline-frames.ts).
+// runs on another origin after, and its old copy hands its data over only while no page of it is open.
+// A person who keeps an app open all day would never move, so each frame of it says
+// here how it goes and comes back: a tab's pane (AppView), a page another app shows and a widget on Home.
 //
 //   freeEverywhere(app)   asks whether each frame of it is one nobody would miss, and takes nothing: before anything is
-//                         fetched for the move. A frame is, once nothing in it waits (build-moves.ts, in-use.ts) and
+//                         fetched for the move. A frame is, once nothing in it waits and
 //                         nobody looks at it, or nobody touched it for LOOKED_MS.
 //   letGo(app)            the frames go. Each is asked again, and goes in the turn its answer comes, never on an older
-//                         one. False when one stayed: the caller then lets the move's lock go (did-moves.ts moveLock),
+//                         one. False when one stayed: the caller then lets the move's lock go (moveLock),
 //                         and tries again later.
 //
-// Either counts the tabs that run the app (logs.ts framesLock) and wants a word from each: silence is a frame in use.
+// Either counts the tabs that run the app (framesLock) and wants a word from each: silence is a frame in use.
 // Each frame that went comes back on its own page, as the app then is, once the move's lock is let go, done or not.
 import { blockedBy, type Waits } from "./build-moves";
 import { framesLock, framesOf } from "../../runtime/sandbox/logs";
@@ -20,11 +20,11 @@ export interface Held {
   appId: string;
   /** Whether it runs now: an app's pane may show an error, or be gone already. */
   running(): boolean;
-  /** What build-moves.ts asks of it, or none for one that only shows a file (a widget). */
+  /** What a move to a newer build asks of it, or none for one that only shows a file (a widget). */
   use?: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean };
   /** Hears, each time it is asked, what holds it here; undefined when nothing does. */
   held?(why: Waits | undefined): void;
-  /** Takes the frame away at once, in this turn. `placed`: the person had the caret or an open menu in it (build-moves.ts). */
+  /** Takes the frame away at once, in this turn. `placed`: the person had the caret or an open menu in it. */
   pause(placed: boolean): void;
   resume(): void;
 }

@@ -35,7 +35,7 @@ export function checkUpdate(
   entry?: UpdateEntry,
 ) {
   if (found.did !== app.bundleId) throw new UpdateError("This update is signed by a different publisher, so Alto didn't install it.");
-  // A pinned app takes only its key's builds (src/apps/install/app-source.ts).
+  // A pinned app takes only its key's builds.
   const refused = pinRefuses(app, found.signed);
   if (refused) throw new UpdateError(refused);
   if (entry?.hash && entry.hash !== found.hash) throw new UpdateError("The update does not match the published hash.");

@@ -29,7 +29,7 @@ interface Staged {
   trust?: unknown;
   /** The shell's own install checks of the bundle (verifySigned), which the store takes as they are. */
   verified: VerifiedBundle;
-  /** The origin that staged it: the app's, placed (src/runtime/sandbox/origins.ts bootTarget). */
+  /** The origin that staged it: the app's, placed (bootTarget). */
   origin: string;
 }
 
@@ -41,7 +41,7 @@ interface Staged {
  */
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {
   const verified = await verifySigned(new Uint8Array(bundle));
-  // The origin the app runs on now (placed first), with the salt it needs there (src/runtime/sandbox/origins.ts).
+  // The origin the app runs on now (placed first), with the salt it needs there.
   const { origin, url, key } = await bootTarget(app);
   const copy = bundle.slice(0);
   const answer = await hiddenBootFrame(
@@ -82,7 +82,7 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
 
 /**
  * A late feed answer must never undo a channel change, manual install, or newer queued build. `meta`: the queued
- * build's name and icon, which the app's lists show until it applies (apps/records/model.ts asQueued).
+ * build's name and icon, which the app's lists show until it applies (asQueued).
  */
 async function queueUpdate(app: InstalledApp, build: NonNullable<UpdateState["pending"]>, meta: { name?: string; icon?: string }, pendingBundle?: InstalledApp["pendingBundle"]): Promise<CheckResult> {
   const pending = { ...build, name: meta.name ?? app.name, icon: meta.icon };

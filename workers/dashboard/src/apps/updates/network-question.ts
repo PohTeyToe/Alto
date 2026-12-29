@@ -8,7 +8,7 @@ export interface NetworkUpdatePrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (authorLine). */
   publisher: string;
   /** The installed release and the held one, as App info says them. */
   from: string;

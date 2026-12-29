@@ -1,6 +1,6 @@
-// A frame went to its app's newer page (build-moves.ts, apps/updates/release-app-tabs.ts) with the person's caret or an open menu
-// in it, after they hadn't touched it for a while. Whether the new page gets the keyboard: the table in
-// runtime/sandbox/frame-focus.ts. One without a caret would take the rest of their words for its shortcuts, so whoever shows the
+// A frame went to its app's newer page with the person's caret or an open menu
+// in it, after they hadn't touched it for a while. Whether the new page gets the keyboard: the table of
+// which frame has it. One without a caret would take the rest of their words for its shortcuts, so whoever shows the
 // frame says why until they press in it.
 
 import { frameNotice } from "../../components/looks";
@@ -27,7 +27,7 @@ export function whilePlaceGone(frame: () => HTMLIFrameElement | null | undefined
   };
 }
 
-/** The same for a page another app shows in `box` (embeds.ts), where no component is: `gone` says it in the box, `end` goes with the page. */
+/** The same for a page another app shows in `box`, where no component is: `gone` says it in the box, `end` goes with the page. */
 export function placeGoneIn(box: HTMLElement): { gone(name: string): void; end(): void } {
   let back: (() => void) | undefined;
   return {

@@ -1,36 +1,36 @@
-// Following an app that moved to another DID (AUI-1063). The host (Alto Cloud, workers/cloud/identity/did/did-moves.ts) commits a
-// move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom (swbn/identity.ts) for 72 hours, or,
+// Following an app that moved to another DID (AUI-1063). The host (Alto Cloud) commits a
+// move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom for 72 hours, or,
 // for a did:key, once its key's signed op and the new document's alsoKnownAs have stood as long (AUI-1139);
 // this shell trusts what it commits, as it trusts the host that serves it. Pending moves change nothing here: App info
 // only shows them (moveStatus).
 //
 // Each committed move whose `from` is an installed app's DID is followed, at most one app at a time per tab and one hop
-// per scan, resumably (InstalledApp.moving says one is under way). The old copy is placed first (origins.ts bootTarget),
+// per scan, resumably (InstalledApp.moving says one is under way). The old copy is placed first (bootTarget),
 // so the carry reads the origin it runs on: one still on its legacy label is carried to its new one (relabel) first, and
 // until that succeeds the move waits for the next scan.
 //   1. the new DID's newest build, from the feed its document names, checked as signed by the new DID (verifySigned);
 //   2. staged on the new DID's origin for this Alto (newPlacement), which checks it again;
-//   3. the app's data carried there from its old origin (the boot page's alto:carry, workers/sandbox/src/carry.ts):
+//   3. the app's data carried there from its old origin (the boot page's alto:carry):
 //      copied, then checked all there, while the old copy keeps it;
 //   4. only then the record switches (replaceBundle: its DID, origin and source; its id, place on Home and live files
 //      stay), with this device's grants, scopes and live files moved to the new DID, and the old DID added to
-//      `movedFrom`, so removing the app erases the old copy too (origins.ts formerOriginsOf finds it from there).
+//      `movedFrom`, so removing the app erases the old copy too (formerOriginsOf finds it from there).
 // Anything failing before 4 leaves the app as it was, on its old DID, and the next scan tries again.
 //
 // While a follow runs it holds the Web Lock moveLock(app id), across this Alto's tabs and windows, and every open of the
-// app waits on it (sandbox.ts launch, afterMove), then opens the app as the follow left it: nothing it writes during the
-// carry is left on the origin it leaves. The old copy also refuses the carry while any page of it is open
-// (workers/sandbox/src/carry.ts), which covers a frame that was open before the follow started.
+// app waits on it (launch, afterMove), then opens the app as the follow left it: nothing it writes during the
+// carry is left on the origin it leaves. The old copy also refuses the carry while any page of it is open,
+// which covers a frame that was open before the follow started.
 //
-// An app made on this device before Dec 19, 2026 moves to a new did:key here alone, with no host's word: device-moves.ts,
+// An app made on this device before Dec 19, 2026 moves to a new did:key here alone, with no host's word: the device's own move,
 // which shares this one's lock and its last step.
 //
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
-// one's LiveWorkers, store and Drive entries (workers/cloud/identity/did/did-alias.ts), before any device hears of it.
+// one's LiveWorkers, store and Drive entries, before any device hears of it.
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one in use now (one that is
-// only open lets go for the moment of the carry: release-app-tabs.ts), and one with files on a host other than the Alto cloud (a saved host,
-// live-workers/saved-hosts.ts), or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
+// only open lets go for the moment of the carry), and one with files on a host other than the Alto cloud (a saved host),
+// or while one of those hosts doesn't answer. Such a host keeps what it holds for the app
 // (its LiveWorkers, sign-in scopes, config) under the old DID, so the app stays on its old DID there and here, and keeps
 // working. A host says it took a move by listing the app's files under the new DID (GET /files): then it reaches them
 // by both, and doesn't keep the app back. A host that names no file of the app there is asked for the app itself (GET
@@ -119,7 +119,7 @@ export const MOVES_AGAIN_MS = 2 * 60 * 1000;
 /**
  * Follows every committed move of an app installed here (the comment at the top). Never throws. True when one waits only
  * for its app to be out of use, in every window: the caller asks again in MOVES_AGAIN_MS. An open app needn't be closed:
- * once nobody uses it, its tabs, widgets and embedded pages go for the moment its data is carried (release-app-tabs.ts).
+ * once nobody uses it, its tabs, widgets and embedded pages go for the moment its data is carried.
  */
 export async function followMoves(): Promise<boolean> {
   const moves = await committedMoves().catch(() => undefined);
@@ -130,7 +130,7 @@ export async function followMoves(): Promise<boolean> {
   const apps = await listApps().catch(() => [] as AppSummary[]);
   for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
-    // To a did:key: an app made here, moving to its new key (device-moves.ts).
+    // To a did:key: an app made here, moving to its new key.
     if (move && !canMoveTo(move.to)) continue;
     const app = move && (await getApp(summary.id));
     if (!move || !app || (await holdsBack(app, move.to))) continue;
@@ -165,7 +165,7 @@ const isBusy = (error: unknown) => (error as { code?: unknown } | null)?.code ==
 
 /**
  * The carry of the app `id`'s data (`ask`, to the new copy's boot page at `url`), with every frame of the app let go of
- * for it (release-app-tabs.ts). The caller holds the app's moveLock. Throws "carry-busy" when one is in use: later, then.
+ * for it. The caller holds the app's moveLock. Throws "carry-busy" when one is in use: later, then.
  */
 export async function carryOver(id: string, url: string, ask: { type: "alto:carry" } & Record<string, unknown>): Promise<void> {
   if (!(await letGo(id))) throw Object.assign(new Error("The app is in use: it moves once it isn't."), { code: "carry-busy" });

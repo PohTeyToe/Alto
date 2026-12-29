@@ -1,10 +1,10 @@
-// Opening an app from a URL in the dashboard (packages/protocol/src/remote-app-url.ts
+// Opening an app from a URL in the dashboard (the protocol's "Apps from a URL"
 // for the rules). Its manifest is read straight from its server
 // (readRemoteManifest), which must send CORS; the app record has no bundle:
 // its sandbox origin's service worker serves the URL's server.
 //
-// A URL that ends in .wbn is a signed bundle on a static host instead
-// (packages/app-bundle/src/swbn/range.ts): streamed by one GET when cold, then read by
+// A URL that ends in .wbn is a signed bundle on a static host instead:
+// streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
 import { addApp, getApp, notifyAppsChanged } from "../records/store";
@@ -35,7 +35,7 @@ function isBundleUrl(raw: string): boolean {
 }
 
 /**
- * Opens the signed bundle at `raw` without downloading it (src/apps/bundles/hosted.ts): its head, primary document, manifest
+ * Opens the signed bundle at `raw` without downloading it: its head, primary document, manifest
  * and icon are streamed by one GET (by range for what it skips) and checked against its signed file list. The sandbox checks it all again, as
  * for an install, before anything runs. It follows the URL: each launch reads what the URL serves now. Returns the
  * live file.
@@ -58,7 +58,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   if (typeof base !== "string") throw new Error(base.error);
   const label = await labelForUrl(base);
   const prev = await appToInstallOver(base);
-  // It runs on its origin for this Alto (AUI-856), where bootTarget (src/runtime/sandbox/origins.ts) places one opened before the cut.
+  // It runs on its origin for this Alto (AUI-856), where bootTarget places one opened before the cut.
   const runsOn = await labelIn(base, location.origin);
   const info = await readRemoteManifest(base);
   const record = (kept: Partial<InstalledApp> & Pick<InstalledApp, "id" | "addedAt" | "bundle" | "size">): InstalledApp => ({

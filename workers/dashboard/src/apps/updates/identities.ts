@@ -2,7 +2,7 @@ import { copyOf } from "../../../app-moves";
 import { movedFromOf, type InstalledApp } from "../records/model";
 import { canMoveFrom, movedToFromDidDocument, parseDid, readDidDocument, type MoveOp } from "../../../../../packages/app-bundle/src/swbn/identity";
 
-/** An app's move, as the host says it stands (workers/cloud/identity/did/did-moves.ts DidMove). */
+/** An app's move, as the host says it stands (the cloud's DidMove). */
 export interface DidMove {
   from: string;
   to: string;

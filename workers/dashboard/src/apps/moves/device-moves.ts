@@ -1,14 +1,14 @@
 // Moving the apps made on this device before Dec 19, 2026 to a new key (AUI-1139). Such an app is an Ed25519 did:key,
 // signed by a key this browser holds; new ones are P-384. A did:key is its key, so a new key is a new DID, on another
-// origin: the app moves there with its data, as one that moved to another DID does (did-moves.ts), but on this device
+// origin: the app moves there with its data, as one that moved to another DID does, but on this device
 // alone. Nothing is posted anywhere: only this device has the key, so no one else could have moved it, and no one waits.
 //
 // One app at a time, soon after Alto opens and on each scan after (startUpdateChecks), under the app's moveLock, so no tab
 // opens the app meanwhile:
 //   1. a new key is made, and kept in one write with `moving` on the app's record: the op the old key signed, which the
-//      new key countersigned (identity.ts MoveOp ack). A try cut short goes on with the same key;
+//      new key countersigned (MoveOp ack). A try cut short goes on with the same key;
 //   2. the installed build is signed again as the new did:key, its next build, and staged on that DID's origin;
-//   3. the data is carried there and checked to be all there (workers/sandbox/src/carry.ts), the old copy keeping it;
+//   3. the data is carried there and checked to be all there, the old copy keeping it;
 //   4. the new copy's boot page opens what it stores, up to the point where the app's own page would load;
 //   5. only then the app's record switches (replaceBundle), then what this device keeps by DID (finish).
 // Anything that fails, or a page that closes, before 5 leaves the app on its old DID, key and data, as it was; what the
@@ -16,8 +16,8 @@
 // The old key goes only once the app has opened as its new DID (retireKeys).
 //
 // Not moved (holdsBack): an app whose key isn't here, which nothing here can sign for; and one the cloud, a host or the
-// person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours
-// (workers/cloud/identity/did/did-moves.ts), and the people its files are shared with would have to be told too; not built.
+// person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours,
+// and the people its files are shared with would have to be told too; not built.
 import { getApp, listApps, updateApp } from "../records/store";
 import { movedFromOf, type AppSummary, type InstalledApp } from "../records/model";
 import { loadAccount } from "../../account/session";
@@ -228,7 +228,7 @@ async function move(stored: InstalledApp): Promise<void> {
   }
 }
 
-/** The rest, once the record names `to`: a dev app it was promoted from signs with the new key, then did-moves.ts finish. */
+/** The rest, once the record names `to`: a dev app it was promoted from signs with the new key, then a DID move's finish. */
 async function settle(id: string, from: string, to: string): Promise<void> {
   await moveReleaseKey(from, to);
   await finish(id, from, to);
@@ -247,7 +247,7 @@ async function retireKeys(): Promise<void> {
 const COUNTED_KEY = "old-key-apps-counted";
 
 /**
- * Once a day per browser that has or had such apps, how many: counts alone, never which (error-filing.ts). They say
+ * Once a day per browser that has or had such apps, how many: counts alone, never which. They say
  * when Ed25519 bundles can stop running.
  */
 async function countDaily(): Promise<void> {

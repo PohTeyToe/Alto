@@ -1,6 +1,6 @@
 // Removing an installed app as the person asked: one path for every Remove. The shell's perf reports get, in fixed words
 // and times only, the erase behind it, as work nobody waits for: whole ("erase removed app") and step by step ("erase
-// removed app: load"). Home times its own Remove, from the tap until the app is off it (pages/dashboard.tsx). A failed
+// removed app: load"). Home times its own Remove, from the tap until the app is off it. A failed
 // one is filed as remove-failed.
 //
 // Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
@@ -30,7 +30,7 @@ export interface Removal {
   id: string;
   local: string[] | undefined;
   install: string | undefined;
-  /** Nobody pressed Remove: it goes by itself (brought.ts). */
+  /** Nobody pressed Remove: it goes by itself (one that was only opened). */
   swept?: true;
 }
 /**
@@ -80,7 +80,7 @@ function forget(id: string) {
 /**
  * The app `id`'s own lock across this browser's tabs. A removal holds it from when it is asked for (its turn to erase may
  * be a while off) until it ends, so another tab goes on with it only once the tab that asked is gone. An install over
- * the app holds it as it writes the record (install-hosted.ts, install-bundle.ts), so none lands between a removal's check and its erase.
+ * the app holds it as it writes the record, so none lands between a removal's check and its erase.
  */
 export const removalLock = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
 
@@ -191,14 +191,14 @@ async function each(ids: string[], remove: (id: string) => Promise<void | false>
 /**
  * The removal of the app with this id, while it is being removed, by any tab: it resolves once that has ended, either
  * way. An install by bundle id reuses the app's record, which the removal erases and then deletes, so every such install
- * waits for it (install-bundle.ts appToInstallOver), and then adds the app afresh, or takes back the one whose removal failed.
+ * waits for it (appToInstallOver), and then adds the app afresh, or takes back the one whose removal failed.
  */
 export function removalOf(appId: string): Promise<void> | undefined {
   if (!ends.has(appId) && kept(appId)) void follow([appId]);
   return ends.get(appId)?.done;
 }
 
-/** Resolves once no copy here of the app with this DID is being removed, on any DID it has had (app-moves.ts): at once when none is. */
+/** Resolves once no copy here of the app with this DID is being removed, on any DID it has had: at once when none is. */
 export async function untilRemoved(did: string): Promise<void> {
   for (const one of firstPartyDids(did)) {
     const app = await appWithBundleId(one);

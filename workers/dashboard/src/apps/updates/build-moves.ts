@@ -1,7 +1,7 @@
 // Moving a frame to its app's newer build without losing what the page holds. An update applies in one tab, to the one
 // record and sandbox every tab of this browser shares; each other frame of the app then moves by itself, here: at once
-// where nobody looks and nothing waits, else at its first quiet moment. What waits, the page's agent says
-// (workers/sandbox/src/in-use.ts), asked again every ASK_MS; offline, the new build may not load, so nothing moves.
+// where nobody looks and nothing waits, else at its first quiet moment. What waits, the page's agent says,
+// asked again every ASK_MS; offline, the new build may not load, so nothing moves.
 import { hasLeft } from "../../runtime/sandbox/leave-frame";
 
 /** What holds a frame on the build it runs: the agent's words ("dropped": text whose field went, never seen sent), work the shell does for it ("call"), no network ("offline"), the app's own "not now" ("app", alto.onRestart), or a page that doesn't say ("unknown"). */
@@ -52,7 +52,7 @@ function askPage(frame: HTMLIFrameElement, type: string, ms: number, more?: Reco
   });
 }
 
-/** What a page holds: `waiting`, `owes` and `text` as in-use.ts says ("dropped": all it owes is text whose field went); `placed`: the person has the caret or an open menu there, `untouched`: which the app put there itself; `asks`: its app has a say (alto.onRestart). */
+/** What a page holds: `waiting`, `owes` and `text` as the page's agent says ("dropped": all it owes is text whose field went); `placed`: the person has the caret or an open menu there, `untouched`: which the app put there itself; `asks`: its app has a say (alto.onRestart). */
 type Use = { idle: number; waiting?: Waits; owes?: "unsent" | "dropped"; text: boolean; placed: boolean; untouched: boolean; asks: boolean };
 
 /** What the page in `frame` holds; undefined when it doesn't say. */
@@ -69,8 +69,8 @@ const PLACE_ASK_MS = 300;
 
 /**
  * The page in `frame` is new, and the one before had the person's caret: `give` gives it the keyboard, and it has
- * PLACE_BACK_MS to put a caret in a field itself. True: it did, or had one. Till then the letters that come don't reach it
- * (inject.ts), where they would be its shortcuts. `over`: nobody waits for it any more.
+ * PLACE_BACK_MS to put a caret in a field itself. True: it did, or had one. Till then the letters that come don't reach it,
+ * where they would be its shortcuts. `over`: nobody waits for it any more.
  */
 export async function placesCaret(frame: HTMLIFrameElement, give: () => void, over: () => boolean): Promise<boolean> {
   const till = Date.now() + PLACE_BACK_MS;

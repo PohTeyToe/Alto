@@ -1,4 +1,4 @@
-// Remove after Mar 15, 2027, with its call (startUpdateChecks) and home-sync.ts accountApps.
+// Remove after Mar 15, 2027, with its call (startUpdateChecks) and accountApps.
 import { listApps } from "../records/store";
 import type { AppSummary } from "../records/model";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
@@ -10,9 +10,9 @@ import { storeChecked } from "./check";
 import { readBuild } from "../bundles/hosted";
 
 /**
- * Until Dec 27, 2026 one failed read of its feed left an app following its address for good (catalog.ts storeApp): it gets its feed
+ * Until Dec 27, 2026 one failed read of its feed left an app following its address for good (storeApp): it gets its feed
  * back. Only one that storeApp made so, at the very address its entry names, in the store or on the person's Home in
- * their account. Whoever chose "Open by URL" keeps that: it left a file from a link (remote-apps.ts), or, over an app
+ * their account. Whoever chose "Open by URL" keeps that: it left a file from a link, or, over an app
  * that was here, its record of update checks, and storeApp's has neither.
  */
 export async function giveFeedsBack(): Promise<void> {

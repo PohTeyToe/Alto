@@ -6,8 +6,8 @@ import { message } from "./feed";
 
 /** A feed or build as the update checks read it: from this origin with the sign-in, else straight from its host. */
 export async function publishedFetch(type: "manifest" | "bundle", url: string): Promise<Uint8Array> {
-  // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
-  // (workers/dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
+  // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only.
+  // Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
   const own = new URL(url).origin === location.origin;
   if (!own) {
     const checked = checkUpdateUrl(url, DEV_ORIGINS);

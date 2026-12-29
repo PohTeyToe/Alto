@@ -13,7 +13,7 @@
 //
 // Check: fetch the channel's updates.json straight from its host, which
 // must send CORS (fetchPublished; no proxy since AUI-856), pick the highest
-// build above the installed one (swbn/release.ts). Then, by the app's setting:
+// build above the installed one. Then, by the app's setting:
 //   auto (default)  verify it and queue it for the next launch;
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
@@ -21,8 +21,8 @@
 // the verified pending release metadata; other updates keep the whole bundle.
 // Recheck at activation: when the person opens the app (appForOpen), or its open
 // file's backend runs a newer build than the page (matchBackend). Every other pane
-// and tab running the app then moves to it by itself, each at a quiet moment
-// (build-moves.ts), as they do for explicit installs and "Update to join".
+// and tab running the app then moves to it by itself, each at a quiet moment,
+// as they do for explicit installs and "Update to join".
 //
 // A build whose alto.network lists a host the installed one doesn't is never installed on its own, whichever way it
 // came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and Alto asks as the app next opens,

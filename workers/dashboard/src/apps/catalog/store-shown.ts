@@ -1,5 +1,5 @@
-// The app whose info is beside Explore, the app (apps/catalog/store-info.tsx). Explore names it by its DID (sandbox.ts
-// alto:store-show), and hears whose is open only while it is one it asked for: the panel goes on to other apps of the
+// The app whose info is beside Explore, the app. Explore names it by its DID
+// (alto:store-show), and hears whose is open only while it is one it asked for: the panel goes on to other apps of the
 // person's too, which Explore isn't told of.
 import { isExploreApp } from "./public-apps";
 import { CloudError } from "../../platform/cloud/request";
@@ -17,7 +17,7 @@ export interface StoreShown {
 }
 
 const KEY = "alto:store-shown";
-/** As Explore's page keeps its own: a reload finds the panel open, but for a phone's sheet (panels.tsx NARROW). */
+/** As Explore's page keeps its own: a reload finds the panel open, but for a phone's sheet (NARROW). */
 function kept(): StoreShown | undefined {
   try {
     if (matchMedia("(max-width: 760px)").matches) return undefined;

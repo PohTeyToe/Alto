@@ -24,7 +24,7 @@ interface PublisherInfo {
   keysChanged?: boolean;
 }
 
-/** Mint stores that are Alto's own: their names are kept from everyone else (workers/cloud/apps/publishing/mint-core.ts). */
+/** Mint stores that are Alto's own: their names are kept back when a name is claimed and when something is published. */
 const ALTO_STORES = new Set(["assistant-ui"]);
 
 /**
@@ -55,7 +55,7 @@ const provenanceOf = (app: PublisherOf) =>
   // Older installs: a local key on a file or URL means it came in unsigned.
   (app.source?.kind === "push" || app.source?.kind === "dev" ? "created" : app.signedHere ? "imported" : undefined);
 
-/** Whether the person can publish the app (developer/publish-dialog.tsx): one made or forked on this device. For each kind it allows, what it is published as (publishedAs) must outlive its removal (apps/records/remove.ts removeApp). */
+/** Whether the person can publish the app: one made or forked on this device. For each kind it allows, what it is published as (publishedAs) must outlive its removal (removeApp). */
 export const canPublish = (app: PublisherOf): boolean => !app.remote && parseDid(app.bundleId)?.method === "key" && provenanceOf(app) === "created";
 
 /**
@@ -68,7 +68,7 @@ export function publisherLabel(app: PublisherOf, mintHost: string = globalThis.l
   if (app.remote) return { text: hostedBy(app.bundleId), verified: false };
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
-    // A check that found the signer no longer listed keeps the identity with verifiedAt 0 (sandbox-frame.ts watchKeys):
+    // A check that found the signer no longer listed keeps the identity with verifiedAt 0 (watchKeys):
     // the keys changed, so no ✓, whatever an earlier report said. Else this boot's check of the DID (verifiedId), or a
     // kept report or read of it that still holds (canOpenCached: a real check, not yet too old). A kept one that is too
     // old proves nothing now: "not verified" until the app's next open checks again.

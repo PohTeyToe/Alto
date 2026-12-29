@@ -1,8 +1,8 @@
-// The person's store: the app that holds the "store" role (app-roles.ts), picked in Settings under Roles. It opens from
-// Explore's places: a new tab, Home's menu, Search and /explore (pages/store-open.tsx). It alone may ask Alto to
-// add an app by its address, and hear which of the apps it names are here (app-install.ts). With none picked it is Explore,
-// which comes with Alto (public-apps.ts EXPLORE_ENTRY); while that is switched off, and for someone signed out, it is the
-// shell's own page (pages/explore.tsx), which is there at once and which a search engine can read.
+// The person's store: the app that holds the "store" role, picked in Settings under Roles. It opens from
+// Explore's places: a new tab, Home's menu, Search and /explore. It alone may ask Alto to
+// add an app by its address, and hear which of the apps it names are here. With none picked it is Explore,
+// which comes with Alto (EXPLORE_ENTRY); while that is switched off, and for someone signed out, it is the
+// shell's own page, which is there at once and which a search engine can read.
 import { fileShellCount } from "../../platform/telemetry/error-filing";
 import { EXPLORE_ENTRY } from "./public-apps";
 import { roleHolder } from "../../account/role-holder";

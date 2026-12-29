@@ -15,7 +15,7 @@ export function startUpdateChecks(): () => void {
   let stopped = false;
   let movesAt = 0;
   let again: ReturnType<typeof setTimeout> | undefined;
-  // Apps that moved to another DID (src/apps/moves/did-moves.ts). One waiting for its app to be out of use is asked about again soon.
+  // Apps that moved to another DID. One waiting for its app to be out of use is asked about again soon.
   const follow = async () => {
     movesAt = Date.now();
     clearTimeout(again);
@@ -27,7 +27,7 @@ export function startUpdateChecks(): () => void {
     await import("./feeds-back").then((m) => m.giveFeedsBack()).catch(() => {});
     // Followed before their feeds are read.
     if (Date.now() - movesAt >= (await import("../moves/did-moves")).MOVES_EVERY_MS) await follow();
-    // Apps made here on an old key (src/apps/moves/device-moves.ts): each scan, as one in use waits until it isn't.
+    // Apps made here on an old key: each scan, as one in use waits until it isn't.
     await (await import("../moves/device-moves")).moveDeviceApps();
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
