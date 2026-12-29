@@ -28,6 +28,7 @@ import { dropWarmedInfo, takeWarmedInfo } from "./warm-info";
 import { dropLiveWorkersCache } from "../live-workers/listing";
 import { shareCallOf, joinedByShell } from "../live-workers/sharing";
 import { aiRefusedSince, type Access, liveWorkerOf, accessOf } from "./access";
+
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
@@ -47,25 +48,22 @@ type Message =
 const madeAnswer = (id: string | undefined) => (id === undefined ? undefined : Response.json({ id, name: parseLiveWorkerId(id)?.name, role: "owner", host: CLOUD }, { status: 201 }));
 const refusedAnswer = (e: unknown) => (e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "try-again", "Alto couldn't make this file. It tries again."));
 
-/**
- * Serves one frame's handle port. `current` returns the app as it is now
- * (an update can replace the bundle while it runs). `onAccess` hears what
- * each call found about the person's access. `cap`: the frame of a file another
- * app shows (alto.embedFile), whose every call runs as a viewer at most
- * (ROLE_CAP_HEADER). `started` waits for the person's first press in an app a link brought (sandbox.ts): a new file (`making`),
- * and a call to its server when its build lists hosts, wait for it. Returns a cleanup.
- */
-export function serveBackend(
-  port: MessagePort,
-  current: () => Promise<BackendApp>,
-  onAiRefused?: (refused: string) => void,
-  onAccess?: (access: Access) => void,
-  onShareCall?: (liveWorker: string) => void,
-  cap?: "viewer",
-  started: (making: boolean) => Promise<void> = () => Promise.resolve(),
-  /** Makes the file this frame runs, where it isn't made before its first change: its LiveWorker. Undefined when it isn't such a file. */
-  begun?: () => Promise<string | undefined>,
-): () => void {
+export interface BackendFrame {
+  /** An update may replace the bundle while the frame runs. */
+  current(): Promise<BackendApp>;
+  onAiRefused?(refused: string): void;
+  onAccess?(access: Access): void;
+  onShareCall?(liveWorker: string): void;
+  /** Embedded files run as a viewer at most. */
+  cap?: "viewer";
+  /** A link's first press must precede creating a file or using a server with network access. */
+  started(making: boolean): Promise<void>;
+  /** Creates the frame's own file on its first change, if it began in the page. */
+  begun?(): Promise<string | undefined>;
+}
+
+export function serveBackend(port: MessagePort, frame: BackendFrame): () => void {
+  const { current, onAiRefused, onAccess, onShareCall, cap, started, begun } = frame;
   const aborts = new Map<number, AbortController>();
   const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);

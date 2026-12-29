@@ -773,14 +773,10 @@ export function launch(
       return;
     }
     ports.data(
-      serveBackend(
-        port,
-        async () => {
-          const a = await currentApp();
-          return backendApp(a);
-        },
+      serveBackend(port, {
+        current: async () => backendApp(await currentApp()),
         // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
-        async (refused) => {
+        onAiRefused: async (refused) => {
           if (picture || !(await shownYet())) return;
           const a = await currentApp();
           // The account has no yes for it (a Reset on another device, say): read it again, then ask.
@@ -789,10 +785,10 @@ export function launch(
           if (refused === "over-limit") askToRaiseLimit(a);
           if (refused === "other-provider") void askInstead(a);
         },
-        access.answered,
+        onAccess: access.answered,
         // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
         // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
-        (liveWorker) => {
+        onShareCall: (liveWorker) => {
           if (picture || !clickedIn(iframe)) {
             pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
             return;
@@ -801,14 +797,14 @@ export function launch(
             pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
           );
         },
-        embed?.role,
-        (making) => {
+        cap: embed?.role,
+        started: (making) => {
           if (making) void wantsFile(true);
           return started();
         },
         // The app says that the file it runs changed, which began in its page (hello's `unmade`): that file is made,
         // and no other.
-        embed || !liveFile || liveFile.kind !== "local"
+        begun: embed || !liveFile || liveFile.kind !== "local"
           ? undefined
           : async () => {
               const a = await currentApp();
@@ -818,7 +814,7 @@ export function launch(
               Object.assign(liveFile, { kind: "cloud", actor, guest: (await getLiveFile(liveFile.id))?.guest });
               return actor;
             },
-      ),
+      }),
     );
     post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });
   };
