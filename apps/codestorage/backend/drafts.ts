@@ -12,7 +12,7 @@
 // or a restore took the file back, and no row need stay to count them:
 // a row under a person is work of theirs (fork-copy.ts SKIPPED). A change says which one it was made over (`was`): where
 // another device changed the same thing since, both stay, that one's beside it under a name of its own.
-import { beside, same } from "../src/versions";
+import { beside, same } from "../shared/versions";
 import type { Sql } from "./sqlfs";
 
 const MB = 1024 * 1024;

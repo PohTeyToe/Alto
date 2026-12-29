@@ -3,7 +3,7 @@
 // this device (main.tsx adopt()). The v1 path, and this with it, goes Jan 12,
 // 2027: a v1 repository moves itself to the server when it is opened until
 // then (main.tsx start()).
-import type { RepoFs } from "./fs";
+import type { RepoFs } from "../shared/fs";
 import type { Repo } from "./git";
 import type { ServerRepo } from "./server";
 

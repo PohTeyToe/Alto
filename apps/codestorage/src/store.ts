@@ -6,7 +6,7 @@
 //           A repository on the server keeps nothing here (server.ts).
 //   drafts  changes not yet committed, so closing the tab loses nothing: one record for a repository and a person (staged.ts)
 //   moves   unused since a file moves to the server in place (main.tsx adopt())
-import { RepoFs } from "./fs";
+import { RepoFs } from "../shared/fs";
 
 const DB = "codestorage";
 

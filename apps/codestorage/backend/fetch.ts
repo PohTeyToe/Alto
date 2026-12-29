@@ -17,7 +17,7 @@
 // reads or meets is counted against the request's budget (objects.ts) at what it costs.
 import { zlibSync } from "fflate";
 import type { Repo } from "../src/git";
-import { parentsAt, targetOf, treeAt } from "../src/links";
+import { parentsAt, targetOf, treeAt } from "../shared/links";
 import { DEFLATE_COST, entryAt, entryHeader, OFS_DELTA, REF_DELTA } from "../src/pack";
 import { bytesOf, hexOf, ReadTooMuch, withBudget, budgetNow, type Made, type PackObjects } from "./objects";
 import { Sha1 } from "./sha1";

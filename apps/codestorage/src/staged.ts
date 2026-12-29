@@ -12,7 +12,7 @@
 // Those that no person's name is on are never shown: the person is asked whether they are theirs, once, and hears nothing of
 // what is in them. One they said isn't theirs stays as it is, whatever else they claim.
 import { inDrafts, PARTING, putParting, type Draft } from "./store";
-import { beside, same } from "./versions";
+import { beside, same } from "../shared/versions";
 export { same };
 
 /** Each changed path with what it is now (null: deleted). */

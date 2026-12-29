@@ -9,7 +9,7 @@ import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TreeEntry } from "isomorphic-git";
 import { buildBundle, parseBundle } from "./bundle";
 import { asText } from "./content";
-import type { RepoFs } from "./fs";
+import type { RepoFs } from "../shared/fs";
 import { isVendored, languageFor } from "./languages";
 import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "./pack";
 
@@ -21,10 +21,10 @@ interface GitFs {
   flush(): Promise<void>;
 }
 
-import { parentsOf, targetOf, treeOf } from "./links";
-import { GITDIR, RefClash, validRef } from "./refs";
+import { parentsOf, targetOf, treeOf } from "../shared/links";
+import { GITDIR, RefClash, validRef } from "../shared/refs";
 import { readTree, treeBytes, unsafeName } from "./tree";
-export { GITDIR, RefClash, StoreFull, TooManyRefs } from "./refs";
+export { GITDIR, RefClash, StoreFull, TooManyRefs } from "../shared/refs";
 export const DEFAULT_BRANCH = "main";
 
 export interface Author {

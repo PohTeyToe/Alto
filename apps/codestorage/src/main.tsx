@@ -88,7 +88,7 @@ import { DiffRows, LineCounts } from "alto-ui/diff";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
-import type { RepoFs } from "./fs";
+import type { RepoFs } from "../shared/fs";
 import { cleanPath, DEFAULT_BRANCH, isSubmodule, madeBy, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";

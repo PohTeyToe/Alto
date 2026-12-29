@@ -25,7 +25,7 @@
 // with; a question it hasn't reached the answer to by then is told to ask again (StillWalking). So a history of any
 // length is walked in parts.
 import type { Repo } from "../src/git";
-import { parentsOf, targetOf } from "../src/links";
+import { parentsOf, targetOf } from "../shared/links";
 import { ifThere } from "./fetch";
 import { NoTurn } from "./gate";
 import { bytesOf, hexOf, READ_BUDGET, ReadTooMuch, type PackObjects } from "./objects";
