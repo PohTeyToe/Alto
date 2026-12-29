@@ -7,8 +7,8 @@ import { carried, lay } from "../text/lay";
 import { movedCell } from "../text/lay-blocks";
 import { cx } from "./cx";
 import { Icon } from "./icons";
-import { Item, Line, Menu } from "./overlays/menu";
-import { Tip } from "./overlays/tip";
+import { Item, Line, Menu } from "./menu";
+import { Tip } from "./tip";
 import "./edit-table.css";
 
 type At = { r: number; c: number };

@@ -1,10 +1,10 @@
 import { Checkbox as CheckboxRoot } from "@ui-sdk/react/checkbox";
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
-import { useInField, useName } from "../field";
-import { Icon, type AnyIcon } from "../icons";
-import { cx } from "../cx";
-import { keep } from "../keep";
-import { Tip } from "../overlays/tip";
+import { useInField, useName } from "./field";
+import { Icon, type AnyIcon } from "./icons";
+import { cx } from "./cx";
+import { keep } from "./keep";
+import { Tip } from "./tip";
 
 /** One choice of a few, on a grey track: its icons, or its words where it has none. One stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
 export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon?: AnyIcon }[]; onChange: (value: T) => void }) {

@@ -1,6 +1,6 @@
 // A graph of activity, as Base has it: a square for each day, in columns of weeks, darker the more happened on it. Drawn
 // with chart.css. An entry of its own, so an app without one doesn't load it.
-import { Tip } from "./overlays/tip";
+import { Tip } from "./tip";
 
 const DAY = 86_400_000;
 const MONTH = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });

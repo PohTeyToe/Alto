@@ -3,7 +3,7 @@ import { Command as Root, CommandEmpty, CommandGroup, CommandGroupLabel, Command
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "@ui-sdk/react/dialog";
 import { useState, type ReactNode } from "react";
 import { Icon, type AnyIcon } from "./icons";
-import { keyParts, useMac } from "./overlays/tip";
+import { keyParts, useMac } from "./tip";
 import "./command.css";
 
 /** `about`: a line on what it does. `action`: what Enter does with it, "Open" without. `preview`: what shows beside the list in place of its icon, name and line. */

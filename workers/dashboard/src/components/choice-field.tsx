@@ -1,4 +1,4 @@
-// The kit's fields (packages/ui/src/kit/controls/fields.tsx, kit.css .field) in the shell: a name over a field, and a
+// The kit's fields (.field) in the shell: a name over a field, and a
 // choice from a menu in one, on the shell's own menu.
 import { useId, useState, type ReactNode } from "react";
 import { Icon } from "./icon";

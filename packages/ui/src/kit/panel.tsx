@@ -1,8 +1,8 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { escapes } from "../../input/keys";
-import { cx } from "../cx";
-import { IconButton } from "../controls/icon-button";
+import { escapes } from "../input/keys";
+import { cx } from "./cx";
+import { IconButton } from "./icon-button";
 
 /** How wide a panel can be made, and is until somebody does. */
 const [NARROWEST, WIDEST, USUAL] = [264, 480, 296];

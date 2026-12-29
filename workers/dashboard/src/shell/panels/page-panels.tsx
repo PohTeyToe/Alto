@@ -107,7 +107,7 @@ export interface PanelAbout {
   about: ReactNode;
 }
 
-/** A panel's top as the kit's Panel has it (packages/ui/src/kit/overlays/panel.tsx `cover`): a picture of what it is about, with Close on it, then its name and a line about it. The picture is lower in a low window. */
+/** A panel's top as the kit's Panel has it (`cover`): a picture of what it is about, with Close on it, then its name and a line about it. The picture is lower in a low window. */
 export function PanelCover({ cover, name, about, onClose }: PanelAbout & { onClose: () => void }) {
   return (
     <header className="relative flex-none pt-2 px-2">

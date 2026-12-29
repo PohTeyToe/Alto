@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import { FOLDER_COLORS, FOLDER_ICONS, folderPicture, type FolderLook } from "../files/folder";
 import { radioKeys } from "../input/keys";
 import { Icon } from "./icons";
-import { Tip } from "./overlays/tip";
+import { Tip } from "./tip";
 import "./folder-look.css";
 
 const ICONS = [{ value: "", label: "No icon", icon: UnavailableIcon }, ...FOLDER_ICONS];

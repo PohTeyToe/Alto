@@ -3,7 +3,7 @@ import { Calendar as Root, CalendarDay, CalendarGrid, CalendarHeading, CalendarN
 import { Popover, PopoverContent } from "@ui-sdk/react/popover";
 import { useRef } from "react";
 import { Icon } from "./icons";
-import { Tip } from "./overlays/tip";
+import { Tip } from "./tip";
 import "./calendar.css";
 
 /** How every month here is laid out. */

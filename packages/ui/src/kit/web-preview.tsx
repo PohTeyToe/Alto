@@ -3,8 +3,8 @@ import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Copy01Icon, CursorRectang
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { composing } from "../input/keys";
 import { cx } from "./cx";
-import { IconButton } from "./controls/icon-button";
-import { selectAll } from "./controls/fields";
+import { IconButton } from "./icon-button";
+import { selectAll } from "./fields";
 import { Icon } from "./icons";
 import { TabStrip, type StripTab } from "./tabs";
 

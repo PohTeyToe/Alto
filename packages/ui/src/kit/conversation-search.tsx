@@ -2,7 +2,7 @@ import { ArrowDown01Icon, ArrowUp01Icon, Search01Icon } from "@hugeicons/core-fr
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { composing, escapes } from "../input/keys";
 import { Icon } from "./icons";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import "./conversation-search.css";
 
 /** One place the words are: what is before and after them, and how far down the conversation it is, from 0 to 1. */

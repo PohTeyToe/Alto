@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fileIcon } from "../files/file-icon";
 import { useName } from "./field";
 import { Icon } from "./icons";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import { ErrorShake, NumberPop } from "./motion";
 import "./file-input.css";
 

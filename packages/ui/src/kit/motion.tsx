@@ -4,8 +4,8 @@ import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type Com
 import { useChange } from "./change";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
-import { Pop } from "./overlays/menu";
-import { Tip } from "./overlays/tip";
+import { Pop } from "./menu";
+import { Tip } from "./tip";
 import { Icon, type AnyIcon } from "./icons";
 
 export { LikeButton, LikeIcon } from "./like-button";

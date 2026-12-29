@@ -1,7 +1,7 @@
 import { ArrowUp02Icon, Mic01Icon } from "@hugeicons/core-free-icons";
 import { memo, useRef, useState, type ReactNode } from "react";
 import { composing } from "../input/keys";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import "./prompt-box.css";
 
 // What is written is the browser's from then on, so it is drawn once.

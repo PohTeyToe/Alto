@@ -2,7 +2,7 @@ import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import "./suggestions.css";
 
 /** `media`: a picture in place of the icon. `more`: what is under its words, its answers say. `still`: there is nothing to open, so it has no arrow. `stays`: it can't be put away. */

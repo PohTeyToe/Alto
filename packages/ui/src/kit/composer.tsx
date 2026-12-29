@@ -6,7 +6,7 @@ import { commitFirst, composing } from "../input/keys";
 import { ComposerTools, Remove, type ComposerTool } from "./composer-tools";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import { keep } from "./keep";
 import "./composer.css";
 

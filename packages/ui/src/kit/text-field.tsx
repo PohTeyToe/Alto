@@ -3,7 +3,7 @@
 import { CancelCircleIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useInField, useName } from "./field";
-import { Tip } from "./overlays/tip";
+import { Tip } from "./tip";
 import { Icon, type AnyIcon } from "./icons";
 import { keep } from "./keep";
 import { ErrorShake } from "./motion";

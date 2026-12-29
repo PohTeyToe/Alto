@@ -1,9 +1,9 @@
 import type { ButtonHTMLAttributes } from "react";
-import { Icon, type AnyIcon } from "../icons";
-import { IconSwap } from "../motion";
-import { cx } from "../cx";
-import { keep } from "../keep";
-import { type Side, Tip } from "../overlays/tip";
+import { Icon, type AnyIcon } from "./icons";
+import { IconSwap } from "./motion";
+import { cx } from "./cx";
+import { keep } from "./keep";
+import { type Side, Tip } from "./tip";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 

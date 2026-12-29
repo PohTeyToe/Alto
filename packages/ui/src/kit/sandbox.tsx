@@ -6,8 +6,8 @@ import { Code } from "./code";
 import { CopyButton } from "./copy-button";
 import { CodeTree, FilesSplit, type FilesAt } from "./code-files";
 import { cx } from "./cx";
-import { IconButton } from "./controls/icon-button";
-import { Segments } from "./controls/selection";
+import { IconButton } from "./icon-button";
+import { Segments } from "./selection";
 
 export type SandboxFile = { path: string; text: string };
 type Side = "preview" | "code";

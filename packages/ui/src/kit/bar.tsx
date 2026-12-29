@@ -2,9 +2,9 @@ import { Share08Icon } from "@hugeicons/core-free-icons";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Avatar } from "./avatar";
 import { Icon, type AnyIcon } from "./icons";
-import { Pop } from "./overlays/menu";
-import { Tip } from "./overlays/tip";
-import { useNarrow } from "./overlays/panel";
+import { Pop } from "./menu";
+import { Tip } from "./tip";
+import { useNarrow } from "./panel";
 import "./mark-space";
 
 /** The bar over an app's page: pills in two groups, `left` at its start and `right` at its end. It starts after a shell's own mark (mark-space.ts). */

@@ -69,8 +69,6 @@
     "./kit/*": "./src/kit/*.tsx",
     "./kit/index": null,
     "./kit/kit.css": null,
-    "./kit/controls/*": null,
-    "./kit/overlays/*": null,
     "./kit/bg-colors": "./src/kit/bg-colors.ts",
     "./kit/mark-space": "./src/kit/mark-space.ts",
     "./kit/logos": "./src/kit/logos.ts",

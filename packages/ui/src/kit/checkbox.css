@@ -1,4 +1,4 @@
-/* The kit's checkbox (controls/selection.tsx), in the tokens the shell has too. */
+/* The kit's checkbox, in the tokens the shell has too. */
 
 /* Base's checkbox: 16px with a 5px corner, its ground and edge turning ink over 150ms. Its tick is drawn from its start
    over 250ms once the box has begun to fill, and taken back faster. What a finger or a pointer can press is larger. */

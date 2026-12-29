@@ -4,7 +4,7 @@ import { Children, type CSSProperties, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Glass } from "./glass";
 import { Icon } from "./icons";
-import { Tip } from "./overlays/tip";
+import { Tip } from "./tip";
 import "./glass-bar.css";
 import "./carousel.css";
 

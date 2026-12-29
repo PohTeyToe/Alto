@@ -1,6 +1,6 @@
 import { RefreshIcon } from "@hugeicons/core-free-icons";
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import { NumberPop } from "./number-pop";
 import { ShimmerText } from "./shimmer-text";
 import "./image-generation.css";

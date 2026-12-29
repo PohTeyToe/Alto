@@ -1,8 +1,8 @@
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/react/alert-dialog";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 import type { CSSProperties, ReactNode } from "react";
-import { ScrollFade } from "../scroll-fade";
-import { IconButton } from "../controls/icon-button";
+import { ScrollFade } from "./scroll-fade";
+import { IconButton } from "./icon-button";
 
 /** Finds the kit's dialogs while they are open: Dialog, Confirm and a panel's sheet. Popovers aren't among them, though their role is dialog too. */
 export const MODAL = '[aria-modal="true"]';

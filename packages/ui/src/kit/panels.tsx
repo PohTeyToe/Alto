@@ -8,9 +8,9 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { keep, kept } from "../storage/kept";
 import { cx } from "./cx";
-import { IconButton } from "./controls/icon-button";
-import { useBack } from "./overlays/menu";
-import { useNarrow } from "./overlays/panel";
+import { IconButton } from "./icon-button";
+import { useBack } from "./menu";
+import { useNarrow } from "./panel";
 import { usePeek, type Peek } from "./peek";
 
 type Side = "left" | "right" | "bottom";

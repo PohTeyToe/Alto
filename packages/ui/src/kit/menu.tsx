@@ -1,9 +1,9 @@
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { useId, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Icon, type AnyIcon } from "../icons";
-import { cx } from "../cx";
-import { keep } from "../keep";
+import { Icon, type AnyIcon } from "./icons";
+import { cx } from "./cx";
+import { keep } from "./keep";
 import { useNarrow } from "./panel";
 import { useMac, keys, type Side, Tip } from "./tip";
 

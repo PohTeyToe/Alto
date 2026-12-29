@@ -1,6 +1,6 @@
 // The documents open in a side panel, as tabs across its top. Copied from the Base design system (its TabStrip), sizes and all.
 import type { ReactNode } from "react";
-import { IconButton } from "./controls/icon-button";
+import { IconButton } from "./icon-button";
 import { Icon, type AnyIcon } from "./icons";
 import { Skeleton } from "./motion";
 import { Strip } from "./strip";

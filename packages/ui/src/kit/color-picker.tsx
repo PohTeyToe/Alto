@@ -3,9 +3,9 @@ import { convertColor, formatColor, type Color } from "@ui-sdk/core/color";
 import { ColorPicker as Root, ColorPickerArea, ColorPickerAreaThumb, ColorPickerEyeDropper, ColorPickerInput, ColorPickerSlider, ColorPickerSliderThumb, ColorPickerSwatch, ColorPickerSwatches, ColorPickerSwatchItem, createColorPickerController } from "@ui-sdk/react/color-picker";
 import { useState } from "react";
 import { Icon } from "./icons";
-import { ChoiceField, NumberField } from "./controls/fields";
-import { Pop } from "./overlays/menu";
-import { Tip } from "./overlays/tip";
+import { ChoiceField, NumberField } from "./fields";
+import { Pop } from "./menu";
+import { Tip } from "./tip";
 import "./color-picker.css";
 
 /** The ways to write a color in numbers: each channel's name, its most, and how many of the color's own units one of them is. */
