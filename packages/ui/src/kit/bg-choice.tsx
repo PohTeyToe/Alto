@@ -1,6 +1,6 @@
 // The wallpapers to pick one from, each a small picture of itself, for a Pop: a page's cover (Pages), a note's picture (Baseline).
 import { BACKGROUNDS, bgColors, bgGradient } from "./bg-colors";
-import { Tip } from "./index";
+import { Tip } from "./overlays/tip";
 import { useDark } from "./theme";
 
 /** `value`: the one that is on now, by name. */

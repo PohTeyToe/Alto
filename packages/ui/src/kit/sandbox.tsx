@@ -7,7 +7,10 @@ import { Code } from "./code";
 import { CopyButton } from "./copy-button";
 import { FilesSplit, KindIcon, type FilesAt } from "./code-files";
 import { Icon } from "./icons";
-import { cx, IconButton, ScrollFade, Segments } from "./index";
+import { cx } from "./cx";
+import { IconButton } from "./controls/icon-button";
+import { ScrollFade } from "./scroll-fade";
+import { Segments } from "./controls/selection";
 
 export type SandboxFile = { path: string; text: string };
 type Side = "preview" | "code";

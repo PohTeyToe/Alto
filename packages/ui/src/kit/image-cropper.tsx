@@ -1,6 +1,6 @@
 import { FlipHorizontalIcon, FlipVerticalIcon, Rotate02Icon } from "@hugeicons/core-free-icons";
 import { ImageCropper as Root, ImageCropperFlip, ImageCropperGrid, ImageCropperHandle, ImageCropperImage, ImageCropperRotate, ImageCropperSelection, ImageCropperViewport, ImageCropperZoom, type ImageCrop } from "@ui-sdk/react/image-cropper";
-import { IconButton } from "./index";
+import { IconButton } from "./controls/icon-button";
 import "./image-cropper.css";
 
 export { cropImage } from "@ui-sdk/react/image";
