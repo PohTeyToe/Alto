@@ -2,7 +2,7 @@ import { Calendar, DatePicker, Pop, Segments } from "alto-ui/kit";
 import { createElement, memo, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { resolveShape, type Shape } from "../shared/vector";
 import { resolve, type View } from "../shared/output";
-import { resolveValue, roundedWidth, type Design, type Layer, type Style } from "../shared/model";
+import { drawnValue, roundedWidth, type Design, type Layer, type Style } from "../shared/model";
 
 function Day({ view }: { view: View }) {
   const [value, onChange] = useState<string | null>(null);
@@ -15,7 +15,7 @@ function graphic(shape: Shape, index: number): React.ReactElement {
 }
 
 export function VectorPreview({ shape, color, tokens }: { shape: Shape; color?: string | number; tokens: Style }) {
-  const ink = (value: string | number) => String(resolveValue(tokens, value));
+  const ink = (value: string | number) => String(drawnValue(tokens, value) ?? "none");
   const vector = resolveShape(shape, useId() + "-", ink);
   return <svg {...vector.attrs} aria-hidden="true" style={{ color: color && ink(color) || undefined }}>{vector.children.map(graphic)}</svg>;
 }

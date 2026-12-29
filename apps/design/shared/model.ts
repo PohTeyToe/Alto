@@ -29,12 +29,15 @@ const cssFunctions = new Set([
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
+/** Whether every function in a value is one of those. A minus before a bracket is no name. */
+const onlyKnown = (value: string) => [...value.matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase()));
+const known = "Use colors, gradients or sizing functions.";
 const variable = /var\(\s*--([\w.-]+)\s*\)/g;
 const css = z.union([
   z.number().min(-10000).max(10000),
   z.string().min(1).max(200).regex(/^[\w #$%.,()+/'"-]+$/)
     .refine((s) => !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, "")))
-    .refine((s) => [...s.replace(variable, "0").matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
+    .refine((s) => onlyKnown(s.replace(variable, "0")), known),
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
@@ -244,6 +247,12 @@ export function resolveValue(tokens: Style, value: string | number) {
   return value.startsWith("$") ? lookup(value.slice(1)) : value.replace(variable, (_, k: string) => String(lookup(k)));
 }
 
+/** A value as it is drawn and exported. Undefined for one that readDesign refuses: a page kept from before may still have it. */
+export function drawnValue(tokens: Style, value: string | number) {
+  const resolved = resolveValue(tokens, value);
+  return onlyKnown(String(resolved)) ? resolved : undefined;
+}
+
 export function filters(value: string | number = "none") {
   if (value === "none") return { blur: 0, saturation: 100 };
   const match = /^(?:blur\((\d{1,2})px\)(?: +saturate\((\d{1,3})%\))?|saturate\((\d{1,3})%\))$/.exec(String(value));
@@ -284,7 +293,9 @@ export function readDesign(input: unknown): Design {
     if (n.component && (n.kind === "board" || n.kind === "instance")) throw new Error("Choose a layer as the component.");
     if ((n.kind === "instance") !== !!n.source) throw new Error("Only instances have a component source.");
     for (const [prop, v] of Object.entries(n.style)) {
-      const resolved = resolveValue(doc.tokens, v);
+      // Again as it is drawn: a token's value joins what stands around it.
+      const resolved = drawnValue(doc.tokens, v);
+      if (resolved === undefined) throw new Error(known);
       if (prop === "backgroundImage" && resolved !== "none" && !/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(String(resolved))) throw new Error("Choose an image fill or a gradient.");
       if (prop === "position" && resolved !== "relative" && resolved !== "absolute" && resolved !== "static") throw new Error("Position must be relative, absolute or static.");
       if (prop === "backdropFilter" || prop === "filter") filters(resolved);

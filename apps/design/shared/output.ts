@@ -1,5 +1,5 @@
 import { resolveShape, shapeJsx, type Shape } from "./vector";
-import { layers, resolveValue, roundedWidth, type Design, type Layer, type Op, type Style } from "./model";
+import { drawnValue, layers, roundedWidth, type Design, type Layer, type Op, type Style } from "./model";
 
 export type View = { instance?: boolean; vector?: Shape; id: string; kind: Layer["kind"]; style: Style; text: string; fill?: string; src?: string; input?: string; to?: string; children: View[] };
 
@@ -39,7 +39,10 @@ export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: 
       Object.assign(style, { fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit", lineHeight: "inherit" });
       if (!n.style.border && !layer.style.border) style.borderStyle = n.style.borderWidth || layer.style.borderWidth ? "solid" : "none";
     }
-    for (const [k, v] of Object.entries({ ...n.style, ...layer.style })) style[k] = resolveValue(doc.tokens, v);
+    for (const [k, v] of Object.entries({ ...n.style, ...layer.style })) {
+      const drawn = drawnValue(doc.tokens, v);
+      if (drawn !== undefined) style[k] = drawn;
+    }
     if (preview?.id === layer.id) {
       for (const [key, value] of Object.entries(preview.style)) {
         if (value === null) delete style[key]; else style[key] = value;
@@ -83,7 +86,7 @@ export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: 
     if (n.to) style.cursor = "pointer";
     const binding = layer.bind ?? n.bind;
     const text = binding ? doc.data[binding]! : layer.text || n.text;
-    const vector = n.vector && resolveShape(n.vector, "v" + root.id.replace(/\./g, "_") + "-" + vectorId++ + "-", (v) => String(resolveValue(doc.tokens, v)));
+    const vector = n.vector && resolveShape(n.vector, "v" + root.id.replace(/\./g, "_") + "-" + vectorId++ + "-", (v) => String(drawnValue(doc.tokens, v) ?? "none"));
     return { vector, instance: !!layer.source, id: layer.id, kind: n.kind, style, text, fill: fill && doc.assets[fill], src: n.src ? doc.assets[n.src] : undefined, input: n.input, to: n.to, children };
   }
   return visit(root);
