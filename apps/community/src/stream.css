@@ -29,14 +29,14 @@
 .stream-more {
   height: 1px;
 }
-.stream-empty {
-  margin: 8px 0 0;
-}
 .quiet {
   margin: 0;
   color: var(--ink-3);
   font-size: 12px;
   line-height: 16px;
+}
+.stream-empty {
+  margin: 8px 0 0;
 }
 
 /* The start of a channel's history. */
