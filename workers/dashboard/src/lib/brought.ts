@@ -6,7 +6,8 @@
 // It stays in Recents for KEPT_MS after it was last open, then goes with what it kept on this device. One with a file of
 // the person's (an app that keeps files, or a file on a host) stays: only they delete what they made.
 import { useEffect, useState } from "react";
-import { getApp, listApps, onAppsChanged, updateApp, type AppSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, updateApp } from "../apps/records/store";
+import type { AppSummary } from "../apps/records/model";
 import { addedByPerson } from "./first-open";
 import { getLiveFile, isAppItself, listLiveFiles, liveFilesOf, removeAppsConfirm } from "./live-files";
 import { authorLine } from "./publisher";

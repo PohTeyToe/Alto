@@ -13,7 +13,9 @@
 // their yes for that app, which the cloud keeps (workers/cloud/identity/accounts/people.ts). Adding the app is one, told from here
 // (runtime/backend/cloud.ts tellAgreed).
 import { noteAppAdded } from "../apps/catalog/added-apps";
-import { getApp, onAppsChanged, showOnHome, updateApp, type InstalledApp } from "./apps";
+import { getApp, onAppsChanged, updateApp } from "../apps/records/store";
+import { showOnHome } from "../shell/home/actions";
+import type { InstalledApp } from "../apps/records/model";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";
 

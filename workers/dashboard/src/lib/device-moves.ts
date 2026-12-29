@@ -18,7 +18,8 @@
 // Not moved (holdsBack): an app whose key isn't here, which nothing here can sign for; and one the cloud, a host or the
 // person's account keeps something for under its DID. That takes the host's word for the move and its 72 hours
 // (workers/cloud/identity/did/did-moves.ts), and the people its files are shared with would have to be told too; not built.
-import { getApp, listApps, movedFromOf, updateApp, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, updateApp } from "../apps/records/store";
+import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { loadAccount } from "../account/session";
 import { firstToday } from "./daily";
 import { APPS, KEYS, done, req, transaction } from "./db";

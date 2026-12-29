@@ -35,7 +35,8 @@
 // DID there and here, and keeps working: no host says yet that it took a move (the planned GET
 // /alto-host/v1/did-moves). It follows, data and all, at the first scan after its files there are gone.
 
-import { getApp, listApps, movedFromOf, updateApp, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, updateApp } from "../apps/records/store";
+import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { pinOf } from "../apps/install/app-source";
 import { firstToday } from "./daily";
 import { fileShellCount } from "./error-filing";

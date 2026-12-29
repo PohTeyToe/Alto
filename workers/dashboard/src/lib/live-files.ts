@@ -7,7 +7,9 @@
 // Every live file of an app runs on the app's one origin (label(DID)), so local
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
-import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { keysOf, removeApp } from "../apps/records/remove";
+import { listApps } from "../apps/records/store";
+import { replaced, sameInstall, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { ROLE_WORD, assistantNow } from "../agents/assistant/assistant";
 import { accountNow, loadAccount } from "../account/session";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";

@@ -1,7 +1,7 @@
 // What a person left in the apps of this device, as they sign out. An open app hears of the sign-out and clears its own
 // (alto-ui/own-kept); one that is closed can't, so Alto erases it there, on the app's erase page, with no app opened.
 // Before that, what an open app is still sending to its file goes first: it would be lost with the sign-in.
-import { listApps } from "./apps";
+import { listApps } from "../apps/records/store";
 import { lastWord, unsentIn } from "../apps/updates/build-moves";
 import { personNow } from "../account/session";
 import { signOut } from "../account/sign-in/sign-out";

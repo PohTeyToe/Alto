@@ -21,7 +21,8 @@
 //
 // Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { getApp, movedFromOf, updateApp, type InstalledApp } from "./apps";
+import { getApp, updateApp } from "../apps/records/store";
+import { movedFromOf, type InstalledApp } from "../apps/records/model";
 import { META, done, req, transaction } from "./db";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "../../../../packages/app-bundle/src/swbn/identity";

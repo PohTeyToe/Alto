@@ -4,7 +4,7 @@
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
 // Kept on this device, one person's at a time, until they sign out (account/sign-in/sign-out.ts signOut).
-import { appWithBundleId } from "./apps";
+import { appWithBundleId } from "../apps/records/store";
 import { accountNow, appToken, loadAccount } from "../account/session";
 import { deviceStore } from "../platform/storage/device-store";
 import { appHash } from "../apps/bundles/bytes";

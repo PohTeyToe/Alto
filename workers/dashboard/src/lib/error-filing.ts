@@ -5,7 +5,7 @@
 // the path (404) or no connection drops the batch.
 import { ENTRY_TRIES } from "../../entry-retry";
 import { accountNow, loadAccount } from "../account/session";
-import { isDevRun, type InstalledApp } from "./apps";
+import { isDevRun, type InstalledApp } from "../apps/records/model";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "../runtime/live-workers/hosts";
 import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../platform/telemetry/error-reports";

@@ -4,7 +4,8 @@
 // there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
 import type { OtherProvider } from "./ai-spend";
-import { listApps, type InstalledApp } from "./apps";
+import { listApps } from "../apps/records/store";
+import type { InstalledApp } from "../apps/records/model";
 import { answersEnd } from "../runtime/capabilities/ai";
 import { loadAccount } from "../account/session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
