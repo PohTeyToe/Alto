@@ -14,8 +14,7 @@
 //
 // Channels are just more feeds: alto.channels { "beta": "…/updates-beta.json" }.
 // Promoting a build means listing the same signed entry in another feed.
-import { isPublicHost } from "./identity.ts";
-import { readCapped } from "./did-fetch.ts";
+import { isPublicHost, readCapped } from "./did-fetch.ts";
 import { DEFAULT_CHANNEL } from "./manifest.ts";
 import { compareReleases, parseBuild, releaseError, type Release } from "./release.ts";
 import { BUNDLE_HASH } from "./integrity.ts";

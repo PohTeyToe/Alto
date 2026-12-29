@@ -7,7 +7,93 @@
 // document with no credentials, so no server of Alto's learns which app runs (AUI-856). The publisher must send
 // Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be read, and the app doesn't install.
 // And Alto's cloud (workers/cloud/worker.ts), server side, for what it deploys.
-import { parseDid } from "./identity.ts";
+import { compressP384, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
+
+// DIDs (canonical forms only; anything else is refused before hashing)
+//   did:key:z82L…               a P-384 key (multicodec 0x1201, compressed,
+//                               base58btc): every new did:key.
+//   did:key:z6Mk…               an Ed25519 key (multicodec 0xed01): made
+//                               before Dec 19, 2026, still read and verified.
+//                               Needs no network: only that key may sign.
+//                               Apps made on this device and anonymous apps.
+//   did:web:<host>[:<path>…]    keys from https://<host>/.well-known/did.json
+//                               (no path) or https://<host>/<path…>/did.json.
+//                               Lowercase public host, no port, no special-use
+//                               names; %XX in paths uppercase and only where
+//                               needed; no query or fragment.
+//   did:plc:<24 base32>         keys from https://plc.directory/<did>.
+export type AppIdentity =
+  | { method: "key"; id: string; key: PublicKey }
+  | { method: "web"; id: string; host: string; path: string[]; url: string }
+  | { method: "plc"; id: string; url: string };
+
+const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const PATH_SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+$/;
+/** Hosts that name private or special-use networks (RFC 6761 and friends). */
+const SPECIAL_HOST = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa|onion|invalid|test|alt)$/;
+export const PLC = /^did:plc:[a-z2-7]{24}$/;
+
+/** True for a public hostname: 2+ lowercase DNS labels, not an IP. */
+function isPublicHostname(host: string): boolean {
+  if (host.length > 253) return false;
+  const labels = host.split(".");
+  return (
+    labels.length >= 2 &&
+    labels.every((l) => DNS_LABEL.test(l)) &&
+    !/^[0-9]+$/.test(labels[labels.length - 1])
+  );
+}
+
+/** True for a public hostname that names no private or special-use network. */
+export function isPublicHost(host: string): boolean {
+  return isPublicHostname(host) && !SPECIAL_HOST.test(host);
+}
+
+/** The did:key for a public key (P-384 compressed 49B, uncompressed 97B, or PublicKey). */
+export function didKeyFor(input: Uint8Array | PublicKey): string {
+  const key: PublicKey =
+    input instanceof Uint8Array
+      ? input.length === 97
+        ? { type: "p384", raw: compressP384(input) }
+        : input.length === 49
+          ? { type: "p384", raw: input }
+          : { type: "ed25519", raw: input }
+      : input;
+  return `did:key:${toMultikey(key)}`;
+}
+
+function parseDidWeb(id: string): AppIdentity | undefined {
+  const parts = id.slice("did:web:".length).split(":");
+  // No ports (%3A), no uppercase, no special-use or private names.
+  const host = parts[0];
+  if (!isPublicHostname(host) || SPECIAL_HOST.test(host)) return undefined;
+  const path = parts.slice(1);
+  if (path.some((s) => !PATH_SEGMENT.test(s) || s === "." || s === "..")) return undefined;
+  // Percent-encode only what must be: an encoded unreserved character has a
+  // shorter spelling, so it would be a second DID for the same document.
+  for (const m of path.join("").matchAll(/%([0-9A-F]{2})/g)) {
+    if (/[A-Za-z0-9._~-]/.test(String.fromCharCode(parseInt(m[1], 16)))) return undefined;
+  }
+  const url = `https://${host}/${path.length ? `${path.join("/")}/did.json` : ".well-known/did.json"}`;
+  return { method: "web", id, host, path, url };
+}
+
+/** Parses a DID this sandbox can run, or returns undefined. A did:key is a P-384 or an Ed25519 key. */
+export function parseDid(id: unknown): AppIdentity | undefined {
+  if (typeof id !== "string" || id.length > 2048) return undefined;
+  if (id.startsWith("did:key:")) {
+    // New did:keys are P-384 (signing.ts, the CLI's keygen). Ed25519 ones (z6Mk…) are still read and verified: a
+    // did:key is its key and can't rotate, so refusing them would strand the apps already made with one (Riff,
+    // Indexical, PR Summaries, the Board before its did:web, every app made on a device before Dec 19, 2026) and
+    // their data. Parsing goes through parseMultikey, which yields only these two types.
+    const key = parseMultikey(id.slice("did:key:".length));
+    if (!key || didKeyFor(key) !== id) return undefined;
+    return { method: "key", id, key };
+  }
+  if (id.startsWith("did:web:")) return parseDidWeb(id);
+  if (PLC.test(id)) return { method: "plc", id, url: `https://plc.directory/${id}` };
+  return undefined;
+}
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
