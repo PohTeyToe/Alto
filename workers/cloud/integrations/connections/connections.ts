@@ -12,20 +12,7 @@
 //
 // This file is the rules both kinds share, with no Workers imports.
 
-export type RefusalCode =
-  | "bad-request"
-  | "not-configured"
-  | "not-connected"
-  | "not-declared"
-  | "ask"
-  | "denied"
-  | "scope"
-  | "reconnect"
-  | "too-large"
-  | "unavailable"
-  | "no-caller"
-  | "not-found"
-  | "host";
+export type RefusalCode = keyof typeof CUSTOM_REFUSALS;
 
 /** A call Alto won't make, with what the person or the app can do about it. */
 export class Refusal extends Error {
@@ -93,7 +80,7 @@ export const MAX_LABEL_CHARS = 60;
 export const MAX_KEY_CHARS = 4096;
 
 /** The words a custom connection's refusals go out with. A provider has its own (PROVIDER_REFUSALS). */
-export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
+export const CUSTOM_REFUSALS = {
   "bad-request": "That isn't a request Alto sends for a connection.",
   "not-configured": "This Alto can't keep connections yet.",
   "not-connected": "Sign in to Alto first.",
@@ -107,7 +94,7 @@ export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
   "no-caller": "env.alto.connections works for the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
   "not-found": "No such connection for this app here: it was never added for it, or the person removed it.",
   host: "A connection's requests go only to its own server.",
-};
+} satisfies Record<string, string>;
 
 /**
  * The words a provider's refusals go out with: what the person or the app can do about it. The cloud's provider calls
