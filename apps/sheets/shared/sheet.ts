@@ -921,10 +921,16 @@ export function evaluate(cells: Cells): Values {
           break;
         case "call": {
           if (n.name !== "IF") {
-            for (let i = n.args.length - 1; i >= 0; i--) pending.push(n.args[i]!);
-            // SUMIF adds up as many cells as it looks in, however few it's given.
-            const [looked, , given] = n.args.map(areaOf);
-            if (n.name === "SUMIF" && looked && given) yield rangeKey(sumArea(looked, given));
+            let count = n.args.length;
+            if (n.name === "SUMIF") {
+              const [looked, , given] = n.args.map(areaOf);
+              if (looked && given) {
+                // The third argument gives only the starting cell. The first sets the size of the sum range.
+                yield rangeKey(sumArea(looked, given));
+                if (count === 3) count = 2;
+              }
+            }
+            for (let i = count - 1; i >= 0; i--) pending.push(n.args[i]!);
             break;
           }
           if (n.args.length < ARITY.IF[0] || n.args.length > ARITY.IF[1]) break;
