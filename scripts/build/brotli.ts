@@ -62,16 +62,14 @@ async function squeeze(file: Buffer, at: string | undefined): Promise<Buffer> {
 export function brotli(): Plugin {
   let dir = "";
   const kept = KEPT;
-  /** What is being compressed since the bundle was made, by its path in the output. */
-  const early = new Map<string, { file: Buffer; small: Promise<Buffer> }>();
   const squeeze = afterBuild("alto-brotli", async () => {
     await Promise.all(
       readdirSync(dir)
         .filter((name) => SQUEEZED.test(name))
         .map(async (name) => {
           const file = readFileSync(join(dir, name));
-          const before = early.get(name);
-          const small = await (before?.file.equals(file) ? before.small : squeezed(file));
+          // Begun as the bundle was made, unless the file changed since.
+          const small = await squeezed(file);
           // Browsers keep these for a year: never one that isn't its file.
           if (!isOf(small, file)) throw new Error(`brotli: ${name} doesn't come back as it was`);
           writeFileSync(join(dir, `${name}.br`), small);
@@ -89,14 +87,10 @@ export function brotli(): Plugin {
       // After Vite's own plugins have changed what they change. A file changed later still is compressed again.
       order: "post",
       handler({ dir: out }, bundle) {
-        early.clear();
         for (const [path, made] of Object.entries(bundle)) {
           if (!SQUEEZED.test(path) || !out || join(out, path, "..") !== dir) continue;
-          const file = Buffer.from(made.type === "chunk" ? made.code : made.source);
-          const small = squeezed(file);
-          // Its failure is said where it is awaited.
-          small.catch(() => {});
-          early.set(path.slice(path.lastIndexOf("/") + 1), { file, small });
+          // Its failure is said where it is awaited, after the build.
+          squeezed(Buffer.from(made.type === "chunk" ? made.code : made.source)).catch(() => {});
         }
       },
     },

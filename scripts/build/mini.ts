@@ -4,6 +4,7 @@
 // that makes it load more fails, and says what is in it.
 import { join } from "node:path";
 import type { Plugin, Rolldown } from "vite";
+import { afterBuild } from "./after-build.ts";
 import { squeezed } from "./brotli.ts";
 import { MINI_APPS, miniAt, miniRoot, type MiniApp } from "../../workers/dashboard/src/mini/apps.ts";
 
@@ -40,14 +41,12 @@ export function startsWith(entry: string) {
 }
 
 export function mini(): Plugin {
-  /** The budget's answer, awaited once the build has written its output (as scripts/build/after-build.ts says why). */
+  /** The budget's answer, awaited once the build has written its output. */
   let budget: Promise<void> | undefined;
-  let written = false;
   return {
-    name: "alto-mini",
-    buildStart: () => void ((budget = undefined), (written = false)),
-    writeBundle: () => void (written = true),
-    closeBundle: async () => void (written && (await budget)),
+    ...afterBuild("alto-mini", async () => void (await budget)),
+    // Not only a build's: it also serves these pages in the dev server.
+    apply: undefined,
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");

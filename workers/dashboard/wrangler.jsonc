@@ -1,6 +1,6 @@
 // Alto's dashboard Worker at appos.<subdomain>.workers.dev: everything programs fetch there. alto-os.com is the same
 // build on the Worker alto (wrangler.alto.jsonc), whose bindings must match these (scripts/deploy-dashboard.mjs checks).
-// Build with the deployed sandbox origin, then deploy: node scripts/deploy-dashboard.mjs (Deploy runs its upload and promote).
+// Build with the deployed sandbox origin, then deploy: node scripts/deploy-dashboard.mjs (Deploy runs its upload, and puts the versions live itself: scripts/deploy.mjs).
 {
   // The Worker keeps its name from before the Alto rename: its Durable Objects, data and workers.dev host are under it.
   "name": "appos",
