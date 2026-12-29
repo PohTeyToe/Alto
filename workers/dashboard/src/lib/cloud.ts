@@ -1112,7 +1112,7 @@ export function personByHandle(handle: string): Promise<{ id: string; handle: st
   return readSoon(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`, "Try again.");
 }
 
-/** Whose page a handle is (src/pages/Person.tsx), as personByHandle has them; one they had before too, with the `handle` they have now. */
+/** Whose page a handle is (src/pages/Person.tsx), as personByHandle has them. One they had before answers with the `handle` they have now, if they made it public or it is the asker's own. */
 export const personAt = (handle: string): ReturnType<typeof personByHandle> => readSoon(`/people/${encodeURIComponent(handle)}?past`, "Try again.");
 
 /** One of the person's agents in a file: what it is, where, and the file it reaches. */
