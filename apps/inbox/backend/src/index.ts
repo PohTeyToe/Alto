@@ -1,5 +1,5 @@
 // Inbox's LiveWorker (alto.actors.Inbox): one person's threads with their agent sessions. Its data lives in the
-// LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
+// LiveWorker's own SQLite, and one Statewire host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares (alto.mcp)

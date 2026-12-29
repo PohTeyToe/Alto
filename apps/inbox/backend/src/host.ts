@@ -21,7 +21,7 @@
 //
 // Ids come from whoever writes, so a command sent twice adds nothing. Events live in the file's SQLite
 // (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after a restart. Hooks come from "react", which this
-// package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim.
+// package's build and `pnpm app:stub` read as tap's react-shim.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
@@ -118,7 +118,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. Inbox (index.ts) gives it. */
+/** The file as the host reads and writes it. Inbox gives it. */
 interface InboxFile {
   store: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
@@ -128,7 +128,7 @@ interface InboxFile {
 }
 
 /**
- * Sessions the platform says ended (index.ts onSessionEnded), handed to the host: each waits until the host listens,
+ * Sessions the platform says ended (onSessionEnded), handed to the host: each waits until the host listens,
  * and tell() settles once the host acted on it (or failed to: the platform then tells it again).
  */
 export class SessionEnds {

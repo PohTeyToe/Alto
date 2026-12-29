@@ -8,7 +8,7 @@
 // pick again). The page hears its sessions' states as they change (alto.agents.watch): "Working…" while the agent
 // works; and when a thread's session ends (Alto tells the file: onSessionEnded), the thread lets go of it and says so,
 // with "Continue in a new session".
-// The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport; nothing is kept
+// The state and commands are the file's Statewire host's, over cloudTransport; nothing is kept
 // here. Agents need an account, so signed out there is no inbox. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md), in Stickies' and Welcome's words.
 import "./styles.css";
 import { InboxIcon } from "@hugeicons/core-free-icons";
