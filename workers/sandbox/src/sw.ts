@@ -272,36 +272,10 @@ async function serveRange(
 
 let serverRoutes: { hash: string; match: ((path: string) => unknown)[] } | undefined;
 let pendingRoutes: { hash: string; promise: Promise<((path: string) => unknown)[]> } | undefined;
-/** The verified bundle's alto.server routes, as matchers ([] without a server). */
-async function routesOf(database: IDBDatabase): Promise<((path: string) => unknown)[]> {
-  const meta = await servedMeta(database, false);
-  const bundle = await rangeApp(database, false, meta);
-  if (bundle && ranged) {
-    const hash = ranged.hash;
-    if (serverRoutes?.hash === hash) return serverRoutes.match;
-    if (pendingRoutes?.hash === hash) return pendingRoutes.promise;
-    const promise = rangeManifest(bundle)
-      .then((m) => {
-        const match = serverMatchers(m);
-        serverRoutes = { hash, match };
-        return match;
-      })
-      .finally(() => {
-        if (pendingRoutes?.promise === promise) pendingRoutes = undefined;
-      });
-    pendingRoutes = { hash, promise };
-    return promise;
-  }
-  const verified = await verifiedBundle(database, meta);
-  if (!verified) return [];
-  const hash = verified.bundleHash;
+function cachedRoutes(hash: string, manifest: () => Promise<ManifestJson | undefined>) {
   if (serverRoutes?.hash === hash) return serverRoutes.match;
   if (pendingRoutes?.hash === hash) return pendingRoutes.promise;
-  const read = async (path: string) => {
-    const record = await verifiedLookup(database, meta, path, false);
-    return record && record !== "tampered" ? new TextDecoder().decode(record.body) : undefined;
-  };
-  const promise = findManifestAsync(read, verified.primaryPath)
+  const promise = manifest()
     .then((m) => {
       const match = serverMatchers(m);
       serverRoutes = { hash, match };
@@ -312,6 +286,22 @@ async function routesOf(database: IDBDatabase): Promise<((path: string) => unkno
     });
   pendingRoutes = { hash, promise };
   return promise;
+}
+
+/** The verified bundle's alto.server routes, as matchers ([] without a server). */
+async function routesOf(database: IDBDatabase): Promise<((path: string) => unknown)[]> {
+  const meta = await servedMeta(database, false);
+  const bundle = await rangeApp(database, false, meta);
+  if (bundle && ranged) return cachedRoutes(ranged.hash, () => rangeManifest(bundle));
+  const verified = await verifiedBundle(database, meta);
+  if (!verified) return [];
+  return cachedRoutes(verified.bundleHash, () => {
+    const read = async (path: string) => {
+      const record = await verifiedLookup(database, meta, path, false);
+      return record && record !== "tampered" ? new TextDecoder().decode(record.body) : undefined;
+    };
+    return findManifestAsync(read, verified.primaryPath);
+  });
 }
 
 /** alto.server's routes, as matchers ([] without a server). */
