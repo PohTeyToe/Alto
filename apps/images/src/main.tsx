@@ -24,20 +24,20 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { drawnAs, REACH } from "../shared/agent";
-import { at, lookKept, markKept, measure, PLAIN, scaleOf, strokeKept, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../shared/picture";
+import { at, lookKept, markKept, measure, PLAIN, scaleOf, strokeKept, type Look, type Mark, type Note, type Stroke, type Thread } from "../shared/picture";
 import { PictureAssistant } from "./assistant";
 import { NewComment, Part, Pins, type Place } from "./comments";
 import { Crop } from "./crop";
 import { change, useHistory, type Change, type Piece } from "./history";
 import { pictureIn, takeIn } from "./intake";
 import { CLAUDE, make, modelOf, shapeOf, type Ask } from "./make";
-import { Maker, pickedModel, pickedShape, type Wanted } from "./maker";
+import { Maker, pickedModel, pickedShape, type Start, type Wanted } from "./maker";
 import { draws, Marks, PEN, thinned, unitOf, Writing, type Pen } from "./marks";
 import { Picture, usePainted } from "./picture";
 import { fileOf, glance } from "./render";
 import { Save, type Wish } from "./save";
 import { Stage, useStage, type Hand, type Press } from "./stage";
-import { TemplateArt, templateFile, templateMarks, templateNamed, TEMPLATES, type Template } from "./templates";
+import { TemplateArt, templateNamed, Templates, type Template } from "./templates";
 import { AdjustOptions, BRUSH, BRUSHES, CommentOptions, CutOptions, Dock, EraseOptions, MarkupOptions, ResizeOptions, type Brush, type Tool } from "./tools";
 
 // Inside another page (a widget on Home, a card in Library) it is the picture alone (styles.css :root[data-shown]).
@@ -270,8 +270,8 @@ function Images({ worker }: { worker: LiveWorker }) {
   const picker = useRef<HTMLInputElement>(null);
   /** Another picture is shown: a step like the others. Undo shows the one before again. */
   const swapped = (before: string, after: string) => history.did(shownOf(wire, own), before, after);
-  /** `made`: by a model, out of the picture `from`. That one stays among the versions, so it goes in place of whichever is here by then. `marks`: what is drawn on it. */
-  async function bring(given: File, { made, from, marks }: { made?: AbortController; from?: string; marks?: (size: Size) => Mark[] } = {}): Promise<boolean> {
+  /** `made`: by a model, out of the picture `from`. That one stays among the versions, so it goes in place of whichever is here by then. */
+  async function bring(given: File, { made, from }: { made?: AbortController; from?: string } = {}): Promise<boolean> {
     if (sending) return false;
     const id = crypto.randomUUID();
     // What it takes the place of, as this was asked.
@@ -290,7 +290,6 @@ function Images({ worker }: { worker: LiveWorker }) {
       mine.current = { id, file };
       own.current = id;
       await commands.finish(id, size, made ? undefined : saw, from);
-      if (marks) await commands.mark(marks(size));
       if (saw) swapped(saw, id);
       if (saw && !made) say({ text: "Replaced", detail: "The one before is under Versions, in the file's menu." });
       if (resized) say({ text: `Made smaller, to ${size.w} × ${size.h}`, detail: "It was larger than Images works with." });
@@ -307,7 +306,7 @@ function Images({ worker }: { worker: LiveWorker }) {
     }
   }
   /** Asks a model for a picture and puts it here. Throws why there is none; false where it was stopped. */
-  const generate = async ({ words, change, model = pickedModel().id, shape = pickedShape() }: Wanted & Partial<Pick<Ask, "model" | "shape">>): Promise<boolean> => {
+  const generate = async ({ words, change, model = pickedModel().id, shape = pickedShape() }: Wanted & Partial<Pick<Ask, "model">>): Promise<boolean> => {
     if (busy) throw new Error("A picture is on its way here already.");
     const stopping = new AbortController();
     const from = (change && shown && picture) || undefined;
@@ -342,15 +341,11 @@ function Images({ worker }: { worker: LiveWorker }) {
     // A call is at most 4 MB, in base64.
     return whole && whole.size < 2_500_000 ? whole : fileOf(shown!.painted, look, shown!.full, [], { by, kind: "jpeg", quality: 0.9 });
   };
-  /** With the hand that writes: a press on the template's words changes them. */
-  const start = async (template: Template) => {
-    if (!(await bring(templateFile(template), { marks: (size) => templateMarks(template, size) }))) return;
-    setTool("markup");
-    setPen((was) => ({ ...was, hand: "text" }));
-  };
+  /** What a template put in the box of an empty file. */
+  const [start, setStart] = useState<Start>();
   useTemplateAsked(!!state && canEdit, (name) => {
     const template = templateNamed(name);
-    if (template && !getState()?.picture && !busy) void start(template);
+    if (template) setStart(startOf(template));
   });
   const going = useRef(busy);
   going.current = busy;
@@ -567,7 +562,7 @@ function Images({ worker }: { worker: LiveWorker }) {
           <Skeleton width="min(560px, 100%)" height="min(420px, 100%)" radius={16} />
         </div>
       ) : !picture ? (
-        <Empty canEdit={canEdit} busy={busy} onMake={(ask) => void wanted(ask)} onFiles={(files) => (files ? take(files) : picker.current?.click())} onStart={(template) => void start(template)} />
+        <Empty canEdit={canEdit} busy={busy} onMake={(ask) => void wanted(ask)} onFiles={(files) => (files ? take(files) : picker.current?.click())} start={start} onStart={setStart} />
       ) : why ? (
         <div className="alone" role="alert">
           <p>{why}</p>
@@ -775,11 +770,13 @@ function Images({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** A file with no picture yet: one is made from words, brought here, or started from a template. */
-const Empty = ({ canEdit, busy, onMake, onFiles, onStart }: { canEdit: boolean; busy: boolean; onMake: (ask: Wanted) => void; onFiles: (files?: File[]) => void; onStart: (template: Template) => void }) =>
+const startOf = ({ prompt, shape }: Template): Start => ({ words: prompt, shape: shapeOf(shape) });
+
+/** A file with no picture yet: one is made from words, brought here, or started from a template's prompt. */
+const Empty = ({ canEdit, busy, onMake, onFiles, start, onStart }: { canEdit: boolean; busy: boolean; onMake: (ask: Wanted) => void; onFiles: (files?: File[]) => void; start?: Start; onStart: (start: Start) => void }) =>
   canEdit ? (
     <main className="empty" inert={busy}>
-      <Maker busy={busy} onMake={onMake} onFiles={onFiles} />
+      <Maker start={start} busy={busy} onMake={onMake} onFiles={onFiles} />
       <div className="yours">
         <button type="button" className="pill is-words" onClick={() => onFiles()}>
           <Icon name={Upload04Icon} size={16} />
@@ -787,18 +784,7 @@ const Empty = ({ canEdit, busy, onMake, onFiles, onStart }: { canEdit: boolean; 
         </button>
         or drop or paste one
       </div>
-      <ul aria-label="Templates">
-        {TEMPLATES.map((template) => (
-          <li key={template.name}>
-            <button type="button" onClick={() => onStart(template)}>
-              <span className="tile">
-                <TemplateArt template={template} />
-              </span>
-              {template.name}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Templates onUse={(template) => onStart(startOf(template))} />
     </main>
   ) : (
     <div className="alone">
@@ -810,7 +796,7 @@ type Opened = { worker?: LiveWorker; problem?: string; template?: Template };
 function Page({ worker, problem, template }: Opened) {
   if (template)
     return (
-      <div className="on-card">
+      <div className="on-card" style={{ background: template.tint }}>
         <TemplateArt template={template} />
       </div>
     );

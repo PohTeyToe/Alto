@@ -3,17 +3,20 @@ import { ImageAdd02Icon, PencilEdit02Icon, RectangleHorizontalIcon, RectangleVer
 import { keep, kept } from "alto-ui/kept";
 import { Composer, Icon, IconButton, Item, Menu, TrayButton } from "alto-ui/kit";
 import { useEffect, useRef, useState } from "react";
-import { CLAUDE, MODELS, modelOf, SHAPES, shapeOf } from "./make";
+import { CLAUDE, MODELS, modelOf, SHAPES, shapeOf, type Shape } from "./make";
 
 /** What was picked last on this device, for the next one. */
 export const pickedModel = () => modelOf(kept<string>("model"));
 export const pickedShape = () => shapeOf(kept<string>("shape"));
 
-export type Wanted = { words: string; change: boolean };
+export type Wanted = { words: string; change: boolean; shape?: Shape };
 const HINTS = ["Describe a picture", "A paper boat on a still lake at dawn", "A bowl of lemons, painted in gouache", "A tiny shop on a corner, seen from above"];
 
-/** `tool`: over a picture, which the words can be about. `onFiles`: pictures of their own, pasted or dropped here. */
-export function Maker({ tool, busy, onMake, onFiles, onClose }: { tool?: boolean; busy: boolean; onMake: (wanted: Wanted) => void; onFiles?: (files: File[]) => void; onClose?: () => void }) {
+/** What a template puts in the box. */
+export type Start = { words: string; shape: Shape };
+
+/** `start`: what is in it at first, and anew with another one. `tool`: over a picture, which the words can be about. `onFiles`: pictures of their own, pasted or dropped here. */
+export function Maker({ start, tool, busy, onMake, onFiles, onClose }: { start?: Start; tool?: boolean; busy: boolean; onMake: (wanted: Wanted) => void; onFiles?: (files: File[]) => void; onClose?: () => void }) {
   const form = useRef<HTMLFormElement>(null);
   const [words, setWords] = useState("");
   const [change, setChange] = useState(!!tool);
@@ -22,6 +25,15 @@ export function Maker({ tool, busy, onMake, onFiles, onClose }: { tool?: boolean
   useEffect(() => {
     if (tool) form.current!.querySelector("textarea")!.focus();
   }, [tool]);
+  useEffect(() => {
+    if (!start) return;
+    setWords(start.words);
+    setShape(start.shape);
+    const field = form.current!.querySelector("textarea")!;
+    // Their own details go after it.
+    const frame = requestAnimationFrame(() => (field.focus(), field.setSelectionRange(field.value.length, field.value.length), form.current!.scrollIntoView({ block: "nearest", behavior: "smooth" })));
+    return () => cancelAnimationFrame(frame);
+  }, [start]);
   // Claude draws and doesn't retouch.
   const by = change && model.id === CLAUDE ? MODELS[0] : model;
   return (
@@ -33,7 +45,7 @@ export function Maker({ tool, busy, onMake, onFiles, onClose }: { tool?: boolean
         text={words}
         onText={setWords}
         held={busy}
-        onSend={() => onMake({ words: words.trim(), change })}
+        onSend={() => onMake({ words: words.trim(), change, shape })}
         onFiles={onFiles}
         // The page has a button for them already, under this.
         add={<></>}

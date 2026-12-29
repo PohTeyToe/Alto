@@ -685,68 +685,111 @@ body .chat-bubble {
 .yours > .pill {
   color: var(--ink);
 }
-.empty > ul {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px 12px;
+/* The templates (templates.tsx): a row of cards, each a picture with its name at the foot, and its prompt on the back. */
+.templates {
+  flex: none;
   width: 100%;
-  max-width: 720px;
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
+  max-width: 1080px;
+  margin-top: 20px;
 }
-.empty > ul button {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  color: var(--ink-2);
-  text-align: center;
+.templates .carousel-row {
+  gap: 12px;
 }
-.empty > ul button:is(:hover, :focus-visible) {
-  color: var(--ink);
+.templates .carousel-item {
+  flex-basis: calc((100% - 12px * (var(--show) - 1)) / var(--show));
+  aspect-ratio: 4 / 5;
+  perspective: 1200px;
 }
-.tile {
-  display: grid;
-  place-items: center;
-  height: 112px;
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--track);
-  transition: background-color 80ms ease-out;
-}
-.empty > ul button:is(:hover, :focus-visible) > .tile {
-  background: var(--press);
-}
-@media (max-width: 560px) {
-  .empty > ul {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* A template as it will look (templates.tsx), as large as there is room. */
-.art {
-  position: relative;
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  overflow: hidden;
-  border-radius: 6px;
-}
-.art > img {
+.template-art {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
 }
-.on-card {
-  display: grid;
-  place-items: center;
-  height: 100dvh;
-  padding: 7vmin;
-  background: var(--track);
+.flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 500ms var(--ease);
 }
-.on-card > .art {
+.flip[data-turned] {
+  transform: rotateY(180deg);
+}
+.flip-front,
+.flip-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   border-radius: 16px;
-  box-shadow: var(--shadow-card);
+  backface-visibility: hidden;
+}
+.flip-front > .template-art {
+  transition: scale 300ms var(--ease);
+}
+.flip-front:is(:hover, :focus-visible) > .template-art {
+  scale: 1.03;
+}
+.flip-front > span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 48px 14px 12px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.6));
+  color: #fff;
+  text-align: start;
+}
+/* A little of the picture's own color. */
+.flip-back {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--tint) 22%, var(--surface));
+  color: var(--ink);
+  cursor: pointer;
+  transform: rotateY(180deg);
+}
+.flip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -4px 0 0;
+}
+.flip-head > h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 500;
+}
+.flip-back > p {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+.flip-back > .solid-btn {
+  justify-content: center;
+  width: 100%;
+}
+@media (max-width: 720px) {
+  /* The next one shows at the edge, for a finger to swipe to. */
+  .templates .carousel-item {
+    flex-basis: min(78%, 280px);
+  }
+  .templates .carousel > .ib {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip {
+    transition: none;
+  }
+}
+/* On a card of the start page: all of it, on its own ground. */
+.on-card {
+  height: 100dvh;
+}
+.on-card > .template-art {
+  object-fit: contain;
 }
 
 /* One that is being made, in its place. */
