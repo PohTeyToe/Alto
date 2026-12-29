@@ -1071,10 +1071,22 @@ function App() {
     putBack: (files) =>
       void run(async () => {
         const stayed: string[] = [];
-        await each(files, (t) => (made.current.ids.push(`file:${t.key}`), outOfTrash([t], () => alto.files.restore(t.key)).catch((e: unknown) => (stayed.push(t.title), Promise.reject(e))))).catch((e: unknown) => {
-          throw files.length > 1 ? new Error(`Still in Trash: ${stayed.join(", ")}. ${why(e)}`) : e;
-        });
-        say(files.length > 1 ? `Put ${items(files.length)} back.` : `Put ${files[0]!.title} back.`);
+        const missing: string[] = [];
+        let first: unknown;
+        for (const t of files) {
+          made.current.ids.push(`file:${t.key}`);
+          try {
+            await outOfTrash([t], () => alto.files.restore(t.key));
+          } catch (e) {
+            if (files.length === 1) throw e;
+            // Put back, or deleted for good, in another window since Trash was read.
+            if (e instanceof CloudError && e.code === "no-file") missing.push(t.title);
+            else stayed.push(t.title), (first ??= e);
+          }
+        }
+        if (stayed.length) throw new Error(`Still in Trash: ${stayed.join(", ")}. ${why(first)}`);
+        const back = files.length - missing.length;
+        say([back && (files.length > 1 ? `Put ${items(back)} back.` : `Put ${files[0]!.title} back.`), missing.length && `Not in Trash any more: ${missing.join(", ")}.`].filter(Boolean).join(" "));
       }, files.length > 1 ? "Couldn't put them all back." : `Couldn't put ${files[0]!.title} back.`),
     // Only what the person was shown goes.
     emptyTrash: () => askForever(trash, "Couldn't empty Trash.", true),
