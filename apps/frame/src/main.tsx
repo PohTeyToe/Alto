@@ -6,8 +6,8 @@ import "./styles.css";
 import { alto, CloudError } from "@alto-os/sdk";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { App, Problem } from "./App";
-import { SharedFile } from "./SharedFile";
+import { App, Problem } from "./app";
+import { SharedFile } from "./shared-file";
 import { currentFile, fileStorage, forgetDesign, keepUnreadable } from "./storage";
 
 async function page(): Promise<ReactNode> {

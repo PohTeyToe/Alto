@@ -4,19 +4,19 @@ import { Toasts } from "alto-ui/kit/toasts";
 import { useUnkeptNote } from "alto-ui/shared-kept";
 import { alto } from "@alto-os/sdk";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Canvas } from "./canvas/Canvas";
+import { Canvas } from "./canvas/canvas";
 import { download } from "./canvas/export";
-import { useKeyboard } from "./canvas/useKeyboard";
+import { useKeyboard } from "./canvas/use-keyboard";
 import { emptyDoc, parseDoc } from "./model";
 import { deleteSelection } from "./state/actions";
 import { Editor, EditorContext, useEditor, useEditorState, type EditorState } from "./state/editor";
 import { IconButton } from "./ui/controls";
 import { Gone, type Storage } from "./storage";
 import { Icon } from "./ui/icons";
-import { LayersPanel } from "./ui/LayersPanel";
-import { Notice } from "./ui/Notice";
-import { PropertiesPanel } from "./ui/PropertiesPanel";
-import { HistoryButtons, Toolbar, type Sheet } from "./ui/Toolbar";
+import { LayersPanel } from "./ui/layers-panel";
+import { Notice } from "./ui/notice";
+import { PropertiesPanel } from "./ui/properties-panel";
+import { HistoryButtons, Toolbar, type Sheet } from "./ui/toolbar";
 import { useMediaQuery } from "./ui/useMediaQuery";
 
 /** Quiet time after the last change before saving: where only the view moved, or writing it out takes long. */

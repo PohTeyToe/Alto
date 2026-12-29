@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { nodeTransform, sceneSvg, type Doc } from "../model";
 import { useEditor, useEditorState } from "../state/editor";
-import { Overlay } from "./Overlay";
-import { TextEditor } from "./TextEditor";
-import { useCanvasInput } from "./useCanvasInput";
+import { Overlay } from "./overlay";
+import { TextEditor } from "./text-editor";
+import { useCanvasInput } from "./use-canvas-input";
 
 const TOOL_CURSORS = { move: "default", hand: "grab", text: "text", pen: "crosshair", frame: "crosshair", rect: "crosshair", ellipse: "crosshair", line: "crosshair" };
 

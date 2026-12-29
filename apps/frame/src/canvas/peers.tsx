@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { screenToWorld, worldToScreen, type SceneNode, type Vec } from "../model";
 import { useEditor, useEditorState } from "../state/editor";
 import type { Peer } from "../sync";
-import { Outline } from "./Overlay";
+import { Outline } from "./overlay";
 
 /**
  * The other people on a shared file, over the canvas: each one's selection outlined and their pointer with their name,

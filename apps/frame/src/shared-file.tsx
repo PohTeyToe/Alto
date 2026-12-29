@@ -12,14 +12,14 @@ import { MoveNotes } from "alto-ui/move-notes";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, Presence, State } from "../backend/src/host";
-import { Opening, typing, Workspace, type Kept } from "./App";
-import { Peers } from "./canvas/Peers";
+import { Opening, typing, Workspace, type Kept } from "./app";
+import { Peers } from "./canvas/peers";
 import { emptyDoc, parseViewport, type Op, type Vec, type Viewport } from "./model";
 import { Editor, useEditorState, VIEW_ONLY } from "./state/editor";
 import type { Storage } from "./storage";
 import { MOVE_WORDS, moveOf, type Kept as KeptDesign } from "./move";
 import { HEARTBEAT_MS, newest, optimistic, peers, PRESENCE_MS, STALE_MS, track, type Seen } from "./sync";
-import { pill } from "./ui/Notice";
+import { pill } from "./ui/notice";
 
 /** A cloud file keeps only its viewport on this device: its nodes are the LiveWorker's. */
 const keepViewport: Kept = ({ viewport: { x, y, zoom } }) => ({ x, y, zoom });
