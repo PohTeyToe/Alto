@@ -1,5 +1,5 @@
 import { CLOUD } from "../../lib/live-workers/model";
-import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
+import { homeIn, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
@@ -145,7 +145,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       const there = await inTree(a.bundleId);
       if (there) {
         own.set(a.id, there);
-        if (!there.unread) homes.set(a.bundleId, there.entries.find((e) => e.home)?.id);
+        if (!there.unread) homes.set(a.bundleId, homeIn(there.entries));
         return got?.();
       }
       // One the tree doesn't have, or with no tree, is asked for by itself: that also has the cloud note it, for the tree to have it from then on.

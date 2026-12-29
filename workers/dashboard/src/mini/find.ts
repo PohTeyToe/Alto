@@ -12,6 +12,7 @@ import { hostInSentence } from "../files/location";
 import { getLiveFile, liveFilesOf, type LiveFile } from "../files/livefile/records";
 import { rememberHome } from "../files/livefile/hosts";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
+import { homeIn } from "../runtime/live-workers/hosts";
 import { pressedInAlto } from "../lib/first-open";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { knownTrash } from "../files/trash/entries";
@@ -63,22 +64,31 @@ export async function findFile(app: MiniApp, at: { file?: string; page?: string 
   /** Only what an app by itself opens (opens.ts): the frame asks the same, and would send what it refuses back here. */
   const own = (file: LiveFile | undefined) => opensHere(app, installed, file);
   const notOwn = () => new NotOpened(`Only your own ${app.name} opens here. Open this one in Alto.`);
+  /** The file at `actor` as its host answers for it now: of this app, and for an app that is one file the person's own home file (homeIn). Else why it doesn't open. */
+  const atHost = async (actor: string) => {
+    const there = await fileAtHost(actor, again);
+    if (!("file" in there)) throw new NotOpened(whyNot(there));
+    if (miniOf(there.file.app.did) !== app) throw new NotOpened(`This link is to a file of another app, not of ${app.name}. Open it in Alto.`);
+    if (!installed.extension && !homeIn([there.file])) throw notOwn();
+    return there;
+  };
   if (at.file) {
     const here = await getLiveFile(at.file);
     // A file this device has a record of, by its id here or, from another device, by its LiveWorker's id there.
     const had = here?.app === installed.id ? here : parseLiveWorkerId(at.file) ? (await liveFilesOf(installed.id)).find((g) => g.actor === at.file && !g.actors) : undefined;
     if (had) {
-      if (!own(had)) throw notOwn();
+      // Not marked as their own home file here: its host says whether it is, and its word mends the record. One that was only ever opened by a link has no mark yet.
+      if (!own(had)) {
+        if (!had.actor || !parseLiveWorkerId(had.actor)) throw notOwn();
+        await rememberHome(installed.bundleId, (await atHost(had.actor)).host, had.actor);
+      }
       return { id: had.id, page: at.page };
     }
-    // None yet: its host says whose app it is of, and whose file. Only this app's is opened, or kept here at all.
+    // None yet: only what its host answers for is opened, or kept here at all.
     if (parseLiveWorkerId(at.file)) {
-      const there = await fileAtHost(at.file, again);
-      if (!("file" in there)) throw new NotOpened(whyNot(there));
-      if (miniOf(there.file.app.did) !== app) throw new NotOpened(`This link is to a file of another app, not of ${app.name}. Open it in Alto.`);
-      if (!installed.extension && !(there.file.role === "owner" && there.file.home)) throw notOwn();
+      const there = await atHost(at.file);
       const id = await liveFileForLiveWorker(installed, at.file, "link", there.file.title);
-      if (there.file.home) await rememberHome(installed.bundleId, there.host, at.file);
+      if (homeIn([there.file])) await rememberHome(installed.bundleId, there.host, at.file);
       return { id, page: at.page };
     }
   }

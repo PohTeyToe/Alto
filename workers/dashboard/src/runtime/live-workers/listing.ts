@@ -1,6 +1,6 @@
 import { loadAccount } from "../../account/session";
 import { CLOUD } from "../../lib/live-workers/model";
-import { listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
+import { homeIn, listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
 import { noteHostApps, rememberHome } from "../../files/livefile/hosts";
 import { withoutTryFiles } from "../../lib/try-list";
 import { type BackendApp, declares } from "../backend/app";
@@ -23,7 +23,7 @@ export interface HostList {
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
   const said = async (host: string, entries: LiveWorkerEntry[]) => {
-    await rememberHome(app.did, host, entries.find((e) => e.home)?.id).catch(() => {});
+    await rememberHome(app.did, host, homeIn(entries)).catch(() => {});
     if (host !== CLOUD) await noteHostApps(host, { did: app.did, any: entries.length > 0 }).catch(() => {});
     return entries;
   };
