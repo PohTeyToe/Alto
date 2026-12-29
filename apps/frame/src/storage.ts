@@ -9,6 +9,8 @@ const STORE = "docs";
 interface DocRecord {
   id: string;
   json: string;
+  /** When it was written. None: by a build from before it said so. */
+  at?: number;
 }
 
 /** Where the page reads and writes its document. */
@@ -58,20 +60,84 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
   return opened ? run(opened, mode, fn) : db().then((d) => run(d, mode, fn));
 }
 
+/**
+ * What a page wrote as it went. localStorage writes at once: Safari's engine drops a write to IndexedDB that hasn't ended
+ * by then. It goes in as the design is opened next (load). No room for a large one: then there is IndexedDB alone.
+ */
+const parting = {
+  key: (id: string) => `frame:parting:${id}`,
+  get(id: string): { json: string; at: number } | undefined {
+    try {
+      return JSON.parse(localStorage.getItem(this.key(id)) ?? "null") ?? undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  raw(id: string): string | null {
+    try {
+      return localStorage.getItem(this.key(id));
+    } catch {
+      return null;
+    }
+  },
+  /** Takes away the copy `there`, unless another page has left one since. */
+  drop(id: string, there: string | null) {
+    if (there !== null && this.raw(id) === there) this.put(id, undefined);
+  },
+  put(id: string, json: string | undefined, at = 0) {
+    try {
+      localStorage.removeItem(this.key(id));
+      if (json !== undefined && json.length <= MOST) localStorage.setItem(this.key(id), JSON.stringify({ json, at }));
+    } catch {
+      /* no storage, or full */
+    }
+  },
+};
+
+/** The copy a page left, where it is newer than the record. Every record gets a time (load), so one without was written since, by an older build. */
+const newerOf = (last: ReturnType<typeof parting.get>, rec: DocRecord | undefined) => (last && (!rec || (rec.at !== undefined && last.at > rec.at)) ? last : undefined);
+
+/** The largest copy, in characters: localStorage holds 5 million for all of Frame. */
+const MOST = 2_000_000;
+
 /** The document of live file `id`, in this origin's IndexedDB. */
 export function fileStorage(id: string): Storage {
   /** Whether this page had it here, and that it is gone since: for good, whatever is kept under its id later. */
   let seen = false;
   let gone = false;
+  /** The time of the record this page read or wrote last: a clock set back doesn't make the next one older. */
+  let known = 0;
+  const next = () => (known = Math.max(Date.now(), known + 1));
   left.addEventListener("message", ({ data }) => (gone ||= seen && data === id));
   return {
     async load() {
-      const json = (await tx<DocRecord | undefined>("readonly", (s) => s.get(id)))?.json;
+      const there = parting.raw(id);
+      const last = parting.get(id);
+      let json: string | undefined;
+      await tx<void>("readwrite", (s) => {
+        const r = s.get(id);
+        r.onsuccess = () => {
+          const rec = r.result as DocRecord | undefined;
+          const newer = newerOf(last, rec);
+          json = newer?.json ?? rec?.json;
+          if (json !== undefined && (newer || rec?.at === undefined)) s.put({ id, json, at: newer?.at ?? Date.now() } satisfies DocRecord);
+          known = Math.max(known, newer?.at ?? rec?.at ?? 0);
+        };
+      }).then(
+        () => parting.drop(id, there),
+        // No room to write it in: it opens all the same, and what was left stays for the next time.
+        (e: unknown) => {
+          if (json === undefined) throw e;
+        },
+      );
       seen ||= json !== undefined;
       return json;
     },
     async save(json, leaving) {
-      const put = (s: IDBObjectStore) => s.put({ id, json } satisfies DocRecord);
+      const at = next();
+      const put = (s: IDBObjectStore) => s.put({ id, json, at } satisfies DocRecord);
+      if (!gone && leaving) parting.put(id, json, at);
+      const there = parting.raw(id);
       if (!gone && (leaving || !seen)) await tx("readwrite", put);
       else if (!gone)
         await tx<void>("readwrite", (s) => {
@@ -80,6 +146,7 @@ export function fileStorage(id: string): Storage {
         });
       if (gone) throw new Gone("This design isn't in this browser any more.");
       seen = true;
+      parting.drop(id, there);
     },
     patch: (fields) =>
       tx<void>("readwrite", (s) => {
@@ -94,7 +161,7 @@ export function fileStorage(id: string): Storage {
             /* unreadable: left as it is */
             return;
           }
-          s.put({ id, json: JSON.stringify({ ...doc, ...fields }) } satisfies DocRecord);
+          s.put({ ...rec, json: JSON.stringify({ ...doc, ...fields }) } satisfies DocRecord);
         };
       }),
   };
@@ -103,15 +170,21 @@ export function fileStorage(id: string): Storage {
 /** Deletes the document this device kept for file `id` (it moved into the file's LiveWorker), if it is still `json`; whether it was. */
 export async function forgetDesign(id: string, json: string): Promise<boolean> {
   let same = true;
+  const last = parting.get(id);
   await tx<void>("readwrite", (s) => {
     const r = s.get(id);
     r.onsuccess = () => {
       const rec = r.result as DocRecord | undefined;
-      same = !rec || rec.json === json;
+      // As load answers it: it may not have had the room to write the copy in.
+      const now = newerOf(last, rec) ?? rec;
+      same = !now || now.json === json;
       if (same) s.delete(id);
     };
   });
-  if (same) left.postMessage(id);
+  if (same) {
+    parting.put(id, undefined);
+    left.postMessage(id);
+  }
   return same;
 }
 
@@ -121,6 +194,8 @@ export const keepUnreadable = (id: string, json: string) => fileStorage(`${id}:u
 /** Deletes the designs the person deleted in Alto, with the unreadable copies kept beside them. */
 alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) {
+    // A cloud file's viewport too (main.tsx).
+    for (const key of [id, `${id}:viewport`]) parting.put(key, undefined);
     await tx("readwrite", (s) => s.delete(id)).catch(() => {});
     await tx("readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`))).catch(() => {});
   }
