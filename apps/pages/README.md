@@ -17,6 +17,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   item. A new list marker starts another item, even when nested. A blank line
   ends the item. Pages adds a backslash before a blank line or list marker that
   belongs to the item's text. Every line of a quote starts with `> `.
+  On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+  `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
+  labels, like `[!DRAFT]`, stay in the quoted text.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
