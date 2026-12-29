@@ -164,7 +164,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
 
 /**
  * The app `did` as Library lists it, here or not: what the panel beside Explore is about
- * (components/ExploreInfo.tsx). `coming`: the lists that say more of it are still being read. With no `app`, nothing here tells of it.
+ * (apps/catalog/ExploreInfo.tsx). `coming`: the lists that say more of it are still being read. With no `app`, nothing here tells of it.
  */
 export async function appRow(did: string): Promise<{ app?: ListedApp | (OtherApp & { away: true }); coming: boolean }> {
   const [apps, home, others, drafts] = await Promise.all([listApps(), getHomeLayout(), otherLists(), listDevApps()]);

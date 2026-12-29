@@ -1,5 +1,5 @@
 // What Alto says of an app, for the panel that shows it all (index.tsx): in Library (apps/browse), and beside Explore in
-// Alto itself (workers/dashboard/src/components/ExploreInfo.tsx). Each is asked for by a key, its kind before the app's
+// Alto itself (workers/dashboard/src/apps/catalog/ExploreInfo.tsx). Each is asked for by a key, its kind before the app's
 // key ("tools:app:…"), and answered by the shell (its files/files-app.ts appSays): Library's through alto.files.openInApp().
 // What was said is kept, once a version of the app.
 

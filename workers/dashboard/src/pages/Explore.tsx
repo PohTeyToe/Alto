@@ -23,7 +23,7 @@ import { standInKeys } from "../lib/public-apps";
 import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useStore } from "../lib/use-store";
-import type { Shown } from "../components/ExploreInfo";
+import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { BesidePage } from "../shell/panels/PagePanels";
@@ -34,7 +34,7 @@ import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../lib/accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
-const loadInfo = () => import("../components/ExploreInfo");
+const loadInfo = () => import("../apps/catalog/ExploreInfo");
 const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));
 
 export function Explore() {

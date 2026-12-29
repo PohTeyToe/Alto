@@ -3,11 +3,11 @@
 // a press on its Add is a press in Alto.
 import { Suspense, useState, useSyncExternalStore } from "react";
 import apps from "virtual:store-apps";
-import { onStoreShown, showInStore, storeShown } from "../lib/store-shown";
-import { useStore } from "../lib/use-store";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { onStoreShown, showInStore, storeShown } from "../../lib/store-shown";
+import { useStore } from "../../lib/use-store";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ExploreInfo } from "./ExploreInfo";
-import { BesidePage } from "../shell/panels/PagePanels";
+import { BesidePage } from "../../shell/panels/PagePanels";
 
 export function StoreInfo({ tab }: { tab: string }) {
   const shown = useSyncExternalStore(onStoreShown, storeShown);

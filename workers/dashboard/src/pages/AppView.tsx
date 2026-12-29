@@ -88,7 +88,7 @@ import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/Icon";
 import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/PlaceGone";
 import { background } from "../lib/stale-chunks";
-import { OpenedBar } from "../components/OpenedBar";
+import { OpenedBar } from "../apps/catalog/OpenedBar";
 import { SaveBar } from "../files/drafts/SaveBar";
 import { useBrought } from "../lib/brought";
 import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } from "../components/looks";

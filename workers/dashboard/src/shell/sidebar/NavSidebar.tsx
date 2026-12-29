@@ -40,7 +40,7 @@ import { Button, IconButton } from "../../components/Button";
 import { AltoMenu, GuestFigure } from "../header/HeaderMenus";
 import { usePages } from "../header/HeaderNav";
 import { ConfirmDialog } from "../../components/HomeSheets";
-import { useAppActs } from "../../components/AppActs";
+import { useAppActs } from "../../apps/catalog/AppActs";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/Menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";

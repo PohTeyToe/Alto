@@ -21,7 +21,7 @@ import { useKept } from "../../lib/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
 import { useOthers, type Other } from "../../lib/use-others";
 import { usePeek } from "alto-ui/kit/peek";
-import { useAppActs, type Opens } from "../../components/AppActs";
+import { useAppActs, type Opens } from "../../apps/catalog/AppActs";
 import { AppIcon } from "../../components/AppIcon";
 import { IconButton } from "../../components/Button";
 import { ConfirmDialog } from "../../components/HomeSheets";

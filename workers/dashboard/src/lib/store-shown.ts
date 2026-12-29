@@ -1,4 +1,4 @@
-// The app whose info is beside Explore, the app (components/StoreInfo.tsx). Explore names it by its DID (sandbox.ts
+// The app whose info is beside Explore, the app (apps/catalog/StoreInfo.tsx). Explore names it by its DID (sandbox.ts
 // alto:store-show), and hears whose is open only while it is one it asked for: the panel goes on to other apps of the
 // person's too, which Explore isn't told of.
 import { isExploreApp } from "./public-apps";

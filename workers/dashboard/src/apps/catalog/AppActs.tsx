@@ -1,18 +1,18 @@
 // What an app's menu has, wherever Alto lists apps outside Home: in the sidebar (NavSidebar.tsx) and in a page's Apps
 // (PagePanels.tsx). Open, Pin, App info, and Download and Fork for an app with a build to save. App info opens over the page.
 import { lazy, useState, type ReactNode } from "react";
-import { downloadApp, getApp, type AppSummary } from "../lib/apps";
-import { newOf, openHomeFile } from "../lib/files";
-import { forkRefusal } from "../apps/fork/fork";
-import type { OpenAt } from "../lib/opening";
-import { appPin, setPinned, usePinned } from "../lib/pinned";
-import { useFiles } from "../files/use-files";
-import { AppFileItems } from "./AppFileItems";
-import { LazyPart } from "./ErrorBoundary";
-import { MenuItem, MenuSeparator } from "./Menu";
-import { useAddMenu } from "../apps/NewApp";
+import { downloadApp, getApp, type AppSummary } from "../../lib/apps";
+import { newOf, openHomeFile } from "../../lib/files";
+import { forkRefusal } from "../fork/fork";
+import type { OpenAt } from "../../lib/opening";
+import { appPin, setPinned, usePinned } from "../../lib/pinned";
+import { useFiles } from "../../files/use-files";
+import { AppFileItems } from "../../components/AppFileItems";
+import { LazyPart } from "../../components/ErrorBoundary";
+import { MenuItem, MenuSeparator } from "../../components/Menu";
+import { useAddMenu } from "../NewApp";
 
-const AppInfo = lazy(() => import("./AppInfo").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
 /** Finds or makes what to open, and answers its tab: none, and nothing opens. */
 export type Opens = () => Promise<string | OpenAt | undefined>;

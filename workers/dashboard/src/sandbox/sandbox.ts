@@ -1033,7 +1033,7 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
   return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
 }
 
-/** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (components/ExploreInfo.tsx). Answers what takes it away. */
+/** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (apps/catalog/ExploreInfo.tsx). Answers what takes it away. */
 export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
   const tried = key.startsWith(OTHER) ? await openedOther(key) : await listedApp(key);
   if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
