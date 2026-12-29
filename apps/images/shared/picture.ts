@@ -50,6 +50,37 @@ export const isPlainColor = (c: Color): boolean => !c.light && !c.contrast && !c
 export const INKS = { red: "#e5322d", orange: "#f2811d", yellow: "#f7c600", green: "#2fa84f", blue: "#2463eb", purple: "#8e4ec6", black: "#171717", white: "#ffffff" } as const;
 export type Ink = keyof typeof INKS;
 
+// As the file keeps them. The page sends them so, and so knows what a step of Undo left there (src/history.ts); the file's
+// check (backend/src/check.ts) says what is allowed and keeps them by the same rule.
+
+export const tenth = (n: number): number => Math.round(n * 10) / 10;
+/** A color by its name or as #rrggbb. */
+export const inkOf = (color: string): string => (Object.hasOwn(INKS, color) ? INKS[color as Ink] : color.toLowerCase());
+export const strokeKept = ({ id, kind, size, points }: Stroke): Stroke => ({ id, kind, size: tenth(size), points: points.map(tenth) });
+export function markKept({ id, kind, color, size, points, text }: Mark): Mark {
+  const mark = { id, kind, color: inkOf(color), size: tenth(size), points: points.map(tenth) };
+  return kind === "text" ? { ...mark, text: (text ?? "").trim() } : mark;
+}
+/** The part to keep, inside the original. Null where that is all of it. It may come out with nothing in it. */
+export function cropKept(crop: Rect | null, full: Size): Rect | null {
+  if (!crop) return null;
+  const [x, y] = [Math.max(0, Math.round(crop.x)), Math.max(0, Math.round(crop.y))];
+  const to = { x, y, w: Math.min(full.w - x, Math.round(crop.w)), h: Math.min(full.h - y, Math.round(crop.h)) };
+  return to.w === full.w && to.h === full.h ? null : to;
+}
+/** The parts of a look that are given. */
+export function lookKept(change: Partial<Look>, full: Size): Partial<Look> {
+  const to: Partial<Look> = {};
+  if (change.crop !== undefined) to.crop = cropKept(change.crop, full);
+  if (change.turn !== undefined) to.turn = change.turn;
+  if (change.flip !== undefined) to.flip = change.flip === true;
+  if (change.size !== undefined) to.size = change.size && { w: Math.round(change.size.w), h: Math.round(change.size.h) };
+  if (change.color !== undefined) to.color = isPlainColor(change.color) ? PLAIN_COLOR : { light: change.color.light, contrast: change.color.contrast, color: change.color.color, warmth: change.color.warmth };
+  if (change.cut !== undefined) to.cut = change.cut && { reach: Math.round(change.cut.reach), inside: change.cut.inside === true };
+  if (change.behind !== undefined) to.behind = change.behind && inkOf(change.behind);
+  return to;
+}
+
 // Where things are
 
 /** x' = a·x + c·y + e, y' = b·x + d·y + f, as a canvas and an SVG have it. */

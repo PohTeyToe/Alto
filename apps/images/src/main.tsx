@@ -24,11 +24,11 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { drawnAs, REACH } from "../shared/agent";
-import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../shared/picture";
+import { at, lookKept, markKept, measure, PLAIN, scaleOf, strokeKept, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../shared/picture";
 import { PictureAssistant } from "./assistant";
 import { NewComment, Part, Pins, type Place } from "./comments";
 import { Crop } from "./crop";
-import { useHistory, type Did } from "./history";
+import { change, useHistory, type Change, type Piece } from "./history";
 import { pictureIn, takeIn } from "./intake";
 import { CLAUDE, make, modelOf, shapeOf, type Ask } from "./make";
 import { Maker, pickedModel, pickedShape, type Wanted } from "./maker";
@@ -101,15 +101,36 @@ const bare = (name: string) => name.replace(/\.[^.]+$/, "");
 // What a step reads and sets (history.ts). Made out here, not in the page's function: a step is kept long after, and what is
 // made in there keeps all that was on the page then, the painted picture too.
 type Live = Pick<ReturnType<typeof useStatewire<State | undefined, Commands>>, "getState" | "commands">;
-type Part<T> = Pick<Did<T>, "now" | "to">;
-/** These parts of the look. */
-const lookOf = ({ getState, commands }: Live, parts: (keyof Look)[]): Part<Partial<Look>> => ({
+/** Parts of the look that are set at once go to the file as one. */
+let looks: { all: Partial<Look>; sent: Promise<unknown> } | undefined;
+const sendLook = (commands: Live["commands"], is: Partial<Look>) => {
+  looks ??= {
+    all: {},
+    sent: Promise.resolve().then(() => {
+      const { all } = looks!;
+      looks = undefined;
+      return commands.look(all);
+    }),
+  };
+  Object.assign(looks.all, is);
+  return looks.sent;
+};
+/** These parts of the look, as one. */
+const lookOf = ({ getState, commands }: Live, parts: (keyof Look)[]): Piece<Partial<Look>> => ({
   now: () => Object.fromEntries(parts.map((part) => [part, getState()!.look[part]])) as Partial<Look>,
-  to: (is) => commands.look(is),
+  to: (is) => sendLook(commands, is),
 });
-/** The ones of a list with these ids: one that isn't among those set goes. */
-const someOf = <T extends { id: string }>(ids: string[], all: () => T[], put: (things: T[]) => Promise<unknown>, drop: (ids: string[]) => Promise<unknown>): Part<T[]> => ({
-  now: () => all().filter(({ id }) => ids.includes(id)),
+/** Where the picture is placed goes back as one, since its size is of its crop and turn. */
+const PLACED: (keyof Look)[] = ["crop", "turn", "flip", "size"];
+/** A look, or some of it, in the parts that go back by themselves. */
+const looksOf = (live: Live, to: Partial<Look>): Change[] => {
+  const keys = Object.keys(to) as (keyof Look)[];
+  const parts = [keys.filter((key) => PLACED.includes(key)), ...keys.filter((key) => !PLACED.includes(key)).map((key) => [key])];
+  return parts.filter((part) => part.length).map((part) => change(lookOf(live, part), Object.fromEntries(part.map((key) => [key, to[key]])) as Partial<Look>));
+};
+/** The ones of a list with these ids, in their order: one that isn't among those set goes. */
+const someOf = <T extends { id: string }>(ids: string[], all: () => T[], put: (things: T[]) => Promise<unknown>, drop: (ids: string[]) => Promise<unknown>): Piece<T[]> => ({
+  now: () => ids.flatMap((id) => all().filter((one) => one.id === id)),
   to: (is) => {
     const gone = ids.filter((id) => !is.some((one) => one.id === id));
     return Promise.all([is.length && put(is), gone.length && drop(gone)]);
@@ -117,17 +138,10 @@ const someOf = <T extends { id: string }>(ids: string[], all: () => T[], put: (t
 });
 const strokesOf = ({ getState, commands }: Live, ids: string[]) => someOf(ids, () => getState()!.strokes, (strokes) => commands.paint(strokes), (gone) => commands.unpaint(gone));
 const marksOf = ({ getState, commands }: Live, ids: string[]) => someOf(ids, () => getState()!.marks, (marks) => commands.mark(marks), (gone) => commands.unmark(gone));
-/** The whole look, and every stroke and mark there is now. */
-const wholeOf = (live: Live): Part<{ look: Partial<Look>; strokes: Stroke[]; marks: Mark[] }> => {
-  const { strokes, marks } = live.getState()!;
-  const [look, painted, drawn] = [lookOf(live, Object.keys(PLAIN) as (keyof Look)[]), strokesOf(live, strokes.map(({ id }) => id)), marksOf(live, marks.map(({ id }) => id))];
-  return {
-    now: () => ({ look: look.now(), strokes: painted.now(), marks: drawn.now() }),
-    to: (is) => Promise.all([look.to(is.look), painted.to(is.strokes), drawn.to(is.marks)]),
-  };
-};
+/** Those of the ids that are there, as the list has them, so that they come back in its order. */
+const there = (all: { id: string }[], ids?: string[]) => all.map(({ id }) => id).filter((id) => !ids || ids.includes(id));
 /** Which picture is shown. `own`: the one this page chose. */
-const shownOf = ({ getState, commands }: Live, own: { current?: string }): Part<string | undefined> => ({
+const shownOf = ({ getState, commands }: Live, own: { current?: string }): Piece<string | undefined> => ({
   now: () => getState()?.picture?.id,
   to: (id) => ((own.current = id), commands.show(id!)),
 });
@@ -225,21 +239,16 @@ function Images({ worker }: { worker: LiveWorker }) {
   // What is kept, each a step to go back
 
   const wire = { getState, commands };
-  /** Does it, and keeps the step. */
-  const step = async <T,>({ now, to }: Part<T>, change: T) => {
-    const before = now();
-    await to(change);
-    history.did({ now, to, before, after: now() });
+  // Each is sent as the file keeps it (shared/picture.ts), which is what its step goes back from.
+  const changeLook = (to: Partial<Look>) => history.does(looksOf(wire, lookKept(to, getState()!.picture!)));
+  const paint = (one: Stroke) => history.does([change(strokesOf(wire, [one.id]), [strokeKept(one)])]);
+  const unpaint = (ids: string[]) => history.does([change(strokesOf(wire, there(getState()!.strokes, ids)), [])]);
+  const mark = (sent: Mark[]) => history.does([change(marksOf(wire, sent.map(({ id }) => id)), sent.map(markKept))]);
+  const unmark = (ids: string[]) => history.does([change(marksOf(wire, there(getState()!.marks, ids)), [])]);
+  const toOriginal = () => {
+    const { picture, strokes, marks } = getState()!;
+    return history.does([...looksOf(wire, lookKept(PLAIN, picture!)), change(strokesOf(wire, there(strokes)), []), change(marksOf(wire, there(marks)), [])]);
   };
-  const changeLook = async (change: Partial<Look>) => {
-    const part = lookOf(wire, Object.keys(change) as (keyof Look)[]);
-    if (JSON.stringify(part.now()) !== JSON.stringify(change)) await step(part, change);
-  };
-  const paint = (one: Stroke) => step(strokesOf(wire, [one.id]), [one]);
-  const unpaint = (ids: string[]) => step(strokesOf(wire, ids), []);
-  const mark = (sent: Mark[]) => step(marksOf(wire, sent.map(({ id }) => id)), sent);
-  const unmark = (ids: string[]) => step(marksOf(wire, ids), []);
-  const toOriginal = () => step(wholeOf(wire), { look: PLAIN, strokes: [], marks: [] });
   const done = () => {
     if (draft) void run(() => changeLook(draft));
     leave();
@@ -260,7 +269,7 @@ function Images({ worker }: { worker: LiveWorker }) {
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   /** Another picture is shown: a step like the others. Undo shows the one before again. */
-  const swapped = (before: string, after: string) => history.did({ ...shownOf(wire, own), before, after });
+  const swapped = (before: string, after: string) => history.did(shownOf(wire, own), before, after);
   /** `made`: by a model, out of the picture `from`. That one stays among the versions, so it goes in place of whichever is here by then. `marks`: what is drawn on it. */
   async function bring(given: File, { made, from, marks }: { made?: AbortController; from?: string; marks?: (size: Size) => Mark[] } = {}): Promise<boolean> {
     if (sending) return false;
