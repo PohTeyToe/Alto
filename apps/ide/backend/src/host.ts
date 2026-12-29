@@ -15,8 +15,8 @@
 // The page names a file by its id, which it makes, so a file added twice is added once and a rename keeps its tab. An
 // agent names one by its path. Its events live in the file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a
 // cursor resumes after the LiveWorker restarts or upgrades. A command names its caller (`by`), so the MCP session that
-// wrote a file doesn't hear it back. Hooks come from "react", which this package's build (apps/static-app.vite.ts) and
-// scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
+// wrote a file doesn't hear it back. Hooks come from "react", which this package's build and
+// `pnpm app:stub` read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
@@ -83,7 +83,7 @@ export class Store {
   }
 }
 
-/** The project as the host reads and writes it. IDE (index.ts) gives it. */
+/** The project as the host reads and writes it. IDE gives it. */
 interface Project {
   files: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */

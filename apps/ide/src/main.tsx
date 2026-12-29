@@ -1,5 +1,5 @@
 // IDE's page: a project's files in a sidebar, the open ones as tabs, and the one in front in an editor, live for
-// everyone on the project. The state and the commands are the file's Statewire host's (backend/src/host.ts), over
+// everyone on the project. The state and the commands are the file's Statewire host's, over
 // cloudTransport; an agent's change shows the moment it is made. What is typed is written 600ms after the last key, and
 // kept here until the project has it. A file that changed meanwhile keeps both changes, merged line by line; where both
 // changed the same lines, what is typed stays here and the person picks (useEdits). Which files are open is this page's alone. Drawn with the kit (alto-ui/kit,
