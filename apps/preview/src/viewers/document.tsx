@@ -32,7 +32,7 @@ const headings = () => (tree: HastNode) => {
   const nextId = headingIds();
   const walk = (node: HastNode) => {
     if (node.type === "element" && /^h[1-6]$/.test(node.tagName ?? "")) {
-      node.properties = { ...node.properties, id: nextId(headingHtml(node)) };
+      if (!node.properties?.id) node.properties = { ...node.properties, id: nextId(headingHtml(node)) };
       return;
     }
     for (const child of node.children ?? []) walk(child);
