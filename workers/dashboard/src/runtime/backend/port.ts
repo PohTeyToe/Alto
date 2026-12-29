@@ -15,27 +15,16 @@
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 
 import { CloudError } from "../../platform/cloud/request";
-import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { routeLiveWorker } from "../live-workers/hosts";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
-import { shellOnlyCall } from "../../../../../packages/protocol/src/shell-calls";
-import { controlCall } from "../../../../../packages/sdk/src/dbat";
+import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_PARAM, ROLE_HEADER } from "../../../../../packages/protocol/src/cloud-headers";
 import { ensureUploaded } from "../../apps/install/cloud-bundles";
 import { type BackendApp, buildOf, uploadOf } from "./app";
-import { backendUrl, pathOf, checkSignedIn, token, signed, jsonError, sendToCloud, cloudSide } from "./cloud";
-import { allowBuildNetwork } from "./builds";
-import { dropWarmedInfo, takeWarmedInfo } from "./warm-info";
-import { dropLiveWorkersCache } from "../live-workers/listing";
-import { shareCallOf, joinedByShell } from "../live-workers/sharing";
+import { backendUrl, pathOf, checkSignedIn, token, signed } from "./cloud";
 import { aiRefusedSince, type Access, liveWorkerOf, accessOf } from "./access";
-
-const MAX_BODY = 1024 * 1024;
-const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
-/** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
-const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|sec-.*|proxy-.*)$/i;
+import { frameRequest, type FrameRequest } from "./requests";
 
 type Message =
-  | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
+  | FrameRequest
   | { op: "abort"; id: number }
   /** @deprecated The socket relay, for apps on @assistant-ui/appos 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
   | { op: "ws"; id: number; path: string; protocols: string[] }
@@ -43,10 +32,6 @@ type Message =
   | { op: "ws-close"; id: number; code?: number; reason?: string }
   /** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
   | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-alto-role"?: string; "x-alto-ai-refused"?: string; "x-alto-ai-since"?: string };
-
-/** The answer to an app whose own file was made at its word (serveBackend's `begun`), as the cloud answers a create, and to one whose couldn't be. */
-const madeAnswer = (id: string | undefined) => (id === undefined ? undefined : Response.json({ id, name: parseLiveWorkerId(id)?.name, role: "owner", host: CLOUD }, { status: 201 }));
-const refusedAnswer = (e: unknown) => (e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "try-again", "Alto couldn't make this file. It tries again."));
 
 export interface BackendFrame {
   /** An update may replace the bundle while the frame runs. */
@@ -63,7 +48,7 @@ export interface BackendFrame {
 }
 
 export function serveBackend(port: MessagePort, frame: BackendFrame): () => void {
-  const { current, onAiRefused, onAccess, onShareCall, cap, started, begun } = frame;
+  const { current, onAiRefused, onAccess, cap } = frame;
   const aborts = new Map<number, AbortController>();
   const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
@@ -72,57 +57,7 @@ export function serveBackend(port: MessagePort, frame: BackendFrame): () => void
     const abort = new AbortController();
     aborts.set(m.id, abort);
     try {
-      const url = backendUrl(m.path);
-      const path = url ? pathOf(url) : "";
-      const method = typeof m.method === "string" ? m.method.toUpperCase() : "";
-      let res: Response;
-      if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
-      else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
-      // A read-only frame (a file another app shows) makes no new file and joins no link either; what else it may, the host says.
-      else if (cap && method !== "GET" && method !== "HEAD" && /^\/actors(?:[/?]|$)|^\/actor\/[^/?]+\/_join(?:[/?]|$)/.test(path)) res = jsonError(403, "read-only", "This file is shown inside another app, read-only.");
-      else if (await joinedByShell(await current(), path.split("?")[0]!, method, m.body instanceof ArrayBuffer ? m.body : undefined)) res = Response.json({ joined: true });
-      else if (shellOnlyCall(path, method)) {
-        const sharing = shareCallOf(path);
-        if (sharing) {
-          onShareCall?.(decodeURIComponent(sharing));
-          res = jsonError(403, "shell-only", "Only Alto's Share sheet changes who a file is shared with. It opens for the person right after a click in the app.");
-        } else res = jsonError(403, "shell-only", "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.");
-      }
-      else if (m.body !== undefined && (!(m.body instanceof ArrayBuffer) || m.body.byteLength > MAX_BODY)) {
-        res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");
-      } else {
-        const making = method === "POST" && /^\/actors\//.test(path);
-        const made = making ? await begun?.().then(madeAnswer, refusedAnswer) : undefined;
-        if ((making && !made) || (path.startsWith("/server/") && (await current()).network)) await started(making);
-        abort.signal.throwIfAborted();
-        const app = await current();
-        const headers = new Headers();
-        for (const [k, v] of Array.isArray(m.headers) ? m.headers : []) {
-          if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k) && !isPlatformHeader(k)) headers.set(k, v);
-        }
-        // An older app's data call: its build's hosts are the person's to allow, as for one that asks its build first.
-        if (app.network && !controlCall(path, method)) await allowBuildNetwork(app, await buildOf(app));
-        const body = method === "GET" || method === "HEAD" ? undefined : m.body;
-        const targetActor = method !== "GET" && method !== "HEAD" ? liveWorkerOf(path) : undefined;
-        if (targetActor) dropWarmedInfo(targetActor);
-        // A warmed answer is the person's own role's: never a capped frame's.
-        const warmed = method === "GET" && ![...headers.keys()].length && !cap ? await takeWarmedInfo(app, path) : undefined;
-        if (cap) headers.set(ROLE_CAP_HEADER, cap);
-        abort.signal.throwIfAborted();
-        res =
-          made ??
-          warmed ??
-          (await routeLiveWorker(app, { method, path, headers, body, signal: abort.signal }, cloudSide(app))) ??
-          (await sendToCloud(app, url, method, headers, body, abort.signal));
-        if (
-          res.ok &&
-          method !== "GET" &&
-          method !== "HEAD" &&
-          /^\/(?:actors(?:\/|$)|actor\/[^/?]+\/_(?:join|members)(?:[/?]|$))/.test(path)
-        ) {
-          dropLiveWorkersCache(app.did);
-        }
-      }
+      const { path, res } = await frameRequest(m, frame, abort.signal);
       // For the shell, not the app.
       const refused = res.headers.get(AI_REFUSED_HEADER);
       const since = res.headers.get(AI_SINCE_HEADER);
