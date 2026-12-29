@@ -125,7 +125,7 @@ async function start(app: InstalledApp, host: string, { harness, model, effort, 
         return await threadOf(host, made.id, waits, gone);
       } catch (e) {
         // Closed while it was starting, or a yes there may still come: it shouldn't run unseen.
-        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => {});
+        if (gone.aborted || (e instanceof CallError && e.code === "late")) await endSession(undefined, made.id).catch(() => say(`Alto couldn't stop the agent it was starting on ${h.name}, so it may run there. End it on the Agents page.`, true));
         throw e;
       }
     },
@@ -161,7 +161,8 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
   }
 }
 
-const firstOf = (text: string) => (text.length > 140 ? `${text.slice(0, 140)}…` : text);
+/** The words as a notice has room for, and how many there are where it hasn't. */
+const firstOf = (text: string) => (text.length > 140 ? `${text.slice(0, 140)}… (${text.length.toLocaleString("en-US")} characters)` : text);
 /** Signs `own` for the agent of conversation `thread`, and waits until the computer has it. */
 async function command(host: string, thread: unknown, own: Own, over: AbortSignal): Promise<void> {
   const h = await writable(host);
@@ -172,12 +173,15 @@ async function command(host: string, thread: unknown, own: Own, over: AbortSigna
   if (over.aborted) throw NO_ACCESS();
   const sent = await sendCommand(s.id, host, own);
   // Alto says itself what went, over the app's page: words the person didn't write don't go unseen.
-  if (own.event === "message")
+  if (own.event === "message" && sent.answer?.state !== "refused") {
+    const agent = `${PROVIDER_NAMES[s.provider] ?? s.provider} on ${h.name}`;
     saySent({
-      text: `Sent to ${PROVIDER_NAMES[s.provider] ?? s.provider} on ${h.name}`,
+      text: sent.error ? `Goes to ${agent} once Alto reaches it` : `Sent to ${agent}`,
       words: firstOf(plainly(own.text).replace(/\s+/g, " ").trim()),
-      action: { label: "Stop", run: () => void command(host, thread, { event: "interrupt" }, new AbortController().signal).then(() => say(`${h.name} was asked to stop it.`), failed) },
+      // The agent and not its turn: words that wait would be read right after the turn that is cut.
+      action: { label: "Stop the agent", run: () => void endSession(undefined, s.id).then(() => say(`Alto ended ${agent}.`), failed) },
     });
+  }
   const now = await answered(s.id, host, sent, over);
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
