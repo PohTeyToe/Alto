@@ -8,7 +8,7 @@ import { mine } from "../../lib/brought";
 import { forkRefusal } from "../fork/fork";
 import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/dialog";
 import { Icon, type IconName } from "../../components/icon";
 import { newApp, newAppCard, newAppCards, newAppClose, newAppHead, newAppProblem, newAppScroll } from "../../components/looks";
 

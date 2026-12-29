@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { isIos } from "../lib/pwa";
-import { Dialog, dialogActions } from "./Dialog";
+import { Dialog, dialogActions } from "./dialog";
 import { FileInput } from "./FileInput";
 import { sheetLook } from "./looks";
 

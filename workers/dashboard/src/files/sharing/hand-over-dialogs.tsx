@@ -10,7 +10,7 @@ import { initials } from "./link-access";
 import { shownName } from "../../lib/shown-name";
 import { Avatar } from "../../components/Avatar";
 import { Button, ghostButton } from "../../components/button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/dialog";
 import { useArmed } from "../../components/useArmed";
 import { errorLine } from "../../components/looks";
 

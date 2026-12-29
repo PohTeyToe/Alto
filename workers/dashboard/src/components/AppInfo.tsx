@@ -10,7 +10,7 @@ import { LazyPart } from "./error-boundary";
 import { AppIcon } from "./app-icon";
 import { IconButton, ghostButton } from "./button";
 import { Icon } from "./icon";
-import { Dialog } from "./Dialog";
+import { Dialog } from "./dialog";
 import { Menu, MenuItem } from "./menu";
 import { HoverPreview } from "alto-ui/hover-preview";
 import { Tabs } from "./Tabs";

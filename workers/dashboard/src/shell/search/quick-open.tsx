@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { FileName } from "../../components/FileName";
 import { IconButton } from "../../components/button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/dialog";
 import { FoundPreview } from "./found-preview";
 import { Icon } from "../../components/icon";
 import { useIsMobile } from "../../components/Panels";

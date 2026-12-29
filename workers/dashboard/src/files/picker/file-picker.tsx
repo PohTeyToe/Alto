@@ -1,7 +1,7 @@
 import { byName } from "alto-ui/files";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FileName } from "../../components/FileName";
-import { Dialog, dialogActions } from "../../components/Dialog";
+import { Dialog, dialogActions } from "../../components/dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";

@@ -28,7 +28,7 @@ import { say } from "../../lib/say";
 import { hostsThat, useFiles } from "../../files/listing/use-files";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { startWork } from "../../lib/work";
-import { Dialog, dialogActions } from "../../components/Dialog";
+import { Dialog, dialogActions } from "../../components/dialog";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { appFieldError, nameField, sheetLook } from "../../components/looks";
 import { usePlaceGone } from "../updates/place-gone-notice";

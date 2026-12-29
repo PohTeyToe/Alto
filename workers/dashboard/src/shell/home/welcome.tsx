@@ -6,7 +6,7 @@ import { Glass } from "alto-ui/kit/glass";
 import type { AnyIcon } from "alto-ui/kit/icons";
 import { ListRow } from "alto-ui/kit/list-row";
 import { Button, IconButton, pillButton } from "../../components/button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/dialog";
 import { Icon } from "../../components/icon";
 import { guestDraftsOn } from "../../lib/guest";
 import { ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../../name";

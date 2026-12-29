@@ -22,7 +22,7 @@ import { refusedSignIn, type HostLogin } from "../../runtime/live-workers/host-c
 import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../../runtime/dbat/connect";
 import { Button, IconButton } from "../../components/button";
-import { Dialog } from "../../components/Dialog";
+import { Dialog } from "../../components/dialog";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem } from "../../components/menu";
 import { SharedFilesOwned } from "../../files/sharing/hand-over-dialogs";

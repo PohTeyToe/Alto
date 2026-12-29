@@ -31,7 +31,7 @@ import { signIn } from "../../account/sign-in/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "./link-access";
 import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
 import { Avatar } from "../../components/Avatar";
-import { Dialog, dialogActions } from "../../components/Dialog";
+import { Dialog, dialogActions } from "../../components/dialog";
 import { HandOverDialog } from "./hand-over-dialogs";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/icon";

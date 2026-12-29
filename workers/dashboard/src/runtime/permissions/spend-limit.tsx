@@ -2,7 +2,7 @@
 // info, Settings, the "reached its limit" notice) and today's spend.
 import { radioKeys } from "alto-ui/keys";
 import { shownName } from "../../lib/shown-name";
-import { Dialog, dialogActions } from "../../components/Dialog";
+import { Dialog, dialogActions } from "../../components/dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "../../components/app-icon";
 import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../../../../../packages/ai/src/limits";

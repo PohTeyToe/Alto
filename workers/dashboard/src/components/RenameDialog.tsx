@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EMOJI } from "../lib/emoji";
-import { Dialog, dialogActions } from "./Dialog";
+import { Dialog, dialogActions } from "./dialog";
 import { Icon } from "./icon";
 import { createAppGrid, nameField, sheetLook } from "./looks";
 

@@ -5,7 +5,7 @@ import { EMOJI } from "../lib/emoji";
 import { MAX_ICON_BYTES } from "../lib/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../developer/dev-store";
 import { AppIcon } from "../components/app-icon";
-import { Dialog, dialogActions } from "../components/Dialog";
+import { Dialog, dialogActions } from "../components/dialog";
 import { FileInput } from "../components/FileInput";
 import { ImageCropper, cropImage, type ImageCrop } from "../components/ImageCropper";
 import { Tabs } from "../components/Tabs";

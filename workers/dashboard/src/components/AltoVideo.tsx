@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { IconButton } from "./button";
-import { Dialog } from "./Dialog";
+import { Dialog } from "./dialog";
 import { Icon, IconSwap } from "./icon";
 import { Skeleton, SkeletonReveal } from "./skeleton-reveal";
 import { floatBar } from "./looks";
