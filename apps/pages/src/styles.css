@@ -74,11 +74,11 @@
 /* Ask Alto (alto-ui/ask-alto.css) steps aside for the panel at the page's right. */
 @media (min-width: 721px) {
   .page[data-panel] ~ :is(.chat, .chat-bubble) {
-    right: 320px;
+    --chat-aside: 304px;
   }
   /* The comments' panel is 32px wider than the others. */
   .page[data-panel="comments"] ~ :is(.chat, .chat-bubble) {
-    right: 352px;
+    --chat-aside: 336px;
   }
 }
 
@@ -107,7 +107,7 @@
   }
 }
 @media (min-width: 721px) and (max-width: 760px) {
-  .page[data-left][data-panel="comments"] ~ .app-btn {
+  .page[data-left]:is([data-panel="comments"], [data-panel="chat"]) ~ .app-btn {
     display: none;
   }
 }
@@ -837,7 +837,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   text-align: right;
 }
 
-/* A person's face, with a dot at its foot in their color: the same dot in the bar and in the panel. */
+/* A person's face, with a dot at its foot in their color while they are here: the same dot in the bar and in the panel. */
 .face {
   position: relative;
   display: block;
@@ -855,7 +855,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   background: var(--color);
   box-shadow: 0 0 0 1.5px var(--surface);
 }
-/* Who is here and Share, in one pill at the bar's end: each a button of its own inside it. The faces overlap, each
+/* The page's people and Share, in one pill at the bar's end: each a button of its own inside it. The faces overlap, each
    on a ring of the pill's own ground, the first on top, so that every one's dot shows. */
 .pill.share {
   gap: 0;
@@ -885,6 +885,16 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .faces > .face {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--surface);
+}
+/* Who hasn't the page open is paler, and has no dot. */
+.face[data-away]::after {
+  content: none;
+}
+.face[data-away] {
+  background: var(--surface);
+}
+.face[data-away] > .avatar {
+  opacity: 0.45;
 }
 .faces > .face:first-child {
   z-index: 3;
@@ -927,21 +937,34 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   font-size: 12px;
 }
 
-/* The panel's foot: its buttons, side by side and as wide as each other, stay at the bottom of the panel however
-   little is over them (the panel's body leaves that room under its parts). In a sheet they follow the settings. */
-.settings-foot {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  left: 16px;
-  flex-direction: row;
-}
-.settings-foot > .outline-btn {
+/* The settings' foot: its buttons, side by side and as wide as each other. */
+.panel-foot > .outline-btn {
   flex: 1;
   min-width: 0;
 }
-.is-sheet .settings-foot {
-  position: static;
+/* What there is to say about the page: a name and its value, a line each. */
+.facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.facts dt {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.facts dd {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .outline-btn[aria-disabled] {
   color: var(--ink-4);
@@ -972,6 +995,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   .page[data-panel="comments"] {
     padding-right: 344px;
   }
+  /* And Ask Alto's, as a panel, 48px (alto-ui/ask-alto.css). */
+  .page[data-panel="chat"] {
+    padding-right: 360px;
+  }
   .page[data-left] {
     padding-left: calc(var(--left-width, 296px) + 16px);
   }
@@ -980,17 +1007,130 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
     transition: none;
   }
 }
-/* What they set: the size of the page's words, and how wide the column is. */
-.page[data-size="small"] .doc {
-  font-size: 14px;
-  line-height: 22px;
+/* How this person likes pages: the size of their words, and how wide the column is. */
+.page[data-size="small"] {
+  --doc-size: 14px;
+  --doc-line: 22px;
 }
-.page[data-size="large"] .doc {
-  font-size: 17px;
-  line-height: 28px;
+.page[data-size="large"] {
+  --doc-size: 17px;
+  --doc-line: 28px;
 }
-.page[data-wide] .sheet {
+.page[data-width="narrow"] .sheet {
+  max-width: 640px;
+}
+.page[data-width="wide"] .sheet {
+  max-width: 1080px;
+}
+.page[data-width="full"] .sheet {
   max-width: none;
+}
+/* And how the page is set, for everyone on it (shared/doc.ts PageLook): its letters, the room between its lines and
+   its blocks, the color it stands on, what is in the middle, and its headings' numbers. */
+.page[data-font="serif"] {
+  --doc-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+.page[data-font="mono"] {
+  --doc-font: var(--mono);
+}
+.page[data-spacing="tight"] {
+  --doc-more: -3px;
+  --doc-gap: 1px;
+}
+.page[data-spacing="loose"] {
+  --doc-more: 4px;
+  --doc-gap: 7px;
+}
+[data-paper="gray"] {
+  --ground: color-mix(in srgb, var(--bg-gray) 36%, var(--surface));
+}
+[data-paper="brown"] {
+  --ground: color-mix(in srgb, var(--bg-brown) 36%, var(--surface));
+}
+[data-paper="orange"] {
+  --ground: color-mix(in srgb, var(--bg-orange) 36%, var(--surface));
+}
+[data-paper="yellow"] {
+  --ground: color-mix(in srgb, var(--bg-yellow) 36%, var(--surface));
+}
+[data-paper="green"] {
+  --ground: color-mix(in srgb, var(--bg-green) 36%, var(--surface));
+}
+[data-paper="blue"] {
+  --ground: color-mix(in srgb, var(--bg-blue) 36%, var(--surface));
+}
+[data-paper="purple"] {
+  --ground: color-mix(in srgb, var(--bg-purple) 36%, var(--surface));
+}
+[data-paper="pink"] {
+  --ground: color-mix(in srgb, var(--bg-pink) 36%, var(--surface));
+}
+[data-paper="red"] {
+  --ground: color-mix(in srgb, var(--bg-red) 36%, var(--surface));
+}
+/* What is sunken is a shade of that color, not a gray of its own. */
+[data-paper] .page {
+  --track: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.page[data-center] :is(.title, .details, .skill) {
+  text-align: center;
+}
+.page[data-center] :is(.page-icon, .wait-icon) {
+  margin-inline: auto;
+}
+.page[data-center] :is(.adds, .crumbs, .byline, .tags, .skill > p, .wait-title) {
+  justify-content: center;
+}
+.page[data-center] .adds {
+  margin-left: 0;
+}
+.page[data-center] :is(.details, .skill) {
+  padding-left: 28px;
+}
+.page[data-center] .tag-add {
+  flex: none;
+}
+.page[data-center] .tag-add > input {
+  field-sizing: content;
+  text-align: start;
+}
+.page[data-numbers] .doc {
+  counter-reset: h1 h2 h3;
+}
+.page[data-numbers] .blk[data-kind="h1"]:not([data-empty]) {
+  counter-increment: h1;
+  counter-reset: h2 h3;
+}
+.page[data-numbers] .blk[data-kind="h2"]:not([data-empty]) {
+  counter-increment: h2;
+  counter-reset: h3;
+}
+.page[data-numbers] .blk[data-kind="h3"]:not([data-empty]) {
+  counter-increment: h3;
+}
+/* A number starts at the page's highest heading, whichever that is. */
+.page[data-numbers] .blk:is([data-kind="h1"], [data-kind="h2"], [data-kind="h3"]):not([data-empty]) > :first-child::before {
+  margin-right: 0.5em;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.page[data-numbers] .blk[data-kind="h1"] > :first-child::before {
+  content: counter(h1);
+}
+.page[data-numbers="1"] .blk[data-kind="h2"] > :first-child::before {
+  content: counter(h1) "." counter(h2);
+}
+.page[data-numbers="1"] .blk[data-kind="h3"] > :first-child::before {
+  content: counter(h1) "." counter(h2) "." counter(h3);
+}
+.page[data-numbers="2"] .blk[data-kind="h2"] > :first-child::before {
+  content: counter(h2);
+}
+.page[data-numbers="2"] .blk[data-kind="h3"] > :first-child::before {
+  content: counter(h2) "." counter(h3);
+}
+.page[data-numbers="3"] .blk[data-kind="h3"] > :first-child::before {
+  content: counter(h3);
 }
 
 /* An empty page's way in, in the look of Alto's Home when empty: two quiet outline buttons side by side, in the middle
@@ -1072,7 +1212,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .template-title {
   display: block;
   margin-bottom: 8px;
-  font: 500 32px/40px var(--font);
+  font: 500 32px/40px var(--doc-font, var(--font));
 }
 .template-sheet > .tag {
   margin-bottom: 10px;
@@ -1124,7 +1264,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   margin-bottom: 8px;
   overflow: hidden;
   resize: none;
-  font: 500 32px/40px var(--font);
+  font: 500 32px/40px var(--doc-font, var(--font));
   letter-spacing: -0.02em;
 }
 .title::placeholder {
@@ -1134,7 +1274,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 /* The blocks. The space between two is inside them, so the pointer is always on one. */
 .doc {
   min-height: 30px;
-  font: 400 15px/24px var(--font);
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -1142,25 +1282,25 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 }
 .blk {
   position: relative;
-  padding: 3px 0;
+  padding: var(--doc-gap, 3px) 0;
   scroll-margin: 96px 0 64px;
 }
 .blk[data-kind="h1"] {
   padding-top: 28px;
-  font: 500 26px/32px var(--font);
+  font: 500 26px/32px var(--doc-font, var(--font));
   letter-spacing: -0.015em;
 }
 .blk[data-kind="h2"] {
   padding-top: 22px;
-  font: 500 21px/28px var(--font);
+  font: 500 21px/28px var(--doc-font, var(--font));
   letter-spacing: -0.01em;
 }
 .blk[data-kind="h3"] {
   padding-top: 14px;
-  font: 500 17px/24px var(--font);
+  font: 500 17px/24px var(--doc-font, var(--font));
 }
 .doc > .blk:first-child {
-  padding-top: 3px;
+  padding-top: var(--doc-gap, 3px);
 }
 
 /* A list's row: what marks it is drawn in the room before its words, a step further in for each step it is set in. */
@@ -1202,7 +1342,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .blk[data-kind="todo"]::before {
   content: "";
   position: absolute;
-  top: calc(3px + (1lh - 16px) / 2);
+  top: calc(var(--doc-gap, 3px) + (1lh - 16px) / 2);
   left: calc(var(--in, 0px) + 4px);
   width: 16px;
   height: 16px;
@@ -1231,7 +1371,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .doc .blk[data-kind="todo"]:is(:not([data-empty]), [data-checked])::after {
   content: "";
   position: absolute;
-  top: calc(3px + (1lh - 12px) / 2);
+  top: calc(var(--doc-gap, 3px) + (1lh - 12px) / 2);
   bottom: auto;
   left: calc(var(--in, 0px) + 6px);
   width: 12px;
@@ -1376,18 +1516,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   z-index: 1;
   height: 0;
   color: var(--ink-3);
-  font: 400 15px/24px var(--font);
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
 }
 .drawn-mark[hidden] {
   display: none;
-}
-.page[data-size="small"] .drawn-mark {
-  font-size: 14px;
-  line-height: 22px;
-}
-.page[data-size="large"] .drawn-mark {
-  font-size: 17px;
-  line-height: 28px;
 }
 .callout-icon {
   position: absolute;
@@ -1561,7 +1693,7 @@ button.callout-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [
   padding: 10px 16px;
   overflow-x: auto;
   border-radius: 12px;
-  font: 400 15px/24px var(--font);
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
@@ -1583,12 +1715,6 @@ button.callout-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [
 .math-empty {
   color: var(--ink-4);
 }
-.page[data-size="small"] .math {
-  font-size: 14px;
-}
-.page[data-size="large"] .math {
-  font-size: 17px;
-}
 /* Where what is drawn over blocks is placed from (main.tsx's Drawn): the top of the page's blocks, taking no room
    of its own. */
 .drawn {
@@ -1607,19 +1733,11 @@ button.callout-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [
 .drawn-table {
   position: absolute;
   z-index: 1;
-  font: 400 15px/24px var(--font);
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
   cursor: default;
 }
 .drawn-table[hidden] {
   display: none;
-}
-.page[data-size="small"] .drawn-table {
-  font-size: 14px;
-  line-height: 22px;
-}
-.page[data-size="large"] .drawn-table {
-  font-size: 17px;
-  line-height: 28px;
 }
 /* And in a template's picture: rows of cells with a hairline between them, the first row sunken. */
 .template-table {
@@ -1959,7 +2077,7 @@ code.blk {
     padding: 0 4px;
   }
   .title {
-    font: 500 28px/34px var(--font);
+    font: 500 28px/34px var(--doc-font, var(--font));
   }
   .wait-title {
     height: 34px;

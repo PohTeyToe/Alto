@@ -4,6 +4,7 @@
 // about as that is then, so one that fails or is stopped leaves nothing but what it changed, and can be sent again.
 import { alto, CloudError, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
 import { useRef, useSyncExternalStore } from "react";
+import { assistantLook } from "./assistant-look";
 import type { Attached } from "./attach";
 import { ownKept, type Follow, type Own } from "./storage/own-kept";
 
@@ -25,8 +26,12 @@ export type Turn = {
   state: "working" | "done" | "stopped" | "cut" | "failed";
   error?: { code: string; message: string };
 };
+/** A chat from before, which can be gone on with. `at`: when it was left. */
+export type Talk = { id: string; at: number; turns: Turn[] };
 type State = {
   turns: Turn[];
+  /** The other chats about this file, the last one left first. */
+  past: Talk[];
   /** What is written and not sent. */
   words: string;
   files: Given[];
@@ -39,14 +44,14 @@ type State = {
 /** What a message is asked with. `input`: what goes with its words, the words in it. */
 export type Job = { system: string; input: string; tools: LanguageModelTool[] };
 
-/** The model that answers: Alto's provider maps the name, or picks its own. */
-const MODEL = "claude-sonnet-5-6";
 /** What the model writes at once at most, in tokens, and how many times in a row it may use its tools. */
 const TOKENS = 16_000;
 const CALLS = 40;
 /** How much of what was said goes along with the next message, how much of it is kept, and the most a message or a tool's answer brings, in characters. */
 const SAID = 200_000;
 const KEPT = 400_000;
+/** The most chats from before that are kept. They have KEPT to share. */
+const TALKS = 20;
 export const WHOLE = 240_000;
 /** What a picture counts for among the characters: four go with a message, and as many from before it beside a talk's words, within the 4 MB Alto takes. */
 const PICTURE = 45_000;
@@ -68,9 +73,18 @@ function newest(turns: Turn[]): Turn[] {
   return last;
 }
 
+/** Chats from before, as many as there is room to keep. */
+function newestTalks(past: Talk[]): Talk[] {
+  let room = KEPT;
+  return past.slice(0, TALKS).filter((talk) => (room -= JSON.stringify(talk).length) >= 0);
+}
+/** What a chat is called: how it began. Undefined with nothing said. */
+export const nameOfChat = (turns: readonly Turn[]): string | undefined => turns[0] && (turns[0].words.replace(/\s+/g, " ").trim().slice(0, 80) || turns[0].files?.[0]?.name || "Chat");
+
 /** An app's own extends it, with what a message is asked with. */
 export abstract class Assistant {
   readonly #key: string;
+  readonly #talks: string;
   readonly #own: Own;
   #state: State;
   /** It is open because it was when the page closed, not by a press just now: it takes no focus from what the person does. */
@@ -81,21 +95,24 @@ export abstract class Assistant {
   /** `file`: the one it is about, "" for none. */
   constructor(file: string) {
     this.#key = `chat.${file}`;
+    this.#talks = `chats.${file}`;
     const left = () => {
       this.clear();
-      this.set({ words: "", files: [], open: false });
+      this.set({ past: [], words: "", files: [], open: false });
     };
     // What they said before comes first, then what they said here since the page opened.
     const known: Follow["known"] = (before) => {
       const was = before<Partial<State>>(this.#key);
-      const { turns, words, files, open } = this.#state;
+      const { turns, past, words, files, open } = this.#state;
+      const talks = (before<Talk[]>(this.#talks) ?? []).filter((talk) => !past.some((one) => one.id === talk.id));
+      if (talks.length) this.set({ past: newestTalks([...past, ...talks]) });
       this.cameBack = !open && was?.open === true;
       if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true });
     };
     this.#own = ownKept({ left, known });
     const was = this.#own.kept<Partial<State>>(this.#key);
     // What was being answered when the page closed was stopped by that.
-    this.#state = { turns: (was?.turns ?? []).map(halted), words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, news: false };
+    this.#state = { turns: (was?.turns ?? []).map(halted), past: this.#own.kept<Talk[]>(this.#talks) ?? [], words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, news: false };
   }
   /** Its tools say what each did with `did`. */
   protected abstract job(turn: Turn, did: (part: Part) => void): Job | Promise<Job>;
@@ -112,6 +129,7 @@ export abstract class Assistant {
   set(patch: Partial<State>) {
     if (Object.entries(patch).every(([k, v]) => Object.is(this.#state[k as keyof State], v))) return;
     this.#state = { ...this.#state, ...patch };
+    if (patch.past) this.#own.keep(this.#talks, patch.past.length ? patch.past : undefined);
     const { turns, words, files, open } = this.#state;
     this.#own.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open } : undefined);
     for (const fn of [...this.#hear]) fn();
@@ -146,6 +164,14 @@ export abstract class Assistant {
   clear() {
     this.stop();
     this.set({ turns: [], news: false });
+  }
+  /** Goes to a chat from before, or with none to a new one. The one that was here is kept among them, and what was being answered in it stops. */
+  turnTo(id?: string) {
+    this.stop();
+    const { turns, past } = this.#state;
+    const to = past.find((talk) => talk.id === id);
+    const here = turns.length ? [{ id: crypto.randomUUID(), at: Date.now(), turns: newest(turns.map(halted)) }] : [];
+    this.set({ turns: to?.turns ?? [], past: newestTalks([...here, ...past.filter((talk) => talk !== to)]), news: false });
   }
 
   #find(id: string): Turn | undefined {
@@ -220,9 +246,12 @@ async function converse(saying: Saying): Promise<boolean> {
 async function say({ system, said, input, signal, tools, onText }: Saying): Promise<boolean> {
   let cut = false;
   let paused = false;
+  const { model, thinking } = assistantLook();
   const session = await alto.LanguageModel.create({
-    model: MODEL,
-    maxOutputTokens: TOKENS,
+    model,
+    // What it thinks counts among what it writes.
+    maxOutputTokens: thinking === "high" ? 2 * TOKENS : TOKENS,
+    ...(thinking && { thinkingEffort: thinking }),
     expectedInputs: [{ type: "text" }, { type: "image" }],
     initialPrompts: [{ role: "system", content: system }, ...said],
     tools,

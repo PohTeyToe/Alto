@@ -24,15 +24,7 @@
   position: relative;
   z-index: 2;
   height: 0;
-  font: 400 15px/24px var(--font);
-}
-.page[data-size="small"] .comment-marks {
-  font-size: 14px;
-  line-height: 22px;
-}
-.page[data-size="large"] .comment-marks {
-  font-size: 17px;
-  line-height: 28px;
+  font: 400 var(--doc-size, 15px)/calc(var(--doc-line, 24px) + var(--doc-more, 0px)) var(--doc-font, var(--font));
 }
 /* A thread's face, in the page's right margin on the line of its words. Several threads on one line: how many. */
 .comment-marker {

@@ -1,8 +1,9 @@
 /* Ask Alto (ask-alto.tsx), after aiellie.apps' Decks: its bubble (the kit's AgentDots) in the window's lower right corner, and the card it opens
-   there. In a narrow window the card is as wide as the window. An app with a panel at the right moves both aside for it. */
+   there. In a narrow window the card is as wide as the window. An app with a panel at the right moves both aside for it:
+   --chat-aside is the room that panel takes. */
 .chat-bubble {
   position: absolute;
-  right: 16px;
+  right: calc(var(--chat-aside, 0px) + 16px);
   bottom: 16px;
   z-index: 20;
   transition: right 300ms var(--ease);
@@ -37,7 +38,7 @@
 
 .chat {
   position: absolute;
-  right: 16px;
+  right: calc(var(--chat-aside, 0px) + 16px);
   bottom: 16px;
   z-index: 20;
   display: flex;
@@ -53,6 +54,33 @@
   animation: chat 200ms var(--ease);
   transition: right 300ms var(--ease);
 }
+/* Dragged by its head, it is where it was let go, inside the page and beside a panel, however small the window is made. */
+.chat.is-moved {
+  right: clamp(calc(var(--chat-aside, 0px) + 8px), var(--chat-right), calc(100% - 380px));
+  bottom: clamp(8px, var(--chat-bottom), calc(100% - min(520px, 100% - 68px) - 8px));
+}
+.chat.is-moved:has(.chat-welcome) {
+  bottom: clamp(8px, var(--chat-bottom), calc(100% - 200px));
+}
+.chat[data-held] {
+  transition: none;
+}
+/* As a panel it stands where the kit's panels do, as high as they are and coming in as they do. */
+.chat.is-panel {
+  top: 53px;
+  right: 8px;
+  bottom: 8px;
+  width: 344px;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  animation: chat-panel 300ms var(--ease);
+}
+@keyframes chat-panel {
+  from {
+    translate: calc(100% + 8px) 0;
+  }
+}
 @keyframes chat {
   from {
     opacity: 0;
@@ -60,7 +88,8 @@
   }
 }
 @media (max-width: 720px) {
-  .chat {
+  .chat,
+  .chat.is-moved {
     right: 8px;
     bottom: 8px;
     width: calc(100% - 16px);
@@ -90,6 +119,48 @@
 }
 .chat-head > .ib {
   color: var(--ink-3);
+}
+
+/* With all of it, its buttons are first and its name has a menu. The card is dragged by what is left of the head. */
+.chat-head.is-whole {
+  gap: 0;
+  padding: 0 14px 0 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.is-whole > .chat-name {
+  min-width: 0;
+  margin: 0 auto 0 4px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.chat-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 721px) {
+  .chat:not(.is-panel) > .is-whole {
+    cursor: grab;
+  }
+  .chat[data-held] > .is-whole {
+    cursor: grabbing;
+  }
+}
+/* A panel's name is first and its buttons last, as the others' are. */
+.is-panel > .chat-head {
+  padding: 0 8px;
+}
+.is-panel > .chat-head > .chat-name {
+  order: -2;
+}
+.is-panel > .chat-head > .chat-spin {
+  order: -1;
+  margin-right: 8px;
+}
+.is-panel > .chat-head > .ib:first-child {
+  order: 1;
 }
 
 /* What is said */
@@ -279,6 +350,9 @@
 }
 .chat-field > .ib {
   color: var(--ink-2);
+}
+.chat-field > .ib + .ib {
+  margin-left: -4px;
 }
 .chat-field > .is-hearing {
   color: var(--danger-ink);

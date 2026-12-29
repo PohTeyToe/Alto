@@ -79,6 +79,15 @@ export type Block = {
   icon?: string;
 };
 
+/**
+ * How a page is set, for everyone on it. Each is left out for the plain one. `font`: the letters its words are in. `spacing`:
+ * the room between its lines and blocks. `paper`: the color it stands on. `numbers`: its headings are numbered. `center`:
+ * its icon, title and details are in the middle of the column.
+ */
+export type PageLook = { font?: (typeof FONTS)[number]; spacing?: (typeof SPACINGS)[number]; paper?: Color; numbers?: true; center?: true };
+export const FONTS = ["serif", "mono"] as const;
+export const SPACINGS = ["tight", "loose"] as const;
+
 export type Page = {
   title: string;
   /** What stands beside the title: one emoji, or one of the page's own glyphs by name ("glyph:rocket"). "" for none. */
@@ -93,6 +102,7 @@ export type Page = {
   parent: string;
   /** Whether its details show under its title, for everyone on it: its tags, when it was made and by whom. */
   details: boolean;
+  look: PageLook;
   /** Its tags, in the order they were given: a word or a few each. */
   tags: string[];
   /** On a page that is a skill, a way of doing something written down for agents: what it does and when to use it. Null on any other page. */
@@ -107,12 +117,12 @@ export type Page = {
 };
 
 /** A page with nothing on it yet, as a new file is. */
-export const emptyPage = (): Page => ({ title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, tags: [], skill: null, created: 0, author: "", blocks: {}, order: [], files: {} });
+export const emptyPage = (): Page => ({ title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, look: {}, tags: [], skill: null, created: 0, author: "", blocks: {}, order: [], files: {} });
 
 /** The assistant's page header and both read tools share these fields. The live state also carries comments and peers. */
 export function metadataOf(page: Page): Omit<Page, "blocks" | "order" | "files"> {
-  const { title, icon, cover, coverMotion, pinned, parent, details, tags, skill, created, author } = page;
-  return { title, icon, cover, coverMotion, pinned, parent, details, tags, skill, created, author };
+  const { title, icon, cover, coverMotion, pinned, parent, details, look, tags, skill, created, author } = page;
+  return { title, icon, cover, coverMotion, pinned, parent, details, look, tags, skill, created, author };
 }
 
 /**
@@ -147,6 +157,8 @@ export type Edit = {
   /** "" makes it a page of its own. */
   parent?: string;
   details?: boolean;
+  /** What changes in how it is set: null for the plain one again. What isn't named stays. */
+  look?: { [K in keyof PageLook]: PageLook[K] | null };
   /** All of its tags, as they are to be. */
   tags?: string[];
   /** What the skill does and when to use it, which makes the page a skill. Null makes it an ordinary page. */
@@ -441,6 +453,26 @@ export function revsOf(page: Pick<Page, "blocks" | "files">, edit: Edit): { revs
 /** Whether two blocks hold the same. */
 export const same = (a: Block | undefined, b: Block | undefined): boolean => a === b || (!!a && !!b && a.id === b.id && a.kind === b.kind && a.text === b.text && a.checked === b.checked && a.indent === b.indent && sameLook(a, b));
 
+/** What changes in how a page is set, read from what a caller sent. false is as good as null: the plain one. */
+function readLook(input: unknown): NonNullable<Edit["look"]> {
+  const e = (typeof input === "object" && input ? input : {}) as { [K in keyof PageLook]?: unknown };
+  const look: NonNullable<Edit["look"]> = {};
+  const one = <T extends string>(key: string, value: unknown, all: readonly T[]): T | null => {
+    if (value === null) return null;
+    if (!all.includes(value as T)) throw new Error(`look.${key} is one of ${all.join(", ")}, or null for the plain one.`);
+    return value as T;
+  };
+  if (e.font !== undefined) look.font = one("font", e.font, FONTS);
+  if (e.spacing !== undefined) look.spacing = one("spacing", e.spacing, SPACINGS);
+  if (e.paper !== undefined) look.paper = one("paper", e.paper, COLORS);
+  for (const key of ["numbers", "center"] as const) {
+    if (e[key] === undefined) continue;
+    if (e[key] !== null && typeof e[key] !== "boolean") throw new Error(`look.${key} is true or false.`);
+    look[key] = e[key] ? true : null;
+  }
+  return look;
+}
+
 /**
  * An Edit read from what a caller sent, for the page it is about to change: only what a page holds, within MAX, and
  * nothing empty. Throws an Error that says what is wrong with it.
@@ -507,6 +539,7 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
     edit[flag] = e[flag];
   }
+  if (e.look !== undefined) edit.look = readLook(e.look);
   const full = `A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`;
   if (Array.isArray(e.put) && e.put.length > MAX.blocks) throw new Error(full);
   const put = list(e.put, "put").map(block);
@@ -691,6 +724,8 @@ export function apply(page: Page, edit: Edit): Set<string> {
   if (edit.pinned !== undefined && edit.pinned !== page.pinned) page.pinned = edit.pinned;
   if (edit.parent !== undefined && edit.parent !== page.parent) page.parent = edit.parent;
   if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
+  // A file still served by a build from before pages had looks says none.
+  if (edit.look !== undefined) page.look = Object.fromEntries(Object.entries({ ...page.look, ...edit.look }).filter(([, to]) => to !== null));
   if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
   if (edit.skill !== undefined && edit.skill !== page.skill) page.skill = edit.skill;
   for (const path of Object.keys(edit.files ?? {})) {

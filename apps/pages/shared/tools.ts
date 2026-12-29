@@ -2,7 +2,7 @@
 // and the assistant in the page, which changes the page as the person it works for (src/assistant.ts). One wording, so
 // an agent and the assistant are told the same thing about the same page.
 import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
-import { COLORS, COMMENTS, KINDS, MAX, PROJECT } from "./doc";
+import { COLORS, COMMENTS, FONTS, KINDS, MAX, PROJECT, SPACINGS } from "./doc";
 import { GLYPHS } from "./glyphs";
 
 export const INLINE = "Inline Markdown: **bold**, *italic*, <u>underline</u>, ~~struck~~, ==highlighted==, `code`, [words](https://…), [a page's name](page:<that page's file id>) for a link to another of the person's pages, [@their name](person:<their id>) for somebody the page is shared with, tagged (an id is one read gives, such as a comment's author), [Dec 26, 2026](date:2026-12-26) for a day, which people change in a calendar, <color red>words in a color</color> and <bg yellow>words on one</bg> (gray, brown, orange, yellow, green, blue, purple, pink or red); a backslash before one of \\ * ~ ` [ ] < = writes it plainly.";
@@ -72,6 +72,17 @@ export const EDIT = {
       tags: { type: "array", items: { type: "string" }, description: `All of the page's tags, as they are to be: at most ${MAX.tags}, each one line of at most ${MAX.tag} characters.` },
       skill: { type: ["string", "null"], description: `What the skill does and when to use it, in one line of at most ${MAX.skill} characters: it makes the page a skill. null makes it an ordinary page.` },
       details: { type: "boolean", description: "Whether the page's details show under its title: its tags, when it was made and by whom." },
+      look: {
+        type: "object",
+        description: "How the page is set, for everyone on it. Only what is named changes, and null is the plain one again. numbers: its headings are numbered. center: its icon and title are in the middle.",
+        properties: {
+          font: { type: ["string", "null"], enum: [...FONTS, null] },
+          spacing: { type: ["string", "null"], enum: [...SPACINGS, null] },
+          paper: { type: ["string", "null"], enum: [...COLORS, null], description: "The color it stands on." },
+          numbers: { type: ["boolean", "null"] },
+          center: { type: ["boolean", "null"] },
+        },
+      },
       put: { type: "array", items: BLOCK },
       place: { type: "array", items: { type: "object", properties: { id: { type: "string" }, after: { type: ["string", "null"] } }, required: ["id", "after"] } },
       remove: { type: "array", items: { type: "string" } },

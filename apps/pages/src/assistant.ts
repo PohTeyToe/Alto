@@ -3,6 +3,7 @@
 // each change is drawn at once and is theirs to undo.
 import type { LanguageModelTool, LiveWorkerProfile } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, WHOLE, type Job, type Part, type Turn } from "alto-ui/assistant";
+import { assistantLook } from "alto-ui/assistant-look";
 import { notDone } from "alto-ui/as-seen";
 import { fileRevs, metadataOf, readEdit, revOf, revsOf, unreadIn, type Block, type Comment, type Edit, type Page } from "../shared/doc";
 import { EDIT, GUIDE, READ } from "../shared/tools";
@@ -20,7 +21,8 @@ const SHORT = 160;
 class PageAssistant extends Assistant {
   desk!: Desk;
   protected job(turn: Turn, did: (part: Part) => void): Job {
-    return { system: SYSTEM + (this.desk.canEdit ? EDITS : READS), input: inputOf(this.desk, turn), tools: toolsOf(() => this.desk, did) };
+    const asks = !!assistantLook().asks;
+    return { system: SYSTEM + (!this.desk.canEdit ? READS : asks ? ASKS : EDITS), input: inputOf(this.desk, turn), tools: toolsOf(() => this.desk, did, asks) };
   }
 }
 
@@ -48,6 +50,8 @@ const EDITS = `
 - You can't see the pictures on the page, search the web, or open pages of theirs they haven't attached.`;
 const READS = `
 - They can look at this page and not change it, and so can you. When they ask for a change, say that only the page's owner and its editors can make one, and offer the words here in the chat instead.`;
+const ASKS = `
+- They have set this chat to Ask: you read the page and change nothing. When they ask for a change, write the words here in the chat, and say that you can make it once they pick Edit under Mode, in the options beside the message field.`;
 
 /** The page as the editor has it now, which is ahead of what the file last said by what was just typed or edited. */
 function pageOf(desk: Desk): Page {
@@ -99,6 +103,7 @@ function didOf(edit: Edit, before: Page): string {
     edit.tags !== undefined && (edit.tags.length ? "changed the page's tags" : "removed all tags"),
     edit.skill !== undefined && (edit.skill === null ? "made it an ordinary page" : before.skill === null ? "made the page a skill" : "changed when to use the skill"),
     edit.details !== undefined && (edit.details ? "showed the page's details" : "hid the page's details"),
+    edit.look !== undefined && "changed how the page looks",
     (edit.pinned !== undefined || edit.parent !== undefined || edit.coverMotion !== undefined) && "changed how the page is kept",
   ].filter((said): said is string => !!said);
   const line = did.length > 1 ? `${did.slice(0, -1).join(", ")} and ${did.at(-1)}` : (did[0] ?? "changed nothing");
@@ -106,7 +111,7 @@ function didOf(edit: Edit, before: Page): string {
 }
 
 /** The page's tools for the model: who can't change the page gets none that does. `did` hears what each one did. */
-function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool[] {
+function toolsOf(desk: () => Desk, did: (part: Part) => void, asks: boolean): LanguageModelTool[] {
   const tool = tooling(did, "Ask for less: read takes the blocks (ids) and files (files) to give, and leaves the comments out with comments: false.");
   const read = tool({
     name: "read",
@@ -162,5 +167,5 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       }
     },
   });
-  return desk().canEdit ? [read, edit] : [read];
+  return desk().canEdit && !asks ? [read, edit] : [read];
 }

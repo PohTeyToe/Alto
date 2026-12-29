@@ -504,14 +504,15 @@ export class Editor {
       // Lexical runs the root's after every other, once for all an update did, before it draws any of it.
       editor.registerNodeTransform(RootNode, () => this.#check()),
       registerList(editor),
-      registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]),
       editor.registerCommand(PASTE_COMMAND, (e) => this.#paste(e), COMMAND_PRIORITY_HIGH),
       // Undo asked for some other way than its keys (a menu, a shake): the page's own, as the keys'.
       editor.registerCommand(UNDO_COMMAND, () => (this.undo(), true), COMMAND_PRIORITY_HIGH),
       editor.registerCommand(REDO_COMMAND, () => (this.undo(true), true), COMMAND_PRIORITY_HIGH),
       editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => this.#updated(tags, dirtyElements.size > 0 || dirtyLeaves.size > 0)),
       () => stop.abort(),
+      () => this.shortcuts(false),
     );
+    this.shortcuts(true);
     editor.update(() => this.#build([START]), { tag: REMOTE, discrete: true });
     editor.setRootElement(root);
     // The first row has its element only now: it is dressed here, or an empty page's line would never say what it is for.
@@ -530,6 +531,14 @@ export class Editor {
     if (can === this.#editable && this.#editor.isEditable() === can) return;
     this.#editable = can;
     this.#editor.setEditable(can);
+  }
+
+  #shortcuts?: () => void;
+  /** Whether Markdown that is typed turns into what it stands for. */
+  shortcuts(on: boolean) {
+    if (on === !!this.#shortcuts) return;
+    this.#shortcuts?.();
+    this.#shortcuts = on ? registerMarkdownShortcuts(this.#editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]) : undefined;
   }
 
   #block(id: string): Block | undefined {

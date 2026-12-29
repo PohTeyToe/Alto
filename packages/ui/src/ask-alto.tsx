@@ -1,16 +1,19 @@
 // Ask Alto, an assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
 // right corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
-// it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline).
+// it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline). An app that says `more` has the whole of it: the chats from
+// before in its title's menu, a menu of how it answers, and a card that is dragged anywhere or is a panel beside the page.
 import { alto } from "@alto-os/sdk";
-import { Add01Icon, ArrowUp02Icon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { isBusy, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
+import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
+import { agoShort } from "./ago";
+import { MODELS, setAssistantLook, THINKING, useAssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { errorText } from "./error-text";
 import { commitFirst, composing, escapes } from "./keys";
-import { AgentDots, ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
+import { AgentDots, ComposerFiles, cx, Icon, IconButton, Item, keep, Line, Menu, Notice, ShimmerText, Sub, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { AltoLogo } from "./kit/logos";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
 import { useFoot } from "./use-foot";
@@ -44,7 +47,16 @@ type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
 const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: () => null, pick: () => undefined };
 const useNothing: UseOffers = () => NOTHING;
 
-export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers = useNothing }: { assistant: Assistant; useOffers?: UseOffers } & Words) {
+/** The whole of it. `room`: there is room for a panel beside the page. `menu`: the app's own rows in the menu of how it answers. */
+type More = { room: boolean; menu?: ReactNode };
+/** Whether the chat is open as a panel, which the page leaves its room. `room`: as `More` has it. */
+export function useDocked(assistant: Assistant, room: boolean): boolean {
+  const open = useAssistant(assistant, (a) => a.open);
+  const { panel } = useAssistantLook();
+  return open && room && !!panel;
+}
+
+export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers = useNothing, more }: { assistant: Assistant; useOffers?: UseOffers; more?: More } & Words) {
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -52,6 +64,10 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
   // The keyboard goes where the chat's new shape is, after a key; a press of the mouse leaves it be.
   const focus = useRef(false);
   const bubble = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const { at } = useAssistantLook();
+  const docked = useDocked(assistant, !!more?.room);
+  const drag = useDrag(card, !!more?.room && !docked);
   useLayoutEffect(() => {
     if (!open && focus.current) bubble.current?.focus();
     focus.current = false;
@@ -68,29 +84,160 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
     focus.current = keys;
     assistant.set({ open: false });
   };
+  const moved = !!more?.room && !docked && !!at;
   return (
     <section
-      className="chat"
+      ref={card}
+      className={cx("chat", docked && "is-panel", moved && "is-moved")}
+      style={moved ? ({ "--chat-right": `${at.right}px`, "--chat-bottom": `${at.bottom}px` } as CSSProperties) : undefined}
       role="dialog"
       aria-label="Ask Alto"
       onKeyDown={(e) => {
-        if (!escapes(e) || e.defaultPrevented) return;
+        // A menu opened from it has the first Escape.
+        if (!escapes(e) || e.defaultPrevented || (e.target as Element).closest("[popover]")) return;
         e.preventDefault();
         away(true);
       }}
     >
-      <header className="chat-head">
-        <Icon name={AltoLogo} size={18} />
-        <span className="chat-title">Ask Alto</span>
-        {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
-        {said && <IconButton icon={PencilEdit02Icon} label="New chat" side="top" onClick={() => assistant.clear()} />}
-        <IconButton icon={MinusSignIcon} label="Minimize" side="top" onClick={(e) => away(!e.detail)} />
-      </header>
+      {more ? (
+        <header className="chat-head is-whole" {...drag}>
+          <IconButton icon={docked ? Cancel01Icon : MinusSignIcon} label={docked ? "Close" : "Minimize"} side={docked ? "bottom" : "top"} onClick={(e) => away(!e.detail)} />
+          {more.room && <IconButton icon={docked ? PictureInPictureOnIcon : SidebarRightIcon} label={docked ? "Float over the page" : "Open as panel"} side={docked ? "bottom" : "top"} onClick={() => setAssistantLook({ panel: !docked })} />}
+          <Chats assistant={assistant} />
+          {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
+        </header>
+      ) : (
+        <header className="chat-head">
+          <Icon name={AltoLogo} size={18} />
+          <span className="chat-title">Ask Alto</span>
+          {busy && <span className="spin chat-spin" role="status" aria-label="Working" />}
+          {said && <IconButton icon={PencilEdit02Icon} label="New chat" side="top" onClick={() => assistant.clear()} />}
+          <IconButton icon={MinusSignIcon} label="Minimize" side="top" onClick={(e) => away(!e.detail)} />
+        </header>
+      )}
       <Messages assistant={assistant} about={about} starts={starts} />
-      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} />
+      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} more={more} moved={moved} />
     </section>
   );
 });
+
+/** The card is dragged by its head, and stays inside the page. Two presses put it back in the corner. */
+function useDrag(card: { current: HTMLElement | null }, on: boolean) {
+  /** Where the pointer is from the card's lower right corner, and the card's room, as the drag began. */
+  const held = useRef<{ x: number; y: number; right: number; bottom: number; width: number; height: number }>(undefined);
+  const to = useRef<{ right: number; bottom: number }>(undefined);
+  if (!on) return {};
+  const end = () => {
+    held.current = undefined;
+    delete card.current?.dataset.held;
+    if (to.current) setAssistantLook({ at: to.current });
+    to.current = undefined;
+  };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (e.button || !e.isPrimary || (e.target as Element).closest("button")) return;
+      const box = card.current!.getBoundingClientRect();
+      const page = (card.current!.offsetParent ?? document.documentElement).getBoundingClientRect();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      held.current = { x: box.right - e.clientX, y: box.bottom - e.clientY, right: page.right, bottom: page.bottom, width: page.width - box.width - EDGE, height: page.height - box.height - EDGE };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const from = held.current;
+      if (!from) return;
+      const within = (far: number, most: number) => Math.round(Math.max(EDGE, Math.min(far, most)));
+      const now = { right: within(from.right - e.clientX - from.x, from.width), bottom: within(from.bottom - e.clientY - from.y, from.height) };
+      to.current = now;
+      // On the card itself: nothing in it is drawn again for each step.
+      const self = card.current!;
+      self.dataset.held = "";
+      self.classList.add("is-moved");
+      self.style.setProperty("--chat-right", `${now.right}px`);
+      self.style.setProperty("--chat-bottom", `${now.bottom}px`);
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onDoubleClick: (e: { target: EventTarget }) => !(e.target as Element).closest("button") && setAssistantLook({ at: undefined }),
+  };
+}
+/** The least there is between the card and the page's edge. */
+const EDGE = 8;
+
+/** The chat's name, and in its menu a new one and those from before. */
+function Chats({ assistant }: { assistant: Assistant }) {
+  const name = useAssistant(assistant, (a) => nameOfChat(a.turns));
+  const past = useAssistant(assistant, (a) => a.past);
+  return (
+    <Menu
+      label="Chats"
+      width={240}
+      trigger={
+        <button type="button" className="tb chat-name">
+          <span>{name ?? "New chat"}</span>
+          <Icon name="chevron-down" />
+        </button>
+      }
+    >
+      <Item icon={PencilEdit02Icon} onSelect={() => assistant.turnTo()}>
+        New chat
+      </Item>
+      {(name || past.length > 0) && (
+        <>
+          <Line />
+          <div className="menu-label">Related chats</div>
+          {name && (
+            <Item checked onSelect={() => {}}>
+              {name}
+            </Item>
+          )}
+          {past.map((talk) => (
+            <Item key={talk.id} checked={false} end={agoShort(talk.at)} onSelect={() => assistant.turnTo(talk.id)}>
+              {nameOfChat(talk.turns)}
+            </Item>
+          ))}
+        </>
+      )}
+      {name && (
+        <>
+          <Line />
+          <Item icon={Delete02Icon} danger onSelect={() => assistant.clear()}>
+            Delete this chat
+          </Item>
+        </>
+      )}
+    </Menu>
+  );
+}
+/** How it answers: its model, how long it thinks, and what the app adds. */
+function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
+  const look = useAssistantLook();
+  return (
+    <Menu label="Options" tip="Options" side="top" align="end" width={224} trigger={<button type="button" className="ib" aria-label="Options"><Icon name={PreferenceHorizontalIcon} /></button>}>
+      <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={232}>
+        {MODELS.map((m) => (
+          <Item key={m.id} checked={m.id === look.model} end={m.about} onSelect={() => setAssistantLook({ model: m.id })}>
+            {m.name}
+          </Item>
+        ))}
+      </Sub>
+      <Sub icon={BrainIcon} label="Thinking" end={THINKING.find((t) => t.value === look.thinking)!.name} up width={172}>
+        {THINKING.map((t) => (
+          <Item key={t.name} checked={t.value === look.thinking} onSelect={() => setAssistantLook({ thinking: t.value })}>
+            {t.name}
+          </Item>
+        ))}
+      </Sub>
+      {menu}
+      {moved && (
+        <>
+          <Line />
+          <Item icon={ArrowDownRight01Icon} onSelect={() => setAssistantLook({ at: undefined })}>
+            Back to the corner
+          </Item>
+        </>
+      )}
+    </Menu>
+  );
+}
 
 /** The messages, at the newest words for as long as the person doesn't scroll away from them. With none yet, what to ask first. */
 function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<Words, "placeholder">) {
@@ -221,7 +368,7 @@ const chipOf = (f: Given, i: number): ComposerFile => ({
 const UPLOAD: SignRow[] = [{ kind: "upload", label: "Upload a file", icon: Upload01Icon, about: "A picture or text", group: "" }];
 
 /** What is attached, over the field, as tall as its words up to a few lines, between the plus and what dictates and sends, or stops what is being answered. */
-function Composer({ assistant, placeholder, useOffers }: { assistant: Assistant; placeholder: string; useOffers: UseOffers }) {
+function Composer({ assistant, placeholder, useOffers, more, moved }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More; moved: boolean }) {
   const words = useAssistant(assistant, (a) => a.words);
   const files = useAssistant(assistant, (a) => a.files);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -354,6 +501,7 @@ function Composer({ assistant, placeholder, useOffers }: { assistant: Assistant;
             send();
           }}
         />
+        {more && <Options menu={more.menu} moved={moved} />}
         {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
         <Tip label={busy ? "Stop" : "Send"} side="top">
           <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>

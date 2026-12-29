@@ -72,12 +72,13 @@ import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type Li
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { ownKept } from "alto-ui/own-kept";
-import { AskAlto } from "alto-ui/ask-alto";
+import { AskAlto, useDocked } from "alto-ui/ask-alto";
+import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { shownInside, useProfiles } from "alto-ui/here";
-import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import { BgChoice } from "alto-ui/kit/bg-choice";
 import { CalendarPop } from "alto-ui/kit/calendar";
@@ -91,7 +92,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffec
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { SandboxFile } from "../../shared/sandbox/files";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../shared/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where, type PageLook } from "../shared/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../shared/glyphs";
 import { assistantOf } from "./assistant";
@@ -102,6 +103,8 @@ import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
 import { useNamed } from "./named";
+import { usePrefs, type Prefs } from "./prefs";
+import { Settings } from "./settings";
 import { reach } from "./reach";
 import { unsaved } from "../../shared/sandbox/code-field";
 import { Example, type Ran } from "./example";
@@ -307,54 +310,12 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
 ];
 
 /**
- * How this person likes a page shown, on this device. It is a view setting, so the page's own storage keeps it: a
- * browser that empties that brings back the usual look, and nothing of the page is lost.
- */
-type Prefs = { size: "small" | "default" | "large"; wide: boolean; spell: boolean; glass: boolean };
-const SIZES = [
-  { value: "small", label: "Small" },
-  { value: "default", label: "Default" },
-  { value: "large", label: "Large" },
-] as const;
-const PREFS = "pages.prefs";
-function prefsKept(): Prefs {
-  let kept: Partial<Prefs> = {};
-  try {
-    kept = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<Prefs>;
-  } catch {
-    // Nothing kept, or nothing that can be read: the usual look.
-  }
-  return { size: SIZES.find((s) => s.value === kept.size)?.value ?? "default", wide: kept.wide === true, spell: kept.spell !== false, glass: kept.glass === true };
-}
-/**
- * The glass look, on or off: what floats over the page (its bar, panels, dialogs, menus) is see-through, with the page
- * blurred under it (the styles' [data-glass]). It is said on the document, since a dialog is drawn outside the page; and
- * as the app starts, so the skeleton has the look the page will.
- */
-const glassy = (on: boolean) => document.documentElement.toggleAttribute("data-glass", on);
-glassy(prefsKept().glass);
-function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
-  const [prefs, setPrefs] = useState(prefsKept);
-  const change = (to: Partial<Prefs>) => {
-    const next = { ...prefs, ...to };
-    setPrefs(next);
-    glassy(next.glass);
-    try {
-      localStorage.setItem(PREFS, JSON.stringify(next));
-    } catch {
-      // It holds until the page closes.
-    }
-  };
-  return [prefs, change];
-}
-
-/**
  * A page's shape as it was the last time it was open on this device, for the skeleton it opens behind: what is over
  * its title, how wide the title is, and each block the window has room for: its kind, how many lines it takes, and how
  * far its last line goes (a hundredth of the column each), with how wide the column was (`col`), since a narrower one
  * takes more lines. It is a cache: with none kept, the skeleton is a plain page.
  */
-type Shape = { project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; skill?: number; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
+type Shape = { look?: PageLook; project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; skill?: number; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
 const PLAIN: Shape = { cover: false, icon: false, adds: true, title: 180, rows: [100, 92, 97, 58].map((last) => ({ kind: "text", lines: 1, last })) };
 const shapeKey = (file: string) => `pages.shape.${file}`;
 function shapeOf(file: string): Shape {
@@ -367,7 +328,7 @@ function shapeOf(file: string): Shape {
   return PLAIN;
 }
 /** Reads the shape off the page as it is drawn now. `adds`: the buttons that add an icon or a cover have their row. */
-function measured(sheet: HTMLElement, adds: boolean): Shape {
+function measured(sheet: HTMLElement, adds: boolean, look: PageLook): Shape {
   // A field's words have no box to measure: the same words in the same letters, beside it for a moment.
   const title = sheet.querySelector<HTMLTextAreaElement>(".title")!;
   const words = document.createElement("span");
@@ -394,7 +355,7 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
       last: end && !("empty" in el.dataset) ? Math.round(Math.max(4, Math.min(100, ((end.right - box.left - left) / (box.width - left - right)) * 100))) : 0,
     });
   }
-  return { project: sheet.classList.contains("is-project"), cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), skill: sheet.querySelector<HTMLElement>(".skill")?.offsetHeight, details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
+  return { look, project: sheet.classList.contains("is-project"), cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), skill: sheet.querySelector<HTMLElement>(".skill")?.offsetHeight, details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
 }
 
 /**
@@ -402,6 +363,11 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
  * the next page opened, they are as they were left.
  */
 type Open = { left?: "pages" | "about"; side?: "settings" | "people" | "comments"; wide?: number };
+/** How a page is drawn: as the file has it set, and as this person likes pages. Its color is the document's, so what floats over it stands on it too. */
+function drawnAs(prefs: Prefs, look: PageLook = {}) {
+  return { "data-size": prefs.size, "data-width": prefs.width, "data-font": look.font, "data-spacing": look.spacing, "data-center": look.center };
+}
+const paper = (look: PageLook) => (look.paper ? (document.documentElement.dataset.paper = look.paper) : delete document.documentElement.dataset.paper);
 /** How wide the app's info is beside the page, in what room the window has: it holds more than a column of fields. */
 const WIDE = 480;
 const wideIn = (width: number) => Math.round(Math.max(320, Math.min(width, 760, innerWidth - 376)));
@@ -1286,14 +1252,52 @@ function CalloutMark({ block, onPick }: { block: Block; onPick?: (icon: string) 
   );
 }
 
-/** Someone who has the page open now: their name and picture where Alto gives them, their color among the others, and whether they are this page's own person. */
-type Person = { id: string; name?: string; image?: string; color: string; write: boolean; me: boolean };
+/**
+ * Someone the page is shared with: their name and picture where Alto gives them, and whether they are this page's own
+ * person. `color`: theirs among those who have it open now; without one they haven't.
+ */
+type Person = { id: string; name?: string; image?: string; color?: string; write: boolean; owner?: boolean; me: boolean };
 /**
  * A person's face: their picture or their initials, or a figure for as long as Alto hasn't said who they are, with a
- * dot at its foot in their color among the others.
+ * dot at its foot in their color while they are here.
  */
+const NO_CURSORS: Cursor[] = [];
+/** Some of the page's people, by name, each with what they can do. */
+const PeopleList = ({ name, people }: { name: string; people: Person[] }) =>
+  people.length > 0 && (
+    <section className="panel-part">
+      <div className="panel-name">
+        <h3>{name}</h3>
+      </div>
+      <ul className="here-list">
+        {people.map((p) => (
+          <li key={p.id}>
+            <Face person={p} size={28} />
+            <span className="here-name">{p.me ? (p.name ? `${p.name} (you)` : "You") : (p.name ?? "Someone")}</span>
+            <small>{p.owner ? "Owner" : p.write ? "Can edit" : "View only"}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+/** What Settings says about a page: how long it is, and who made it when. */
+function factsOf(page: State, blocks: Block[], author: { name?: string; me: boolean } | undefined): [string, string][] {
+  const words = toPlain(blocks).trim();
+  const n = [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(words)].filter((s) => s.isWordLike).length;
+  const said = (count: number) => count.toLocaleString();
+  return [
+    ["Words", said(n)],
+    ["Characters", said([...words].length)],
+    ["Blocks", said(blocks.length)],
+    ["Time to read", n ? `${Math.max(1, Math.round(n / 230))} min` : "None yet"],
+    ...(page.created ? ([["Made", WHEN.format(page.created)]] as [string, string][]) : []),
+    ...(author ? ([["By", author.name ?? (author.me ? "You" : "Someone")]] as [string, string][]) : []),
+  ];
+}
+
 const Face = ({ person, size }: { person: Person; size: number }) => (
-  <span className="face" style={{ "--color": person.color } as CSSProperties}>
+  <span className="face" data-away={!person.color || undefined} style={{ "--color": person.color } as CSSProperties}>
     <Avatar name={person.name} image={person.image} icon={person.name || person.image ? undefined : UserIcon} size={size} />
   </span>
 );
@@ -1355,9 +1359,9 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * what the page's menu does with the file itself. `onMake`: a new page that starts as this edit, opened in its tab.
  * `owned`: the file is this person's own. `onShare`: Alto's Share sheet, which the button at the bar's end opens.
  * `onChange`: an edit to one of the person's pages, this one or another (its pin, the page it is under). `people`: who
- * has the page open now, this person first.
+ * has the page open now, this person first. `away`: the others it is shared with.
  */
-function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; owned: boolean; people: Person[]; members?: LiveWorkerProfile[]; onMembers: () => void; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => Promise<boolean>; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; owned: boolean; people: Person[]; away: Person[]; members?: LiveWorkerProfile[]; onMembers: () => void; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => Promise<boolean>; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1399,7 +1403,9 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
   if (state.cover) kept.current.cover = state.cover;
   const { icon, cover } = kept.current;
   const [prefs, setPrefs] = usePrefs();
-  /** The panel at the page's right: its settings, who is here, or its comments. One at a time. */
+  useLayoutEffect(() => void paper(state.look), [state.look.paper]);
+  useEffect(() => held.current?.shortcuts(prefs.markdown));
+  /** The panel at the page's right: its settings, its people, or its comments. One at a time. */
   const [side, setSide] = useState(() => openKept().side);
   /**
    * The panel at the page's left, one at a time: the person's pages, or the app's own info. It can stay open beside the
@@ -1423,11 +1429,22 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
   useEffect(() => {
     if (tight && left && side) setSide(undefined);
   }, [tight, left, side]);
-  const show = (to: typeof side) => (setSide(to), tight && to && setLeft(undefined));
+  /** Ask Alto is a panel at the right too, where it was put there: another one opened takes its place, and it theirs. */
+  const assistant = assistantOf(file);
+  const docked = useDocked(assistant, !tight);
+  useEffect(() => {
+    if (docked) setSide(undefined);
+  }, [docked]);
+  const panel = docked ? "chat" : side;
+  const show = (to: typeof side) => {
+    setSide(to);
+    if (to && docked) assistant.set({ open: false });
+    if (to && tight) setLeft(undefined);
+  };
   const showLeft = (to: typeof left) => (setLeft(to), tight && to && setSide(undefined));
   /** The room the left panel takes beside the page: the kit's own width for the pages, the dragged one for the app's info. */
   const leftWidth = { "--left-width": `${left === "about" ? wide : 296}px` } as CSSProperties;
-  const settings = side === "settings";
+  const settings = panel === "settings";
   /** The threads of comments, each by its first, and the one whose card is open on the page. A thread that is gone since has no card. */
   const firsts = state.comments.filter((c) => !c.parent);
   const [thread, setThread] = useState<string>();
@@ -1461,7 +1478,7 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
   );
   const closeCard = useCallback(() => (setThread(undefined), setAbout(undefined)), []);
   /** The bar's Comments button, which opens their panel: a dot on it says there are threads open. */
-  const commenting = <IconButton icon={Comment01Icon} label="Comments" className={firsts.some((c) => !c.resolved) ? "has-some" : undefined} on={side === "comments"} onClick={() => show(side === "comments" ? undefined : "comments")} />;
+  const commenting = <IconButton icon={Comment01Icon} label="Comments" className={firsts.some((c) => !c.resolved) ? "has-some" : undefined} on={panel === "comments"} onClick={() => show(panel === "comments" ? undefined : "comments")} />;
   const [commands, setCommands] = useState(false);
   /** The question before the page's blocks go. */
   const [clearing, setClearing] = useState(false);
@@ -1686,7 +1703,7 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
         // On a sandbox page's Code tab there is nothing of the writing to measure.
         if (!root.current?.offsetWidth) return;
         try {
-          localStorage.setItem(shapeKey(file), JSON.stringify(measured(root.current!.closest<HTMLElement>(".sheet")!, canEdit && (!state.icon || !state.cover || !state.details))));
+          localStorage.setItem(shapeKey(file), JSON.stringify(measured(root.current!.closest<HTMLElement>(".sheet")!, canEdit && (!state.icon || !state.cover || !state.details), state.look)));
         } catch {
           // No room to keep it: the next skeleton is the plain one.
         }
@@ -1797,9 +1814,28 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
   const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
   /** Nothing is written on the page: there is nothing to clear. */
+  /** It may change the page: the person can, and hasn't set it to answer alone. */
+  const { asks } = useAssistantLook();
+  const writes = canEdit && !asks;
+  const more = useMemo(
+    () => ({
+      room: !tight,
+      menu: canEdit && (
+        <Sub icon={PencilEdit02Icon} label="Mode" end={asks ? "Ask" : "Edit"} up width={232}>
+          <Item checked={!asks} end="Changes the page" onSelect={() => setAssistantLook({ asks: false })}>
+            Edit
+          </Item>
+          <Item checked={!!asks} end="Only answers" onSelect={() => setAssistantLook({ asks: true })}>
+            Ask
+          </Item>
+        </Sub>
+      ),
+    }),
+    [tight, canEdit, asks],
+  );
+  const everyone = [...people, ...away];
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   // The page's assistant works on the page as it is now, with what this person has selected in it.
-  const assistant = assistantOf(file);
   assistant.desk = { page: state, editor, canEdit, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole, members };
   /**
    * A file of Markdown or plain text from the person's computer, as a page's writing: this page's while it is empty, or
@@ -1881,9 +1917,9 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
     <>
       <main
         className="page"
-        data-size={prefs.size === "default" ? undefined : prefs.size}
-        data-wide={prefs.wide || undefined}
-        data-panel={side}
+        {...drawnAs(prefs, state.look)}
+        data-numbers={state.look.numbers && headed.length ? shallowest : undefined}
+        data-panel={panel}
         data-left={left}
         data-sizing={sizing || undefined}
         style={leftWidth}
@@ -2080,12 +2116,12 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
             )}
           </Fold>
           {/* The other people on the page: their carets, their names and what they have selected. */}
-          <Peers root={root} el={(block) => editor?.el(block)} cursors={cursors} />
+          <Peers root={root} el={(block) => editor?.el(block)} cursors={prefs.carets ? cursors : NO_CURSORS} />
           {/* The comments on the page itself: the marked words, the faces beside them, and the card of the open thread or the new comment. */}
           <Marks
             root={root}
             el={(block) => editor?.el(block)}
-            threads={firsts.filter((c) => !c.resolved || c.id === opened?.id)}
+            threads={firsts.filter((c) => (prefs.marks && !c.resolved) || c.id === opened?.id)}
             about={about}
             active={opened?.id}
             who={who}
@@ -2129,7 +2165,7 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
-      {heads.length > 0 && !side && !coding && (
+      {prefs.rail && heads.length > 0 && !panel && !coding && (
         <Outline
           heads={heads}
           reading={reading}
@@ -2144,10 +2180,11 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
       </Tip>
       <AskAlto
         assistant={assistant}
-        about={canEdit ? "Ask about this page, or say what to write or change." : "Ask about this page."}
-        starts={STARTS[!canEdit ? "read" : blank ? "blank" : "written"]}
-        placeholder={canEdit ? "Ask, or say what to write" : "Ask about this page"}
+        about={writes ? "Ask about this page, or say what to write or change." : "Ask about this page."}
+        starts={STARTS[!writes ? "read" : blank ? "blank" : "written"]}
+        placeholder={writes ? "Ask, or say what to write" : "Ask about this page"}
         useOffers={offers}
+        more={more}
       />
       <header className="bar">
         <div className="bar-side">
@@ -2290,17 +2327,17 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
               )}
             </>
           )}
-          {/* Who has the page open now, and Alto's Share sheet, in one pill at the bar's end. First the faces of who is
-              here, this person's too, which list them in the panel beside the page; then Share, the word, or its icon
+          {/* The page's people, and Alto's Share sheet, in one pill at the bar's end. First the faces, of who has it open
+              now and then of who hasn't, which list them all in the panel beside the page; then Share, the word, or its icon
               in a narrow bar. */}
           <div className="pill share">
-            {people.length > 0 && (
-              <Tip label="Who is here">
-                <button type="button" className="faces" aria-label={`${people.length} here`} aria-pressed={side === "people"} onClick={() => show(side === "people" ? undefined : "people")}>
-                  {people.slice(0, tight ? 2 : 3).map((p) => (
+            {everyone.length > 0 && (
+              <Tip label="People">
+                <button type="button" className="faces" aria-label={`People: ${people.length} here, ${away.length} not here`} aria-pressed={panel === "people"} onClick={() => (onMembers(), show(panel === "people" ? undefined : "people"))}>
+                  {everyone.slice(0, tight ? 2 : 3).map((p) => (
                     <Face key={p.id} person={p} size={22} />
                   ))}
-                  {people.length > (tight ? 2 : 3) && <small>+{people.length - (tight ? 2 : 3)}</small>}
+                  {everyone.length > (tight ? 2 : 3) && <small>+{everyone.length - (tight ? 2 : 3)}</small>}
                 </button>
               </Tip>
             )}
@@ -2465,52 +2502,7 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
           </section>
         </Panel>
       )}
-      {/* The settings, in the kit's panel beside the page, as Canvas has its own. They are this device's. */}
-      {settings && (
-        <Panel name="Settings" top="auto" onClose={() => setSide(undefined)}>
-          <section className="panel-part">
-            <div className="panel-name">
-              <h3>Page</h3>
-            </div>
-            <label className="panel-named">
-              <span>Text size</span>
-              <ChoiceField label="Text size" value={prefs.size} options={[...SIZES]} onChange={(size) => setPrefs({ size })} />
-            </label>
-            <label className="panel-switch">
-              Full width
-              <Switch label="Full width" on={prefs.wide} onChange={(wide) => setPrefs({ wide })} />
-            </label>
-            <label className="panel-switch">
-              Check spelling
-              <Switch label="Check spelling" on={prefs.spell} onChange={(spell) => setPrefs({ spell })} />
-            </label>
-          </section>
-          <section className="panel-part">
-            <div className="panel-name">
-              <h3>Look</h3>
-            </div>
-            <label className="panel-switch">
-              Glass
-              <Switch label="Glass" on={prefs.glass} onChange={(glass) => setPrefs({ glass })} />
-            </label>
-            <label className="panel-switch">
-              Dark theme
-              <Switch label="Dark theme" on={dark} onChange={setDark} />
-            </label>
-          </section>
-          {/* What empties the page or takes it away, kept at the panel's foot. */}
-          <section className="panel-part settings-foot">
-            {canEdit && (
-              <button type="button" className="outline-btn" aria-disabled={blank || undefined} onClick={blank ? undefined : () => setClearing(true)}>
-                Clear page
-              </button>
-            )}
-            <button type="button" className="outline-btn is-danger" onClick={onDelete}>
-              Delete page
-            </button>
-          </section>
-        </Panel>
-      )}
+      {settings && <Settings page={state} facts={factsOf(state, blocks, author)} canEdit={canEdit} prefs={prefs} onEdit={(edit) => void send(edit)} onPrefs={setPrefs} onClear={blank ? undefined : () => setClearing(true)} onDelete={onDelete} onClose={() => setSide(undefined)} />}
       {/* The file Import reads, picked in the browser's own dialog. */}
       <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]).catch(problem), (e.target.value = ""))} />
       <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={960}>
@@ -2547,24 +2539,16 @@ function Sheet({ file, state, canEdit, owned, people, members, onMembers, cursor
         </>
       )}
       {/* The page's threads of comments: a press goes to one on the page. */}
-      {side === "comments" && (
+      {panel === "comments" && (
         <Panel name="Comments" top="auto" width={328} actions={<IconButton icon={Search01Icon} label="Search" on={finding} onClick={() => setFinding(!finding)} />} onClose={() => setSide(undefined)}>
           <Threads comments={state.comments} who={who} canEdit={canEdit} finding={finding} onOpen={openThread} />
         </Panel>
       )}
-      {side === "people" && (
-        <Panel name="Here now" top="auto" onClose={() => setSide(undefined)}>
-          <section className="panel-part">
-            <ul className="here-list">
-              {people.map((p) => (
-                <li key={p.id}>
-                  <Face person={p} size={28} />
-                  <span className="here-name">{p.me ? (p.name ? `${p.name} (you)` : "You") : (p.name ?? "Someone")}</span>
-                  <small>{p.write ? "Can edit" : "View only"}</small>
-                </li>
-              ))}
-            </ul>
-          </section>
+      {/* Everybody the page is shared with: who has it open now, then who hasn't. */}
+      {panel === "people" && (
+        <Panel name="People" top="auto" onClose={() => setSide(undefined)}>
+          <PeopleList name="Here now" people={people} />
+          <PeopleList name="Not here" people={away} />
         </Panel>
       )}
       {/* The person's pages, to link to one where the caret is: the link is that page's name. */}
@@ -2618,7 +2602,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
-  const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null }, [served]);
+  const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null, look: served.look ?? {} }, [served]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
@@ -2651,17 +2635,19 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   const peers = state?.peers ?? [];
   // Their names and pictures, and the page's author's and its comments', who may not be here.
   const known = useProfiles(worker, [...peers.map((p) => p.user), state?.author ?? "", ...(state?.comments ?? []).map((c) => c.author)]);
-  /** Everyone the page is shared with, here now or not, for its "@" menu: read as that opens. */
+  /** Everyone the page is shared with, here now or not: read as the page opens, and again with its people and its "@" menu. */
   const [members, setMembers] = useState<LiveWorkerProfile[]>();
   const readMembers = useCallback(() => void worker.profiles().then(setMembers, () => setMembers((m) => m ?? [])), [worker]);
+  useEffect(readMembers, [readMembers]);
   /** The people here: one each however many pages they have it open in, this page's own person first. */
   const self = peers.find((p) => p.id === tab)?.user;
   me.user = self ?? "";
   /** Who wrote a comment, or the page: their name and picture as far as Alto has said, and whether they are this page's own person. */
   const who = (author: string): Writer => ({ id: author, ...known[author], me: !!author && author === self });
   const people: Person[] = [];
-  for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, me: p.user === self });
+  for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, owner: members?.some((m) => m.id === p.user && m.role === "owner"), me: p.user === self });
   people.sort((a, b) => Number(b.me) - Number(a.me));
+  const away: Person[] = (members ?? []).filter((m) => !people.some((p) => p.id === m.id)).map(({ id, name, image, role }) => ({ id, name, image, owner: role === "owner", write: role === "owner" || role === "editor", me: id === self }));
   /** Everyone else's place in the page: each other page it is open in, this person's own other windows too. */
   const cursors: Cursor[] = peers.filter((p) => p.id !== tab && p.where).map((p) => ({ id: p.id, name: known[p.user]?.name, image: known[p.user]?.image, color: p.color, where: p.where }));
   const canEdit = useCanWrite(worker);
@@ -2751,7 +2737,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), look: now.look, ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
@@ -2763,7 +2749,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
@@ -2779,7 +2765,7 @@ function TemplatePage({ template, onSettled }: { template: Template; onSettled: 
   const editor = useRef<Editor>(undefined);
   useEffect(onSettled, [onSettled]);
   const none = () => {};
-  return <Sheet file={`template:${template.name}`} state={state} canEdit={false} owned={false} people={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />;
+  return <Sheet file={`template:${template.name}`} state={state} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />;
 }
 
 /** The page's shape while it is on its way: what was over its title, its title and its blocks, each where it will be. */
@@ -2789,6 +2775,7 @@ function Wait({ shape }: { shape?: Shape }) {
   const doc = useRef<HTMLDivElement>(null);
   const [col, setCol] = useState<number>();
   useLayoutEffect(() => setCol(doc.current?.clientWidth), [shape]);
+  useLayoutEffect(() => void (shape?.look && paper(shape.look)), [shape]);
   const fit = shape?.col && col ? shape.col / col : 1;
   const rows = (shape?.rows ?? []).map((row) => {
     const words = ((row.lines - 1) * 100 + row.last) * fit;
@@ -2796,7 +2783,7 @@ function Wait({ shape }: { shape?: Shape }) {
     return row.lines && row.last && fit !== 1 ? { ...row, lines, last: Math.round(words - (lines - 1) * 100) } : row;
   });
   return (
-    <div className="page wait" data-size={prefs.size === "default" ? undefined : prefs.size} data-wide={prefs.wide || undefined}>
+    <div className="page wait" {...drawnAs(prefs, shape?.look)}>
       {/* Which page it is comes in a moment: until then there is no shape to draw, and a wrong one would jump. */}
       {shape && (
         <div className={shape.project ? "sheet is-project" : "sheet"}>

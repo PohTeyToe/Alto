@@ -62,6 +62,12 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   can go with a message (`src/tagging.tsx`); of other apps' files, apps and chats
   only the name and address do (`alto.files.links()`). What is said can be
   dictated.
+  The chats about a page stay in its title's menu, and its options pick the
+  model, how long it thinks, and whether it may change the page. Its card is
+  dragged anywhere, or is a panel at the right.
+- **Settings.** How a page is set (`Page.look`: its font, spacing, background,
+  numbered headings, a title in the middle) is the file's, the same for everyone
+  on it. How a person likes pages (`src/prefs.ts`) is theirs, on their device.
 
 Agents reach a file through its MCP server, at the file's address + `/mcp`
 (`backend/src/host.ts`, `shared/tools.ts`): `read` answers the page and
