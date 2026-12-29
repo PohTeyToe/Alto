@@ -64,9 +64,6 @@ export class HomeRecords {
   rev(): number {
     return Number(this.sql.exec(`SELECT max(rev) AS rev FROM home`).toArray()[0]?.rev ?? 0);
   }
-  #setRev(rev: number) {
-    this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
-  }
 
   /**
    * Takes a device's writes and answers what changed since it last read (`since`), with what stands for each record it
@@ -109,7 +106,7 @@ export class HomeRecords {
       if (gone) this.sql.exec(`DELETE FROM home WHERE k = ?`, mark);
       this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, ?, ?, ?, ?, ?)`, w.k, JSON.stringify(w.v), w.at, device, w.clock, rev);
     }
-    if (this.rev() === rev) this.#setRev(rev);
+    if (this.rev() === rev) this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
     const records = new Map(this.#since(since).map((r) => [r.k, r]));
     for (const { k } of writes) {
       for (const key of ofIcon(k) ? [k, `s|${goneMark(iconOf(k))}`] : [k]) {
