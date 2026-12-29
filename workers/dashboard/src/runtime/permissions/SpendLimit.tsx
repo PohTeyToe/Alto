@@ -1,18 +1,18 @@
 // AI spend limits in the shell's UI: the picker (the permission prompt, App
 // info, Settings, the "reached its limit" notice) and today's spend.
 import { radioKeys } from "alto-ui/keys";
-import { shownName } from "../lib/shown-name";
-import { Dialog, dialogActions } from "./Dialog";
+import { shownName } from "../../lib/shown-name";
+import { Dialog, dialogActions } from "../../components/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AppIcon } from "./AppIcon";
-import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../lib/ai-spend";
-import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
-import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
-import type { Unread } from "../permissions/grant-outbox";
-import { useAccount } from "../lib/cloud";
-import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../permissions/permissions";
-import { ghostButton } from "./Button";
-import { noticeLine, settingsAside, settingsHint, settingsSaved } from "./looks";
+import { AppIcon } from "../../components/AppIcon";
+import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../../lib/ai-spend";
+import { limitOf, localSpent, onBudgetChanged, setLimit } from "../../lib/ai-budget";
+import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
+import type { Unread } from "./grant-outbox";
+import { useAccount } from "../../lib/cloud";
+import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "../../permissions/permissions";
+import { ghostButton } from "../../components/Button";
+import { noticeLine, settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 
 
 type Choice = number | "none" | "custom";

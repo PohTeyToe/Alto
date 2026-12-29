@@ -1,11 +1,11 @@
 // A permission answer that couldn't be saved with no page of its own left to say so (closed right after the click, say)
 // is told the next time Alto is open, with the way to set it again, and filed (decisions.ts onUnsaved).
-import { listApps } from "./apps";
-import { onUnsaved, takesAway, type Decision } from "./decisions";
-import { CAPABILITIES } from "../permissions/permissions";
-import { openSettings } from "../shell/settings/open";
-import { shownName } from "./shown-name";
-import { notice } from "./stale-chunks";
+import { listApps } from "../../lib/apps";
+import { onUnsaved, takesAway, type Decision } from "../../lib/decisions";
+import { CAPABILITIES } from "../../permissions/permissions";
+import { openSettings } from "../../shell/settings/open";
+import { shownName } from "../../lib/shown-name";
+import { notice } from "../../lib/stale-chunks";
 
 export function tellUnsaved(): void {
   onUnsaved(async (failed) => {

@@ -18,7 +18,7 @@ import { notice } from "./lib/stale-chunks";
 import { listApps } from "./lib/apps";
 import { watchBrought } from "./lib/brought";
 import { keepDecisions } from "./lib/decisions";
-import { tellUnsaved } from "./lib/unsaved";
+import { tellUnsaved } from "./runtime/permissions/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./shell/home/home-sync";
 import { noteEarly } from "./lib/person-here";

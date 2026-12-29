@@ -32,7 +32,7 @@ export const loadCloudPush = push.load;
 
 /**
  * Sets (or, null, forgets: ask again) an app's notifications grant in the account, as `as` (the cloud refuses it,
- * "other-user", when someone else is signed in): the grant outbox's (src/permissions/grant-outbox.ts). `at`: when the person
+ * "other-user", when someone else is signed in): the grant outbox's (src/runtime/permissions/grant-outbox.ts). `at`: when the person
  * made it; the account takes it only if no later decision stands there. Resolves with the decision that stands after,
  * which the kept answer takes first. Throws the refusal.
  */

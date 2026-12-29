@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Dialog, dialogActions } from "../components/Dialog";
-import { AppIcon } from "../components/AppIcon";
+import { Dialog, dialogActions } from "../../components/Dialog";
+import { AppIcon } from "../../components/AppIcon";
 import {
   AI_GATEWAY_DETAIL,
   CAPABILITIES,
@@ -11,37 +11,37 @@ import {
   PROVIDERS,
   type Prompt,
   type SetupNotice,
-} from "./permissions";
-import { openSettings } from "../shell/settings/open";
-import { answerInsteadPrompt, type InsteadPrompt } from "../lib/ai-instead";
-import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
-import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
-import { hostInSentence } from "../lib/files";
-import { AI_BILLING_DOCS } from "../name";
-import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../shell/home/home-question";
-import { signInAgain } from "../lib/live-workers/saved-hosts";
-import { answerAddPrompt, type AddPrompt } from "../apps/install/add-question";
-import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../apps/install/install-question";
-import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
-import { answerPressPrompt, type PressPrompt } from "../lib/press-question";
-import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../lib/prompt-kinds";
-import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../account/connections/connections-account";
-import { gb } from "../../../cloud/blobs";
-import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
-import { loadRoles } from "../lib/roles-account";
-import { LimitNoticeBar, LimitPicker } from "../components/SpendLimit";
-import { useArmed } from "../components/useArmed";
-import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
-import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
-import type { DevicePush } from "../lib/push";
-import { errorLine, noticeLine } from "../components/looks";
-import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../agents/sessions/agent-start";
-import { NotConfirmed } from "../account/identity/device-key";
-import { useSetUpWords } from "../lib/mac-app";
-import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
-import { newFolderIn, readHosts, type AgentbaseHostView } from "../agents/sessions/session-client";
-import { useCloudSignIn } from "../lib/accounts";
-import { CLOUD_NAME } from "../lib/live-workers/model";
+} from "../../permissions/permissions";
+import { openSettings } from "../../shell/settings/open";
+import { answerInsteadPrompt, type InsteadPrompt } from "../../lib/ai-instead";
+import { answerOwnerPrompt, type OwnerPrompt } from "../../lib/owner-prompts";
+import { answerDeletePrompt, type DeletePrompt } from "../../lib/delete-question";
+import { hostInSentence } from "../../lib/files";
+import { AI_BILLING_DOCS } from "../../name";
+import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../shell/home/home-question";
+import { signInAgain } from "../../lib/live-workers/saved-hosts";
+import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question";
+import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
+import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
+import { answerPressPrompt, type PressPrompt } from "../../lib/press-question";
+import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../../lib/prompt-kinds";
+import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../../account/connections/connections-account";
+import { gb } from "../../../../cloud/blobs";
+import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
+import { loadRoles } from "../../lib/roles-account";
+import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
+import { useArmed } from "../../components/useArmed";
+import { answerLeavePrompt, type LeavePrompt } from "../../lib/dbcr";
+import { answerConnectPrompt, type ConnectPrompt } from "../../lib/dbat";
+import type { DevicePush } from "../../lib/push";
+import { errorLine, noticeLine } from "../../components/looks";
+import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../../agents/sessions/agent-start";
+import { NotConfirmed } from "../../account/identity/device-key";
+import { useSetUpWords } from "../../lib/mac-app";
+import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agent-sessions";
+import { newFolderIn, readHosts, type AgentbaseHostView } from "../../agents/sessions/session-client";
+import { useCloudSignIn } from "../../lib/accounts";
+import { CLOUD_NAME } from "../../lib/live-workers/model";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[18em] overflow-y-auto";
@@ -323,13 +323,13 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
   // the browser asks next; why it couldn't shows in Settings. Its code is this question's alone (requestPermission has
   // loaded it by now): no other question waits for it.
   const notifications = prompt.cap === "notifications";
-  const [push, setPush] = useState<typeof import("../lib/push")>();
+  const [push, setPush] = useState<typeof import("../../lib/push")>();
   const [device, setDevice] = useState<DevicePush>();
   useEffect(() => {
     if (!notifications) return;
     let live = true;
     let off = () => {};
-    void import("../lib/push").then(
+    void import("../../lib/push").then(
       (m) => {
         if (!live) return;
         setPush(m);

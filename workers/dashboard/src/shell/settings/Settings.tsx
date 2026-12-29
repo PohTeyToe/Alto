@@ -7,7 +7,7 @@ import { Accounts } from "../../account/identity/Accounts";
 import { Dialog } from "../../components/Dialog";
 import { Menu, MenuItem } from "../../components/Menu";
 import { useIsMobile } from "../../components/Panels";
-import { GrantList, useGrants } from "../../permissions/GrantList";
+import { GrantList, useGrants } from "../../runtime/permissions/GrantList";
 import { useAiGateway } from "../../components/useAiGateway";
 import { useArmed } from "../../components/useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../lib/ai-account";

@@ -105,7 +105,7 @@ async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise
   if (account.status === "signed-out") return undefined;
   if (account.status !== "signed-in") return "unknown";
   // Read again now: a grant may have been made on another device.
-  const view = await (await import("../permissions/grant-outbox")).accountView(true);
+  const view = await (await import("../runtime/permissions/grant-outbox")).accountView(true);
   if (!view) return "unknown";
   const grants = [view.ai, view.github, view.atproto, view.notifications].map((answers) => answers.of(did));
   if (grants.some((p) => p && p !== "unread")) return "cloud";

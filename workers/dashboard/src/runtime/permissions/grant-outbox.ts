@@ -6,14 +6,14 @@
 // limit is a value like any other. An op is sent only to its own account (the cloud checks it, ?as=): one made under
 // another person's account waits for them to sign in here again. Every tab shares the list (IndexedDB), one tab sends
 // at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
-import { META, committed, req, store } from "../lib/db";
-import { loadAccount } from "../lib/cloud";
-import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
-import type { AiDecision, AppPolicy } from "../lib/ai-spend";
-import type { ConnectionPolicy } from "../../../cloud/connections";
-import type { PushPolicy } from "../../../cloud/push";
-import { resourceLoaded, type Clicked } from "../lib/account-resource";
-import { background } from "../lib/stale-chunks";
+import { META, committed, req, store } from "../../lib/db";
+import { loadAccount } from "../../lib/cloud";
+import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
+import type { AiDecision, AppPolicy } from "../../lib/ai-spend";
+import type { ConnectionPolicy } from "../../../../cloud/connections";
+import type { PushPolicy } from "../../../../cloud/push";
+import { resourceLoaded, type Clicked } from "../../lib/account-resource";
+import { background } from "../../lib/stale-chunks";
 
 export type AccountCap = "ai" | "github" | "atproto" | "notifications";
 type Policy = AiDecision | ConnectionPolicy | PushPolicy;
@@ -108,7 +108,7 @@ async function accountPart(cap: AccountCap): Promise<{
   held(did: string): Promise<Policy | null | undefined>;
 }> {
   if (cap === "ai") {
-    const m = await import("../lib/ai-account");
+    const m = await import("../../lib/ai-account");
     return {
       take: (did, policy, as) => m.takeAiPolicy(as, did, policy as AppPolicy | null),
       put: (did, policy, as, clicked) => m.putAiPolicy(did, policy as AiDecision | { limit: SpendLimit } | null, as, clicked),
@@ -116,14 +116,14 @@ async function accountPart(cap: AccountCap): Promise<{
     };
   }
   if (cap === "notifications") {
-    const m = await import("../lib/push");
+    const m = await import("../../lib/push");
     return {
       take: (did, policy, as) => m.takePushPolicy(as, did, policy as PushPolicy | null),
       put: (did, policy, as, clicked) => m.putPushPolicy(did, policy as PushPolicy | null, as, clicked),
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
-  const m = await import("../account/connections/connections-account");
+  const m = await import("../../account/connections/connections-account");
   return {
     take: (did, policy, as) => m.takePolicy(as, cap, did, policy as ConnectionPolicy | null),
     put: (did, policy, as, clicked) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, clicked),
@@ -215,9 +215,9 @@ export async function accountView(force = false): Promise<AccountView | undefine
   const account = await whose();
   if (!account) return undefined;
   const load = async () => {
-    const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("../lib/ai-account"), import("../account/connections/connections-account")]);
+    const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("../../lib/ai-account"), import("../../account/connections/connections-account")]);
     const wait = resourceLoaded("push") || Date.now() - pushMissedAt >= PUSH_AGAIN_MS;
-    const pushes = wait ? import("../lib/push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
+    const pushes = wait ? import("../../lib/push").then((m) => m.loadCloudPush(force), () => void (pushMissedAt = Date.now())) : undefined;
     return Promise.all([loadCloudAi(force), loadCloudConnections(force), pushes]);
   };
   const [ai, conns, push] = account.reached ? await load() : [];

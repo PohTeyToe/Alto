@@ -69,7 +69,7 @@ import { PRODUCT_NAME } from "../../name";
 import { appVisible } from "../../lib/pwa";
 import { PROVIDER_REFUSALS } from "../../../../cloud/connections";
 import { UNREACHABLE } from "../../lib/ai-budget";
-import { whose } from "../../permissions/grant-outbox";
+import { whose } from "../permissions/grant-outbox";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../../permissions/permissions";
 import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { CapabilityError } from "../capabilities/errors";
