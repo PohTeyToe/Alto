@@ -436,6 +436,13 @@ export function ownerMayChangeMembers(call: Pick<Call, "via" | "agent">): boolea
 /** Why a call to share a file (add someone, change a role, make or read links) is refused: the Share sheet's alone. */
 const SHELL_SHARES = "Only Alto's Share sheet adds people to a file, changes their roles and makes its links. An app may take someone off it; a CLI or an agent can't change it.";
 
+/** An app's server secrets, as its store opens them, and their revision. */
+type Secrets = { rev: number; values: Record<string, string> };
+/** Secrets asked for ahead of a start (#secretsEarly): of which build, when, and the answer, for the call that asked alone. */
+type EarlySecrets = { hash: string; at: number; read?: Promise<Secrets> };
+/** A start that comes later than this after they were asked for reads them again. */
+const EARLY_MS = 10_000;
+
 export class AppRunner extends DurableObject<Env> {
   /**
    * The build the facet was started on (its runtime config's version and the app's bundle hash), kept in storage too
@@ -2823,10 +2830,14 @@ export class AppRunner extends DurableObject<Env> {
       this.#keysHeld = { hash: running.bundleHash, until: held.until };
       return;
     }
+    this.#keysRefused = Date.now();
     log("build-refused", { app: running.did, version: running.version, error: held.error });
     this.#endFacet(held.message);
     throw new BuildRefused(held);
   }
+
+  /** When the keys were last refused: for a while the store is asked only about them then (#secretsEarly). */
+  #keysRefused = -Infinity;
 
   /** The file is being deleted for good, and its sign-ins are ending (#signOutAll): the one time its facet starts from Trash. */
   #signingOut = false;
@@ -2865,6 +2876,30 @@ export class AppRunner extends DurableObject<Env> {
    * running facet without its supervisor asks here first, once a minute (runtime.ts #whenAttached, platformAttach).
    */
   async #facet(): Promise<FacetStub> {
+    const early = this.#secretsEarly();
+    try {
+      return await this.#facetWith(early);
+    } finally {
+      // What this call asked for is for this call: a start later on, by another or by the runtime itself, asks anew.
+      early.read = undefined;
+    }
+  }
+
+  /**
+   * The app's secrets, asked for beside its build's keys when a start is likely to need them: each is a trip to the app's store,
+   * which may be on another continent. Nothing is done with them until the keys hold (#facetWith).
+   */
+  #secretsEarly(): EarlySecrets {
+    if (this.#copying) return { hash: "", at: 0 };
+    const { meta, running } = this.#mayRun();
+    if (this.#attached || this.#attaching || this.#loadOpen || Date.now() - this.#keysRefused < KEYS_RETRY_MS) return { hash: "", at: 0 };
+    const read: Promise<Secrets> = this.#store(meta.app).secrets();
+    // Its failure is the start's to hear, which then asks again.
+    read.catch(() => {});
+    return { hash: running.bundleHash, at: Date.now(), read };
+  }
+
+  async #facetWith(early: EarlySecrets): Promise<FacetStub> {
     // A fork or a download is reading this file's database (#asCopier): the app starts again once it is done.
     while (this.#copying) await this.#copying.catch(() => {});
     // Whether the file is being restored, asked beside the keys: known before the app starts, and nothing waits between its
@@ -2940,14 +2975,16 @@ export class AppRunner extends DurableObject<Env> {
       // upgrade, a restart, an eviction) gets newer ones. Their revision is in the loader id, so a warm isolate loaded
       // with older ones is not reused.
       // Secrets that don't open (a sealing key gone) leave the env empty, rather than the file unable to start.
-      const secrets: { rev: number; values: Record<string, string> } = await this.#store(this.#meta()!.app)
-        .secrets()
+      const asked = early.hash === running.bundleHash && Date.now() - early.at < EARLY_MS ? early.read : undefined;
+      let checked = asked ? early.at : Date.now();
+      const fresh = (): Promise<Secrets> => ((checked = Date.now()), this.#store(this.#meta()!.app).secrets());
+      const secrets: Secrets = await (asked ? asked.catch(fresh) : fresh())
         .catch((e: unknown) => {
           log("secrets-unreadable", { app: running.did, message: e instanceof Error ? e.message : String(e) });
           return { rev: -1, values: {} };
         });
       this.#secretsRev = secrets.rev;
-      this.#secretsChecked = Date.now();
+      this.#secretsChecked = checked;
       if (secrets.rev >= 0) {
         this.#secretsTriedRev = undefined;
         this.#secretsRetryWait = SECRETS_RECHECK_MS;
