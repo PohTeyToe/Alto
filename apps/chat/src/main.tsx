@@ -14,7 +14,7 @@ import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { onPageBack } from "alto-ui/on-page-away";
-import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
+import { ownKept, type Follow } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
 import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
@@ -26,6 +26,7 @@ import { useFoot } from "alto-ui/use-foot";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
+import { mine, mineIs } from "./mine";
 import { keptOver } from "./over-restart";
 import { useDictation } from "./dictation";
 import { isIdea, someIdeas, type Idea } from "./ideas";
@@ -122,7 +123,6 @@ interface Held {
   failed?: string;
 }
 /** What is written and not sent, and what it links to: the person's own, as others may use this browser too (start). */
-let mine!: Own;
 /** How the page on screen follows it. */
 const following: Follow = { left: () => {}, known: () => {} };
 /** A message the account hasn't said it has: the box it was sent from, where it goes, and its words, with what they link to, while they aren't back in that box. */
@@ -910,7 +910,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching && watched ? (
-            <Watch key={`${watching.id} ${watched.thread}`} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} mayRestart={mayRestart} {...stars} />
+            <Watch key={`${boxes} ${watching.id} ${watched.thread}`} known={known} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} mayRestart={mayRestart} {...stars} />
           ) : reading ? (
             <>
               <Thread
@@ -1873,7 +1873,7 @@ async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: 
     // Without a file, signed out say, Alto says over the page what it takes, with Sign in.
     const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Chat" }))?.ids[0];
     if (!id) return { problem: "Open Chat from Alto's Home." };
-    mine = ownKept({ left: () => following.left(), known: (...had) => following.known(...had) });
+    mineIs(ownKept({ left: () => following.left(), known: (...had) => following.known(...had) }));
     const opens = alto.liveWorkers.open(id);
     const chat = named() ?? justMade();
     const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
