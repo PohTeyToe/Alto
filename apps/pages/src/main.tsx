@@ -487,8 +487,7 @@ export type Listed = About & { file: AppFile };
 const LISTED = "pages:list";
 const lists = (() => {
   let now: { pages?: Listed[]; failed?: string } = {};
-  /** Counts the sign-outs: a list asked for before one is of the person before. */
-  let turn = 0;
+  let pending: Promise<Listed[]> | undefined;
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
   let lost = false;
@@ -498,26 +497,36 @@ const lists = (() => {
     for (const fn of showing) fn();
   };
   const reload = () => {
+    if (pending) return;
     asked = true;
-    const then = turn;
-    listPages().then(
+    const read = (pending = listPages());
+    read.then(
       (pages) => {
-        if (then !== turn) return;
+        if (pending !== read) return;
+        pending = undefined;
         own.keep(LISTED, pages);
         show({ pages });
       },
-      (e: unknown) => then === turn && show({ ...now, failed: errorText(e) }),
+      (e: unknown) => {
+        if (pending !== read) return;
+        pending = undefined;
+        show({ ...now, failed: errorText(e) });
+      },
     );
+  };
+  const changed = () => {
+    pending = undefined;
+    reload();
   };
   const own = ownKept({
     left() {
-      turn++;
+      pending = undefined;
       lost = asked;
       show({});
     },
     known(_, had) {
       // Each time: after a sign-out nobody is there first, and then who signs in.
-      if (lost) reload();
+      if (lost) changed();
       // Read already, before it was known whose it is: that is the later one.
       if (had.has(LISTED)) return own.keep(LISTED, had.get(LISTED));
       const kept = own.kept<Listed[]>(LISTED);
@@ -530,7 +539,7 @@ const lists = (() => {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload };
+  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
 })();
 /** Pinned pages first, then the one opened or changed last. */
 async function listPages(): Promise<Listed[]> {
@@ -699,7 +708,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
   const all = tree(pages ?? []);
   const problem = (e: unknown) => (e instanceof CloudError && e.code === "cancelled" ? undefined : say(errorText(e), true));
   /** A change to a page's own (its pin, the page it is under), then the list as it is after it. */
-  const change = (p: Listed, edit: Edit) => void onChange(p.file.actor!, edit).then(reload, problem);
+  const change = (p: Listed, edit: Edit) => void onChange(p.file.actor!, edit).then(lists.changed, problem);
   /** A page with the pages under it: it can be moved under none of these. */
   const family = (p: Listed) => {
     const from = all.findIndex((x) => x.file.address === p.file.address);
@@ -729,7 +738,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       </Sub>
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
-      <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(reload, problem)}>
+      <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(lists.changed, problem)}>
         Delete
       </Item>
     </Menu>
