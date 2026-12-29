@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestMay, guestRequest, guestUnheard, type GuestAccount } from "./files/guest-account";
 import { pendingIndex, type Entry } from "./files/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { SESSION_ID } from "./agent-sessions";
@@ -22,7 +23,7 @@ import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type A
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
-import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
+import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { DAY_OVER } from "../dashboard/src/lib/guest-calls";
@@ -390,55 +391,9 @@ const NAME_SHOWN = 80;
 /** How long the index is waited for: by whoever made the change, and by a wake that has more to do. An answer that comes later still counts. */
 const INDEX_SEND_MS = 10_000;
 
-/** What a guest's draft cost on a day (UTC), and has left of what it was given (GUEST_COST). "reading": nobody writes to it now; "closed": nor reads it. */
-interface GuestAccount {
-  day: number;
-  state: "open" | "reading" | "closed";
-  spent: number;
-  left: number;
-  /** `spent` as it was last given more. */
-  asked: number;
-  /** The rows it ever changed: no fewer than there are things on its board. */
-  items: number;
-  /** The rows of the day as Cloudflare bills them, to hold against its own numbers (guest-rest). */
-  rows?: number;
-  /** One command needed more than that: what it holds for the next, today. */
-  more?: number;
-  /** How often its facet ended today with a page connected and nobody said why. */
-  lost?: number;
-  /** How often today it ended with its runner's isolate, as at a deploy. */
-  restarted?: number;
-  /** When it was last told there is nothing more for it: what reading it may cost is counted since the first time. */
-  no?: number;
-  /** Until when its time awake is paid for (epoch ms): then it is paid on, or its facet ended (#guestDue). */
-  paid?: number;
-  /** The facet that is counted, and what it had counted when last heard. None: the runner ended the last one itself. */
-  facet?: GuestFacet;
-}
-/** All of it is kept: the runner sleeps while a page is open, and forgets what it only remembered. */
-interface GuestFacet {
-  nth: number;
-  at: number;
-  writes: number;
-  heard: number;
-  billed: number;
-  /** The sockets pages have open on it, as it says (runtime.ts #tellOpen). */
-  sockets: number;
-  /** A call into it failed as if it had ended itself ("cut"), or with another error: it may have gone with it. */
-  gone?: "cut" | "failed";
-  /** The runner's isolate then: another one means a deploy or Cloudflare ended them both. */
-  isolate: string;
-}
-/** This isolate's name, given at its first use: none can be made as a Worker starts. */
-let isolateName: string | undefined;
-const isolate = () => (isolateName ??= randomId(6));
 const GUEST_FAST = "This draft changes too fast. Try again in a moment.";
-/** The rows pages write as they come to read a draft (one each, once a day), and a viewer's refused commands. */
-const GUEST_READING_ROWS = 500;
 /** The loads whose code our store was asked for and hasn't answered yet, by id: they outlive a file's object, as loads.ts's do. */
 const loading = new Set<string>();
-/** With what is left to spare past every limit (runtime.ts). */
-const GUEST_READ_MOST = GUEST_READING_ROWS + GUEST_SPARE_ROWS;
 /** The time a call pays for that leaves nothing open. */
 const GUEST_CALL_MS = 30_000;
 /** The rows that keep it: the account, "sockets-until" and the alarm. */
@@ -447,8 +402,6 @@ const GUEST_PAY_ROWS = 3;
 const GUEST_ANSWER_MS = 5_000;
 /** What its guest's other drafts hold is asked again after this, when it didn't grow itself. */
 const GUEST_ROOM_MS = 5_000;
-/** A facet found gone sooner than this after its start didn't go for being idle: Cloudflare ends those after some 15 s. */
-const GUEST_YOUNG_MS = 10_000;
 const today = () => Math.floor(Date.now() / 86_400_000);
 /** A guest's use of their draft is written down this often at most. */
 const GUEST_SEEN_MS = 10 * 60_000;
@@ -1244,7 +1197,7 @@ export class AppRunner extends DurableObject<Env> {
     if (refused) return refused;
     // A new day, or it gave back what it had as it went to rest: before anything runs.
     const had = this.#guestAccount();
-    const due = had && (had.state === "open" ? had.left < this.#guestHold(had) && this.#guestAgain === undefined : !this.#guestOver(had) && Date.now() - (had.no ?? 0) > GUEST_NO_MS);
+    const due = had && (had.state === "open" ? had.left < guestBudget(had).hold && this.#guestAgain === undefined : !guestBudget(had).over && Date.now() - (had.no ?? 0) > GUEST_NO_MS);
     if (had?.day !== today() || due) {
       await this.#guestAsk();
       const now = others();
@@ -1261,11 +1214,12 @@ export class AppRunner extends DurableObject<Env> {
     if (account?.day !== today()) return fail("try-again", "Alto was interrupted. Try again.", 503);
     if (account.state !== "open") call.cap = "viewer";
     if (account.state === "closed") {
-      const until = this.#guestOver(account) ? nextDay() : Math.min((account.no ?? Date.now()) + GUEST_NO_MS, nextDay());
-      return fail("guest-day", DAY_OVER, 429, { until: askAgainAt(until), needs: Math.ceil(this.#guestLeast(account)) });
+      const { over, least } = guestBudget(account);
+      const until = over ? nextDay() : Math.min((account.no ?? Date.now()) + GUEST_NO_MS, nextDay());
+      return fail("guest-day", DAY_OVER, 429, { until: askAgainAt(until), needs: Math.ceil(least) });
     }
     // What isn't a page's command has no beginning to be refused at (runtime.ts): an agent's call, or one of a method.
-    if (account.state === "open" && account.left < this.#guestNeed(account) && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
+    if (account.state === "open" && account.left < guestBudget(account).need && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
       return fail("guest-fast", GUEST_FAST, 429);
     }
     return paid ? undefined : fail("try-again", "Alto was interrupted. Try again.", 503);
@@ -1280,22 +1234,8 @@ export class AppRunner extends DurableObject<Env> {
   #guestKeep(a: GuestAccount) {
     this.#guestAccountNow = a;
     this.#kv.put("guest-account", a);
-    if (a.facet) void this.#withFacet((facet) => facet.__altoMay(...this.#guestMay(a))).catch(() => {});
+    if (a.facet) void this.#withFacet((facet) => facet.__altoMay(...guestMay(a))).catch(() => {});
   }
-  /** What the largest command on this board writes, and what the draft holds so that one can always begin. */
-  #guestNeed = (a: GuestAccount): number => Math.max(GUEST_COST.command, Math.min(a.items, GUEST_COST.items) * GUEST_COST.perItem + 100, a.more ?? 0);
-  #guestHold = (a: GuestAccount): number => this.#guestNeed(a) + GUEST_COST.hold;
-  /** The least it asks for. */
-  #guestLeast = (a: GuestAccount): number => Math.max(0, this.#guestNeed(a) - a.left) + GUEST_COST.batch;
-  /** Its own part of the day is used up: until the next, nothing others give back helps it. */
-  #guestOver = (a: GuestAccount): boolean => GUEST_COST.draft - a.spent - Math.max(0, a.left) < this.#guestLeast(a);
-  /** The rows the facet may have written in all since it started, and how many of them have to be left for a command. */
-  #guestMay(a: GuestAccount | undefined): [number, number] {
-    const billed = a?.facet?.billed ?? 0;
-    if (!a || a.state !== "open") return [billed + (a?.state === "reading" ? GUEST_READING_ROWS : 0), 1];
-    return [billed + Math.max(0, Math.floor(a.left / GUEST_COST.row) - GUEST_SPARE_ROWS), Math.ceil(this.#guestNeed(a) / GUEST_COST.row)];
-  }
-
   /** The draft costs `cost`. Before what it was given runs out it asks for more; with none to have, it is only read, and then closed. */
   #guestSpend(cost: number) {
     const a = this.#guestAccount();
@@ -1307,7 +1247,7 @@ export class AppRunner extends DurableObject<Env> {
     if (a.state === "reading" && a.left <= 0) {
       this.#endFacet(FACET_RESTARTED);
       this.#guestKeep({ ...this.#guestAccount()!, state: "closed", paid: undefined });
-    } else if (a.state === "open" && a.left < this.#guestHold(a) && this.#guestAgain === undefined) void this.#guestAsk();
+    } else if (a.state === "open" && a.left < guestBudget(a).hold && this.#guestAgain === undefined) void this.#guestAsk();
   }
   /** Only read from now on, until there is more for it (GUEST_NO_MS) or the day is over. Its connections end, and come back as a viewer's. */
   #guestRead(a: GuestAccount) {
@@ -1334,10 +1274,8 @@ export class AppRunner extends DurableObject<Env> {
       const fresh = (of: GuestAccount | undefined): GuestAccount => (of?.day === day ? of : { day, state: "open", spent: 0, left: 0, asked: 0, items: of?.items ?? 0, paid: of?.paid, facet: of?.facet });
       const a = fresh(was);
       const start = was?.day === day ? 0 : GUEST_COST.start;
-      const want = Math.ceil(Math.max(GUEST_COST.batch, this.#guestHold(a) - a.left + extra + Math.min(20_000, 2 * (a.spent - a.asked)) + GUEST_COST.batch));
-      // Its own part of the day has an end too: past it nothing is enough, and what reading it costs still counts for all.
-      const mine = GUEST_COST.draft - a.spent - Math.max(0, a.left);
-      const answer: { day: number; given: number } | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), start + Math.min(want, mine), this.#guestOver(a) ? Infinity : start + this.#guestLeast(a), day, a.no !== undefined).catch(() => undefined);
+      const { want, least } = guestRequest(a, start, extra);
+      const answer: { day: number; given: number } | undefined = await this.ctx.exports.GuestCount.getByName("all").spend(this.#id(meta), want, least, day, a.no !== undefined).catch(() => undefined);
       if (this.#meta()?.owner !== meta.owner) return;
       if (!answer || answer.day !== day) {
         // Midnight passed on the way: again, for the new day.
@@ -1385,7 +1323,7 @@ export class AppRunner extends DurableObject<Env> {
     // For a command to begin there has to be enough left after it.
     const short = () => {
       const a = this.#guestAccount();
-      return a?.state === "open" && a.left - costs() < this.#guestHold(a);
+      return a?.state === "open" && a.left - costs() < guestBudget(a).hold;
     };
     if (costs() > 0 && guest() && short()) {
       // One it asked before this was for less.
@@ -1447,7 +1385,7 @@ export class AppRunner extends DurableObject<Env> {
       last.spent += cost;
       last.left -= cost;
       // With no code yet, only one before it can have used any: cut off, or with a page connected.
-      if ((deaf || this.#attaching) && (!this.#codeMissing() || this.#guestUnheard())) {
+      if ((deaf || this.#attaching) && (!this.#codeMissing() || guestUnheard(last.facet))) {
         const held = Math.max(0, last.left);
         // `asked`, too: it isn't what the draft uses, so it asks for no more because of it.
         Object.assign(last, { spent: last.spent + held, left: last.left - held, asked: last.spent + held });
@@ -1487,7 +1425,7 @@ export class AppRunner extends DurableObject<Env> {
     const a = (this.#guestAccountNow ??= this.#guestAccount() ?? { day: 0, state: "open", spent: 0, left: 0, asked: 0, items: writes });
     const was = a.facet;
     if (was?.nth !== nth) {
-      a.facet = { nth, at: Date.now(), writes: 0, heard: 0, billed: 0, sockets: 0, isolate: isolate() };
+      a.facet = guestFacet(nth);
       if (!a.day) Object.assign(a.facet, { writes, heard, billed });
       // Time nobody paid for counts from now. One started without a page's call has as long as a call's.
       if ((a.paid ?? 0) <= Date.now()) {
@@ -1496,10 +1434,10 @@ export class AppRunner extends DurableObject<Env> {
         await this.#wakeForSockets();
       }
       this.#guestWrote(nth, writes, heard, billed);
-      if (overran !== undefined) await this.#guestLarge(Math.max(0, overran - (was?.billed ?? 0)));
-      else if (was && was.isolate !== isolate() && (a.restarted = (a.restarted ?? 0) + 1) <= GUEST_COST.losses) log("guest-restarted", { app: this.#meta()?.app });
-      else if (was && (was.gone === "cut" || Date.now() - was.at < GUEST_YOUNG_MS)) await this.#guestLarge();
-      else if (was && (was.sockets || was.gone || was.isolate !== isolate())) await this.#guestUnsaid();
+      const exit = guestExit(a, was, overran);
+      if (exit?.kind === "large") await this.#guestLarge(exit.rows);
+      else if (exit?.kind === "restarted") log("guest-restarted", { app: this.#meta()?.app });
+      else if (exit?.kind === "unreported") await this.#guestUnsaid();
     } else this.#guestWrote(nth, writes, heard, billed);
     this.#kv.put("guest-account", this.#guestAccount()!);
   }
@@ -1511,11 +1449,6 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.put("guest-account", a);
     if (gone === "failed") void this.#guestCounted().catch(() => {});
   }
-  /** Whether the facet before the one that starts went without a word, and not with its runner's isolate, as at a deploy. */
-  #guestUnheard(): boolean {
-    const was = this.#guestAccount()?.facet;
-    return !!was && (!!was.gone || was.sockets > 0) && was.isolate === isolate();
-  }
   /**
    * What the draft held may all have been used, so none of it is given back: the day has it counted. The first
    * GUEST_COST.losses times it isn't the draft's own spending: something of ours may have gone wrong. It holds no more for it.
@@ -1523,7 +1456,7 @@ export class AppRunner extends DurableObject<Env> {
   async #guestUnsaid(): Promise<void> {
     const a = this.#guestAccount();
     if (!a || !isGuest(this.#meta()?.owner ?? "")) return;
-    // Only read, it holds nothing to write with, but a few rows it may (#guestMay).
+    // Only read, it holds nothing to write with, but a few rows it may (guestMay).
     if (a.state !== "open") return this.#guestSpend(GUEST_READ_MOST * GUEST_COST.row);
     const held = Math.max(0, a.left);
     const lost = (a.lost ?? 0) + 1;
@@ -1650,7 +1583,7 @@ export class AppRunner extends DurableObject<Env> {
   #guestStarts(): { may: number; need: number } {
     const a = this.#guestAccount();
     if (!a?.day) return { may: GUEST_READING_ROWS, need: 1 };
-    const [may, need] = this.#guestMay({ ...a, facet: undefined });
+    const [may, need] = guestMay({ ...a, facet: undefined });
     return { may, need };
   }
 
@@ -3100,7 +3033,7 @@ export class AppRunner extends DurableObject<Env> {
           const e: object = typeof thrown === "object" && thrown ? thrown : new Error(String(thrown));
           // The loader may have kept a failure from before this isolate, which knows nothing of it.
           if (this.#load && this.#ended === ended && startFailed(this.#load.name, this.#load.id, e)) {
-            const unheard = this.#guestUnheard();
+            const unheard = guestUnheard(this.#guestAccount()?.facet);
             this.#endFacet(FACET_RESTARTED);
             if (unheard) await this.#guestUnsaid();
           }
@@ -3118,7 +3051,7 @@ export class AppRunner extends DurableObject<Env> {
         if (typeof answer === "object") {
           await this.#guestAttached(answer);
           if (this.#ended !== ended) return;
-          await facet.__altoMay(...this.#guestMay(this.#guestAccount()));
+          await facet.__altoMay(...guestMay(this.#guestAccount()));
           if (this.#ended !== ended) return;
         }
         this.#attached = true;
