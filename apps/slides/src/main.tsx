@@ -24,7 +24,7 @@ function Thumbnail({ text, number, onOpen }: { text: string; number: number; onO
   return (
     <li>
       <button type="button" onClick={onOpen} className="group block w-full rounded-lg text-left outline-none" aria-label={`Present from slide ${number}${title ? `: ${title}` : ""}`}>
-        <div className="pointer-events-none overflow-hidden rounded-lg border group-hover:border-foreground/30 group-focus-visible:ring-3 group-focus-visible:ring-ring/50">
+        <div className="pointer-events-none overflow-hidden rounded-lg border group-hover:border-foreground/30 group-focus-visible:ring-3 group-focus-visible:ring-ring/50" inert>
           <Slide text={text} onOverflow={setLong} />
         </div>
         <p className="flex items-baseline gap-2 pt-1.5 text-meta">
