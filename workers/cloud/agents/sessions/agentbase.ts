@@ -92,7 +92,7 @@ import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../identity/auth/token";
 import { OAUTH } from "../../identity/oauth/oauth";
 import { HOST_ID, HOSTS_CLOSED, LINE_CLOSED, PROVIDER_NAMES, SESSION_APP, appOn, appsOn, cantStart, WORDS_ID, isChoice, isProvider, resumeAsSent, startAsSent, ENDED_AT, type EndedWhy, type HostResume, type HostStart } from "./protocol";
 import { DISCORD_REQUIRED } from "../../integrations/discord";
-import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
+import { AGENTBASE_CLIENT, type SessionView, type Turn } from "./session-core";
 import type { Role } from "../../../../packages/protocol/src/live-workers";
 import { UNCONFIRMED_OWNER } from "../../identity/auth/auth";
 import type { MembershipNow } from "../../identity/oauth/routes";
@@ -1367,7 +1367,6 @@ export const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e
 
 /** A session as the Agents page lists it (SessionCore.view); one that couldn't be read now as it was last read, marked `unread`. */
 type ListedSession = SessionView | (KeptSession & { unread: true });
-type SessionView = NonNullable<ReturnType<SessionCore["view"]>>;
 /** What a person's Workspace keeps of a session: its view without its agents, its log's count and its files' tools, which nothing may take from a copy. */
 export type KeptSession = Omit<SessionView, "agents" | "logCount" | "files"> & { files: Omit<SessionView["files"][number], "off" | "selected" | "tools" | "readOnlyTools" | "events">[] };
 
@@ -1391,9 +1390,9 @@ export async function keepSession(exports: CloudExports, user: string, v: Sessio
  * one gone is forgotten.
  */
 export async function liveSessions(exports: CloudExports, user: string): Promise<{ sessions: ListedSession[]; unread: string[] }> {
-  const noted: { id: string; kept?: KeptSession }[] = await exports.Workspace.getByName(user).notedSessions();
+  const noted = await exports.Workspace.getByName(user).notedSessions();
   let error: unknown;
-  const views: (SessionView | null | undefined)[] = await Promise.all(noted.map(({ id }) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<SessionView | null>).catch((e: unknown) => void (error = e))));
+  const views = await Promise.all(noted.map(({ id }) => twice(() => exports.AgentSession.getByName(id).view(user)).catch((e: unknown) => void (error = e))));
   const failed = views.filter((v) => v === undefined).length;
   if (failed) log("session-read-failed", { sessions: failed, error: errorKind(error) });
   await Promise.all(
@@ -1427,8 +1426,8 @@ export async function endedSession(exports: CloudExports, user: string, host: st
 
 /** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
 export async function hostViews(exports: CloudExports, user: string): Promise<HostView[]> {
-  const ids: string[] = await exports.Workspace.getByName(user).agentbaseHosts();
-  const views = await Promise.all(ids.map((id) => exports.AgentbaseHost.getByName(id).view(user) as Promise<HostView | null>));
+  const ids = await exports.Workspace.getByName(user).agentbaseHosts();
+  const views = await Promise.all(ids.map((id) => exports.AgentbaseHost.getByName(id).view(user)));
   for (const [i, v] of views.entries()) if (v === null) await forgetHostOf(exports, user, ids[i]!);
   return views.filter((v): v is HostView => v !== null);
 }

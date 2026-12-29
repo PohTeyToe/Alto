@@ -371,6 +371,8 @@ export type SwitchesInput = { refresh?: unknown } & (
   | ({ access?: never; readOnly?: unknown } & ({ off: unknown; was: unknown } | { off?: never; was?: never }))
 );
 
+export type SessionView = NonNullable<ReturnType<SessionCore["view"]>>;
+
 export class SessionCore {
   readonly #place: SessionPlace;
   readonly #kv: Kv;
