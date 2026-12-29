@@ -62,7 +62,7 @@ const NONE = "None";
 
 const counted = (n: number, what: string) => (n ? `${n} ${n === 1 ? what : `${what}s`}` : NONE);
 
-/** The tools an app gives agents: the page reads them while its table shows (useAppMetadata). */
+/** The tools an app gives agents: the page reads them while its table shows. */
 export function ToolGroup({ app, lead }: { app: ListedApp; lead?: boolean }) {
   // One with no build has nothing to read.
   const n = app.soon ? null : toolCount(app);
@@ -95,7 +95,7 @@ export function StartPage({ app }: { app: ListedApp }) {
 /** A few faces or icons, on their way. */
 export const GroupWait = () => <Skeleton width={54} height={20} radius={10} />;
 
-/** What is said of an app once it is asked (useAppMetadata), in a cell: nothing where it can't be said, or couldn't be read. */
+/** What is said of an app once it is asked, in a cell: nothing where it can't be said, or couldn't be read. */
 export function Says<W extends Told>({ what, app, width = 40, group, children }: { what: W; app: ListedApp; width?: number; group?: boolean; children: (now: NonNullable<ReturnType<typeof saidOf<W>>>) => ReactNode }) {
   const now = canSay(what, app) ? saidOf(what, app) : null;
   return (

@@ -1,4 +1,4 @@
-// What a file is like, at the top of its Info: the file itself, live in its own app, only to see (live-file.tsx). On the
+// What a file is like, at the top of its Info: the file itself, live in its own app, only to see. On the
 // colors of its app's icon, as an app's sandbox is (alto-ui/app-info/sandbox).
 import { ReloadIcon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
 import { AppPicture } from "alto-ui/app-info";

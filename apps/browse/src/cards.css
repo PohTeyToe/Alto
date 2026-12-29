@@ -41,7 +41,7 @@
   color: var(--ink-2);
 }
 
-/* The Default view: a file's card is an app's start page's (workers/dashboard/src/apps/start/start-pane.tsx). Alto has the file behind this page, on this page's own color, so the page is clear once one is there. */
+/* The Default view: a file's card is an app's start page's. Alto has the file behind this page, on this page's own color, so the page is clear once one is there. */
 body:has(.big-sheet[data-shown]),
 :is(.panels, .panels-main):has(.big-sheet[data-shown]) {
   background: none;

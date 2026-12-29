@@ -53,7 +53,7 @@ export function KindTabs() {
   );
 }
 
-/** How many cards have the file itself on them at once: Alto shows no more (inline-frames.ts PICTURES). */
+/** How many cards have the file itself on them at once: Alto shows no more (its own PICTURES). */
 const PICTURES = 24;
 
 /** How long a card is near before its file starts: a long way scrolled past in one go starts none. */
@@ -197,7 +197,7 @@ function CardLine({ entry }: { entry: Extract<Entry, { kind: "file" }> }) {
   );
 }
 
-/** As a start page's (start-pane.tsx): the file fills its card, as it is now, over its name and where it is, with Pin and More on it under the pointer. In Trash, where none runs, it is its app's icon alone, and so is an app being made: Alto draws only its own (picture.ts drawn). */
+/** As a start page's: the file fills its card, as it is now, over its name and where it is, with Pin and More on it under the pointer. In Trash, where none runs, it is its app's icon alone, and so is an app being made: Alto draws only its own. */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);

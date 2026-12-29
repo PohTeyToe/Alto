@@ -1,5 +1,5 @@
 // The right panel: Info, and beside it the files the person opened there, each in a tab of its own. Such a file is the file
-// itself, in its own app and to use, as in a tab of Alto's; the shell runs it over this page (live-file.tsx).
+// itself, in its own app and to use, as in a tab of Alto's; the shell runs it over this page.
 import { Add01Icon, ArrowUpRight01Icon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, Skeleton, TabStrip } from "alto-ui/kit";
 import { entryOf, opensHere, type FileEntry } from "./files";

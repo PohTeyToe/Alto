@@ -72,7 +72,7 @@ function About() {
 export function Bar({ box }: { box: RefObject<HTMLInputElement | null> }) {
   const b = useBrowse();
   const filtered = filters(filterOn(b));
-  // With the Info panel open the bar may be short of room on a wide page too, so where its tools go is by its own width (bar.css).
+  // With the Info panel open the bar may be short of room on a wide page too, so where its tools go is by its own width.
   return (
     <div className="page-head">
       <h1>{b.place.at !== "folder" || b.query ? "Library" : b.index ? placeName(b.index, b.place) : <Skeleton width={120} />}</h1>
