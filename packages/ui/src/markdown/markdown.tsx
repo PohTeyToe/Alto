@@ -1,4 +1,4 @@
-// What a person or an agent wrote, as Markdown in Alto's document look (.prose, styles.css). Raw HTML in it shows as
+// What a person or an agent wrote, as Markdown in Alto's document look (.prose, alto-ui/styles.css). Raw HTML in it shows as
 // text, and its links open in a new tab (Written). A remote image would tell its host who read the text and when, so it
 // shows as a link to it (as text inside a link); an image from the app's own origin shows.
 import { createContext, useContext, useMemo, type ComponentProps, type MouseEvent, type ReactElement } from "react";
@@ -18,7 +18,7 @@ const stop = (e: MouseEvent) => e.preventDefault();
 /**
  * An address somebody wrote, as a link: it opens in a new tab. One with no whole address ("notes.md", "#part") would open
  * this app's own page there, outside Alto, so it opens nothing. What Alto does with the others is the same for any link in
- * an app (workers/sandbox/src/inject.ts).
+ * an app (altoAgent).
  */
 function Written(props: ComponentProps<"a">) {
   return <a {...props} rel="noreferrer" {...(URL.canParse(props.href ?? "") ? { target: "_blank" } : { onClick: stop, onAuxClick: stop })} />;
@@ -83,7 +83,7 @@ function Reading({ text, pre, rehype }: Props) {
 /**
  * `pre` draws its fenced code, such as in color. `rehype`: steps over its HTML before it is drawn (Community marks mentions).
  * A long text is read beside the page (a worker), and stays as it was drawn until then: give it a `key` where another
- * document can take its place. One that is too much to draw (markdown-limits.ts), takes too long to read, or can't be
+ * document can take its place. One that is too much to draw (tooMuch), takes too long to read, or can't be
  * drawn shows as it was written, and the page round it goes on.
  */
 export function Markdown(props: Props) {

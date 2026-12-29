@@ -37,7 +37,7 @@ const SIGNS_MAX = 400;
 /** What may be an address is read to its end again and again, however few signs it has. */
 const addressLike = (word: string) => word.length > 500 && /www\.|https?:|@/i.test(word);
 /**
- * Whether the page may parse `source` itself. Any other goes to a worker (within.ts), which is stopped when it takes too
+ * Whether the page may parse `source` itself. Any other goes to a worker (within), which is stopped when it takes too
  * long: how long a text takes can't be foretold, but what takes long is many signs or lines (each may be held against all
  * the others), so one with few of them is quick whatever it says. Only a cell may ask for much in few. A page may show many texts.
  */

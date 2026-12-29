@@ -1,4 +1,4 @@
-// Reads a long text for markdown.tsx: the same steps as react-markdown's on the page, up to the tree it draws.
+// Reads a long text for Markdown: the same steps as react-markdown's on the page, up to the tree it draws.
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";

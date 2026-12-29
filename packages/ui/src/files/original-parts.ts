@@ -1,4 +1,4 @@
-// The original's bytes, to and from the file: parts of at most 1 MB (original-host.ts), several at a time, each
+// The original's bytes, to and from the file: parts of at most 1 MB (PART), several at a time, each
 // tried again when it doesn't get through.
 import type { LiveWorker } from "@alto-os/sdk";
 import { PART, partsOf, type Original } from "./original";
