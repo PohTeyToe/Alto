@@ -50,7 +50,9 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
     let gone = false;
     const timer = setTimeout(async () => {
       const cell = await onMove(cells).catch(() => own(cells));
-      if (!gone) latest.current(cells.map((was, i) => (i === (cells[cell] === null ? cell : own(cells)) ? "O" : was)));
+      // An answer that names no free cell: one of its own, chosen once.
+      const at = cells[cell] === null ? cell : own(cells);
+      if (!gone) latest.current(cells.map((was, i) => (i === at ? "O" : was)));
     }, 650);
     return () => {
       gone = true;
