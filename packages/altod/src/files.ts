@@ -21,7 +21,7 @@ import {
 } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { finished } from "node:stream";
 import { ReadableStream } from "node:stream/web";
@@ -36,6 +36,7 @@ import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, NotReached, Sch
 import {
   LinkedBoxDatabase,
   MIN_PAGE_BYTES,
+  SQLITE_BUSY,
   WalTooBig,
   boxDatabaseBytes,
   boxDatabaseFile,
@@ -43,20 +44,17 @@ import {
   checkBeforeOpen,
   checkPages,
   headerOf,
-  isRetryableScheduleReadError,
-  isWalDatabase,
   noRoomToOpen,
-  openingFailed,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
   transaction,
   walIndex,
-  walSidecars,
   type FileRow,
   type Store,
 } from "./store.ts";
-import type { WakeDetail } from "./wakes.ts";
+import { scheduleOpenError, scheduleReadFailure } from "./schedule-read.ts";
+import type { NotWoken, WakeDetail } from "./wakes.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -97,7 +95,7 @@ export interface FilesOptions {
   /** When the wake began after box startup. A failed wake counts if it reached a handler. */
   onWoke: (file: string, at: number) => void;
   /** Queues a schedule read unless one is already waiting. */
-  retryRead: (file: string, why: string) => void;
+  retryRead: (file: string, failed: NotWoken) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
   /** A note we couldn't settle, or a check that the selected build can run on the restored data. */
@@ -118,12 +116,7 @@ export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id
 const HOST_DATABASE = "host.sqlite";
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;
-const SQLITE_BUSY = 5;
 const SQLITE_READONLY = 8;
-const SQLITE_CANTOPEN = 14;
-const SQLITE_READONLY_ROLLBACK = 776;
-const SQLITE_READONLY_DIRECTORY = 1544;
-const SQLITE_IOERR_DELETE = 2570;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -274,50 +267,6 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
-/** Check WAL permissions and report whether even a read needs to create a sidecar. */
-function checkWalAccess(path: string, code: number): boolean {
-  const sidecars = walSidecars(path);
-  if (!sidecars) return false;
-  const { wal, shm, missing } = sidecars;
-  if (code === SQLITE_CANTOPEN && wal) {
-    accessSync(`${path}-wal`, constants.R_OK);
-    if (shm) accessSync(`${path}-shm`, constants.R_OK);
-    else accessSync(dirname(path), constants.W_OK);
-  } else if (code === SQLITE_READONLY_DIRECTORY && !wal) {
-    accessSync(dirname(path), constants.W_OK);
-  }
-  return missing;
-}
-
-/** SQLite gets the first read even with an empty journal. Only a denied operation merits a permission retry. */
-function scheduleOpenError(path: string, error: unknown) {
-  const code = (error as { errcode?: number })?.errcode;
-  const mayBeWal = code === SQLITE_CANTOPEN || code === SQLITE_READONLY_DIRECTORY;
-  if (!mayBeWal && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE) return error;
-  try {
-    if (!rollsBack(path)) {
-      if (mayBeWal && isWalDatabase(path)) {
-        const needsSidecar = checkWalAccess(path, code);
-        if (needsSidecar && code === SQLITE_CANTOPEN) return openingFailed(error, dirname(path));
-      }
-      return error;
-    }
-    const journal = `${path}-journal`;
-    const log = lstatSync(journal);
-    const db = lstatSync(path);
-    if (!log.isFile() || !db.isFile() || db.size < MIN_PAGE_BYTES) return error;
-    if (code === SQLITE_CANTOPEN) {
-      accessSync(path, constants.R_OK);
-      accessSync(journal, constants.R_OK | constants.W_OK);
-    } else if (code === SQLITE_READONLY_ROLLBACK) accessSync(path, constants.W_OK);
-    else if (code === SQLITE_IOERR_DELETE) accessSync(dirname(path), constants.W_OK);
-  } catch (e) {
-    const { code, syscall } = e as NodeJS.ErrnoException;
-    if (syscall === "access" && (code === "EACCES" || code === "EPERM")) return e;
-  }
-  return error;
-}
-
 function setDeleteJournal(db: DatabaseSync) {
   // No WAL, as it had until Dec 24, 2026: its log stays beside the database when that is removed while it is open or
   // altod is killed, and SQLite would write it into a copy restored there. So too, a write to a removed one is refused.
@@ -442,7 +391,7 @@ export async function armSchedules(
     try {
       settleBuild(db, o, file);
     } catch (e) {
-      if (isRetryableScheduleReadError(e)) throw e;
+      if (scheduleReadFailure(e).kind === "timer") throw e;
       if (e instanceof FileError) {
         onNoteError(e.message);
       } else {
@@ -594,8 +543,10 @@ interface Live {
 
 function openError(o: OpenOptions, id: string, e: unknown) {
   if (e instanceof FileError) return e;
-  if (o.unarmed.has(id) && isRetryableScheduleReadError(e))
-    o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);
+  if (o.unarmed.has(id)) {
+    const failure = scheduleReadFailure(e);
+    if (failure.kind === "timer") o.retryRead(id, failure.retry);
+  }
   const full = noRoomToOpen(e, o.dataDir);
   const line = `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`;
   logOpenError(o, id, line);
@@ -808,8 +759,8 @@ function openFile(o: FilesOptions) {
       } catch (e) {
         if (o.unarmed.has(id)) {
           // A file missing at startup has no retry yet. A missing build still needs its wake.
-          if (isRetryableScheduleReadError(e))
-            o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);
+          const failure = scheduleReadFailure(e);
+          if (failure.kind === "timer") o.retryRead(id, failure.retry);
           else await arm();
         }
         throw e;

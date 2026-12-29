@@ -79,10 +79,9 @@ export interface ReportRow {
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
 const STORE_LOCK_MS = 1_000;
-const SQLITE_BUSY = 5;
-const SQLITE_LOCKED = 6;
+export const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
-const SQLITE_CANTOPEN = 14;
+export const SQLITE_CANTOPEN = 14;
 /** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
 const SQLITE_IOERR_SHMSIZE = 4874;
 
@@ -93,13 +92,6 @@ export function diskFull(e: unknown): boolean {
   if (e instanceof DiskFullOnOpen) return true;
   const { code, errno, errcode } = e as { code?: string; errno?: number; errcode?: number };
   return code === "ENOSPC" || errno === -constants.errno.EDQUOT || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
-}
-
-export function isRetryableScheduleReadError(e: unknown): boolean {
-  if (e == null) return false;
-  // The low byte of an extended SQLite result is its primary code.
-  const code = ((e as { errcode?: number }).errcode ?? 0) & 0xff;
-  return code === SQLITE_BUSY || code === SQLITE_LOCKED || diskFull(e);
 }
 
 /**

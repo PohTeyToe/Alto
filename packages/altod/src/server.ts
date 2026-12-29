@@ -63,12 +63,12 @@ import {
   checkPlace,
   fileMinute,
   holdFolder,
-  isRetryableScheduleReadError,
   openStore,
   storePath,
   type FileRow,
   type Store,
 } from "./store.ts";
+import { scheduleReadFailure } from "./schedule-read.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
 export interface AltodOptions {
@@ -264,7 +264,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     dataDir,
     unarmed,
     onLog,
-    retryRead: (id: string, why: string) => wakes.retryRead(id, { why, busy: false }),
+    retryRead: wakes.retryRead,
   };
   const worker = createWorker({
     hosts: {
@@ -320,11 +320,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     try {
       await armSchedules(scheduleOptions, file, onNoteError, timeoutMs);
     } catch (e) {
-      const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
-      const code = (e as NodeJS.ErrnoException)?.code;
-      if (code === "EACCES" || code === "EPERM") retry = { why, busy: false, retryOnCall: true };
-      else if (isRetryableScheduleReadError(e)) retry = { why, busy: false };
-      else errors.schedules = why;
+      const failure = scheduleReadFailure(e);
+      if (failure.kind === "restore") errors.schedules = failure.why;
+      else retry = failure.retry;
     }
     if (deletions.has(id)) return;
     const previous = loggedReadErrors.get(id);
