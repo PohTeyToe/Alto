@@ -183,14 +183,16 @@ async function refresh(key: string, id: string): Promise<string> {
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: "appos-cli", resource: g.url }),
     signal: AbortSignal.timeout(LOCK_STALE_MS - 2_000),
   });
-  const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string } | null;
+  const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: unknown; error_description?: unknown } | null;
   if (!res.ok || !out?.access_token || !out.refresh_token) {
     if (out?.error === "invalid_grant") {
       delete all[key];
       writeJson(grantsFile(), all);
       throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: ${connectHint(key, id)}`, res.status);
     }
-    throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`, res.status);
+    const code = typeof out?.error === "string" ? out.error : `http-${res.status}`;
+    const message = typeof out?.error_description === "string" ? out.error_description : `${origin} answered ${res.status}.`;
+    throw new Refused(code, message, res.status);
   }
   all[key] = { url: g.url, refresh: out.refresh_token, ...(g.tokenEndpoint && { tokenEndpoint: g.tokenEndpoint }), access: out.access_token, expiresAt: Date.now() + (out.expires_in ?? 3600) * 1000 };
   writeJson(grantsFile(), all);
