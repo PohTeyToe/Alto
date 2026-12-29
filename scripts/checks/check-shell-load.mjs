@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// A landing gate: the built shell (workers/dashboard/dist) opened under its real address in a headless Chromium, and an
+// A look at the built shell (workers/dashboard/dist) opened under its real address in a headless Chromium, and an
 // app's tab opened in it, as a visitor signed out opens one. A build can pass and the page still throw as it draws (Dec
 // 29: a constant read three lines above its declaration in the app's pane; every app tab was broken for two minutes).
-// It stops a landing when the page throws, the tab crashes, the shell reports an error of its own, or the app never
-// shows. `pnpm land` runs it when a landing changes what the shell is built from (scripts/land.mjs), after building it.
+// It fails when the page throws, the tab crashes, the shell reports an error of its own, or the app never shows. After a
+// landing that changed what the shell is built from, it runs on the landed commit (check-landed-shell.mjs); no landing waits.
 //
 // Only the build's own files are local: the page and /assets/. The app, its DID document and the cloud's answers are
 // the live site's, read only (every write is refused here, and the shell's own reports never leave: they are what the
-// check reads). So it needs the network: a site that can't be reached is said and stops nothing, since nothing was seen.
+// check reads). So it needs the network: a site that can't be reached is said and is no failure, since nothing was seen.
 //
 //   node scripts/checks/check-shell-load.mjs [<dist>]     exit 1 with why; "shell load check: an app's tab opened …" when it did
 //   import { checkShellLoad } from "./check-shell-load.mjs"  → { problems, unreachable, ms }
