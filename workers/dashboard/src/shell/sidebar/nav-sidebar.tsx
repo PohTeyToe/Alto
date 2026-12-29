@@ -51,6 +51,7 @@ import { usePages } from "../header/header-nav";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
+import { lineIcon } from "../../components/line-icons";
 import { pickIcons, useIconSet, type Icons } from "../../components/icon-set";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../header/help";
@@ -579,21 +580,26 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const { icons, color, failed: noColor } = useIconSet();
   /** A type's icon, or that of one file of it, by its name: in color the ending says more. */
   const typeIcon = (t: FileType, name = t.like) => (icons === "line" || noColor ? t.icon : (color?.fileMark(t.app, name) ?? NO_ICON));
+  /** An app's icon in its row, in a line where that is picked. */
+  const appIcon = (app: AppSummary) => {
+    const line = icons === "line" && lineIcon(app.bundleId);
+    return line ? <KitIcon name={line} /> : <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
+  };
   /** Whether all of the one list shows. */
   const [listAll, setListAll] = useState(false);
   /** The menu that is open, of which section, and its button. */
   const [menu, setMenu] = useState<{ of: Exclude<SectionId, "pinned">; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
-  // What the person pinned, the newest pin first, and not in Apps or Recents too.
+  // What the person pinned, the newest pin first. What the Pinned section has isn't in Apps or Recents too; with it off, they have it.
   const pins = usePinned();
+  const inPinned = off.includes("pinned") ? none : pins;
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
   // Which of them are an app itself, not a file of it, or its home file as its host says.
   const isApp = useMemo(() => {
     const here = files.flatMap((f) => f.liveFile ?? []);
     const apps = new Set(files.filter((f) => f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
     return (f: HomeFile) => apps.has(f);
-  const inPinned = off.includes("pinned") ? none : pins;
   }, [files]);
   // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
   // A home file on a host says only the last.
@@ -758,7 +764,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   // An app's menu, as Home's has it for one, and its App info.
   const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), fail: failed });
   const appParts = (app: AppSummary) => ({
-    media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />,
+    media: appIcon(app),
     // Its start page, or the home file it opens on.
     selected: !!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`)),
     // Its home file, else the one opened last, as opening it does.
@@ -767,7 +773,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     end: <More name={app.name}>{acts.items(app)}</More>,
   });
   /** An app that isn't on this device, known by its files alone: a press folds them, and opening one adds it. */
-  const awayParts = (app: AppSummary) => ({ media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />, onClick: () => fold(app) });
+  const awayParts = (app: AppSummary) => ({ media: appIcon(app), onClick: () => fold(app) });
   const appRow = (app: AppSummary) => (
     <SidebarItem key={app.id} {...appParts(app)}>
       <AppName name={app.name} did={app.bundleId} />

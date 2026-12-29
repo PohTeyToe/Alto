@@ -60,6 +60,7 @@ const ICONS = new Map<string, IconSvgElement>([
   ["preview", ViewIcon],
   ["registry", PackageIcon],
   ["repo", GitBranchIcon],
+  ["sheets", TableIcon],
   ["slides", Presentation01Icon],
   ["stickies", StickyNote01Icon],
   ["tracehub", Route01Icon],

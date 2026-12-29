@@ -1,5 +1,5 @@
 // Alto's icons in color (./icon-set): the drawings and colors of the "File extension icons" page, for Alto's apps and for the
-// plain files Preview opens, and six drawn to match for the apps it has none of. Loaded only once they are picked. White
+// plain files Preview opens, and six drawn to match for the apps it has none of. Loaded by itself, as Alto starts. White
 // details are cut out, so any background shows through, and each color has one for the dark. Drawn by a script: change the
 // page, not these.
 import type { LogoMark } from "alto-ui/kit/icons";

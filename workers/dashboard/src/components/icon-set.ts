@@ -1,14 +1,15 @@
-// How Alto draws its own apps and the files in the sidebar, picked under Icons in the sidebar's menu and kept on this
-// device: "line", each kind of file in a gray line and each app its own logo, or "color", one set for both (./color-icons),
-// which loads once it is picked.
+// How Alto draws its own apps: in one set in color (./color-icons), everywhere, which loads as Alto starts. The sidebar has
+// a choice of its own, under Icons in its menu and kept on this device: the same set for its apps and files, or "line",
+// each in a gray line.
 import { useSyncExternalStore } from "react";
 
 export type Icons = "line" | "color";
 interface IconSet {
+  /** The sidebar's. */
   icons: Icons;
   /** The set in color, once it is here. */
   color?: typeof import("./color-icons");
-  /** It did not load: the lines and the logos show. */
+  /** It did not load: apps have their own logos, and the sidebar its lines. */
   failed?: boolean;
 }
 
@@ -27,9 +28,8 @@ function change(next: Partial<IconSet>) {
   for (const tell of listeners) tell();
 }
 
-/** Loads the set that is picked: once it is here, or failed to come. */
+/** Loads the set in color: once it is here, or failed to come. */
 async function load() {
-  if (now.icons !== "color" || now.color) return;
   try {
     const color = await import("./color-icons");
     await color.ready;
@@ -38,13 +38,11 @@ async function load() {
     change({ failed: true });
   }
 }
-let loaded = load();
+const loaded = load();
 // Picked in another window of Alto.
 if (typeof window !== "undefined")
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY || kept() === now.icons) return;
-    change({ icons: kept(), failed: false });
-    loaded = load();
+    if (e.key === KEY) change({ icons: kept() });
   });
 
 export function pickIcons(icons: Icons) {
@@ -53,8 +51,7 @@ export function pickIcons(icons: Icons) {
   } catch {
     // For this visit only.
   }
-  change({ icons, failed: false });
-  loaded = load();
+  change({ icons });
 }
 
 const subscribe = (tell: () => void) => {
@@ -65,9 +62,9 @@ export const useIconSet = () => useSyncExternalStore(subscribe, () => now, () =>
 
 /** In an icon's place until the set is here, so none shows as one and then as another. */
 const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
-/** What gives an app's picture in the set that is picked, by its key or its DID: `given`, its own logo, if the set has none of it. */
+/** What gives an app's picture in the set, by its key or its DID: `given`, its own logo, if the set has none of it. */
 type PictureOf = (key: string, given?: string) => string | undefined;
-const pictures = ({ icons, color, failed }: IconSet): PictureOf => (key, given) => (icons === "line" || failed ? given : color ? (color.appPicture(key) ?? given) : NOTHING);
+const pictures = ({ color, failed }: IconSet): PictureOf => (key, given) => (failed ? given : color ? (color.appPicture(key) ?? given) : NOTHING);
 export const usePictureOf = (): PictureOf => pictures(useIconSet());
 /** The same once the set is here, for what an app draws by itself, as Library does: it lists afresh whenever the person comes back to it. */
 export const pictureOf = async (): Promise<PictureOf> => (await loaded, pictures(now));
