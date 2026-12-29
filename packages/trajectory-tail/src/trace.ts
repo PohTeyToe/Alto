@@ -11,17 +11,17 @@
 //
 // A log is held as its fold: no bytes of it stay. A tool output and a meta file are held whole, as text,
 // once the tailer says it sent all of it (`complete`).
-import { claudeCodeSubagentOf, type LogFold } from "@assistant-ui/trajectory/convert";
+import { claudeCodeSubagentOf, type FileRole } from "@assistant-ui/trajectory/convert";
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
-import { kinds, type Kind } from "./agents.ts";
+import { kinds, type Kind, type Subagent } from "./agents.ts";
 import { logIngest, type Answer, type LogIngest } from "./ingest.ts";
 
 export interface TraceLog {
   path: string;
   trajectoryId: string;
-  ingest: LogIngest & { readonly fold: LogFold };
+  ingest: LogIngest;
   /** A sub-agent's: what its fold reads its meta from, filled in when the meta file comes. */
-  sub?: { id: string; parent: string; meta?: Record<string, unknown> };
+  sub?: Subagent;
 }
 
 export interface Trace {
@@ -50,7 +50,7 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
   };
   const text = (path: string) => wholes.get(path)?.text;
 
-  const logOf = (path: string, role: NonNullable<ReturnType<Kind["roleOf"]>>): TraceLog => {
+  const logOf = (path: string, role: FileRole): TraceLog => {
     let log = logs.get(path);
     if (log) return log;
     // A log beside the session's own: a Claude Code sub-agent's.

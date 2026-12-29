@@ -8,12 +8,14 @@ import type { TrajectoryDocument, TrajectoryWithSteps } from "@assistant-ui/traj
 /** A folder of a session's files the tailer sends beside its log, and which of its files (by name). */
 export type Part = { dir: string; keep: (name: string) => boolean };
 
+export type Subagent = { id: string; parent: string; meta?: Record<string, unknown> };
+
 export interface Kind {
   agent: "claude-code" | "antigravity-cli" | "codex";
   /** A file by its path in the agent's store: the session it is of, and whether it is a log. */
   roleOf(path: string): FileRole | undefined;
   /** A log's fold. `sub`: a Claude Code sub-agent's log. */
-  fold(o: { path: string; session: string; persisted: (name: string) => string | undefined; sub?: { id: string; meta?: Record<string, unknown>; parent: string } }): LogFold;
+  fold(o: { path: string; session: string; persisted: (name: string) => string | undefined; sub?: Subagent }): LogFold;
   /** The session's document over its logs' trajectories (its own log's first, its fold `main`). */
   document(trajectories: TrajectoryWithSteps[], session: string, main: LogFold | undefined): TrajectoryDocument;
   /** The folders of the files beside `log` (absolute) the tailer sends. */
