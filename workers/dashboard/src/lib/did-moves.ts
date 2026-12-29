@@ -44,7 +44,7 @@ import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { moveDeviceGrants } from "../runtime/permissions/permissions";
 import { freeEverywhere, letGo } from "../apps/updates/release-app-tabs";
-import { moveLiveFiles } from "./live-files";
+import { moveLiveFiles } from "../files/livefile/records";
 import { canMoveTo, readDidDocument, updateFeedsFromDidDocument } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { DEV_ORIGINS } from "../apps/updates/dev-origins";

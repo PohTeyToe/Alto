@@ -27,7 +27,7 @@ import { listDevApps, moveReleaseKey } from "../developer/dev-store";
 import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
 import { freeEverywhere } from "../apps/updates/release-app-tabs";
-import { allLiveFiles } from "./live-files";
+import { allLiveFiles } from "../files/livefile/records";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";

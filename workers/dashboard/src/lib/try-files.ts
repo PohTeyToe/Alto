@@ -11,7 +11,7 @@ import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { cloudFile } from "../files/listing/cloud-tree";
 import { CloudError } from "../platform/cloud/request";
 import { loadAccount } from "../account/session";
-import type { LiveFile } from "./live-files";
+import type { LiveFile } from "../files/livefile/records";
 import { cloudSignIn } from "../runtime/live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { classesOf, sandboxed, type Tried } from "../files/picker/picker";
