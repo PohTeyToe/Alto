@@ -163,7 +163,9 @@ export async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<
     res = await sent;
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read, never a bare 500, and to a write that it may be done.
-    console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
+    const message = e instanceof Error ? e.message : String(e);
+    // The page closed or went elsewhere while its request was on its way: nobody waits for the answer, and nothing failed here.
+    if (!request.signal.aborted && !message.includes("because client disconnected")) console.error("cloud", url.pathname, message);
     res = cutAnswer(request.method);
   }
   if (res.ok && membersOnly(env) && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
