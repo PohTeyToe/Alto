@@ -317,6 +317,8 @@ function settleBuild(
   // A legacy receipt has only the hash. An older altod may have copied it into a note
   // with ("", 0). Neither tells us which builds are newer or where the next upgrade starts.
   if (left || note?.build !== ran || (note.number === 0 && note.version === "")) {
+    // The README's "Attachment storage and backups" says when a file answers build-gone, here and below: a change to
+    // one of these refusals goes there too.
     if (store.build(ran)?.did !== row.did) {
       const error = new FileError(
         "build-gone",
