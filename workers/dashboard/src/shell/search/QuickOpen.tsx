@@ -1,12 +1,13 @@
-// Search, which ⌘K or Ctrl+K and the button beside All tabs open (Layout.tsx): over the whole window under the tabs, as a phone's menu is
-// (NavSidebar.tsx NavMenu), a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
+// Search, which ⌘K or Ctrl+K and its button open (Layout.tsx; beside All tabs, or while the top bar is put away beside Forward): a dialog drawn as the kit's Command
+// (packages/ui/src/kit/command.css), which is Agentbase's, over the page out of focus: a field across the top, and under it two parts: at the left everything that was found, by kind (apps, those not added yet too, drafts in Dev, Alto's places, guides, agent sessions, folders, and files on this device or any host),
 // at the right the one the pointer or the keyboard is on, large (FoundPreview.tsx), which a phone has no room for. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { FileName } from "../../components/FileName";
 import { IconButton } from "../../components/Button";
+import { Dialog } from "../../components/Dialog";
 import { FoundPreview } from "./FoundPreview";
 import { Icon } from "../../components/Icon";
 import { useIsMobile } from "../../components/Panels";
@@ -31,7 +32,7 @@ function useSearch(query: string, done: (to: Where) => void) {
 
   const onKeyDown = (e: KeyboardEvent) => {
     // While an input method (Japanese, Chinese…) is choosing a word, its keys are its own: Enter takes the word.
-    // An Esc that ends what is being composed must not close Search, either.
+    // An Esc that ends what is being composed must not close the dialog, either.
     if (e.key === "Escape" && !escapes(e)) e.preventDefault();
     if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -45,11 +46,11 @@ function useSearch(query: string, done: (to: Where) => void) {
   return { ...selection, typed, open, onKeyDown, notes, waiting, partly };
 }
 
-/** A row of what was found, under its kind's name where that begins, on a phone as a row of its menu is (NavSidebar.tsx menuLink), else as the sidebar's are. `lit`: the one Enter opens. */
+/** A row of what was found, under its kind's name where that begins, drawn as the sidebar's are and taller for a finger. `lit`: the one Enter opens. */
 function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSearch>; hit: Hit; i: number; lit: boolean }) {
   return (
     <li role="presentation">
-      {h.group !== search.shown[i - 1]?.group && <p className="m-0 pt-5 px-1 desk:px-2.5 pb-1 text-(color:--kit-ink-3) text-caption leading-caption">{h.group}</p>}
+      {h.group !== search.shown[i - 1]?.group && <p className="m-0 pt-2 px-2 pb-1 text-kit-ink-2 [font:11px/16px_var(--font-mono)]">{h.group}</p>}
       <button
         type="button"
         id={`quick-open-${i}`}
@@ -57,7 +58,7 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
         aria-selected={lit}
         aria-busy={search.opening === h.key}
         tabIndex={-1}
-        className="flex items-center gap-3 w-full min-h-14 py-0 px-1 border-0 border-b border-b-border rounded-none bg-transparent text-ink-secondary text-[length:18px] leading-6 [font-family:inherit] font-normal text-start outline-none [transition:color_150ms_ease-out] active:text-ink can-hover:aria-selected:text-ink [&_.icon-tile]:rounded-xs desk:min-h-10 desk:px-2.5 desk:border-b-0 desk:rounded-[10px] desk:text-ink desk:text-body desk:leading-body desk:aria-selected:bg-kit-hover"
+        className="flex items-center gap-2 w-full min-h-11 desk:min-h-[31px] py-0 px-2 border-0 rounded-[14px] bg-transparent text-ink text-body leading-body desk:text-ui desk:leading-ui [font-family:inherit] font-normal text-start outline-none aria-selected:bg-kit-hover [&_.icon-tile]:rounded-xs [&_svg]:text-kit-ink-2"
         // A press keeps the caret in the field, so typing goes on.
         onMouseDown={(e) => e.preventDefault()}
         // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
@@ -74,59 +75,43 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
   );
 }
 
-const sides = "pr-[max(16px,var(--safe-right))] pl-[max(16px,var(--safe-left))]";
-
-/** What it covers is inert, and going anywhere puts it away (both Layout.tsx). `onOver`: it is there, or has left. */
-export function QuickOpen({ onOver, onClose }: { onOver: (on: boolean) => void; onClose: () => void }) {
+/** Going anywhere puts it away (Layout.tsx). */
+export function QuickOpen({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const search = useSearch(query, (to) => {
-    onClose();
+    // Closed first: while it is open nothing else on the page can have the keys.
+    dialog.current?.close();
     if ("customize" in to) openMore("customize");
     else goTo(to, navigate);
   });
   const { shown, pick, on, notes } = search;
   const phone = useIsMobile();
-  const over = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const had = useRef<Element | null>(null);
-  // The field has the keys as it opens, and what had them (`had`) has them again as it closes.
-  useLayoutEffect(() => {
-    const it = over.current!;
-    const from = (had.current ??= document.activeElement);
-    field.current!.focus({ preventScroll: true });
-    onOver(true);
-    return () => {
-      onOver(false);
-      if ((it.contains(document.activeElement) || document.activeElement === document.body) && from instanceof HTMLElement) requestAnimationFrame(() => document.activeElement === document.body && from.focus({ preventScroll: true }));
-    };
-  }, [onOver]);
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog:modal, [role=menu]")) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   return (
-    <div ref={over} role="dialog" aria-label="Search" className="quick-open absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background text-kit-ink-2 text-ui leading-ui motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
-      <div className={`${sides} flex-none flex items-center gap-2 pt-3 pb-2 desk:pb-3 desk:border-b desk:border-b-border`}>
-        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-4 rounded-full bg-muted text-(color:--kit-ink-3) cursor-text [&>svg]:flex-none">
-          <Icon name="search-01" size={16} />
+    // It keeps its height, so nothing moves as the list gets shorter; a phone's, the list alone, is as high as what is found, and gives way to the keyboard.
+    <Dialog
+      ref={dialog}
+      onClose={onClose}
+      dismissOnBackdrop
+      aria-label="Search"
+      className="quick-open open:flex flex-col [--found-line:color-mix(in_srgb,var(--fg)_7%,transparent)] [--dialog-width:768px] [--from-top:max(calc(var(--safe-top)_+_16px),calc(var(--vv-height,100dvh)_*_0.14))] [&.dialog]:p-0 [&.dialog]:mt-[var(--from-top)] [&.dialog]:mx-auto [&.dialog]:mb-auto desk:[&.dialog]:h-[492px] [&.dialog]:max-h-[min(492px,calc(var(--vv-height,100dvh)_-_var(--from-top)_-_16px_-_var(--safe-bottom)))] overflow-hidden text-kit-ink-2 [&.dialog]:text-ui [&.dialog]:leading-ui [&.quick-open]:backdrop:bg-[#0000004d] [&.quick-open]:backdrop:[backdrop-filter:blur(8px)]"
+    >
+      <div className="flex-none flex items-center gap-2 h-11 pr-1 desk:pr-3.5 border-b border-b-(--found-line)">
+        <label className="flex-1 min-w-0 flex items-center gap-2.5 h-full pl-3.5 cursor-text [&>svg]:flex-none">
+          <Icon name="search-01" size={14} />
           <input
-            ref={field}
             type="text"
             role="combobox"
-            className="flex-1 min-w-0 h-full p-0 border-0 rounded-none bg-transparent text-ink text-[length:16px] [font-family:inherit] outline-none placeholder:text-(color:--kit-ink-3)"
+            className="flex-1 min-w-0 h-full p-0 border-0 rounded-none bg-transparent text-ink text-[length:13.5px] pointer-coarse:text-[length:16px] [font-family:inherit] outline-none placeholder:text-kit-ink-2"
             aria-label="Search"
             aria-autocomplete="list"
             aria-controls="quick-open-list"
             aria-expanded={shown.length > 0}
             aria-activedescendant={on ? `quick-open-${pick}` : undefined}
             placeholder="Search apps, files and settings"
+            autoFocus
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -139,33 +124,41 @@ export function QuickOpen({ onOver, onClose }: { onOver: (on: boolean) => void; 
             onKeyDown={search.onKeyDown}
           />
         </label>
-        <IconButton icon="cancel-01" label="Close search" className="flex-none" onClick={onClose} />
+        {phone ? (
+          <IconButton icon="cancel-01" label="Close search" className="flex-none outline-none! focus-visible:bg-kit-hover" onClick={() => dialog.current?.close()} />
+        ) : (
+          <button type="button" aria-label="Close search" className="flex-none h-5 px-1.5 border-0 rounded-[4px] bg-kit-track text-kit-ink-2 [font:11px/16px_var(--font-mono)] cursor-pointer outline-none! focus-visible:text-ink can-hover:hover:text-ink" onClick={() => dialog.current?.close()}>
+            esc
+          </button>
+        )}
       </div>
-      {shown.length ? (
-        <div className="flex-1 min-h-0 flex">
-          <ul
-            id="quick-open-list"
-            className={`${sides} m-0 pt-0 pb-[calc(16px_+_var(--safe-bottom))] list-none overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] [scroll-padding-block:48px_16px] [--icon:20px] flex-1 min-w-0 desk:flex-none desk:w-[clamp(260px,34%,420px)] desk:pr-2 desk:pl-[max(8px,var(--safe-left))]`}
-            role="listbox"
-            aria-label="Found"
-          >
-            {shown.map((h, i) => (
-              <FoundRow key={h.key} search={search} hit={h} i={i} lit={h === on} />
-            ))}
-            <li role="presentation" className="desk:px-1.5">{notes}</li>
-          </ul>
-          {!phone && on && (
-            <div className="flex-1 min-w-0 overflow-y-auto border-l border-l-border p-6 pr-[max(24px,var(--safe-right))]">
-              <FoundPreview key={on.key} hit={on} />
+      <div className="flex-1 min-h-0 flex">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col desk:flex-none desk:w-80">
+          {shown.length ? (
+            <ul
+              id="quick-open-list"
+              className="flex-1 min-h-0 m-0 p-1.5 list-none overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] [scroll-padding-block:34px_6px] [--icon:16px]"
+              role="listbox"
+              aria-label="Found"
+            >
+              {shown.map((h, i) => (
+                <FoundRow key={h.key} search={search} hit={h} i={i} lit={h === on} />
+              ))}
+              <li role="presentation" className="px-1">{notes}</li>
+            </ul>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-y-auto grid place-content-center px-4 py-7 text-center text-balance [&_p]:m-0">
+              <NothingFound search={search} />
+              {notes}
             </div>
           )}
         </div>
-      ) : (
-        <div className={`${sides} py-12 text-center text-pretty [&>p]:m-0`}>
-          <NothingFound search={search} />
-          {notes}
-        </div>
-      )}
-    </div>
+        {!phone && (
+          <div className="flex-1 min-w-0 flex flex-col border-l border-l-(--found-line)">
+            {on ? <FoundPreview key={on.key} hit={on} /> : !search.waiting && <p className="m-auto">Nothing to preview</p>}
+          </div>
+        )}
+      </div>
+    </Dialog>
   );
 }

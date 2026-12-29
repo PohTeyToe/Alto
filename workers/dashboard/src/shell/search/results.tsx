@@ -53,15 +53,15 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 export type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string } | { customize: true };
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
-/** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, what its preview is of when not its icon (FoundPreview.tsx), and where it goes. */
+/** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, what its preview is a picture of, when not its icon: a file, a guide, an app that has one (FoundPreview.tsx), and where it goes. */
 export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; shows?: { app: string } | { file: HomeFile } | { page: string }; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
 
 /** An app's picture, which is its files' too; or for one of Alto's places its icon, in the room the picture would take. */
-export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
+export function HitIcon({ icon }: { icon: Hit["icon"] }) {
   if (typeof icon !== "string") return <AppIcon {...icon} />;
   return (
     <span className="grid flex-none place-items-center w-[var(--icon)] h-[var(--icon)]">
-      <Icon name={icon} size={large ? 32 : 16} />
+      <Icon name={icon} size={16} />
     </span>
   );
 }
@@ -133,21 +133,21 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     [
       ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did && !isExploreApp(a.bundleId)).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, shows: { app: a.name }, open: async () => tabOf(await openApp(a.id)) })),
       // The store, by the names it had too.
-      { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, shows: { page: STORE_PATH }, open: async () => ({ path: STORE_PATH }) },
-      { ...app, key: "app:agents", name: "Agents", meta: "Coding agents on your computers, and their sessions.", icon: "robot-01", shows: { page: PAGE_TABS["page-agents"]! }, open: async () => ({ path: PAGE_TABS["page-agents"]! }) },
+      { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
+      { ...app, key: "app:agents", name: "Agents", meta: "Coding agents on your computers, and their sessions.", icon: "robot-01", open: async () => ({ path: PAGE_TABS["page-agents"]! }) },
     ],
     typed ? others.map((o): Hit => ({ key: `other:${o.did}`, group: "Not added yet", name: o.name, finds: searchName(o.name, o.did), meta: o.description || "An app.", does: "Add and open", icon: { name: o.name, icon: o.icon, appKey: o.did }, shows: { app: o.name }, open: async () => tabOf(await o.open()) })) : [],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     typed ? [
-      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto help documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", shows: { page: DOCS }, open: async () => ({ path: DOCS }) },
+      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto help documentation guides support`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
       { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", shows: { page: `${DOCS}/troubleshooting` }, open: async () => ({ path: `${DOCS}/troubleshooting` }) },
       ...guides.filter((d) => d.slug !== "troubleshooting").map((d): Hit => ({ key: `guide:${d.slug}`, group: "Help", name: d.title, meta: d.summary, does: "Open", icon: "book-open-01", shows: { page: docPath(d) }, open: async () => ({ path: docPath(d) }) })),
     ] : [],
     sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
-    signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", shows: { page: "/trash" }, open: async () => ({ path: "/trash" }) }] : [],
+    signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
     typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, get meta() { return `A folder on ${place(d.host, d.parent)}.`; }, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
     files,
   ];
