@@ -6,9 +6,8 @@
 //   nomos secret run ALTO_DEPLOY_CLOUDFLARE_TOKEN:CLOUDFLARE_API_TOKEN -- node scripts/back.mjs --go   does it
 import { readFileSync } from "node:fs";
 import { readJsonc } from "./deploy/jsonc.mjs";
-import { promote } from "./deploy/promote.mjs";
+import { DASHBOARD_CONFIGS as CONFIGS, promote } from "./deploy/promote.mjs";
 
-const CONFIGS = ["workers/dashboard/wrangler.jsonc", "workers/dashboard/wrangler.alto.jsonc"];
 const go = process.argv[2] === "--go";
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const stop = (why) => {

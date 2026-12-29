@@ -9,11 +9,8 @@
 //                                                       (alto-cli.tgz and .json, appos-cli.tgz and .json, from site.mjs) into it instead
 // The site serves the release under the package's name before the Alto rename too, appos-cli.*: installed CLIs from
 // before 0.1.5 take only that one (workers/dashboard/worker.ts sends them there), newer ones alto-cli.*.
-//   node scripts/deploy-dashboard.mjs promote <dir>   puts the versions upload wrote in <dir> live: with
-//                                                       CLOUDFLARE_API_TOKEN over Cloudflare's API (deploy/promote.mjs,
-//                                                       as scripts/deploy.mjs does it itself); else wrangler's
-// The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
-// both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
+// The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and puts
+// the versions in <dir> live itself once both have (deploy/promote.mjs), since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
 // Each version's message is ALTO_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
@@ -22,7 +19,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DASHBOARD_CONFIGS as CONFIGS, promoteDashboard, uploadedVersion, versionFile as versionFileIn } from "./deploy/promote.mjs";
+import { DASHBOARD_CONFIGS as CONFIGS, versionFile as versionFileIn } from "./deploy/promote.mjs";
 import { readJsonc } from "./deploy/jsonc.mjs";
 import { newestBuild } from "./release/app-store.mjs";
 import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
@@ -30,8 +27,8 @@ import { buildFloorFromDidDocument } from "../packages/app-bundle/src/swbn/ident
 import { newDocument } from "../workers/dashboard/app-moves.ts";
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
-if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
-  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>] | promote <dir>]");
+if (!["deploy", "upload"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
+  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>]]");
   process.exit(2);
 }
 /** The CLI's release files (packages/cli/scripts/site.mjs). */
@@ -68,37 +65,31 @@ async function wranglerEach(args, env = () => ({})) {
 }
 
 checkConfigsMatch();
-if (mode === "promote") {
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (token) await promoteDashboard(dirArg, { token });
-  else for (const config of CONFIGS) run("wrangler", ["versions", "deploy", `${uploadedVersion(versionFile(config))}@100`, "-y", ...message, "-c", config, "--env="]);
-} else {
-  // An upload puts nothing live, so it goes on meanwhile, and fails with it: what it uploaded is never promoted.
-  const floors = checkDidFloors();
-  if (mode === "deploy") await floors;
-  if (cliDir) for (const f of CLI_FILES) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
-  else {
-    run("pnpm", ["dashboard:build"]);
-    if (mode === "deploy") {
-      for (const f of CLI_FILES) {
-        // alto-cli.json answers only a CLI that asks with ?names (workers/dashboard/worker.ts).
-        const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
-        if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
-        writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
-      }
+// An upload puts nothing live, so it goes on meanwhile, and fails with it: what it uploaded is never promoted.
+const floors = checkDidFloors();
+if (mode === "deploy") await floors;
+if (cliDir) for (const f of CLI_FILES) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
+else {
+  run("pnpm", ["dashboard:build"]);
+  if (mode === "deploy") {
+    for (const f of CLI_FILES) {
+      // alto-cli.json answers only a CLI that asks with ?names (workers/dashboard/worker.ts).
+      const res = await fetch(`${LIVE}/${f}${f === "alto-cli.json" ? "?names=alto-cli" : ""}`, { redirect: "error" });
+      if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
+      writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
     }
   }
-  // Before anything of this build is live: the versions that don't have its files serve them from there.
-  const kept = keepInBucket();
-  if (mode === "deploy") {
-    await kept;
-    await wranglerEach(["deploy", ...message, ...tag]);
-  } else {
-    mkdirSync(resolve(dirArg), { recursive: true });
-    // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
-    for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-    await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
-  }
+}
+// Before anything of this build is live: the versions that don't have its files serve them from there.
+const kept = keepInBucket();
+if (mode === "deploy") {
+  await kept;
+  await wranglerEach(["deploy", ...message, ...tag]);
+} else {
+  mkdirSync(resolve(dirArg), { recursive: true });
+  // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
+  for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
+  await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
 }
 
 /**

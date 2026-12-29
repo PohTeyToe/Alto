@@ -2,7 +2,7 @@
  * Puts an uploaded Worker version live at 100% over Cloudflare's API, and syncs the config's non-versioned settings, as
  * `wrangler versions deploy` does: the deployment is one call, and the settings are read alongside it and written only
  * when the config's differ from the live ones (a second call in a row else, ~0.2 s, 1 s at worst). A setting the
- * config stops naming stays as it is, as before. deploy.mjs (the dashboard), deploy-dashboard.mjs and deploy-worker.mjs
+ * config stops naming stays as it is, as before. deploy.mjs (the dashboard) and deploy-worker.mjs
  * promote with it, and back.mjs, by hand. CLOUDFLARE_API_TOKEN; the deployment's message is `message`, else
  * ALTO_DEPLOY_SHA when set.
  */
