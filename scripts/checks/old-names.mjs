@@ -95,4 +95,4 @@ for (const file of readers) {
     }
   }
 }
-if (process.exitCode) console.error("old-names: correct these comments, or if one means another file, add it to ALLOWED in scripts/checks/old-names.mjs.");
+if (process.exitCode) console.error("old-names: correct these comments (of a file that was split, look up each thing a comment names), or if one means another file, add it to ALLOWED in scripts/checks/old-names.mjs.");

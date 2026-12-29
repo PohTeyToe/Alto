@@ -21,9 +21,9 @@
 // whoever holds it, so Mint signs that app's .wbn as it is, with no restamp (mintSign). One object per DID ("k:<did>"),
 // the key sealed with the cloud's at-rest secret (ai-keys.ts); only its owner and the accounts they share it with sign.
 //
-// Reached from three doors, all in workers/cloud/shell-entry.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
-// LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
-// documents, feeds, the store's catalog), which the dashboard worker passes on.
+// Reached from three doors: a CLI on its device login (/api/cloud/cli/mint/…) and the public files (/mint/<store>/…: DID
+// documents, feeds, the store's catalog), which the dashboard worker passes on, both in workers/cloud/shell-entry.ts,
+// and the Mint app's LiveWorker (env.alto.host.call("mint", …), for that app only) in runtime/runner/app-runner.ts.
 import { appStore, movedTo, storageDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
