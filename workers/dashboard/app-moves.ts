@@ -33,7 +33,7 @@ export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
 /**
  * Alto examples was published in a Mint store until it moved here: its old DID, whose document Mint serves
- * (workers/cloud/mint.ts), with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
+ * (workers/cloud/apps/publishing/mint.ts), with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
  * starts the move, as one in app-moves.json does; taking it out within 72 hours cancels it.
  */
 export const FROM_MINT: { app: string; did: string; proof?: string } = { app: "examples", did: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", proof: "lmMCbEXNtovRzS12t0LEaLDgztHUEbV8R2poMvrVLRZylxJtSfAzxzBrCf-aYF5lsaBa1k4w8w6Q3wmzmWcBnMmXUn_sfz2liXbhDivHqXPHZfIywF1t5Mo2mfQQPmlw" };

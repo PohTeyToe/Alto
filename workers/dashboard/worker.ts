@@ -29,7 +29,7 @@ import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refu
 import { movedDoc, pageAt, wordsAt } from "./explore/pages";
 import { ALTO_VIDEO } from "./src/name";
 import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/shell/shell-paths";
-import { parseMintPath } from "../cloud/mint-core";
+import { parseMintPath } from "../cloud/apps/publishing/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
@@ -1013,7 +1013,7 @@ const gateHeaders = (env: Env): Record<string, string> => ({
 });
 
 /**
- * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
+ * Mint's public files (workers/cloud/apps/publishing/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
  * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
  * Only on the host their DIDs name: nothing of a person's is served under alto-os.com, which leads there.
  */
@@ -1052,7 +1052,7 @@ async function agentbase(request: Request, env: Env): Promise<Response> {
  *   /api/cloud/cli/relay[/<id>/pull|ack|later] a personal host's side of the webhook relay (workers/cloud/agents/relay/relay.ts)
  *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/files/drive/tree.ts), as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
- *   /api/cloud/cli/mint/*                       Mint (workers/cloud/mint.ts), as the person
+ *   /api/cloud/cli/mint/*                       Mint (workers/cloud/apps/publishing/mint.ts), as the person
  *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/admin-changes.ts)
  *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agents/sessions/agentbase.ts)
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as

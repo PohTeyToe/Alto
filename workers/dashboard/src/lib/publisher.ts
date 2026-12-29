@@ -4,7 +4,7 @@
 import type { AppSummary, InstalledApp } from "./apps";
 import { canOpenCached, isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { hostedBy } from "./remote.ts";
-import { readMintDid } from "../../../cloud/mint-did.ts";
+import { readMintDid } from "../../../cloud/apps/publishing/mint-did.ts";
 import { readTownDid, TOWN } from "../../../cloud/town-did.ts";
 
 /** What publisherLabel reads: the app's record, as installed (InstalledApp has every field). */
@@ -24,7 +24,7 @@ interface PublisherInfo {
   keysChanged?: boolean;
 }
 
-/** Mint stores that are Alto's own: their names are kept from everyone else (workers/cloud/mint-core.ts). */
+/** Mint stores that are Alto's own: their names are kept from everyone else (workers/cloud/apps/publishing/mint-core.ts). */
 const ALTO_STORES = new Set(["assistant-ui"]);
 
 /**

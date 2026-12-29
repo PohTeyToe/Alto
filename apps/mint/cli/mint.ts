@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mint: your own app store, from a terminal (apps/mint, workers/cloud/mint.ts).
+// mint: your own app store, from a terminal (apps/mint, workers/cloud/apps/publishing/mint.ts).
 //
 //   mint login                         sign in to Alto (a device login: a link and a code to approve)
 //   mint store [<name>]                your store; with a name, make it. The name is your Alto handle, and your page is

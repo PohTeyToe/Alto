@@ -1,4 +1,4 @@
-// Signing a build through Mint from the machine that has it (workers/cloud/mint.ts mintSign, mintSignParts): `mint sign`
+// Signing a build through Mint from the machine that has it (workers/cloud/apps/publishing/mint.ts mintSign, mintSignParts): `mint sign`
 // (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). And a server secrets upload's payload (mintSignSecrets):
 // `alto secrets` without --key (packages/cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
 // back signed. A bigger one goes in parts, unsigned, 16 MB at a time; Mint checks every file against its hash, signs
@@ -13,7 +13,7 @@ import { fromBase64 } from "../../../packages/app-bundle/src/swbn/keys.ts";
 import { readManifest } from "../../../packages/app-bundle/src/swbn/manifest.ts";
 
 export const MINT_HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
-/** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES (workers/cloud/mint-core.ts). */
+/** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES (workers/cloud/apps/publishing/mint-core.ts). */
 const WHOLE_MAX = 30 * 1024 * 1024;
 /** Parts sent at once. */
 const AT_ONCE = 4;

@@ -38,8 +38,8 @@ import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../b
 import { MAX_AI_REQUEST } from "../../../dashboard/src/lib/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../files/storage/blobs";
-import { mintCall } from "../../mint";
-import { MintError } from "../../mint-core";
+import { mintCall } from "../../apps/publishing/mint";
+import { MintError } from "../../apps/publishing/mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../connections";
 import { providerOf } from "../../providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
@@ -5315,7 +5315,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.alto.host.call(name, payload): the cloud offers one, "mint", to the Mint app only (workers/cloud/mint.ts). It acts for
+   * env.alto.host.call(name, payload): the cloud offers one, "mint", to the Mint app only (workers/cloud/apps/publishing/mint.ts). It acts for
    * the person whose request holds `ticket` (#callerTicket), never for the file's owner by default: a store is its
    * owner's, whoever's file the call came through. Answers { ok } or { refused: { code, message } }.
    */

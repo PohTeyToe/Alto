@@ -1,4 +1,4 @@
-// Mint (AUI-844): your own app store, a deployments cloud for Alto apps. workers/cloud/mint-core.ts has the rules; this is
+// Mint (AUI-844): your own app store, a deployments cloud for Alto apps. workers/cloud/apps/publishing/mint-core.ts has the rules; this is
 // the Durable Object that keeps them, one per store.
 //
 // A store is a person's, one each (object "p:<their id>"), and its name is their handle: what they publish is at
@@ -24,13 +24,13 @@
 // Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
 // LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
-import { appStore, movedTo, storageDid } from "./identity/did/did-alias";
+import { appStore, movedTo, storageDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../packages/app-bundle/src/swbn/integrity";
-import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";
-import { bootManifestInfo } from "../../packages/app-bundle/src/swbn/boot-manifest";
-import { HEAD_READ, MAX_HEAD } from "../../packages/app-bundle/src/swbn/range";
-import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
+import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { resignedLayout } from "../../../../packages/app-bundle/src/swbn/sections";
+import { bootManifestInfo } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
+import { HEAD_READ, MAX_HEAD } from "../../../../packages/app-bundle/src/swbn/range";
+import { bundleObject, bundleUrl } from "../../../dashboard/src/lib/bundle-url";
 import {
   catalogUrl,
   checkSlug,
@@ -51,25 +51,25 @@ import {
   type Promotion,
 } from "./mint-core";
 import { readMintDid } from "./mint-did";
-import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
-import { personStore } from "./town";
-import { FROM_MINT, newDid } from "../dashboard/app-moves";
-import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
-import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./apps/deployment/deploy";
-import { hex } from "../../packages/app-bundle/src/swbn/digest";
-import type { R2BucketLike } from "./platform/config";
-import { didFetcher, mintOrigin, storeName } from "./identity/did/documents";
-import { verifyBundle } from "../../packages/app-bundle/src/swbn/verify";
-import { readManifest } from "../../packages/app-bundle/src/swbn/manifest";
-import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
-import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
-import { bundleMcpListingError } from "../../packages/app-bundle/src/swbn/mcp-listing";
-import { partsProof } from "../../packages/app-bundle/src/swbn/parts";
-import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
-import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../../packages/app-bundle/src/swbn/identity";
-import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
-import { readPayload, SecretsError } from "./apps/deployment/secrets";
-import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "./admin-changes";
+import { readTownDid, TOWN, townDid, townFeed, townPage } from "../../town-did";
+import { personStore } from "../../town";
+import { FROM_MINT, newDid } from "../../../dashboard/app-moves";
+import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../../ai-keys";
+import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "../deployment/deploy";
+import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
+import type { R2BucketLike } from "../../platform/config";
+import { didFetcher, mintOrigin, storeName } from "../../identity/did/documents";
+import { verifyBundle } from "../../../../packages/app-bundle/src/swbn/verify";
+import { readManifest } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { findWbnManifest } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
+import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key";
+import { bundleMcpListingError } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
+import { partsProof } from "../../../../packages/app-bundle/src/swbn/parts";
+import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../../../packages/app-bundle/src/swbn/keys";
+import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
+import { cleanHandle, HandleError } from "../../../dashboard/src/lib/handles";
+import { readPayload, SecretsError } from "../deployment/secrets";
+import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "../../admin-changes";
 
 interface MintEnv extends SealingEnv {
   /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */

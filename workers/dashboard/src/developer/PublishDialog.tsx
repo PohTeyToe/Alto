@@ -1,8 +1,8 @@
 // Publish: an app made or forked on this device goes on alto.town, at the person's public name, where anyone can see it
-// and add it to their Alto (workers/cloud/mint.ts publishApp). It says what that means before the first press, asks for
+// and add it to their Alto (workers/cloud/apps/publishing/mint.ts publishApp). It says what that means before the first press, asks for
 // the name once, and after that offers the app's page, an update and taking it down.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Publishing } from "../../../cloud/mint";
+import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import { TOWN } from "../../../cloud/town-did.ts";
 import { getApp, updateApp, type AppSummary } from "../lib/apps";
 import { publishApp, publishing, unpublishApp, useAccount } from "../lib/cloud";

@@ -25,8 +25,8 @@ import { parseLimitAlone, parsePolicy } from "./ai-account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
 import { adminRoute } from "./admin-changes";
 import { mintOrigin, mintPublic } from "./identity/did/documents";
-import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
-import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
+import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
+import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
 import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
@@ -1147,7 +1147,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const hashes = a < 0 || b < 0 ? undefined : await (logPath[1] === "inclusion" ? recovery.inclusion(a, b) : recovery.consistency(a, b));
       return hashes ? json({ hashes }, 200, open) : fail("bad-request", "The log has no such tree or entry.", 400);
     }
-    // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
+    // Mint's public files (workers/cloud/apps/publishing/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
     // there for whoever is given its link (Mint's page and CLI print it), and nothing in Alto reads it.
     // On the host their DIDs name alone, never alto-os.com.
@@ -1425,7 +1425,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
-    // Mint (workers/cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
+    // Mint (workers/cloud/apps/publishing/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
     // /cli/mint/sign-parts: the same for a build over the cap, in parts. /cli/mint/sign-secrets: a secrets upload's payload.
     if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);

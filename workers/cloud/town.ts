@@ -3,8 +3,8 @@
 // answers here only once its person published under it (handles.ts confirm), and until then as one nobody has.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Holder } from "./identity/accounts/handles";
-import type { ShownApp } from "./mint";
-import { SLUG } from "./mint-did";
+import type { ShownApp } from "./apps/publishing/mint";
+import { SLUG } from "./apps/publishing/mint-did";
 import { isTownName, parseTownPath, TOWN } from "./town-did";
 import type { Env } from "./platform/config";
 

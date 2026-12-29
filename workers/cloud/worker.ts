@@ -42,7 +42,7 @@ import { liveSessions } from "./agents/sessions/agentbase";
 import { HookRelay } from "./agents/relay/relay";
 import { SignInRenewals } from "./renewals";
 import { AiAccount } from "./ai-account";
-import { MintStore } from "./mint";
+import { MintStore } from "./apps/publishing/mint";
 import { ConnectionsAccount } from "./connections-account";
 import { settleAdminChanges } from "./admin-changes";
 import { AllStorage, amount } from "./files/storage/person-storage";

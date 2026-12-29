@@ -16,7 +16,7 @@ import { BUNDLE_MAX_BYTES } from "../../../../packages/app-bundle/src/swbn/updat
 import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import type { AppRef, HostFile } from "../runtime/live-workers/hosts";
-import type { Publishing } from "../../../cloud/mint";
+import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import type { StorageUse } from "../../../cloud/files/storage/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
@@ -1093,7 +1093,7 @@ export async function setMyHandle(handle: string): Promise<string> {
 /** What the person's files take in the Alto cloud, in bytes, and the most they may (null: no limit), and the same of the builds they uploaded (none from a cloud a version behind). */
 export const myStorage = (): Promise<StorageUse & { builds?: StorageUse }> => cloudJson("/storage");
 
-/** What the person published on alto.town, and under which name (workers/cloud/mint.ts). */
+/** What the person published on alto.town, and under which name (workers/cloud/apps/publishing/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");
 
 /** Publishes for `as` (Publishing `user`) `bytes` (a .wbn) as the next build of `app` (the name in its address), or as a new app, `once` a random number that stays the same when it is sent again: `published` is its DID. `name`: the public name, the first time. */

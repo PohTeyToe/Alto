@@ -1010,7 +1010,7 @@ function makeAlto(state) {
       const p = platform();
       if (typeof p.hostCall !== "function") return undefined;
       // The caller's ticket goes too (a host acts for whoever's request this is, as with connections). A host that
-      // attaches with hostCalls: "answers" (the cloud: Mint, workers/cloud/mint.ts) answers { ok } or { refused }, since
+      // attaches with hostCalls: "answers" (the cloud: Mint, workers/cloud/apps/publishing/mint.ts) answers { ok } or { refused }, since
       // an error's code doesn't cross RPC: a refusal is thrown here with its code.
       const answers = state.info.hostCalls === "answers";
       return Object.freeze({

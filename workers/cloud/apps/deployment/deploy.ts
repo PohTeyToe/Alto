@@ -125,7 +125,7 @@ export async function verifyDeploy(
   }: {
     fetcher?: (url: string) => Promise<Response>;
     now?: number;
-    /** Keep a build without a backend too: Mint's (workers/cloud/mint.ts), which the cloud keeps to serve by hash. */
+    /** Keep a build without a backend too: Mint's (workers/cloud/apps/publishing/mint.ts), which the cloud keeps to serve by hash. */
     frontendOnly?: boolean;
   } = {},
 ): Promise<DeployResult> {

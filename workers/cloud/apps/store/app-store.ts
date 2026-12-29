@@ -34,7 +34,7 @@ import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type Seal
 import { readRequestCapped } from "../../bodies";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { fail, json } from "../../answers";
-import { mintBundlesInUse } from "../../mint";
+import { mintBundlesInUse } from "../publishing/mint";
 import { SecretsError, verifySecrets } from "../deployment/secrets";
 import { STORE_CATALOG } from "../../names";
 import { BUNDLE_HTTP, bundleKey, feedFailure, listedKey, logFeedFailure, readFeeds } from "./bundles";

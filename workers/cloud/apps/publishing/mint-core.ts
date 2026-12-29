@@ -1,5 +1,5 @@
 // Mint's rules (AUI-844): your own app store, a deployments cloud for Alto apps. No Workers imports;
-// workers/cloud/mint.ts is the Durable Object that keeps a store.
+// workers/cloud/apps/publishing/mint.ts is the Durable Object that keeps a store.
 //
 // One app is one identity from its first deploy to production: did:web:<name>.alto.town:apps:<app>, under its person's
 // public name (town-did.ts), or, in a store from before Dec 22, 2026, did:web:<Mint's host>:mint:<store>:<app>. Mint holds
@@ -18,11 +18,11 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-import { toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
-import { publicHeritage } from "../dashboard/src/apps/install/heritage";
-import { manifestPath } from "../../packages/app-bundle/src/swbn/manifest";
-import { pathOfUrl } from "../../packages/app-bundle/src/swbn/wbn";
-import { platformFields, UPDATES_TYPE, withPlatformFields } from "../../packages/app-bundle/src/swbn/platform-key.ts";
+import { toMultikey, type PublicKey } from "../../../../packages/app-bundle/src/swbn/keys";
+import { publicHeritage } from "../../../dashboard/src/apps/install/heritage";
+import { manifestPath } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { pathOfUrl } from "../../../../packages/app-bundle/src/swbn/wbn";
+import { platformFields, UPDATES_TYPE, withPlatformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;

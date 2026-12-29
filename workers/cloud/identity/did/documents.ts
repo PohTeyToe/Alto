@@ -1,10 +1,10 @@
 import { fetchDidDocument } from "../../../../packages/app-bundle/src/swbn/did-fetch";
-import { parseMintPath } from "../../mint-core";
+import { parseMintPath } from "../../apps/publishing/mint-core";
 import { ownTownFile } from "../../town";
 import type { Env } from "../../platform/config";
 
 /**
- * The DID resolver the shared verification code uses (/__alto/did?id=…). Mint's own DID documents (workers/cloud/mint.ts,
+ * The DID resolver the shared verification code uses (/__alto/did?id=…). Mint's own DID documents (workers/cloud/apps/publishing/mint.ts,
  * and alto.town's, town.ts) are read from their store here, not over the internet: the same document the public route serves.
  */
 export function didFetcher(env: Pick<Env, "ALTO_SHELL_ORIGINS">, exports: any) {

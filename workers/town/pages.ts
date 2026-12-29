@@ -2,7 +2,7 @@
 // name, description and version) goes in as text, on one line, through `html`, which escapes every value.
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { TOWN, townPage } from "../cloud/town-did";
-import type { ShownApp } from "../cloud/mint";
+import type { ShownApp } from "../cloud/apps/publishing/mint";
 
 const ALTO = "https://alto-os.com";
 const CONTACT = "contact@assistant-ui.com";

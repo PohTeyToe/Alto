@@ -1,6 +1,6 @@
 // Mint's page: your own app store. Your apps, each one identity from its first deploy to production; every deploy with
 // a link that opens it in Alto; promote one to production, roll back to the one before, unlist an app or relist it. The
-// store is the cloud's (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
+// store is the cloud's (workers/cloud/apps/publishing/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
@@ -10,10 +10,10 @@ import { useCopy } from "alto-ui/use-copy";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { Links, MintApp as App } from "../../../workers/cloud/mint";
-import type { Deployment as Deployed, Promotion } from "../../../workers/cloud/mint-core";
+import type { Links, MintApp as App } from "../../../workers/cloud/apps/publishing/mint";
+import type { Deployment as Deployed, Promotion } from "../../../workers/cloud/apps/publishing/mint-core";
 
-// The cloud's answers (workers/cloud/mint.ts).
+// The cloud's answers (workers/cloud/apps/publishing/mint.ts).
 type Deployment = Deployed & { links: Links };
 /** `catalog`: its page on alto.town, or the catalog of a store from before. */
 type Store = { slug: string; created: number; catalog: string };
@@ -144,7 +144,7 @@ function AppDetail({ worker, slug, onBack }: { worker: LiveWorker; slug: string;
   const production = data?.app.production?.id;
   const builds = new Map(data?.deployments.map((d) => [d.id, d.build]));
   const named = (d: Pick<Deployment, "version" | "build">) => `${d.version} (${d.build})`;
-  // Roll back's target, as the cloud picks it (workers/cloud/mint.ts, "rollback"): the newest build production listed
+  // Roll back's target, as the cloud picks it (workers/cloud/apps/publishing/mint.ts, "rollback"): the newest build production listed
   // before the current one.
   const before = data?.promotions.find((p) => p.deployment !== data.promotions[0]?.deployment);
   const beforeDeployment = before && data?.deployments.find((d) => d.id === before.deployment);
