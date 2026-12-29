@@ -164,6 +164,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const origin = hostOrigin(options.origin);
   if (!origin || origin !== options.origin)
     throw new Error(`The host's origin is https://<host> with nothing after it (http only for localhost or 127.0.0.1), not ${options.origin}.`);
+  // Alto's shell frames a host's broker page from https only on the default port (its CSP: https://*/dbat/frame), so
+  // on any other port an app's page gets no token and says the host can't be reached.
+  if (origin.startsWith("https:") && new URL(origin).port !== "")
+    throw new Error(
+      `Alto's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve altod on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
+    );
   // Pinboard's createSandbox checks them, at startup in altod start's checkBoxes and at every box's start.
   const limits: BoxLimits = {
     memoryMb: options.limits?.memoryMb ?? DEFAULT_LIMITS.memoryMb,

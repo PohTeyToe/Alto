@@ -32,8 +32,8 @@ Run it as: ${ALTOD} <command>
       --box-memory-mb and --call-ms are each box's limits; start refuses ones Pinboard's sandbox can't use.
       --max-boxes limits how many files run at once.
       --storage-mb limits each file's database on disk.
-      --origin is the address Alto reaches it at, https (https://home-server.example.ts.net, or with
-      a port: https://home-server.example.ts.net:8443). The default is http://localhost:<port>, or http://localhost
+      --origin is the address Alto reaches it at, https on port 443 with no port in it
+      (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which Alto on this machine can use.
   passwd [--password-stdin] [--data <dir>]
       Changes the password, and signs every Alto shell and every agent out of this host.
