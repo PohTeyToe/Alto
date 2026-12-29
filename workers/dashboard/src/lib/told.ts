@@ -13,59 +13,81 @@ export interface Told {
   text: string;
   mode: "build" | "ask";
 }
-/** `of`: whose it is; nobody's until somebody is signed in, who has just come from that sign-in. */
-type Kept = Told & { of: string | null };
+/** `of`: whose it is; nobody's until somebody is signed in, who has just come from that sign-in. `to`: the file it is for, their Chat, once that is known. */
+type Kept = Told & { of: string | null; to?: string };
 
 /** How long Chat may take before the toast has it. */
-const LATE_MS = 5_000;
+const LATE_MS = 8_000;
 
-let kept: Kept | undefined;
+/** The earliest first. */
+let kept: readonly Kept[] = [];
 try {
-  const was = JSON.parse(sessionStorage.getItem(TOLD) ?? "null") as Partial<Kept> | null;
   // One without an owner is from a build that didn't say whose it is.
-  if (was?.id && was.text && was.of !== undefined) kept = was as Kept;
-  else sessionStorage.removeItem(TOLD);
+  kept = [JSON.parse(sessionStorage.getItem(TOLD) ?? "[]") as Partial<Kept> | Partial<Kept>[]].flat().filter((t): t is Kept => !!t.id && !!t.text && t.of !== undefined);
 } catch {
   /* storage blocked */
 }
 const listeners = new Set<() => void>();
-function set(next: Kept | undefined) {
+function set(next: readonly Kept[]) {
   kept = next;
   try {
-    if (next) sessionStorage.setItem(TOLD, JSON.stringify(next));
+    if (next.length) sessionStorage.setItem(TOLD, JSON.stringify(next));
     else sessionStorage.removeItem(TOLD);
   } catch {
     // Blocked or full: it is in this page only.
   }
-  for (const l of listeners) l();
+  for (const l of [...listeners]) l();
 }
 // In another tab too.
-onSignIn((now) => now === "signing-out" && kept && set(undefined));
-
-/** Keeps it for Chat, whose page (pages/ChatOpen.tsx) opens with it in its box. */
-export const tellAssistant = (what: Omit<Told, "id">) => set({ ...what, id: crypto.randomUUID(), of: personNow() ?? null });
-
-/** What waits for Chat, of who is here now. */
-export const toldAssistant = (): Told | undefined => (kept && (kept.of === null || kept.of === personNow()) ? kept : undefined);
+onSignIn((now) => now === "signing-out" && kept.length && set([]));
 // Who signs in is who said it signed out; another person's goes. Where a sign-in only ended, it waits for the same one.
 onAccountChanged(() => {
   const who = personNow();
-  if (kept && who && kept.of !== who) set(kept.of === null ? { ...kept, of: who } : undefined);
+  if (who && kept.some((t) => t.of !== who)) set(kept.flatMap((t) => (t.of === null || t.of === who ? { ...t, of: who } : [])));
 });
-/** Chat has it, or the person does. */
-export const forgetTold = (id: string) => void (kept?.id === id && set(undefined));
+
+/** Keeps it for Chat, which pages/ChatOpen.tsx opens. */
+export const tellAssistant = (what: Omit<Told, "id">) => set([...kept, { ...what, id: crypto.randomUUID(), of: personNow() ?? null }]);
+
+const theirs = (all: readonly Kept[]) => all.filter((t) => t.of === null || t.of === personNow());
+/** Whether something waits for Chat, of who is here now. */
+export const toldAssistant = (): boolean => theirs(kept).length > 0;
+/** What waits is for the file `to`, the person's Chat, which is about to open. */
+export const toldTo = (to: string) => void (kept.some((t) => t.to !== to) && set(kept.map((t) => ({ ...t, to }))));
+/** Chat has them, or the person does. */
+const forget = (ids: string[]) => void (kept.some((t) => ids.includes(t.id)) && set(kept.filter((t) => !ids.includes(t.id))));
+
+/**
+ * Chat's page in `file` takes what is said (apps/chat/src/said.ts, which has the messages): `post` gives it that, now and as
+ * it comes, and `took` says it has one. None without a file: another page of Chat's, as the one in the assistant's panel.
+ */
+export function giveTold(file: string | undefined, post: (said: Partial<Told>) => void): { took(id: string): void; stop(): void } {
+  const given = new Set<string>();
+  const give = () => {
+    if (!file || !personNow()) return;
+    for (const { id, text, mode, of, to } of kept) {
+      if (to !== file || of !== personNow() || given.has(id)) continue;
+      given.add(id);
+      post({ id, text, mode });
+    }
+  };
+  post({});
+  give();
+  listeners.add(give);
+  return { took: (id) => given.has(id) && forget([id]), stop: () => void listeners.delete(give) };
+}
 
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
 const now = () => kept;
 
 /** The toast that has it once Chat is late with it. Closed, it comes back with the next page, or the next try. */
 export function useToldToast(): { toast?: Toast; onClose: () => void } {
-  const any = useSyncExternalStore(subscribe, now, now);
+  const all = useSyncExternalStore(subscribe, now, now);
   const account = useAccount();
-  const told = any && toldAssistant();
+  const told = theirs(all);
   const [late, setLate] = useState<string>();
   const [closed, setClosed] = useState<string>();
-  const id = told?.id;
+  const id = told[0]?.id;
   // Where Chat's page asks for a sign-in, it says that the words wait.
   const asks = account.status === "loading" || (account.status === "signed-out" && location.pathname === "/chat");
   useEffect(() => {
@@ -73,16 +95,17 @@ export function useToldToast(): { toast?: Toast; onClose: () => void } {
     const timer = setTimeout(() => setLate(id), LATE_MS);
     return () => clearTimeout(timer);
   }, [id, asks]);
-  const text = told?.text;
+  const text = told.map((t) => t.text).join("\n\n");
+  const ids = told.map((t) => t.id).join(" ");
   const toast = useMemo((): Toast | undefined => {
     if (!id || !text || asks || late !== id || closed === id) return undefined;
     const copy = () =>
       navigator.clipboard.writeText(text).then(
-        () => (forgetTold(id), say("Copied. Paste it in Chat.")),
+        () => (forget(ids.split(" ")), say("Copied. Paste it in Chat.")),
         () => say("Your message couldn't be copied.", true),
       );
     return { id: ID, text: "Your message isn't in Chat yet", detail: text.length > 60 ? `${text.slice(0, 60)}…` : text, action: { label: "Copy", run: () => void copy(), stays: true } };
-  }, [id, text, asks, late, closed]);
+  }, [id, ids, text, asks, late, closed]);
   return { toast, onClose: () => setClosed(id) };
 }
 /** Its toast's, apart from the others' (components/Said.tsx). */

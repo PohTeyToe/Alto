@@ -120,7 +120,7 @@ An app needs the appropriate declaration and access to the file. Use [`alto.agen
 | `alto:drafts-write` | Change a set of paths in one operation. A null value removes a path. |
 | `alto:drafts-open`, `alto:drafts-logs` | Show a draft or get log entries after a sequence number. The draft must be running for logs. |
 
-`alto:sign` supports eligible apps asking the shell to confirm an action for their own file. `alto:old-chats` is a restricted Chat migration. `alto:ai-gateway` tells Chat alone whether an app holds the AI gateway role, now and when that changes. None of them gives a general agent access to the person’s other conversations.
+`alto:sign` supports eligible apps asking the shell to confirm an action for their own file. `alto:old-chats` is a restricted Chat migration. `alto:ai-gateway` tells Chat alone whether an app holds the AI gateway role, now and when that changes. `alto:said` hands Chat alone, in its own tab, what the person wrote for it elsewhere in Alto. Chat puts it in its box, never sends it, and says so with `took`; until then Alto keeps it. None of them gives a general agent access to the person’s other conversations.
 
 ## Embeds and shell UI
 

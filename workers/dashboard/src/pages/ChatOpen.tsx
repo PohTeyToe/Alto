@@ -14,10 +14,9 @@ import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";
 import { signIn } from "../lib/sign-in";
-import { forgetTold, toldAssistant } from "../lib/told";
+import { toldAssistant, toldTo } from "../lib/told";
 import { useCloudSignIn } from "../lib/accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
-import { cleanAppPath } from "../tabs/navigation/location";
 
 /** Where the last opening is kept (last-opened.ts). */
 const CHAT = "/chat";
@@ -50,11 +49,9 @@ export function ChatOpen() {
       again.current?.opens(actor);
       noteOpened(CHAT, actor && assistant!.own ? { did: app.bundleId, actor } : undefined);
       if (!id) return;
-      const told = assistant!.own && !thread ? toldAssistant() : undefined;
-      // An app's path has a limit: longer words stay kept, and Alto has them for the person to copy.
-      const said = told && cleanAppPath(`/#${new URLSearchParams({ say: told.text, mode: told.mode })}`);
-      if (said) forgetTold(told.id);
-      openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : (said ?? "/") }, (to) => navigate(to, { replace: true }));
+      // Chat's page there asks for it (told.ts).
+      if (assistant!.own && !thread) toldTo(id);
+      openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : "/" }, (to) => navigate(to, { replace: true }));
     })().catch((e: unknown) => !gone && (again.current?.stop(), setProblem(e instanceof Error ? e.message : String(e))));
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps

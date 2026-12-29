@@ -34,6 +34,7 @@ import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASK
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../lib/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../lib/public-apps";
 import { watchAiGateway } from "../lib/roles-account";
+import { giveTold } from "../lib/told";
 import { onStoreShown, showFor, toldTo } from "../lib/store-shown";
 import { askOwner } from "../lib/owner-prompts";
 import { askGone } from "../lib/delete-question";
@@ -1426,6 +1427,8 @@ export function launch(
   let offFront: (() => void) | undefined;
   /** Chat asked whether an app holds the AI gateway role. */
   let offGateway: (() => void) | undefined;
+  /** Chat's page takes what the person said to it elsewhere in Alto. */
+  let said: ReturnType<typeof giveTold> | undefined;
   /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
   const watches = new Map<string, () => void>();
   let sent: string[] = [];
@@ -1789,6 +1792,16 @@ export function launch(
         if (embed || app.bundleId !== CHAT_ENTRY.id) break;
         offGateway?.();
         offGateway = watchAiGateway((held) => !disposed && frame.post({ type: "alto:ai-gateway", held }));
+        break;
+      case "alto:said":
+        // Chat's alone, the person's words with it: in its own tab, not in the assistant's panel (lib/told.ts).
+        if (embed || app.bundleId !== CHAT_ENTRY.id) break;
+        if (typeof data.took === "string") {
+          said?.took(data.took);
+          break;
+        }
+        said?.stop();
+        said = giveTold(front ? undefined : liveFile?.id, (what) => !disposed && frame.post({ type: "alto:said", ...what }));
         break;
       case "alto:installed":
         // alto.onInstalled: only the person's store is told anything (app-install.ts). `dids` missing: it stops listening.
@@ -2460,6 +2473,7 @@ export function launch(
     offSelection?.();
     offFront?.();
     offGateway?.();
+    said?.stop();
     for (const off of watches.values()) off();
     embeds?.dispose();
     clearInterval(tapWatch);
