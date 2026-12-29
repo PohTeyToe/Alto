@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
 import { isUnread } from "../../account/session";
-import { signOutPressed } from "../../lib/cloud";
+import { signOutPressed } from "../../account/sign-in/sign-out";
 import { CLOUD } from "../../lib/live-workers/model";
 import { failed, say } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";

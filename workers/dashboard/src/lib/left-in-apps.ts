@@ -4,7 +4,7 @@
 import { listApps } from "./apps";
 import { lastWord, unsentIn } from "../apps/updates/build-moves";
 import { personNow } from "../account/session";
-import { signOut } from "./cloud";
+import { signOut } from "../account/sign-in/sign-out";
 import { askSure } from "../files/trash/delete-question";
 import { eraseOwn, openFrames } from "../runtime/sandbox/erase";
 import { sayWhile } from "./say";

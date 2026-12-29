@@ -1,8 +1,8 @@
-import { forgetKeys } from "../platform/storage/kept";
-import { forgetLeftDrafts } from "../files/drafts/drafts-left";
-import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "../account/sign-in/sign-in";
-import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
-import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../account/session";
+import { forgetKeys } from "../../platform/storage/kept";
+import { forgetLeftDrafts } from "../../files/drafts/drafts-left";
+import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "./sign-in";
+import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
+import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
 
 /**
  * Signs out of Alto and of assistant-ui. A top-level POST to aui-auth's
@@ -45,10 +45,10 @@ export function signOut() {
   // This device's notifications end with the sign-in (src/lib/push.ts), while the account can still drop them: at most
   // SIGN_OUT_PUSH_MS, then the logout goes on regardless. One that didn't end in time ends as the next page starts
   // signed out (startPush), and the account drops it when its next push answers 410.
-  const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
+  const pushEnded = import("../../lib/push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
-  const left = import("../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
-  const opened = import("./last-opened").then((m) => m.forgetOpened()).catch(() => {});
+  const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
+  const opened = import("../../lib/last-opened").then((m) => m.forgetOpened()).catch(() => {});
   // And what was written to agents.
   try {
     localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
@@ -79,14 +79,14 @@ const readLeft = (): Left | undefined => {
   const it = JSON.parse(localStorage.getItem(LEFT) ?? "null") as Left | number | null;
   return typeof it === "number" ? { at: it, tries: 0 } : (it ?? undefined);
 };
-const forgetWritten = (but?: string) => import("../agents/sessions/agent-commands").then((m) => m.forgetWords(but));
+const forgetWritten = (but?: string) => import("../../agents/sessions/agent-commands").then((m) => m.forgetWords(but));
 const forgetLeft = async (written?: Promise<void>) => {
   const left = readLeft();
   if (!left) return;
   // What was written to agents, once (`apps`: a pass has ended), and never that of who is here now: they may have written
   // it since. The page of the sign-out itself clears everybody's.
   const words = written ?? (left.apps ? undefined : forgetWritten(personNow() ?? undefined));
-  const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
+  const [, apps] = await Promise.all([words, import("../../lib/left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
   // Another sign-out since has a note of its own.
   if (readLeft()?.at !== left.at) return;
   // The network went meanwhile: no try either.
@@ -95,7 +95,7 @@ const forgetLeft = async (written?: Promise<void>) => {
   else localStorage.removeItem(LEFT);
 };
 /** Signs out, as the person pressed: what open apps still save goes first (left-in-apps.ts). */
-export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
+export const signOutPressed = (): void => void import("../../lib/left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
 /** This page is on its way out of a sign-in. */
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
@@ -141,9 +141,3 @@ export const finishSignOut = (): void => {
 };
 /** Alto has just said who is signed in, or that nobody is: not so without a network, or on one that answers for it (a hotel's sign-in page). */
 const inReach = () => navigator.onLine && (accountNow().status === "signed-in" || accountNow().status === "signed-out");
-
-export { CloudError } from "../platform/cloud/request";
-
-export { dropCloudTreeCache, driveChange, filesOfApp, WHOLE, cloudFile } from "../files/listing/cloud-tree";
-
-export { isUnread, UNREAD_WORDS, guestOf, onSignIn, loadAccount, onAccountChanged, onPerson, onAccount, accountNow, personNow, personChanges, useAccount, appProof, makeGuestDraft, appToken } from "../account/session";
