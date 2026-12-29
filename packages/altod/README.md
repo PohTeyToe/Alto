@@ -284,9 +284,9 @@ file to check the link target or the link count just after the permissions. Keep
 `-journal`, `-wal` and `-shm` files together. `liveworker.sqlite` must be a regular file in the box's folder with a
 link count of one.
 
-When opening either database, altod lets SQLite roll an interrupted write back first. It accepts a short last page only
-if the `-wal` beside the database holds what is missing. Otherwise the file stays closed, its schedules wait, and beyond
-that rollback nothing is changed on disk. A short page in `liveworker.sqlite` gives `box-start-failed` (503), and one in
+When opening either database, altod lets SQLite roll an interrupted write back first. It accepts a short last page, or
+fewer pages than the database's header counts, only if the `-wal` beside the database holds what is missing. Otherwise
+the file stays closed, its schedules wait, and beyond that rollback nothing is changed on disk. A cut in `liveworker.sqlite` gives `box-start-failed` (503), and one in
 `host.sqlite` gives `host-error` (500) with the path in the log. These length checks can't detect damage that leaves a
 file the same size or bring back data a previous restore lost.
 

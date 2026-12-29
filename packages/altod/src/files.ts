@@ -128,7 +128,7 @@ export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 const boxRefused = (why: string) =>
   new FileError("box-start-failed", `${BOX_DATABASE} ${why}`, 503);
 const restoreBox = "Stop altod and restore the file's folders from a backup.";
-const shortBoxPage = () => boxRefused(`ends partway through a page. ${restoreBox}`);
+const shortBoxPage = () => boxRefused(`is cut short. ${restoreBox}`);
 
 /**
  * Only the box opens the app's database with SQLite. The host reads its bytes, and of what the app may have put beside
@@ -153,7 +153,7 @@ async function checkBoxPages(
   } catch (e) {
     if (!(e instanceof WalTooBig)) throw e;
     throw boxRefused(
-      "ends partway through a page, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
+      "is cut short, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
     );
   }
 }

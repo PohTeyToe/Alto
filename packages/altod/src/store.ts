@@ -217,7 +217,7 @@ function hasWalHeader(header: Buffer | undefined): boolean {
 
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
 export function shortWithoutRecovery(path: string): boolean {
-  const db = mainPages(path, false);
+  const db = mainPages(path);
   if (!db?.short || !hasSqliteHeader(db.header)) return false;
   if (lstatSync(`${path}-journal`, { throwIfNoEntry: false })) return false;
   const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
@@ -229,11 +229,8 @@ export async function boxDatabaseBytes(path: string, most: number): Promise<numb
   const db = await boxPages(path, most, true);
   if (!db || !hasSqliteHeader(db.header)) return;
   if (db.walPages) return db.walPages * db.pageSize;
-  // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
-  if (db.header.readUInt32BE(24) !== db.header.readUInt32BE(92)) return;
-  const pages = db.header.readUInt32BE(28);
-  if (!pages || pages > db.whole) return;
-  return pages * db.pageSize;
+  if (!db.pages || db.pages > db.whole) return;
+  return db.pages * db.pageSize;
 }
 
 export class LinkedBoxDatabase extends Error {}
@@ -247,34 +244,40 @@ export function boxDatabaseFile(path: string) {
   return file;
 }
 
-function mainPages(path: string, measure: boolean) {
+function mainPages(path: string) {
   const file = boxDatabaseFile(path);
   if (!file) return;
-  const header = readHeader(path, measure ? 96 : 28, fsConstants.O_NOFOLLOW);
+  const header = readHeader(path, 96, fsConstants.O_NOFOLLOW);
   const pageSize = pageSizeOf(header);
   // 512 to 65536, a power of two; anything else is no database.
   if (!header || !pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return;
   const whole = Math.floor(file.size / pageSize);
-  const short = file.size % pageSize !== 0;
-  return { header, pageSize, whole, short };
+  // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
+  const counted = hasSqliteHeader(header) && header.readUInt32BE(24) === header.readUInt32BE(92);
+  const pages = counted ? header.readUInt32BE(28) : 0;
+  const partial = file.size % pageSize !== 0;
+  return { header, pageSize, whole, pages, partial, short: partial || pages > whole };
 }
 
 async function boxPages(path: string, most: number, measure: boolean) {
-  const db = mainPages(path, measure);
+  const db = mainPages(path);
   if (!db) return;
-  const { header, pageSize, whole, short } = db;
+  const { header, pageSize, whole, pages, partial } = db;
+  let { short } = db;
   let wal;
   if (short || (measure && header[18] === 2)) {
     try {
       wal = await boxWal(path, pageSize, most);
     } catch (e) {
-      // A whole database can still use its checkpointed size. A short page needs proof the log can repair it.
-      if (short || !(e instanceof WalTooBig)) throw e;
+      // Only a page cut partway needs proof that the log can repair it. A checkpoint that was killed also leaves fewer
+      // pages than the header counts, and SQLite finishes it from the log.
+      if (partial || !(e instanceof WalTooBig)) throw e;
+      short = false;
     }
   }
   // A commit may shrink the database. If it grew, the log must actually hold the pages beyond the main file.
   if ((short || wal?.pageCount) && !wal?.holdFrom(whole + 1)) return;
-  return { header, pageSize, whole, walPages: wal?.pageCount };
+  return { header, pageSize, whole, pages, walPages: wal?.pageCount };
 }
 
 /**
@@ -406,7 +409,7 @@ export const rollsBack = (path: string): boolean => existsSync(`${path}-journal`
 
 export const shortPageError = (path: string) =>
   new Error(
-    `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
+    `${JSON.stringify(path)} is cut short. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
   );
 
 /** Before open, return the checked header. Once open, SQLite's first read rolls a -journal back. */
