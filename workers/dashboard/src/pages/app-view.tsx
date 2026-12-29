@@ -429,17 +429,17 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const startApp = useRef<() => Promise<void>>(undefined);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
-  // The account the file last answered here, by its id: a refusal of that same account since means its access was taken away.
-  const openedAs = useRef<string>(undefined);
-  const me = account.status === "signed-in" ? account.user.id : undefined;
-  const whoNow = useRef(me);
-  whoNow.current = me;
   /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
   /** The app threw and shows nothing: where it can be edited on this device, with the error. */
   const [blank, setBlank] = useState<{ error?: BlankError } | null>(null);
   const store = storeRole.use();
   const account = useAccount();
+  // The account the file last answered here, by its id: a refusal of that same account since means its access was taken away.
+  const openedAs = useRef<string>(undefined);
+  const me = account.status === "signed-in" ? account.user.id : undefined;
+  const whoNow = useRef(me);
+  whoNow.current = me;
   const { signInLabel } = useCloudSignIn();
   // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
   const retry = access === "needs-account" && account.status === "signed-in";
