@@ -1,7 +1,8 @@
 import { composing, escapes } from "alto-ui/keys";
-import { ArtboardIcon, CircleIcon, ComputerIcon, Cursor01Icon, HandIcon, Image01Icon, Layers01Icon, MinusSignIcon, SmartPhone01Icon, SourceCodeIcon, SquareIcon, Tablet01Icon, TextFontIcon } from "@hugeicons/core-free-icons";
+import { ArtboardIcon, CircleIcon, ComputerIcon, Cursor01Icon, Download01Icon, HandIcon, Image01Icon, Layers01Icon, MinusSignIcon, SmartPhone01Icon, SourceCodeIcon, SquareIcon, Tablet01Icon, TextFontIcon } from "@hugeicons/core-free-icons";
 import type { LiveWorker } from "@alto-os/sdk";
 import { pictureOf } from "alto-ui/attach";
+import { FileBar } from "alto-ui/file-bar";
 import type { HerePerson } from "alto-ui/here";
 import { Confirm, CreateTiles, Dialog, FileInput, Icon, IconButton, Item, Line, Menu, Sub, useNarrow } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
@@ -9,7 +10,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { Viewport } from "../../shared/viewport";
 import type { PageEdit } from "../backend/src/store";
 import type { State } from "../backend/src/host";
-import { Bar } from "./bar";
 import { Canvas, elementOf } from "./canvas";
 import { snapshot } from "./capture";
 import { LayerList, type LibrarySection } from "./layers";
@@ -281,7 +281,7 @@ export function Editor({ importPages, views, pageScroll, layersOpen, showLayers,
         <button type="button" className="muted-btn" onClick={() => open("JSX")}>Insert JSX</button>
       </>}
     </div> : <Canvas {...{ state, views, people, selected, edit, focus }} canEdit={canEdit} extra={others.map((n) => n.id)} hand={hand || space} left={leftRoom} right={rightRoom} select={(id, multi) => pick(id, !narrow, multi)} inspect={() => inspect(true)} />}
-    <Bar open={{ file: worker.id, people, canEdit, run, download: backup }}
+    <FileBar open={{ file: worker.id, people, canEdit, run, items: () => <Item icon={Download01Icon} onSelect={backup}>Download design</Item> }}
       left={<>
         {canEdit && (board || undo || redo) && <div className="pill design-history">
           <IconButton icon="undo" shortcut="⌘Z" label="Undo" disabled={!undo} onClick={() => void edit("undo")} />

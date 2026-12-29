@@ -1,14 +1,18 @@
-import { Add01Icon, Delete02Icon, Download01Icon, Folder01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+// The bar over an app whose page is one file (Baseline, Design): the file's name, whose menu has what can be done with the
+// file, and who is here with Share.
+import { Add01Icon, Delete02Icon, Folder01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { alto, type AppFile } from "@alto-os/sdk";
-import { AppName, useAppName } from "alto-ui/app-name";
-import { errorText } from "alto-ui/error-text";
-import type { HerePerson } from "alto-ui/here";
-import { Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "alto-ui/kit";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AppName, useAppName } from "./app-name";
+import { errorText } from "./error-text";
+import type { HerePerson } from "./here";
+import { Dialog, Icon, Item, Line, Menu, SharePill, Sub, TextField } from "./kit";
 
-type Open = { file: string; canEdit: boolean; people: HerePerson[]; run: (work: () => Promise<unknown>) => Promise<boolean>; download: () => void };
+/** `file`: its LiveWorker's id. `items`: the app's own in the menu, for what is in the file. `run` does something and says why if it couldn't. */
+type Open = { file: string; canEdit: boolean; people: HerePerson[]; run: (work: () => Promise<unknown>) => Promise<boolean>; items: (name: string) => ReactNode };
 
-export function Bar({ open, left, right }: { open?: Open; left?: ReactNode; right?: ReactNode }) {
+/** Without `open` it says the app's name. `left`, `right`: the app's own, after the file's name and before Share. */
+export function FileBar({ open, left, right }: { open?: Open; left?: ReactNode; right?: ReactNode }) {
   return (
     <header className="bar">
       <div className="bar-side">
@@ -37,7 +41,7 @@ export function Bar({ open, left, right }: { open?: Open; left?: ReactNode; righ
   );
 }
 
-function NameMenu({ file, download, canEdit, run }: Open) {
+function NameMenu({ file, canEdit, run, items }: Open) {
   const app = useAppName();
   /** The person's files of this app, this one among them once it is saved. */
   const [files, setFiles] = useState<AppFile[]>([]);
@@ -79,12 +83,11 @@ function NameMenu({ file, download, canEdit, run }: Open) {
             Rename
           </Item>
         )}
-        <Item icon={Download01Icon} onSelect={download}>
-          Download design
-        </Item>
+        {items(name)}
         {mine && (
           <>
             <Line />
+            {/* Alto asks first, and says what Delete does to this file. */}
             <Item icon={Delete02Icon} danger onSelect={() => void run(() => alto.files.delete(mine.address, { from: mine.name }))}>
               Delete
             </Item>

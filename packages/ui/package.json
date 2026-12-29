@@ -41,6 +41,7 @@
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./popover": "./src/popover.tsx",
     "./error-text": "./src/error-text.ts",
+    "./file-bar": "./src/file-bar.tsx",
     "./file-rules": "./src/file-rules.ts",
     "./files": "./src/files.ts",
     "./own-picture": "./src/own-picture.ts",

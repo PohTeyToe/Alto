@@ -17,7 +17,7 @@ import type { Change, PageEdit } from "../backend/src/store";
 import type { Viewport } from "../../shared/viewport";
 import { download } from "./project";
 import { DesignAssistant } from "./assistant";
-import { Bar } from "./bar";
+import { FileBar } from "alto-ui/file-bar";
 import { elementOf } from "./canvas";
 import { snapshot } from "./capture";
 import { fontRules } from "../shared/output";
@@ -183,7 +183,7 @@ function File({ worker }: { worker: LiveWorker }) {
   return <>
     {working && canEdit && <div className="pill is-words design-working" role="status"><ShimmerText>Working on the design…</ShimmerText></div>}
     {fonts && <style>{fonts}</style>}
-    {!state && <Bar />}
+    {!state && <FileBar />}
     {!state && problem ? <div className="alone" role="alert">{problem}
         <button className="outline-btn" onClick={() => reload(retry + 1)}>Try again</button></div> :
       !state && connection.degraded ? <Waiting worker={worker} connection={connection} what="design" /> :
@@ -209,7 +209,7 @@ async function start() {
     if (!id) throw new Error("Open a Design file from Alto.");
     root.render(<File worker={await alto.liveWorkers.open(id)} />);
   } catch (e) {
-    root.render(<><Bar /><div className="alone" role="alert">{errorText(e)}</div></>);
+    root.render(<><FileBar /><div className="alone" role="alert">{errorText(e)}</div></>);
   }
 }
 void start();
