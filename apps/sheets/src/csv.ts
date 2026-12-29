@@ -18,23 +18,28 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
   let field = "";
   // Remember the opening row until the field closes, even across line breaks.
   let quoted: number | undefined;
-  let i = 0;
   // A byte order mark (Excel's UTF-8 CSV starts with one) isn't text.
-  if (text.startsWith("﻿")) i = 1;
-  for (; i < text.length; i++) {
+  let rowStart = text.startsWith("﻿") ? 1 : 0;
+  for (let i = rowStart; i < text.length; i++) {
     const ch = text[i]!;
     if (quoted) {
       if (ch !== '"') {
         field += ch;
         continue;
       }
-      const next = text[i + 1];
-      if (next === '"') {
+      if (text[i + 1] === '"') {
         field += '"';
         i++;
-      } else if (separator === "," && next !== undefined && next !== "," && next !== "\r" && next !== "\n") {
-        throw new Error(`CSV row ${quoted} has text after a closing quote. Add a comma or line break, or end the file at the quote.`);
-      } else quoted = undefined;
+        continue;
+      }
+      if (separator === ",") {
+        while (text[i + 1] === " " || text[i + 1] === "\t") i++;
+        const next = text[i + 1];
+        if (next !== undefined && next !== "," && next !== "\r" && next !== "\n") {
+          throw new Error(`CSV row ${quoted} has text after a closing quote. Add a comma or line break, or end the file at the quote.`);
+        }
+      }
+      quoted = undefined;
       continue;
     }
     if (ch === '"' && field === "" && (separator === "," || isQuotedTsvField(text, i))) {
@@ -46,12 +51,13 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
       if (ch === "\r" && text[i + 1] === "\n") i++;
       row.push(field);
       rows.push(row);
+      rowStart = i + 1;
       row = [];
       field = "";
     } else field += ch;
   }
-  // A closing quote can end an empty field. A final line break doesn't start another row.
-  if (field !== "" || row.length || (!quoted && text.endsWith('"'))) {
+  // A quoted empty field still counts as a row, even with padding after the quote.
+  if (rowStart < text.length) {
     row.push(field);
     rows.push(row);
   }
