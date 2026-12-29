@@ -27,7 +27,7 @@
 // The file is the one the frame runs, or in a frame that runs none (alto dev's), the one the page names (`file`: the
 // LiveWorker it opened): then only a file of this app counts, and the cloud opens one only where the person has a
 // role on it in this app's store (agent-sessions-routes.ts fileToOpen).
-import { movedFromOf, type InstalledApp } from "../../lib/apps";
+import { movedFromOf, type InstalledApp } from "../../apps/records/model";
 import { authorLine } from "../../lib/publisher";
 import { CloudError } from "../../platform/cloud/request";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./session-client";

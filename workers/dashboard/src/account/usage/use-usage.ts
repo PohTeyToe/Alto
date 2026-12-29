@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import { limitMicros } from "../../lib/ai-spend";
-import { listApps } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
 import { personNow, useAccount } from "../session";
 import { shownName } from "../../lib/shown-name";
 import { myStorage } from "../identity/profile";

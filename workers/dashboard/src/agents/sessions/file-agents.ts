@@ -4,7 +4,8 @@
 // menu. A session started or joined here has the file open as editor and its agent hears it (its channel), as
 // alto.agents.start and attach do.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { getApp, onAppsChanged, type InstalledApp } from "../../lib/apps";
+import { getApp, onAppsChanged } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { guestOf, useAccount } from "../../account/session";
 import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
 import { parseLiveWorkerId } from "../../lib/live-workers/model";

@@ -2,7 +2,7 @@
 // keys and counts what they use, so the daily limits kept in Alto hold for none of them.
 import { useEffect, useState } from "react";
 import { aiGatewayName } from "../lib/ai-instead";
-import { onAppsChanged } from "../lib/apps";
+import { onAppsChanged } from "../apps/records/store";
 import { useAccount } from "../account/session";
 import { onRolesChanged } from "../account/roles-account";
 

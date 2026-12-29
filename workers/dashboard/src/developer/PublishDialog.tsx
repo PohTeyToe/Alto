@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import { TOWN } from "../../../cloud/town-did.ts";
-import { getApp, updateApp, type AppSummary } from "../lib/apps";
+import { getApp, updateApp } from "../apps/records/store";
+import type { AppSummary } from "../apps/records/model";
 import { useAccount } from "../account/session";
 import { appBytes } from "../apps/bundles/bytes";
 import { signIn } from "../account/sign-in/sign-in";

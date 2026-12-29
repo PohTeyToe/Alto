@@ -373,7 +373,7 @@ export async function removeDevApp(id: string) {
   if (app) {
     await deleteKey(app.signingKey);
     const release = app.releaseKey;
-    if (release && !(await (await import("../lib/apps")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
+    if (release && !(await (await import("../apps/records/store")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
   }
   forgetKept(codeKey(id));
   notify({ id, kind: "removed" });

@@ -1,4 +1,4 @@
-import type { AppSummary } from "../lib/apps";
+import type { AppSummary } from "../apps/records/model";
 import { MenuItem, MenuSeparator } from "./Menu";
 
 /**

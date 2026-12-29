@@ -5,7 +5,8 @@
 // fallback, dev-safari-bridge.ts, loaded only then, which needs a click. Either way each build must be signed, by a
 // did:key, and no app installed here may have its identity; it runs in the ordinary sandbox under that did:key, and is
 // never stored, so it isn't on Home and doesn't open without alto dev.
-import { DEV_RUN, appWithBundleId, isDevBuild, manifestFields, type InstalledApp } from "../lib/apps";
+import { DEV_RUN, isDevBuild, manifestFields, type InstalledApp } from "../apps/records/model";
+import { appWithBundleId } from "../apps/records/store";
 import { readBundleMeta } from "../lib/bundle-meta";
 import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from "./dev-server";
 import { newPlacement } from "../lib/origins";

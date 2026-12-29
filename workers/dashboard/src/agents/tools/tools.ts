@@ -1,4 +1,5 @@
-import { listApps, sourceLabel } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
+import { sourceLabel } from "../../apps/records/model";
 import { askToInstallFrom } from "../../apps/install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
 import type { Template } from "../../developer/dev-apps";
