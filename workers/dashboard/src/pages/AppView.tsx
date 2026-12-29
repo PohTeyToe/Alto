@@ -2,7 +2,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { activeAppId, fileAddress, setFileAddress } from "../shell/tabs/navigation/addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
-import { reportMessage } from "../lib/error-reports";
+import { reportMessage } from "../platform/telemetry/error-reports";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";

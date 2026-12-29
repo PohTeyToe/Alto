@@ -39,9 +39,9 @@ import { filePeople } from "./files/people";
 import { filesAsTheyCome, listFiles } from "./files/list";
 import { homeWrites } from "./home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/platform/telemetry/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
-import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
+import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/platform/telemetry/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
@@ -961,7 +961,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/error-reports.ts): { app, reports }, `app` a
+   * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/platform/telemetry/error-reports.ts): { app, reports }, `app` a
    * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
    * sent it isn't logged.
    */
@@ -973,7 +973,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Slow spots in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/perf-reports.ts): { app,
+   * Slow spots in the signed-in person's shell and its apps' pages (workers/dashboard/src/platform/telemetry/perf-reports.ts): { app,
    * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
    * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
    */

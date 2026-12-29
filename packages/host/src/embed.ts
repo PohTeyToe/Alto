@@ -26,7 +26,7 @@
 //   app  -> host  alto:ai [port], alto:permission { id, cap, request? }, alto:log …
 //   app  -> host  alto:hello   answered with the app and `site: true` (no file, no shell chrome), and where the
 //                 host's DBAT broker is with `unstable_dbat` (dbat.ts)
-//   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
+//   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/platform/telemetry/error-reports.ts)
 //   app  -> host  alto:open-settings, alto:voice
 //   host -> frame alto:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/runtime/sandbox/frame-pinch.ts)
@@ -36,7 +36,7 @@ import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../app-bu
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { aiBudget, browserSpendStore, pageSpendLimit, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
 import { type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
-import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/lib/error-reports.ts";
+import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/platform/telemetry/error-reports.ts";
 import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
 import { brokerHello, type DbatBroker } from "./dbat.ts";
 

@@ -48,7 +48,7 @@ import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT } from "../cloud/oauth-routes";
 import { ipKey } from "../cloud/ip-key";
-import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/lib/error-reports";
+import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/platform/telemetry/error-reports";
 import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/platform/telemetry/timings";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";

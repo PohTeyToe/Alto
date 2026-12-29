@@ -1,4 +1,4 @@
-/** What a page reports: workers/dashboard/src/lib/error-reports.ts SHELL_CODES holds each. */
+/** What a page reports: workers/dashboard/src/platform/telemetry/error-reports.ts SHELL_CODES holds each. */
 export type PageCode = "uncaught" | "rejection" | "console-error" | "console-warn" | "csp" | "resource";
 
 /**

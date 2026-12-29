@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { fileShellError } from "./error-filing";
-import { reportMessage } from "./error-reports";
+import { reportMessage } from "../platform/telemetry/error-reports";
 import { appsInUse } from "../shell/tabs/tabs";
 import { onActivity, workInFlight } from "./work";
 

@@ -98,7 +98,7 @@ export async function committedMove(
 export { sha512Hex } from "../app-bundle/src/swbn/digest";
 export { packFiles } from "../app-bundle/src/pack";
 // Kit 62: the reader of a shell's error reports, the cloud's own: it checks each and takes addresses out of its message.
-export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/lib/error-reports";
+export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/platform/telemetry/error-reports";
 
 // What every Alto host gives a LiveWorker, from one source: schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),

@@ -348,7 +348,7 @@ export interface HostedApp {
   bundle?: ArrayBuffer;
   hosted?: LazyBundle;
 }
-/** An error in an app's pages, filed to its host (workers/dashboard/src/lib/error-reports.ts). */
+/** An error in an app's pages, filed to its host (workers/dashboard/src/platform/telemetry/error-reports.ts). */
 export interface ErrorReport {
   code: string;
   message: string;

@@ -90,7 +90,7 @@
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
 //   POST /error-reports           errors in the app's pages while a file of it
 //                                 here was open: { reports } → 202 { kept }
-//                                 (src/lib/error-reports.ts has the wire)
+//                                 (src/platform/telemetry/error-reports.ts has the wire)
 //   GET  /logins                  (no x-alto-app) the user's agents signed in to
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
@@ -116,7 +116,7 @@
 import { CLOUD, HOST_RE, SIGN_IN_ENDED, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "./model";
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
-import type { ErrorReport } from "../error-reports";
+import type { ErrorReport } from "../../platform/telemetry/error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
 import { withKeepalive } from "../keepalive";
 import { ShellError } from "../shell-error";
@@ -657,7 +657,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /**
-   * Files errors in the app's pages (src/lib/error-reports.ts), as a keepalive request that outlives the page while
+   * Files errors in the app's pages (src/platform/telemetry/error-reports.ts), as a keepalive request that outlives the page while
    * the page's keepalive budget has room, and as a plain one otherwise (keepalive.ts). With a proof prepareErrorReports signed, fetch is called
    * before anything is awaited; each proof goes once (hosts refuse a jti seen before). Throws for any answer but 2xx.
    */

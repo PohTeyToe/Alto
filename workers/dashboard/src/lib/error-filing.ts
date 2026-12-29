@@ -1,4 +1,4 @@
-// The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
+// The shell's side of error reports (src/platform/telemetry/error-reports.ts): an app page's go to the host of the file the app has
 // open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
@@ -8,8 +8,8 @@ import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import { isDevRun, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
-import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
-import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
+import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../platform/telemetry/error-reports";
+import { perfFiler, type PerfDest, type PerfReport } from "../platform/telemetry/perf-reports";
 import { GUEST_TIMINGS, type Timing, type Timings } from "../platform/telemetry/timings";
 import { netNow, watchTimings } from "../platform/telemetry/timing-watch";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";

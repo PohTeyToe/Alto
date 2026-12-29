@@ -14,7 +14,7 @@
 // ERROR_NAMES or a word of ERROR_WORDS (else "other"), the shell's build and a count: anyone can send one.
 //
 // Pure: the cloud worker and altod read the wire with readErrorReports; the shell's sending is error-filing.ts.
-import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
+import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
 import { reportVersion } from "./perf-reports.ts";
 
 /** One report on the wire: `count` times since the last one sent for the same app, code and message. */

@@ -147,7 +147,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       path: location.pathname,
     });
   // Each uncaught error, rejection, console.error, Content-Security-Policy violation and resource that
-  // failed to load is also an alto:error-report for the shell to file (workers/dashboard/src/lib/error-reports.ts): a
+  // failed to load is also an alto:error-report for the shell to file (workers/dashboard/src/platform/telemetry/error-reports.ts): a
   // code, the error's first line clipped, the page's path. Once per code and message per page, and 50 at most: a loop
   // can't flood. The shell names the app (the frame it came from), never this page. Another site's script's errors and
   // a browser extension's are noise: not reported.
@@ -226,7 +226,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     post({ type: "alto:error-report", report: { code: "embed-load-failed", message: `An embedded app failed to load (${code}).`, route: location.pathname } });
   });
 
-  // Slow spots (slow-spots.ts), as alto:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
+  // Slow spots (slow-spots.ts), as alto:perf-report for the shell to file (workers/dashboard/src/platform/telemetry/perf-reports.ts).
   slowSpots((report) => post({ type: "alto:perf-report", report }));
   // Each press of the person's in this page, for the shell (first-open.ts framePresses): sent with includeUserActivation,
   // so the browser itself says that it was here. A finger's press counts as it lifts. Not of every key while they type, nor
