@@ -8,7 +8,10 @@
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
 import { drawn } from "../runtime/sandbox/picture";
-import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "../lib/apps";
+import { addHomePin, forgetFavorites, hideFromHome, oldFavorites, removeHomePins, showOnHome } from "../shell/home/actions";
+import { getApp, listApps } from "../apps/records/store";
+import { getHomeLayout, getHomePins, PIN, pinKey, type HomePin, type SavedHome } from "../shell/home/layout";
+import { sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { copyOf } from "../../app-moves";
 import { accountsOf } from "../account/identity/host-accounts";
 import { forkPlan } from "./file-fork";

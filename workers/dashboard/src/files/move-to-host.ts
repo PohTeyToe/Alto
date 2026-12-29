@@ -1,6 +1,6 @@
 import { deviceId } from "../account/account-resource";
 import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
-import type { InstalledApp } from "../lib/apps";
+import type { InstalledApp } from "../apps/records/model";
 import { tellRefused } from "../lib/guest";
 import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";

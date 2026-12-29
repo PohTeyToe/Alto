@@ -5,7 +5,7 @@
 // Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/apps/fork/fork.ts), and
 // the fork's key being one this device holds. A bundle's alto.heritage is credit anyone can write: an app that only
 // says it was forked from Mail is never offered Mail's files.
-import { movedFromOf, type InstalledApp } from "../lib/apps";
+import { movedFromOf, type InstalledApp } from "../apps/records/model";
 import type { Heritage } from "../../../../packages/app-bundle/src/swbn/manifest";
 
 /** What this needs of an installed app. */

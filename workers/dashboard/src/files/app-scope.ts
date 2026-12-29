@@ -7,7 +7,8 @@
 // host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
 import { byName } from "alto-ui/files";
-import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
+import { getApp, listApps } from "../apps/records/store";
+import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp } from "../runtime/backend/app";
 import { chatNames } from "../runtime/live-workers/files";

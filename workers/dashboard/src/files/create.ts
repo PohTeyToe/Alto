@@ -1,5 +1,5 @@
 import { CLOUD } from "../lib/live-workers/model";
-import type { InstalledApp } from "../lib/apps";
+import type { InstalledApp } from "../apps/records/model";
 import { backendApp } from "../runtime/backend/app";
 import { newLiveWorker } from "../runtime/live-workers/files";
 import { CloudError } from "../platform/cloud/request";
