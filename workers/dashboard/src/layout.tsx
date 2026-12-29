@@ -478,7 +478,7 @@ export function Layout() {
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
            (--bar-surface, --bar-shadow). --bar-h is its height, with the status bar's inset, and --header-h the room it takes, none while it is put away: the page, an app's pane
            (.app-host) and the panels start under it. It starts where the open sidebar ends, and with that shut leaves room
-           for the window's first buttons (.nav-bar). It is one row, of what is open: the apps' and files' tabs, and after the last
+           for the window's first buttons (.nav-bar). It is one row, of what is open: Back and Forward (while the sidebar is shut they are among those first buttons), the apps' and files' tabs, and after the last
            one a new tab, whose page is where one goes from and searches (shell/tabs/new-tab-pane.tsx). The shell's own pages have no tab
            here: the sidebar has them. At its end are, while there are any, Update (a new version waits), the agents pinned
            to it (PinnedAgents) and Home's Tips; then Search while the sidebar is shut, all tabs (all-tabs.tsx) and More, a menu of panels (more-panel.tsx), as one group. It has,
@@ -487,7 +487,7 @@ export function Layout() {
            made for a finger: first in it is a menu button (nav-sidebar.tsx NavMenu), which has the pages too, then Home, Search is at its end, and what is in the row is 36px. */}
         {/* What the pointer rests on: under the bar once that is in, so the pointer never leaves both on the way. */}
         {barHides && <div className="top-edge absolute top-0 right-0 z-10 h-1.5" style={{ left: afterNav }} onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
-        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx) and Home, with its name, lit while that is where the person is; and Search (quick-open.tsx) while the header, which has it at its end, is one that is put away. The sidebar has them itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
+        {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx) and Home, with its name, lit while that is where the person is; and Search (quick-open.tsx) while the header, which has it at its end, is one that is put away. The sidebar has its toggle, Home and Search itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
         {!NATIVE_BAR && !sidebar.phone && (
           <div
             className={`nav-bar absolute top-0 left-0 z-11 h-[var(--bar-h)] pt-[var(--safe-top)] flex items-center ${nav.open || nav.peek ? "opacity-0" : "motion-safe:[transition:opacity_150ms_150ms_var(--kit-ease),translate_300ms_var(--kit-ease)]"} pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))] ${navAway ? "not-has-focus-visible:-translate-y-full" : ""} ${navOnPage && barOut && !nav.peek ? "" : barInPanel} ${titleBar ? windowDrag : ""}`}
@@ -513,6 +513,11 @@ export function Layout() {
                   <NavToggle nav={nav} />
                   <IconButton icon="home-01" label="Home" tip="Home" className="aria-[current=page]:bg-kit-hover aria-[current=page]:text-ink" aria-current={onHome ? "page" : undefined} onClick={() => goPage("/")} />
                 </>
+              )}
+              {!sidebar.phone && nav.open && (
+                <div className={floatBar}>
+                  <HistoryButtons />
+                </div>
               )}
               <AppTabs side={side} onPick={allTabs ? (id) => zoom.current?.leave(id) : undefined} />
               <div className={sidebar.phone ? "contents" : floatBar}>

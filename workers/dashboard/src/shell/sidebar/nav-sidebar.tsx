@@ -37,14 +37,13 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
-import { DOCS, DOCS_NAME, PRODUCT_NAME, PRODUCT_VERSION } from "../../name";
+import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
 import { Avatar, initials } from "../../components/avatar";
 import { Button, IconButton } from "../../components/button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
-import { HistoryButtons } from "../header/history-buttons";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
@@ -66,7 +65,7 @@ const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m
 const WIDTH = 288;
 const LIMITS = [192, 448] as const;
 /** The least where the window's own buttons are in its top row, before Alto's. */
-const UNDER_TITLE_BAR = [208, 448] as const;
+const UNDER_TITLE_BAR = [232, 448] as const;
 /** The most Recents has, and the most files under an app: Search has them all. */
 const RECENTS = 20;
 const OF_APP = 10;
@@ -124,7 +123,7 @@ export function useNavSidebar(phone: boolean, away = false) {
  * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
-export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav: ReturnType<typeof useNavSidebar> }) {
+export function NavToggle({ nav: { phone, open, peek, onRest, sheet, toggle } }: { nav: ReturnType<typeof useNavSidebar> }) {
   if (phone)
     return (
       <IconButton className="nav-toggle" label={sheet ? "Close menu" : "Open menu"} aria-expanded={sheet} aria-controls="nav-menu" onClick={toggle}>
@@ -133,8 +132,9 @@ export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav
     );
   const label = `${open ? "Hide" : "Show"} sidebar`;
   return (
-    // Its tip is beside it: under it is the panel.
+    // Its tip is beside it: under it is the panel. Floating in, the panel says it, with Alto's name there.
     <Tooltip
+      off={peek}
       side="right"
       shortcut="mod+b"
       trigger={
@@ -162,7 +162,7 @@ const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui 
 export const NavOpen = createContext(false);
 
 /**
- * The sidebar, a flat column along the window's start, from its top to its foot, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel). Its top row is level with the tabs: its toggle, where it is while the sidebar is shut too, so it is under the pointer as the sidebar peeks in, and at the end Back and Forward. Under it are Alto's name, which goes Home, and `search`. On a
+ * The sidebar, a flat column along the window's start, from its top to its foot, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel). Its top row is level with the tabs: its toggle, where it is while the sidebar is shut too, so it is under the pointer as the sidebar peeks in, Alto's name, small, which goes Home, and at the end `search`: Search and the notifications. On a
  * phone, the header's menu.
  */
 /** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both layout.tsx). */
@@ -180,20 +180,24 @@ export function NavPanel({ nav, search, onHome, onNew, onPage }: { nav: ReturnTy
               <div className={flatBar}>
                 <NavToggle nav={nav} />
               </div>
-              <div className={`${flatBar} ml-auto`}>
-                <HistoryButtons />
-              </div>
+              <a className="flex-none ml-1 h-7 px-2 flex items-center rounded-full text-ink text-body leading-none font-book no-underline outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible)]:bg-kit-hover" aria-label={`${PRODUCT_NAME}: Home`} href="/" onClick={(e) => plain(e) && onPage("/")}>
+                {PRODUCT_NAME}
+              </a>
+              <div className={`${flatBar} ml-auto`}>{search}</div>
             </div>
-            <div className={navLook}>
-              <Places search={search} onHome={onHome} onNew={onNew} onPage={onPage} />
+            <div className={`${navLook} pt-2`}>
+              <Places onHome={onHome} onNew={onNew} onPage={onPage} />
             </div>
           </UnderPanel>
         </div>
       )}
-      {sheet && <NavMenu onClose={() => setSheet(false)} onNew={onNew} onPage={onPage} />}
+      {sheet && <NavMenu onHome={onHome} onClose={() => setSheet(false)} onNew={onNew} onPage={onPage} />}
     </>
   );
 }
+
+/** Whether a press of a link is this page's to answer, and takes it: with a key held it opens as any link does. */
+const plain = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.preventDefault(), true);
 
 const inDocs = (path: string) => path === DOCS || path.startsWith(`${DOCS}/`);
 
@@ -203,12 +207,12 @@ const menuLink =
 
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
- * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
- * pages, each a row over a hairline; Pinned, Files, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
+ * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: Home and the shell's
+ * other pages, each a row over a hairline; Pinned, Files, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  * It has the focus as it opens, what it covers is inert (layout.tsx), and the button has the focus again as it closes.
  */
-function NavMenu({ onClose, onNew, onPage }: { onClose: () => void; onNew: () => void; onPage: (href: string) => void }) {
+function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose: () => void; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signedOut = useAccounts().cloud.status === "signed-out";
@@ -245,6 +249,9 @@ function NavMenu({ onClose, onNew, onPage }: { onClose: () => void; onNew: () =>
     // A dialog, as what is drawn over the page is known by that (pages/agents.tsx OVER).
     <div ref={menu} id="nav-menu" role="dialog" aria-label="Menu" tabIndex={-1} className="nav-menu outline-none absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
+        <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
+          Home
+        </a>
         {pages.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href, () => onPage(p.href))}>
             <span className="flex items-center gap-2">
@@ -307,10 +314,10 @@ const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPict
 const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
 
 /**
- * What is in the panel, laid out as Agentbase's: Alto's name, which goes Home, Search and the notifications; New, a new tab, and under it the shell's other pages
+ * What is in the panel, laid out as Agentbase's, under its top row (NavPanel): Home; New, a new tab, and under it the shell's other pages
  * (header-nav.tsx), each lit while that is where the person is; then Pinned, Files, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
-function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
+function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
   const pages = usePages();
   const { pathname } = useLocation();
@@ -327,7 +334,7 @@ function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: 
     picked.current = null;
     fill.hidden = !link;
     if (link) fill.style.transform = `translateY(${link.parentElement!.offsetTop}px)`;
-  }, [onNewTab, page]);
+  }, [onHome, onNewTab, page]);
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string, go: () => void = () => void navigate(href)) => ({
     href,
@@ -341,16 +348,12 @@ function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: 
   return (
     <Sidebar
       label={PRODUCT_NAME}
-      name={
-        <a className="inline-flex items-start gap-1 -ml-2 py-0.5 px-2 rounded-[10px] text-inherit no-underline leading-6 outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible)]:bg-kit-hover" aria-label={`${PRODUCT_NAME}: Home`} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
-          {PRODUCT_NAME}
-          <span className="pt-0.5 text-[length:9px] leading-[9px] font-normal text-kit-ink-2">V{PRODUCT_VERSION}</span>
-        </a>
-      }
-      end={<div className={flatBar}>{search}</div>}
       nav={
         <div className="relative isolate [&_a[aria-current]]:bg-transparent! [&_a[aria-current]]:transition-none! no-hover:[&_a:not(:focus-visible)]:bg-transparent! motion-reduce:[&_a]:transition-none! contrast-more:[&_a[aria-current]]:underline! forced-colors:[&_a[aria-current]]:underline!">
           <span ref={selection} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-1 h-8 rounded-[14px] bg-kit-hover motion-safe:can-hover:data-slide:[transition:transform_220ms_var(--kit-ease)]" />
+          <SidebarItem media={<Icon name="home-01" />} selected={onHome} preview={pageOf("/", <Icon name="home-01" />)} {...to("/", () => onPage("/"))}>
+            Home
+          </SidebarItem>
           <SidebarItem media={<Icon name="add-01" />} selected={onNewTab} preview={pageOf(newTab, <Icon name="add-01" />)} {...to(newTab, onNew)}>
             New
           </SidebarItem>
