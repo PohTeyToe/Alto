@@ -72,7 +72,7 @@ import type { Env } from "../../platform/config";
 import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../identity/auth/token";
 import { OAUTH } from "../../identity/oauth/oauth";
 import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
-import { DISCORD_REQUIRED } from "../../discord";
+import { DISCORD_REQUIRED } from "../../integrations/discord";
 import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
 import { UNCONFIRMED_OWNER } from "../../identity/auth/auth";

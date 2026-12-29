@@ -20,7 +20,7 @@ import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
 import { cookiePairs } from "../cloud/identity/auth/cookies";
 import { sha256, sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 
-/** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */
+/** Where exchanges are written down: shared by every isolate (workers/cloud/integrations/renewals.ts). */
 export type RenewalStore = {
   get(id: string): Promise<string | null>;
   put(id: string, value: string): Promise<void>;

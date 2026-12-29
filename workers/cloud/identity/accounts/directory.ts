@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Membership } from "../auth/auth";
 import { Directory as HandleDirectory, type About, type Holder, type Standing } from "./handles";
-import { DiscordLinks } from "../../discord";
+import { DiscordLinks } from "../../integrations/discord";
 import { Closings, type Closing } from "./closing";
 import { AdminChanges, type AdminChange } from "../../admin-changes";
 import { HandleError } from "../../../dashboard/src/lib/handles";

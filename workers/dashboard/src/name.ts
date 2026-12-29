@@ -12,7 +12,7 @@ export const DOCS = "/docs";
 export const DOCS_NAME = "Help & docs";
 /** Alto's source: under Help, over the docs and at the foot of Explore. */
 export const SOURCE = "https://github.com/assistant-ui/alto";
-/** Alto's Discord server, by the address the cloud sends on to it (workers/cloud/discord.ts), and assistant-ui on X: under Help. */
+/** Alto's Discord server, by the address the cloud sends on to it (workers/cloud/integrations/discord.ts), and assistant-ui on X: under Help. */
 export const DISCORD = "/discord";
 export const X = "https://x.com/assistantui";
 /** What Alto's daily AI limits hold, and what the provider bills. */

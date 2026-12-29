@@ -13,7 +13,7 @@ import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, par
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./identity/auth/accounts-membership";
-import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
+import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";
 import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./files/live/livefile";
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./restore";
@@ -731,7 +731,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return discordFinish(this.#discordStore(), this.env, user, state, code, redirect, log, (p) => this.ctx.waitUntil(p));
   }
 
-  /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/renewals.ts). */
+  /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/integrations/renewals.ts). */
   renewalGet(id: string): Promise<string | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").get(id);
   }
@@ -740,7 +740,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return this.ctx.exports.SignInRenewals.getByName("host").put(id, value);
   }
 
-  /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/renewals.ts). */
+  /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/integrations/renewals.ts). */
   handoffBegin(id: string, value: string, key: string): Promise<boolean> {
     return this.ctx.exports.SignInRenewals.getByName("host").handoffBegin(id, value, key);
   }

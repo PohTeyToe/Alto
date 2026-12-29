@@ -88,7 +88,7 @@ const COOKIE_SECONDS = 600;
 const DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE = /^[0-9A-HJKMNP-TV-Z]{25}$/;
 
-/** The record of hand-offs (workers/cloud/renewals.ts, through the cloud's ShellEntry). */
+/** The record of hand-offs (workers/cloud/integrations/renewals.ts, through the cloud's ShellEntry). */
 export type HandoffStore = {
   /** false when the name is taken. */
   begin(id: string, value: string, key: string): Promise<boolean>;

@@ -1,7 +1,7 @@
 // Alto's Discord gate: while ALTO_DISCORD_GATE is "1" (wrangler.jsonc and wrangler.alto.jsonc), anyone may sign up, and
 // someone signed in uses Alto only once their account is linked to a Discord account that is in Alto's Discord server.
 // Signed out is a guest's Alto, on the device, with no gate. The cloud keeps the links and asks Discord
-// (workers/cloud/discord.ts, which says how); this file is the browser's side: the gate page, Join with Discord and
+// (workers/cloud/integrations/discord.ts, which says how); this file is the browser's side: the gate page, Join with Discord and
 // Discord's callback.
 //
 //   GET /api/auth/discord/start?return=<path>   Join with Discord: to Discord's consent page (signed out: sign in first;
@@ -38,7 +38,7 @@ import { splitAddress } from "./src/shell/tabs/navigation/addresses";
 import { CLOUD, parseLiveWorkerId } from "./src/lib/live-workers/model";
 import { cookieOf } from "../cloud/identity/auth/cookies";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
-import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../cloud/discord";
+import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../cloud/integrations/discord";
 
 export const DISCORD_START = "/api/auth/discord/start";
 export const DISCORD_CALLBACK = "/api/auth/discord/callback";

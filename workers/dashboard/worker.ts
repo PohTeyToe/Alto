@@ -58,7 +58,7 @@ import { guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
-import { DISCORD_GATE, DISCORD_INVITE } from "../cloud/discord";
+import { DISCORD_GATE, DISCORD_INVITE } from "../cloud/integrations/discord";
 import { HASHED_FILE } from "./built-files";
 
 interface Env {
@@ -67,10 +67,10 @@ interface Env {
   VERSION?: { id: string };
   CLOUD?: DbatCloud & DiscordCloud & GuestCloud & {
     fetch(request: Request): Promise<Response>;
-    /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
+    /** The record of sign-in renewals (workers/cloud/integrations/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet(id: string): Promise<string | null>;
     renewalPut(id: string, value: string): Promise<void>;
-    /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/renewals.ts). */
+    /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/integrations/renewals.ts). */
     handoffBegin(id: string, value: string, key: string): Promise<boolean>;
     handoffLook(id: string): Promise<{ value: string; done: boolean } | null>;
     handoffContinue(id: string, safari: string, had: string | null): Promise<"bound" | "again" | null>;
@@ -95,7 +95,7 @@ interface Env {
   STORE_EXTRA_MEMBERS?: string;
   /** "1": only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
   ALTO_MEMBERS_ONLY?: string;
-  /** "1": Alto's Discord gate, using Alto signed in takes being in Alto's Discord (discord-gate.ts, workers/cloud/discord.ts). */
+  /** "1": Alto's Discord gate, using Alto signed in takes being in Alto's Discord (discord-gate.ts, workers/cloud/integrations/discord.ts). */
   ALTO_DISCORD_GATE?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   /** The token and revocation endpoints, per address: far above what the agents behind one address ask. */
@@ -1005,7 +1005,7 @@ async function hook(request: Request, env: Env): Promise<Response> {
 /**
  * For the cloud, on a sign-in only it sees (a CLI's, an agent's refresh, an Agentbase host's owner): with ALTO_MEMBERS_ONLY
  * it lets only members through (workers/cloud/identity/auth/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
- * Discord (workers/cloud/discord.ts DISCORD_GATE).
+ * Discord (workers/cloud/integrations/discord.ts DISCORD_GATE).
  */
 const gateHeaders = (env: Env): Record<string, string> => ({
   ...(membersOnly(env) ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {}),

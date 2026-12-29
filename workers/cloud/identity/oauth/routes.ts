@@ -66,7 +66,7 @@ import {
 import { json } from "../../answers";
 import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "../auth/auth";
 import type { Standing } from "../accounts/handles";
-import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "../../discord";
+import { DISCORD_GATE, DISCORD_REQUIRED, type DiscordAccess } from "../../integrations/discord";
 import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "../../agents/sessions/protocol";
 import { membershipFrom, type AccountsAnswer } from "../auth/accounts-membership";
 
