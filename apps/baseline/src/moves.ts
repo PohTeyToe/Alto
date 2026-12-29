@@ -2,7 +2,7 @@
 // and the file hears of it once, where it is let go. Escape puts it back.
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
-import { place } from "../backend/src/order";
+import { place } from "../shared/order";
 
 /** How far the pointer goes before it is a drag, and how near the wall's edge it scrolls, how fast. */
 const SLOP = 4;
