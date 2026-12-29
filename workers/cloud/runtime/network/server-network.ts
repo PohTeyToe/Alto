@@ -1,6 +1,6 @@
 // What the app's server Worker may reach for one person (AppEntry #server). It runs the build a call names. A call
 // through the person's Alto shell names the build installed on their device, which installs a build that adds hosts
-// only once they allow it (dashboard updates.ts), so it always runs. Any other call (the app's own DBAT call, a CLI)
+// only once they allow it (the shell's checkUpdate), so it always runs. Any other call (the app's own DBAT call, a CLI)
 // runs a build only when its alto.network adds no host to what the person allowed: the networks of the builds their
 // shell ran or said they run (its own server calls, and POST /network, which the shell sends before the app's own
 // calls start: runtime/backend/builds.ts uploadedBuild), together. Nothing a direct caller names ever counts as allowed.

@@ -1,5 +1,6 @@
-// OS-level updates for installed apps. The formats and rules are in
-// swbn/updates.ts; this file schedules checks and applies updates.
+// OS-level updates for installed apps. The formats and rules are the app
+// bundle's; this folder checks for updates and applies them, and
+// startUpdateChecks schedules the checks.
 //
 // An app takes part when its signed manifest names an update manifest
 // (alto.update). Other apps (made here, dev apps, did:key apps without
