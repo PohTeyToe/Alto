@@ -30,13 +30,6 @@ const ROOTS = `/usr/local/bin/${NAME}`;
 const own = () => join(homedir(), ".local/bin", NAME);
 const MAX_BYTES = 50 * 1024 * 1024;
 
-export const AGENT_HOST_HELP = `alto agent-host setup [claude | codex]
-                                  On a Linux server: makes it a host in your Alto, which runs the agents you start
-                                  there. Gets Alto Agent Host first (a signed release from the Alto site), then adds
-                                  the server to your Alto, installs and signs in the provider and starts the service.
-  alto agent-host update          The newest Alto Agent Host. Agents that run go on.
-  alto agent-host <command>       status, starts, list, devices, uninstall, …: alto agent-host help lists them.`;
-
 /** Set in an agent's shell: an agent neither installs nor updates the program that decides what may start here. */
 const AGENTS_OWN = ["HARNESS_LAUNCHER_RUNNER_HOME", "CLAUDECODE", "CODEX_THREAD_ID"];
 
