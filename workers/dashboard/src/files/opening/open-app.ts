@@ -1,34 +1,21 @@
-// The user's files: every LiveWorker the user has on
-// every host the shell is signed in to, and the files on this device
-// (live files). Home shows apps (app-centric); the files are in each
-// app's App info and in the Files app. A file opens
-// its app bound to it. A file-based app (alto.extension) opened without a file
-// opens on its start page (src/start), where the person picks or makes one.
-// Any other app follows the home rule: an app with alto.home opens its home
-// file on the default host, made on first open; others open their last-used
-// file (or workspace), or a new one.
-
-import { noteAppOpened } from "./opened-apps";
-import { askHostsAgain } from "../runtime/live-workers/hosts";
-import { getApp, type InstalledApp } from "./apps";
-import { pressedInAlto } from "./first-open";
-import { backendApp, newLiveWorker } from "./backend";
-import { CloudError } from "./cloud";
-import { findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, newLiveFile, rememberHome, type LiveFile } from "./live-files";
-import { firstClass } from "../files/picker/picker";
-import { startsAsDraft } from "../files/drafts/drafts";
-import { getTabs } from "../shell/tabs/tabs";
-import { startId } from "../shell/tabs/tab-ids";
-import { looksUp } from "../platform/telemetry/timing-watch";
-
-// What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
-
-import { homeFiles } from "../files/listing/entries";
-import { liveFileForLiveWorker, openHomeFile } from "../files/opening/open-file";
-import { beginsInPage } from "../files/drafts/guest-files";
-import { keepsFilesOnHosts, newFile } from "../files/create";
-import { knownTrash } from "../files/trash/entries";
-import { askHosts, hostOf, homeAt, goWithout, wentWithout, sayOther } from "../files/opening/hosts";
+import { noteAppOpened } from "../../lib/opened-apps";
+import { askHostsAgain } from "../../runtime/live-workers/hosts";
+import { getApp, type InstalledApp } from "../../lib/apps";
+import { pressedInAlto } from "../../lib/first-open";
+import { backendApp, newLiveWorker } from "../../lib/backend";
+import { CloudError } from "../../lib/cloud";
+import { findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, newLiveFile, rememberHome, type LiveFile } from "../../lib/live-files";
+import { firstClass } from "../picker/picker";
+import { startsAsDraft } from "../drafts/drafts";
+import { getTabs } from "../../shell/tabs/tabs";
+import { startId } from "../../shell/tabs/tab-ids";
+import { looksUp } from "../../platform/telemetry/timing-watch";
+import { homeFiles } from "../listing/entries";
+import { liveFileForLiveWorker, openHomeFile } from "./open-file";
+import { beginsInPage } from "../drafts/guest-files";
+import { keepsFilesOnHosts, newFile } from "../create";
+import { knownTrash } from "../trash/entries";
+import { askHosts, hostOf, homeAt, goWithout, wentWithout, sayOther } from "./hosts";
 
 /**
  * Where opening a file-based app goes: its tab when one is open, its start

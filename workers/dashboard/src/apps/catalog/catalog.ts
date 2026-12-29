@@ -17,7 +17,7 @@ import type { BROWSE_ENTRY } from "../../lib/public-apps";
 import { getApp, listApps, type AppSummary, type Opened } from "../../lib/apps";
 import { accountNow, loadAccount, useAccount } from "../../lib/cloud";
 import { deviceStore } from "../../platform/storage/device-store";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { addedByPerson } from "../../lib/first-open";
 import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "../../lib/hosted";
 import { appIcon, type HomeApp } from "../../shell/home/home-records";

@@ -19,7 +19,7 @@ import { listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, t
 import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { addedByPerson, type Press } from "../../lib/first-open";
 import { installBuild, readBuild } from "../../lib/hosted";
 import { offered } from "./offered";

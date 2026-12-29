@@ -11,7 +11,7 @@ import { addRoleApp } from "../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { useAssistant } from "../agents/assistant/assistant";
 import { useAccount } from "../lib/cloud";
-import { openApp } from "../lib/files";
+import { openApp } from "../files/opening/open-app";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";

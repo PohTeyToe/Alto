@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { docsLink } from "../../explore/Explore";
 import { appLoading, appMessage } from "../components/looks";
 import { PageSkeleton } from "../components/SkeletonReveal";
-import { openApp } from "../lib/files";
+import { openApp } from "../files/opening/open-app";
 import { openAt } from "../lib/opening";
 import { addRoleApp } from "../apps/catalog/catalog";
 import { EXPLORE_ENTRY, isExploreApp } from "../lib/public-apps";

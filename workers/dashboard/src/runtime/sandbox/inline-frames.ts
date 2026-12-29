@@ -3,7 +3,7 @@ import { noteShown, type InstalledApp } from "../../lib/apps";
 import { CloudError, resolvePath } from "../../lib/cloud";
 import { cleanText } from "../../lib/shown-name";
 import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { sandboxed, sandboxFile } from "../../files/picker/picker";
 import { liveFileToOpen, listedApp } from "../../files/library";
 import { openedOther, OTHER } from "../../apps/catalog/other-apps";

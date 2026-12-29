@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState } from "react";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { useLocation, useNavigate } from "react-router";
 import { installFromFile, openFile } from "./bundle-file";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { openAt, useShowing } from "../../lib/opening";
 import { consumeLaunchQueue } from "../../lib/pwa";

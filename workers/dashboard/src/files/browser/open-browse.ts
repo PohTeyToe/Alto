@@ -4,7 +4,7 @@
 import { copyOf } from "../../../app-moves";
 import { listApps } from "../../lib/apps";
 import { catalogEntry, storeApp } from "../../apps/catalog/catalog";
-import { openApp } from "../../lib/files";
+import { openApp } from "../opening/open-app";
 import type { OpenAt } from "../../lib/opening";
 import { BROWSE_ENTRY } from "../../lib/public-apps";
 import { untilRemoved } from "../../lib/remove-app";

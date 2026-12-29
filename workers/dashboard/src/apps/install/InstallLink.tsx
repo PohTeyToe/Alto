@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../../lib/hosted";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { openAt } from "../../lib/opening";
 import { addFromLink } from "./add-question";
 import { askToInstallFrom, installSource, isPrivateAddress } from "./install-question";

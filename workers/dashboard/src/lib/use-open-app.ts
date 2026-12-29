@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "../apps/catalog/catalog";
-import { openApp } from "./files";
+import { openApp } from "../files/opening/open-app";
 import { openAt, type OpenAt, markOpenStart } from "./opening";
 import { looksUp } from "../platform/telemetry/timing-watch";
 

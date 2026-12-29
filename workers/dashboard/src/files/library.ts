@@ -24,7 +24,7 @@ import { CLOUD, purgeAt } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
-import { openApp } from "../lib/files";
+import { openApp } from "./opening/open-app";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";

@@ -26,7 +26,7 @@ import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/Sel
 import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
-import { openApp } from "../lib/files";
+import { findOpen, openApp } from "../files/opening/open-app";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../shell/tabs/tabs";
 import { PIN, addHomePin, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, unwelcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
@@ -50,7 +50,6 @@ import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
-import { findOpen } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";

@@ -4,7 +4,7 @@
 // The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
 import { getApp, type AppSummary, type InstalledApp } from "../../lib/apps";
-import { openApp, openMakesFile } from "../../lib/files";
+import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { failed } from "../../lib/say";
 import { ConfirmDialog } from "../../components/HomeSheets";
 

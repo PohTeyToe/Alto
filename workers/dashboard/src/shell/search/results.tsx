@@ -12,7 +12,7 @@ import { mine } from "../../lib/brought";
 import { isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
-import { openApp } from "../../lib/files";
+import { openApp } from "../../files/opening/open-app";
 import { useLiveSessions } from "../../agents/sessions/file-agents";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { openAt, type OpenAt } from "../../lib/opening";
