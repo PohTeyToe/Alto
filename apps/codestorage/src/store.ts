@@ -28,6 +28,8 @@ export interface Draft {
   /** Each changed path's blob id when it was first changed (null: none there). A draft from before them has none. */
   bases?: [string, string | null][];
   message: string;
+  /** Of what a page put down as it went: the message it had read before, which `message` takes the place of (staged.ts retyped). */
+  said?: string;
   /** What the server had of these when this device last heard (there.ts). None: it never did, or they are of a repository on this device. */
   sent?: Sent;
 }
@@ -115,6 +117,8 @@ export const PARTING = "\r";
 const draftsOf = (id: string) => IDBKeyRange.bound(id, `${id}${PARTING}\uffff`);
 /** The same for a commit message alone, in localStorage: before a draft's id. Moved into the drafts as they are next read. */
 const PARTED = "codestorage:parting:";
+/** And the Draft's `said` with it. */
+const PARTED_SAID = "codestorage:parting-said:";
 /** The keys of those of the repository `id`, whoever's. */
 function partedKeys(id: string): string[] {
   try {
@@ -123,6 +127,11 @@ function partedKeys(id: string): string[] {
     // Storage is blocked: nothing was put there.
     return [];
   }
+}
+
+function forgetParted(k: string) {
+  localStorage.removeItem(k);
+  localStorage.removeItem(PARTED_SAID + k.slice(PARTED.length));
 }
 
 /**
@@ -137,14 +146,14 @@ export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) 
   const parted = partedKeys(id).map((k) => [k, localStorage.getItem(k) ?? ""] as const);
   for (const [k, message] of parted) {
     const at = k.slice(PARTED.length);
-    now.set(at, { ...(was.get(at) ?? { id: at, changes: [] }), message });
+    now.set(at, { ...(was.get(at) ?? { id: at, changes: [] }), message, said: localStorage.getItem(PARTED_SAID + at) ?? undefined });
   }
   const answer = change(now);
   for (const at of was.keys()) if (!now.has(at)) s.delete(at);
   for (const [at, draft] of now) if (was.get(at) !== draft) s.put(draft);
   await done(t);
   // One that its page put anew meanwhile stays.
-  for (const [k, message] of parted) if (localStorage.getItem(k) === message) localStorage.removeItem(k);
+  for (const [k, message] of parted) if (localStorage.getItem(k) === message) forgetParted(k);
   return answer;
 }
 
@@ -156,6 +165,8 @@ export async function inDrafts<T>(id: string, change: (all: Map<string, Draft>) 
 export function putParting(draft: Draft) {
   let { message } = draft;
   try {
+    // First: a message without it would go over all that is there.
+    if (message) localStorage.setItem(PARTED_SAID + draft.id, draft.said ?? "");
     if (message) localStorage.setItem(PARTED + draft.id, message);
     message = "";
   } catch {
@@ -179,5 +190,5 @@ export async function deleteRepo(id: string, moved = false) {
   t.objectStore("git").delete(range(id));
   if (!moved) t.objectStore("drafts").delete(draftsOf(id));
   await done(t);
-  if (!moved) for (const k of partedKeys(id)) localStorage.removeItem(k);
+  if (!moved) for (const k of partedKeys(id)) forgetParted(k);
 }

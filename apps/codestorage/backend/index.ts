@@ -465,10 +465,6 @@ export class Repo extends DurableObject<Env> {
         res.headers.set("x-draft-v", String(there.v));
         return res;
       }
-      if (call === "discard") {
-        this.#drafts.forget(user);
-        return json(this.#drafts.read(user));
-      }
       // Somebody who may only read still sees, takes and drops what they had, but adds nothing here.
       const change = call === "save" ? readChange(body) : undefined;
       if (!canWrite(caller.roles) && (!change || change.put.length || change.message?.text)) return error(403, "forbidden", "Viewers can't change this repository.");

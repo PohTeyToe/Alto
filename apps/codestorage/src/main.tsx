@@ -89,7 +89,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "../shared/fs";
-import { cleanPath, DEFAULT_BRANCH, isSubmodule, madeBy, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "../shared/git";
+import { cleanPath, DEFAULT_BRANCH, isSubmodule, madeBy, OBJECT_MAX, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "../shared/git";
 import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
@@ -99,7 +99,7 @@ import { htmlOf, TooMuch } from "./markdown-html";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
-import { together } from "./there";
+import { together, tooBig } from "./there";
 import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, since, unclaimed, write, type Kept, type Staged } from "./staged";
 import { beside, same } from "../shared/versions";
 import { ago } from "alto-ui/ago";
@@ -353,6 +353,28 @@ addEventListener("pageshow", (e: PageTransitionEvent) => e.persisted && started 
 const saveNow = () => void (started && !isNothing(since(kept.at, { changes, bases, message })) && saveStaged().catch(() => {}));
 onPageAway(saveNow, () => started && part(slot(), THIS_PAGE, since(kept.at, { changes, bases, message })));
 
+/** The commit message's box while an input method composes in it. One that was drawn anew since isn't on the page. */
+let composingIn: HTMLInputElement | undefined;
+/** The box has one line. */
+const oneLine = (text: string) => text.replaceAll("\n", " ");
+/**
+ * Another window's or device's words come into the commit message, at once also in its box: a letter typed next is typed with
+ * them there, and the box keeps the focus, which one drawn anew wouldn't. False where no box is on the page.
+ */
+function takeMessage(next: string): boolean {
+  const mine = message;
+  message = next;
+  const box = document.querySelector<HTMLInputElement>("[data-commit-message]");
+  if (!box) return false;
+  const { selectionStart, selectionEnd } = box;
+  box.value = oneLine(next);
+  if (box !== document.activeElement) return true;
+  // Where the person's own line is now.
+  const by = Math.max(0, `\n${next}\n`.lastIndexOf(`\n${mine}\n`));
+  box.setSelectionRange((selectionStart ?? mine.length) + by, (selectionEnd ?? mine.length) + by);
+  return true;
+}
+
 /** Keeps what the page changed, and takes what another window did meanwhile: whether there was any. `committed`: as staged.ts has it. */
 function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boolean> {
   clearTimeout(draftTimer);
@@ -393,11 +415,9 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
       }
     }
     if (others) changes = next;
-    if (message !== was.message) there.message = was.message;
-    else if (message !== there.message) {
-      message = there.message;
-      others = true;
-    }
+    // While an input method composes, too: the next save brings the other's words.
+    if (message !== was.message || composingIn?.isConnected) there.message = was.message;
+    else if (message !== there.message && !takeMessage(there.message)) others = true;
     // One kept before bases were: its changes count as made on the head shown now. Where that can't be read it stays without
     // one, which a commit asks about (movedUnder): thrown here, the repository wouldn't open.
     for (const p of [...changes.keys()]) {
@@ -2635,6 +2655,11 @@ async function readBar() {
 }
 
 /** What the bar says of where they are. Nothing while they are on the server too. */
+function whereNow(): string | undefined {
+  if (there in WHERE) return WHERE[there as keyof typeof WHERE];
+  const big = server && canWrite ? [...changes].filter(([, data]) => tooBig(data)).map(([p]) => p) : [];
+  return big.length ? `Saved only in this browser: ${named(big)} (over ${OBJECT_MAX / 1024 / 1024} MB)` : undefined;
+}
 const WHERE = {
   slow: "Saving…",
   offline: "Saved only in this browser. Forge keeps trying.",
@@ -2655,6 +2680,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
     }
   };
   const more = changes.size - items.length;
+  const where = whereNow();
   return (
     <section aria-label="Changes" className="shrink-0 border-t bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px_oklch(0_0_0/0.12)]">
       <div className="mx-auto grid max-w-7xl gap-2 px-gutter py-2.5">
@@ -2662,7 +2688,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-meta font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {`${changes.size} ${changes.size === 1 ? "change" : "changes"} not committed`}
-            {there in WHERE && <span role="status" className="font-normal">{`· ${WHERE[there as keyof typeof WHERE]}`}</span>}
+            {where && <span role="status" className="font-normal">{`· ${where}`}</span>}
           </summary>
           <Boundary>
             <ul className="mt-1.5 max-h-48 overflow-y-auto">
@@ -2693,12 +2719,17 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
           <div className={cn("flex flex-wrap gap-2", asking ? "items-start" : "items-center")}>
             <Input
               data-commit-message
-              defaultValue={message}
+              defaultValue={oneLine(message)}
               placeholder="Commit message"
               aria-label="Commit message"
               className="h-control-lg min-w-48 flex-1"
               onChange={(e) => {
                 message = e.target.value;
+                draftSoon(300);
+              }}
+              onCompositionStart={(e) => (composingIn = e.currentTarget)}
+              onCompositionEnd={() => {
+                composingIn = undefined;
                 draftSoon(300);
               }}
               onKeyDown={enter}

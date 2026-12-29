@@ -1,6 +1,6 @@
 // The changes that aren't committed yet, as this device keeps them (store.ts drafts): each person's own, for a repository on
 // the server. Whoever uses the browser after them never sees them, and signing out deletes none: there may be hours of work
-// in them, and no other copy. Whose they are is what alto-ui/own-kept says (who): the host and the person there.
+// in them. The server has them too (there.ts), but this copy may be ahead of that one. Whose they are is what alto-ui/own-kept says (who): the host and the person there.
 //
 //   "<repository>"             a repository on this device, whose changes are the device's too; or one from before Dec 28,
 //                              2026, when nobody noted whose they are
@@ -43,6 +43,20 @@ export function since(was: Kept, now: Kept) {
 type Since = ReturnType<typeof since> & { committed?: ReadonlyMap<string, string | null> };
 export const isNothing = (s: Since) => !s.put.length && !s.drop.length && s.message === undefined && !s.committed?.size;
 
+/**
+ * The commit message once `said` in it became `now`. Another window's or device's words that weren't seen there yet stay, above it
+ * or below as they are: words that were typed on aren't in it twice.
+ */
+export function retyped(message: string, said: string, now: string): string {
+  const below = !!said && message.startsWith(`${said}\n`);
+  const above = !!said && !below && message.endsWith(`\n${said}`);
+  const other = below ? message.slice(said.length + 1) : above ? message.slice(0, -said.length - 1) : message;
+  if (other === said || now.includes(other)) return now;
+  // As a line of its own alone: a first letter is in most words, and what is typed next would go in there.
+  if (!now || `\n${other}\n`.includes(`\n${now}\n`)) return other;
+  return above ? `${other}\n${now}` : `${now}\n${other}`;
+}
+
 /** The draft at `at`, with what pages that closed still had to add to it (`notes`) laid over it: the later words. */
 function whole(all: Map<string, Draft>, at: string, notes = [...all.keys()].filter((id) => id.startsWith(at + PARTING))): Kept {
   const now = keptOf(all.get(at));
@@ -50,7 +64,7 @@ function whole(all: Map<string, Draft>, at: string, notes = [...all.keys()].filt
     const d = all.get(id)!;
     for (const [p, data] of d.changes) now.changes.set(p, data);
     for (const [p, base] of d.bases ?? []) now.bases.set(p, base);
-    if (d.message) now.message = d.message;
+    if (d.message) now.message = d.said === undefined ? d.message : retyped(now.message, d.said, d.message);
     all.delete(id);
   }
   return now;
@@ -81,12 +95,7 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
       else now.bases.set(p, base);
     }
     for (const [p, base] of change.committed ?? []) if (now.changes.has(p)) now.bases.set(p, base);
-    if (change.message !== undefined) {
-      // Another's words that this page hasn't seen yet stay under its own.
-      const added = change.said && now.message.startsWith(`${change.said}\n`) ? now.message.slice(change.said.length + 1) : now.message;
-      const other = added === change.said || change.message.includes(added) ? "" : added;
-      now.message = other.includes(change.message) && other ? other : [change.message, other].filter(Boolean).join("\n");
-    }
+    if (change.message !== undefined) now.message = retyped(now.message, change.said, change.message);
     put(all, at, now);
     return now;
   });
@@ -111,7 +120,7 @@ export const settle = (repo: string, at: string, change: (now: Kept, sent: Sent)
 /** Keeps what of `change` adds something, as page `page` goes. */
 export function part(at: string, page: string, change: Since) {
   if (!change.put.length && !change.message) return;
-  putParting({ id: at + PARTING + page, changes: change.put.map(([p, data]) => [p, data]), bases: change.put.flatMap(([p, , base]) => (base === undefined ? [] : [[p, base] as [string, string | null]])), message: change.message ?? "" });
+  putParting({ id: at + PARTING + page, changes: change.put.map(([p, data]) => [p, data]), bases: change.put.flatMap(([p, , base]) => (base === undefined ? [] : [[p, base] as [string, string | null]])), message: change.message ?? "", ...(change.message ? { said: change.said } : {}) });
 }
 
 /** `along` is kept under another name by now: it leaves `at`, and whatever else is there stays. */

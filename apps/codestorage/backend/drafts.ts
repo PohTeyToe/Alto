@@ -14,6 +14,7 @@
 // another device changed the same thing since, both stay, that one's beside it under a name of its own. Where the device itself
 // wrote what is there (`device`), its next one goes over that, also when it never heard the answer. Its saves are numbered: one
 // that arrives after a later one is refused, so nothing older comes back.
+import { OBJECT_MAX } from "../shared/git";
 import { beside, same } from "../shared/versions";
 import type { Sql } from "./sqlfs";
 
@@ -23,8 +24,8 @@ export const DRAFT_LIMITS = {
   bytes: 32 * MB,
   allBytes: 96 * MB,
   files: 2000,
-  /** A file's, as git's here (git.ts OBJECT_MAX), a path's and the message's. */
-  fileBytes: 16 * MB,
+  /** A file's (the page leaves bigger ones out, there.ts), a path's and the message's. */
+  fileBytes: OBJECT_MAX,
   pathChars: 4096,
   messageChars: 100_000,
 } as const;
@@ -231,7 +232,8 @@ export class Drafts {
       const seen = !text || messageV === (change.message?.was ?? 0) || writer === device;
       if (change.message && (change.message.text !== text || !seen)) {
         const mine = change.message.text;
-        text = seen || mine.includes(text) ? mine : text.includes(mine) ? text : `${text}\n${mine}`;
+        // Under the other's, but for the lines that are there already.
+        text = seen || mine.includes(text) ? mine : [text, ...mine.split("\n").filter((line) => line && !text.split("\n").includes(line))].join("\n");
         writer = seen ? device : "";
         if (text.length > DRAFT_LIMITS.messageChars) throw new DraftRefused("draft-full", "This commit message is too long.");
         messageV = ++v;
@@ -263,7 +265,7 @@ export class Drafts {
     if (size("") > DRAFT_LIMITS.allBytes) throw new DraftRefused("draft-full", "This repository has no room for more uncommitted changes. Commit or discard some.");
   }
 
-  /** Everything of theirs goes: they discard it, or are off the file. */
+  /** Everything of theirs goes: they are off the file for good. */
   forget(user: string): void {
     this.transaction(() => {
       this.sql.exec(`DELETE FROM _private_files WHERE user = ?`, user);

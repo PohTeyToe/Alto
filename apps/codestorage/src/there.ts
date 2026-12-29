@@ -9,9 +9,13 @@
 // after a later one, and knows which text a device wrote, so that this device's next one goes over it and another's stays beside.
 import { CloudError } from "@alto-os/sdk";
 import type { DraftSaved, ServerRepo } from "./server";
-import { blobId, read, settle, type Kept } from "./staged";
+import { blobId, read, retyped, settle, type Kept } from "./staged";
 import { UNSURE, type Sent } from "./store";
+import { OBJECT_MAX } from "../shared/git";
 import { same } from "../shared/versions";
+
+/** Bigger than the server takes: it stays in this browser alone, and the page says so. */
+export const tooBig = (data: Uint8Array | null) => !!data && data.byteLength > OBJECT_MAX;
 
 /**
  * One run, for the record `at` of the person `as` (their id in the app's token). `writes`: whether they may change the
@@ -42,7 +46,7 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
   const changed = [...was.changes]
     .filter(([p]) => !sent.has(p) || sent.get(p)!.oid !== oids.get(p) || sent.get(p)!.base !== was.bases.get(p))
     .map(([path, data]) => ({ path, was: sent.get(path)?.v, base: was.bases.get(path), data, oid: oids.get(path)! }));
-  const put = writes ? changed : [];
+  const put = writes ? changed.filter((p) => !tooBig(p.data)) : [];
   const drop = [...sent].filter(([p]) => !was.changes.has(p)).map(([path, { v }]) => ({ path, was: v }));
   const typed = !!said.unsure || was.message !== said.text;
   const message = typed && (writes || !was.message) ? { text: was.message, was: said.v } : undefined;
@@ -76,7 +80,7 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
   const there = saved.there ?? (await server.draftRead(as, known));
 
   /** Changed here, and not taken by the server. */
-  const unsent = new Set(writes ? [] : changed.map((p) => p.path));
+  const unsent = new Set(changed.filter((p) => !put.includes(p)).map((p) => p.path));
   /** What is there now, with its bytes where this device hasn't them. */
   const now = new Map<string, { v: number; oid: string | null; base?: string | null; data?: Uint8Array | null }>();
   for (const f of there.files) {
@@ -117,8 +121,9 @@ async function run(server: ServerRepo, repo: string, at: string, as: string, wri
     }
     let text: Sent["message"] = there.message;
     if (local.message === was.message && (!typed || message)) next.message = text.text;
-    // Typed on since: over what this device sent, or else over what it knew.
-    else if (!(message && text.text === was.message)) text = { ...said, unsure: true };
+    // Typed on since: in the place of what this device sent, with what another put there; or else over what it knew.
+    else if (message) next.message = retyped(text.text, was.message, local.message);
+    else text = { ...said, unsure: true };
     // Answered whole, the name is done: with a copy of this browser's data in use elsewhere, both would go on under it, and each
     // take the other's for its own. After a restore there may be a copy too many for that.
     const done = saved.there && writes;
