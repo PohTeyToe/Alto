@@ -12,7 +12,8 @@ import { useArmed } from "../../components/useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../lib/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
-import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../../lib/apps";
+import { listApps, onAppsChanged } from "../../apps/records/store";
+import { movedFromOf, type AppSummary } from "../../apps/records/model";
 import {
   loadAiSettings,
   maskKey,

@@ -1,5 +1,5 @@
 import type { PromptQueue, Queued } from "../lib/prompt-queue";
-import type { AppSummary } from "../lib/apps";
+import type { AppSummary } from "../apps/records/model";
 
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
 export const OPEN_QUICK = "alto:quick-open";

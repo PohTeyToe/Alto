@@ -6,7 +6,7 @@ import { appsOn } from "../../../../cloud/agents/sessions/protocol";
 import { useSetUpWords } from "../../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../../agents/sessions/file-agents";
 import { NotConfirmed } from "../../account/identity/device-key";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../../apps/records/model";
 import { addBrought, broughtFrom } from "../../lib/brought";
 import type { AppAgentSession } from "../../agents/sessions/agent-start";
 import { OPEN_AGENT_SESSION } from "../shell-actions";

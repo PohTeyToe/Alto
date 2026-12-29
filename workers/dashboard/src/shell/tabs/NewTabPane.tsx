@@ -32,7 +32,7 @@ import { Tooltip } from "../../components/Tooltip";
 import { Wallpaper } from "../home/Wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../search/results";
 import { alone, appPane } from "../../components/looks";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../../apps/records/model";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { tellAssistant } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
