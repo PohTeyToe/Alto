@@ -6,7 +6,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 /* In no layer: the kit's rules for bare elements are in none, and would win over a layer's. */
 @import "tailwindcss/utilities.css" source(none);
-@source "../../../node_modules/trajectory-next/dist/react";
+@source "../../../node_modules/@assistant-ui/trajectory/dist/react";
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {

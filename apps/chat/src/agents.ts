@@ -9,7 +9,7 @@
 // is drawn from a closed set of elements (transcript.tsx): no HTML and no picture, and a link only opens by a press. And it stays in
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
 import type { ExperimentalHost, HostAgent } from "../../../packages/sdk/src/experimental-hosts";
-import type { MessageTree } from "trajectory-next/react/tree";
+import type { MessageTree } from "@assistant-ui/trajectory/react/tree";
 import { keep, kept } from "alto-ui/kept";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 

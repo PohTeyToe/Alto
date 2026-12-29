@@ -22,8 +22,8 @@ importers:
         specifier: 0.9.29
         version: 0.9.29(@types/react@19.3.4)(react@19.3.1)
       '@assistant-ui/trajectory':
-        specifier: 0.1.4
-        version: 0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.6
+        version: 0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
       '@atcute/identity-resolver':
         specifier: 3.0.1
         version: 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.1)(typescript@7.1.2))(@atcute/lexicons@3.0.1)(typescript@7.1.2)
@@ -111,9 +111,6 @@ importers:
       statewire:
         specifier: 0.38.5
         version: 0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
-      trajectory-next:
-        specifier: file:apps/chat/vendor/trajectory-73d7c13b9b.tgz
-        version: '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)'
       wbn:
         specifier: 0.0.10
         version: 0.0.10
@@ -2076,9 +2073,8 @@ packages:
       statewire:
         optional: true
 
-  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz':
-    resolution: {integrity: sha512-BBSmg/MUyAaJa3EoM+zcCgNXxlR99Oqh1Hys0a+dZH+rJi860cGm1sulrocKH4KJPUkLzhBpCT0G7+tjr9+uBw==, tarball: file:apps/chat/vendor/trajectory-73d7c13b9b.tgz}
-    version: 0.0.0-73d7c13b9b
+  '@assistant-ui/trajectory@0.1.6':
+    resolution: {integrity: sha512-6Zsf6F2GBPtkTeR/slAMXDBoM+hzDWPuRwEr0LA2fyGMANhBKHzVNQHO8aPXdp36xjIsBxoYj6UFPhS7sSdszQ==}
     peerDependencies:
       '@types/react': '*'
       react: ^18 || ^19
@@ -4489,6 +4485,10 @@ packages:
     resolution: {integrity: sha512-Axzty3TKw1iVfIFoDj8C0E5Zuf7UdlutMp745K8j9TRgKOiZeFQkAIRGuA//2tbBB+g1CEFETSx1Vi1hkKl9Tg==}
     hasBin: true
 
+  cmdfold@0.2.4:
+    resolution: {integrity: sha512-RE1I9Mr2ww7lktMzltlrmHZauY4EVjyGHWTGftsaF+Hmr4ZrkOTM+T8NCMpmOt8bbE7XHgTqGV4TTOGCwrbIFA==}
+    hasBin: true
+
   cn@0.5.2:
     resolution: {integrity: sha512-wm10E6iuJ37rALOw3D+3cfaXXZSLNMh2uxpQn3dNICqfJM59yXqgbA9/9Iiz155j5kYNLdK6WreNdW3NQtx3OQ==}
     engines: {node: '>=22'}
@@ -5809,6 +5809,9 @@ packages:
   unist-util-statepatch@0.1.1:
     resolution: {integrity: sha512-NLh1iq7mK4nX28M7vKm+RB7yWD9ue573+Hzv69ZQ4ItD5V1jddQTFDpvZNS3QugPg/W7M8v9TA7dZAd33XpjLQ==}
 
+  unist-util-statepatch@0.1.2:
+    resolution: {integrity: sha512-STVL6+038EUPB6moKOK0p5BWJVRfd3LYwBgAoZPeFyV75/maUGCxyhjPefzjURNMXTMEUx0/FBHEKUcLC62NrA==}
+
   unist-util-stringify-position@4.0.0:
     resolution: {integrity: sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ==}
 
@@ -6078,19 +6081,19 @@ snapshots:
       - date-fns
       - supports-color
 
-  '@assistant-ui/trajectory@file:apps/chat/vendor/trajectory-73d7c13b9b.tgz(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
+  '@assistant-ui/trajectory@0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
     dependencies:
       '@base-ui/react': 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast': 3.0.5
       '@types/unist': 3.0.3
-      cmdfold: 0.2.3
+      cmdfold: 0.2.4
       lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
       mdast-util-gfm: 3.1.0(supports-color@10.2.2)
       mdast-util-to-hast: 13.2.2
       micromark-extension-gfm: 3.0.0
       shiki: 4.7.0
-      unist-util-statepatch: 0.1.1
+      unist-util-statepatch: 0.1.2
     optionalDependencies:
       '@types/react': 19.3.4
       react: 19.3.1
@@ -8177,6 +8180,8 @@ snapshots:
 
   cmdfold@0.2.3: {}
 
+  cmdfold@0.2.4: {}
+
   cn@0.5.2: {}
 
   combined-stream@1.0.8:
@@ -9819,6 +9824,10 @@ snapshots:
       '@types/unist': 3.0.3
 
   unist-util-statepatch@0.1.1:
+    dependencies:
+      '@types/unist': 3.0.3
+
+  unist-util-statepatch@0.1.2:
     dependencies:
       '@types/unist': 3.0.3
 
