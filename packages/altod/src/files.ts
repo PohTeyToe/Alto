@@ -273,7 +273,7 @@ function logFailure(wake: WakeDetail | undefined, reason: string, log: () => voi
  * three before it recorded `ran`. With neither `ran` nor a box database, only the sealing key is required here,
  * after makeSealKey had a chance to create it. A file whose databases differ from the ones in `open` must reopen.
  */
-export function checkData(
+function checkData(
   o: Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">,
   file: FileRow,
   open?: DatabaseIdentities,

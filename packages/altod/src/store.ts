@@ -40,7 +40,7 @@ export interface BuildRow {
   kept: number;
 }
 
-export interface ReportRow {
+interface ReportRow {
   code: string;
   message: string;
   route?: string;
