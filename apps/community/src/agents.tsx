@@ -1,14 +1,13 @@
 // Agents on the page: adding one (AgentDialog: a new agent session, or one of the person's own, through Alto's sheets,
 // alto.agents), what the person's own are doing (useAgents), and their face (AgentFace). The file keeps who is an agent,
-// where and what it hears (backend/src/host.ts); alto.agents lists only the person's own sessions, so only their page
+// where and what it hears; alto.agents lists only the person's own sessions, so only their page
 // says one is answering, and only it ends the session of an agent that was removed, or closes the community there.
 import { alto, CloudError, type AgentSession } from "@alto-os/sdk";
 import { ChoiceField, Notice } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { useEffect, useRef, useState } from "react";
 import { AGENT_RULES, LIMITS, type Agent, type Channel, type Message, type State } from "../shared/community";
-import { FormDialog } from "./form";
-import { TagPicker } from "./forum";
+import { FormDialog, TagPicker } from "./form";
 import type { Send } from "./main";
 import { saw } from "./saw";
 

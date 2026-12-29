@@ -5,7 +5,7 @@ import { Icon, Segments } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, type Channel, type Thread } from "../shared/community";
-import { FormDialog } from "./form";
+import { FormDialog, TagPicker } from "./form";
 import { unsent } from "./unsent";
 import { useMentionPicker, type Mentionable } from "./mentions";
 
@@ -101,19 +101,6 @@ export function TagList({ thread, tags }: { thread: Thread; tags: string[] }) {
         </span>
       ))}
     </span>
-  );
-}
-
-export function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: string[]; onPick: (tags: string[]) => void; label: string }) {
-  if (!tags.length) return null;
-  return (
-    <div className="post-tags" role="group" aria-label={label}>
-      {tags.map((t) => (
-        <button key={t} type="button" className="tag" aria-pressed={picked.includes(t)} onClick={() => onPick(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])}>
-          {t}
-        </button>
-      ))}
-    </div>
   );
 }
 
