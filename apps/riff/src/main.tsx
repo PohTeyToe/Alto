@@ -7,7 +7,7 @@ import "./index.css";
 // /embed shows a conversation another page sends (embed-view.tsx) and never
 // loads the recording store, so it opens no file and asks the shell nothing.
 const embedded = location.pathname === EMBED_PATH;
-const View: ComponentType = embedded ? (await import("./embed-view")).EmbedApp : (await import("./App")).default;
+const View: ComponentType = embedded ? (await import("./embed-view")).EmbedApp : (await import("./app")).default;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
