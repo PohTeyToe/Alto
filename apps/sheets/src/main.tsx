@@ -279,6 +279,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const undos = useRef<Step[]>([]);
   const redos = useRef<Step[]>([]);
+  const [beforeRefusal] = useState(() => new WeakMap<Step[], Step[]>());
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const copied = useRef<Copied>(undefined);
   /** Where a keyboard move went, for the grid to scroll to. */
@@ -400,10 +401,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   };
 
   /** Keeps a step to undo while its change is sent, and takes it back off the list if the file refuses it. */
-  function track(step: Step, sent: Promise<unknown>, redone = false) {
+  function track(step: Step, sent: Promise<unknown>, redone?: Step) {
     undos.current.push(step);
     if (undos.current.length > UNDO_STEPS) undos.current.shift();
     const previousRedos = redos.current;
+    const nextRedo = previousRedos.at(-1);
     const cleared: Step[] = [];
     if (!redone) redos.current = cleared;
     redraw();
@@ -411,9 +413,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       () => setProblem(undefined),
       (e: unknown) => {
         setProblem(errorText(e));
-        // A later edit replaces the list. Undo can fill it or take this step off the undo list.
-        if (redos.current === cleared && !cleared.length && undos.current.at(-1) === step) redos.current = previousRedos;
-        undos.current = undos.current.filter((s) => s !== step);
+        const i = undos.current.indexOf(step);
+        if (i === -1) return;
+        undos.current.splice(i, 1);
+        if (redone) {
+          if (previousRedos.at(-1) === nextRedo) previousRedos.push(redone);
+        } else if (!cleared.length) {
+          // A later edit may still hold this list. Follow refused edits back in any reply order, stopping at an Undo.
+          beforeRefusal.set(cleared, previousRedos);
+          while (!redos.current.length && beforeRefusal.has(redos.current)) redos.current = beforeRefusal.get(redos.current)!;
+        }
         redraw();
       },
     );
@@ -494,7 +503,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       const g = since && rangeAfter({ r1: step.at, c1: 0, r2: step.at + n - 1, c2: MAX_COLS - 1 }, since);
       if (!g) return setProblem("Rows moved since, so those rows can't be found again to undo. Delete them yourself if they should go.");
       if (back && Object.keys(regionOf(g, {})).length) return setProblem("Someone has written in the inserted rows since, so undo would delete that. Delete the rows yourself if they should go.");
-      if (!back) return moveRows(g.r1, -n, true);
+      if (!back) return moveRows(g.r1, -n, step);
       to.current.push({ ...step, at: g.r1, n: moves.n + 1 });
       redraw();
       commands.deleteRows(g.r1 + 1, n, moves.n).then(() => setProblem(undefined), failed);
@@ -502,7 +511,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     if (!back) {
       if (!since) return setProblem("Rows moved since, so the place for those rows can't be found again.");
-      return moveRows(pointAfter(step.at, since), n, true);
+      return moveRows(pointAfter(step.at, since), n, step);
     }
     // The deleted rows come back where they were, with their cells, and the formulas that read them read them again.
     if (since?.length !== 0) return setProblem("Rows were inserted, deleted or sorted since, so the deleted rows can't be put back by undo.");
@@ -653,7 +662,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   /** Inserts `count` empty rows before row `at` (from 0), or with a negative `count`, deletes the rows from it: one step to undo (`redone`: a redo, which keeps the steps to redo). */
-  function moveRows(at: number, count: number, redone = false) {
+  function moveRows(at: number, count: number, redone?: Step) {
     if (!canEdit || !commit()) return;
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
