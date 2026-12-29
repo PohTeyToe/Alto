@@ -1620,7 +1620,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session, other, shut }: { w
     else void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(withoutTryFiles(t.files))));
   }, [where]);
   const chosen = files?.find((f) => f.id === pick);
-  const { access, choice } = useOpeningAccess(session.toolAccess, role === "viewer" && chosen?.role !== "viewer");
+  const { access, choice } = useOpeningAccess(session.toolAccess);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
   const account = useAccount();
   const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files, false, account.status === "signed-in" ? account.user.id : "", !!other, shut);
@@ -1771,13 +1771,15 @@ const hostOf = (u: string) => {
   }
 };
 
-/** A selection begins empty because the tools are listed as the file opens. */
-function useOpeningAccess(supported?: true, viewing = false, busy = false) {
+/**
+ * A selection begins empty because the tools are listed as the file opens. The one choice goes to every file the form
+ * opens, so it is only what the person picked: a file opened to view is kept to its reading tools by the session itself.
+ */
+function useOpeningAccess(supported?: true, busy = false) {
   const [access, setAccess] = useState<ToolAccess>("all");
-  const chosen = supported && viewing && access === "all" ? "readOnly" : access;
   return {
-    access: chosen === "all" ? undefined : chosen,
-    choice: supported && <ToolChoice access={access} onChange={setAccess} viewing={viewing} disabled={busy} opening />,
+    access: access === "all" ? undefined : access,
+    choice: supported && <ToolChoice access={access} onChange={setAccess} disabled={busy} opening />,
   };
 }
 
@@ -1965,7 +1967,7 @@ function OpenConnection({ where, toolAccess, onOpen, onCancel }: { where: Where;
   const [probe, setProbe] = useState<{ oauth: boolean; signIn?: string }>();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const { access, choice } = useOpeningAccess(toolAccess, false, busy);
+  const { access, choice } = useOpeningAccess(toolAccess, busy);
   const [error, setError] = useState<string>();
   useEffect(() => {
     // A host session opens the host's own connections; a cloud session, the Alto account's for agent sessions.
