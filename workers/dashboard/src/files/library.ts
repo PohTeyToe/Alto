@@ -18,7 +18,7 @@ import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/de
 import { callByDid, fileCopy } from "../lib/backend";
 import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, ownCloudFolders, peopleComing, loadAccount } from "../lib/cloud";
 import { cloudSignIn, liveWorkerHosts } from "../lib/live-workers/hosts";
-import { parseHostInput } from "../lib/live-workers/host-client";
+import { parseHostInput } from "../runtime/live-workers/host-client";
 import { CLOUD, purgeAt } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../lib/live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "../developer/dev-store";

@@ -61,7 +61,7 @@ export {
   parseHostInput,
   redeemCode,
   revokeHostToken,
-} from "../../workers/dashboard/src/lib/live-workers/host-client";
+} from "../../workers/dashboard/src/runtime/live-workers/host-client";
 export { BUNDLE_HASH, bytesHash, innerBundle, signBundle, webCryptoSigner, type Signer } from "../app-bundle/src/swbn/integrity";
 import { parseSignedBundle } from "../app-bundle/src/swbn/integrity";
 
@@ -262,11 +262,11 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
   Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
   Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerHost>>,
-  Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/lib/live-workers/host-client").HostLogin>>,
+  Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostLogin>>,
   Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/auth").Person>>,
   Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
   Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
-  Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
+  Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/runtime/live-workers/host-client").HostSignIn>>,
   Holds<AllSame<import("./alto-host-kit").BoxAttach, import("./box").BoxAttach>>,
   Holds<AllSame<import("./alto-host-kit").BoxCaller, import("./box").BoxCaller>>,
   Holds<AllSame<import("./alto-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,

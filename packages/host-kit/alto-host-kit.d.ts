@@ -395,7 +395,7 @@ export declare function createLiveWorker(
   opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
 ): Promise<Response>;
 
-// --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
+// --- The shell's host client (workers/dashboard/src/runtime/live-workers/host-client.ts)
 export declare const HOST_API: "/alto-host/v1";
 export declare const DISCOVERY_PATH: "/.well-known/oauth-authorization-server";
 export declare const APP_HEADER: "x-alto-app";
@@ -457,7 +457,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   prepareErrorReports(batches?: number): void;
 }
-/** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
+/** One of the person's agents signed in to a host (workers/dashboard/src/runtime/live-workers/host-client.ts). */
 export interface HostLogin {
   id: string;
   agent: string;

@@ -36,7 +36,7 @@ import {
   type HostAccount,
   type HostKey,
   type HostLogin,
-} from "./host-client";
+} from "../../runtime/live-workers/host-client";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./model";
 import { altoDesktop } from "../alto-desktop";
 import { ownJar } from "../sign-in";

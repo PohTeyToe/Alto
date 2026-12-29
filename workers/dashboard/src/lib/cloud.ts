@@ -19,7 +19,7 @@ import type { AppRef, HostFile } from "./live-workers/hosts";
 import type { Publishing } from "../../../cloud/mint";
 import type { StorageUse } from "../../../cloud/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
-import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
+import { dpopProof, dpopThumbprint, newDpopKey } from "../runtime/live-workers/host-client";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { FILE_KEY_HEADER } from "../files/livefile/protocol";
 import { forgetKeys } from "../platform/storage/kept";
