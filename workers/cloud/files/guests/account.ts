@@ -86,13 +86,13 @@ export function guestUnheard(was: GuestFacet | undefined): boolean {
 
 type Exit = { kind: "large"; rows?: number } | { kind: "restarted"; deploy: boolean } | { kind: "unreported" };
 
-/** `version`: the cloud's now. A deploy ends every draft's facet, which is nobody's doing, however many a day has. No app can make one, so none restarts free by it more often than we deploy. */
+/** `version`: the cloud's now. A deploy ends every draft's facet, which is nobody's doing, however many a day has: free, unless the facet had ended itself before. */
 export function guestExit(a: GuestAccount, was: GuestFacet | undefined, overran: number | undefined, version: string | undefined): Exit | undefined {
   if (overran !== undefined) return { kind: "large", rows: Math.max(0, overran - (was?.billed ?? 0)) };
   if (!was) return;
   const restarted = was.isolate !== isolate();
   if (restarted) {
-    if (version && was.version && was.version !== version) return { kind: "restarted", deploy: true };
+    if (version && was.version && was.version !== version && was.gone !== "cut") return { kind: "restarted", deploy: true };
     a.restarted = (a.restarted ?? 0) + 1;
     if (a.restarted <= GUEST_COST.losses) return { kind: "restarted", deploy: false };
   }

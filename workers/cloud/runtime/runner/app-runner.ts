@@ -1443,16 +1443,20 @@ export class AppRunner extends DurableObject<Env> {
       a.facet = guestFacet(nth, this.env.VERSION?.id);
       if (!a.day) Object.assign(a.facet, { writes, heard, billed });
       // Time nobody paid for counts from now. One started without a page's call has as long as a call's.
+      let woken: Promise<void> | undefined;
       if ((a.paid ?? 0) <= Date.now()) {
         a.paid = Date.now();
         this.#kv.put("sockets-until", a.paid + GUEST_CALL_MS);
-        await this.#wakeForSockets();
+        // Waited for below: while it hung, the alarm would give back what isn't counted yet.
+        woken = this.#wakeForSockets();
+        woken.catch(() => {});
       }
       this.#guestWrote(nth, writes, heard, billed);
       const exit = guestExit(a, was, overran, this.env.VERSION?.id);
       if (exit?.kind === "large") await this.#guestLarge(exit.rows);
       else if (exit?.kind === "restarted") log("guest-restarted", { app: this.#meta()?.app, deploy: exit.deploy });
       else if (exit?.kind === "unreported") await this.#guestUnsaid();
+      await woken;
     } else this.#guestWrote(nth, writes, heard, billed);
     this.#kv.put("guest-account", this.#guestAccount()!);
   }
@@ -3057,6 +3061,8 @@ export class AppRunner extends DurableObject<Env> {
           if (this.#ended === ended && a?.day) {
             // With all the draft held, what the facet before this one may not have said is counted, too: not once more.
             a.facet = undefined;
+            // Counted from here on, so it no longer runs for the alarm (#guestDue): what it is given next isn't the app's to pay with.
+            this.#appStarts = undefined;
             await this.#guestUnsaid();
           }
           throw e;
