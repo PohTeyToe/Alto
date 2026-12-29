@@ -67,7 +67,7 @@ export interface Call {
   direct?: { exp: number };
   /** The browser whose shell made or carried the call (DEVICE_HEADER). */
   device?: string;
-  /** A request from the open web: no user, no token (AppEntry #atAddress). */
+  /** A request from the open web: no user, no token (atAddress). */
   open?: true;
   /**
    * The highest role the call runs with (ROLE_CAP_HEADER): a file another app shows (alto.embedFile) is a viewer's,
@@ -76,13 +76,13 @@ export interface Call {
    */
   cap?: Role;
   /**
-   * A GET or HEAD at a signed URL (AppEntry #atAddress): no user, no token; the
+   * A GET or HEAD at a signed URL (atAddress): no user, no token; the
    * signature the LiveWorker asked for lets it in. `exp` is its expiry (epoch seconds), when an event stream ends;
    * `grant`, the open-web grant it was signed under (its `at`), which must still be the file's.
    */
   signed?: { exp: number; grant: number };
   /**
-   * An agent's file token at the file's address (AppEntry #atAddress): the grant it came from, and its
+   * An agent's file token at the file's address (atAddress): the grant it came from, and its
    * aud. `gitPush`: git's push at the repository (POST …/<name>.git/git-receive-pack), whose body may be as large as
    * the build declares for git.
    */

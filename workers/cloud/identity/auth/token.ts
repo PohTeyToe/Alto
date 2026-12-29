@@ -259,7 +259,7 @@ export async function verifyFileToken(token: string, key: VerifyingKey): Promise
 //
 // A request at a file's address reaches app code with what the client sent (a file open to the web gets its headers
 // and query; any file gets the query). None of it may carry one of Alto's own tokens, or an accounts token, however
-// it was written: the app would replay it (AppEntry #atAddress refuses such a request).
+// it was written: the app would replay it (atAddress refuses such a request).
 
 /** Something shaped like a JWT: three base64url parts (a JOSE header is at least `{"alg":…}`, 10 characters). */
 const JWT_SHAPE = /[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*/g;

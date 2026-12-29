@@ -916,7 +916,7 @@ export class AppRunner extends DurableObject<Env> {
     const ticket = this.#callerTicket(user, roles[0]!, call);
     if (ticket) headers.set("x-alto-ticket", ticket);
     else headers.delete("x-alto-ticket");
-    // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
+    // An agent's git push (asAgent) streams in up to the limit the build declares for git
     // (alto.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
     // capped role may write (owner or editor): a viewer's token stays at 1 MB, so it can't stream a large body into an
     // app that reads the body before it checks the role. Every other body is read whole, up to 1 MB.
@@ -4965,7 +4965,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * env.alto.signUrl(path, { ttlSeconds }): a URL of `path` under this file's address that GET and HEAD reach with
    * no sign-in until it expires (15 minutes unless asked, an hour at most): the edge checks the signature and lets
-   * that one path through (AppEntry #atAddress) at any address the file has until then. Only while the file's owner
+   * that one path through (atAddress) at any address the file has until then. Only while the file's owner
    * has it open to the web (#openWebGrant), else it throws NOT_OPEN; undefined while the file has no address. It is
    * signed under that grant: closing the file ends it for good, and opening it again makes a new grant.
    */
@@ -5038,7 +5038,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (AppEntry #atAddress). No
+   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (atAddress). No
    * url while the file has no address: its owner has no handle yet (claimed on their next Home visit) or it isn't
    * in their files. The address changes when the file is renamed or moved, or its owner's handle changes.
    */
