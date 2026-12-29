@@ -3,8 +3,9 @@ import { bearer } from "./auth.ts";
 import { agentAt } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
 import { main as board } from "./cli.ts";
-import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
+import { ITEM_ID, dismiss } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
+import { boardCommand } from "./mcp/board-app.ts";
 import { files } from "./surface.ts";
 import { HOST_HELP, hostCommand, type Out } from "./host.ts";
 import { agentHostCommand } from "./agent-host.ts";
@@ -76,10 +77,12 @@ function listFiles(argv: string[], io: Out): number {
   return 0;
 }
 
-async function inboxCommand(rest: string[], io: Out): Promise<number> {
-  const { found, more, unread } = await inboxOf(attached());
-  io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more, ...(unread.length && { unread }) }) : inboxText(found, more, unread));
-  return unread.length ? 1 : 0;
+/**
+ * `alto board agent inbox`: one answer for both, also where a board can't be read. `agent` is this CLI's own command (cli.ts
+ * LOCAL), so its lines are made here; the board's tool of that name would answer with what people wrote.
+ */
+function inboxCommand(rest: string[], io: Out): Promise<number> {
+  return boardCommand(["agent", "inbox", ...rest], io);
 }
 
 async function dismissCommand(rest: string[], io: Out): Promise<number> {

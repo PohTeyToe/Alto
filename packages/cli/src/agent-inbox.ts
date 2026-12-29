@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at e3dd686f7fe2d533ea3e682ee0230b54e091ab0d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What waits on this agent, as its boards keep it (`GET <board>/agent/inbox`, apps/board/src/engine/agent-inbox.ts):
  * `alto inbox`, and `board agent inbox` in either CLI. In the Alto CLI also the Stop hook (hooks.ts), which holds the stop
@@ -13,6 +13,7 @@ import { Refused, type InboxItem } from "./client.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
 import { printable } from "./remote.ts";
 import { clip } from "./text.ts";
+import { isUpdateRequired, updateLine } from "./update.ts";
 
 /** An item's id, as a board makes one. */
 export const ITEM_ID = /^(outcome|words|turn):[A-Za-z0-9._:-]{1,200}$/;
@@ -21,8 +22,10 @@ export const HOLDS = 3;
 
 export type Found = { board: Attached; item: InboxItem };
 
-/** A board whose inbox couldn't be read, and why. */
-export type Unread = { board: string; error: string };
+/** A board whose inbox couldn't be read, and what it answered or how it failed. */
+export type Unread = { board: string; error: unknown };
+/** Why, on one line of this CLI's own: the error may be a board's refusal, in its words. */
+export const unreadWhy = ({ error }: Unread): string => printable(isUpdateRequired(error) ? clip(updateLine(error), 500) : clip(error instanceof Error ? error.message : String(error), 200));
 
 /** What waits on this agent on each board, and the boards that couldn't be read. */
 export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Found[]; more: number; unread: Unread[] }> {
@@ -36,8 +39,7 @@ export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Fou
         more += typeof answer.more === "number" ? answer.more : 0;
         for (const item of Array.isArray(answer.items) ? answer.items : []) if (typeof item?.id === "string" && ITEM_ID.test(item.id) && TASK_KEY_PATTERN.test(item.task)) found.push({ board, item });
       } catch (error) {
-        // It may be a board's refusal: one line, so that it can't pass for one of this CLI's.
-        unread.push({ board: board.prefix, error: printable(clip(error instanceof Error ? error.message : String(error), 200)) });
+        unread.push({ board: board.prefix, error });
       }
     }),
   );
@@ -67,10 +69,10 @@ export function itemLine({ item }: Found): string {
   return `- ${item.task}: ${what(item)}${waited}${stopped}: ${commandFor(item)}`;
 }
 
-/** `alto inbox` and `board agent inbox`: what waits on this agent, each with its command. */
-export function inboxText(found: readonly Found[], more: number, unread: readonly Unread[] = []): string {
-  const failed = unread.map((u) => `${u.board} couldn't be read, so something may wait there: ${u.error}`);
-  if (!found.length) return [`Nothing waits on you${failed.length ? " on the boards that could be read" : ""}.`, ...failed].join("\n");
+/** `alto inbox` and `board agent inbox`: what waits on this agent, each with its command. `boards`: how many were asked. */
+export function inboxText(found: readonly Found[], more: number, unread: readonly Unread[] = [], boards = Infinity): string {
+  const failed = unread.map((u) => `${u.board} couldn't be read, so something may wait there: ${unreadWhy(u)}`);
+  if (!found.length) return [failed.length >= boards ? "No board could be read." : `Nothing waits on you${failed.length ? " on the boards that could be read" : ""}.`, ...failed].join("\n");
   return [
     `${found.length + more} wait${found.length + more === 1 ? "s" : ""} on you. Handle each with its command${alto() ? ", or dismiss one that needs nothing: alto dismiss <id> '<why>'" : ""}.`,
     ...found.map(itemLine),
