@@ -6,9 +6,9 @@
 //   Tools   below: each says itself what it does and takes
 //   Events  changed   the document changed, on the page or by an agent
 //
-// The page sends an edit per keystroke, so `changed` is raised once a second at most (index.ts). Its events live in the
+// The page sends an edit per keystroke, so `changed` is raised once a second at most. Its events live in the
 // file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or upgrades. Hooks
-// come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
+// come from "react", which this package's build and `pnpm app:stub` read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -61,7 +61,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. Docs (index.ts) gives it. */
+/** The file as the host reads and writes it. Docs gives it. */
 interface DocsFile {
   doc: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents). */

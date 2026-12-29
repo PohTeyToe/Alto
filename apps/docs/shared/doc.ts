@@ -1,5 +1,5 @@
-// A Docs file's document, for both sides: the file keeps it (host.ts) and the page lays its own edits over it until the
-// file has them (src/main.tsx). A document is a title and blocks in an order. Every change is an Edit, which names
+// A Docs file's document, for both sides: the file keeps it and the page lays its own edits over it until the
+// file has them. A document is a title and blocks in an order. Every change is an Edit, which names
 // blocks by id: two people's edits to different blocks both stay, and so do their edits to different words of one block.
 // Where both changed the same words, both versions stand, one below the other (alto-ui/lay-blocks).
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
@@ -9,7 +9,7 @@ import { rebase } from "alto-ui/rebase";
 export const TYPES = ["paragraph", "h1", "h2", "h3", "check", "bullet", "numbered", "quote", "callout", "code", "divider", "table"] as const;
 export const MARKS = ["bold", "italic", "underline", "strike", "code"] as const;
 
-/** One block, as Base's DocEditor holds it (src/base/doc-editor.tsx, DocBlock). */
+/** One block, as Base's DocEditor holds it (DocBlock). */
 export type Block = {
   id: string;
   type: (typeof TYPES)[number];

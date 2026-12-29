@@ -1,4 +1,4 @@
-/* The look is the Base design system's (src/base, made by ../base.mjs), on UI SDK's layer for its menus. What is
+/* The look is the Base design system's (Docs' copy of it), on UI SDK's layer for its menus. What is
    here is the page around it: the editor fills the frame. */
 @import "@ui-sdk/core/layer.css";
 @import "./base/base.css";

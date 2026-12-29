@@ -1,6 +1,6 @@
 // Docs' page: the file's document, live for everyone on the file. It is drawn with the Base design system's document
-// editor (src/base, Docs' copy of it: ../base.mjs): the top bar, the page of blocks and the outline. The document and
-// its one command are the file's Statewire host's (backend/src/host.ts), over cloudTransport. The editor hands back the
+// editor (Docs' copy of it): the top bar, the page of blocks and the outline. The document and
+// its one command are the file's Statewire host's, over cloudTransport. The editor hands back the
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
 import "./styles.css";
