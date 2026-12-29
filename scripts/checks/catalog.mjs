@@ -12,7 +12,6 @@ import { pathToFileURL } from "node:url";
 
 const [from, to] = process.argv.slice(2);
 const PUBLIC = "workers/dashboard/public";
-const ICONS = "scripts/apps/app-icons.ts";
 const CATALOG = "scripts/apps/app-catalog.ts";
 /** What checkCatalog reads, and the code it runs. */
 const READS = [
@@ -24,7 +23,6 @@ const READS = [
   "workers/dashboard/explore/categories.ts",
   "workers/dashboard/src/apps/catalog/public-apps.ts",
   "packages/app-bundle/src",
-  ICONS,
   CATALOG,
 ];
 
@@ -44,7 +42,6 @@ if (touched()) {
   try {
     const files = execFileSync("git", ["archive", "--format=tar", to, "--", "package.json", ...READS], { maxBuffer: 1 << 29 });
     execFileSync("tar", ["-xf", "-", "-C", dir], { input: files });
-    await import(pathToFileURL(join(dir, ICONS)).href);
     const { checkCatalog } = await import(pathToFileURL(join(dir, CATALOG)).href);
     process.chdir(dir);
     checkCatalog(PUBLIC);
