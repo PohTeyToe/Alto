@@ -1,7 +1,7 @@
 // For the Tic-tac-toe app (apps/tictactoe). `cells` and `score` are as in its State: nine cells, X the person's.
 import { Cancel01Icon, CircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Critter } from "alto-ui/kit";
 import { useGiven } from "./given";
 import "./widget.css";
@@ -38,6 +38,9 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
     setScore(() => after);
     onChange?.(next, after);
   };
+  // A move that waited acts on the score and the app as they are by then.
+  const latest = useRef(put);
+  latest.current = put;
   const line = lineOf(cells);
   const winner = winnerOf(cells, line);
   const marks = 9 - free(cells).length;
@@ -47,7 +50,7 @@ export default function TicTacToeWidget({ name = "Pip", onMove = async (cells) =
     let gone = false;
     const timer = setTimeout(async () => {
       const cell = await onMove(cells).catch(() => own(cells));
-      if (!gone) put(cells.map((was, i) => (i === (cells[cell] === null ? cell : own(cells)) ? "O" : was)));
+      if (!gone) latest.current(cells.map((was, i) => (i === (cells[cell] === null ? cell : own(cells)) ? "O" : was)));
     }, 650);
     return () => {
       gone = true;
