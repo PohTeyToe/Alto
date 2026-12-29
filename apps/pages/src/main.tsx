@@ -502,7 +502,8 @@ const lists = (() => {
     asked = true;
     const read = listPages((names) => {
       if (pending !== read) return false;
-      if (!now.pages && names.length) show({ names });
+      // In the finished list's own order, by what their files say: the rows a person can press move as little as they must.
+      if (!now.pages && names.length) show({ names: asLast(names, undefined) });
       return true;
     });
     pending = read;
@@ -560,7 +561,7 @@ const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.e
 /** The pages of a read that couldn't be asked, or didn't answer in time: known only by their files. */
 const unasked = new WeakSet<Listed>();
 /**
- * A read's pages in a list's order: pinned first, then the one opened or changed last. One that couldn't be asked is as
+ * A read's pages in a list's order, the early names too: pinned first, then the one opened or changed last. One that couldn't be asked is as
  * `last` had it, with its file as it is now: a slow page keeps its icon, its pin and its place. Only one no list has had yet is
  * by its file's name, and stays one that wasn't asked.
  */
