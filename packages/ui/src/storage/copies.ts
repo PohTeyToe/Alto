@@ -19,8 +19,13 @@ export function copies(name: string, max?: number) {
   const open = (): Promise<IDBDatabase | undefined> =>
     (db ??= new Promise((resolve) => {
       try {
-        const req = indexedDB.open(COPIES + name, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        // Version 2: a build of Pages that was on main for an hour of Dec 29, 2026 made its database with a store of another
+        // name, where nothing could be read or kept under this one. A store by that name stays as it is (Mail's).
+        const req = indexedDB.open(COPIES + name, 2);
+        req.onupgradeneeded = () => {
+          for (const old of [...req.result.objectStoreNames]) if (old !== STORE) req.result.deleteObjectStore(old);
+          if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+        };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(undefined);
       } catch {
