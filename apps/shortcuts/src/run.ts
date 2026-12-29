@@ -25,9 +25,12 @@ function cleanLink(link: string) {
   return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
-/** A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match. */
+/**
+ * Only ASCII brackets can pair up inside a link. Unicode counts ＜ and ＞ as math symbols.
+ * A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match.
+ */
 const linkEnd =
-  /[\s<>"“”„«»‹›`|\\。，、；：！？（）「」『』【】《》〈〉]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
+  /[\s<>"“”«»‹›`|\\。，、；：！？＜＞]|(?!\p{ASCII})[\p{Ps}\p{Pe}]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
 
 function links(text: string): string[] {
   const source = text.trim();

@@ -31,8 +31,10 @@ count from the opening fence.
 **Save links** finds HTTP(S) links even when only a comma or semicolon separates them.
 For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
 `HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
-query parameters and fragments. It stops at either mark in `（）`, `「」`, `『』`, `【】`, `《》` or `〈〉`.
-Both `https://a.test/（官网）` and `https://a.test/《书》` give `https://a.test/`.
+query parameters and fragments. A link ends at either mark in a non-ASCII bracket pair such as
+`（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
+Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
+Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
 Review links before sharing. They can still contain private information.
 
 ## Make your own
