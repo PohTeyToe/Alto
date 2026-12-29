@@ -221,7 +221,7 @@ export async function appSays(key: string, pressed: boolean): Promise<object | u
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; brings: true; picturesSay: true; notDrawn?: string[]; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; pictures: true; brings: true; picturesSay: true; picturesUnder: true; notDrawn?: string[]; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -276,6 +276,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     brings: true,
     // How each picture is doing is told as it changes (runtime/sandbox/embeds.ts alto:picture).
     picturesSay: true,
+    // And they can be behind Library's page (inline-frames.ts UNDER), so its cards' buttons are over them.
+    picturesUnder: true,
     // The apps, by DID, whose files have neither (picture.ts drawn).
     ...(still.length ? { notDrawn: still } : {}),
     several: true,

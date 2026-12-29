@@ -154,7 +154,7 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
     on: { loaded(on: boolean): void; fail(why: string): void; refuse(why: string): void; none(): void },
   ): Promise<() => void> | (() => void);
   /** The files (`is`, by their address) that are small pictures: at most `most` at once, counted apart, so they never take a page's place. */
-  pictures?: { is(address: string): boolean; most: number };
+  pictures?: { is(address: string): boolean; /** Those behind the app's page, not over it: seen where the page is clear, so what the page has there is over them. */ under(address: string): boolean; most: number };
   /** `text` on one line, without characters that draw nothing, at most `max` long; undefined when nothing is left. */
   cleanText(text: string, max: number): string | undefined;
   /** A page that didn't show, in a line. */
@@ -171,8 +171,16 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   layer.className = "app-embeds";
   Object.assign(layer.style, { position: "absolute", overflow: "hidden", pointerEvents: "none" });
   host.after(layer);
-  const fit = () =>
-    Object.assign(layer.style, { left: `${host.offsetLeft}px`, top: `${host.offsetTop}px`, width: `${host.offsetWidth}px`, height: `${host.offsetHeight}px` });
+  /** Its like behind the frame, for the pictures that go there (EmbedShell.pictures `under`): where the page is clear, it is the page's ground. */
+  const behind = shell.pictures && (layer.cloneNode() as HTMLDivElement);
+  if (behind) {
+    behind.style.background = "var(--kit-surface)";
+    host.style.position = "relative";
+    host.before(behind);
+  }
+  const fit = () => {
+    for (const at of [layer, behind]) if (at) Object.assign(at.style, { left: `${host.offsetLeft}px`, top: `${host.offsetTop}px`, width: `${host.offsetWidth}px`, height: `${host.offsetHeight}px` });
+  };
   const sizes = new ResizeObserver(fit);
   sizes.observe(host);
   fit();
@@ -308,7 +316,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       box.className = "app-embed [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:[border:none] [&_iframe]:bg-transparent [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible!";
       Object.assign(box.style, { position: "absolute", pointerEvents: "auto", visibility: "hidden", colorScheme: "light dark" });
       place(box, rect, seen);
-      layer.append(box);
+      (behind && address !== undefined && shell.pictures!.under(address) ? behind : layer).append(box);
       const s: Shown = { box, app, path, ...(address !== undefined && { address }) };
       shown.set(id, s);
       void start(id, s).catch((e: unknown) => failed(id, s, e instanceof Error ? e.message : String(e)));
@@ -325,6 +333,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       this.reset();
       sizes.disconnect();
       layer.remove();
+      behind?.remove();
     },
   };
 }

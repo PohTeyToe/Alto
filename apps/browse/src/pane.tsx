@@ -1239,7 +1239,8 @@ function Sheet({ entry }: { entry: Extract<Entry, { kind: "file" | "trashed" }> 
   // An older Alto doesn't say how its pictures are doing: the icon is under them.
   const icon = !address || !(index as { picturesSay?: true }).picturesSay || state === "none" || !room;
   return (
-    <span className="big-sheet">
+    // Clear once the file is there, which is behind it.
+    <span className="big-sheet" data-shown={(!icon && state === "shown") || undefined}>
       <SkeletonReveal loading={!icon && state === "waiting"} skeleton={<Skeleton width="100%" height="100%" radius={0} />}>
         {icon && <Glyph entry={entry} size={40} />}
       </SkeletonReveal>
@@ -1248,20 +1249,48 @@ function Sheet({ entry }: { entry: Extract<Entry, { kind: "file" | "trashed" }> 
   );
 }
 
-/** A file is a sheet with the file on it, as it is now, or its app's icon alone in Trash, where none runs; anything else is its own picture. */
+/** Where a file is, in a picture and its folders, that it is shared, and when it was last opened: under its name. */
+function CardLine({ entry }: { entry: Extract<Entry, { kind: "file" }> }) {
+  const b = useBrowse();
+  const index = b.index!;
+  const { file } = entry;
+  const draft = isDraft(file);
+  const folders = b.gathered && !draft ? pathTo(index, file.host, file.folder ?? "").map((d) => d.name).join(" › ") : "";
+  const words = [draft && "Draft", b.namesakes?.get(entry.id) ?? folders, file.at !== undefined && ago(file.at)].filter(Boolean).join(" · ");
+  return (
+    <span className="big-line">
+      {!draft && (
+        <span role="img" aria-label={hostLabel(index, file.host)} title={hostLabel(index, file.host)}>
+          <Icon name={placeIcon({ at: "folder", host: file.host, folder: "" })} size={14} />
+        </span>
+      )}
+      <SharedMark entry={entry} brief />
+      {words && <span>{words}</span>}
+    </span>
+  );
+}
+
+/** As a start page's (StartPane.tsx): the file fills its card, as it is now, over its name and where it is, with Pin and More on it under the pointer. In Trash, where none runs, it is its app's icon alone, and so is an app being made: Alto draws only its own (picture.ts drawn). */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
-  const where = entry.kind === "trashed" ? `${daysLeft(entry.file.purgeAt)} left` : b.namesakes?.get(entry.id);
+  const option = useRef<HTMLDivElement>(null);
   return (
-    <div className="tile big" {...useOption(entry, lead)}>
+    <div ref={option} className="tile big" {...useOption(entry, lead)}>
       <span className="big-ground">
-        {"file" in entry ? <Sheet entry={entry} /> : <Glyph entry={entry} size={72} />}
-        <SharedMark entry={entry} brief />
+        {"file" in entry ? <Sheet entry={entry} /> : <Glyph entry={entry} size={40} />}
+        <span className="big-tools">
+          {entry.kind === "file" && pinsIn(b.index!) && (
+            <span {...APART}>
+              <PinToggle entry={entry} disc tabIndex={lead ? 0 : -1} />
+            </span>
+          )}
+          <MoreButton entry={entry} lead={lead} option={option} />
+        </span>
       </span>
-      <span className="tile-name">
+      <span className="big-name">
         <Name entry={entry} />
       </span>
-      {where && <span className="tile-where">{where}</span>}
+      {entry.kind === "file" ? <CardLine entry={entry} /> : <span className="big-line">{entry.kind === "trashed" ? `${daysLeft(entry.file.purgeAt)} left` : `Draft · ${openedOf(entry)}`}</span>}
     </div>
   );
 }
@@ -1800,7 +1829,9 @@ function useCovered(slot: RefObject<HTMLElement | null>) {
  */
 export function LiveFile({ address, away = false, wait = 350 }: { address: string; away?: boolean; wait?: number }) {
   const slot = useRef<HTMLDivElement>(null);
-  const aside = useCovered(slot) || away;
+  // One behind this page has what covers it over it already.
+  const covered = useCovered(slot);
+  const aside = (covered && !address.startsWith("under:")) || away;
   useEffect(() => {
     let shown: { remove(): void } | undefined;
     const start = setTimeout(() => (shown = alto.embedFile(slot.current!, address)), wait);
@@ -1819,12 +1850,12 @@ export function LiveFile({ address, away = false, wait = 350 }: { address: strin
 }
 
 /** Whether it is in the Pinned of Alto's sidebar, and a press away from it. */
-function PinToggle({ entry }: { entry: Entry }) {
+function PinToggle({ entry, disc, tabIndex }: { entry: Entry; disc?: boolean; tabIndex?: number }) {
   const b = useBrowse();
   const on = pinsIn(b.index!)!.includes(entry.id);
   return (
     <Tip label={on ? "Unpin" : "Pin"} side="top">
-      <LikeButton icon={PinIcon} liked={on} label={`${on ? "Unpin" : "Pin"} ${entry.name}`} onChange={(next) => b.pin(entry, next)} />
+      <LikeButton icon={PinIcon} disc={disc} tabIndex={tabIndex} liked={on} label={`${on ? "Unpin" : "Pin"} ${entry.name}`} onChange={(next) => b.pin(entry, next)} />
     </Tip>
   );
 }
@@ -2322,7 +2353,8 @@ function PaneSkeleton() {
                     : part.map((i) => (
                         <div key={i} className="tile big">
                           <span className="big-ground" />
-                          <Words width={wide(i, 56, 10)} />
+                          <Words width={wide(i, 56, 10)} line={20} />
+                          <Words width={wide(i + 1, 40, 8)} line={16} />
                         </div>
                       ))}
               </Around>

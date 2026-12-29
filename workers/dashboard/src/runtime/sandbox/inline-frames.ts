@@ -130,6 +130,8 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
   const SEE = "see:";
   /** And before a file's key, for the file as SEE has it but as a picture of itself, for one of many small ones: a page drawn small, which no press reaches. `pictures` in alto.files.all() says this shell has it. */
   const PICTURE = "pic:";
+  /** The same, behind Browse's page, which is clear there: what it has on a card is over the picture. `picturesUnder` in alto.files.all() says this shell has it. */
+  const UNDER = "under:";
   /** How many of those Browse shows at once, besides its other pages (its own PICTURES says the same: one more is refused), and how wide each one's page is before it is drawn as wide as its slot (px). */
   const PICTURES = 24;
   const PICTURE_WIDTH = 480;
@@ -159,7 +161,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
       };
     };
     return {
-      ...(isBrowseApp(app.bundleId) && { pictures: { is: (address: string) => address.startsWith(PICTURE), most: PICTURES } }),
+      ...(isBrowseApp(app.bundleId) && { pictures: { is: (address: string) => address.startsWith(PICTURE) || address.startsWith(UNDER), under: (address: string) => address.startsWith(UNDER), most: PICTURES } }),
       async find(did) {
         // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
         const listed = (await (await import("../../lib/did-moves")).movedApp(did)).app;
@@ -185,6 +187,12 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
           return showFileIn(box, appId, liveFile, on, true);
         }
         if (isBrowseApp(app.bundleId) && address.startsWith(PICTURE)) return pictureIn(box, address.slice(PICTURE.length), on);
+        if (isBrowseApp(app.bundleId) && address.startsWith(UNDER)) {
+          // The whole card, as a start page's.
+          const stop = pictureIn(box, address.slice(UNDER.length), on);
+          Object.assign(box.style, { borderRadius: "var(--radius-widget)", background: "var(--kit-surface)" });
+          return stop;
+        }
         if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
           return shownIn(box, (on) => tryApp(box, address.slice(TRY.length), on, hold), on);
         }

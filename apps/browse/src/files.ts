@@ -672,8 +672,8 @@ const isDrawn = (index: FileIndex, f: IndexedFile) => (!f.install || ((index as 
 /** What the shell shows the file by, only to see (alto.embedFile; its `previews`, in no SDK type yet). */
 export const seenAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { previews?: true }).previews && isDrawn(index, f) ? `see:${f.key}` : undefined);
 
-/** The same, small, as one of many: a picture of the file as it is now, which no press reaches (its `pictures`). */
-export const picturedAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { pictures?: true }).pictures && isDrawn(index, f) ? `pic:${f.key}` : undefined);
+/** The same, small, as one of many: a picture of the file as it is now, which no press reaches (its `pictures`), behind this page where the shell can (its `picturesUnder`). */
+export const picturedAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { pictures?: true }).pictures && isDrawn(index, f) ? `${(index as { picturesUnder?: true }).picturesUnder ? "under" : "pic"}:${f.key}` : undefined);
 
 /** When a file last changed, when its host says (the shell's `updated`, in no SDK type yet). */
 export const changedAt = (f: IndexedFile) => (f as { updated?: number }).updated;
