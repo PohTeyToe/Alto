@@ -29,7 +29,9 @@ import { frameAllowFor, withFileNetwork } from "../runtime/permissions/permissio
 import { grantsToOpen, markOpened, readPaneRecord } from "../files/opening/pane-record";
 import { liveFileTitle } from "../files/livefile/names";
 import { getLiveFile, onLiveFilesChanged, type LiveFile } from "../files/livefile/records";
-import { appForHostFile, appForOpen, matchBackend, startUpdateChecks } from "../apps/updates/updates";
+import { appForHostFile } from "../apps/updates/other-builds";
+import { appForOpen, matchBackend } from "../apps/updates/open";
+import { startUpdateChecks } from "../apps/updates/schedule";
 import { getApp, onAppsChanged } from "../apps/records/store";
 import type { InstalledApp } from "../apps/records/model";
 import { whenQuiet } from "../apps/updates/build-moves";

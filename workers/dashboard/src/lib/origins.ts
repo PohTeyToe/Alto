@@ -194,7 +194,7 @@ async function keepSalt(value: string): Promise<string | undefined> {
 /**
  * Where `app` boots, the one way there: placed first (placeApp), then its origin, boot/erase page URL, and (for a
  * salted origin) the app's copy key (`key`) to pass in boot/erase postMessage commands. Every boot of an installed app
- * goes through here: opening it (sandbox.ts launch), staging an update (updates.ts stage), following a DID move
+ * goes through here: opening it (sandbox.ts launch), staging an update (updates/apply.ts stage), following a DID move
  * (did-moves.ts follow) and erasing its origin (eraseTarget, but for one on its legacy label), so an app not opened
  * since a cut boots on its new origin whichever comes first.
  */

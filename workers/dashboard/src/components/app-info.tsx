@@ -45,20 +45,9 @@ import { mcpListing } from "../runtime/live-workers/mcp";
 import type { McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import type { UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
 import { heritageLine, type FramePermission } from "../../../../packages/app-bundle/src/swbn/manifest";
-import {
-  aheadOfFeed,
-  channelOptions,
-  checkForUpdate,
-  currentChannel,
-  feedUrl,
-  installUpdate,
-  setChannel,
-  setUpdateMode,
-  followedAddress,
-  takesUpdates,
-  updateMode,
-  updateStatus,
-} from "../apps/updates/updates";
+import { aheadOfFeed, channelOptions, currentChannel, feedUrl, followedAddress, takesUpdates, updateMode, updateStatus } from "../apps/updates/feed";
+import { checkForUpdate, setChannel, setUpdateMode } from "../apps/updates/check";
+import { installUpdate } from "../apps/updates/now";
 import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, plainButtons, previewPanel } from "./looks";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { appManifest, servesMcp } from "../apps/bundles/manifest";

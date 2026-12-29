@@ -50,7 +50,11 @@ import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../shell/
 import { can } from "../shell/windows/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../apps/updates/build-moves";
 import { holds } from "../apps/updates/release-app-tabs";
-import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../apps/updates/updates";
+import { takesUpdates } from "../apps/updates/feed";
+import { updateGone } from "../apps/updates/now";
+import { appForHostFile } from "../apps/updates/other-builds";
+import { appForOpen, matchBackend } from "../apps/updates/open";
+import { updateToFloor, type FloorUpdate } from "../apps/updates/floor";
 import { allowedKeys, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { listDevApps } from "../developer/dev-store";
@@ -1108,7 +1112,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
 
 /**
  * An app whose build its host no longer keeps (code "gone": a feed keeps only its newest few), with a feed: the person
- * updates it now, with its data (updates.ts updateGone: a staged build first, a build that wants new hosts asked about
+ * updates it now, with its data (updates/now.ts updateGone: a staged build first, a build that wants new hosts asked about
  * once a press). Removing it stays, second.
  */
 function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) {

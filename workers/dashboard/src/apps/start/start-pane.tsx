@@ -47,7 +47,7 @@ import { ready } from "../../lib/opening";
 import { NewFilePanel } from "./new-file-panel";
 import { appManifest, servesMcp } from "../bundles/manifest";
 import { AppCover, CardPage, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
-import { takesUpdates } from "../updates/updates";
+import { takesUpdates } from "../updates/feed";
 import { useFiles } from "../../files/listing/use-files";
 import { LazyPart } from "../../components/error-boundary";
 import { useAddMenu } from "../new-app";

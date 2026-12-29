@@ -1,5 +1,5 @@
 // "Mail's update wants to reach: api.example.com": a newer build whose alto.network lists hosts the installed one
-// doesn't waits for this answer (updates.ts askHeld). Alto's own dialog (PermissionPrompts' NetworkUpdateDialog).
+// doesn't waits for this answer (updates/held.ts askHeld). Alto's own dialog (PermissionPrompts' NetworkUpdateDialog).
 
 import { promptQueue } from "./prompt-queue.ts";
 

@@ -28,7 +28,7 @@ import { agentsCall, appDids, type AgentsWatch } from "../../../agents/sessions/
 import { listDevApps } from "../../../developer/dev-store";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_NEW_APP, OPEN_FORK, type ForkAsk, OPEN_SHARE, type ShareAsk } from "../../../shell/shell-actions";
 import { NO_NEW_LINKS, liveFileUrl } from "../../../files/livefile/protocol";
-import { updateNow } from "../../../apps/updates/updates";
+import { updateNow } from "../../../apps/updates/now";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
 import { type Press, unpressed } from "../../../lib/first-open";
 import { isTryFile } from "../../../lib/try-list";
@@ -448,7 +448,7 @@ export async function cloudRequest(
       return {};
     }
     case "alto:check-update": {
-      // The app asks for its newest build now (alto.checkForUpdate): its feed, applied at once (updates.ts updateNow).
+      // The app asks for its newest build now (alto.checkForUpdate): its feed, applied at once (updates/now.ts updateNow).
       const result = await updateNow(app.id);
       return { ...result };
     }

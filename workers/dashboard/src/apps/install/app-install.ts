@@ -34,7 +34,7 @@ import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
-import { storeChecked } from "../updates/updates";
+import { storeChecked } from "../updates/check";
 import { installBundle } from "./install-bundle";
 import { readBuild } from "../bundles/hosted";
 

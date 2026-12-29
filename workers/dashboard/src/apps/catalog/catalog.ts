@@ -38,7 +38,7 @@ import { STORE_NAME } from "../../name";
 import { startStoreBoot } from "../../lib/store-boot";
 import { isStartId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../platform/telemetry/timing-watch";
-import { storeChecked } from "../updates/updates";
+import { storeChecked } from "../updates/check";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 import { appBytes } from "../bundles/bytes";
 import { hostedListing } from "../bundles/contents";

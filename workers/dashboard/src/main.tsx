@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "
 import { Layout } from "./layout";
 import { AppRoute } from "./pages/app-view";
 import { Dashboard } from "./pages/dashboard";
-import { startUpdateChecks } from "./apps/updates/updates";
+import { startUpdateChecks } from "./apps/updates/schedule";
 import { startOverForNextPerson } from "./account/identity/next-person";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./platform/browser/viewport";
