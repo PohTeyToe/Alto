@@ -1,5 +1,5 @@
 import { parts, shapeJsx, vector, type Shape } from "./vector";
-import { artboard, bytes, checkCapacity, checkSize, layerId, layers, limits, make, maxDimension, picture, roundedWidth, tokenNames, usage, type Design, type Kind, type Layer, type Op, type Style } from "./model";
+import { artboard, bytes, checkCapacity, checkSize, layerId, layers, limits, make, maxDimension, picture, roundedWidth, tokenNames, tokenValue, usage, type Design, type Kind, type Layer, type Op, type Style } from "./model";
 
 const tags: Record<Kind, string> = {
   box: "div", text: "span", board: "Artboard", button: "button", input: "input", image: "img",
@@ -191,6 +191,8 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
     if (kind === "box" || kind === "board") {
       flush();
     }
+    // Export writes type="button". Only an input's type is kept.
+    if (kind === "button") delete attrs.type;
     if (kind === "input" && attrs.type && !["text","email","password"].includes(attrs.type)) fail();
     let fill = attrs.fill;
     if (style.backgroundImage !== undefined) {
@@ -435,7 +437,7 @@ export async function prepare(doc: Design, nodes: Layer[], values: Style, fetchI
     if (Object.hasOwn(doc.tokens, key)) continue;
     const value = values[key] ?? values["--" + key];
     if (value === undefined || value === "") throw new Error("Supply a value for the Paper token --" + key + ".");
-    ops.push({ type: "token", key, value });
+    ops.push({ type: "token", key, value: tokenValue(value) });
   }
   const known = new Map(Object.entries(doc.assets).map(([key, value]) => [value, key]));
   const urls = new Map<string, string>();

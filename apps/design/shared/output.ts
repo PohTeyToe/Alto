@@ -100,7 +100,7 @@ export function exportJsx(doc: Design, root: Layer, bundled = false) {
     if (!resources.has(data)) resources.set(data, "asset" + (resources.size + 1));
     return resources.get(data)!;
   }
-  const fonts = [wrapFallback, ...fontParts(doc)].map((part) => part.startsWith("data:") ? resource(part) : JSON.stringify(part)).join(" + ");
+  const fonts = [...layers(doc.boards).some((n) => n.style.width === roundedWidth) ? [wrapFallback] : [], ...fontParts(doc)].map((part) => part.startsWith("data:") ? resource(part) : JSON.stringify(part)).join(" + ");
   function element(v: View, depth: number): string {
     const pad = "  ".repeat(depth);
     const defaults: Style = v.kind === "board" ? { minHeight: "100dvh", width: "100%", colorScheme: "light" }

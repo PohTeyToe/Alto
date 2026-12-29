@@ -34,7 +34,7 @@ const css = z.union([
   z.number().min(-10000).max(10000),
   z.string().min(1).max(200).regex(/^[\w #$%.,()+/'"-]+$/)
     .refine((s) => !/\d{6}|\d[eE][+-]?\d/.test(s.replace(/#[a-f0-9]{3,8}/gi, "")))
-    .refine((s) => [...s.replace(variable, "0").matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
+    .refine((s) => [...s.replace(variable, "0").matchAll(/([\w-]+)\s*\(/g)].every(([, name]) => name === "-" || cssFunctions.has(name!.toLowerCase())), "Use colors, gradients or sizing functions."),
 ]);
 const styleKey = z.string().refine((k) => styleNames.has(k));
 const style = z.record(styleKey, css);
@@ -81,6 +81,8 @@ const design = z.strictObject({
 });
 export type Design = z.infer<typeof design>;
 export const blank = (): Design => ({ boards: [], tokens: {}, data: {}, assets: {}, fonts: {} });
+/** A token's value as it was typed: a number stays one, as React adds px only to numbers. */
+export const tokenValue = (value: string | number) => typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value) ? Number(value) : typeof value === "string" ? value.trim() : value;
 export const uid = () => crypto.randomUUID();
 export const layerId = () => uid().replaceAll("-", "").slice(0, 22);
 export function layers(nodes: Layer[]) {
