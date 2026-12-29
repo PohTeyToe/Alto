@@ -3,7 +3,7 @@
 // "(not by Alto)". Run `node scripts/lookalikes.mjs [Unicode version]` for a new Unicode version, and commit what it writes.
 //
 // They come from Unicode's confusables.txt (UTS #39): every single character it maps to A, L, T or O in either case,
-// accents aside. Two kinds are left out: what normalizing (NFKD) turns into another character, since the shown name does
+// accents aside. Two kinds are left out: what normalizing (NFKD) turns into another character, since the check of a shown name does
 // that first, and dashes, which it maps to l but which stand between words ("A—to Z"). MORE has what the file lacks.
 import { writeFileSync } from "node:fs";
 

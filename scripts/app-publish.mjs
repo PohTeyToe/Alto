@@ -2,7 +2,7 @@
 // Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()), or
 // of Alto examples, which builds as a site's app does (its build:app), to
 // the App Store: it builds the app, has Mint sign it (the key Mint holds for the app, which
-// its DID document lists) and uploads it with Mint's upload proof (signed). Only Mint signs: when it can't
+// its DID document lists) and uploads it with Mint's upload proof (`signed`). Only Mint signs: when it can't
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
 // dashboard Worker lists it in its feed, the manifest's alto.update that every installed copy checks
 // (https://alto-os.com/apps/<app>/feed.json for an app moved to alto-os.com, else
