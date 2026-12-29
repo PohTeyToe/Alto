@@ -5,7 +5,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useRef, useState } from "react";
 import { quoted, type Channel, type Message, type Thread } from "../shared/community";
 import { replies, TagList } from "./forum";
-import { when } from "./stream";
+import { when } from "./message-row";
 
 /**
  * Keeps the right panel in step with the open thread: opening one opens the panel, closing the panel closes the thread,
