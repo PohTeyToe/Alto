@@ -21,7 +21,8 @@ import { useTranscription } from "@/hooks/use-transcription";
 import { useVocabulary } from "@/hooks/use-vocabulary";
 import { buildTimeline } from "@/components/timeline/build-timeline";
 import { parse } from "@/engine/subjects-file";
-import { openFile, type Recording, useRecording, useRecordingState } from "@/engine/store";
+import { openFile } from "@/engine/move-in";
+import { type Recording, useRecording, useRecordingState } from "@/engine/store";
 
 /** The subject with the most talk time names the recording. */
 function mainSubjectTitle(subjects: readonly { title: string; spans: { start: number; end: number }[] }[]) {
