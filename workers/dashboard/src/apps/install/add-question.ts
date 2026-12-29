@@ -4,7 +4,9 @@
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
 // their own name. What is asked about by its address first: install-question.ts.
 import { movedApp } from "../../lib/did-moves";
-import { fetchBundle, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { fetchBundle } from "../bundles/bytes";
+import { listApps } from "../records/store";
+import type { AppSummary, InstalledApp } from "../records/model";
 import { mine } from "../../lib/brought";
 import { readBundleMeta } from "../../lib/bundle-meta";
 import { addedByPerson } from "../../lib/first-open";

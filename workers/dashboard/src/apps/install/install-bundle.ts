@@ -9,7 +9,11 @@ import { compareReleases, releaseLabel } from "../../../../../packages/app-bundl
 import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { didSource, keepPin, pinRefuses } from "./app-source";
 import { removalLock, removalOf } from "../../lib/remove-app";
-import { type InstalledApp, movedFromOf, type UpdateState, type AppSource, type AppSummary, type Provenance, summarize, type Opened, broughtMarks, addApp, readApps, appWithBundleId, notifyAppsChanged, getHomeLayout, showOnHome, getApp, manifestFields } from "../../lib/apps";
+import { type InstalledApp, movedFromOf, type UpdateState, type AppSource, type AppSummary, type Provenance, summarize, manifestFields } from "../records/model";
+import { type Opened, broughtMarks } from "./opened";
+import { addApp, readApps, appWithBundleId, notifyAppsChanged, getApp } from "../records/store";
+import { getHomeLayout } from "../../shell/home/layout";
+import { showOnHome } from "../../shell/home/actions";
 
 /** Pushes, dev apps and forks are made here; files and URLs come from elsewhere. */
 function madeHere(source: AppSource | undefined): boolean {

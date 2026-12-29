@@ -15,7 +15,9 @@
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
 import { fromDidFeeds } from "./app-source";
-import { listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { listApps, onAppsChanged } from "../records/store";
+import { openedHere } from "./opened";
+import type { AppSource, AppSummary, InstalledApp } from "../records/model";
 import { mine } from "../../lib/brought";
 import { loadCatalog, newestBuild } from "../catalog/catalog";
 import { appNamed } from "../updates/identities";

@@ -2,7 +2,7 @@
 // before anything of it is kept.
 import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";
-import { listApps } from "../../lib/apps";
+import { listApps } from "../records/store";
 import type { CatalogApp } from "../catalog/catalog";
 import type { FileAt } from "../../runtime/sandbox/embed-file";
 import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";

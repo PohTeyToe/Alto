@@ -1,4 +1,9 @@
-import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "../../lib/apps";
+import { addApp, notifyAppsChanged } from "../records/store";
+import { broughtMarks, type Opened } from "./opened";
+import { fetchBundle } from "../bundles/bytes";
+import { getHomeLayout } from "../../shell/home/layout";
+import { manifestFields, type AppSource, type AppSummary, type InstalledApp } from "../records/model";
+import { showOnHome } from "../../shell/home/actions";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { committed, req, store } from "../../lib/db";
 import { removalLock } from "../../lib/remove-app";

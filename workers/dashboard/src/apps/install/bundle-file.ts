@@ -4,7 +4,8 @@ import { appBytes } from "../bundles/bytes";
 import { offered } from "./offered";
 import { canPublish } from "../../lib/publisher";
 import { say } from "../../lib/say";
-import { type AppSource, type AppSummary, summarize, getApp } from "../../lib/apps";
+import { type AppSource, type AppSummary, summarize } from "../records/model";
+import { getApp } from "../records/store";
 import { installBundle, replaceBundle, alreadyHere } from "./install-bundle";
 
 /** A file name for an app's bundle: "<name>-<version>-build-<build>.wbn", without what it doesn't have. */

@@ -17,7 +17,7 @@
 //
 // Installs before AUI-964 stored the URL or file name they were installed from: read as their DID
 // (asDidSource), the DID from the bundle (bundleId) or, failing that, from the build's URL, which names it.
-import type { AppSource } from "../../lib/apps";
+import type { AppSource } from "../records/model";
 import type { SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
 import { parseKey } from "../../../../../packages/app-bundle/src/swbn/keys.ts";
 import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "../../lib/bundle-url.ts";
