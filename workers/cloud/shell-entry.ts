@@ -1509,7 +1509,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ ...head, files: all.flatMap((p) => ("files" in p ? p.files : [])), trash: all.flatMap((p) => ("files" in p ? p.trash : [])) });
     }
     // Who is in each of the user's shared files, by the file's id: Browse alone asks (drive/people.ts).
-    if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user) });
+    if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user, request.headers) });
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
