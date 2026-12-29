@@ -72,6 +72,9 @@ const appless = (index: FileIndex) => (index as { appless?: true }).appless === 
  */
 export const ownsFile = (index: FileIndex, f: IndexedFile) => f.role === "owner" && (!f.install || appless(index)) && !!index.hosts.find((h) => h.id === f.host)?.folders;
 
+/** Whether the person may rename a file: theirs on a host with names, or a local device file outside a workspace. */
+export const canRename = (index: FileIndex, f: IndexedFile): boolean => ownsFile(index, f) || (f.host === "device" && !f.workspace);
+
 /** Whether a file has a Share sheet to open: one in the Alto cloud, someone else's once its app is here. */
 export const canShare = (index: FileIndex, f: IndexedFile) => f.host === "cloud" && !f.workspace && (!f.install || ownsFile(index, f));
 
@@ -111,6 +114,12 @@ export const fileKind = (f: IndexedFile): string => {
 
 /** What Trash says of itself. Its days are the Alto cloud's (TRASH_DAYS). */
 export const TRASH_ABOUT = "What you deleted, and agent sessions that ended. Each is deleted for good after 30 days.";
+/** Leaves out of `index` the files that are in Trash, where `index` may have been read before they went. */
+export function withoutTrashed(index: FileIndex, trash: readonly { key: string }[]): FileIndex {
+  if (!trash.length) return index;
+  const gone = new Set(trash.map((t) => t.key));
+  return { ...index, files: index.files.filter((f) => !gone.has(f.key)) };
+}
 /** How long a thing in Trash has until it goes for good: "3 days", and "1 day" on its last. */
 export function daysLeft(purgeAt: number): string {
   const days = Math.max(1, Math.ceil((purgeAt - Date.now()) / 86400_000));
