@@ -1,7 +1,7 @@
 // What the shell's own pages do to a file from its menu (a start page's card, the sidebar's row): rename, move,
-// delete or share it, as the Files app does (files/files-app.ts).
+// delete or share it, as the Files app does (files/library.ts).
 import { CLOUD } from "../lib/live-workers/model";
-import { filesChange } from "./files-app";
+import { filesChange } from "./library";
 import type { HomeFile } from "../lib/files";
 import { eraseAppData, openShare } from "../sandbox/sandbox";
 

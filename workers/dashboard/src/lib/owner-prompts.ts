@@ -1,6 +1,6 @@
 // Alto's own questions to a file's owner about that one file, one at a time (PermissionPrompts shows them): opening
 // it to the open web (src/files/sharing/open-web.ts), giving it more room for its files (src/lib/storage.ts) and copying it into
-// a fork of its app (src/files/files-app.ts). The app only asks; the answer becomes a grant on the file's LiveWorker,
+// a fork of its app (src/files/library.ts). The app only asks; the answer becomes a grant on the file's LiveWorker,
 // or the copy, never something the app holds.
 
 import { fileName, shownName } from "./shown-name";

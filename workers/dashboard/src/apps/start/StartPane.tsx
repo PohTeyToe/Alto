@@ -16,11 +16,11 @@ import { ago } from "alto-ui/ago";
 import { escapes } from "alto-ui/keys";
 import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";
 import { asQueued, downloadApp, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../../lib/apps";
-import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-files";
+import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
 import { filesUnread, useAccount } from "../../lib/cloud";
 import { DEVICE, hostInSentence, keepsFilesOnHosts, liveFileForLiveWorker, makeFile, newOf, newPlace, openApp, openHomeFile, openMakesFile, savedName } from "../../lib/files";
-import { appOnHome, isOnHome, removeListed } from "../../files/files-app";
+import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../lib/delete-question";
 import { ConfirmDialog } from "../../components/HomeSheets";
@@ -359,7 +359,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     );
   };
 
-  /** Rename, move, delete or share, as the Files app does them to a file (src/files/files-app.ts); then the files are listed again. */
+  /** Rename, move, delete or share, as the Files app does them to a file (src/files/library.ts); then the files are listed again. */
   const change = (o: Own, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) => changeFile(o.file, op, more);
   const act = (jobs: Promise<unknown>) => {
     setFailed(null);

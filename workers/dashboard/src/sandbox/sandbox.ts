@@ -27,10 +27,10 @@ import { NO_ANSWER, cloudWord, liveWorkerHost } from "../lib/live-workers/hosts"
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "../lib/files";
-import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../files/app-files";
+import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../files/app-scope";
 import { saveTab } from "../files/drafts/drafts";
 import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "../files/picker/picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/files-app";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "../files/library";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "../lib/other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "../lib/public-apps";
 import { watchAiGateway } from "../lib/roles-account";
@@ -407,7 +407,7 @@ async function cloudRequest(
     case "alto:files-list":
     case "alto:files-recent": {
       // alto.files.list() and recent(): this app's own files the person can reach, what they are and where, never their
-      // data, never another app's (src/files/app-files.ts).
+      // data, never another app's (src/files/app-scope.ts).
       const { own, missing } = await loadOwnFiles(current);
       // One of the person's own hosts may be off for long: its files are left out. Without the cloud's it is no list.
       if (missing.includes(CLOUD)) throw filesUnread();
@@ -482,7 +482,7 @@ async function cloudRequest(
       return {};
     }
     case "alto:files-do": {
-      // The Files app: rename, move, delete (the shell asks first), share, fork and Trash, and its hosts' folders (src/files/files-app.ts). Any
+      // The Files app: rename, move, delete (the shell asks first), share, fork and Trash, and its hosts' folders (src/files/library.ts). Any
       // other app: rename, move, delete and share on one of its own files, named by its address (alto.files.list()),
       // as its own start page's menu does; a move names the folder by its path, and the shell asks before a delete.
       const files = mayListFiles(did);
@@ -505,7 +505,7 @@ async function cloudRequest(
     }
     case "alto:files-all":
     case "alto:files-open-in": {
-      // The Files app only: every file's place, never its data (src/files/files-app.ts).
+      // The Files app only: every file's place, never its data (src/files/library.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
       if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN, (current.build ?? 0) >= BROWSE_PARTS)) };
       // New › App in Browse.
