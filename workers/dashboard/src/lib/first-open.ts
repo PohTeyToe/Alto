@@ -57,15 +57,8 @@ export function pressedIn(iframe: HTMLIFrameElement): boolean {
   return (activation?.isActive ?? true) && performance.now() - shellInput > ACTIVATION_MS && (document.activeElement === iframe || (document.activeElement?.tagName !== "IFRAME" && alone(iframe)));
 }
 
-/**
- * Whether a frame that told of a press at `toldAt` may well have had it: a press counts now, and none was in Alto. For where
- * pressedIn can't tell: on a touch screen Safari gives a tapped frame no focus, and with another app in sight nothing else
- * says which it was. The frame's page can make it up, so only a question may follow.
- */
-export function mayBePressed(toldAt: number): boolean {
-  const now = performance.now();
-  return !!activation?.isActive && now - toldAt <= 1500 && now - shellInput > ACTIVATION_MS;
-}
+/** How long ago a frame's page may have told of a press for it to count as the one that counts now (FramePresses.mayBePressed). */
+const TOLD_MS = 1500;
 
 /** Whether this browser says of a message whether the person just pressed in the frame it is from. */
 export const TELLS_PRESS = typeof MessageEvent !== "undefined" && "userActivation" in MessageEvent.prototype;
@@ -90,8 +83,6 @@ export class Press {
   }
 }
 
-/** How long before the assistant's `begin` its page may have told of the press it comes from. */
-const TOLD_MS = 1500;
 /**
  * A press that begins the assistant's turn in a file (agents/assistant/offers.ts), where the browser doesn't say which frame
  * was pressed and the panel stands beside an app, so that no frame is the only one in sight. Looser than a Press: the
@@ -107,6 +98,18 @@ export class TurnPress {
   }
 }
 
+const begun = new WeakSet<Press | TurnPress>();
+/**
+ * Takes a press for one turn of the assistant's: true if one of `known` still counts (`ms` since it last did) and has begun
+ * none. With it goes every other kind the same press is known as, so that one press begins one turn.
+ */
+export function takeForTurn(known: readonly (Press | TurnPress | undefined)[], ms: number): boolean {
+  const press = known.find((p) => p && !begun.has(p) && performance.now() - p.last <= ms);
+  if (!press) return false;
+  for (const p of known) if (p && Math.abs(p.began - press.began) <= ONE_PRESS_MS) begun.add(p);
+  return true;
+}
+
 /** The person's presses in one app's frame, from when it opened (framePresses). */
 export interface FramePresses {
   /** Told of each message from the frame. */
@@ -117,6 +120,13 @@ export interface FramePresses {
   now(): Press | undefined;
   /** The last one, however long ago. */
   latest(): Press | undefined;
+  /**
+   * Whether the frame, whose page told of a press a moment ago (alto:pressed), may well have had it: a press counts now, and
+   * none was in Alto. For where pressedIn can't tell: on a touch screen Safari gives a tapped frame no focus, and with another
+   * app in sight nothing else says which it was. The frame's page can make it up, so only a question may follow, or for
+   * Alto's own assistant the turn it begins (forTurn).
+   */
+  mayBePressed(): boolean;
   /**
    * For the assistant's `begin` alone, called as that message arrives: the press it may come from, where the browser doesn't
    * tell (TurnPress). None where it does: there only a Press counts.
@@ -157,30 +167,34 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
   };
   const now = () => (press && performance.now() - press.last <= ACTIVATION_MS ? press : undefined);
   const stop = TELLS_PRESS ? undefined : watch(iframe, pressed);
-  /** When the frame's page last told of a press, where the browser doesn't. */
+  /** When the frame's page last told of a press (alto:pressed). It may make that up. */
   let told = -Infinity;
+  const mayBePressed = () => {
+    const at = performance.now();
+    return !!activation?.isActive && at - told <= TOLD_MS && at - shellInput > ACTIVATION_MS;
+  };
   let turnPress: TurnPress | undefined;
   return {
     // The word is from when the message was sent, and a page can hold its own up by flooding the shell: heard after the
     // press ran out, it would count as another. A press in the frame counts for this page too, and as long.
     hear: (event) => {
-      if (!TELLS_PRESS) {
-        if ((event.data as { type?: unknown } | null)?.type !== "alto:pressed") return;
-        told = performance.now();
-        return pressTold();
-      }
+      const tells = (event.data as { type?: unknown } | null)?.type === "alto:pressed";
+      if (tells) told = performance.now();
+      if (!TELLS_PRESS) return void (tells && pressTold());
       if (activation?.isActive && (event as MessageEvent & { userActivation?: { isActive: boolean } | null }).userActivation?.isActive === true) pressed();
     },
     settled: () => new Promise((resolve) => (TELLS_PRESS ? resolve() : void setTimeout(resolve, SOON_MS + LOOK_MS + 50))),
     now,
     latest: () => press,
+    mayBePressed,
     forTurn: () => {
       if (TELLS_PRESS) return Promise.resolve(undefined);
       // All of it is read now, as the message arrives: a press counts for the page, none was in Alto's own page while one
       // could still count from it, and it was in this frame as far as that can be told: the frame has the focus, or no frame
       // has it and this one's page just told of a press (on a touch screen Safari gives a tapped frame no focus).
       const at = performance.now();
-      if (!activation?.isActive || at - shellInput <= ACTIVATION_MS || !(document.activeElement === iframe || (document.activeElement?.tagName !== "IFRAME" && at - told <= TOLD_MS))) return Promise.resolve(undefined);
+      const focused = document.activeElement;
+      if (!(focused === iframe ? !!activation?.isActive && at - shellInput > ACTIVATION_MS : focused?.tagName !== "IFRAME" && mayBePressed())) return Promise.resolve(undefined);
       const heard = shellInput;
       // Alto's own listener may hear its press a moment after it counts: one heard by then makes this Alto's, and none.
       return new Promise((resolve) =>

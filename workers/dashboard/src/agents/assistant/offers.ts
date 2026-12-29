@@ -14,7 +14,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import type { LiveFile } from "../../files/livefile/records";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { pushLog } from "../../lib/logs";
-import type { Press, TurnPress } from "../../lib/first-open";
+import { takeForTurn, type Press, type TurnPress } from "../../lib/first-open";
 import { plainName } from "../../lib/shown-name";
 import { plainly } from "../../lib/plainly";
 import { OWN_ASSISTANT, isAltoApp } from "../../../../../packages/app-bundle/src/app-roles";
@@ -171,7 +171,6 @@ export interface Said {
 }
 /** How many messages' answers are remembered: more than a page writes at once. */
 const SAID_MAX = 50;
-const begun = new WeakSet<Press | TurnPress>();
 
 /**
  * The assistant's page in the panel: what `front` has it offered, and its calls. Everything ends as another tab comes in
@@ -228,9 +227,7 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
   // (Safari, Firefox), by one that may well have been here (first-open.ts TurnPress), and only for Alto's own assistant.
   const begin = async (of: string, chat: string, worked: boolean, message: unknown, pressed: Promise<Press | undefined>, loose: Promise<TurnPress | undefined> | undefined): Promise<Turn | undefined> => {
     if (app.bundleId !== OWN_ASSISTANT) return undefined;
-    const press = [await pressed, await loose].find((p) => p && !begun.has(p) && performance.now() - p.last <= PRESS_MS);
-    if (!press) return undefined;
-    begun.add(press);
+    if (!takeForTurn([await pressed, await loose], PRESS_MS)) return undefined;
     return { offer: of, chat, ...(worked && { worked }), until: performance.now() + TURN_MS, calls: 0, said: saidFor(message) };
   };
   /** Whether the assistant works in files for this person at all. Where it doesn't, no conversation of theirs has read one. Throws while that can't be told. */

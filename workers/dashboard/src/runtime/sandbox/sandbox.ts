@@ -32,7 +32,7 @@ import { noteOpen, updateNow } from "../../apps/updates/updates";
 import { whenQuiet } from "../../apps/updates/build-moves";
 import { externalUrl, openPage } from "../../lib/external-link";
 import { linkedPage } from "../../shell/shell-paths";
-import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../../lib/first-open";
+import { firstPress, framePresses, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../../lib/first-open";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../../lib/press-question";
 import { say } from "../../lib/say";
 import { appVisible } from "../../lib/pwa";
@@ -300,8 +300,6 @@ export function launch(
   let unsure: ReturnType<typeof setInterval> | undefined;
   let quietUntil = 0;
   let settled = false;
-  /** When the frame's page last told of a press (alto:pressed). It may make that up, so it leads to a question at most. */
-  let toldAt = -Infinity;
   void pressed.then(() => ((settled = true), clearInterval(unsure)), () => {});
   /** The person said in Alto that the app may start: over its page (AppView) or to Alto's question. It starts also where that can't be kept. */
   const startNow = async () => {
@@ -311,7 +309,7 @@ export function launch(
   const askStarted = () => {
     // It is said over the page already (covers), and no press reaches it there.
     if (picture || access.problem === "needs-start" || access.problem === "needs-account") return;
-    if (performance.now() < quietUntil || !(pressedIn(iframe) || mayBePressed(toldAt))) return;
+    if (performance.now() < quietUntil || !(pressedIn(iframe) || presses.mayBePressed())) return;
     quietUntil = Infinity;
     void presses.settled()
       .then(() => showing(async () => {
@@ -860,10 +858,7 @@ export function launch(
     if (picture && !drawsWith(type, data, event.ports, post)) return;
     presses.hear(event);
     post = visibility.track(data.id, post);
-    if (type === "alto:pressed") {
-      toldAt = performance.now();
-      maySwap = true;
-    }
+    if (type === "alto:pressed") maySwap = true;
     // Alto's agent on each page (inject.ts) says it before anything of the app's runs.
     if (type === "alto:hello" && data.preflight === true) (capabilities.newPage(), offers?.newPage());
     if (SDK_REQUESTS.has(type)) return answerSdk(event, post);
@@ -1172,7 +1167,7 @@ export function launch(
       if (picture) return NOT_IN_PICTURE;
       if (awaited) return refusal(false, NEEDS_OPEN_GESTURE);
       if (presses.here()) return refusal(true, NEEDS_OPEN_GESTURE);
-      const likely = !TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt));
+      const likely = !TELLS_PRESS && (clickedIn(iframe) || presses.mayBePressed());
       return likely && performance.now() < linksQuiet ? { error: "rate-limited", message: LINKS_QUIET } : refusal(likely, NEEDS_OPEN_GESTURE);
     },
     // At once from a press that is surely here, as the browser opens a page only then. Else Alto asks, and its Open is the press.
