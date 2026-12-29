@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, ComputerIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -32,6 +32,7 @@ import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop } from "../shared/chat";
 import type { Commands } from "../backend/src/host";
 import { markOf } from "alto-ui/as-seen";
+import { useHosts, type Host } from "./agents";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
@@ -39,6 +40,7 @@ import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks,
 import { MODES, modeOf, type Mode } from "./modes";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
+import { Watch } from "./watch";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
@@ -618,7 +620,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     document.addEventListener("visibilitychange", back);
     return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
   }, []);
-  useEffect(() => void (open && setReading(undefined)), [open]);
+  // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
+  const hosts = useHosts();
+  const [watched, setWatched] = useState<string>();
+  const watching = hosts.find((h) => h.id === watched);
+  useEffect(() => void (open && (setReading(undefined), setWatched(undefined))), [open]);
+  useEffect(() => void (reading && setWatched(undefined)), [reading]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
   useEffect(() => {
     for (const { text, links, ...m } of unsent())
@@ -794,11 +801,13 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <><span>{watching.name}</span><small className="view-only">View only</small></> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watching?.id} onWatch={(id) => (setReading(undefined), go(undefined), setWatched(id))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), setWatched(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), setWatched(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
-          {reading ? (
+          {watching ? (
+            <Watch key={watching.id} host={watching} />
+          ) : reading ? (
             <>
               <Thread
                 key={reading.chat.id}
@@ -863,7 +872,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {!fresh && composer}
+          {!fresh && !watching && composer}
         </section>
       </Panels>
       <Dialog
@@ -993,7 +1002,7 @@ const ListWait = ({ n }: { n: number }) =>
 type ListView = { group: "none" | "date"; sort: "recent" | "name"; only: "all" | "made" | "forks" | "archived"; off?: "pinned" | "recents" };
 const PLAIN: ListView = { group: "none", sort: "recent", only: "all" };
 
-function List({ old, chats, loading, open, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
+function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: string; onWatch: (host: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
   const { closeSheet } = usePanels();
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
@@ -1051,6 +1060,11 @@ function List({ old, chats, loading, open, running, onOpen, onNew, does, foot }:
                   </SidebarGroup>
                 ))
               : shown.map(row)}
+          </SidebarSection>
+        )}
+        {hosts.length > 0 && (
+          <SidebarSection label="Your computers" keepAs="computers">
+            {hosts.map((h) => <SidebarItem key={h.id} icon={ComputerIcon} selected={h.id === watched} note={h.online ? undefined : "Offline"} onClick={() => (onWatch(h.id), closeSheet())}>{h.name}</SidebarItem>)}
           </SidebarSection>
         )}
         {old && (

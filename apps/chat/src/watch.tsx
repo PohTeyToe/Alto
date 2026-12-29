@@ -1,0 +1,106 @@
+// A conversation of an agent on one of the person's computers, to read while it grows (agents.ts): its messages as Chat
+// draws its own, a tool call as one line of a trace with the first of what came back. Nothing can be written here yet.
+// All of it is plain text: what an agent read may be a stranger's words, so nothing in it is loaded or followed (agents.ts).
+// A piece shows as it arrives, whole: nothing here makes words come one by one.
+import { AiMagicIcon, ComputerTerminal01Icon, File01Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { type AnyIcon, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
+import { useFoot } from "alto-ui/use-foot";
+import { Fragment, useLayoutEffect, useRef } from "react";
+import { useThread, type CallPart, type Host, type Message, type Watched as Now } from "./agents";
+
+/** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
+const TOOLS: Record<string, [icon: AnyIcon, doing: string, done: string, failed: string, what: string]> = {
+  Bash: [ComputerTerminal01Icon, "Running", "Ran", "Couldn't run", "command"],
+  Read: [File01Icon, "Reading", "Read", "Couldn't read", "file_path"],
+  Edit: [PencilEdit02Icon, "Editing", "Edited", "Couldn't edit", "file_path"],
+  Write: [PencilEdit02Icon, "Writing", "Wrote", "Couldn't write", "file_path"],
+  Grep: [Search01Icon, "Searching for", "Searched for", "Couldn't search for", "pattern"],
+  Glob: [Search01Icon, "Looking for", "Looked for", "Couldn't look for", "pattern"],
+};
+const size = (bytes: number) => (bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
+function Call({ call }: { call: CallPart }) {
+  const [icon, doing, done, failed, what] = TOOLS[call.name] ?? [AiMagicIcon, `Using ${call.name}`, `Used ${call.name}`, `Couldn't use ${call.name}`, ""];
+  const about = typeof call.input[what] === "string" ? (call.input[what] as string).split("\n")[0]!.slice(0, 80) : "";
+  const cut = call.preview !== undefined && call.bytes !== undefined && call.bytes > call.preview.length;
+  return (
+    <TraceStep icon={icon} title={`${call.status === "running" ? doing : call.status === "failed" ? failed : done} ${about}`.trim()} status={call.status === "running" ? "running" : call.status === "failed" ? "failed" : undefined} note={cut ? size(call.bytes!) : undefined}>
+      {call.preview && <pre tabIndex={0}>{call.preview}</pre>}
+    </TraceStep>
+  );
+}
+
+function Said({ message }: { message: Message }) {
+  const words = (text: string) => text.trim() && <p>{text}</p>;
+  if (message.role === "user") return <li className="chat-asked">{message.children.map((part, i) => part.type === "text" && <Fragment key={i}>{words(part.text)}</Fragment>)}</li>;
+  // Calls in a row are one trace.
+  const groups: Message["children"][] = [];
+  for (const part of message.children) {
+    const group = groups.at(-1);
+    if (part.type === "call" && group?.[0]?.type === "call") group.push(part);
+    else groups.push([part]);
+  }
+  const last = message.children.at(-1);
+  return (
+    <li className="chat-answer">
+      {groups.map((group, i) => {
+        const [first] = group;
+        if (first!.type === "text") return <Fragment key={i}>{words(first!.text)}</Fragment>;
+        if (first!.type === "reasoning") return <Trace key={i}><TraceStep icon={AiMagicIcon} title="Thought"><p>{first!.text}</p></TraceStep></Trace>;
+        if (first!.type === "error") return <Notice key={i} tone="problem" title="The agent ran into a problem">{first!.message}</Notice>;
+        if (first!.type === "call") return <Trace key={i}>{group.map((part) => part.type === "call" && <Call key={part.id} call={part} />)}</Trace>;
+        return null;
+      })}
+      {message.status === "streaming" && last?.type !== "text" && !(last?.type === "call" && last.status === "running") && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
+      {message.status === "interrupted" && <Notice title="Interrupted" />}
+      {message.status === "failed" && !message.children.some((part) => part.type === "error") && <Notice tone="problem" title="This answer failed" />}
+    </li>
+  );
+}
+
+const Wait = () => (
+  <div className="chat-messages">
+    <div className="chat-asked"><Skeleton width="46%" height={40} radius={16} /></div>
+    <div className="chat-answer">{[92, 84, 52].map((width) => <Skeleton key={width} width={`${width}%`} />)}</div>
+  </div>
+);
+
+/** The newest conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
+export const Watch = ({ host }: { host: Host }) => <Watched host={host} now={useThread(host.id)} />;
+
+/** The same, from the query's answer as it is `now`. */
+export function Watched({ host, now }: { host: Host; now: Now }) {
+  const { data, status } = now;
+  const box = useRef<HTMLDivElement>(null);
+  const foot = useFoot(box, 60);
+  const there = !!data;
+  useLayoutEffect(() => {
+    if (there) foot.toFoot();
+  }, [there]);
+  if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
+  if (status === "ended")
+    return (
+      <div className="chat-scroll">
+        <div className="chat-messages">
+          {now.reason === "account" ? (
+            <Notice title="Somebody else is signed in to Alto now">This conversation is on a computer of the account that was signed in before, so it is no longer shown here.</Notice>
+          ) : (
+            <Notice title="Chat can't read your computers' agents any more">Only the app you chose as your assistant can. Choose Chat again in Alto's Settings, under Roles, to read them here.</Notice>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <div className="chat-scroll" ref={box} {...foot.handlers}>
+      <SkeletonReveal loading={!data} skeleton={<Wait />}>
+        {data && (
+          <ol className="chat-messages" aria-label={data.title}>
+            {data.messages.map((m) => <Said key={m.id} message={m} />)}
+            {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this computer, not ones started in a terminal there.</Notice></li>}
+            {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
+          </ol>
+        )}
+      </SkeletonReveal>
+    </div>
+  );
+}
