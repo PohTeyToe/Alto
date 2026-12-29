@@ -5,7 +5,7 @@ import { getApp, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp } from "../backend/app";
-import { serveBackend, warmBackend } from "../../lib/backend";
+import { serveBackend } from "../../lib/backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
@@ -68,6 +68,7 @@ import { makeBegun, moveToHost } from "../../files/move-to-host";
 import { signInPage } from "../../account/identity/access";
 import { tellAgreed } from "../backend/cloud";
 import { uploadedBuild } from "../backend/builds";
+import { warmBackend } from "../backend/warm-info";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
