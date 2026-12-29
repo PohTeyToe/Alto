@@ -138,6 +138,8 @@ export function WhatsNew() {
 
 function DayEntry({ of, fresh }: { of: Day; fresh: boolean }) {
   const [open, setOpen] = useState(false);
+  /** Its list is drawn with the first press: a day's can have hundreds of lines, and most stay shut. */
+  const [drawn, setDrawn] = useState(false);
   const id = useId();
   return (
     <article id={of.day} className="pb-10 mb-10 border-0 border-b border-solid border-b-border last:border-b-0 last:mb-0 scroll-mt-16" aria-labelledby={`${id}-title`}>
@@ -161,14 +163,14 @@ function DayEntry({ of, fresh }: { of: Day; fresh: boolean }) {
           )}
         </section>
       ))}
-      <Button ghost className="mt-4 -ml-2.5" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <Button ghost className="mt-4 -ml-2.5" aria-expanded={open} aria-controls={id} onClick={() => (setDrawn(true), setOpen(!open))}>
         All changes
         <span className={`inline-flex motion-safe:[transition:rotate_220ms_var(--kit-ease)] ${open ? "rotate-180" : ""}`}>
           <Icon name="arrow-down-01" size={14} />
         </span>
       </Button>
       <Fold id={id} open={open}>
-        {of.changes.map((g) => (
+        {drawn && of.changes.map((g) => (
           <section key={g.place} className="pt-4">
             <h3 className="m-0 text-ui leading-ui font-medium">{g.place}</h3>
             <ul className="m-0 mt-1 p-0 list-none">
