@@ -14,21 +14,47 @@ import {
   Input,
   Select,
 } from "alto-ui";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { answer, closeMenu, getShown, type Snapshot } from "./state";
+import { answer, closeMenu, getShown, type Ask, type Snapshot } from "./state";
 
 /** Where a menu hangs from: a point on the page, as the menu's trigger takes it. */
 function MenuPoint({ x, y, ref, ...props }: { x: number; y: number; ref?: React.Ref<HTMLSpanElement> } & React.HTMLAttributes<HTMLSpanElement>) {
   return createPortal(<span ref={ref} {...props} aria-hidden className="pointer-events-none fixed size-0" style={{ left: x, top: y }} />, document.body);
 }
 
+function askBody(a: Ask): ReactNode {
+  switch (a.kind) {
+    case "name":
+      return <Input name="value" onFocus={(e) => e.currentTarget.select()} defaultValue={a.value} aria-label="Name" maxLength={120} required autoComplete="off" className="h-control-lg" />;
+    case "move":
+      return (
+        <Select name="value" aria-label="Move to" className="h-control-lg w-full">
+          {a.targets.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.path}
+            </option>
+          ))}
+        </Select>
+      );
+    case "confirm":
+      return null;
+    default: {
+      const unreachable: never = a;
+      return unreachable;
+    }
+  }
+}
+
 export function AskDialog({ a }: { a: NonNullable<Snapshot["asking"]> | undefined }) {
+  const description = a?.kind === "confirm" ? a.text : undefined;
+  const danger = a?.kind === "confirm" && !!a.danger;
   return (
     <Dialog open={!!a} onOpenChange={(open) => !open && answer(null)}>
       {a && (
         <DialogContent
           showCloseButton={false}
-          {...(!a.text && { "aria-describedby": undefined })}
+          {...(!description && { "aria-describedby": undefined })}
           // Back to what it was asked from (an item, a tool), so the keyboard carries on from there.
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -46,23 +72,14 @@ export function AskDialog({ a }: { a: NonNullable<Snapshot["asking"]> | undefine
             <DialogHeader>
               {/* A long name without spaces wraps, so the buttons stay in the dialog. */}
               <DialogTitle className="[overflow-wrap:anywhere]">{a.title}</DialogTitle>
-              {a.text && <DialogDescription>{a.text}</DialogDescription>}
+              {description && <DialogDescription>{description}</DialogDescription>}
             </DialogHeader>
-            {a.name !== undefined && <Input name="value" onFocus={(e) => e.currentTarget.select()} defaultValue={a.name} aria-label="Name" maxLength={120} required autoComplete="off" className="h-control-lg" />}
-            {a.targets && (
-              <Select name="value" aria-label="Move to" className="h-control-lg w-full">
-                {a.targets.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.path}
-                  </option>
-                ))}
-              </Select>
-            )}
+            {askBody(a)}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => answer(null)}>
                 Cancel
               </Button>
-              <Button type="submit" variant={a.danger ? "destructive" : "default"}>
+              <Button type="submit" variant={danger ? "destructive" : "default"}>
                 {a.action}
               </Button>
             </DialogFooter>

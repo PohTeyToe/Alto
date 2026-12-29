@@ -7,7 +7,7 @@ import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
 import { byName, fileOrder, folderOf, formatSize, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
-export interface HostTile {
+interface HostTile {
   id: string;
   label: string;
   count: number;

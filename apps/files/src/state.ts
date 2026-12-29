@@ -9,7 +9,11 @@ export type View = { level: "hosts" } | { level: "host"; host: string; folder: s
 export type Found = ReturnType<ReturnType<typeof fileSearch>>;
 export type Item = { label: string; run: () => void; danger?: boolean };
 /** A question in the dialog: a name to type, a folder to pick, or a yes (Cancel first). */
-export type Ask = { title: string; text?: string; name?: string; targets?: { id: string; path: string }[]; action: string; danger?: boolean };
+export type Ask = { title: string; action: string } & (
+  | { kind: "name"; value: string }
+  | { kind: "move"; targets: { id: string; path: string }[] }
+  | { kind: "confirm"; text: string; danger?: boolean }
+);
 
 const pref = (k: string, d: string) => {
   try {
@@ -106,9 +110,9 @@ export function answer(value: string | null) {
   a?.answer(value);
 }
 
-const askName = async (title: string, value: string, action: string) => (await ask({ title, name: value, action }))?.trim() || null;
-export const confirmIt = async (title: string, text: string, action: string) => (await ask({ title, text, action, danger: true })) !== null;
-const moveDialog = (host: string, name: string, except?: string) => (index ? ask({ title: `Move ${name}`, targets: moveTargets(index, host, except), action: "Move" }) : Promise.resolve(null));
+const askName = async (title: string, value: string, action: string) => (await ask({ kind: "name", title, value, action }))?.trim() || null;
+export const confirmIt = async (title: string, text: string, action: string) => (await ask({ kind: "confirm", title, text, action, danger: true })) !== null;
+const moveDialog = (host: string, name: string, except?: string) => (index ? ask({ kind: "move", title: `Move ${name}`, targets: moveTargets(index, host, except), action: "Move" }) : Promise.resolve(null));
 
 // --- The menu.
 
