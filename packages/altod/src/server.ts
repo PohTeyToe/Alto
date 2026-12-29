@@ -72,7 +72,7 @@ import {
 } from "./store.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
-export interface AltodOptions {
+interface AltodOptions {
   /** Where altod keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
   dataDir: string;
   /** The origin shells reach this host at: https://<host> (http only for localhost or 127.0.0.1). */
@@ -113,7 +113,7 @@ const APP_API = "/api/cloud/app/v1";
 /** The door for an agent's calls to a file, with its login's app token: the address Alto's CLI gives a file on any host. */
 const AGENT_API = "/api/cloud/cli/app";
 
-/** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding (workers/cloud/runtime/runner/app-runner.ts isMcpPath). */
+/** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding (the cloud's isMcpPath). */
 function isMcpPath(first: string): boolean {
   try {
     return decodeURIComponent(first).toLowerCase() === "mcp";
@@ -127,10 +127,8 @@ const SIGN_IN_ENDED = new Error("The sign-in this answer was streaming to has en
 /** The refusal for a caller whose sign-in or app token has ended since its request began; undefined while it lasts. */
 type Ended = () => Response | undefined;
 
-export type Altod = Awaited<ReturnType<typeof createAltod>>;
-
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
-export function nodeTooOld(version = process.versions.node): string | undefined {
+function nodeTooOld(version = process.versions.node): string | undefined {
   if (Number(version.split(".")[0]) >= 24) return undefined;
   return `Boxes need Node 24 or later; this is Node ${version}. Upgrade it: nodejs.org's build, \`nvm install 24\`, or \`brew upgrade node\` on a Mac.`;
 }

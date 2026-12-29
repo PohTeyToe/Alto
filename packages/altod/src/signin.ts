@@ -29,7 +29,7 @@ const CLIENT_FETCH_MS = 5_000;
 const MAX_CLIENTS = 100;
 export const MAX_CLIENT_FETCHES = 4;
 
-export interface SignInOptions {
+interface SignInOptions {
   store: Store;
   /** The host's origin as shells reach it: the issuer, and every DPoP proof's htu. */
   origin: string;

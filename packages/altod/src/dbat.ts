@@ -66,8 +66,6 @@ export async function hostKey(store: Store, k: string): ReturnType<typeof genera
   return made;
 }
 
-export type AppTokens = Awaited<ReturnType<typeof createAppTokens>>;
-
 export async function createAppTokens(o: { store: Store; origin: string; sessions: Sessions; lookup: Lookup; now: () => number }) {
   const kept = await hostKey(o.store, "dbat-key");
   const signing = await importSigningKey(kept.kid, kept.privateJwk);

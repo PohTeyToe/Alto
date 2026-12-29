@@ -7,7 +7,7 @@ import { b64url, sha256 } from "./dpop.ts";
 import { cookieOf } from "./kit.ts";
 import type { Store } from "./store.ts";
 
-export const SESSION_COOKIE = "__Host-altod_session";
+const SESSION_COOKIE = "__Host-altod_session";
 /** Its name before the Alto rename: a browser signed in then still sends it, read when the new one is absent. */
 const OLD_SESSION_COOKIE = "__Host-apposd_session";
 const DAY_MS = 24 * 60 * 60_000;

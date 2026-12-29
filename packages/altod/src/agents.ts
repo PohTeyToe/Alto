@@ -68,8 +68,6 @@ export interface AgentCaller {
   live: () => boolean;
 }
 
-export type Agents = Awaited<ReturnType<typeof createAgents>>;
-
 const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const fail = (status: number, error: string, message: string) => answer({ error, message }, status);
 const oauthError = (error: string, status = 400) => answer({ error, error_description: error }, status);
