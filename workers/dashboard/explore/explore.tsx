@@ -210,7 +210,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     placeholder: t.searchAlto,
     emptyLabel: t.noMatch,
     groups: [
-      { label: t.apps, items: apps.map((app, i) => ({ id: `app-${i}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
+      { label: t.apps, items: apps.map((app, i) => ({ id: `app-${i}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
       { label: t.docs, items: guides },
       { label: t.docExamples, items: examples },
     ],

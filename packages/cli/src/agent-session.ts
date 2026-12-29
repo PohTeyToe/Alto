@@ -31,7 +31,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:f
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Usage, flag, has, parseArgs } from "./args.ts";
-import { SignedOut, deviceHeaders } from "./auth.ts";
+import { SignedOut, deviceHeaders, unstoppable } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { defaultCredentialsFile } from "aui-auth/cli";
 import { Refused, hostOrigin, personalSignIn, type Out } from "./host.ts";
@@ -174,7 +174,7 @@ const fresh = (g: Grant | undefined) => (g?.access && (g.expiresAt ?? 0) > Date.
 async function accessToken(key: string, id: string): Promise<string> {
   const kept = grants()[key];
   if (!kept) throw new Usage(`This machine isn't connected to ${id}. Run: ${connectHint(key, id)}`);
-  return fresh(kept) ?? withGrants(() => refresh(key, id));
+  return fresh(kept) ?? withGrants(() => unstoppable(() => refresh(key, id)));
 }
 
 /** The command that connects again, for a grant's key. */

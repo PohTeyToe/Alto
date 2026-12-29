@@ -135,7 +135,7 @@ const TAILWIND_DIR = "/node_modules/tailwindcss";
 
 function tailwindFile(id: string, base: string): string | undefined {
   const name = id === "tailwindcss" ? "index.css" : id.startsWith("tailwindcss/") ? id.slice("tailwindcss/".length) : base === TAILWIND_DIR ? id.replace(/^\.\//, "") : undefined;
-  return name === undefined ? undefined : [name, `${name}.css`].find((file) => file in TAILWIND);
+  return name === undefined ? undefined : [name, `${name}.css`].find((file) => Object.hasOwn(TAILWIND, file));
 }
 
 /** The words in source files that could be class names: Tailwind keeps the ones that are. */

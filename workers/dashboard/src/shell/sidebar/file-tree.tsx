@@ -80,6 +80,8 @@ interface Tree {
   folders: readonly HostFolder[];
   /** Not every file is in yet, so a folder with none may have some. */
   coming: boolean;
+  /** Only some of the files are in it, by a filter, so a folder with none of them is left out. */
+  filtered: boolean;
   sort: "name" | "changed";
   changed: (f: HomeFile) => number;
   /** The folders that are open, by folderKey. */
@@ -92,7 +94,7 @@ interface Tree {
   onShow: (folder: HostFolder) => void;
 }
 
-export function FileTree({ files, folders, coming, sort, changed, open, onOpen, row, onNewFile, onNewFolder, onEdit, onShow }: Tree) {
+export function FileTree({ files, folders, coming, filtered, sort, changed, open, onOpen, row, onNewFile, onNewFolder, onEdit, onShow }: Tree) {
   const pins = usePinned();
   /** What is in each folder, by its key, and at the top: also what is in one its host doesn't list, such as someone else's. */
   const inside = useMemo(() => {
@@ -105,8 +107,15 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
     };
     for (const d of [...folders].sort((a, b) => byName(a.name, b.name))) at(d.host, d.parent).folders.push(d);
     for (const f of [...files].sort((a, b) => (sort === "changed" ? changed(b) - changed(a) : 0) || byName(a.title, b.title))) at(f.host, f.folder).files.push(f);
+    if (filtered) {
+      const holds = (d: HostFolder): boolean => {
+        const its = all.get(folderKey(d));
+        return !!its && (its.files.length > 0 || its.folders.some(holds));
+      };
+      for (const its of [...all.values()].map((its) => ({ its, left: its.folders.filter(holds) }))) its.its.folders = its.left;
+    }
     return all;
-  }, [files, folders, sort, changed]);
+  }, [files, folders, filtered, sort, changed]);
 
   // What is dragged, by its row's name: a folder's key, or a file's.
   const dragged = useRef<{ file?: HomeFile; folder?: HostFolder }>(undefined);
@@ -236,15 +245,15 @@ export function FileTree({ files, folders, coming, sort, changed, open, onOpen, 
   );
 }
 
-/** A folder's files, the first of them until all are asked for. */
-function Files({ files, row }: { files: readonly HomeFile[]; row: (file: HomeFile) => ReactNode }) {
+/** The files of a folder, an app or a connection, the first of them until all are asked for. */
+export function Files({ files, first = FILES, row }: { files: readonly HomeFile[]; first?: number; row: (file: HomeFile) => ReactNode }) {
   const [all, setAll] = useState(false);
   return (
     <>
-      {(all ? files : files.slice(0, FILES)).map(row)}
-      {!all && files.length > FILES && (
-        <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAll(true)}>
-          Show {files.length - FILES} more
+      {(all ? files : files.slice(0, first)).map((f) => row(f))}
+      {!all && files.length > first && (
+        <SidebarItem media={<Icon name="more-horizontal" />} onClick={(e) => (e.stopPropagation(), setAll(true))}>
+          Show {files.length - first} more
         </SidebarItem>
       )}
     </>

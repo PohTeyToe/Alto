@@ -40,7 +40,7 @@ const MAX_BODY = 1024 * 1024;
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const refuse = (e: Refusal) => json({ error: e.code, message: e.message, ...e.extra }, e.status);
 
-type Env = { alto?: { blobs?: Blobs; caller(): { user?: string; roles: string[] } | undefined } };
+type Env = { alto?: { blobs?: Blobs; caller(): { user?: string; roles: string[]; via?: string; agent?: string } | undefined } };
 
 export class Tracelake extends DurableObject<Env> {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
@@ -88,6 +88,7 @@ export class Tracelake extends DurableObject<Env> {
       if ((url.pathname === "/api/append" && request.method === "POST") || (url.pathname === "/api/session" && request.method === "DELETE")) {
         if (!canWrite(roles) || !caller?.user) return json({ error: "forbidden", message: "Only the file's owner and editors import into it or delete from it." }, 403);
         const by = { user: caller.user, owner: roles.includes("owner") };
+        if (request.method === "DELETE" && (caller.via || caller.agent)) return json({ error: "forbidden", message: "Sessions are deleted on Tracelake's page, by their person." }, 403);
         if (request.method === "DELETE") return json(await this.#store.drop(this.#blobs, q("machine"), q("agent"), q("session"), by));
         const body = new Uint8Array(await request.arrayBuffer());
         if (body.length > MAX_BODY) return json({ error: "too-big", message: "A frame is at most 1 MB." }, 413);

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { firstPartyDids, newApp } from "../../app-moves";
+import { usePictureOf } from "./icon-set";
 import { iconTile, monogramTile } from "./looks";
 
 /** Hues that read well as tiles in both themes (no olive or mustard). */
@@ -27,7 +28,7 @@ export function AppIcon({
   icon?: string;
   appKey: string;
 }) {
-  const icon = given ?? ownIcon(appKey);
+  const icon = usePictureOf()(appKey, given ?? ownIcon(appKey));
   const [small, setSmall] = useState(false);
   const [broken, setBroken] = useState(false);
 
@@ -59,4 +60,10 @@ export function AppIcon({
       />
     </span>
   );
+}
+
+/** An app's icon blurred by `className` into a glow behind what it is of. */
+export function AppGlow({ app, className }: { app: { key: string; icon?: string }; className: string }) {
+  const picture = usePictureOf()(app.key, app.icon);
+  return picture ? <img className={className} src={picture} alt="" draggable={false} /> : null;
 }

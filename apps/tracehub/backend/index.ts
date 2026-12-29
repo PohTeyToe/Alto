@@ -33,7 +33,7 @@ import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../sha
 import { type Github, mayAccess, NoGithub, refusal } from "./access";
 
 /** Who the platform says is calling: an Alto user with a role in this file. */
-type Caller = { user: string; roles: readonly string[] };
+type Caller = { user: string; roles: readonly string[]; via?: string; agent?: string };
 /** The roles that change what the file holds: a viewer only reads. */
 const WRITERS = ["owner", "editor"];
 /** How long GitHub's answer on a person's access to a repository is kept: a lost write access stops working within it. */
@@ -41,7 +41,7 @@ const MAY_MS = 60_000;
 
 interface Env {
   alto: {
-    caller(): { user?: string; roles?: readonly string[] } | undefined;
+    caller(): Partial<Caller> | undefined;
     profiles(): Promise<{ id: string; name?: string; image?: string }[]>;
     github?: Github;
   };
@@ -159,9 +159,10 @@ export class Host extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     try {
-      return (await this.#route(request, path, { user: caller.user, roles })) ?? error(404, "not found");
+      return (await this.#route(request, path, { ...caller, user: caller.user, roles })) ?? error(404, "not found");
     } catch (e) {
       if (e instanceof SyntaxError) return error(400, "body must be JSON");
+      if (e instanceof URIError) return error(400, "the path has a % that encodes nothing");
       if (e instanceof NoGithub) return error(403, e.message);
       // A write that would grow the file past its storage quota: the platform refused it, and rolled it back.
       if ((e instanceof Error ? e.message : String(e)).startsWith("storage-full: ")) return error(507, FULL);
@@ -197,7 +198,8 @@ export class Host extends DurableObject<Env> {
       if (!SHA.test(id)) return error(400, "a commit is its 40-hex sha");
       return json({ version: 1, owner: scope.owner, repo: scope.repo, sha: id, traces: await this.#commitTraces(scope, id) } satisfies CommitTraces);
     }
-    // The page's own reads, and its owner's deletes.
+    // The page's own reads, and its owner's deletes: for the person there, not for a CLI or an agent of theirs.
+    if (seg[0] === "api" && (caller.via || caller.agent)) return error(403, "Only TraceHub's page comes in here.");
     if (seg[0] === "api" && method === "GET") return this.#api(seg.slice(1), caller);
     if (seg[0] === "api" && method === "DELETE") return this.#remove(seg.slice(1), caller);
     return undefined;

@@ -1,4 +1,4 @@
-/* What the assistant changed (flag.tsx). An app marks it with these: its words in the blue, on a pale ground with a line around it. */
+/* What the assistant changed (Flag). An app marks it with these: its words in the blue, on a pale ground with a line around it. */
 :root {
   --flag: var(--blue);
   --flag-ground: color-mix(in srgb, var(--select), transparent 50%);

@@ -74,9 +74,11 @@ const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "mak
 /** The grammar for a file, by its name; undefined for plain text. */
 function languageOf(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
-  if (NAMES[name]) return NAMES[name];
+  // A file may be named "constructor", which every object has.
+  if (Object.hasOwn(NAMES, name)) return NAMES[name];
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? EXTENSIONS[name.slice(dot + 1)] : undefined;
+  const ext = name.slice(dot + 1);
+  return dot > 0 && Object.hasOwn(EXTENSIONS, ext) ? EXTENSIONS[ext] : undefined;
 }
 
 let shiki: Promise<HighlighterCore> | undefined;

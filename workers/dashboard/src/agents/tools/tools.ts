@@ -182,7 +182,7 @@ export async function callTool(
   name: string,
   args: unknown,
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
-  const impl = impls[name];
+  const impl = Object.hasOwn(impls, name) ? impls[name] : undefined;
   if (!impl) return { ok: false, error: `Unknown tool ${name}` };
   try {
     const input = args && typeof args === "object" ? (args as ToolArgs) : {};

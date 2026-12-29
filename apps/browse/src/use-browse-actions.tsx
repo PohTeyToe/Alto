@@ -4,7 +4,7 @@ import { Picture } from "alto-ui/app-info";
 import { customLimitText } from "alto-ui/app-info/says";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
-import { goesForGood, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canRename as canRenameFile, goesForGood, isDraft, pathTo } from "alto-ui/files";
 import { folderPicture } from "alto-ui/folder";
 import { Icon } from "alto-ui/kit";
 import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
@@ -65,7 +65,7 @@ export function useBrowseActions({
   const now = useRef({ place, selected, query });
   now.current = { place, selected, query };
 
-  const canRename = (entry: Entry) => !!index && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
+  const canRename = (entry: Entry) => !!index && (entry.kind === "folder" || (entry.kind === "file" && canRenameFile(index, entry.file)));
   const asks = (a: Ask extends infer A ? (A extends Ask ? Omit<A, "n"> : never) : never) => setAsk({ ...a, n: ++asked } as Ask);
 
   /** Asks before these go for good (`all`: with Empty Trash). Only as they were shown: one put back and deleted again meanwhile stays. */

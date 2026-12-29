@@ -47,7 +47,8 @@ import { configDir, readJson, writeJson } from "./config.ts";
 import { LOADED_MS, builtIn, cliIn, cliName, linkRelease, pointAt, releasesDir, runs, unpackRelease } from "./install.ts";
 import { alive as isAlive } from "./proc.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
-import { refreshPlugin, refreshShim, retireOldPackage } from "./setup.ts";
+import { refreshPlugin, retireOldPackage } from "./setup.ts";
+import { refreshShim } from "./board-shim.ts";
 import { siteOf } from "./site.ts";
 import { CLI_DIR, RUNNING_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, updateCommand } from "./update.ts";
 

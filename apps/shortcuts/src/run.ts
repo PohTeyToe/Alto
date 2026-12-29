@@ -25,9 +25,12 @@ function cleanLink(link: string) {
   return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
-/** A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match. */
+/**
+ * Only ASCII brackets can pair up inside a link. Unicode counts ＜ and ＞ as math symbols.
+ * A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match.
+ */
 const linkEnd =
-  /[\s<>"“”„«»‹›`|\\。，、；：！？）」』】]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
+  /[\s<>"“”«»‹›`|\\。，、；：！？＜＞]|(?!\p{ASCII})[\p{Ps}\p{Pe}]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
 
 function links(text: string): string[] {
   const source = text.trim();
@@ -100,13 +103,14 @@ function unchecked(text: string): string[] {
     }
     items = items.filter((start) => start <= indent);
     if (list) items.push(columns(list));
-    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(line.slice(list?.length ?? 0))?.[1];
+    const content = line.slice(list?.length ?? 0);
+    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(content)?.[1];
     if (marker) {
       // A fence on a line of its own, four or more columns in from what holds it, closes as deep as it opened.
       const holds = items.at(-1) ?? 0;
       fence = { marker, indent: holds, from: !list && indent - holds >= 4 ? indent : holds };
-    } else {
-      const item = /^\s*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
+    } else if (list) {
+      const item = /^\s*\[\s\]\s+(.+)$/.exec(content)?.[1].trim();
       if (item) tasks.push(item);
     }
   }
@@ -162,7 +166,10 @@ function splitCommas(text: string) {
  * Numbers are copied as they are written, whole: with their . and , (which is the decimal one depends on the language),
  * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
  */
-const digit = String.raw`[\d¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]`;
+const fractions = "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞";
+const digit = String.raw`[\d${fractions}]`;
+// In “€100 200⅜€”, backing up over the fraction would join the two prices as “€100 200”.
+const groupEnd = `[${fractions}]?(?!${digit})`;
 // A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
@@ -174,18 +181,23 @@ const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
 // Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
 // “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
 const lastGroup = /[ ()./-]*\d+\)?$/;
-const amountAhead = /^[ ()./-]*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)/u;
+const endsInPairs = /\b\d{2}\D+\d{2}$/;
+const endsInThrees = /\b\d{3}\D+\d{3}$/;
+const amountAhead = new RegExp(
+  String.raw`^[ ()./-]*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*${groupEnd}[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)`,
+  "u",
+);
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
 const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
-const numberEnd = String.raw`(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*${numberSuffix}`;
+const numberEnd = String.raw`(?:[.,:/\u2044'’–-]${digit}+|[\u00a0\u202f]\d{3}${groupEnd})*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
 const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[+−-]?`;
 const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
 // An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d (?!\d{4}-\d{2}-\d{2})(?:\d{3}[ -])?\d{4}`;
-const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`;
+const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3})+${groupEnd}`;
 const grouped = numberStart + groups;
 // “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
 const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups}|\d+)|\d{3}[–-](?!\d{3})${groups})`;
@@ -223,13 +235,22 @@ function phonesAndAmounts(text: string) {
     let value = match[0];
     for (let last; value && (last = lastGroup.exec(value)); ) {
       const before = value.slice(0, last.index);
-      const fits = wholePhone.test(before) && before.replace(/\D/g, "").length > 6;
+      const digits = before.replace(/\D/g, "").length;
+      const fits = digits > 6 && wholePhone.test(before);
       // Its last group is an amount: “+1 234 567 €” is one as a whole, “030 123 4567 €” stays a phone number.
       if (amountAhead.test(text.slice(at + last.index))) value = fits ? before : value[0] === "+" ? "" : value;
-      // “… 1234567 12,50” ends in a decimal, but in “… 45 67 89,42” the last pair belongs to the phone.
       else if (fits) {
-        const decimalComma = /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, "")) && !/\b\d{2}\D+\d{2}$/.test(value);
-        if ((decimalComma ? /^[.,:]\d/ : /^[.:]\d/).test(text.slice(at + value.length))) value = before;
+        const after = text.slice(at + value.length);
+        if (/^[.:]\d/.test(after)) value = before;
+        else if (/^,\d/.test(after) && /^(?:0|[1-9]\d{0,2})$/.test(last[0].replace(/\D/g, ""))) {
+          // Keep the first two pairs together (“+380 44 123 45 67,42”). After ten digits ending in pairs,
+          // a space can start an amount (“… 56 78 12,50”). In “+34 612 345 678,42” the phone still needs
+          // its last three digits, unless a currency or percent sign makes the amount clear (“678,5 €”).
+          const decimalComma = endsInPairs.test(value)
+            ? digits >= 10 && endsInPairs.test(before) && last[0].startsWith(" ")
+            : digits >= 10 || !endsInThrees.test(value) || amountAhead.test(after.slice(1));
+          if (decimalComma) value = before;
+        }
       }
       if (value !== before) break;
     }
@@ -266,18 +287,19 @@ const marks = String.raw`(?:(?!${selector})\p{M})*`;
 const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
 /** Not right after a letter: a tag or mention begins a word. After an emoji it does. */
 const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
-// Don't restart after a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
-const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
-const emailPart = String.raw`(?:${letter()}|[._%+-])+`;
-const emailLocal = String.raw`${emailStart}${emailPart}(?:['’]${emailPart})*`;
+// Don't restart after @ or a stray mark, even across an apostrophe. A selector after a symbol (☎︎, ❤️, 1️⃣) belongs to the symbol.
+const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+@-]['’]?)|(?<=[\p{Emoji}\p{S}]${selector}\u20e3?['’]?))`;
+const emailPart = String.raw`(?:${letter()}|[_%+-]|\.(?![.@]))+`;
+const emailLocal = String.raw`${emailStart}(?!\.)${emailPart}(?:['’]${emailPart})*`;
 const punycodePrefix = "[Xx][Nn]--";
 const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
-const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+${emailSuffix}`;
+const emailDomain = String.raw`(?:${letter()}(?:-*${letter()})*\.)+${emailSuffix}`;
+// A dash before whitespace separates a note. A period or Markdown underscores can end an address unless more of it follows.
+const emailEnd = String.raw`(?!_*(?:\._*)?(?:[\p{L}\p{M}\p{N}@]|-(?!\s)))`;
 const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
 const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
-  // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
-  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
+  emails: new RegExp(`${emailLocal}@${emailDomain}${emailEnd}`, "gu"),
   tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${letter("_")}|-)*`, "gu"),
   mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
@@ -340,6 +362,16 @@ export type Output = { title: string; items: string[]; counts: number[]; duplica
  */
 const oneWay = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/g, "\n");
 
+/** Match Replace text's /iu one letter at a time. Going through uppercase joins µ and μ, and ς and σ, without expanding ß to SS. */
+function caseKey(text: string) {
+  return text.replace(/\p{Cased}/gu, (letter) => {
+    if (letter === "ı" || letter === "İ") return letter;
+    if (letter === "\uFB05") return "\uFB06"; // The two st ligatures share a simple fold but both uppercase to ST.
+    const upper = letter.toUpperCase();
+    return (upper.length === letter.length ? upper : letter).toLowerCase();
+  });
+}
+
 /** Runs the steps on `input`, the saved note or the one asked for at this run. */
 export async function run(shortcut: Shortcut, input: string, signal: AbortSignal): Promise<Output> {
   if (input.length > MAX_INPUT) throw new RunError("Shorten the note to 20,000 characters.");
@@ -372,7 +404,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "unique": {
         const seen = new Set<string>();
         items = items.filter((item) => {
-          const key = step.matchCase ? item : item.toLowerCase();
+          const key = step.matchCase ? item : caseKey(item);
           if (seen.has(key)) {
             duplicates++;
             return false;
@@ -401,15 +433,15 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
           .filter(Boolean);
         break;
       case "filter": {
-        const text = step.text.trim().normalize("NFC").toLowerCase();
+        const text = caseKey(step.text.trim().normalize("NFC"));
         if (!text) throw new RunError("Filter items needs the text to look for.");
-        items = items.filter((item) => item.toLowerCase().includes(text) === step.keep);
+        items = items.filter((item) => caseKey(item).includes(text) === step.keep);
         if (!items.length) throw new RunError(step.keep ? "No items contain “" + step.text.trim() + "”." : "Every item contains “" + step.text.trim() + "”.");
         break;
       }
       case "replace": {
         if (!step.find) throw new RunError("Replace text needs the text to find.");
-        const find = new RegExp(escape(step.find.normalize("NFC")), "gi");
+        const find = new RegExp(escape(step.find.normalize("NFC")), "giu");
         expanded = length;
         items = items.map((item) => item.replace(find, (match) => insert(step.with, match.length)).trim()).filter(Boolean);
         break;
@@ -432,7 +464,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "count": {
         const counted = new Map<string, { item: string; n: number }>();
         for (const item of items) {
-          const key = item.toLowerCase();
+          const key = caseKey(item);
           const seen = counted.get(key);
           if (seen) seen.n++;
           else counted.set(key, { item, n: 1 });

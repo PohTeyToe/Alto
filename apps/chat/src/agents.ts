@@ -11,6 +11,7 @@
 import type { ExperimentalHost, HostAgent } from "../../../packages/sdk/src/experimental-hosts";
 import type { MessageTree } from "@assistant-ui/trajectory/react/tree";
 import { keep, kept } from "alto-ui/kept";
+import { onPageBack } from "alto-ui/on-page-away";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** One answer from the model, one thing a person wrote, or one thing the agent's program put in: what is in it comes as a finished tree, for transcript.tsx to draw. Nothing lasting goes by its id: an answer that grows has one, and the finished one that takes its place another. */
@@ -294,12 +295,7 @@ export function useRemote(hosts: Host[]): Remote[] {
     return () => void againHeard.delete(hear);
   }, []);
   // What made one refuse may be put right while the person was away.
-  useEffect(() => {
-    const back = () => document.visibilityState === "visible" && askRefusedAgain();
-    addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => (removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
-  }, []);
+  useEffect(() => onPageBack(askRefusedAgain), []);
   useEffect(() => {
     let gone = false;
     void source?.then((s) => {

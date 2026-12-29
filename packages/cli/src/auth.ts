@@ -220,11 +220,16 @@ export function guardSignIn(host: string, fetcher: typeof fetch = fetch, sleep: 
 
 /**
  * The fetch every `aui-auth/cli` sign-in of this CLI goes through (`auth`, and the host sign-in): its renewals
- * guarded (`guardRefresh`) and its wait for an approval kept going through lost connections (`guardSignIn`). A new
- * `cli()` takes it too.
+ * guarded (`guardRefresh`) and its wait for an approval kept going through lost connections (`guardSignIn`).
  */
 export const signInFetch = (host: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>, notice?: (line: string) => void): typeof fetch =>
   guardRefresh(host, guardSignIn(host, fetcher, sleep, notice), sleep);
+
+/** A sign-in kept on this machine (`aui-auth/cli`), its renewals run to their end (`unstoppable`): every one of this CLI's is made here. */
+export function keptSignIn(options: Parameters<typeof cli>[0]): ReturnType<typeof cli> {
+  const login = cli(options);
+  return { ...login, token: () => unstoppable(() => login.token()), headers: (method, to) => unstoppable(() => login.headers(method, to)) };
+}
 
 /**
  * The sign-in (`aui-auth/cli`) for the host of a URL, and the app the URL names (`appIn`), the host's issuer as last
@@ -239,12 +244,12 @@ export async function auth(url: string, fetcher: typeof fetch = fetch, sleep?: (
   const host = hostOf(url);
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
   const options = { issuer, clientId: host, app: host, fetch: signInFetch(host, fetcher, sleep, notice), ...(sleep && { sleep }) };
-  if (issuer !== host) return cli({ ...options, audience: host });
+  if (issuer !== host) return keptSignIn({ ...options, audience: host });
   // A personal host: its own provider, one sign-in per app.
-  const hostWide = cli({ ...options, audience: host });
+  const hostWide = keptSignIn({ ...options, audience: host });
   const app = appIn(url);
   const file = defaultCredentialsFile(issuer, `${host} ${app}`);
-  const own = cli({ ...options, audience: app, file });
+  const own = keptSignIn({ ...options, audience: app, file });
   const current = () => (existsSync(file) ? own : hostWide);
   return {
     login: (...args: Parameters<typeof own.login>) => own.login(...args),
@@ -314,22 +319,30 @@ export function signIns(): string[] {
   return [...found];
 }
 
+/** Renewals under way at once share this: the first takes the signals, the last gives them back. */
+let running = 0;
+let held: NodeJS.Signals[] = [];
+let caught: NodeJS.Signals | undefined;
+const hold = (signal: NodeJS.Signals) => void (caught ??= signal);
+
 /**
  * Runs a renewal to the end even if the process is asked to stop meanwhile: a refresh token spent at accounts but not
  * yet saved here would come back later, after the grace, and end every login the person has with the host. The signal
  * is delivered once the new tokens are on disk.
  */
 export async function unstoppable<T>(work: () => Promise<T>): Promise<T> {
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-  const caught: NodeJS.Signals[] = [];
-  const hold = (signal: NodeJS.Signals) => void caught.push(signal);
-  const alone = signals.filter((signal) => process.listenerCount(signal) === 0);
-  for (const signal of alone) process.on(signal, hold);
+  if (!running++) {
+    caught = undefined;
+    held = (["SIGINT", "SIGTERM", "SIGHUP"] as const).filter((signal) => process.listenerCount(signal) === 0);
+    for (const signal of held) process.on(signal, hold);
+  }
   try {
     return await work();
   } finally {
-    for (const signal of alone) process.off(signal, hold);
-    if (caught[0]) process.kill(process.pid, caught[0]);
+    if (!--running) {
+      for (const signal of held) process.off(signal, hold);
+      if (caught) process.kill(process.pid, caught);
+    }
   }
 }
 
@@ -348,7 +361,7 @@ const ended = (url: string) => new SignedOut(hostOf(url), `${hostOf(url)} ended 
  */
 export async function deviceHeaders(url: string, method: string, to: string | URL, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>): Promise<Record<string, string>> {
   const login = await auth(url, fetcher, sleep);
-  const headers = await unstoppable(() => login.headers(method, to));
+  const headers = await login.headers(method, to);
   if (!headers) throw refusedHosts.has(hostOf(url)) ? ended(url) : new SignedOut(signInAt(url));
   return headers;
 }

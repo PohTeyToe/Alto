@@ -4,6 +4,7 @@ import { createLiveWorker, type LiveWorkerEntry } from "./hosts";
 import { cloudSide } from "../backend/cloud";
 import { dropWarmedInfo } from "../backend/warm-info";
 import { dropLiveWorkersCache } from "./cache";
+import { wholeCharacters } from "../../../../../packages/protocol/src/file-names";
 
 /** The build the backend of `app`'s file `id` runs, as its host says; undefined when it doesn't. */
 export async function runningBuild(app: BackendApp, id: string): Promise<{ version: string; build?: number } | undefined> {
@@ -23,7 +24,7 @@ export async function fileTitle(app: BackendApp, id: string): Promise<string | u
     const res = await actorCall(app, id, "_rpc", "POST", { method: "title", args: [] }, AbortSignal.timeout(5000));
     if (!res.ok) return undefined;
     const out = (await res.json().catch(() => null)) as { result?: unknown } | null;
-    const title = typeof out?.result === "string" ? out.result.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    const title = typeof out?.result === "string" ? wholeCharacters(out.result.replace(/\s+/g, " ").trim().slice(0, 120)).trim() : "";
     return title || undefined;
   } catch {
     return undefined;

@@ -58,11 +58,10 @@ class SubscriptionRefused extends LaneError {}
 
 /** The most files and bytes a tool takes in its `attach`, as its listing says (`_meta["board/attach"]`). */
 type Caps = { files: number; bytes: number };
-/**
- * Per server (its MCP URL and who calls): its tools by name, each with its `attach` caps where it lists them, its lane's
- * event types where it streams the lane (none: it doesn't), and until when that holds. No tools: it serves no MCP.
- */
-const known = new Map<string, { tools?: Map<string, Caps | undefined>; types?: string[]; until: number }>();
+type Served = { tools: Map<string, Caps | undefined>; types?: string[] };
+
+/** Per server URL and caller. Without `served` there is no MCP. Without `types` its lane cannot stream. */
+const known = new Map<string, { served?: Served; until: number }>();
 const keyOf = (client: BoardClient) => JSON.stringify([client.entry.url, client.constructor.name, client.identity.agent ?? null]);
 
 let nextId = 1;
@@ -136,10 +135,10 @@ async function call(client: BoardClient, method: string, params: Record<string, 
 }
 
 /** What a server serves: its tools and lane event types (served), kept a while; undefined when it serves no MCP. */
-async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ tools: Map<string, Caps | undefined>; types?: string[] } | undefined> {
+async function servedBy(client: BoardClient, signal: AbortSignal): Promise<Served | undefined> {
   const key = keyOf(client);
   const kept = known.get(key);
-  if (kept && kept.until > Date.now()) return kept.tools && { tools: kept.tools, ...(kept.types && { types: kept.types }) };
+  if (kept && kept.until > Date.now()) return kept.served;
   // Both lists at once: a stream's start waits for them.
   const [listedTools, events] = await Promise.all([listed(client, "tools/list", "tools", signal), listed(client, "events/list", "events", signal)]);
   if (!listedTools) {
@@ -155,8 +154,9 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
   const open = !!(listedTools.find((t) => t.name === "events")?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties?.open;
   const names = (events ?? []).filter((e) => typeof e.name === "string" && e.name !== OWNER_WORDS && Array.isArray(e.delivery) && e.delivery.includes("push")).map((e) => e.name as string);
   const types = open && names.length ? (names.includes(LANE) ? [LANE] : names) : undefined;
-  known.set(key, { tools, ...(types && { types }), until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
-  return { tools, ...(types && { types }) };
+  const served = { tools, ...(types && { types }) };
+  known.set(key, { served, until: Date.now() + (types ? TYPES_KEPT_MS : UNSERVED_MS) });
+  return served;
 }
 
 /** The lane's events this server streams (`lane` alone, else each type's), or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
@@ -167,16 +167,7 @@ export async function toolCaps(client: BoardClient, name: string): Promise<Caps 
   return (await servedBy(client, new AbortController().signal))?.tools.get(name);
 }
 
-/**
- * One write as the server's MCP tool (callToolsWith): its result (its structured content, else its text read
- * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
- * server has no such tool or won't take the call this large.
- */
-export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
-  const signal = new AbortController().signal;
-  if (!(await servedBy(client, signal))?.tools.has(name)) return "unserved";
-  const result = await call(client, "tools/call", { name, arguments: args }, signal, name);
-  if (!result) return "unserved";
+function decodeToolResult(name: string, result: Record<string, unknown>): unknown {
   const text = (result.content as { type?: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
   const json = (() => {
     try {
@@ -191,6 +182,19 @@ export async function callTool(client: BoardClient, name: string, args: Record<s
     throw new Refused({ code: "refused", status: 400, message: text || `${name}: refused` });
   }
   return result.structuredContent ?? json ?? text;
+}
+
+/**
+ * One write as the server's MCP tool (callToolsWith): its result (its structured content, else its text read
+ * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
+ * server has no such tool or won't take the call this large.
+ */
+export async function callTool(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const signal = new AbortController().signal;
+  if (!(await servedBy(client, signal))?.tools.has(name)) return "unserved";
+  const result = await call(client, "tools/call", { name, arguments: args }, signal, name);
+  if (!result) return "unserved";
+  return decodeToolResult(name, result);
 }
 
 /**
@@ -224,20 +228,7 @@ export async function callDirect(client: BoardClient, name: string, args: Record
     return "unanswered";
   }
   if (!result) return "unanswered";
-  const text = (result.content as { type?: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
-  const json = (() => {
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      return undefined;
-    }
-  })();
-  if (result.isError) {
-    const r = json as Partial<Refusal> | undefined;
-    if (r && typeof r.code === "string" && typeof r.message === "string") throw new Refused({ code: r.code, status: typeof r.status === "number" ? r.status : 400, message: r.message, ...(r.data && { data: r.data }) });
-    throw new Refused({ code: "refused", status: 400, message: text || `${name}: refused` });
-  }
-  return result.structuredContent ?? json ?? text;
+  return decodeToolResult(name, result);
 }
 
 /**

@@ -29,7 +29,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
   return (
     <article className="ex-app" aria-labelledby="ex-app-name">
       <header className="ex-app-head">
-        <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={56} />
+        <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={56} />
         <div>
           <h2 id="ex-app-name" translate="no">{app.name}</h2>
           <p>
@@ -55,7 +55,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           </div>
           <div>
             <dt>{t.category}</dt>
-            <dd>{(t.categories as Record<string, string>)[app.category] ?? t.catOther}</dd>
+            <dd>{Object.hasOwn(t.categories, app.category) ? (t.categories as Record<string, string>)[app.category] : t.catOther}</dd>
           </div>
           {app.needs ? (
             <div>
@@ -66,7 +66,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           {app.apis ? (
             <div>
               <dt>{t.mayUse}</dt>
-              <dd>{app.apis.length ? app.apis.map((api) => names[api] ?? api).join(", ") : t.none}</dd>
+              <dd>{app.apis.length ? app.apis.map((api) => (Object.hasOwn(names, api) ? names[api] : api)).join(", ") : t.none}</dd>
             </div>
           ) : null}
           <div>

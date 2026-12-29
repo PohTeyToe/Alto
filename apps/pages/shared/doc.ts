@@ -24,6 +24,7 @@ import { revsAfter, unreadBlocks } from "alto-ui/agent-blocks";
 import { markOf, mayGo, type Unread } from "alto-ui/as-seen";
 import { REACTIONS, TABLE } from "alto-ui/file-rules";
 import { lay } from "alto-ui/lay";
+import { isOneLine, oneLine } from "alto-ui/one-line";
 import { bothCells, eitherWay, layBlocks, overfills, type Blocks } from "alto-ui/lay-blocks";
 import { rebase, stretch } from "alto-ui/rebase";
 
@@ -200,6 +201,8 @@ const list = (value: unknown, what: string): unknown[] => {
 };
 const id = (value: unknown): string => {
   if (typeof value !== "string" || !ID.test(value)) throw new Error("A block's id is 1 to 64 letters, digits, - or _.");
+  // Blocks are looked up by it, and every object has these.
+  if (value in Object.prototype) throw new Error(`A block's id can't be ${value}. Make up another one.`);
   return value;
 };
 
@@ -389,10 +392,11 @@ export function mediaOf(text: string): Media {
     // Said below.
   }
   const { id, name, type, size, w, h } = m ?? {};
-  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id) || typeof name !== "string" || !name || name.length > 200 || name.includes("\n") || typeof type !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(type) || !Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MEDIA.bytes)
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id) || typeof name !== "string" || !name || name.length > 200 || typeof type !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(type) || !Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > MEDIA.bytes)
     throw new Error("A media block's text is as read gave it: only a person's upload makes one. It can be moved, copied and removed.");
   const side = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 100_000;
-  return { id, name, type, size: size as number, ...(side(w) && side(h) && { w, h }) };
+  // A name that came with a line break is put on one line, not refused: its picture would be gone from the page.
+  return { id, name: oneLine(name), type, size: size as number, ...(side(w) && side(h) && { w, h }) };
 }
 
 /** The most cells a grid holds, and how many of them side by side; and the letters of a cell's name. */
@@ -410,6 +414,8 @@ export function gridRows(text: string): Cell[][] {
   }
   if (!Array.isArray(list) || list.flat().length > GRID.cells || !list.every((row): row is [string, string][] => Array.isArray(row) && row.length <= GRID.across && row.every(isCell)))
     throw new Error(`A grid's text is its rows as JSON, each a list of up to ${GRID.across} [name, html] pairs, at most ${GRID.cells} in all: [[["Button","<button class=solid-btn>Create</button>"],["Field","<label class=field><input></label>"]]].`);
+  const long = list.flat().find(([name]) => name.length > GRID.name);
+  if (long) throw new Error(`A grid box's name is at most ${GRID.name} characters, and this one has ${long[0].length}: ${[...long[0]].slice(0, 30).join("")}…`);
   return list.map((row) => row.map(([name, html]) => ({ name, html })));
 }
 /** A grid's text from its rows: how the page keeps it, with no empty row. A name is one line, with no backtick, as a fence says it in Markdown (src/clip.ts). */
@@ -505,7 +511,7 @@ export function readEdit(input: unknown, page: Page): Edit {
   const e = (typeof input === "object" && input ? input : {}) as { [K in keyof Edit]?: unknown };
   const edit: Edit = {};
   if (e.title !== undefined) {
-    if (typeof e.title !== "string" || e.title.length > MAX.title || e.title.includes("\n")) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
+    if (typeof e.title !== "string" || e.title.length > MAX.title || !isOneLine(e.title)) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
     edit.title = e.title;
   }
   if (e.icon !== undefined) {
@@ -524,12 +530,12 @@ export function readEdit(input: unknown, page: Page): Edit {
     const said = `Tags are at most ${MAX.tags}, each one line of 1 to ${MAX.tag} characters.`;
     if (!Array.isArray(e.tags) || e.tags.length > MAX.tags) throw new Error(said);
     const tags = e.tags.map((tag: unknown) => (typeof tag === "string" ? tag.trim() : ""));
-    if (tags.some((tag) => !tag || tag.length > MAX.tag || tag.includes("\n"))) throw new Error(said);
+    if (tags.some((tag) => !tag || tag.length > MAX.tag || !isOneLine(tag))) throw new Error(said);
     // One of each: a tag given twice is the first of the two.
     edit.tags = tags.filter((tag, i) => tags.indexOf(tag) === i);
   }
   if (e.skill !== undefined) {
-    if (e.skill !== null && (typeof e.skill !== "string" || e.skill.length > MAX.skill || e.skill.includes("\n"))) throw new Error(`skill is one line of at most ${MAX.skill} characters, or null where the page is no skill.`);
+    if (e.skill !== null && (typeof e.skill !== "string" || e.skill.length > MAX.skill || !isOneLine(e.skill))) throw new Error(`skill is one line of at most ${MAX.skill} characters, or null where the page is no skill.`);
     edit.skill = e.skill;
   }
   if (e.files !== undefined) {
@@ -538,6 +544,7 @@ export function readEdit(input: unknown, page: Page): Edit {
     for (const [path, text] of Object.entries(e.files as Record<string, unknown>)) {
       const problem = pathProblem(path);
       if (problem) throw new Error(problem);
+      if (path in Object.prototype) throw new Error(`A file can't be called ${path}. Give it another name.`);
       if (text !== null && (typeof text !== "string" || text.length > MAX.text)) throw new Error(`A file holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
       files[path] = text;
     }

@@ -1,6 +1,13 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Chat's own. */
 @import "alto-ui/kit.css";
 
+/* White, as the shell's own pages are. The dark keeps the kit's ground, which its cards stand out from. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: var(--surface);
+  }
+}
+
 .chat-name {
   padding: 0 4px;
   font-weight: 500;

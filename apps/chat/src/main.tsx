@@ -13,6 +13,7 @@ import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
+import { onPageBack } from "alto-ui/on-page-away";
 import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
 import { AgentDots, AppName as TagName, type AnyIcon, byTags, Composer as ComposerBox, Confirm, Dialog, Icon, IconButton, Item, LikeIcon, Line, ListRow, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
@@ -686,12 +687,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       setOld((o) => (o?.moving || dropping.current || turn !== reads.current ? o : here.length ? { here, asked: o?.asked ?? !!kept("old-chats"), ...(chats && { chats }) } : undefined));
     })().catch(() => {});
   };
-  useEffect(() => {
-    const back = () => document.visibilityState === "visible" && look.current();
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
-  }, []);
+  useEffect(() => onPageBack(() => look.current()), []);
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
   const refused = useRefused();
@@ -1409,7 +1405,7 @@ const tool = (name: string): (typeof TOOLS)[string] => {
   if (there) return [File01Icon, `In the file: ${there}`, `In the file: ${there}`, `Didn't work in the file: ${there}`];
   return OWN_TOOLS(name);
 };
-const OWN_TOOLS = (name: string) => TOOLS[name] ?? [AiMagicIcon, "Working", "Did a step", "Couldn't do a step"];
+const OWN_TOOLS = (name: string) => (Object.hasOwn(TOOLS, name) && TOOLS[name]) || [AiMagicIcon, "Working", "Did a step", "Couldn't do a step"];
 const what = ({ name, input }: Step) => {
   if (name === "create_dev_app") return String(input.name ?? "the app");
   if (name === "plan" && Array.isArray(input.steps)) return `${input.steps.length} ${input.steps.length === 1 ? "step" : "steps"}`;

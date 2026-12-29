@@ -2,6 +2,7 @@ import { Mic, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { useCanWrite } from "alto-ui/live";
+import { onPageBack } from "alto-ui/on-page-away";
 import { DEFAULT_SPEAKER_NAME, type Utterance } from "../shared/protocol";
 import { subjectsFromFile } from "../shared/timeline";
 import { useFoot } from "alto-ui/use-foot";
@@ -107,15 +108,7 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
   }, [status]);
 
   // Coming back to the page (from Alto Settings, say) tries a failing updater again at once.
-  useEffect(() => {
-    const back = () => document.visibilityState === "visible" && session.retry();
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => {
-      window.removeEventListener("focus", back);
-      document.removeEventListener("visibilitychange", back);
-    };
-  }, [session]);
+  useEffect(() => onPageBack(() => session.retry()), [session]);
 
   // The file is named after what it is about.
   const title = mainSubjectTitle(subjects);

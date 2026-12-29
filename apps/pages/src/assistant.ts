@@ -114,12 +114,13 @@ function ownEdit(input: unknown, page: Page): Edit {
   return readEdit(sent, page);
 }
 
-type Asked = Required<Pick<Change, "lines">> & Pick<Change, "loses" | "partial">;
+/** `loses` has to be said of each: false for a setting, which is as easily set back. */
+type Asked = Required<Pick<Change, "lines" | "loses">> & Pick<Change, "partial">;
 /** A line about something beside the blocks, where it changes. What stands for none must read as no value can. */
-const line = (was: string, now: string): Asked => ({ lines: was === now ? [] : [{ was, now }] });
+const line = ([was, now]: [string, string], loses: boolean): Asked => ({ lines: was === now ? [] : [{ was, now }], loses });
 /** A text's lines, or the words of one that is a single line. */
 const piecesOf = (text: string, single: boolean): string[] => (single ? [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)].flatMap((s) => (s.isWordLike ? s.segment : [])) : text.split("\n").filter((l) => l.trim()));
-/** Whether a file or a block loses something, from what it says to what it will: all of it, more than half its length, or more than half of its lines. */
+/** Whether words somebody wrote (a file, a block, the title, the skill) are lost, from what is there to what will be: all of it, more than half its length, or more than half of its lines. */
 function losing(was: string | undefined, now: string | undefined): boolean {
   if (was === undefined || was === now) return false;
   if (now === undefined || now.length < was.length / 2) return true;
@@ -137,17 +138,17 @@ const worn = (key: keyof PageLook, value: string | true | undefined) => `${LOOK[
 
 /** What the person is asked about each thing an edit can change, by the page before and `after` it: all of Edit's keys, so that none goes through unsaid. */
 const ASKED: { [K in keyof Required<Edit>]: (to: Required<Edit>[K], before: Page, after: Page) => Asked } = {
-  title: (_, before, after) => line(before.title, after.title),
-  icon: (_, ...pages) => line(...both(pages, ({ icon }) => (icon ? `Icon: ${icon}` : "No icon"))),
-  cover: (_, ...pages) => line(...both(pages, ({ cover }) => (cover ? `Cover: ${cover}` : "No cover"))),
-  coverMotion: (_, ...pages) => line(...both(pages, ({ coverMotion }) => `Moving cover: ${coverMotion ? "yes" : "no"}`)),
-  pinned: (_, ...pages) => line(...both(pages, ({ pinned }) => (pinned ? "Pinned" : "Not pinned"))),
-  // An id says nothing of which page that is.
-  parent: (_, ...pages) => ({ ...line(...both(pages, ({ parent }) => (parent ? `Subpage of: ${parent}` : "Not a subpage"))), partial: pages[0].parent !== pages[1].parent }),
-  details: (_, ...pages) => line(...both(pages, ({ details }) => `Details: ${details ? "shown" : "hidden"}`)),
-  look: (to, before, after) => ({ lines: (Object.keys(to) as (keyof PageLook)[]).flatMap((key) => line(worn(key, before.look?.[key]), worn(key, after.look[key])).lines) }),
-  tags: (_, ...pages) => line(...both(pages, ({ tags }) => (tags.length ? `Tags: ${tags.map((tag) => JSON.stringify(tag)).join(", ")}` : "No tags"))),
-  skill: (_, ...pages) => line(...both(pages, ({ skill }) => (skill === null ? "Not a skill" : `Skill: ${skill}`))),
+  title: (_, before, after) => line([before.title, after.title], losing(before.title, after.title)),
+  icon: (_, ...pages) => line(both(pages, ({ icon }) => (icon ? `Icon: ${icon}` : "No icon")), false),
+  cover: (_, ...pages) => line(both(pages, ({ cover }) => (cover ? `Cover: ${cover}` : "No cover")), false),
+  coverMotion: (_, ...pages) => line(both(pages, ({ coverMotion }) => `Moving cover: ${coverMotion ? "yes" : "no"}`), false),
+  pinned: (_, ...pages) => line(both(pages, ({ pinned }) => (pinned ? "Pinned" : "Not pinned")), false),
+  // An id says nothing of which page that is, and nobody can read off the page which one it was under.
+  parent: (_, ...pages) => ({ ...line(both(pages, ({ parent }) => (parent ? `Subpage of: ${parent}` : "Not a subpage")), !!pages[0].parent && pages[0].parent !== pages[1].parent), partial: pages[0].parent !== pages[1].parent }),
+  details: (_, ...pages) => line(both(pages, ({ details }) => `Details: ${details ? "shown" : "hidden"}`), false),
+  look: (to, before, after) => ({ lines: (Object.keys(to) as (keyof PageLook)[]).flatMap((key) => line([worn(key, before.look?.[key]), worn(key, after.look[key])], false).lines), loses: false }),
+  tags: (_, ...pages) => line(both(pages, ({ tags }) => (tags.length ? `Tags: ${tags.map((tag) => JSON.stringify(tag)).join(", ")}` : "No tags")), pages[0].tags.some((tag) => !pages[1].tags.includes(tag))),
+  skill: (_, ...pages) => line(both(pages, ({ skill }) => (skill === null ? "Not a skill" : `Skill: ${skill}`)), losing(pages[0].skill ?? undefined, pages[1].skill ?? undefined)),
   put: (to, { blocks }, after) => {
     const all = to.map(({ id }) => ({ was: blocks[id], now: after.blocks[id] }));
     return {
@@ -157,7 +158,7 @@ const ASKED: { [K in keyof Required<Edit>]: (to: Required<Edit>[K], before: Page
       partial: all.some(({ was, now }) => !now || SOLIDS.includes(now.kind) || (!!was && !same({ ...was, text: now.text }, now))),
     };
   },
-  place: (to, { blocks }) => ({ lines: [], partial: to.some((p) => !!blocks[p.id]) }),
+  place: (to, { blocks }) => ({ lines: [], loses: false, partial: to.some((p) => !!blocks[p.id]) }),
   remove: (to, { blocks }) => {
     const gone = to.flatMap((id) => blocks[id] ?? []);
     return { lines: gone.map((b) => ({ was: b.text })), loses: gone.length > 0, partial: gone.some((b) => SOLIDS.includes(b.kind)) };
@@ -168,8 +169,8 @@ const ASKED: { [K in keyof Required<Edit>]: (to: Required<Edit>[K], before: Page
     return { lines: all.map((path) => ({ was: said(path, files[path]), now: said(path, after.files[path]) })), loses: all.some((path) => losing(files[path], after.files[path])) };
   },
   // Not in an edit of its own (ownEdit).
-  from: () => ({ lines: [] }),
-  filesFrom: () => ({ lines: [] }),
+  from: () => ({ lines: [], loses: false }),
+  filesFrom: () => ({ lines: [], loses: false }),
 };
 const both = ([before, after]: [Page, Page], said: (page: Page) => string): [string, string] => [said(before), said(after)];
 

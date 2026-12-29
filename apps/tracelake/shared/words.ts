@@ -13,4 +13,4 @@ export const when = (at: string) => new Date(at).toLocaleString("en", { month: "
 /** The folder a session ran in, as its project: the last part of its path. */
 export const projectOf = (s: { cwd?: string }) => (s.cwd ? s.cwd.split("/").filter(Boolean).pop() : undefined);
 const AGENT: Record<string, string> = { "claude-code": "Claude Code", "antigravity-cli": "Antigravity" };
-export const agentName = (agent: string) => AGENT[agent] ?? agent;
+export const agentName = (agent: string) => (Object.hasOwn(AGENT, agent) ? AGENT[agent]! : agent);

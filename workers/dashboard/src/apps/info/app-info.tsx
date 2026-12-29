@@ -6,7 +6,7 @@
 // may use, where its builds come from, and what it offers agents.
 import { useContext, useEffect, useId, useState } from "react";
 import { AppName } from "../../components/file-name";
-import { AppIcon } from "../../components/app-icon";
+import { AppGlow, AppIcon } from "../../components/app-icon";
 import { Button, IconButton } from "../../components/button";
 import { panelFoot } from "../../shell/panels/page-panels";
 import { Icon } from "../../components/icon";
@@ -98,7 +98,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
             {app.description && app.description !== app.name && <p className="about-says text-pretty">{app.description}</p>}
             {/* What can be done with it, on a card lit by the app's own icon behind it. */}
             <div className="about-hero [--icon:20px] relative isolate grid gap-2 py-7 px-[clamp(14px,12%,96px)] overflow-hidden rounded-[20px] bg-(color:--start-tile) [&>button]:flex [&>button]:items-center [&>button]:gap-2.5 [&>button]:min-h-11.5 [&>button]:py-2 [&>button]:pr-[9px] [&>button]:pl-3.5 [&>button]:rounded-[14px] [&>button]:bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] [&>button]:text-start [&>button]:[transition:background-color_80ms_ease-out] [&>button:is(:hover,_:focus-visible)]:bg-background [&>button>span:not(.icon-tile)]:flex-1 [&>button>span:not(.icon-tile)]:min-w-0 [&>button>i]:grid [&>button>i]:flex-none [&>button>i]:place-items-center [&>button>i]:w-7 [&>button>i]:h-7 [&>button>i]:rounded-[50%] [&>button>i]:bg-(color:--start-tile-2) [&>button>i]:text-muted-foreground">
-              {app.icon && <img className="about-glow absolute -z-1 -inset-y-[40%] -inset-x-[10%] w-[120%] h-[180%] object-cover [filter:blur(56px)_saturate(1.5)] opacity-50 pointer-events-none" src={app.icon} alt="" aria-hidden draggable={false} />}
+              <AppGlow app={app} className="about-glow absolute -z-1 -inset-y-[40%] -inset-x-[10%] w-[120%] h-[180%] object-cover [filter:blur(56px)_saturate(1.5)] opacity-50 pointer-events-none" />
               {does.map(([text, run]) => (
                 <button key={text} type="button" onClick={run}>
                   {icon}
@@ -200,6 +200,7 @@ export function AppToolsPanel({ app, tree }: { app: InstalledApp } & Pick<AppFil
 
 // Info
 
+// Stays here because moving it out grows the start-up chunk.
 /** What is known of the app, a fact a line. */
 function About({ app }: { app: AppSummary }) {
   const alone = useContext(InPanel);

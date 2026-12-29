@@ -1,7 +1,7 @@
 // A card on an app's start page: a tile with a page on it, over a name and a line about it. The app's
 // files are these, and what a new file can start from (the manifest's alto.templates).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppIcon } from "../../components/app-icon";
+import { AppGlow, AppIcon } from "../../components/app-icon";
 import { Skeleton } from "../../components/skeleton-reveal";
 import { LivePage, WIDGET_SCALE, type WidgetState } from "../../files/browser/file-widgets";
 import type { InstalledApp } from "../records/model";
@@ -87,7 +87,7 @@ export function TemplateCards({ app, templates, live, disabled, onStart }: { app
 export function AppCover({ app, children }: { app: InstalledApp; children: ReactNode }) {
   return (
     <>
-      {app.icon && <img className="absolute -z-1 -inset-x-[10%] -inset-y-[40%] w-[120%] h-[180%] object-cover [filter:blur(48px)_saturate(1.4)] opacity-45 pointer-events-none" src={app.icon} alt="" aria-hidden draggable={false} />}
+      <AppGlow app={app} className="absolute -z-1 -inset-x-[10%] -inset-y-[40%] w-[120%] h-[180%] object-cover [filter:blur(48px)_saturate(1.4)] opacity-45 pointer-events-none" />
       {children}
     </>
   );

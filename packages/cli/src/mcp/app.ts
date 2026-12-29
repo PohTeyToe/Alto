@@ -192,14 +192,19 @@ const objectOf = (text: string): Record<string, unknown> | undefined => {
 /** Answers of every file to one tool, joined as its `alto/across` says (the Board CLI's runAcross, over tool results). */
 function joined(how: "merge" | "lines", answers: { name: string; result?: Result; error?: unknown }[], json: boolean): McpToolResult {
   const why = (a: (typeof answers)[number]) => (a.error !== undefined ? (a.error instanceof Error ? a.error.message : String(a.error)) : textOf(a.result!));
-  const ok = answers.filter((a) => a.result && !a.result.isError);
-  const refused = answers.filter((a) => a.result?.isError);
+  const failed = !answers.some((a) => a.result && !a.result.isError);
   // Every file refused it alike (a usage mistake each says the same): said once.
-  if (!ok.length && refused.length === answers.length && refused.every((a) => textOf(a.result!) === textOf(refused[0]!.result!))) return toolResult({ content: refused[0]!.result!.content ?? [], isError: true, ...(refused[0]!.result!._meta && { _meta: refused[0]!.result!._meta }) } as McpToolResult);
-  const warnings = answers.flatMap((a) => (Array.isArray(a.result?._meta?.["toolport/warnings"]) ? (a.result!._meta!["toolport/warnings"] as string[]) : []));
+  if (failed && answers.every((a) => a.result?.isError)) {
+    const first = answers[0]!.result!;
+    const reason = textOf(first);
+    if (answers.every((a) => textOf(a.result!) === reason)) return toolResult({ content: first.content ?? [], isError: true, ...(first._meta && { _meta: first._meta }) } as McpToolResult);
+  }
+  const warnings = answers.flatMap(({ result }) => {
+    const items = result?._meta?.["toolport/warnings"];
+    return Array.isArray(items) ? items : [];
+  });
   let text: string;
-  if (how === "lines") text = answers.map((a) => (a.result && !a.result.isError ? textOf(a.result) : json ? JSON.stringify({ board: a.name, error: why(a) }) : `${a.name}: not read. ${why(a)}`)).filter(Boolean).join("\n");
-  else if (json) {
+  if (how === "merge" && json) {
     const merged: Record<string, unknown> = {};
     const unread: { board: string; error: string }[] = [];
     for (const a of answers) {
@@ -210,13 +215,18 @@ function joined(how: "merge" | "lines", answers: { name: string; result?: Result
       }
       for (const [k, v] of Object.entries(value)) {
         const had = merged[k];
-        if (Array.isArray(had) && Array.isArray(v)) merged[k] = [...had, ...v];
-        else if (!(k in merged)) merged[k] = v;
+        if (Array.isArray(had) && Array.isArray(v) && Object.hasOwn(merged, k)) {
+          // Append only to arrays this merge parsed.
+          for (const row of v) had.push(row);
+        } else if (!(k in merged)) merged[k] = v;
       }
     }
     text = JSON.stringify({ ...merged, ...(unread.length && { unread }) });
-  } else text = answers.map((a) => (a.result && !a.result.isError ? textOf(a.result) : `${a.name}: not read. ${why(a)}`)).join("\n\n");
-  return toolResult({ content: [{ type: "text", text }], ...(!ok.length && { isError: true }), _meta: { ...(json && { "toolport/json": true }), ...(warnings.length && { "toolport/warnings": warnings }), ...(!ok.length && { "toolport/error": "execution_failed" }) } });
+  } else {
+    const rows = answers.map((a) => (a.result && !a.result.isError ? textOf(a.result) : json ? JSON.stringify({ board: a.name, error: why(a) }) : `${a.name}: not read. ${why(a)}`));
+    text = how === "lines" ? rows.filter(Boolean).join("\n") : rows.join("\n\n");
+  }
+  return toolResult({ content: [{ type: "text", text }], ...(failed && { isError: true }), _meta: { ...(json && { "toolport/json": true }), ...(warnings.length && { "toolport/warnings": warnings }), ...(failed && { "toolport/error": "execution_failed" }) } });
 }
 
 /**
@@ -257,7 +267,8 @@ async function writeFiles(result: Result, from: McpFile, args: Record<string, un
       } else {
         const link = new URL(c.uri!);
         if (link.origin !== new URL(from.endpoint).origin) throw new ToolError(`${from.command} linked a file elsewhere (${link.origin}): not fetched.`, "execution_failed");
-        const res = await fetch(link);
+        const res = await fetch(link, { redirect: "manual" });
+        if (res.status >= 300 && res.status < 400) throw new ToolError(`${from.command} linked a file that is elsewhere: not fetched.`, "execution_failed");
         if (!res.ok || !res.body) throw new ToolError(`The file's link answered ${res.status}: ask for it again.`, "execution_failed");
         const counted = new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, into) {

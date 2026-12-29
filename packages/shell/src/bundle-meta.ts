@@ -82,7 +82,7 @@ export function bundleMeta<T extends Omit<WbnResponse, "url">>(
     const file = files.get(path);
     if (!file || file.status !== 200 || !file.length || file.length > MAX_ICON_BYTES) continue;
     const ext = path.split(".").pop()?.toLowerCase() ?? "";
-    const type = file.headers["content-type"]?.split(";")[0] || ICON_TYPES[ext];
+    const type = file.headers["content-type"]?.split(";")[0] || (Object.hasOwn(ICON_TYPES, ext) ? ICON_TYPES[ext] : undefined);
     if (type?.startsWith("image/")) return { name, manifest: found?.manifest, icon: { file, type } };
   }
   return { name, manifest: found?.manifest };

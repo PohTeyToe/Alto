@@ -5,6 +5,7 @@
 // (Named, in the file): a name a page gave the file, from words still being typed on another, never comes back as a rename.
 import { alto, CloudError } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
+import { onPageBack } from "alto-ui/on-page-away";
 import { useEffect, useRef } from "react";
 import { GIVING, sameNamed, type Named, type Seen } from "../shared/named";
 
@@ -74,16 +75,13 @@ export function useNamed(given: { file: string; title: string; mine: boolean; ty
     // Once the title has stood still: an agent, or someone else on the page, may be writing it.
     const still = typing ? undefined : setTimeout(start, 500);
     // The file is renamed outside this frame: the person comes back to it by the keys, or first with the pointer.
-    const back = () => void (document.visibilityState === "visible" && start());
+    const stopBack = onPageBack(start);
     const over = () => void (document.hasFocus() || start());
-    addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
     document.documentElement.addEventListener("pointerenter", over);
     return () => {
       gone = true;
       clearTimeout(still);
-      removeEventListener("focus", back);
-      document.removeEventListener("visibilitychange", back);
+      stopBack();
       document.documentElement.removeEventListener("pointerenter", over);
     };
   }, [file, title, mine, typing, app]);

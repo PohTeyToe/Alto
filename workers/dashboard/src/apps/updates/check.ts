@@ -61,7 +61,7 @@ export async function setChannel(id: string, choice: { channel: string } | { cus
       { notify: true },
     );
   } else {
-    const channel = choice.channel === DEFAULT_CHANNEL || !app.channels?.[choice.channel] ? undefined : choice.channel;
+    const channel = choice.channel === DEFAULT_CHANNEL || !app.channels || !Object.hasOwn(app.channels, choice.channel) ? undefined : choice.channel;
     await updateApp(
       id,
       { pendingBundle: undefined, updates: { pending: undefined, channel, customFeed: undefined, available: undefined, lastError: undefined } },

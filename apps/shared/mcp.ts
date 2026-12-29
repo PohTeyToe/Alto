@@ -1,14 +1,4 @@
-// The MCP server of a LiveWorker that keeps its data in methods of its own and has no Statewire host for its page
-// (Markdown, PR Summaries, Riff): tools only, at the file's address + /mcp, served by @alto-os/sdk/statewire's statewireFile
-// as Baseline's host is. The manifest declares it (alto.mcp), and the class's
-// onMcp() hands the request here:
-//
-//   #mcp?: (request: Request) => Promise<Response>;
-//   onMcp(request: Request) { return (this.#mcp ??= mcpTools({ name, instructions, tools }, this.env, this.ctx.storage.sql))(request); }
-//
-// The platform runs onMcp() as the caller it verified, so env.alto.identity inside a tool is that caller, as it is in
-// a method the page calls: the class's own role checks hold. A tool that changes the file checks the caller's roles
-// itself too (rolesOf), so its refusal comes before any other.
+// What the apps' LiveWorkers share for MCP: who calls and in which role, a Statewire host's commands as that caller, platform notices for a host, and a server of tools alone.
 import { resource } from "@assistant-ui/tap";
 import { statewireFile, type AltoClaims, type Sql } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
@@ -61,5 +51,17 @@ export class Heard<T> {
   }
 }
 
-/** onMcp's handler: build it once per LiveWorker, on its first request (env.alto is ready then). */
+/**
+ * The MCP server of a LiveWorker that keeps its data in methods of its own and has no Statewire host for its page
+ * serves tools only, at the file's address + /mcp, served by @alto-os/sdk/statewire's statewireFile
+ * as Baseline's host is. The manifest declares it (alto.mcp), and the class's
+ * onMcp() hands the request here, to a handler built once, on its first request (env.alto is ready then):
+ *
+ *   #mcp?: (request: Request) => Promise<Response>;
+ *   onMcp(request: Request) { return (this.#mcp ??= mcpTools({ name, instructions, tools }, this.env, this.ctx.storage.sql))(request); }
+ *
+ * The platform runs onMcp() as the caller it verified, so env.alto.identity inside a tool is that caller, as it is in
+ * a method the page calls: the class's own role checks hold. A tool that changes the file checks the caller's roles
+ * itself too (rolesOf), so its refusal comes before any other.
+ */
 export const mcpTools = (options: Options, env: unknown, sql: Sql): ((request: Request) => Promise<Response>) => statewireFile(() => ToolsHost(options), env, sql);

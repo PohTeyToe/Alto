@@ -4,6 +4,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { keys } from "alto-ui/kit/tip";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
+import { onPageBack } from "alto-ui/on-page-away";
 import { rebase } from "alto-ui/rebase";
 import { isRetryable } from "alto-ui/retry";
 import { SentSaves } from "alto-ui/saves";
@@ -180,8 +181,7 @@ export function createHostDoc(page: HostPage) {
     saved = doc.text;
     page.setText(doc.text);
     // Changed on another device while this one looked away.
-    addEventListener("focus", () => void refresh());
-    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refresh());
+    onPageBack(() => void refresh());
   }
 
   return {

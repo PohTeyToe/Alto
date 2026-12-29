@@ -149,7 +149,7 @@ async function run(flags: Record<string, string>) {
   const again = own ? file.replace(/\/api$/, "") : file;
   const machine = flags.machine ?? machineName();
   const agents = flags.agent ? [flags.agent] : Object.keys(agentFiles);
-  for (const a of agents) if (!agentFiles[a]) die(`--agent is one of ${Object.keys(agentFiles).join(", ")}.`, 2);
+  for (const a of agents) if (!Object.hasOwn(agentFiles, a)) die(`--agent is one of ${Object.keys(agentFiles).join(", ")}.`, 2);
   const local = stores().filter((s) => agents.includes(s.agent)).flatMap(find);
   const started = Date.now();
   const say = (line: string) => process.stdout.write(`${line}\n`);

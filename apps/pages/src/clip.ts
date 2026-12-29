@@ -50,8 +50,8 @@ export function filesOf(text: string): SandboxFile[] {
 /**
  * The fence that starts at line `i` as a block, and the line it closes on: plain code, or a sandbox. A sandbox of
  * several files is a fence a file, one right after another, each naming its file's path after the word sandbox; one
- * with no path is a page. Undefined where the fence never closes. Throws if the named files can't
- * all be kept in one sandbox.
+ * with no path is a page. Undefined where the fence never closes. Throws if a grid box's name is too
+ * long or the named files can't all be kept in one sandbox.
  */
 export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
   const shut = (from: number) => {
@@ -67,19 +67,29 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   if (close < 0) return undefined;
   const held = (from: number, to: number) => lines.slice(from + 1, to).join("\n");
   const path = SANDBOX.exec(lines[i]!)?.[1];
-  // A grid is a fence a box: one right after another are a row, and an empty line starts the next row.
+  // Adjacent fences share a row. One blank line starts a new row and two start a new grid.
   if (CELL.test(lines[i]!)) {
     const rows: Cell[][] = [[]];
     let end = close;
     for (let at = i; at < lines.length && rows.flat().length < GRID.cells; ) {
-      const shuts = CELL.test(lines[at]!) ? shut(at) : -1;
+      const match = CELL.exec(lines[at]!);
+      if (!match) break;
+      const shuts = shut(at);
       if (shuts < 0) break;
+      const name = match[1] ?? "";
+      if (name.length > GRID.name) {
+        throw new Error(
+          `Shorten the grid box name on line ${at + 1} to ${GRID.name} characters or fewer. An emoji can count as more than one.`,
+        );
+      }
       if (rows.at(-1)!.length === GRID.across) rows.push([]);
-      rows.at(-1)!.push({ name: CELL.exec(lines[at]!)![1] ?? "", html: held(at, shuts) });
+      rows.at(-1)!.push({ name, html: held(at, shuts) });
       end = shuts;
       at = end + 1;
-      while (at < lines.length && !lines[at]!.trim()) at++;
-      if (at > end + 1) rows.push([]);
+      if (at < lines.length && !lines[at]!.trim()) {
+        at++;
+        rows.push([]);
+      }
     }
     return { block: { kind: "grid", text: gridText(rows) }, end };
   }
@@ -184,6 +194,9 @@ const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
 const dated = (row: RegExpExecArray) =>
   /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && (row[3]!.length === 4 || !/^(?:\d{4}\.\s+\d+\.\s+\d+|\d{1,2}\.\s+\d{1,2}\.\s+\d{4})\b/.test(row[5]!));
 const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
+const HEAD = /^(#{1,6})\s+(.*)$/;
+const EQUATION = /^\s*\$\$(.+)\$\$\s*$/;
+const MATH_FENCE = /^\s*\$\$\s*$/;
 const spaces = (indent: string) => indent.replace(/\t/g, "  ");
 /** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
 const endsItem = (line: string) =>
@@ -219,6 +232,17 @@ function mediaLine(line: string): string | undefined {
   return mediaIn(text) && text;
 }
 
+/** Escape the marker in "1. FC Köln", or a literal backslash already before it. Inline Markdown handles stars and backticks. */
+function paragraph(line: string, direction: "read" | "write"): string {
+  const words = line.replace(/^(\s*\d*)\\(?=[.)#>+_!$-])/, "$1");
+  if (direction === "read" && words === line) return line;
+  const row = ROW.exec(words);
+  const marker = row ? !dated(row) : HEAD.test(words) || words.startsWith(">") || DIVIDER.test(words) ||
+    FENCE.test(words) || MATH_FENCE.test(words) || EQUATION.test(words) || MEDIA_LINE.test(words);
+  if (!marker) return line;
+  return direction === "read" ? words : line.replace(/^(\s*\d*)/, "$1\\");
+}
+
 /** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
@@ -249,13 +273,13 @@ export function fromText(text: string): Loose[] {
       }
     }
     // Math: the lines between two lines of two dollar signs, or one line between them.
-    const equation = /^\s*\$\$(.+)\$\$\s*$/.exec(line);
+    const equation = EQUATION.exec(line);
     if (equation) {
       add({ kind: "math", text: equation[1]!.trim() }, i);
       continue;
     }
-    if (/^\s*\$\$\s*$/.test(line)) {
-      const close = lines.findIndex((l, j) => j > i && /^\s*\$\$\s*$/.test(l));
+    if (MATH_FENCE.test(line)) {
+      const close = lines.findIndex((l, j) => j > i && MATH_FENCE.test(l));
       if (close > 0) {
         add({ kind: "math", text: lines.slice(i + 1, close).join("\n") }, i);
         i = close;
@@ -290,7 +314,7 @@ export function fromText(text: string): Loose[] {
       continue;
     }
     const row = ROW.exec(line);
-    const head = /^(#{1,6})\s+(.*)$/.exec(line);
+    const head = HEAD.exec(line);
     if (DIVIDER.test(line)) add({ kind: "divider", text: "" }, i);
     else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)), i);
     else if (row) {
@@ -331,7 +355,7 @@ export function fromText(text: string): Loose[] {
       for (; j < lines.length && lines[j]!.startsWith(">"); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       for (const made of held("quote", said, "quote")) add(made, i);
       i = j - 1;
-    } else add(loose("text", fromMarkdown(line.trim())), i);
+    } else add(loose("text", fromMarkdown(paragraph(line, "read").trim())), i);
   }
   return out;
 }
@@ -341,7 +365,7 @@ const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### "
 /** A table as Markdown: its headings between bars, a line of dashes, and a line a row. */
 const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---"), ...rows.slice(1)].map((row, i) => `| ${row.map((cell) => (i === 1 ? cell : toCell(cell))).join(" | ")} |`).join("\n");
 
-/** Blocks as Markdown, with an empty line between those that aren't rows of one list. */
+/** Blocks as Markdown, with one blank line between blocks, two between grids and none between list items. */
 export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
@@ -356,10 +380,12 @@ export function toText(blocks: Loose[]): string {
               )
             : b.text;
       if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
+      if (b.kind === "text") text = text.replace(/[^\r\n]+/g, (line) => paragraph(line, "write"));
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
       const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
       const next = blocks[i + 1];
+      if (b.kind === "grid" && next?.kind === "grid") return line + "\n\n\n";
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");
     })
     .join("");
@@ -396,19 +422,29 @@ function inlineHtml(b: Loose): string {
 /** Blocks as HTML: rows of a list in their `ul` or `ol`, one inside another where set in. */
 export function toHtml(blocks: Loose[]): string {
   let out = "";
-  /** The lists that are open, outermost first. */
+  /** One list per level, each with its last item open for nested lists. */
   const open: string[] = [];
-  const shut = (to: number) => {
-    while (open.length > to) out += `</${open.pop()}>`;
+  const shut = (depth: number) => {
+    while (open.length > depth) out += `</li></${open.pop()}>`;
   };
   for (const b of blocks) {
     if (LISTS.includes(b.kind)) {
       const tag = b.kind === "number" ? "ol" : "ul";
-      const depth = (b.indent ?? 0) + 1;
-      shut(depth);
-      if (open.length === depth && open[depth - 1] !== tag) shut(depth - 1);
-      while (open.length < depth) out += `<${open[open.push(tag) - 1]}>`;
-      out += `<li>${b.kind === "todo" ? `<input type="checkbox"${b.checked ? " checked" : ""} disabled> ` : ""}${inlineHtml(b)}</li>`;
+      const indent = b.indent ?? 0;
+      if (open[indent] === tag) {
+        shut(indent + 1);
+        out += "</li>";
+      } else {
+        shut(indent);
+        // A selection can start nested or skip a level. Its missing parents need no bullet or number.
+        while (open.length < indent) {
+          open.push("ul");
+          out += '<ul><li style="list-style:none">';
+        }
+        open.push(tag);
+        out += `<${tag}>`;
+      }
+      out += `<li>${b.kind === "todo" ? `<input type="checkbox"${b.checked ? " checked" : ""} disabled> ` : ""}${inlineHtml(b)}`;
       continue;
     }
     shut(0);

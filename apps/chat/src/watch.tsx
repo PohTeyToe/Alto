@@ -96,7 +96,7 @@ type Told = (problem: string) => void;
 
 /** An agent's mark: its own where the kit has it. */
 const MARKS: Record<string, AnyIcon> = { "claude-code": ClaudeCodeLogo, codex: CodexLogo, "antigravity-cli": AntigravityLogo };
-const markOf = (harness: string) => MARKS[harness] ?? ComputerTerminal01Icon;
+const markOf = (harness: string) => (Object.hasOwn(MARKS, harness) ? MARKS[harness]! : ComputerTerminal01Icon);
 
 /** This browser among the places, first: `browser` is its id. */
 export const BROWSER: Place = { id: "browser", name: "This browser", icon: BrowserIcon };
@@ -106,7 +106,7 @@ const REFUSED: Record<string, string> = { "needs-update": "Needs an update", "un
 export const placesOf = (hosts: Host[], refused: Record<string, Refusal> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, ...(!h.online ? { off: "Offline" } : refused[h.id] && { refuses: REFUSED[refused[h.id]!.code] ?? "Can't be used" }) }))];
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
-const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: LEVELS[id] ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);
+const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: Object.hasOwn(LEVELS, id) ? LEVELS[id]! : id, ...(id === m.effort && { default: true as const }) }))] : undefined);
 /** Why no agent can start on one, after its name. */
 const WHY: Record<NonNullable<Agent["why"]>, string> = { "signed-out": "signed out there", "own-sign-in": "it has only your own sign-in there, which Alto's agents don't get", "not-running": "its server isn't running there", "not-yet": "it can't be started from Alto yet", "no-answer": "it didn't say what it offers there" };
 /** A computer's agents as the menu's providers: one that can't start there says why, and comes last. */

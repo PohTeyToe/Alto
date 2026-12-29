@@ -6,6 +6,7 @@ import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { findByName } from "alto-ui/find";
 import { inTime } from "alto-ui/in-time";
+import { onPageBack } from "alto-ui/on-page-away";
 import { radioKeys } from "alto-ui/keys";
 import { Dialog, Icon, IconButton, Item, Menu, Segments, Sidebar, SidebarItem, SidebarSection, Sub, Toasts, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -204,11 +205,7 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
   }, [read]);
   useEffect(() => {
     void reload();
-    // Coming back tells of it twice, by both events: the read the first one started is new enough.
-    const again = () => document.visibilityState === "visible" && !reading.current && void reload();
-    window.addEventListener("focus", again);
-    document.addEventListener("visibilitychange", again);
-    return () => (window.removeEventListener("focus", again), document.removeEventListener("visibilitychange", again));
+    return onPageBack(() => !reading.current && void reload());
   }, [reload]);
   return { ...listed, reload };
 }

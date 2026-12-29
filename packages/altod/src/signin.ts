@@ -5,12 +5,13 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { validateHeaderValue } from "node:http";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, clocksDiffer, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
-import { cors, readCapped, seeOther } from "./http.ts";
+import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, clientLoopback, cors, readCapped, seeOther } from "./http.ts";
 import { HOST_API, SIGN_IN_ENDED, cookieOf } from "./kit.ts";
 import { AUTHORIZE_PATH, approvePage, errorPage, loginPage, page } from "./pages.ts";
 import { checkPassword, lockout } from "./password.ts";
 import type { Sessions } from "./session.ts";
-import type { Store, TokenRow } from "./store.ts";
+import type { TokenRow } from "./signin-records.ts";
+import type { Store } from "./store.ts";
 import { cleanText } from "../../protocol/src/shown-name.ts";
 
 /** Marks a browser the owner signed in on before: its wrong passwords are counted apart from everyone else's. */
@@ -23,11 +24,9 @@ const CODE_MS = 60_000;
 const PASSWORD_CHANGED = "The password changed just now. Type the new one.";
 const PENDING_MS = 10 * 60_000;
 const CLIENT_CACHE_MS = 5 * 60_000;
-export const CLIENT_DOC_BYTES = 16 * 1024;
 const CLIENT_FETCH_MS = 5_000;
-/** Client documents kept at once, and fetched at once: what anyone who can reach the page can make the host hold or ask. */
+/** Client documents kept at once. */
 const MAX_CLIENTS = 100;
-export const MAX_CLIENT_FETCHES = 4;
 
 interface SignInOptions {
   store: Store;
@@ -75,14 +74,12 @@ interface Code {
 export type Authorized = { hash: string; row: TokenRow };
 export type SignIn = ReturnType<typeof createSignIn>;
 
-const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-
 export function createSignIn(options: SignInOptions) {
   const { store, origin, replay } = options;
   const now = options.now ?? Date.now;
   const lookup = options.lookup ?? systemLookup;
   // A shell served from this machine (Alto's dashboard in dev) is a client only while the host is too.
-  const devHost = isLoopback(new URL(origin).hostname);
+  const devHost = clientLoopback(new URL(origin).hostname);
   const clients = new Map<string, { client: Client; at: number }>();
   let fetching = 0;
   const codes = new Map<string, Code>();
@@ -139,7 +136,7 @@ export function createSignIn(options: SignInOptions) {
       throw new Error("client_id isn't a URL.");
     }
     if (url.hash || url.username || url.password) throw new Error("client_id has a fragment or credentials.");
-    const local = url.protocol === "http:" && isLoopback(url.hostname);
+    const local = url.protocol === "http:" && clientLoopback(url.hostname);
     if (url.protocol !== "https:" && !(local && devHost))
       throw new Error("client_id is an https URL (http only for a shell on this machine, while this host is on it too).");
     if (fetching >= MAX_CLIENT_FETCHES) throw new Error("too many sign-ins are starting at once. Try again in a moment.");

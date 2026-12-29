@@ -1,3 +1,4 @@
+import type { CloudExports } from "../../platform/rpc";
 import { randomId } from "../../b64";
 import { typedSegments } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
@@ -97,7 +98,8 @@ const shown = (name: string) => fileName(name) ?? "Untitled";
 
 /** A name as a person may give it: one line, no "/", at most 120 characters, in the form names are kept in. Throws DriveError bad-name. */
 function cleanName(raw: unknown): string {
-  const name = typeof raw === "string" ? keptForm(raw).replace(/\s+/g, " ").trim() : "";
+  // No half of an emoji, as a title cut at its most can end in: see freeName.
+  const name = typeof raw === "string" ? keptForm(raw.replace(/\p{Cs}/gu, "")).replace(/\s+/g, " ").trim() : "";
   if (!name) throw new DriveError("Give it a name.", "bad-name");
   if (name.length > DRIVE_LIMITS.name) throw new DriveError(`Names are at most ${DRIVE_LIMITS.name} characters.`, "bad-name");
   // eslint-disable-next-line no-control-regex
@@ -731,9 +733,9 @@ export interface FileAt {
  * The file `segments` reach in the Drive of the person `handle` names, and what is under it: undefined when no one
  * has the handle, no file is there, or it names no LiveWorker. `exports`: the Worker's ctx.exports.
  */
-export async function fileAt(exports: any, handle: string, segments: string[]): Promise<FileAt | undefined> {
-  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
-  const hit: FileAt["hit"] | null = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
+export async function fileAt(exports: CloudExports, handle: string, segments: string[]): Promise<FileAt | undefined> {
+  const owner = await exports.Directory.getByName("all").userOf(handle, true);
+  const hit = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
   const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
   return owner && hit && ref ? { owner, hit, ref } : undefined;
 }
@@ -743,7 +745,7 @@ export async function fileAt(exports: any, handle: string, segments: string[]): 
  * (typedSegments). Undefined when it names none. Whoever asks must still be allowed to open it, and to hear its name: the
  * caller checks.
  */
-export async function fileAtAddress(exports: any, address: string): Promise<FileAt | undefined> {
+export async function fileAtAddress(exports: CloudExports, address: string): Promise<FileAt | undefined> {
   const at = partsOf(address);
   const found = at && (await fileAt(exports, at.handle, at.names));
   return found?.hit.rest.length ? undefined : found;
@@ -763,10 +765,10 @@ function partsOf(address: string): { handle: string; names: string[] } | undefin
  * none. Only for a person who opens it, in Alto or with its command line, once their role in that very file is checked: an
  * agent's token and git name an address for the file that is there now.
  */
-export async function filesOnceAt(exports: any, address: string): Promise<{ app: string; id: string; ref: LiveWorkerRef }[]> {
+export async function filesOnceAt(exports: CloudExports, address: string): Promise<{ app: string; id: string; ref: LiveWorkerRef }[]> {
   const at = partsOf(address);
-  const owner: string | null = at ? await exports.Directory.getByName("all").userOf(at.handle, true) : null;
-  const were: { app: string; id: string }[] = owner ? await exports.Drive.getByName(owner).movedFrom(at!.names) : [];
+  const owner = at ? await exports.Directory.getByName("all").userOf(at.handle, true) : null;
+  const were = owner ? await exports.Drive.getByName(owner).movedFrom(at!.names) : [];
   return were.flatMap((was) => {
     const ref = parseLiveWorkerId(was.id);
     return ref ? [{ ...was, ref }] : [];

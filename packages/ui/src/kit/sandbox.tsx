@@ -78,7 +78,7 @@ export function CodeOf({ files, at, onAt, named }: { files: SandboxFile[]; at: R
               <CopyButton text={open.text} label="Copy code" />
             </div>
           )}
-          <Code bare code={open.text} language={open.path.split(".").at(-1)} title={open.path} />
+          <Code bare code={open.text} language={open.path.split(/[./]/).at(-1)} title={open.path} />
         </div>
       </FilesSplit>
     )

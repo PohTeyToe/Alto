@@ -14,7 +14,7 @@ import { classesOf } from "../../files/picker/picker";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { driveChange, dropCloudTreeCache } from "../../files/listing/cloud-cache";
 import { discardByDid } from "../live-workers/calls";
-import { keptForm } from "../../../../../packages/protocol/src/file-names";
+import { keptForm, wholeCharacters } from "../../../../../packages/protocol/src/file-names";
 
 /** What Library asks about one on its way by the id it gave it, before that. `uploads` in alto.files.all() says this shell has it. */
 export const UPLOADING = "uploading:";
@@ -42,7 +42,7 @@ export interface Filling {
 /** What `file` becomes: its app, the name it goes by there, and how what is in it gets there. */
 export async function filling(file: File): Promise<{ app: { did: string; name: string }; name: string; fill(to: Filling, onShare: (share: number) => void, signal: AbortSignal): Promise<void> }> {
   // A Mac hands out a file's name decomposed: it goes by the form Alto keeps names in, in its app as in its folder.
-  const name = keptForm(file.name).replace(/[/\\\p{Cc}]/gu, "-").trim().slice(-MAX_NAME) || "Untitled";
+  const name = wholeCharacters(keptForm(file.name).replace(/[/\\\p{Cc}]/gu, "-").trim().slice(-MAX_NAME)).trim() || "Untitled";
   if (/.\.(md|markdown)$/i.test(name) && file.size <= MARKDOWN_BYTES) {
     const text = await textOf(file);
     if (text !== undefined) return { app: MARKDOWN, name: name.replace(/\.[^.]+$/, ""), fill: (to) => write(to, text) };

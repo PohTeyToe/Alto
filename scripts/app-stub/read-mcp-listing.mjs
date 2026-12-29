@@ -8,7 +8,7 @@ export async function readMcpListing(url, app = url) {
     });
     const text = await res.text();
     // A Streamable HTTP server may answer one message as an SSE stream: its first data line is the answer.
-    const data = res.headers.get("content-type")?.includes("text/event-stream") ? (/^data: ?(.*)$/m.exec(text)?.[1] ?? "") : text;
+    const data = res.headers.get("content-type")?.includes("text/event-stream") ? (/^data: ?([^\r\n]*)/m.exec(text)?.[1] ?? "") : text;
     let answer;
     try {
       answer = JSON.parse(data);

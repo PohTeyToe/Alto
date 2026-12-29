@@ -111,7 +111,7 @@ const inner = (b: Block): Block[] => {
   return Array.isArray(held) ? (held as Block[]).flatMap((c) => [c, ...inner(c)]) : [];
 };
 /** The content blocks of `messages`: each message's, and those they hold (never what a tool_use's input looks like). */
-export const blocksOf = (messages: unknown): Block[] =>
+const blocksOf = (messages: unknown): Block[] =>
   (Array.isArray(messages) ? messages : []).flatMap((m: { content?: unknown }) => (Array.isArray(m?.content) ? (m.content as Block[]) : [])).flatMap((b) => [b, ...inner(b)]);
 
 /**
@@ -158,7 +158,7 @@ export function usageTap(sse: boolean, seen: (usage: Usage, final: boolean) => v
   let rest = "";
   let usage: Usage = {};
   const read = (line: string) => {
-    const data = /^data: ?(.*?)\r?$/.exec(line)?.[1];
+    const data = /^data: ?(.*?)\r?$/s.exec(line)?.[1];
     if (!data) return;
     try {
       const event = JSON.parse(data) as { type?: string; message?: { usage?: Usage }; usage?: Usage };

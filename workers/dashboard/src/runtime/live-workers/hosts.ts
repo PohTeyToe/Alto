@@ -9,6 +9,7 @@
 // through CloudSide). The others are backends the shell is signed in to;
 // they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../../apps/install/cloud-bundles";
+import { wholeCharacters } from "../../../../../packages/protocol/src/file-names.ts";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId, type LiveWorkerRef, type Role } from "../../../../../packages/protocol/src/live-workers.ts";
 import type { ErrorReport } from "../../../../../packages/protocol/src/error-reports";
 
@@ -338,7 +339,8 @@ export async function createLiveWorker(
   // ?name=: what the new file is called (the name the user gave in New, else the app's; then " (2)", …),
   // ?folder=: where in their files (the cloud's Drive; the top when absent), and ?draft=1 for an unsaved draft.
   // ?exact=1: a person typed the name, so a taken one is refused ("name-taken"), not numbered.
-  const label = title ?? app.name;
+  // A title kept on this device before Dec 29, 2026 may end in half an emoji.
+  const label = wholeCharacters(title ?? app.name ?? "");
   const q = [home === "if-free" ? "home=if-free" : home ? "home" : "", draft && !home ? "draft=1" : "", label ? `name=${encodeURIComponent(label)}` : "", label && exact ? "exact=1" : "", folder ? `folder=${encodeURIComponent(folder)}` : "", once ? `once=${once}` : ""].filter(Boolean).join("&");
   const res = await cloud.fetch(`/actors/${name}${q ? `?${q}` : ""}`, { method: "POST", headers, signal });
   if (!res.ok) return res;

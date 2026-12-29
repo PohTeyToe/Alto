@@ -2,7 +2,7 @@
  * `alto`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
  * commands go by the app's command name: `alto board …` is the Board's tools over MCP through your workspace
  * (mcp/board-app.ts), and what isn't a tool yet runs in its built-in module (cli.ts, the Board CLI's commands as they were),
- * which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on MCP calls its tools
+ * which the `board` shim also runs; `alto <command> …` of a file attached here on MCP calls its tools
  * (surface.ts, mcp/app.ts).
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
@@ -90,15 +90,14 @@ Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's
 
 /** The entries of HELP that name `command` (its first line, `alto <command>` or `| <command>`, and the lines under it); all of it when none does. */
 export function helpFor(command: string): string {
-  const entries: string[][] = [];
-  for (const line of HELP.split("\n")) {
-    if (/^ {2}alto /.test(line)) entries.push([line]);
-    else if (/^ {10,}\S/.test(line) && entries.length) entries.at(-1)!.push(line);
-    else entries.push([]);
-  }
   const named = new RegExp(`(?:^ {2}alto |\\| )${command.replace(/[^\w-]/g, "")}(?:\\s|$)`);
-  const found = entries.filter((e) => e.length && named.test(e[0]!));
-  return found.length ? found.map((e) => e.join("\n")).join("\n") : HELP;
+  const lines: string[] = [];
+  let take = false;
+  for (const line of HELP.split("\n")) {
+    take = line.startsWith("  alto ") ? named.test(line) : take && /^ {10,}\S/.test(line);
+    if (take) lines.push(line);
+  }
+  return lines.join("\n") || HELP;
 }
 
 /**
@@ -201,14 +200,14 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
       const attached = await attachFile(rest, io);
       if (attached !== undefined) return await afterAttach(attached, io);
     }
-    if (command === "detach" && rest[0] && files()[rest[0]]) {
+    if (command === "detach" && rest[0] && Object.hasOwn(files(), rest[0])) {
       const all = files();
       delete all[rest[0]];
       saveFiles(all);
       io.out(`Detached ${rest[0]}.`);
       return 0;
     }
-    const file = files()[command];
+    const file = Object.hasOwn(files(), command) ? files()[command] : undefined;
     if (file) {
       if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "alto-cli", version: CLI_VERSION });
       io.err(`alto: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
@@ -276,7 +275,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(command)) throw new Usage(`${JSON.stringify(command).slice(0, 40)} isn't a name: up to 32 lowercase letters, digits and dashes, starting with a letter.`);
   const all = files();
   if (TAKEN.has(command)) throw new Usage(`${command} is one of alto's own commands: attach it with --as <name>.`);
-  if (all[command] && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
+  if (Object.hasOwn(all, command) && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
   const entry: FileEntry = {
     url: found.url,
     app: found.app,

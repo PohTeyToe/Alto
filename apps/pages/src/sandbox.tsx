@@ -52,10 +52,14 @@ export function pageOf(files: SandboxFile[]): string {
     script.removeAttribute("src");
     script.textContent = file.text;
   }
+  const typeOf = (path: string) => {
+    const ext = path.split(".").pop()!.toLowerCase();
+    return Object.hasOwn(TYPES, ext) ? TYPES[ext] : "text/plain";
+  };
   for (const el of doc.querySelectorAll("[src], link[href]")) {
     const at = el.hasAttribute("src") ? "src" : "href";
     const file = named(el.getAttribute(at));
-    if (file) el.setAttribute(at, `data:${TYPES[file.path.split(".").pop()!.toLowerCase()] ?? "text/plain"};charset=utf-8,${encodeURIComponent(file.text)}`);
+    if (file) el.setAttribute(at, `data:${typeOf(file.path)};charset=utf-8,${encodeURIComponent(file.text)}`);
   }
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }

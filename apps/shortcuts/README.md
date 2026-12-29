@@ -22,7 +22,7 @@ and **Result** preserves the review. If a run fails, **Previous run** keeps the 
 and its checkmarks. The next successful run resets the checkboxes. Switching shortcuts or reloading
 clears the review.
 
-**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`.
+**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes` and nested ones like `1. - [ ] Book trip`.
 Like **Split text**, it treats Unicode line and paragraph separators as line breaks. It skips checked tasks
 and fenced code, including examples inside list items and quotes. A fence indented four or more
 columns past the text around the block stays inside it; where the opening fence is that deep itself,
@@ -31,7 +31,11 @@ count from the opening fence.
 **Save links** finds HTTP(S) links even when only a comma or semicolon separates them.
 For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
 `HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
-query parameters and fragments. Review links before sharing. They can still contain private information.
+query parameters and fragments. A link ends at either mark in a non-ASCII bracket pair such as
+`（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
+Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
+Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
+Review links before sharing. They can still contain private information.
 
 ## Make your own
 
@@ -52,21 +56,34 @@ as the same letter, even after **Replace text** or **Format each item**. Both ke
 they receive. **Count repeats** ignores case. In **Remove duplicates**, choose **Match case** to keep
 `É` and `é` separate.
 
+When ignoring case, **Filter items**, **Remove duplicates** and **Count repeats** match the micro
+sign (`µ`) and Greek mu (`μ`) just as **Replace text** does. For example, `5 µg` followed by `5 μg`
+gives `5 µg ×2` in **Count repeats**.
+
 In **Extract details**, **Email addresses** keeps addresses such as `नमस्ते@उदाहरण.भारत` and
-`person@example.xn--p1ai` whole. It skips an address if a combining mark starts it or follows
-punctuation. It leaves out a sentence’s final period and skips addresses with unsupported endings,
-such as `person@example.com7` or `person@example.xn--`.
+`person@example.xn--p1ai` whole. It skips the whole address if the part before `@` starts or ends
+with a dot or contains `..`. The same applies if a combining mark starts the address or follows
+punctuation. Hyphens can appear inside a domain label, as in `lee@daily-report.com`, but a hyphen
+at either end of a label rules out the whole address. It leaves out a sentence’s final period
+and a dash followed by a space, so `ann@example.org- note` gives `ann@example.org`.
+It skips addresses with a second `@` or unsupported endings such as `person@example.com7`
+or `person@example.xn--`.
 
 **#Tags** and **@Mentions** keep names with combining marks intact, including `#हिन्दी`,
 `@মিতা` and `@ana@भारत.भारत`.
 
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
-It keeps fractions such as `⅝` and mixed numbers such as `4⅜` as written.
+It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`) as written.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
+Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
 With an ordinary space and no currency symbol, `1 200` gives two items.
+
+In `+34 612 345 678,42`, the last group of three stays with the phone number and `42` is a
+separate item. In `+45 12 34 56 78 12,50`, the phone number ends at `78` and the next item is
+`12,50`. If the grouping is ambiguous, include the currency symbol, as in `12,50 €`.
 
 Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
 **Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the

@@ -209,7 +209,7 @@ export class Store {
     const { machine, agent, path } = input;
     const offset = Number(input.offset);
     if (typeof machine !== "string" || !MACHINE.test(machine)) throw new Refusal("bad-machine", "A machine is 1 to 64 letters, digits, dots, dashes or underscores.", 400);
-    const converter = typeof agent === "string" ? agentFiles[agent] : undefined;
+    const converter = typeof agent === "string" && Object.hasOwn(agentFiles, agent) ? agentFiles[agent] : undefined;
     if (!converter) throw new Refusal("bad-agent", `Tracelake reads ${Object.keys(agentFiles).join(" and ")}.`, 400);
     const role = typeof path === "string" && path.length <= MAX_PATH ? converter.roleOf(path) : undefined;
     if (!role) throw new Refusal("bad-path", `${String(path).slice(0, 100)} isn't one of ${agent}'s session files.`, 400);

@@ -156,7 +156,8 @@ export class ServerRepo {
     return (await this.refs()).head;
   }
   async head(branch: string): Promise<string | undefined> {
-    return (await this.refs()).branches[branch];
+    const { branches } = await this.refs();
+    return Object.hasOwn(branches, branch) ? branches[branch] : undefined;
   }
   async setDefaultBranch(branch: string) {
     await this.post("/default", { branch });

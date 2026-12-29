@@ -11,6 +11,10 @@ both changed the same words both versions stand, one below the other
 (`alto-ui/lay-blocks`). An agent's edit replaces the block. The editor is Lexical (`src/editor.ts`); a
 block's words are inline Markdown (`shared/doc.ts` says how).
 
+- **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
+  markers at the start of any line in a paragraph. For example, `1. FC Köln`
+  becomes `1\. FC Köln` even after a line break. Import and plain-text paste
+  remove the escape and keep each nonblank line as a separate paragraph.
 - **Markdown lists and quotes.** When you copy or download Markdown, Pages
   indents each extra line of a list's item to stand under its text: two spaces
   after `- `, three after `1. `. Import and paste keep those lines in the same
@@ -23,11 +27,19 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text.
+- **HTML lists.** When you copy whole blocks or download a web page, each list
+  row keeps its indentation even if the first row is nested or the list skips
+  a level.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
   The same goes for any block over 20,000 characters, as the page's file counts
   them: a table with the quotes around its cells, a sandbox with all its files.
+- **HTML grids.** In Markdown, adjacent `html grid` fences form columns in one
+  row. One blank line starts a new row. Two or more start a new grid.
+  If the name after `html grid` exceeds 80 UTF-16 code units,
+  Pages stops the Markdown import or plain-text paste and shows which line
+  to edit. An emoji can count as more than one unit.
 - **Subpages and links.** A page can be inside another (its `parent`), and a
   link can go to another of the person's pages (`page:<file id>`). Markdown
   links can have balanced parentheses in the address, as in

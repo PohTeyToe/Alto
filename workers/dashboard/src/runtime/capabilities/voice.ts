@@ -141,6 +141,8 @@ const device: VoiceProvider = {
     // recognizers, each on the shell's mic track. Without the track, Chrome opens a second capture of its own, which
     // can fail beside the shell's.
     const begin = () => {
+      // Ended while this was starting: without the track the browser would open the microphone itself.
+      if (ctx.track.readyState === "ended") return;
       const rec = new SR();
       current = rec;
       rec.lang = language;
@@ -297,13 +299,15 @@ const elevenlabs: VoiceProvider = {
     });
     worklet.port.start();
 
+    const trackEnded = () => ctx.track.readyState === "ended";
     const connect = async () => {
+      if (stopped || trackEnded()) return;
       const res = await fetch(TOKEN_URL, { method: "POST", headers: { "xi-api-key": key } });
       if (res.status === 401 || res.status === 403)
         throw new CapabilityError("not-configured", `ElevenLabs refused the key in ${VOICE_SETTINGS} (it needs Speech to Text access).`);
       if (!res.ok) throw new CapabilityError("provider", `ElevenLabs didn't give a transcription token (${res.status}).`);
       const { token } = (await res.json()) as { token: string };
-      if (stopped) return;
+      if (stopped || trackEnded()) return;
       const params = new URLSearchParams({
         model_id: "scribe_v2_realtime",
         audio_format: "pcm_16000",
@@ -418,7 +422,7 @@ function readOptions(o: unknown): VoiceOptions {
   return { language, keyterms };
 }
 
-/** Sessions listening now, per app DID, so revoking the mic stops them. */
+/** Sessions listening or about to, per app DID, so revoking the mic stops them. */
 const live = new Map<string, Set<() => void>>();
 
 export function stopVoice(did: string) {
@@ -560,6 +564,8 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
       if (!(await allowed())) throw new CapabilityError("denied", "The microphone is turned off for this app. Turn it on in Alto Settings.");
       // Stopped (or the frame closed) while the prompt was up: the mic never opens.
       if (over) return;
+      if (!live.has(did)) live.set(did, new Set());
+      live.get(did)!.add(stop);
       const { provider, fallback } = await pickProvider();
       if (over) return;
       const mic = await openMic();
@@ -592,8 +598,6 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
       if (over) return void stopProvider();
       disposers.push(() => void stopProvider());
       finish = stopProvider;
-      if (!live.has(did)) live.set(did, new Set());
-      live.get(did)!.add(stop);
     } catch (err) {
       end(
         err instanceof CapabilityError

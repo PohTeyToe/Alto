@@ -30,6 +30,7 @@ import { cliInstallLine } from "./page/cli-line.ts";
 import { LanguageModel } from "./page/language-model.ts";
 import { experimentalHosts } from "./experimental-hosts.ts";
 import { experimentalAssistant } from "./experimental-assistant.ts";
+import { experimentalSite } from "./page/experimental-site.ts";
 import { directSocket } from "./page/dbat.ts";
 import { controlCall } from "../../protocol/src/shell-calls.ts";
 import { leaving } from "./page/leaving.ts";
@@ -789,8 +790,8 @@ export const alto = {
   drafts,
   /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
-  /** @experimental These may change or go at any time, without notice. `hosts` is private: no app but Alto's own gets an answer. */
-  experimental: { hosts: experimentalHosts(hostsLine, capError), assistant: experimentalAssistant(assistantLine, capError) },
+  /** @experimental These may change or go at any time, without notice. `hosts` is private: no app but Alto's own gets an answer. `site`: what the website that embeds this app offers it. */
+  experimental: { hosts: experimentalHosts(hostsLine, capError), assistant: experimentalAssistant(assistantLine, capError), site: experimentalSite },
 };
 
 export default alto;

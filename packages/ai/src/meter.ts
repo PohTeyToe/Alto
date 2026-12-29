@@ -95,7 +95,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown } & Outpu
 }
 
 /** One attempt of a call Anthropic's server-side fallback served: its model when named, and what it used. */
-type Attempt = { type: string; model?: string; usage: AiUsage };
+type Attempt = { type: string; model?: string; usage: { inputTokens: { noCache: number; cacheRead: number; cacheWrite: number }; outputTokens: number } };
 
 const anthropicOf = (meta: unknown) =>
   (meta && typeof meta === "object" ? (meta as { anthropic?: unknown }).anthropic : undefined) as { to?: { model?: string }; iterations?: unknown } | undefined;
@@ -115,7 +115,7 @@ function fallbackAttempts(meta: unknown): Attempt[] | undefined {
     out.push({
       type,
       ...(typeof i.model === "string" && i.model ? { model: i.model } : {}),
-      usage: { inputTokens: { noCache: tokenCount(i.inputTokens), cacheRead: tokenCount(i.cacheReadInputTokens), cacheWrite: tokenCount(i.cacheCreationInputTokens) }, outputTokens: tokenCount(i.outputTokens) } as AiUsage,
+      usage: { inputTokens: { noCache: tokenCount(i.inputTokens), cacheRead: tokenCount(i.cacheReadInputTokens), cacheWrite: tokenCount(i.cacheCreationInputTokens) }, outputTokens: tokenCount(i.outputTokens) },
     });
   }
   return out;
@@ -125,11 +125,11 @@ function fallbackAttempts(meta: unknown): Attempt[] | undefined {
 function attemptsUsage(attempts: Attempt[]): AiUsage {
   let noCache = 0, cacheRead = 0, cacheWrite = 0, out = 0;
   for (const { usage } of attempts) {
-    const i = usage.inputTokens as { noCache: number; cacheRead: number; cacheWrite: number };
+    const i = usage.inputTokens;
     noCache += i.noCache;
     cacheRead += i.cacheRead;
     cacheWrite += i.cacheWrite;
-    out += usage.outputTokens as number;
+    out += usage.outputTokens;
   }
   return { inputTokens: { total: noCache + cacheRead + cacheWrite, noCache, cacheRead, cacheWrite }, outputTokens: { total: out } };
 }

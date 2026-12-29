@@ -2,7 +2,7 @@
 import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
-import { canMove, canShare, goesForGood, isDraft, ownsFile } from "alto-ui/files";
+import { canMove, canRename, canShare, goesForGood, isDraft, ownsFile, withoutTrashed } from "alto-ui/files";
 import { fileSearch, moveTargets, type SortBy } from "./group";
 
 export type View = { level: "hosts" } | { level: "host"; host: string; folder: string } | { level: "trash"; host: string };
@@ -202,7 +202,7 @@ export function fileItems(f: IndexedFile): Item[] {
   const owner = ownsFile(index, f);
   return [
     { label: `Open in ${f.app.name}`, run: () => openFile(f) },
-    ...(owner || (f.host === "device" && !f.workspace) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
+    ...(canRename(index, f) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
     ...(canMove(index, f) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
     ...(canShare(index, f) ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
     ...(f.url ? [{ label: "Copy file address", run: () => void copyLink(f) }] : []),
@@ -336,8 +336,7 @@ export async function loadTrash() {
     else if (status === trashStatus) status = "";
     trashStatus = unread;
     // What is in Trash isn't in its folder any more, though the list was read before.
-    const gone = new Set(trash.map((t) => t.key));
-    if (index) index = { ...index, files: index.files.filter((f) => !gone.has(f.key)) };
+    if (index) index = withoutTrashed(index, trash);
   } catch (e) {
     if (n !== trashReads) return;
     trash = [];

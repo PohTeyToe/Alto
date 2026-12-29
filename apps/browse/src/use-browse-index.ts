@@ -1,6 +1,7 @@
 // Loading Browse's file index and Trash from the shell, polling while hosts or apps are still answering, and reading per-app metadata on demand.
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
+import { withoutTrashed } from "alto-ui/files";
 import { type Toast } from "alto-ui/kit";
 import { askFor, canSay, onSaid, readTools, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,11 +29,7 @@ export function useBrowseIndex(say: Say) {
   const [binned, setBinned] = useState<TrashedFile[] | "failed">();
   const trash = Array.isArray(binned) ? binned : NO_TRASH;
   // What is in Trash isn't in its folder any more, though the list may have been read before.
-  const index = useMemo(() => {
-    if (!listed) return;
-    const gone = new Set(trash.map((t) => t.key));
-    return { ...listed, files: listed.files.filter((f) => !gone.has(f.key)) };
-  }, [listed, trash]);
+  const index = useMemo(() => listed && withoutTrashed(listed, trash), [listed, trash]);
   const [failed, setFailed] = useState<string>();
 
   /** Listings started: only the newest one's answer shows (an older one may answer after a change). */

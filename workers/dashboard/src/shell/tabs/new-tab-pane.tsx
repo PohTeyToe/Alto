@@ -15,6 +15,7 @@ import { useNavigate } from "react-router";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { canDictate, listen } from "alto-ui/listen";
+import { oneLine } from "alto-ui/one-line";
 import { TagField, type TagBox } from "alto-ui/kit/tag-field";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
@@ -64,9 +65,6 @@ type Use = { name: string; icon: Exclude<AnyIcon, string>; color: string; about:
 const SEARCH: Use = { name: "Search", icon: Search01Icon, color: "#2f6fe0", about: "Find or open", hint: "Search", go: "Open" };
 const CHAT: Use = { name: "Chat", icon: BubbleChatIcon, color: "#7c4dcf", about: "Ask the assistant", hint: "Ask anything", go: "Ask", chat: true };
 const USES: Use[] = [SEARCH, CHAT];
-
-/** A search is one line, whatever was pasted. */
-const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ");
 
 /** A round button in the field. */
 const inField = "grid place-items-center flex-none size-8 p-0 border-0 rounded-full outline-none";
@@ -241,6 +239,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     setHearing(
       listen({
         into: field.current!,
+        // A search is one line, whatever was pasted.
         write: (text) => (setQuery(chat ? text : oneLine(text)), setPicked(undefined)),
         ended: (problem) => {
           setHearing(undefined);

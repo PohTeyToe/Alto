@@ -1,5 +1,5 @@
 // Refuses a push to main after which the App Store's catalog disagrees with the apps, or with the entries copied from it
-// (workers/dashboard/src/apps/catalog/public-apps.ts): the dashboard's build refuses it too
+// (FOR_EVERYONE). The dashboard's build refuses it too
 // (checkCatalog, which this runs), but only once it is on main, where it stops every deploy.
 //   node scripts/checks/catalog.mjs <from> <to>   <from>: main as it is; <to>: the commit pushed to it
 // It reads <to>, not the working tree. That is main after the push: git takes only a push that has main's last commit in
@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 
 const [from, to] = process.argv.slice(2);
 const PUBLIC = "workers/dashboard/public";
+const CATALOG = "scripts/apps/app-catalog.ts";
 /** What checkCatalog reads, and the code it runs. */
 const READS = [
   `${PUBLIC}/apps`,
@@ -22,7 +23,7 @@ const READS = [
   "workers/dashboard/explore/categories.ts",
   "workers/dashboard/src/apps/catalog/public-apps.ts",
   "packages/app-bundle/src",
-  "scripts/apps/app-icons.ts",
+  CATALOG,
 ];
 
 /** Whether the push changes any of it. A push that doesn't goes through, also while main is wrong already. */
@@ -41,7 +42,7 @@ if (touched()) {
   try {
     const files = execFileSync("git", ["archive", "--format=tar", to, "--", "package.json", ...READS], { maxBuffer: 1 << 29 });
     execFileSync("tar", ["-xf", "-", "-C", dir], { input: files });
-    const { checkCatalog } = await import(pathToFileURL(join(dir, "scripts/apps/app-icons.ts")).href);
+    const { checkCatalog } = await import(pathToFileURL(join(dir, CATALOG)).href);
     process.chdir(dir);
     checkCatalog(PUBLIC);
   } catch (e) {

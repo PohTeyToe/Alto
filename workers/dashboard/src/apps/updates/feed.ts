@@ -34,7 +34,7 @@ const withStable = (app: FeedFields) => ({ ...app, updateUrl: app.followsUrl ? u
 export function currentChannel(app: FeedFields): string {
   if (app.updates?.customFeed) return "custom";
   const c = app.updates?.channel;
-  return c && app.channels?.[c] ? c : DEFAULT_CHANNEL;
+  return c && app.channels && Object.hasOwn(app.channels, c) ? c : DEFAULT_CHANNEL;
 }
 
 /** The feed this device follows for the app: a custom URL, its channel's, or the stable one (withStable). */

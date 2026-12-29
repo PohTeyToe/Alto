@@ -46,7 +46,7 @@ export const RUN = {
 export const MCP_INSTRUCTIONS =
   "Bakeoff runs coding agents on prompts, each in a fresh empty repository or on a base (a public git repository, or another run's files), and keeps what each built. start queues a run; craft queues Craft Anything on a request (rebuilding a web address, or from the request alone), and answer answers its questions; list and get read them; play makes a finished run's output an Alto app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, the agent's own session files with add_trace, a craft run's progress with progress and its check pictures with add_image, a convert or craft run's signed app with add_app, and ends the run with finish.";
 
-export interface BakeoffMcpDeps {
+interface BakeoffMcpDeps {
   state: State;
   file: BakeoffFile;
   runOf: (id: unknown) => Run;

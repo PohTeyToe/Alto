@@ -1,3 +1,8 @@
+export const CLIENT_DOC_BYTES = 16 * 1024;
+export const MAX_CLIENT_FETCHES = 4;
+
+export const clientLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+
 /** Any origin, no credentials: a shell anywhere may call; only its token and key make a call stand. */
 export function cors(): Record<string, string> {
   return { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };

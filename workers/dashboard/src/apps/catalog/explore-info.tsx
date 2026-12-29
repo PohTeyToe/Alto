@@ -4,12 +4,14 @@
 // what Explore's own row does. It is drawn in Layout's place beside the page (BesidePage), out of the
 // scrolling page and of its styles.
 import "alto-ui/kit/motion.css?scoped=app-info";
+import "alto-ui/kit/buttons.css?scoped=app-info";
 import "alto-ui/kit.css?scoped=app-info";
 import "alto-ui/app-info.css?scoped=app-info";
 import { ago } from "alto-ui/ago";
 import { AppInfo, AppInfoSkeleton, AppPicture, Fact, sentence, type Thing } from "alto-ui/app-info";
 import { answerWith, askFor, canSay, customLimitText, onSaid, readTools, type ListedApp } from "alto-ui/app-info/says";
 import { extOf } from "../../components/file-name";
+import { usePictureOf } from "../../components/icon-set";
 import { formatSize } from "alto-ui/files";
 import { SkeletonReveal } from "alto-ui/kit";
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
@@ -99,7 +101,7 @@ const ofRow = ({ did, name, icon, publisher, description, category, soon }: App)
 });
 
 /** The files of `app`, by the DID of the person's own copy, which may still be on its old one: the last opened first, with what Library says of each and of those that aren't here. */
-function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (f: HomeFile) => void): { things: Thing[]; coming?: boolean; unread?: string } {
+function filesOf(tree: FileTree | Error | undefined, { did, icon }: ListedApp, open: (f: HomeFile) => void): { things: Thing[]; coming?: boolean; unread?: string } {
   if (!tree) return { things: [], coming: true };
   if (tree instanceof Error) return { things: [], unread: "Couldn't list its files." };
   const files = tree.files.filter((f) => f.app.bundleId === did).sort((a, b) => (b.at ?? b.updated ?? 0) - (a.at ?? a.updated ?? 0));
@@ -112,7 +114,7 @@ function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (
         id: f.key,
         name: f.title,
         ext: extOf(f),
-        picture: <AppPicture app={f.app} size={18} />,
+        picture: <AppPicture app={{ name: f.app.name, icon: icon ?? f.app.icon }} size={18} />,
         end: known ? sentence(known) : f.draft ? "Draft" : hostLabel(f.host),
         onPress: () => open(f),
       };
@@ -207,6 +209,7 @@ function AskDialog({ ask, onClose }: { ask: Asked; onClose: () => void }) {
 /** `add` and `adding`: as its button in the list. `onShow`: another app's info, here. */
 export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }: { shown: Shown; add: (app: App) => void; adding: (app: App) => boolean; onShow: (to: Shown) => void }) {
   const signedIn = useAccount().status === "signed-in";
+  const pictureOf = usePictureOf();
   const { row, setRow, read } = useRow(did);
   const { launch, goFromHere } = useOpenApp(failed);
   const pinned = usePinned();
@@ -216,10 +219,11 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
   // What was asked of it says more in the rows above: whether its publisher is checked, and whether it has a start page.
   const [, heard] = useReducer((n: number) => n + 1, 0);
   useEffect(() => onSaid(heard), []);
-  const app = useMemo((): ListedApp | undefined => {
-    const known = row?.app;
-    return known ? { ...known, icon: known.icon ?? listed?.icon } : row && listed ? ofRow(listed) : undefined;
+  const known = useMemo((): ListedApp | undefined => {
+    const said = row?.app;
+    return said ? { ...said, icon: said.icon ?? listed?.icon } : row && listed ? ofRow(listed) : undefined;
   }, [row, listed]);
+  const app = known && { ...known, icon: pictureOf(known.did, known.icon) };
   const said = !!row?.app;
   useEffect(() => {
     if (!said || !app || app.soon) return;
@@ -252,7 +256,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
               meta={
                 <>
                   {listed?.needs && <Fact name="Needs">{sentence(listed.needs)}</Fact>}
-                  {!said && listed?.apis && <Fact name="May use">{listed.apis.map((api) => USES[api] ?? api).join(", ") || "Nothing"}</Fact>}
+                  {!said && listed?.apis && <Fact name="May use">{listed.apis.map((api) => (Object.hasOwn(USES, api) ? USES[api] : api)).join(", ") || "Nothing"}</Fact>}
                 </>
               }
               open={!app.away ? () => void launch(app.key.slice("app:".length)) : said ? () => void openOther(app.key).then(goFromHere(), failed) : undefined}

@@ -79,12 +79,10 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
       let whole = wholes.get(path);
       if (!whole || offset === 0) wholes.set(path, (whole = { size: 0, parts: [] }));
       if (offset !== whole.size) return { status: 409, expected: whole.size };
-      whole.parts.push(new Uint8Array(chunk));
+      // Only a chunk kept for a later call needs its own copy.
       whole.size += chunk.length;
       if (complete) {
-        const all = new Uint8Array(whole.size);
-        let at = 0;
-        for (const p of whole.parts) all.set(p, (at += p.length) - p.length);
+        const all = offset === 0 ? chunk : Buffer.concat([...whole.parts, chunk], whole.size);
         whole.parts = [];
         whole.text = new TextDecoder().decode(all);
         if (!path.endsWith(".meta.json")) {
@@ -99,7 +97,7 @@ export function createTrace(session: string, kind: Kind = kinds["claude-code"]):
             emit(log);
           }
         }
-      }
+      } else whole.parts.push(new Uint8Array(chunk));
       return { status: 200, acked: whole.size };
     },
     acked: (path) => logs.get(path)?.ingest.acked ?? wholes.get(path)?.size ?? 0,

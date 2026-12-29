@@ -29,6 +29,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await worker!.fetch(path, init);
   const body = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok) throw new Error(body?.message ?? `Harvest answered ${res.status}.`);
+  // A write is answered once it is saved: its answer cut off is no failure.
+  if (!body && !init.method) throw new Error("Harvest's answer didn't arrive whole.");
   return body as T;
 }
 
@@ -38,6 +40,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   const [view, setView] = useState<View>(start.view);
   const [page, setPage] = useState<Page>();
   const [board, setBoard] = useState<Dashboard>();
+  /** The source and view that `page` or `board` was read for: another's stays on screen while this one's comes. */
+  const [readFor, setReadFor] = useState<string>();
   const [problem, setProblem] = useState(startProblem);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   /** Items read whole (their whole text and history), on opening one. */
@@ -70,7 +74,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** A state's items of a source: most severe first for errors and perf, newest first for review. */
   const itemsPath = (s: Source, state: State, before?: number) => `/items?state=${state}&source=${s}${s === "review" ? "" : "&sort=severity"}${before !== undefined ? `&before=${before}` : ""}`;
 
-  async function load(s: Source, v: View) {
+  /** Reads the tab again, `count` pages of it. Only this clears `problem`: then all that shows is as it is now. */
+  async function load(s: Source, v: View, count = pages.current) {
     const n = ++loads.current;
     if (v === "overview") {
       const d = await call<Dashboard>(`/dashboard?source=${s}`);
@@ -78,13 +83,15 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       setBoard(d);
     } else {
       let p = await call<Page>(itemsPath(s, v));
-      for (let n = 1; n < pages.current && p.next !== undefined; n++) {
+      for (let n = 1; n < count && p.next !== undefined; n++) {
         const more = await call<Page>(itemsPath(s, v, p.next));
         p = { ...more, items: [...p.items, ...more.items] };
       }
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
+      pages.current = count;
       setPage(p);
     }
+    setReadFor(`${s} ${v}`);
     setProblem(undefined);
     // An item open stays whole as it changes: its history grows.
     for (const id of open) void loadWhole(id);
@@ -115,6 +122,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     // again, one more of them, against the list as it is now.
     const n = loads.current;
     try {
+      // The list may be behind: all of it again, with the older page.
+      if (problem) return await load(s, v, pages.current + 1);
       const more = await call<Page>(itemsPath(s, v, page.next));
       if (shown.current.source !== s || shown.current.view !== v) return;
       pages.current++;
@@ -145,13 +154,16 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     sending.current.add(item.id);
     setSent((x) => x + 1);
     try {
-      await call(`/items/${encodeURIComponent(item.id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mark) });
+      try {
+        await call(`/items/${encodeURIComponent(item.id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mark) });
+      } catch (e) {
+        return failedAs(item.id, errorText(e));
+      }
       failedAs(item.id);
       // The field closes only if it still holds what was sent: words typed since stay.
       setAsking((a) => (a?.id === item.id && a.to === to && a.note.trim() === (note ?? "") ? undefined : a));
-      await load(shown.current.source, shown.current.view);
-    } catch (e) {
-      failedAs(item.id, errorText(e));
+      // It is saved: a list that can't be read again is said above it.
+      await load(shown.current.source, shown.current.view).catch((e: unknown) => setProblem(errorText(e)));
     } finally {
       sending.current.delete(item.id);
       setSent((x) => x + 1);
@@ -199,7 +211,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
 
   const note = (text: ReactNode) => <p className="py-6 text-center text-muted-foreground">{text}</p>;
   let body: ReactNode = null;
-  if (problem) body = note(problem);
+  if (problem && readFor !== `${source} ${view}`) body = note(problem);
   else if (view === "overview" && board) body = <Overview dashboard={board} onShow={(s, v) => void show(s, v)} renderItem={renderItem} />;
   else if (view !== "overview" && page) {
     body = (
@@ -220,6 +232,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
         {worker && <Live worker={worker} onChange={() => void load(shown.current.source, shown.current.view).catch((e: unknown) => setProblem(errorText(e)))} />}
       </ViewHeader>
       <main aria-live="polite" className="mx-auto max-w-3xl px-gutter pt-1 pb-6">
+        {problem && body && readFor === `${source} ${view}` && note(problem)}
         {body}
       </main>
       {worker && <HowAgentsPost worker={worker} />}

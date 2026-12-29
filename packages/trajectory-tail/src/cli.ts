@@ -28,12 +28,9 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { kinds } from "./agents.ts";
-import { listen } from "./host.ts";
 import { defaultStores, newestLog, sessionOf, sessionOfLog, type Found } from "./logs.ts";
-import { serveTraces } from "./serve.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
-import { verify } from "./verify.ts";
 
 const stores = defaultStores();
 const { projects } = stores;
@@ -77,6 +74,7 @@ async function serveCommand(args: string[]) {
     warm[name] = resolve(source.replace(/^~(?=\/|$)/, homedir));
   }
   const port = parsePort(values.port);
+  const { serveTraces } = await import("./serve.ts");
   buildViewer();
   const served = await serveTraces({ port, stores, viewer, fonts, warm, subagents: values.subagents, token: process.env.TRAJECTORY_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
   process.stdout.write(`trajectory-tail: serving at ${served.url}${Object.keys(warm).length ? ` (${Object.keys(warm).map((n) => `/${n}/`).join(", ")}, /<session id>/)` : " (/<session id>/)"}\n`);
@@ -88,6 +86,7 @@ async function watch(args: string[]) {
   if (positionals.length > 1 || positionals[0]?.trim() === "")
     throw new Error("watch accepts at most one nonempty session ID or log path.");
   let port = parsePort(values.port);
+  const { listen } = await import("./host.ts");
   buildViewer();
   const follow = positionals[0] === undefined;
   const find = (): Found | undefined => {
@@ -142,6 +141,7 @@ async function main() {
     if (positionals.length !== 1 || !positionals[0])
       throw new Error("verify requires exactly one log path.");
     const log = resolve(positionals[0]);
+    const { verify } = await import("./verify.ts");
     const ok = await verify({ log, runs, slice, rewind, seed, revive: values.revive });
     process.exit(ok ? 0 : 1);
   }

@@ -24,6 +24,7 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { addComment, apply, editComment, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, mediaOf, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
 import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "../../shared/tools";
 import { notDone } from "alto-ui/as-seen";
+import { isOneLine, oneLine } from "alto-ui/one-line";
 import { GIVING, isSeen, type Named, type Seen } from "../../shared/named";
 
 /**
@@ -83,21 +84,23 @@ export class Store {
     this.#sql(`INSERT OR REPLACE INTO named (id, data) VALUES (1, ?)`, JSON.stringify(named));
   }
 
+  // The title, the tags and what the skill says are read on one line each, also where an older version kept them on two:
+  // every edit that leaves them as they are would be refused, and Duplicate with it.
   title(): string {
-    return String(this.#sql(`SELECT title FROM page`)[0]?.title ?? "");
+    return oneLine(String(this.#sql(`SELECT title FROM page`)[0]?.title ?? ""));
   }
 
   /** What a list of pages shows of this one. */
   about(): About {
     const [row] = this.#sql(`SELECT title, icon, pinned, parent FROM page`);
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), pinned: !!row?.pinned, parent: String(row?.parent ?? "") };
+    return { title: oneLine(String(row?.title ?? "")), icon: String(row?.icon ?? ""), pinned: !!row?.pinned, parent: String(row?.parent ?? "") };
   }
 
   read(): Page {
     const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, look, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
     const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, look: JSON.parse(String(row?.look ?? "{}")) as PageLook, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], skill: typeof row?.skill === "string" ? row.skill : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
+    return { title: oneLine(String(row?.title ?? "")), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, look: JSON.parse(String(row?.look ?? "{}")) as PageLook, tags: [...new Set((JSON.parse(String(row?.tags ?? "[]")) as string[]).map(oneLine))], skill: typeof row?.skill === "string" ? oneLine(row.skill) : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
   }
 
   /** The ids of the files its media blocks show. */
@@ -209,7 +212,7 @@ const PagesHost = resource((file: PagesFile) => {
     },
     named({ name, title, giving }: Named, seen: Seen) {
       if (!(this.caller.claims as AltoClaims).roles.includes("owner")) throw new StatewireReject("Only the file's owner names it.", { code: "forbidden" });
-      if (!Array.isArray(giving ?? []) || (giving?.length ?? 0) > GIVING || ![name, title, ...(giving ?? [])].every((s) => typeof s === "string" && s.length <= MAX.title && !s.includes("\n"))) throw new StatewireReject("Send the name and the title.", { code: "invalid" });
+      if (!Array.isArray(giving ?? []) || (giving?.length ?? 0) > GIVING || ![name, title, ...(giving ?? [])].every((s) => typeof s === "string" && s.length <= MAX.title && isOneLine(s))) throw new StatewireReject("Send the name and the title.", { code: "invalid" });
       if (!isSeen(state, seen ?? {})) return false;
       if (seen.title !== undefined && title !== state.title) change({ title }, this.caller);
       state.named = { name, title, ...(giving && { giving }) };

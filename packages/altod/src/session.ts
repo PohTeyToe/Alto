@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { b64url, sha256 } from "./dpop.ts";
 import { cookieOf } from "./kit.ts";
+import { SQLITE_BUSY } from "./sqlite.ts";
 import type { Store } from "./store.ts";
 
 const SESSION_COOKIE = "__Host-altod_session";
@@ -15,8 +16,6 @@ const DAY_MS = 24 * 60 * 60_000;
 const IDLE_MS = 14 * DAY_MS;
 /** And this long after it began, however much it's used. Its cookie lasts as long: the stored end decides. */
 const MAX_MS = 90 * DAY_MS;
-
-const SQLITE_BUSY = 5;
 
 export type Sessions = ReturnType<typeof createSessions>;
 
