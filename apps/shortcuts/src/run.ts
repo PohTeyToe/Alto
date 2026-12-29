@@ -66,28 +66,42 @@ function columns(prefix: string) {
   return width;
 }
 
+/** The unchecked tasks, by the line: Markdown read whole would take an indented list for code. */
 function unchecked(text: string): string[] {
-  let fence: { marker: string; indent: number } | undefined;
   const tasks: string[] = [];
-  for (const line of text.split(/\r\n?|\n/)) {
-    if (fence?.indent) {
-      const start = line.search(/\S/);
-      if (start < 0) continue;
-      // Outdenting ends the list item. Four extra spaces make even a closing fence literal.
-      const indent = columns(line.slice(0, start)) - fence.indent;
-      if (indent >= 4) continue;
-      if (indent < 0) fence = undefined;
+  /** How many quote marks the lines before had, the columns where the text of each list item we are in starts, and the open fence. */
+  let quotes = 0;
+  let items: number[] = [];
+  let fence: { marker: string; indent: number } | undefined;
+  for (const whole of text.split(/\r\n?|\n/)) {
+    let line = whole;
+    let depth = 0;
+    // A ">" in an open fence is code, but for those of the quote it is in.
+    for (let mark; (!fence || depth < quotes) && (mark = /^\s*>[ \t]?/.exec(line)); depth++) line = line.slice(mark[0].length);
+    if (depth !== quotes) {
+      quotes = depth;
+      items = [];
+      fence = undefined;
     }
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (!line.trim()) continue;
+    const indent = columns(/^\s*/.exec(line)![0]);
+    const list = /^\s*(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}|$))+/.exec(line)?.[0];
     if (fence) {
-      if (marker?.startsWith(fence.marker) && line.trim() === marker) fence = undefined;
-      continue;
+      // Another item left of the fence's ends it. The code itself, and its closing fence, people also leave at the margin.
+      if (list && indent < fence.indent) fence = undefined;
+      else {
+        const marker = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+        // Four extra spaces make even a closing fence literal.
+        if (marker?.startsWith(fence.marker) && (!fence.indent || indent - fence.indent < 4)) fence = undefined;
+        continue;
+      }
     }
-    const list = /^(\s*(?:(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})+)(`{3,}(?=[^`]*$)|~{3,})/.exec(line);
-    if (list) fence = { marker: list[2], indent: columns(list[1]) };
-    else if (marker) fence = { marker, indent: 0 };
+    items = items.filter((start) => start <= indent);
+    if (list) items.push(columns(list));
+    const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(line.slice(list?.length ?? 0))?.[1];
+    if (marker) fence = { marker, indent: items.at(-1) ?? 0 };
     else {
-      const item = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
+      const item = /^\s*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
       if (item) tasks.push(item);
     }
   }
@@ -109,11 +123,6 @@ function today(now = new Date()) {
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// Steps can introduce new spellings after the note was normalized. Keep the first item's text for the result.
-function itemKey(item: string, matchCase = false) {
-  return (matchCase ? item : item.toLowerCase()).normalize("NFC");
-}
 
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
@@ -154,19 +163,26 @@ const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a
 const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
 // An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
-const areaCode = String.raw`0\d{2} (?:\d{3}[ -])?\d{4}`;
-const grouped = String.raw`${numberStart}\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`;
+const areaCode = String.raw`0[1-9]\d (?!\d{4}-\d{2}-\d{2})(?:\d{3}[ -])?\d{4}`;
+const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3}(?!\d))+`;
+const grouped = numberStart + groups;
+// “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
+const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups}|\d+)|\d{3}[–-](?!\d{3})${groups})`;
 const priceEnd = String.raw`(?:[.,]\d+)?${noCents}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
-const prefixed = String.raw`${currencyPrefix}(?:${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
+const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
 const amount =
-  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:${grouped}${priceEnd}|${plain}${currencySuffix}|` +
+  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix}|` +
   String.raw`(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?)(?![\ufe0f\u20e3])`;
 
 const phoneOrAmount = new RegExp(`${phone}|${amount}`, "gu");
-// A comma after hh:mm:ss can start a fractional second, unless the next digits start another date.
-const timestamp = /([\p{L}\p{M}\p{N}_])?(\d{4}-\d{2}-\d{2})[Tt]((?:[\p{L}\p{M}\p{N}_+-]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?=\d)(?!\d{4}-))*)/gu;
-const isoTime = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
+const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
+// A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
+const timestamp = new RegExp(
+  String.raw`([\p{L}\p{M}\p{N}_])?(\d{4}-\d{2}-\d{2})[Tt]((?:[\p{L}\p{M}\p{N}_+-]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?!\d{4}-\d{2}-)(?=\d+${offset}(?![\p{L}\p{N}])))*)`,
+  "gu",
+);
+const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?${offset}?$`);
 
 // Only look for amounts between timestamps. Even a malformed timestamp can otherwise give us its minutes or offset.
 function numbers(text: string) {
@@ -185,7 +201,7 @@ const emailLocal = String.raw`(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{
 const emailDomain = String.raw`(?:[\p{L}\p{N}-]+\.)+(?:\p{L}{2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
 const patterns = {
   // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
-  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!\.*[\p{L}\p{M}\p{N}_@-])`, "gu"),
+  emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
   tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
   mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
 };
@@ -248,7 +264,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
   const date = today();
   const title = shortcut.title.replaceAll("{date}", date).trim();
   if (!title) throw new RunError("Give your list a title before running.");
-  // One way to write each letter: a Mac may write "ä" as two characters, which look the same and never match.
+  // One way to write each letter, here and after each step: a Mac may write "ä" as two characters, which look the same and never match.
   let items = [input.normalize("NFC")];
   let length = items[0]!.length;
   let duplicates = 0;
@@ -274,7 +290,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "unique": {
         const seen = new Set<string>();
         items = items.filter((item) => {
-          const key = itemKey(item, step.matchCase);
+          const key = step.matchCase ? item : item.toLowerCase();
           if (seen.has(key)) {
             duplicates++;
             return false;
@@ -334,7 +350,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       case "count": {
         const counted = new Map<string, { item: string; n: number }>();
         for (const item of items) {
-          const key = itemKey(item);
+          const key = item.toLowerCase();
           const seen = counted.get(key);
           if (seen) seen.n++;
           else counted.set(key, { item, n: 1 });
@@ -349,6 +365,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         break;
     }
     if (!items.length) throw new RunError("No items left. Check the text and separator.");
+    items = items.map((item) => item.normalize("NFC"));
     length = items.reduce((total, item) => total + item.length, 0);
     checkSize(length);
     counts.push(items.length);
