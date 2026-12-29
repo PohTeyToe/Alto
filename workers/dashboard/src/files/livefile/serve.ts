@@ -5,7 +5,7 @@
 // it. The socket reconnects by itself; every new connection starts with a
 // welcome that carries the file as it is, so the SDK can resend a write that
 // was lost.
-import { CloudError } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
 import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, WATCH, byteLength, type FileMessage } from "./protocol";
 import { liveFileInfo } from "./cloud";
 

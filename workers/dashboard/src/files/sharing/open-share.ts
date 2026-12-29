@@ -1,5 +1,5 @@
 import { getApp, type AppSummary } from "../../lib/apps";
-import { guestOf, loadAccount } from "../../lib/cloud";
+import { guestOf, loadAccount } from "../../account/session";
 import { isCloudDraft, saveFile } from "../picker/picker";
 import { OPEN_SHARE, type ShareAsk } from "../../shell/shell-actions";
 

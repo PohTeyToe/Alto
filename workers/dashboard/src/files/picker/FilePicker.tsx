@@ -9,7 +9,7 @@ import { AppIcon } from "../../components/AppIcon";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import type { InstalledApp } from "../../lib/apps";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { isServerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { amount } from "../../../../cloud/files/storage/person-storage";
 import { appWithBundleId } from "../../lib/apps";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";
 import { initials } from "./link-access";
 import { shownName } from "../../lib/shown-name";

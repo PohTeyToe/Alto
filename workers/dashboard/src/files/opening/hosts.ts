@@ -3,7 +3,7 @@ import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import type { InstalledApp } from "../../lib/apps";
 import { backendApp, liveWorkersByHost, type HostList } from "../../lib/backend";
-import { loadAccount } from "../../lib/cloud";
+import { loadAccount } from "../../account/session";
 import { getLiveFile, liveFilesOf, appsOnHosts, updateLiveFile } from "../../lib/live-files";
 import { askWithout, tellOther, type WithoutQuestion } from "../../shell/home/home-question";
 import { firstPartyDids } from "../../../app-moves";

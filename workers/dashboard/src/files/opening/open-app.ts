@@ -3,7 +3,7 @@ import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { getApp, type InstalledApp } from "../../lib/apps";
 import { pressedInAlto } from "../../lib/first-open";
 import { backendApp, newLiveWorker } from "../../lib/backend";
-import { CloudError } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
 import { findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, newLiveFile, rememberHome, type LiveFile } from "../../lib/live-files";
 import { firstClass } from "../picker/picker";
 import { startsAsDraft } from "../drafts/drafts";

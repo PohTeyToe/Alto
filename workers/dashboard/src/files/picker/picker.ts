@@ -15,9 +15,10 @@ import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, ty
 import { appManifest } from "../../apps/install/app-manifest";
 import { mayListFiles } from "../../lib/public-apps";
 import { dropTryFile } from "../../lib/try-list";
-import { CloudError, driveChange, dropCloudTreeCache, filesOfApp, loadAccount, WHOLE } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
+import { loadAccount } from "../../account/session";
 import { filesUnread } from "../listing/unread";
-import type { CloudFolder } from "../listing/cloud-tree";
+import { type CloudFolder, driveChange, dropCloudTreeCache, filesOfApp, WHOLE } from "../listing/cloud-tree";
 import { ownCloudFile, ownCloudTree } from "../listing/own-cloud";
 
 export interface PickRequest {
