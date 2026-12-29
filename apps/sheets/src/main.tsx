@@ -279,6 +279,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const undos = useRef<Step[]>([]);
   const redos = useRef<Step[]>([]);
+  const restoring = useRef<Step>(undefined);
+  const waitingUndos = useRef<Step[]>([]);
   const [beforeRefusal] = useState(() => new WeakMap<Step[], Step[]>());
   const [redoOrder] = useState(() => new WeakMap<Step, number>());
   const nextRedo = useRef(0);
@@ -404,6 +406,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /** Keeps a step to undo while its change is sent, and takes it back off the list if the file refuses it. */
   function track(step: Step, sent: Promise<unknown>, redone?: Step) {
+    waitingUndos.current = [];
     undos.current.push(step);
     if (undos.current.length > UNDO_STEPS) undos.current.shift();
     const previousRedos = redos.current;
@@ -466,6 +469,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   /** Takes a sort or a row move back (or makes it again) as a whole, or says why it can't. */
   function replayWhole(step: Exclude<Step, { kind: "cells" }>, back: boolean, to: { current: Step[] }) {
     const since = movesSince(moves, step.n);
+    const failed = (e: unknown) => setProblem(errorText(e));
+    function finishRestore() {
+      if (restoring.current !== step) return;
+      restoring.current = undefined;
+      const edit = waitingUndos.current[0];
+      if (edit?.kind === "cells" && edit.restored?.has(step.n)) redraw();
+      else waitingUndos.current = [];
+    }
     // Only earlier edits saw the rows as we've put them back. Keep every other move, including any made while we waited.
     function restored(inserted = false) {
       setProblem(undefined);
@@ -495,16 +506,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       for (const key of Object.keys(step.before)) changes[key] = asChange(step.before[key]);
       selectRange(step.g);
       ownMove.current = undefined;
-      commands.write(changes, step.after, moves.n).then(
-        () => restored(),
-        (e: unknown) => setProblem(errorText(e)),
-      );
+      restoring.current = step;
+      commands.write(changes, step.after, moves.n).then(() => restored(), failed).finally(finishRestore);
       return;
     }
     // Undoing an insert, or redoing a delete, deletes; the other two insert.
     const deleting = step.count > 0 === back;
     const n = Math.abs(step.count);
-    const failed = (e: unknown) => setProblem(errorText(e));
     if (deleting) {
       const g = since && rangeAfter({ r1: step.at, c1: 0, r2: step.at + n - 1, c2: MAX_COLS - 1 }, since);
       if (!g) return setProblem("Rows moved since, so those rows can't be found again to undo. Delete them yourself if they should go.");
@@ -540,6 +548,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const redos = to.current;
     const index = redos.length;
     const seen = moves.n;
+    restoring.current = step;
     commands
       .insertRows(step.at + 1, n, seen)
       .then(async ({ changed }) => {
@@ -550,8 +559,20 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         redraw();
         restored(changed !== 0);
       })
-      .catch(failed);
+      .catch(failed)
+      .finally(finishRestore);
   }
+
+  // Run each waiting Undo against the latest sheet, only while the same edits are still next.
+  useLayoutEffect(() => {
+    const next = waitingUndos.current[0];
+    if (!next) return;
+    if (editingRef.current || !canEdit || undos.current.at(-1) !== next) waitingUndos.current = [];
+    else if (!restoring.current) {
+      waitingUndos.current.shift();
+      replay(true);
+    }
+  });
 
   /** Undo (back) or redo a step: only the cells still as the step left them; someone else's change since stays. */
   function replay(back: boolean) {
@@ -567,6 +588,13 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {}, n: moves.n };
     for (const key of Object.keys(step.before)) {
       const at = addrAfter(key, since);
+      if (!at && back && restoring.current && step.n < restoring.current.n) {
+        // The row may be back once our sort or deletion is undone. Leave the whole edit on the stack until then.
+        from.current.push(step);
+        const next = from.current.at(-1 - waitingUndos.current.length);
+        if (next) waitingUndos.current.push(next);
+        return;
+      }
       if (!at) continue;
       const before = cellAfter(step.before[key], since);
       const after = cellAfter(step.after[key], since);
