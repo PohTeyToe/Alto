@@ -26,7 +26,7 @@ interface Fence {
   indent: number;
 }
 
-const OPEN = /^( {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})/;
+const OPEN = /^ {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})*(`{3,}|~{3,})/;
 /** A list item's marker, up to where its text starts. */
 const ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| |$)/;
 const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/;
@@ -37,21 +37,22 @@ const BREAK = /^---[ \t]*$/;
 const columns = (line: string) => (line.includes("\t") ? line.split("\t").reduce((left, right) => left + " ".repeat(4 - (left.length % 4)) + right) : line);
 
 /** The code fence open after `line`, given the one open before it (undefined: none). */
-function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
+function fenceAfter(fence: Fence | undefined, line: string, item = 0): Fence | undefined {
   if (!line.includes("```") && !line.includes("~~~")) return fence;
-  line = columns(line);
   if (fence) {
     const close = CLOSE.exec(line);
     if (!close || !close[2].startsWith(fence.mark)) return fence;
     // A closing fence can be indented up to three spaces past the start of the list item's content. People also leave it at the margin.
     return close[1].length - fence.indent <= 3 ? undefined : fence;
   }
+  // On a continuation line the fence can start up to three spaces past the item's text, just as it can end there.
+  line = line.slice(item);
   const open = OPEN.exec(line);
   if (!open) return;
-  const [start, prefix, mark] = open;
+  const [start, mark] = open;
   // A backtick fence's info string has no backtick: ```sum``` on its own line is inline code, as Markdown renders it.
   if (mark[0] === "`" && line.includes("`", start.length)) return;
-  return { mark, indent: prefix.trim() ? prefix.length : 0 };
+  return { mark, indent: item };
 }
 
 /**
@@ -77,8 +78,8 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
   const slides: Slide[] = [];
   let from = 0;
   let fence: Fence | undefined;
-  /** Where the text of the list item we are in starts (the outermost), or 0. While a fence is open, the item it opened in. */
-  let item = 0;
+  /** The outermost item governs slide breaks. A fence's indentation goes by the innermost item's text. */
+  const items: number[] = [];
   /** Whether the open fence is closed in its item, once a break asked. */
   let closes: boolean | undefined;
   let blank = true;
@@ -88,22 +89,28 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
     const next = Math.min(at + line.length + 1, deck.length);
     if (line.trim()) {
       const text = columns(line);
-      if (text.search(/[^ ]/) < item) {
-        // In an open fence, only one that can't close it tells that the item is over: people don't always indent the code in one.
-        const other = fence && OPEN.test(text) && fenceAfter(fence, line);
-        if (other) fence = undefined;
-        if (!fence) item = 0;
-      }
+      const start = text.search(/[^ ]/);
+      // In an open fence, only one that can't close it tells that the item is over: people don't always indent the code in one.
+      if (fence && start < (items[0] ?? 0) && OPEN.test(text) && fenceAfter(fence, text)) fence = undefined;
       if (!fence) {
         closes = undefined;
-        if (!item && !RULE.test(text)) item = ITEM.exec(text)?.[0].length ?? 0;
+        while (start < (items.at(-1) ?? 0)) items.pop();
+        let indent = items.at(-1) ?? 0;
+        if (!RULE.test(text.slice(indent))) {
+          for (let marker; (marker = ITEM.exec(text.slice(indent))); ) {
+            // A marker alone on its line still counts one space before the item's text.
+            indent += marker[0].length + (marker[0].endsWith(" ") ? 0 : 1);
+            items.push(indent);
+          }
+        }
       }
+      fence = fenceAfter(fence, text, items.at(-1));
     }
-    fence = fenceAfter(fence, line);
     // A break ends a list, and with it the code block somebody left open in its item.
+    const item = items[0];
     if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, all, i + 1))))) {
       fence = undefined;
-      item = 0;
+      items.length = 0;
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
       from = next;
     }
