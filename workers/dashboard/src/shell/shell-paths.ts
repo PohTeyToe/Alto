@@ -2,10 +2,7 @@
 // others with a 404 (worker.ts shellFile). Pure.
 import { cleanHandle } from "../lib/handles.ts";
 import { miniAt } from "../mini/apps.ts";
-import { PAGE_NAMES } from "./pages.ts";
-
-/** Those of them that show someone signed out what is on the device: its boards (apps), the assistant, Settings and the lists. */
-const GUEST_PAGES = ["apps", "agents", "library", "trash", "docs", "whats-new", "chat", "dev", "settings", "accounts"];
+import { GUEST_PAGES, LINKED, PAGE_NAMES } from "./pages.ts";
 
 /** Whether a path is one of GUEST_PAGES, or under it. */
 export const isGuestPage = (pathname: string): boolean => GUEST_PAGES.includes(pathname.split("/").find(Boolean)?.toLowerCase() ?? "");
@@ -32,13 +29,6 @@ export function handleAt(pathname: string): string | undefined {
     return undefined;
   }
 }
-
-/**
- * The shell's pages that a link anyone wrote may open. The iPhone apps' rule is made of this list and
- * the handles nobody can have (scripts/link-rule.mjs), and Alto for Mac's of a copy of what that prints:
- * never one that does something by its address alone (Settings, accounts, consent, a sign-in's way back, a dev build).
- */
-export const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "whats-new", "chat"];
 
 /** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, a person's page, or a file's address. */
 export function linkedPage(value: unknown): string | undefined {

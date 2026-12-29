@@ -8,8 +8,7 @@
 //                                             apps/alto-desktop/src/alto-links.json. Copy it there when a list changes.
 import { writeFileSync } from "node:fs";
 import { HANDLE_RE, RESERVED } from "../workers/dashboard/src/lib/handles.ts";
-import { PAGE_NAMES } from "../workers/dashboard/src/shell/pages.ts";
-import { LINKED } from "../workers/dashboard/src/shell/shell-paths.ts";
+import { LINKED, PAGE_NAMES } from "../workers/dashboard/src/shell/pages.ts";
 
 const rule = { linked: LINKED, pages: PAGE_NAMES, reserved: [...RESERVED].sort(), handle: HANDLE_RE.source };
 const [file] = process.argv.slice(2);

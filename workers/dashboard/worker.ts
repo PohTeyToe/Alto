@@ -726,7 +726,7 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 /**
  * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
  * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
- * (src/shell/shell-paths.ts GUEST_PAGES): the shell as it is with no account,
+ * (src/shell/pages.ts GUEST_PAGES): the shell as it is with no account,
  * and its code is served to run it. Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file
  * programs fetch is served to anyone.
  */
