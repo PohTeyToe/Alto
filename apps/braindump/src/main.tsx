@@ -23,7 +23,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
-import { below, lay } from "alto-ui/lay";
+import { below, lay, layAgain } from "alto-ui/lay";
+import { holds } from "alto-ui/rebase";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
 
@@ -380,13 +381,21 @@ function LocalDump({ storage }: { storage: string }) {
     return {
       // As the file does (Commands.write): over another window's newer text it isn't saved, and that is answered.
       write: async (text, base) => {
-        let wrote: Wrote = { rev: 0 };
+        let wrote: Wrote | undefined;
+        /** The text this one was written over; none where it wasn't taken. */
+        let over: string | undefined;
         change((s) => {
           const rev = s.rev ?? 0;
-          wrote = rev === base ? { rev: rev + 1 } : { rev, ...(s.text !== text && { text: s.text }) };
-          return rev === base ? { ...s, text, rev: rev + 1 } : s;
+          if (!wrote) {
+            wrote = rev === base ? { rev: rev + 1 } : { rev, ...(s.text !== text && { text: s.text }) };
+            if (rev === base) over = s.text;
+          }
+          if (over === undefined) return s;
+          if (rev === base && s.text === over) return { ...s, text, rev: rev + 1 };
+          // Laid again over what another window wrote since (alto-ui/shared-kept): it was answered as saved, so it stays, beside theirs.
+          return holds(over, text, s.text) ? s : { ...s, text: layAgain(over, text, s.text), rev: rev + 1 };
         });
-        return wrote;
+        return wrote!;
       },
       add: async (kind, title, items, alone) => {
         // Made once: a change may be laid again over what another window wrote. Two windows can make one in the same
