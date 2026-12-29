@@ -37,24 +37,6 @@ function violation(file, spec) {
   if (outsideShell.test(file) && target.startsWith(dashboard + "/") && !shellKept.test(target)) return "Put what two parts share in packages/protocol/src instead of importing the shell.";
 }
 
-function* dependencies(file, source, staticOnly = false) {
-  const { module, errors } = parseSync(file, source);
-  if (errors.length) throw new Error(file + ": " + errors[0].message);
-  for (const { entries, moduleRequest, start } of module.staticImports) {
-    const typeOnly = entries.length ? entries.every((e) => e.isType) : /^import\s+type\b/.test(source.slice(start, moduleRequest.start));
-    if (typeOnly) continue;
-    yield moduleRequest.value;
-  }
-  for (const { entries } of module.staticExports) {
-    for (const entry of entries) if (entry.moduleRequest && !entry.isType) yield entry.moduleRequest.value;
-  }
-  if (staticOnly) return;
-  for (const { moduleRequest } of module.dynamicImports) {
-    const name = source.slice(moduleRequest.start, moduleRequest.end);
-    if (/^(['"`])[^'"`]+\1$/.test(name) && !name.includes("${")) yield name.slice(1, -1);
-  }
-}
-
 const files = filesAt(ref, ["apps", protocol, ui + "/src", cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
 // Source files other repositories copy by name (the Board, a personal host): a listed one that moved fails here, so its line moves with it.
 const copied = filesAt(ref, ["packages/sdk", "packages/shell", "packages/app-bundle", "packages/protocol"], 8 << 20);
@@ -72,12 +54,28 @@ const modules = [...files.keys()].filter((file) => {
 });
 const imports = new Map();
 for (const [file, source] of readSources(files, modules, 64 << 20)) {
+  const { module, errors } = parseSync(file, source);
+  if (errors.length) throw new Error(file + ": " + errors[0].message);
+  const dependencies = new Set();
+  for (const { entries, moduleRequest, start } of module.staticImports) {
+    const typeOnly = entries.length ? entries.every((e) => e.isType) : /^import\s+type\b/.test(source.slice(start, moduleRequest.start));
+    if (typeOnly) continue;
+    dependencies.add(moduleRequest.value);
+  }
+  for (const { entries } of module.staticExports) {
+    for (const entry of entries) if (entry.moduleRequest && !entry.isType) dependencies.add(entry.moduleRequest.value);
+  }
+  // Cycles follow static imports only. UI also checks dynamic imports against its boundary.
   if (file.startsWith(dashboard + "/")) {
-    imports.set(file, new Set(dependencies(file, source, true)));
+    imports.set(file, dependencies);
     continue;
   }
-  if (file.startsWith(ui + "/src/")) imports.set(file, new Set(dependencies(file, source, true)));
-  for (const spec of new Set(dependencies(file, source))) {
+  if (file.startsWith(ui + "/src/")) imports.set(file, new Set(dependencies));
+  for (const { moduleRequest } of module.dynamicImports) {
+    const name = source.slice(moduleRequest.start, moduleRequest.end);
+    if (/^(['"`])[^'"`]+\1$/.test(name) && !name.includes("${")) dependencies.add(name.slice(1, -1));
+  }
+  for (const spec of dependencies) {
     const reason = violation(file, spec);
     if (reason) {
       console.error(`${file} imports ${spec}. ${reason}`);
