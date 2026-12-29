@@ -486,8 +486,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shell
       '@assistant-ui/trajectory':
-        specifier: 0.1.4
-        version: 0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.6
+        version: 0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.4))(supports-color@10.2.2)
       '@pierre/diffs':
         specifier: 1.7.3
         version: 1.7.3(@shikijs/themes@4.7.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1778,8 +1778,8 @@ importers:
         specifier: 0.9.29
         version: 0.9.29(@types/react@19.3.4)(react@19.3.1)
       '@assistant-ui/trajectory':
-        specifier: 0.1.4
-        version: 0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.6
+        version: 0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
       '@cloudflare/workers-types':
         specifier: '>=4'
         version: 5.20261217.1
@@ -1870,8 +1870,8 @@ importers:
         specifier: 0.9.29
         version: 0.9.29(@types/react@19.3.4)(react@19.3.1)
       '@assistant-ui/trajectory':
-        specifier: 0.1.4
-        version: 0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.6
+        version: 0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
       alto-ui:
         specifier: workspace:*
         version: link:../ui
@@ -2045,23 +2045,6 @@ packages:
       '@types/react':
         optional: true
       react:
-        optional: true
-
-  '@assistant-ui/trajectory@0.1.4':
-    resolution: {integrity: sha512-dQkPy/5Xkn67kaZ25Cc2X2+k4mwzSk79m7Weh2o48y/4QKXcyWtk6FrV+CA7cT8YZ7TpeepDCCwFvKO12y8DqA==}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^18 || ^19
-      react-dom: ^18 || ^19
-      statewire: ^0.38.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-      react:
-        optional: true
-      react-dom:
-        optional: true
-      statewire:
         optional: true
 
   '@assistant-ui/trajectory@0.1.6':
@@ -6049,29 +6032,6 @@ snapshots:
       '@types/react': 19.3.4
       react: 19.3.1
 
-  '@assistant-ui/trajectory@0.1.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
-    dependencies:
-      '@base-ui/react': 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/hast': 3.0.5
-      '@types/unist': 3.0.3
-      cmdfold: 0.2.3
-      lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
-      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-gfm: 3.1.0(supports-color@10.2.2)
-      mdast-util-to-hast: 13.2.2
-      micromark-extension-gfm: 3.0.0
-      shiki: 4.7.0
-      unist-util-statepatch: 0.1.1
-    optionalDependencies:
-      '@types/react': 19.3.4
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      statewire: 0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
-    transitivePeerDependencies:
-      - '@date-fns/tz'
-      - date-fns
-      - supports-color
-
   '@assistant-ui/trajectory@0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
     dependencies:
       '@base-ui/react': 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6090,6 +6050,29 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       statewire: 0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.1)
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - date-fns
+      - supports-color
+
+  '@assistant-ui/trajectory@0.1.6(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.4))(supports-color@10.2.2)':
+    dependencies:
+      '@base-ui/react': 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/hast': 3.0.5
+      '@types/unist': 3.0.3
+      cmdfold: 0.2.4
+      lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-gfm: 3.1.0(supports-color@10.2.2)
+      mdast-util-to-hast: 13.2.2
+      micromark-extension-gfm: 3.0.0
+      shiki: 4.7.0
+      unist-util-statepatch: 0.1.2
+    optionalDependencies:
+      '@types/react': 19.3.4
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      statewire: 0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.4)
     transitivePeerDependencies:
       - '@date-fns/tz'
       - date-fns
@@ -9636,6 +9619,20 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
       - tsx
+
+  statewire@0.38.5(patch_hash=85d9887fc3d1e8f2292c1e176d0dae0a14ff19a02db3cd17228c2acdd1b0e3bd)(@modelcontextprotocol/server@2.6.0)(@types/react@19.3.4)(react@19.3.1)(ws@8.23.4):
+    dependencies:
+      '@assistant-ui/passport': 0.1.6
+      '@assistant-ui/tap': 0.9.29(@types/react@19.3.4)(react@19.3.1)
+      react: 19.3.1
+      toolport: 0.4.5
+    optionalDependencies:
+      '@modelcontextprotocol/server': 2.6.0
+      ws: 8.23.4
+    transitivePeerDependencies:
+      - '@types/react'
+      - tsx
+    optional: true
 
   string_decoder@1.4.0:
     dependencies:
