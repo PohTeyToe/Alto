@@ -1,7 +1,8 @@
 import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../lib/apps";
-import { liveWorkerCall, backendApp, callByDid } from "../../lib/backend";
+import { backendApp } from "../../runtime/backend/app";
+import { liveWorkerCall, callByDid } from "../../lib/backend";
 import { purgeSession, restoreSession, SessionError } from "../../agents/sessions/session-client";
 import { CloudError } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";

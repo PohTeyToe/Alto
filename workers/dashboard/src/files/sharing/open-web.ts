@@ -7,7 +7,8 @@
 // and App info and the Files app show it and close it. Closed by default.
 import { authorLine } from "../../lib/publisher";
 import type { InstalledApp } from "../../lib/apps";
-import { backendApp, shareCall } from "../../lib/backend";
+import { backendApp } from "../../runtime/backend/app";
+import { shareCall } from "../../lib/backend";
 import { CloudError } from "../../platform/cloud/request";
 import { appManifest } from "../../apps/install/app-manifest";
 import { askOwner } from "../../lib/owner-prompts";

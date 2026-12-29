@@ -13,7 +13,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
 import { typedSegments } from "../../lib/address";
 import { getApp, type AppSummary } from "../../lib/apps";
-import { shareCall, type FileApp } from "../../lib/backend";
+import { shareCall } from "../../lib/backend";
 import { CloudError } from "../../platform/cloud/request";
 import { useAccount } from "../../account/session";
 import { leaveAsk } from "../trash/delete-question";
@@ -37,6 +37,7 @@ import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
 import { shareLink } from "./links";
 import { personByHandle } from "../../account/identity/profile";
+import type { FileApp } from "../../runtime/backend/app";
 
 const sharingStatus = "sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground";
 

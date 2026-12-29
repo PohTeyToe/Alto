@@ -2,7 +2,7 @@ import { deviceId } from "../account/account-resource";
 import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import type { InstalledApp } from "../lib/apps";
 import { tellRefused } from "../lib/guest";
-import { buildOf, backendApp, newLiveWorker } from "../lib/backend";
+import { newLiveWorker } from "../lib/backend";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "./listing/cloud-cache";
 import { loadAccount } from "../account/session";
@@ -10,6 +10,7 @@ import { getLiveFile, moveLiveFileTo, type LiveFile } from "../lib/live-files";
 import { canMakeOnHosts, firstClass, classMovedTo } from "./picker/picker";
 import { noteDraft, startsAsDraft } from "./drafts/drafts";
 import { guestDraftOf } from "./drafts/guest-files";
+import { buildOf, backendApp } from "../runtime/backend/app";
 
 function withMoveLock<T>(id: string, move: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();

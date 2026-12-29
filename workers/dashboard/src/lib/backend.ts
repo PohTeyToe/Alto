@@ -13,58 +13,25 @@
 //     before (doSocket, deprecated: removed Jan 14, 2027).
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
-import type { InstalledApp } from "./apps";
+
 import { isGuestApp } from "./guest";
 import { CloudError } from "../platform/cloud/request";
 import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { guestOf, appProof, appToken, loadAccount } from "../account/session";
 import { noAnswer, readRefusal } from "../platform/cloud/refusal";
-import { unpressed } from "./first-open";
-import { bundleHash } from "../../../../packages/app-bundle/src/swbn/verify";
-import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "../runtime/live-workers/hosts";
 import { deviceId } from "../account/account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "../../../../packages/protocol/src/cloud-headers";
 import { noteHostApps, rememberHome } from "./live-files";
-import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { controlCall } from "../../../../packages/sdk/src/dbat";
-import { readManifest } from "../../../../packages/app-bundle/src/swbn/manifest";
 import type { McpEvent, McpListing, McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { withoutTryFiles } from "./try-list";
 import { liveWorkerLink } from "../files/sharing/links";
-import { ensureUploaded, forgetUploaded, type LazyBundle } from "../apps/install/cloud-bundles";
-
-/** What the bridge needs to know about the app on the other end. */
-export interface BackendApp {
-  did: string;
-  /** The app's name (a new cloud file is named after it). */
-  name?: string;
-  version?: string;
-  build?: number;
-  /** A link brought it, and the person hasn't pressed in it yet (first-open.ts). */
-  unpressed?: true;
-  /** The person added it themselves (first-open.ts): their yes to its knowing who they are (tellAgreed). */
-  added?: true;
-  /** Its build lists hosts its backend may reach (alto.network). */
-  network?: true;
-  /** The signed bundle; empty for an app its host serves (`hosted` then names it). */
-  bundle: ArrayBuffer;
-  /** An app its host serves (src/lib/hosted.ts): its build's hash, and its bytes only when a host must be sent them. */
-  hosted?: LazyBundle & { declares: boolean };
-}
-
-/** The app whose file a host is asked about: as it is here, or its DID alone where it isn't on this device (callByDid). */
-export type FileApp = BackendApp | { did: string; bundle?: undefined };
-
-/** The app's build as hosts name it. */
-const hashOf = (app: BackendApp) => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
-/** The hash of the app's build here. */
-export const buildOf = (app: BackendApp): Promise<string> => hashOf(app);
-/** What the cloud is sent to hold this build: the bundle, or how to get it. */
-const uploadOf = (app: BackendApp) => app.hosted ?? app.bundle;
+import { ensureUploaded, forgetUploaded } from "../apps/install/cloud-bundles";
+import { type BackendApp, type FileApp, hashOf, uploadOf, declares } from "../runtime/backend/app";
 
 const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
@@ -174,25 +141,6 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   }
 }
 
-const declaredCache = new WeakMap<ArrayBuffer, boolean>();
-/** Whether the app's manifest declares alto.actors. */
-const declares = (app: BackendApp) => app.hosted?.declares ?? declaresLiveWorkers(app.bundle);
-
-/** Whether a bundle's manifest declares alto.actors (read once per bundle). */
-function declaresLiveWorkers(bundle: ArrayBuffer): boolean {
-  let v = declaredCache.get(bundle);
-  if (v === undefined) {
-    try {
-      const m = readManifest(innerBundle(new Uint8Array(bundle)));
-      v = m.backend !== undefined || m.backendError !== undefined;
-    } catch {
-      v = true; // Unreadable: let the cloud say what's wrong.
-    }
-    declaredCache.set(bundle, v);
-  }
-  return v;
-}
-
 /** The cloud as the LiveWorker router sees it, for one app. */
 function cloudSide(app: BackendApp): CloudSide {
   return {
@@ -292,29 +240,6 @@ async function allowBuildNetwork(app: BackendApp, hash: string): Promise<void> {
   }
   await tries;
 }
-
-/** The app as the backend handle sees it. */
-export const backendApp = (
-  app: Pick<InstalledApp, "bundleId" | "name" | "version" | "build" | "bundle" | "network" | "bundleUrl" | "bundleHash" | "manifest" | "fromLink">,
-): BackendApp => ({
-  did: app.bundleId,
-  ...(unpressed(app) ? { unpressed: true as const } : {}),
-  ...(app.fromLink ? {} : { added: true as const }),
-  ...(app.name ? { name: app.name } : {}),
-  version: app.version,
-  build: app.build,
-  ...(app.network?.length ? { network: true as const } : {}),
-  bundle: app.bundle,
-  ...(isHosted(app) &&
-    app.bundleHash && {
-      hosted: {
-        hash: app.bundleHash,
-        load: () => appBytes(app),
-        url: app.bundleUrl,
-        declares: app.manifest?.backend !== undefined || app.manifest?.backendError !== undefined,
-      },
-    }),
-});
 
 const WARM_INFO_TTL_MS = 4_000;
 interface BufferedInfo {
@@ -1139,3 +1064,5 @@ export function serveBackend(
     port.close();
   };
 }
+
+export { backendApp } from "../runtime/backend/app";

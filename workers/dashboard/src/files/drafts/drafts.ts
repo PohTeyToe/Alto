@@ -3,7 +3,8 @@
 // Save over a draft's page (files/drafts/SaveBar.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "../../lib/apps";
-import { backendApp, isBlank } from "../../lib/backend";
+import { backendApp } from "../../runtime/backend/app";
+import { isBlank } from "../../lib/backend";
 import { accountNow, guestOf, loadAccount } from "../../account/session";
 import type { TabFile } from "../../agents/sessions/file-agents";
 import { followEntry } from "../browser/drive-entry";

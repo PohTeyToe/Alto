@@ -1,9 +1,9 @@
 import type { AppRef } from "../runtime/live-workers/hosts";
 import { getApp, type AppSummary, type Opened } from "../lib/apps";
-import { backendApp, type FileApp } from "../lib/backend";
 import { installBuild, installFrom, servedFrom } from "../lib/hosted";
 import { alreadyOffered } from "../apps/install/offered";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
+import { type FileApp, backendApp } from "../runtime/backend/app";
 
 /** A URL that names a signed bundle, not a feed: a .wbn, or a host's bundle by hash. */
 const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.test(new URL(url).pathname);
