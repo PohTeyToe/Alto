@@ -37,7 +37,7 @@ import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
 import { tellAssistant } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
 import { openHomeFile } from "../../files/opening/open-file";
-import { isAppItself } from "../../lib/live-files";
+import { isAppItself } from "../../files/livefile/names";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
 import { failed, say } from "../../lib/say";

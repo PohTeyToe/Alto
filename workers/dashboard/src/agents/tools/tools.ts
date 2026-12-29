@@ -1,7 +1,8 @@
 import { listApps } from "../../apps/records/store";
 import { sourceLabel } from "../../apps/records/model";
 import { askToInstallFrom } from "../../apps/install/install-question";
-import { createLiveFile, liveFilesOf } from "../../lib/live-files";
+import { createLiveFile } from "../../files/livefile/create";
+import { liveFilesOf } from "../../files/livefile/records";
 import type { Template } from "../../developer/dev-apps";
 import { listDevApps, promotedApp } from "../../developer/dev-store";
 import { getLogs } from "../../lib/logs";

@@ -23,7 +23,7 @@ import { STARTER } from "../../lib/public-apps";
 import { say } from "../../lib/say";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { HOME_OF, personHere } from "../../lib/person-here";
-import type { LiveFile } from "../../lib/live-files";
+import type { LiveFile } from "../../files/livefile/records";
 import { ShellError } from "../../lib/shell-error";
 
 /** What this browser keeps of an account's Home. */

@@ -12,7 +12,7 @@ import { useAssistant } from "../../agents/assistant/assistant";
 import { mine } from "../../lib/brought";
 import { useStoreAccess } from "../../apps/catalog/catalog";
 import { openApp } from "../../files/opening/open-app";
-import { removeAppsConfirm } from "../../lib/live-files";
+import { removeAppsConfirm } from "../../files/livefile/remove";
 import { appPin } from "../../lib/pinned";
 import { isExploreApp } from "../../lib/public-apps";
 import { removeSaid, useRemovals } from "../../lib/remove-app";

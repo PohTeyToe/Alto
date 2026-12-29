@@ -20,7 +20,7 @@ import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
 import { useAddedApps } from "../../apps/catalog/added-apps";
 import { useOpenedApps } from "../../lib/opened-apps";
 import { useRemovals } from "../../lib/remove-app";
-import { isAppItself } from "../../lib/live-files";
+import { isAppItself } from "../../files/livefile/names";
 import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../account/session";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";

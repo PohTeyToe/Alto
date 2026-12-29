@@ -19,7 +19,7 @@ import { listApps } from "./apps/records/store";
 import { watchBrought } from "./lib/brought";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./runtime/permissions/unsaved";
-import { listLiveFiles } from "./lib/live-files";
+import { listLiveFiles } from "./files/livefile/records";
 import { startHomeSync } from "./shell/home/home-sync";
 import { noteEarly } from "./lib/person-here";
 import { accountNow, loadAccount, onPerson } from "./account/session";
@@ -208,7 +208,7 @@ function start() {
     finishSignOut();
     // What somebody before them wrote to agents here goes, however their sign-in ended.
     onPerson((user) => void import("./agents/sessions/agent-commands").then((m) => m.forgetWords(user)).catch(() => {}));
-    onPerson((user) => void import("./lib/live-files").then((m) => m.draftsOfOthersGone(user)).catch(() => {}));
+    onPerson((user) => void import("./files/drafts/local-drafts").then((m) => m.draftsOfOthersGone(user)).catch(() => {}));
     // Signed in: each app's AI grant and limit made here reach the account, and a copy of its AI key goes from this device.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
