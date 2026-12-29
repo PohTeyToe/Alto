@@ -18,12 +18,10 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
   editorRef,
-  forceSave,
   getText,
   getView,
   importFile,
   moveOf,
-  needsSave,
   newDocument,
   open,
   setComposing,
@@ -46,13 +44,6 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e") {
     e.preventDefault();
     toggleEditing();
-  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-    // The key is Alto's, which saves a draft to a folder and says Saved. With text here still to be saved it waits for
-    // that save, and goes on to Alto only once it went through; one that didn't says so itself.
-    if (!needsSave()) return;
-    e.preventDefault();
-    const { key, metaKey, ctrlKey } = e;
-    void forceSave().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
   }
 });
 

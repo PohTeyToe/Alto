@@ -2,7 +2,7 @@
 // cross-tab sync, import placement, and host/link lifecycle for Markdown.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { copyText } from "alto-ui";
-import { onPageAway } from "alto-ui/on-page-away";
+import { onPageAway, onSaveKey } from "alto-ui/on-page-away";
 import { kept } from "alto-ui/rebase";
 import { createHostDoc, HELD } from "./host-doc";
 import { createLinkedDoc } from "./linked-doc";
@@ -274,16 +274,17 @@ export function toggleEditing() {
   if (writable) setEditing(!editing);
 }
 
-export function needsSave(): boolean {
+function needsSave(): boolean {
   return host.held || waits() || (!!linked.live && unsent()) || host.hasUnsaved();
 }
 
-export function forceSave(): Promise<boolean> {
+function forceSave(): Promise<boolean> {
   // Held: the person chose their version over the lines someone else changed.
   host.clearHeld();
   return flush(true);
 }
 
+onSaveKey(needsSave, forceSave);
 onPageAway(flush, () => {
   // What isn't kept on this device yet, or only on its way there.
   const here = !host.worker && started && (linked.copying || unsent());

@@ -11,3 +11,18 @@ export function onPageAway(save: () => void, leave = save, first = false): () =>
     window.removeEventListener("pagehide", pagehide, first);
   };
 }
+
+/**
+ * The Save shortcut is Alto's, which saves a draft to a folder and says Saved. While `waiting()` says text here still
+ * needs saving, the key waits for `flush()` and goes on to Alto only once that went through.
+ */
+export function onSaveKey(waiting: () => boolean, flush: () => Promise<boolean>): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "s" || !waiting()) return;
+    e.preventDefault();
+    const { key, metaKey, ctrlKey } = e;
+    void flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
+  };
+  document.addEventListener("keydown", onKey);
+  return () => document.removeEventListener("keydown", onKey);
+}

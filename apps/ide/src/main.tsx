@@ -8,7 +8,7 @@ import "./styles.css";
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { onPageAway } from "alto-ui/on-page-away";
+import { onPageAway, onSaveKey } from "alto-ui/on-page-away";
 import { AppName } from "alto-ui/app-name";
 import { markOf } from "alto-ui/as-seen";
 import { copyText } from "alto-ui/clipboard";
@@ -101,20 +101,12 @@ function Project({ worker }: { worker: LiveWorker }) {
   useEffect(() => {
     if (files) edits.keep(files);
   }, [edits, files]);
-  // ⌘S is Alto's, which saves a draft to a folder and says Saved. With text here still to write it waits for that, and
-  // goes on to Alto only once the project has it. Alto restarting the page waits for it too.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "s" || !edits.waiting()) return;
-      e.preventDefault();
-      const { key, metaKey, ctrlKey } = e;
-      void edits.flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
-    };
-    document.addEventListener("keydown", onKey);
+    const offSave = onSaveKey(() => edits.waiting(), () => edits.flush());
     const offAway = onPageAway(() => void edits.flush());
     const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !edits.coming() && !loose.size);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      offSave();
       offAway();
       stop();
     };
