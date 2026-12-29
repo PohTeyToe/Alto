@@ -837,7 +837,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
           onConfirm={() => {
             const gone = deleting.id;
             setDeleting(undefined);
-            void import("../lib/dev-apps").then((m) => m.removeDevApp(gone)).then(() => window.location.pathname === `/dev/${gone}` && navigate("/chat"), failed);
+            void import("../developer/dev-apps").then((m) => m.removeDevApp(gone)).then(() => window.location.pathname === `/dev/${gone}` && navigate("/chat"), failed);
           }}
         />
       )}

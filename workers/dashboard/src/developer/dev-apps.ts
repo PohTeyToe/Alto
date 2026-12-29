@@ -1,19 +1,19 @@
-import { committed, done, req } from "./db";
+import { committed, done, req } from "../lib/db";
 import { forkedManifest, forkWbn, type ForkedFrom } from "../fork/fork-bundle";
 import { normalizePath, packedFiles, packFiles } from "../../../../packages/app-bundle/src/pack";
-import { reactSource } from "./react-runtime";
-import { createSigningKey, deleteKey, signBuild } from "./signing";
+import { reactSource } from "../lib/react-runtime";
+import { createSigningKey, deleteKey, signBuild } from "../lib/signing";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
-import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "../lib/dev-store";
 import { endGrants } from "../permissions/permissions";
-import { forgetKept } from "./use-kept";
+import { forgetKept } from "../lib/use-kept";
 import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
 const ZIP_MAX_BYTES = 32 * 1024 * 1024;
-import { starterFiles } from "./starter";
+import { starterFiles } from "../lib/starter";
 
 export type Template = "html" | "react" | "empty";
 
@@ -373,7 +373,7 @@ export async function removeDevApp(id: string) {
   if (app) {
     await deleteKey(app.signingKey);
     const release = app.releaseKey;
-    if (release && !(await (await import("./apps")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
+    if (release && !(await (await import("../lib/apps")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
   }
   forgetKept(codeKey(id));
   notify({ id, kind: "removed" });

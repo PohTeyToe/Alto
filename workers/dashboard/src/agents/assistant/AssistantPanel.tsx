@@ -138,7 +138,7 @@ function LetIn({ file, name, app, sessions }: { file: TabFile; name: string; app
 /** Lets the assistant change the draft in front, which it didn't make (alto.drafts). As LetIn, it waits a moment for each draft. */
 function LetInDraft({ id, name, app, did }: { id: string; name: string; app: string; did: string }) {
   const armed = useArmed();
-  const allow = () => void import("../../lib/dev-apps").then((m) => m.letIntoDraft(id, did)).catch((e: unknown) => window.alert(`Couldn't let ${app} in: ${e instanceof Error ? e.message : String(e)}`));
+  const allow = () => void import("../../developer/dev-apps").then((m) => m.letIntoDraft(id, did)).catch((e: unknown) => window.alert(`Couldn't let ${app} in: ${e instanceof Error ? e.message : String(e)}`));
   return (
     <Tooltip
       side="bottom"

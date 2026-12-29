@@ -25,7 +25,7 @@
 // browser: a press alone doesn't say which.
 import { deleteChat, freeChats, getChat, listChats, sayWhose, type Chat } from "./chats";
 import { CloudError, loadAccount } from "./cloud";
-import { getDevApp, letIntoDraft } from "./dev-apps";
+import { getDevApp, letIntoDraft } from "../developer/dev-apps";
 import { TELLS_PRESS, type FramePresses } from "./first-open";
 import { anyEarly, earlyHere } from "./person-here";
 import { fileName } from "./shown-name";

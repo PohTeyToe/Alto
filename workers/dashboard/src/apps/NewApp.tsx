@@ -75,7 +75,7 @@ export function useNewApp() {
             <CreateAppDialog
               onClose={close}
               onSubmit={async (name, made) => {
-                const { createDevApp } = await import("../lib/dev-apps");
+                const { createDevApp } = await import("../developer/dev-apps");
                 navigate(`/dev/${(await createDevApp(name, "html", made)).id}`);
               }}
             />

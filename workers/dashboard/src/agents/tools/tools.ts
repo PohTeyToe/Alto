@@ -1,14 +1,14 @@
 import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
 import { askToInstallFrom } from "../../install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
-import type { Template } from "../../lib/dev-apps";
+import type { Template } from "../../developer/dev-apps";
 import { listDevApps, promotedApp } from "../../lib/dev-store";
 import { getLogs } from "../../lib/logs";
 import { isDraftId } from "../../tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 import { ShellError } from "../../lib/shell-error";
 
-const devApps = () => import("../../lib/dev-apps");
+const devApps = () => import("../../developer/dev-apps");
 
 /** What the tools need from the page around them. */
 interface ToolHost {
