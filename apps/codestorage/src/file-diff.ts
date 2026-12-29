@@ -33,6 +33,7 @@ export async function fileDiff(f: FileChange, read: (oid: string) => Promise<Uin
   if (!lines) return "Too large to show here.";
   if (!lines.length) {
     if (!f.before || !f.after) return "An empty file.";
+    if (ta !== tb) return "Only the newline at the end of the file changed.";
     // Different bytes that read as the same text: a byte order mark.
     if (f.before !== f.after) return "Only a byte order mark changed.";
     return "Only the file mode changed.";

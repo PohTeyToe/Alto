@@ -21,7 +21,10 @@ const DIFF_MS = 200;
 
 const withNewline = (text: string) => (text && !text.endsWith("\n") ? `${text}\n` : text);
 
-/** A unified diff of two texts, three lines of context; undefined when they're too large to diff (tooLargeToDiff) or past DIFF_MS. */
+/**
+ * A unified diff of two texts, three lines of context; empty when no lines differ (including when they differ only in a
+ * final newline); undefined when they're too large to diff (tooLargeToDiff) or past DIFF_MS.
+ */
 export function lineDiff(before: string, after: string): DiffLine[] | undefined {
   if (tooLargeToDiff(before, after)) return undefined;
   const patch = structuredPatch("a", "b", withNewline(before), withNewline(after), "", "", { context: 3, timeout: DIFF_MS });
