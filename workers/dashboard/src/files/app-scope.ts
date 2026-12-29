@@ -12,7 +12,7 @@ import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
 import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
-import { fileUrl, isShared, loadFileTree } from "../lib/files";
+import { loadFileTree } from "../lib/files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
@@ -23,6 +23,7 @@ import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { hostLabel } from "./location";
 import { folderNames, homeFiles, type HomeFile, type HostFolder, type HostName } from "./listing/entries";
+import { fileUrl, isShared } from "./listing/file-index";
 
 /** An app file and the Home file it is, which never leaves the shell. */
 export interface Own {
