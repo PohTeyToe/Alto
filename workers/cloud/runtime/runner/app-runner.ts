@@ -38,7 +38,7 @@ import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, 
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
-import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../files/storage/blobs";
+import { BLOB_LIMITS, BlobError, Blobs, deleteAllUnder, r2Objects, type BlobInfo, type BlobRoom } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../integrations/connections/connections";
@@ -60,7 +60,7 @@ import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
 import type { KeysRefusal } from "../../apps/store/app-store";
 import type { AppPerson } from "../../identity/accounts/people";
-import { LIMITS, shellOrigins, type Env, type R2BucketLike } from "../../platform/config";
+import { LIMITS, shellOrigins, type Env } from "../../platform/config";
 import { TooBig, getPublic, feedFailure, listedKey, logFeedFailure, readFeeds } from "../../apps/store/bundles";
 import {
   CALLER_TICKET_MS,
@@ -87,29 +87,6 @@ import { inviteNoticeKey, type Invite, type Notice, type Profile } from "../../f
 import { log } from "../../platform/log";
 import { overFiles } from "../../platform/quota";
 import { urlKey } from "../../identity/keys";
-
-/** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
-function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
-  return {
-    put: async (name, bytes) => void (await bucket.put(`${prefix}/${name}`, bytes)),
-    get: async (name) => {
-      const o = await bucket.get(`${prefix}/${name}`);
-      return o ? new Uint8Array(await o.arrayBuffer()) : null;
-    },
-    delete: async (names) => {
-      for (let i = 0; i < names.length; i += 500) await bucket.delete(names.slice(i, i + 500).map((n) => `${prefix}/${n}`));
-    },
-  };
-}
-
-/** Deletes everything one LiveWorker has in the bucket, a page of at most 1,000 at a time. */
-async function deleteAllUnder(bucket: R2BucketLike, prefix: string): Promise<void> {
-  for (;;) {
-    const { objects } = await bucket.list({ prefix: `${prefix}/` });
-    if (!objects.length) return;
-    await bucket.delete(objects.map((o) => o.key));
-  }
-}
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
