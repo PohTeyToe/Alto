@@ -23,7 +23,7 @@ export function FileQuestionDialog({ question: { id, file, yes, always, viewer, 
     : sends
       ? [`Let Alto do this in ${file.name}?`, "It can't be taken back, or goes beyond this file."]
       : yes
-        ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others can open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
+        ? [`Let Alto work in ${file.name}?`, `It can read everything there${viewer ? "" : ", change what you can, and what it writes goes to the app"}.${shared && !viewer ? " Others may be able to open this file, and see a change at once." : ""}${read ? ` It has read ${read}, which may end up there.` : ""}`]
         : [`Let Alto go on in ${file.name}?`, `It has read ${read}, which may end up there.`];
   return (
     <Dialog onClose={() => answer()} heading={heading} icon={file ? <AppIcon name={file.app} icon={file.icon} appKey={file.appKey} /> : <AltoFace size={20} />} description={file && <p>{file.app}. {file.publisher}</p>}>
