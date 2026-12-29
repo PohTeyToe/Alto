@@ -8,7 +8,8 @@ const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
 const dashboard = "workers/dashboard";
-const outsideShell = /^(?:workers\/(?:cloud|sandbox|town)|packages\/(?:altod|sdk|shell))\//;
+const shellBoundary = [cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"];
+const outsideShell = (file) => shellBoundary.some((dir) => dir !== dashboard && file.startsWith(dir + "/"));
 const shellKept = /^workers\/dashboard\/(?:app-moves|store|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
@@ -34,16 +35,18 @@ function violation(file, spec) {
   if (file.startsWith(ui + "/src/") && target !== ui && !target.startsWith(ui + "/")) return "Keep packages/ui self-contained for path-pinned consumers.";
   if (file.startsWith(kit + "/") && (target === kit || target === kit + "/index")) return "Import the component from its implementation.";
   if (file.startsWith(cloud + "/") && target === cloud + "/worker") return "Import the service directly instead of the Worker entry.";
-  if (outsideShell.test(file) && target.startsWith(dashboard + "/") && !shellKept.test(target)) return "Put what two parts share in packages/protocol/src instead of importing the shell.";
+  if (outsideShell(file) && target.startsWith(dashboard + "/") && !shellKept.test(target)) return "Put what two parts share in packages/protocol/src instead of importing the shell.";
 }
 
-const files = filesAt(ref, ["apps", protocol, ui + "/src", cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
+const files = filesAt(ref, ["apps", protocol, ui + "/src", ...shellBoundary], 8 << 20);
 // Source files other repositories copy by name (the Board, a personal host): a listed one that moved fails here, so its line moves with it.
-const copied = filesAt(ref, ["packages/sdk", "packages/shell", "packages/app-bundle", "packages/protocol"], 8 << 20);
-for (const list of ["sdk", "shell", "app-bundle", "protocol"].map((name) => `packages/${name}/copied.json`)) {
+const copiedPackages = ["packages/sdk", "packages/shell", "packages/app-bundle", "packages/protocol"];
+const copied = filesAt(ref, copiedPackages, 8 << 20);
+for (const dir of copiedPackages) {
+  const list = dir + "/copied.json";
   const [[, json]] = readSources(copied, [list]);
   for (const [name, path] of Object.entries(JSON.parse(json))) {
-    if (copied.has(join(dirname(list), path))) continue;
+    if (copied.has(join(dir, path))) continue;
     console.error(`${list} names "${name}" at ${path}, which is not there. Others copy it by that name: give its new path.`);
     process.exit(1);
   }
