@@ -424,7 +424,7 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
 
 /** The name this device shows for an installed app, as a push from it is titled; throws for an app not installed here. */
 async function appNameOf(did: string): Promise<string> {
-  const app = (await (await import("../../lib/apps")).listApps()).find((a) => a.bundleId === did);
+  const app = (await (await import("../../apps/records/store")).listApps()).find((a) => a.bundleId === did);
   if (!app) throw new Error("Open the app on this device to allow its notifications.");
   return shownName(app.name, app.bundleId);
 }

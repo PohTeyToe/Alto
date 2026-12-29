@@ -3,7 +3,8 @@
 // is added when it isn't here yet: always one of those two, so Library names no app. The file is made as a draft and saved
 // under its name once all of it is there, so one that stops halfway never shows up in the person's files.
 import { copyOf } from "../../../app-moves";
-import { getApp, listApps, type InstalledApp } from "../../lib/apps";
+import { getApp, listApps } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { backendApp } from "../backend/app";
 import { liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../live-workers/files";
 import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catalog";

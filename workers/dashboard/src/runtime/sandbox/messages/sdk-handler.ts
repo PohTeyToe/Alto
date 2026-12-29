@@ -1,5 +1,6 @@
 import { quietAnswer } from "../picture";
-import { getApp, type InstalledApp } from "../../../lib/apps";
+import { getApp } from "../../../apps/records/store";
+import type { InstalledApp } from "../../../apps/records/model";
 import { authorLine } from "../../../lib/publisher";
 import { backendApp } from "../../backend/app";
 import { uploadedBuild } from "../../backend/builds";

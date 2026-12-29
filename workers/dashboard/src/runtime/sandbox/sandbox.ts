@@ -1,7 +1,8 @@
 import { frameVisibility } from "./frame-visibility";
 import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS } from "./picture";
 import { openSettings } from "../../shell/settings/open";
-import { getApp, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
+import { getApp, onAppsChanged, updateApp } from "../../apps/records/store";
+import { sandboxTrust, type InstalledApp, type VerifiedSummary } from "../../apps/records/model";
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp } from "../backend/app";

@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../../apps/records/model";
 import { unpressed } from "../../lib/first-open";
 import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";

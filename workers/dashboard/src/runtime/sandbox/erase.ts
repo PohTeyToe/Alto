@@ -1,4 +1,5 @@
-import { getApp, replaced, sameInstall, updateApp, type InstalledApp } from "../../lib/apps";
+import { getApp, updateApp } from "../../apps/records/store";
+import { replaced, sameInstall, type InstalledApp } from "../../apps/records/model";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { forgetKept } from "../../platform/storage/kept";
 import { eraseTarget, formerOriginsOf } from "../../lib/origins";

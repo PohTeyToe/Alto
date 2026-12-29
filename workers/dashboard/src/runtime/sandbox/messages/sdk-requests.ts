@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../../lib/apps";
+import type { InstalledApp } from "../../../apps/records/model";
 import { declares, notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
 
 /** The SDK requests the shell accepts, the manifest API each needs and which a read-only frame can send. */

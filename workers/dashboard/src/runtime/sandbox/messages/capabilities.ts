@@ -1,5 +1,5 @@
 import type { FramePorts } from "./ports";
-import type { InstalledApp } from "../../../lib/apps";
+import type { InstalledApp } from "../../../apps/records/model";
 import { CloudError } from "../../../platform/cloud/request";
 import { loadAccount } from "../../../account/session";
 import { cloudWord } from "../../live-workers/hosts";

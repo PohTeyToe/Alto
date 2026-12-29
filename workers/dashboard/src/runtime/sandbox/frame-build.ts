@@ -1,4 +1,5 @@
-import { getApp, onAppsChanged, type InstalledApp } from "../../lib/apps";
+import { getApp, onAppsChanged } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { whenQuiet } from "../../apps/updates/build-moves";
 import { grantsOf, type Grants } from "../permissions/permissions";
 import { holds } from "../../apps/updates/release-app-tabs";
