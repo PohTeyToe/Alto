@@ -11,10 +11,25 @@ type Value = number | [number, number];
  */
 export function Scrubber<V extends Value>({ label, value, onChange, onDone, min = 0, max = 100, step = 1, format = String, ticks, bare, vertical, disabled }: { label: string; value: V; onChange: (value: V) => void; onDone?: (value: V) => void; min?: number; max?: number; step?: number; format?: (value: number) => string; ticks?: boolean; bare?: boolean; vertical?: boolean; disabled?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
-  /** The value as a finger came down on it. */
-  const before = useRef<V>(undefined);
+  /**
+   * A finger's press sets the slider at once, but it may go on to scroll the page: until it moves along the slider or
+   * lifts, what it set waits here. `ours`: how the press ends is handled here, not by the slider's own commit.
+   */
+  const press = useRef<{ id: number; x: number; y: number; to?: V }>(undefined);
+  const ours = useRef(false);
   const range = typeof value !== "number";
   const values: number[] = typeof value === "number" ? [value] : value;
+  /** A press that never became a drag is over: a tap sets `to`, a swipe that scrolled nothing. */
+  const letGo = (id: number, to?: V) => {
+    if (press.current?.id !== id) return;
+    press.current = undefined;
+    ours.current = true;
+    // The slider's last word on the press can come a frame later.
+    setTimeout(() => (ours.current = false), 100);
+    if (to === undefined) return;
+    onChange(to);
+    onDone?.(to);
+  };
   // A handle that comes to the words gives way to them.
   useLayoutEffect(() => {
     if (bare || vertical) return;
@@ -36,8 +51,11 @@ export function Scrubber<V extends Value>({ label, value, onChange, onDone, min 
       ref={root}
       className={cx("scrubber", range && "is-range", bare && "is-bare", vertical && "is-vertical")}
       value={value as number | number[]}
-      onValueChange={(to) => onChange(to as V)}
-      onValueCommit={(to) => onDone?.(to as V)}
+      onValueChange={(to) => {
+        if (press.current) press.current.to = to as V;
+        else if (!ours.current) onChange(to as V);
+      }}
+      onValueCommit={(to) => press.current || ours.current || onDone?.(to as V)}
       min={min}
       max={max}
       step={step}
@@ -46,12 +64,21 @@ export function Scrubber<V extends Value>({ label, value, onChange, onDone, min 
       thumbAlignment="edge"
       disabled={disabled}
       aria-label={range ? label : undefined}
-      onPointerDownCapture={() => void (before.current = value)}
-      onPointerCancel={() => {
-        // The finger went on to scroll: what its press set goes back, once the slider has ended its drag.
-        const was = before.current;
-        if (was !== undefined) setTimeout(() => (onChange(was), onDone?.(was)));
+      onPointerDownCapture={(e) => {
+        if (!e.isPrimary) return;
+        ours.current = false;
+        press.current = e.pointerType === "mouse" || disabled ? undefined : { id: e.pointerId, x: e.clientX, y: e.clientY };
       }}
+      onPointerMove={(e) => {
+        const held = press.current;
+        if (held?.id !== e.pointerId) return;
+        const [x, y] = [Math.abs(e.clientX - held.x), Math.abs(e.clientY - held.y)];
+        if (vertical ? y < 4 || y < x : x < 4 || x < y) return;
+        press.current = undefined;
+        if (held.to !== undefined) onChange(held.to);
+      }}
+      onPointerUp={(e) => letGo(e.pointerId, press.current?.to)}
+      onPointerCancel={(e) => letGo(e.pointerId)}
     >
       <SliderControl className="scrubber-control">
         <SliderTrack className="scrubber-track">
