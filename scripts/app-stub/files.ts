@@ -5,6 +5,7 @@
 // editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, two drafts, what of it all is on Home, and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../../packages/sdk/src/index.ts";
+import type { AppConnection, AppPermission, AppTool } from "alto-ui/app-info/says";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -99,7 +100,7 @@ let made = 0;
 /** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
 const { openInApp } = alto.files;
 /** What the apps here give agents to do, as their builds list it. Notes gives them nothing. */
-const TOOLS: Record<string, { name: string; description: string; does?: "reads" | "destroys" }[]> = {
+const TOOLS: Record<string, AppTool[]> = {
   "app:docs": [
     { name: "read", description: "The document's title and its blocks, in order.", does: "reads" },
     { name: "edit", description: "Changes the document. put: blocks that are new or changed, whole." },
@@ -123,7 +124,7 @@ updates["app:board"] = { ...updates["app:board"], status: "Couldn't reach exampl
 const LIMITS: { limit: number | null; label: string }[] = [...[1, 5, 20].map((limit) => ({ limit, label: `$${limit}/day` })), { limit: null, label: "No limit" }];
 /** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
 const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit." };
-const permissions: Record<string, { cap?: string; name: string; detail: string; state: string; spend?: { limit: number | null; label: string; spent?: string; choices: typeof LIMITS } }[]> = {
+const permissions: Record<string, AppPermission[]> = {
   "app:docs": [
     { ...AI, state: "granted", spend: { limit: 20, label: "$20/day", spent: "$0.42", choices: LIMITS } },
     { cap: "notifications", name: "Notifications", detail: "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name.", state: "asks" },
@@ -134,7 +135,7 @@ const permissions: Record<string, { cap?: string; name: string; detail: string; 
   ],
 };
 /** What each app uses outside itself: Docs shows Board, and Board has an account, a server and a website. */
-const connections: Record<string, { kind: string; name: string; detail: string; key?: string }[]> = {
+const connections: Record<string, AppConnection[]> = {
   "app:docs": [{ kind: "app", name: "Board", detail: "Shown inside it", key: "app:board" }],
   "app:board": [
     { kind: "github", name: "GitHub", detail: "@simon" },
@@ -215,7 +216,7 @@ async function take({ upload, file, host, folder }: Upload) {
     const limit = cap === "none" ? null : Number(cap);
     if (op === "limit" && limit !== null && !(limit >= 0.01 && limit <= 10_000)) throw new Error("Enter an amount from $0.01 to $10,000.");
     if (op === "limit") permissions[of!] = had.map((p) => (p.spend ? { ...p, spend: { ...p.spend, limit, label: limit === null ? "No limit" : `$${Number.isInteger(limit) ? limit : limit.toFixed(2)}/day` } } : p));
-    else if (op) permissions[of!] = had.map((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
+    else if (op) permissions[of!] = had.map<AppPermission>((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
     return { permissions: permissions[of!] };
   }
   const update = /^updates:([^:]+):(.+)$/.exec(key);
