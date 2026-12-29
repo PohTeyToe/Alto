@@ -2,7 +2,7 @@
 // (alto.notify()), and Alto's own. The cloud keeps them, which are put away and until when they were looked at, so each
 // device shows the same. Read as Alto starts, each time it comes back into view, every few minutes, and as they open.
 import { useSyncExternalStore } from "react";
-import { accountNow, onAccount } from "../../lib/cloud";
+import { accountNow, onAccount } from "../../account/session";
 import { appWithBundleId, type InstalledApp } from "../../lib/apps";
 import { grantsOf } from "../../runtime/permissions/permissions";
 import { failed } from "../../lib/say";

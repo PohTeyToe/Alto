@@ -7,7 +7,7 @@ import { AppIcon } from "../../components/AppIcon";
 import { Icon, type IconName } from "../../components/Icon";
 import { useIsMobile } from "../../components/Panels";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { mine } from "../../lib/brought";
 import { isExploreApp } from "../../lib/public-apps";
 import { useStorePlace } from "../../lib/store-role";

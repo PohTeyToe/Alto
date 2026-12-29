@@ -11,7 +11,7 @@
 // here gets its own copy, and this one's waits for its person.
 import { deviceId } from "../../account/account-resource";
 import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "../../lib/apps";
-import { accountNow, loadAccount, onAccountChanged } from "../../lib/cloud";
+import { accountNow, loadAccount, onAccountChanged } from "../../account/session";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "../../lib/db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";

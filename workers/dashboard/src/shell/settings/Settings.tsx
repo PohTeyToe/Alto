@@ -10,7 +10,7 @@ import { GrantList, useGrants } from "../../runtime/permissions/GrantList";
 import { useAiGateway } from "../../components/useAiGateway";
 import { useArmed } from "../../components/useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../../lib/ai-account";
-import { isUnread, UNREAD_WORDS, useAccount } from "../../lib/cloud";
+import { isUnread, UNREAD_WORDS, useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../../lib/apps";
 import {

@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { Dashboard } from "./pages/Dashboard";
-import { loadAccount } from "./lib/cloud";
+import { loadAccount } from "./account/session";
 import { Welcome } from "./shell/home/Welcome";
 import { showFirst } from "./first-home-page";
 import { WELCOME_KEY, showWelcome } from "./welcome-page";

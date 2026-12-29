@@ -2,7 +2,8 @@ import { File01Icon, LifebuoyIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
-import { isUnread, signOutPressed } from "../../lib/cloud";
+import { isUnread } from "../../account/session";
+import { signOutPressed } from "../../lib/cloud";
 import { CLOUD } from "../../lib/live-workers/model";
 import { failed, say } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";

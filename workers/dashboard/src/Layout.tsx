@@ -52,7 +52,7 @@ import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./platform/storage/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
 import { HOME_TAB_ID, LIBRARY_PATH, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./shell/tabs/tab-ids";
-import { accountNow, guestOf, useAccount } from "./lib/cloud";
+import { accountNow, guestOf, useAccount } from "./account/session";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isBrowseApp, isExploreApp } from "./lib/public-apps";
 import { storeRole, useStorePlace } from "./lib/store-role";

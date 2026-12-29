@@ -1,7 +1,7 @@
 import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { lazy, useEffect } from "react";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { sawUpdate } from "../../lib/pwa";
 import { useUpdate } from "../../apps/updates/update";
 import { closeNotices, loadNotices, lookedAtNotices, toggleNotices, useNotices, useNoticesOpen } from "./use-notices";
