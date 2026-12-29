@@ -4,10 +4,11 @@
 // Drawn with alto-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import { AppName } from "alto-ui/app-name";
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
+import { errorText } from "alto-ui/error-text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,10 +26,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
-import type { HostSummary, Person, TraceListItem } from "./api";
+import type { HostSummary, Person, TraceListItem } from "../shared/api";
 import { gunzip } from "../shared/gzip";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const MUTED = "text-muted-foreground";
 
 type Place = { owner?: string; repo?: string; trace?: string };

@@ -3,9 +3,10 @@
 // store is the cloud's (workers/cloud/apps/publishing/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { confirm, Button, CommandLine, Input } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useCopy } from "alto-ui/use-copy";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,6 @@ type Deployment = Deployed & { links: Links };
 /** `catalog`: its page on alto.town, or the catalog of a store from before. */
 type Store = { slug: string; created: number; catalog: string };
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function useMint(worker: LiveWorker) {
