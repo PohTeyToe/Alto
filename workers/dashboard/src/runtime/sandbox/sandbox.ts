@@ -14,7 +14,7 @@ import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
 import { getLiveFile, type LiveFile } from "../../lib/live-files";
-import { keepsFilesOnHosts, makeBegun, moveToHost } from "../../lib/files";
+import { keepsFilesOnHosts } from "../../lib/files";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";
@@ -62,6 +62,7 @@ import { frameAccess } from "./messages/access";
 import { frameWatches } from "./messages/watches";
 import { DEVICE, hostLabel } from "../../files/location";
 import { beginsInPage } from "../../files/drafts/guest-files";
+import { makeBegun, moveToHost } from "../../files/move-to-host";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one

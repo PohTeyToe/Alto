@@ -9,24 +9,21 @@
 // file (or workspace), or a new one.
 
 import { noteAppOpened } from "./opened-apps";
-import { deviceId } from "../account/account-resource";
-import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { signedOutOf } from "../runtime/live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "../runtime/live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { pressedInAlto } from "./first-open";
-import { tellRefused } from "./guest";
-import { buildOf, liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
+import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agents/sessions/protocol";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "../agents/sessions/session-client";
 import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, guestOf, loadAccount, type CloudTrashed, type CloudTreeSoFar, type TrashedSession } from "./cloud";
-import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
+import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { askWithout, tellOther, type WithoutQuestion } from "../shell/home/home-question";
 import { firstPartyDids } from "../../app-moves";
 import { say } from "./say";
 import { SO_FAR_MS } from "../files/partial-results";
-import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass, classMovedTo } from "../files/picker/picker";
+import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace, firstClass } from "../files/picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../files/drafts/drafts";
 import { getTabs } from "../shell/tabs/tabs";
 import { startId } from "../shell/tabs/tab-ids";
@@ -38,7 +35,7 @@ import { type FileHost, DEVICE, hostLabel, hostInSentence } from "../files/locat
 import { type HomeFile, savedName, type HostName, homeFiles, titled, lastOpenedFirst, type HostFolder } from "../files/listing/entries";
 import { fileApp } from "../files/file-app";
 import { liveFileForLiveWorker, openHomeFile } from "../files/opening/open-file";
-import { beginsInPage, guestDraftOf } from "../files/drafts/guest-files";
+import { beginsInPage } from "../files/drafts/guest-files";
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */
 interface Listed {
@@ -776,83 +773,6 @@ export async function newFile(app: InstalledApp, host?: string): Promise<string>
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app, beginsInPage(app))).id;
     throw e;
   }
-}
-
-/**
- * The first change to a file that began in its page: it is made now, under the same id here, and its page goes on with it.
- * Signed in, it is a file of the person's as New makes one; without an account, a draft of the guest's. Answers its
- * LiveWorker: every window that asks for this file gets the same one. Throws why not; its page asks again by itself.
- */
-export async function makeBegun(app: InstalledApp, id: string): Promise<string> {
-  const make = async () => {
-    const g = await getLiveFile(id);
-    if (!g || g.app !== app.id) throw new CloudError("no-file", "This file is no longer here.");
-    if (g.actor) return g.actor;
-    const cls = firstClass(app)!;
-    const account = await loadAccount();
-    if (account.status !== "signed-in" && account.status !== "signed-out") throw new CloudError("unreachable", "Alto can't reach the cloud right now.");
-    const guest = account.status === "signed-out";
-    // Nobody could be told apart from the next visitor: said, not made for nobody.
-    if (guest && !navigator.cookieEnabled) throw new CloudError("guest-cookies", "This browser blocks cookies, so Alto can't keep it. Allow them for this site, then reload.");
-    const once = await onceFor(g);
-    const actor = guest
-      ? await guestDraftOf(app.bundleId, cls, await buildOf(backendApp(app)), once)
-      : (await newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), ...(app.home ? { home: "if-free" as const } : { draft: startsAsDraft(app) }), once })).id;
-    noteDraft(id, guest || startsAsDraft(app));
-    await moveLiveFileTo(id, actor, guest);
-    dropCloudTreeCache();
-    return actor;
-  };
-  try {
-    const actor = await (navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, make) : make());
-    tellRefused(id, undefined);
-    return actor;
-  } catch (e) {
-    tellRefused(id, e instanceof CloudError && e.code.startsWith("guest-") ? e : undefined);
-    throw e;
-  }
-}
-
-/** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
-const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host", "no-answer"]);
-
-/**
- * What a file on this device is made under on a host. The same id every time: the next open, after one cut off midway, finds
- * the LiveWorker it made. The device and the time are in it because an app's first file has the app's own id, everywhere and again.
- */
-const onceFor = (g: LiveFile): Promise<string> => bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
-
-/**
- * A file on this device of an app with LiveWorkers moves to a host when it opens (sandbox.ts, at the app's hello): the
- * host new files go to (the person's default host; the app has no say). A LiveWorker of the app's first class is made
- * there, as New would have made it signed in, and the live file becomes it under the same id; an app that kept data
- * for the file in its frame moves it in (frame storage is only a cache: Safari wipes it at every quit). Answers the
- * LiveWorker, or undefined when the file stays on this device: the app has no LiveWorkers, or no host can take it
- * now (signed out, offline). A file already on a host answers its own. One move per file at a time, in every window:
- * a second finds the first's.
- */
-export async function moveToHost(app: InstalledApp, id: string): Promise<string | undefined> {
-  const cls = classMovedTo(app);
-  if (!cls || !(await canMakeOnHosts())) return undefined;
-  const move = async () => {
-    const g = await getLiveFile(id);
-    if (!g || g.app !== app.id) return undefined;
-    if (g.actor) return g.actor;
-    // A file shared by link (alto.shareFile) and a workspace are already where they belong.
-    if (g.kind !== "local" || g.live || g.actors) return undefined;
-    const make = (once?: string) => newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), once });
-    let actor: string;
-    try {
-      const once = await onceFor(g);
-      // That LiveWorker is in Trash since: another one.
-      actor = (await make(once).catch((e) => (e instanceof CloudError && e.code === "exists" ? make() : Promise.reject(e)))).id;
-    } catch (e) {
-      if (e instanceof CloudError && NO_HOST.has(e.code)) return undefined;
-      throw e;
-    }
-    return (await moveLiveFileTo(id, actor))?.actor;
-  };
-  return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();
 }
 
 /** Where New makes a file: the host the person last made or picked one of the app's files on, else the default; this device for an app without LiveWorkers or a host. */
