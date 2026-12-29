@@ -1,3 +1,4 @@
+import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { FileName, extOf } from "../../components/FileName";
 import { canRename, changeFile } from "../../files/change-file";
@@ -10,7 +11,9 @@ import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, Sideba
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { useAssistant } from "../../agents/assistant/assistant";
-import { isBrowseApp } from "../../lib/public-apps";
+import { isBrowseApp, isExploreApp } from "../../lib/public-apps";
+import { mine } from "../../lib/brought";
+import { useAddMenu } from "../../apps/NewApp";
 import { listApps, onAppsChanged, type AppSummary } from "../../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
 import { useAddedApps } from "../../apps/catalog/added-apps";
@@ -42,7 +45,7 @@ import { Notices } from "../notices/Notices";
 import { Usage } from "../../account/usage/Usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/AppActs";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/Menu";
+import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";
 import { UnderPanel } from "../../components/Panels";
@@ -57,9 +60,11 @@ const RenameDialog = lazy(() => import("../../components/RenameDialog").then((m)
 /** Its width at first, and the least and the most a drag of its edge makes it: Agentbase's, in px, as the shell's rem is 14. */
 const WIDTH = 288;
 const LIMITS = [192, 448] as const;
-/** The most Recents has, and by app the most of each: Search has them all. */
+/** The most Recents has, and the most files under an app: Search has them all. */
 const RECENTS = 20;
 const OF_APP = 10;
+/** How many apps Apps has until all are asked for, so Recents is in sight under them. */
+const APPS = 5;
 
 /**
  * Alto's sidebar, a column under the header along the window's start: whether it is open and how wide, kept for this
@@ -125,8 +130,10 @@ export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav
   );
 }
 
+// A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
+const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = "nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]";
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
@@ -165,7 +172,7 @@ const menuLink =
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
- * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
+ * pages, each a row over a hairline; Pinned, Apps and Recents, each a row that folds its own open under it (MenuFold); Docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  * It has the focus as it opens, what it covers is inert (Layout.tsx), and the button has the focus again as it closes.
  */
@@ -222,7 +229,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
           className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [&_.sidebar-item>:is(a,button)]:pl-4! [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
           onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button)") && onClose()}
         >
-          <Recents Section={MenuFold} />
+          <Sections Section={MenuFold} />
         </div>
         <a className={menuLink} aria-current={inDocs(pathname) ? "page" : undefined} {...to(DOCS)}>
           {DOCS_NAME}
@@ -271,8 +278,7 @@ const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () =
 
 /**
  * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
- * (HeaderNav.tsx), each lit while that is where the person is; then Recents, the files the person had open last, the
- * newest first; then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
+ * (HeaderNav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -341,7 +347,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
         </div>
       }
     >
-      <Recents />
+      <Sections />
     </Sidebar>
   );
 }
@@ -422,16 +428,31 @@ type Recent = {
   name: string;
 } & ({ kind: "file"; file: HomeFile } | { kind: "app"; app: AppSummary } | { kind: "draft"; draft: DevAppSummary });
 
-/** The app it is of, by its id, or its DID where the app isn't here. */
-const appOf = (r: Recent) => (r.kind === "file" ? r.file.app.id || r.file.app.bundleId : r.kind === "app" ? r.app.id : r.draft.id);
+/** What Filter by has it under: its app, by its DID (its id where it has none), or the drafts, all together. */
+const DRAFTS = "drafts";
+const sourceOf = (r: Recent) => (r.kind === "file" ? r.file.app.bundleId || r.file.app.id : r.kind === "app" ? r.app.bundleId || r.app.id : DRAFTS);
 
-/** How Recents shows, kept on this device, after Agentbase's Filter and sort: which kinds (any number of them; none is every kind), how far back, its groups and its order. */
-type RecentsView = { kinds: Recent["kind"][]; since: "any" | "day" | "week" | "month"; group: "none" | "app" | "date" | "kind"; sort: "recent" | "name" };
-const KINDS: { value: Recent["kind"]; label: string }[] = [
-  { value: "file", label: "Files" },
-  { value: "app", label: "Apps" },
-  { value: "draft", label: "App drafts" },
+/** How Recents shows, kept on this device: what is left out of it (`sourceOf`), so an app that is new shows, how far back it goes, its groups and its order. */
+type RecentsView = { hide: string[]; since: "any" | "day" | "week" | "month"; group: "none" | "date"; sort: "recent" | "name" };
+/** How Apps shows, kept too: which of them, in what order (Home's own, unless picked), and whether all of them. */
+type AppsView = { which: "all" | "files" | "added"; sort: "home" | "used" | "name"; all: boolean };
+const WHICH: { value: AppsView["which"]; label: string }[] = [
+  { value: "all", label: "All apps" },
+  { value: "files", label: "With files" },
+  { value: "added", label: "Added by you" },
 ];
+const APP_SORTS: { value: AppsView["sort"]; label: string }[] = [
+  { value: "home", label: "Same as Home" },
+  { value: "used", label: "Last used" },
+  { value: "name", label: "Name" },
+];
+/** The sections, which Show sections turns off and on. */
+const SECTIONS = [
+  { value: "pinned", label: "Pinned" },
+  { value: "apps", label: "Apps" },
+  { value: "recents", label: "Recents" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["value"];
 const DAY = 24 * 60 * 60 * 1000;
 const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [
   { value: "any", label: "Any time", days: Infinity },
@@ -441,15 +462,16 @@ const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [
 ];
 const GROUPS: { value: RecentsView["group"]; label: string }[] = [
   { value: "none", label: "None" },
-  { value: "app", label: "App" },
   { value: "date", label: "Date" },
-  { value: "kind", label: "Kind" },
 ];
 const SORTS: { value: RecentsView["sort"]; label: string }[] = [
   { value: "recent", label: "Last changed" },
   { value: "name", label: "Name" },
 ];
-const label = <T extends string>(of: { value: T; label: string }[], value: T) => of.find((o) => o.value === value)!.label;
+/** With `it`, or without it if it was there. */
+const flip = <T,>(all: T[], it: T) => (all.includes(it) ? all.filter((a) => a !== it) : [...all, it]);
+/** What an empty section says. */
+const hint = "m-0 py-1.5 px-2.5 text-kit-ink-2";
 /** How many calendar days before `now` a time is: 0 for today. Rounded, as a day the clocks change on is an hour longer or shorter. */
 const daysAgo = (at: number, now: number) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
 /** The day a thing was last touched, as a group's name. */
@@ -459,12 +481,12 @@ const dayOf = (at: number, now: number) => {
 };
 
 /**
- * Recents: what the person had open or worked on last, whatever it is: files, apps and the apps being made
- * (drafts), the last changed first. The assistant keeps its conversations itself. Opening one doesn't move it: only a change to it does. Each has its app's icon, as in Library. By app it is
- * Apps instead: each app once, its files folded under it by their names; else the apps the person added are in an Apps of their own over it. Under the pointer the section has Filter
- * and sort, and each row More. `Section`: what its two sections are drawn as, the sidebar's or a fold of the phone's menu.
+ * The sidebar's three sections, each folded by its name and kept so, Pinned and Apps only while there is something for them. Pinned: what the person pinned. Apps: the ones on their Home, in its order, each
+ * with its files folded under it. Recents: the files and the apps being made (drafts) they had open or worked on last, the last changed
+ * first, each with its app's icon, as in Library, and an app only opened, not added (lib/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
+ * Under the pointer Apps and Recents have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
  */
-function Recents({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; children: ReactNode }) => ReactNode }) {
+function Sections({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; keepAs?: string; children: ReactNode }) => ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { goFromHere, launch } = useOpenApp(failed);
@@ -478,8 +500,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   }, []);
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState<Set<string>>();
-  // The apps here, and when each was opened as an app (lib/opened-apps.ts): one opened is in Recents.
-  // Not one being removed, which is off Home already.
+  // The apps here, and when each was opened as an app (lib/opened-apps.ts). Not one being removed, which is off Home already.
   const [listed, setApps] = useState<AppSummary[]>([]);
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
@@ -497,15 +518,14 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     read();
     return onAppsChanged(read);
   }, []);
-  const [keptView, setView] = useKept<RecentsView>("alto:recents", { kinds: [], since: "any", group: "none", sort: "recent" });
-  // Conversations were a kind here once: a filter kept from then has the others.
-  const view = useMemo(() => ({ ...keptView, kinds: keptView.kinds.filter((kind) => KINDS.some((k) => k.value === kind)) }), [keptView]);
-  const filtered = view.kinds.length > 0 || view.since !== "any";
-  const [filter, setFilter] = useState<HTMLElement | null>(null);
+  const [view, setView] = useKept<RecentsView>("alto:recents", { hide: [], since: "any", group: "none", sort: "recent" });
+  const [appsView, setAppsView] = useKept<AppsView>("alto:sidebar-apps", { which: "all", sort: "home", all: false });
+  const [off, setOff] = useKept<SectionId[]>("alto:sidebar-off", []);
+  /** The menu that is open, of which section, and its button. */
+  const [menu, setMenu] = useState<{ of: "apps" | "recents"; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
-  // What the person pinned (lib/pinned.ts), the newest pin first: over Recents, only while there are some, and
-  // not in Recents too.
+  // What the person pinned (lib/pinned.ts), the newest pin first, and not in Apps or Recents too.
   const pins = usePinned();
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
   // Which of them are an app itself, not a file of it (live-files.ts), or its home file as its host says.
@@ -514,70 +534,90 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     const apps = new Set(files.filter((f) => f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
     return (f: HomeFile) => apps.has(f);
   }, [files]);
-  const shown = useMemo(() => {
-    const now = Date.now();
-    // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
-    // A home file on a host says only the last: its tab, come back to, is the app used, but it alone puts no app in Recents.
+  // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
+  // A home file on a host says only the last.
+  const ran = useMemo(() => {
     const ran = new Map<string, { first: number; last: number }>();
     for (const f of files) {
       if (!f.at || !isApp(f)) continue;
       const was = ran.get(f.app.id);
       ran.set(f.app.id, { first: Math.min(was?.first ?? Infinity, f.liveWorker ? Infinity : (f.liveFile?.createdAt ?? f.at)), last: Math.max(was?.last ?? 0, f.at) });
     }
-    const all: Recent[] = [
+    return ran;
+  }, [files, isApp]);
+  const recents = useMemo(
+    (): Recent[] => [
       ...files.flatMap((file): Recent[] => (file.at && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [])),
-      // An app opened as one (from Home, Search): its start page, or its home file, which isn't a row above.
-      // And an app that keeps no files: it is the app, not a file of it. An app has nothing to change, so it stays
-      // where it came in: by when it was first opened here. Not an app that opens its last-used file: that is a row above.
+      // An app only opened, which isn't in Apps. It has nothing to change, so it stays where it came in: by when it was
+      // first opened here. Not one that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {
-        // One the person added is in Apps from then on: here by app, else in the section over Recents.
-        const joined = view.group === "app" ? added[app.id] : undefined;
-        if (added[app.id] && !joined) return [];
-        const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity, joined ?? Infinity);
+        if (!app.brought || pins.includes(appPin(app.id))) return [];
+        const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
-        if (app.bundleId === store || app.bundleId === assistant || isBrowseApp(app.bundleId)) return [];
-        const opensFile = !joined && !app.extension && its.length > 0 && !its.some(isApp);
-        return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0, joined ?? 0), name: app.name, app }] : [];
+        const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
+        return at < Infinity && !opensFile ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
-    ];
+    ],
+    [files, isApp, ran, drafts, installed, pins, apps, opened],
+  );
+  /** What Filter by offers: each app that something in Recents is of, by name. The drafts are after them. */
+  const sources = useMemo(() => {
+    const by = new Map<string, { id: string; name: string; media: ReactNode }>();
+    for (const r of recents) {
+      if (r.kind === "draft" || by.has(sourceOf(r))) continue;
+      const app = r.kind === "file" ? r.file.app : r.app;
+      by.set(sourceOf(r), { id: sourceOf(r), name: app.name, media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} /> });
+    }
+    return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [recents]);
+  const hasDrafts = recents.some((r) => r.kind === "draft");
+  const filtered = view.since !== "any" || recents.some((r) => view.hide.includes(sourceOf(r)));
+  const shown = useMemo(() => {
+    const now = Date.now();
     const since = SINCE.find((s) => s.value === view.since)!.days;
     // Which are in it: the ones used last, so one opened today is here whenever it last changed. Then their order,
     // by their last change: opening one doesn't move it.
-    const of = new Map<string, number>();
-    return all
-      .filter((r) => (!view.kinds.length || view.kinds.includes(r.kind)) && daysAgo(r.used, now) < since)
+    return recents
+      .filter((r) => !view.hide.includes(sourceOf(r)) && daysAgo(r.used, now) < since)
       .sort((a, b) => b.used - a.used)
-      .filter((r, i) => {
-        if (view.group !== "app") return i < RECENTS;
-        of.set(appOf(r), (of.get(appOf(r)) ?? 0) + 1);
-        return of.get(appOf(r))! <= OF_APP;
-      })
+      .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [files, isApp, drafts, installed, view, pins, apps, opened, added, store, assistant]);
+  }, [recents, view]);
   const groups = useMemo(() => {
-    if (view.group === "none" || view.group === "app") return undefined;
+    if (view.group !== "date") return undefined;
     const now = Date.now();
     const by = new Map<string, Recent[]>();
-    for (const r of shown) {
-      const name = view.group === "date" ? dayOf(r.at, now) : label(KINDS, r.kind);
-      by.set(name, [...(by.get(name) ?? []), r]);
-    }
-    // Days from the newest; kinds in their own order.
-    const order = view.group === "date" ? ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"] : KINDS.map((k) => k.label);
-    return order.flatMap((name) => (by.has(name) ? [{ name, rows: by.get(name)! }] : []));
+    for (const r of shown) by.set(dayOf(r.at, now), [...(by.get(dayOf(r.at, now)) ?? []), r]);
+    return ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"].flatMap((name) => (by.has(name) ? [{ name, rows: by.get(name)! }] : []));
   }, [shown, view.group]);
-  // By app: each with its files, by name whatever the order of those, so using one never moves it. One not here has them too, and a draft is an app of its own.
-  const byApp = useMemo(() => {
-    if (view.group !== "app") return undefined;
-    const by = new Map<string, Recent[]>();
-    for (const r of shown) by.set(appOf(r), [...(by.get(appOf(r)) ?? []), r]);
-    const all = [...by].map(([id, rows]) => ({ id, rows, name: rows[0]!.kind === "file" ? rows[0]!.file.app.name : rows[0]!.name }));
-    return all.sort((a, b) => a.name.localeCompare(b.name));
-  }, [shown, view.group]);
-  /** While Recents isn't by app: the apps the person added, by name, and not the ones a row above or Pinned has. */
-  const addedApps = byApp ? [] : apps.filter((a) => added[a.id] && !pins.includes(appPin(a.id)) && a.bundleId !== store && a.bundleId !== assistant && !isBrowseApp(a.bundleId)).sort((a, b) => a.name.localeCompare(b.name));
-  const [folded, setFolded] = useKept<string[]>("alto:folded-apps", []);
+  /** Apps: the person's, but the ones a row above or Pinned has, each with its files, the last changed first. */
+  const all = useMemo(() => {
+    return mine(apps)
+      .filter((a) => !pins.includes(appPin(a.id)) && a.bundleId !== store && a.bundleId !== assistant && !isBrowseApp(a.bundleId) && !isExploreApp(a.bundleId))
+      .map((app) => {
+        const its = files.filter((f) => f.app.id === app.id);
+        return {
+          app,
+          files: its
+            .filter((f) => !isApp(f) && !pins.includes(f.key))
+            .sort((a, b) => changed(b) - changed(a))
+            .slice(0, OF_APP),
+          used: Math.max(opened[app.id]?.last ?? 0, added[app.id] ?? 0, ...its.map((f) => f.at ?? 0)),
+        };
+      });
+  }, [apps, files, isApp, pins, opened, added, store, assistant]);
+  /** The ones its filter leaves. */
+  const own = useMemo(() => {
+    const left = all.filter((a) => (appsView.which === "files" ? a.files.length > 0 : appsView.which === "added" ? !!added[a.app.id] : true));
+    // They come in Home's order (lib/apps.ts listApps).
+    return appsView.sort === "home" ? left : left.sort((a, b) => (appsView.sort === "used" && b.used - a.used) || a.app.name.localeCompare(b.app.name));
+  }, [all, added, appsView]);
+  const ownShown = appsView.all ? own : own.slice(0, APPS);
+  /** The apps whose files are folded out, by their ids. */
+  const [unfolded, setUnfolded] = useKept<string[]>("alto:unfolded-apps", []);
+  const folds = own.filter((a) => a.files.length > 0).map((a) => a.app.id);
+  const allUnfolded = folds.length > 0 && folds.every((id) => unfolded.includes(id));
 
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string) => ({
@@ -631,49 +671,41 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
   const pinned = pinnedThings(pins, apps, files, tree && !(tree instanceof Error) ? tree.folders : undefined);
   /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone. */
-  const appRows = ({ id, rows }: { id: string; rows: Recent[] }) => {
-    const its = rows.filter((r) => r.kind === "file");
-    if (!its.length) return row(rows[0]!);
-    const { app } = its[0]!.file;
-    const open = !folded.includes(id);
-    const fold = () => setFolded(open ? [...folded, id] : folded.filter((f) => f !== id));
-    return (
-      <SidebarFold
-        key={id}
-        label={app.name}
-        open={open}
-        onFold={fold}
-        // One that isn't here has nothing to open, and no menu.
-        {...(app.id ? appParts(app) : { media: <AppIcon name={app.name} icon={app.icon} appKey={app.key} />, onClick: fold })}
-      >
-        {its.map((r) => row(r, true))}
+  const appRows = ({ app, files: its }: (typeof own)[number]) =>
+    its.length === 0 ? (
+      appRow(app)
+    ) : (
+      <SidebarFold key={app.id} label={app.name} open={unfolded.includes(app.id)} onFold={() => setUnfolded((was) => (was.includes(app.id) ? was.filter((id) => id !== app.id) : [...was, app.id]))} {...appParts(app)}>
+        {its.map((file) => fileRow(file, true))}
       </SidebarFold>
     );
-  };
   /** `under`: under its app's row, which has the icon. */
-  const row = (r: Recent, under?: boolean) =>
+  const fileRow = (file: HomeFile, under?: boolean) => (
+    <SidebarItem
+      key={file.key}
+      media={!under && <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />}
+      selected={!!tab && file.liveFile?.id === tab}
+      preview={fileOf(file)}
+      onClick={() => openFile(file)}
+      end={
+        <More name={file.title}>
+          <MenuItem icon="arrow-up-right-01" onClick={() => openFile(file)}>
+            Open
+          </MenuItem>
+          <MenuItem icon="folder-01" onClick={() => void openBrowse(browseAt(file.host, file.folder)).then(goFromHere(), failed)}>
+            Show in Library
+          </MenuItem>
+          <PinItem pinned={pins.includes(file.key)} onChange={(on) => setPinned(file.key, on)} />
+          {fileActs(file)}
+        </More>
+      }
+    >
+      <FileName name={file.title} ext={extOf(file)} />
+    </SidebarItem>
+  );
+  const row = (r: Recent) =>
     r.kind === "file" ? (
-      <SidebarItem
-        key={r.file.key}
-        media={!under && <AppIcon name={r.file.app.name} icon={r.file.app.icon} appKey={r.file.app.key} />}
-        selected={!!tab && r.file.liveFile?.id === tab}
-        preview={fileOf(r.file)}
-        onClick={() => openFile(r.file)}
-        end={
-          <More name={r.name}>
-            <MenuItem icon="arrow-up-right-01" onClick={() => openFile(r.file)}>
-              Open
-            </MenuItem>
-            <MenuItem icon="folder-01" onClick={() => void openBrowse(browseAt(r.file.host, r.file.folder)).then(goFromHere(), failed)}>
-              Show in Library
-            </MenuItem>
-            <PinItem pinned={false} onChange={(on) => setPinned(r.file.key, on)} />
-            {fileActs(r.file)}
-          </More>
-        }
-      >
-        <FileName name={r.name} ext={extOf(r.file)} />
-      </SidebarItem>
+      fileRow(r.file)
     ) : r.kind === "app" ? (
       appRow(r.app)
     ) : (
@@ -704,6 +736,28 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         {o.label}
       </MenuItem>
     ));
+  /** Its files and apps are read, so what is empty is. */
+  const ready = !!tree && !(tree instanceof Error) && !!installed;
+  /** Apps is there while there are any, also with none its filter leaves, so that can be changed. Without it Recents always is: one of the two has the menu that shows the others. */
+  const appsShow = !off.includes("apps") && all.length > 0;
+  const add = useAddMenu();
+  const menuButton = (of: "apps" | "recents", set: boolean) => (
+    <IconButton size="sm" icon="filter-horizontal" label={set ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={set ? "on" : "off"} aria-haspopup="menu" aria-expanded={menu?.of === of} onClick={(e) => setMenu(menu ? null : { of, at: e.currentTarget })} />
+  );
+  // In the menus of Apps and Recents, so one of the two always shows. The menu goes with the section it is of.
+  const showSections = (
+    <MenuSub icon="view" label="Show sections">
+      {SECTIONS.map((s) => {
+        const on = !off.includes(s.value);
+        const last = on && ((s.value === "apps" && off.includes("recents")) || (s.value === "recents" && !appsShow));
+        return (
+          <MenuItem key={s.value} checked={on} keepOpen disabled={last} onClick={() => (setOff(flip(off, s.value)), s.value === menu?.of && setMenu(null))}>
+            {s.label}
+          </MenuItem>
+        );
+      })}
+    </MenuSub>
+  );
   return (
     <>
       {renaming && (
@@ -724,8 +778,8 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         />
       )}
       {acts.info}
-      {pinned.length > 0 && (
-        <Section label="Pinned">
+      {!off.includes("pinned") && pinned.length > 0 && (
+        <Section label="Pinned" keepAs="pinned">
           {pinned.map((p) => {
             if ("app" in p) return appRow(p.app);
             if ("folder" in p) {
@@ -750,68 +804,89 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
                 </SidebarItem>
               );
             }
-            const { file } = p;
-            return (
-            <SidebarItem
-              key={file.key}
-              media={<AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />}
-              selected={!!tab && file.liveFile?.id === tab}
-              preview={fileOf(file)}
-              onClick={() => openFile(file)}
-              end={
-                <More name={file.title}>
-                  <MenuItem icon="arrow-up-right-01" onClick={() => openFile(file)}>
-                    Open
-                  </MenuItem>
-                  <PinItem pinned onChange={(on) => setPinned(file.key, on)} />
-                  {fileActs(file)}
-                </More>
-              }
-            >
-              <FileName name={file.title} ext={extOf(file)} />
-            </SidebarItem>
-            );
+            return fileRow(p.file);
           })}
         </Section>
       )}
-      {addedApps.length > 0 && <Section label="Apps">{addedApps.map(appRow)}</Section>}
-      <Section label={byApp ? "Apps" : "Recents"} end={<IconButton size="sm" icon="filter-horizontal" label={filtered ? "Filter and sort: a filter is set" : "Filter and sort"} tip="Filter and sort" data-badge={filtered ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!filter} onClick={(e) => setFilter(filter ? null : e.currentTarget)} />}>
-        {/* Only the files opened on this device, all in the first answer: the person may have others. */}
-        {tree && !(tree instanceof Error) && shown.length === 0 && <p className="m-0 py-1.5 px-2.5 text-kit-ink-2">{filtered ? "Nothing matches." : "What you open shows up here."}</p>}
-        {byApp?.map(appRows) ??
-          groups?.map((g) => (
+      {appsShow && (
+        <Section
+          label="Apps"
+          keepAs="apps"
+          end={
+            <>
+              {menuButton("apps", appsView.which !== "all")}
+              <IconButton size="sm" icon="add-01" label="New app" tip="New app" onClick={add.start} />
+            </>
+          }
+        >
+          {ready && own.length === 0 && <p className={hint}>Nothing matches.</p>}
+          {ownShown.map(appRows)}
+          {own.length > APPS && (
+            <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAppsView({ ...appsView, all: !appsView.all })}>
+              {appsView.all ? "Show less" : `Show ${own.length - APPS} more`}
+            </SidebarItem>
+          )}
+        </Section>
+      )}
+      {(!off.includes("recents") || (ready && !appsShow)) && (
+        <Section label="Recents" keepAs="recents" end={menuButton("recents", filtered)}>
+          {ready && shown.length === 0 && <p className={hint}>{filtered ? "Nothing matches." : "What you open shows up here."}</p>}
+          {groups?.map((g) => (
             <SidebarGroup key={g.name} label={g.name}>
-              {g.rows.map((r) => row(r))}
+              {g.rows.map(row)}
             </SidebarGroup>
-          )) ??
-          shown.map((r) => row(r))}
-      </Section>
-      {filter && (
-        <Menu label="Filter and sort" anchor={filter} align="start" width={224} onClose={() => setFilter(null)}>
-          <MenuLabel>Filter</MenuLabel>
-          {/* Any number of kinds: none picked is every kind, which is how it starts. */}
-          <MenuSub label="Kind" value={view.kinds.length === 0 ? "Any" : view.kinds.length === 1 ? label(KINDS, view.kinds[0]!) : `${view.kinds.length} kinds`}>
-            {KINDS.map((k) => (
-              <MenuItem key={k.value} checked={view.kinds.includes(k.value)} keepOpen onClick={() => setView({ ...view, kinds: view.kinds.includes(k.value) ? view.kinds.filter((v) => v !== k.value) : [...view.kinds, k.value] })}>
-                {k.label}
-              </MenuItem>
-            ))}
+          )) ?? shown.map(row)}
+        </Section>
+      )}
+      {menu?.of === "apps" && (
+        <Menu label="Filter and sort apps" anchor={menu.at} align="start" onClose={() => setMenu(null)}>
+          <MenuSub icon={ArrowUpDownIcon} label="Sort by">
+            {choices(APP_SORTS, appsView.sort, (sort) => setAppsView({ ...appsView, sort }))}
           </MenuSub>
-          <MenuSub label="Last used" value={label(SINCE, view.since)}>
-            {choices(SINCE, view.since, (since) => setView({ ...view, since }))}
+          <MenuSub icon={FilterIcon} label="Filter by">
+            {choices(WHICH, appsView.which, (which) => setAppsView({ ...appsView, which }))}
           </MenuSub>
+          {/* Expanded, all the apps show, so none of the files are out of sight. */}
+          <MenuItem icon={allUnfolded ? UnfoldLessIcon : UnfoldMoreIcon} disabled={!folds.length} onClick={() => (setUnfolded(allUnfolded ? [] : folds), !allUnfolded && setAppsView({ ...appsView, all: true }))}>
+            {allUnfolded ? "Collapse all apps" : "Expand all apps"}
+          </MenuItem>
           <MenuSeparator />
-          <MenuLabel>Sort</MenuLabel>
-          <MenuSub label="Group by" value={label(GROUPS, view.group)}>
+          {showSections}
+        </Menu>
+      )}
+      {menu?.of === "recents" && (
+        <Menu label="Filter and sort Recents" anchor={menu.at} align="start" onClose={() => setMenu(null)}>
+          <MenuSub icon="left-to-right-list-bullet" label="Group by">
             {choices(GROUPS, view.group, (group) => setView({ ...view, group }))}
           </MenuSub>
-          <MenuSub label="Sort by" value={label(SORTS, view.sort)}>
+          <MenuSub icon={ArrowUpDownIcon} label="Sort by">
             {choices(SORTS, view.sort, (sort) => setView({ ...view, sort }))}
           </MenuSub>
+          {/* Each is on until it is picked off. */}
+          <MenuSub icon={FilterIcon} label="Filter by">
+            {sources.length === 0 && !hasDrafts && <MenuItem disabled>Nothing to filter yet</MenuItem>}
+            {sources.map((s) => (
+              <MenuItem key={s.id} media={s.media} checked={!view.hide.includes(s.id)} keepOpen onClick={() => setView({ ...view, hide: flip(view.hide, s.id) })}>
+                {s.name}
+              </MenuItem>
+            ))}
+            {hasDrafts && sources.length > 0 && <MenuSeparator />}
+            {hasDrafts && (
+              <MenuItem icon="pencil-edit-02" checked={!view.hide.includes(DRAFTS)} keepOpen onClick={() => setView({ ...view, hide: flip(view.hide, DRAFTS) })}>
+                App drafts
+              </MenuItem>
+            )}
+          </MenuSub>
+          <MenuSub icon="calendar-03" label="Last used">
+            {choices(SINCE, view.since, (since) => setView({ ...view, since }))}
+          </MenuSub>
+          {filtered && (
+            <MenuItem icon="cancel-01" onClick={() => setView({ ...view, hide: [], since: "any" })}>
+              Clear filters
+            </MenuItem>
+          )}
           <MenuSeparator />
-          <MenuItem icon="cancel-01" disabled={!filtered} onClick={() => setView({ ...view, kinds: [], since: "any" })}>
-            Clear filters
-          </MenuItem>
+          {showSections}
         </Menu>
       )}
       {deleting && (

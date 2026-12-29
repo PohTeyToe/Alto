@@ -1,5 +1,5 @@
 // When the person added each app themselves (first-open.ts addedByPerson: Explore's "Add to your apps", the Apps panel,
-// Library, an install question), so the sidebar's Apps has it before it was ever opened (shell/sidebar/NavSidebar.tsx). Not
+// Library, an install question), so the sidebar's Apps can be kept to those (shell/sidebar/NavSidebar.tsx). Not
 // the apps Alto came with. Kept on this device, by the app's id here.
 import { deviceStore } from "../../platform/storage/device-store";
 
