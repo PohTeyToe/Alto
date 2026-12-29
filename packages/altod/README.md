@@ -271,9 +271,11 @@ the folder's place.** Each part holds what no other does:
   and runs at the next start if it is past due.
 - `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
 
-If the host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than one SQLite page,
-ends partway through a page or has fewer pages than its header counts, and neither its `-journal` nor its `-wal` holds
-what is missing, altod stops before setting up tables and leaves the files as they are. Restore the whole data folder.
+If an existing host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than 512 bytes,
+altod refuses to open it regardless of what its `-journal` or `-wal` holds. If the database is at least 512 bytes
+but ends partway through a page or has fewer pages than its header counts, altod opens it only if SQLite can
+recover what's missing from the `-journal` or `-wal`. When altod refuses to open the database, it stops before
+setting up tables and leaves the files as they are. Restore the whole data folder.
 For a new host, use `init` with an empty folder.
 
 If a file has run, altod refuses to open it when `liveworker.sqlite`, `host.sqlite` or `seal-key` is missing or isn't a
