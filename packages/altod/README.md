@@ -595,8 +595,8 @@ every box and keeps every file. A stop takes at most 8 seconds: what still runs 
 off as in a crash.
 
 The shell lists file changes to the minute. When a box call ends, altod checks `boxes/<id>/liveworker.sqlite` without
-locking it. It normally reads the change counter in the database header. If another reader keeps the file in
-write-ahead logging (WAL) mode at startup, altod checks the commit counter in SQLite's `-shm` index instead.
+locking it. It normally reads the change counter in the database header. While the file is in write-ahead logging
+(WAL) mode, whoever put or kept it there, altod checks the commit counter in SQLite's `-shm` index instead.
 A checkpoint alone leaves that counter unchanged. If altod can't read the index consistently, it keeps the last
 good counter and may report an edit late or miss it. Leaving WAL mode counts as one edit.
 
