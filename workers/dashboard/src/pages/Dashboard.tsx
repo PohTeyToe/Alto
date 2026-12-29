@@ -43,7 +43,7 @@ import { alreadyOffered } from "../apps/install/offered";
 import { useFiles } from "../files/listing/use-files";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
-import { CloudError, accountNow, isUnread, useAccount, type Invite } from "../lib/cloud";
+import { CloudError, accountNow, isUnread, useAccount } from "../lib/cloud";
 import { signIn, signingIn } from "../account/sign-in/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
@@ -70,6 +70,7 @@ import { newFile } from "../files/create";
 import { trashFiles } from "../files/trash/entries";
 import { listedSoFar, findFile, type ListingState } from "../files/listing/tree";
 import type { CloudTrashed } from "../files/listing/cloud-tree";
+import type { Invite } from "../files/sharing/invitations";
 
 const emptyButton = "min-h-9 text-inherit!";
 

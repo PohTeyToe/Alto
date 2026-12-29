@@ -2,11 +2,12 @@
 // (alto.notify()), and Alto's own. The cloud keeps them, which are put away and until when they were looked at, so each
 // device shows the same. Read as Alto starts, each time it comes back into view, every few minutes, and as they open.
 import { useSyncExternalStore } from "react";
-import { accountNow, INVITE_ANSWERED, onAccount } from "../../lib/cloud";
+import { accountNow, onAccount } from "../../lib/cloud";
 import { appWithBundleId, type InstalledApp } from "../../lib/apps";
 import { grantsOf } from "../../runtime/permissions/permissions";
 import { failed } from "../../lib/say";
 import { dropNotice, noticesNow, readNotices, type CloudNotice } from "./cloud-notices";
+import { INVITE_ANSWERED } from "../../files/sharing/invitations";
 
 /** `from`: the app it is from, if this device has it. `ask`: that app, when it was never asked whether it may send notifications. */
 export type Note = CloudNotice & { id: string; from?: InstalledApp; ask?: InstalledApp };
