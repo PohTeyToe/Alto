@@ -16,7 +16,7 @@ import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
 import { Avatar, initials } from "../../components/avatar";
 import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/menu";
-import { useHelp, type HelpRow } from "../../components/help";
+import { loadVideo, useHelp, type HelpRow } from "../../components/help";
 import { Icon } from "../../components/icon";
 import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
@@ -99,6 +99,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
   // The address of the person's page, asked for as the menu opens, so that a press goes there at once.
   const page = useRef<Promise<string | null>>(null);
   const inCloud = cloud.status === "signed-in";
+  useEffect(() => void loadVideo().catch(() => {}), []);
   useEffect(() => {
     if (inCloud) (page.current = myHandle()).catch(() => {});
   }, [inCloud]);

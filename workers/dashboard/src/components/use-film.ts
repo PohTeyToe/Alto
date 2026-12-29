@@ -25,8 +25,8 @@ function outlive(video: HTMLVideoElement) {
 }
 
 /**
- * How Alto's own video player works, for whoever draws one: Help's dialog (alto-video.tsx), and Explore's first card
- * and Welcome (../../explore/film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
+ * How Alto's own video player works, as ../../explore/film.tsx draws it in Help's dialog (alto-video.tsx), Explore's first card
+ * and Welcome. It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
  * bar, there while the pointer moved a moment ago (not `resting`) or the keyboard is in it. Paused,
  * one round Play is in the middle. What isn't there is to be inert.
  */
@@ -100,6 +100,8 @@ export function useFilm() {
 
   useLayoutEffect(() => {
     const v = video.current!;
+    // One the browser has already may say its length before React listens.
+    if (v.duration) setLength(v.duration);
     const changed = () => setSmall(inWindow(v));
     v.addEventListener("enterpictureinpicture", changed);
     v.addEventListener("leavepictureinpicture", changed);
@@ -153,7 +155,7 @@ export function useFilm() {
     : undefined;
 
   return {
-    playing, muted, volume: muted ? 0 : volume, speed, full, small, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, smallWindow,
+    playing, volume: muted ? 0 : volume, speed, full, small, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, smallWindow,
     /** For the element around the video and its controls, which is what fills the screen. */
     playerProps: {
       ref: player,

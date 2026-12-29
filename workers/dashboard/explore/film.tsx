@@ -1,11 +1,11 @@
-// Alto's own video player, in Explore's first card and in Welcome (../src/shell/home/welcome-film.tsx): it works as the one in Help's dialog (../src/components/alto-video.tsx), drawn in the
+// Alto's own video player, in Explore's first card (./featured.tsx), in Welcome (../src/shell/home/welcome-film.tsx) and in Help's dialog (../src/components/alto-video.tsx), drawn in the
 // kit's glass, as Explore is also a page of its own and an app, which have none of the shell's styles.
 import { ArrowExpand01Icon, ArrowShrink01Icon, DashboardSpeed01Icon, Download01Icon, MoreHorizontalIcon, PauseIcon, PictureInPictureExitIcon, PictureInPictureOnIcon, PlayIcon, VolumeHighIcon, VolumeLowIcon, VolumeMute02Icon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, Sub } from "alto-ui/kit";
 import { Glass } from "alto-ui/kit/glass";
 import { Icon } from "alto-ui/kit/icons";
-import { useEffect, type CSSProperties } from "react";
-import { clock, inWindow, useFilm } from "../src/components/use-film";
+import type { CSSProperties } from "react";
+import { clock, useFilm } from "../src/components/use-film";
 import "./film.css";
 
 /** Its icon, over the first picture too, where the whole card is what is pressed. */
@@ -26,25 +26,8 @@ function download(src: string, name: string) {
 /** `name`: the file it is downloaded as. */
 export function Film({ src, poster, label, name }: { src: string; poster: string; label: string; name: string }) {
   const { playing, volume, speed, full, small, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, smallWindow, playerProps, videoProps } = useFilm();
-  const { ref: video } = videoProps;
   /** A place in the video as the time it takes to get there at this speed. */
   const time = (s: number) => clock(s / speed);
-  // In a card, it stops once another is in its place, but not in a window of its own. The card is what is watched, as the player leaves it for a full screen.
-  useEffect(() => {
-    const film = video.current!;
-    const card = film.closest("article");
-    if (!card) return;
-    let front = true;
-    const stop = () => front || inWindow(film) || film.pause();
-    // Less than half of it: beside the card in its place a phone still shows its edge.
-    const seen = new IntersectionObserver((told) => ((front = told.at(-1)!.intersectionRatio >= 0.5), stop()), { root: card.closest(".carousel-view"), threshold: 0.5 });
-    seen.observe(card);
-    film.addEventListener("leavepictureinpicture", stop);
-    return () => {
-      seen.disconnect();
-      film.removeEventListener("leavepictureinpicture", stop);
-    };
-  }, [video]);
   return (
     // The arrow keys are the scrubber's here, not the cards'.
     <div className="film" {...playerProps} onKeyDown={(e) => /^(Arrow|Home$|End$)/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && e.stopPropagation()}>

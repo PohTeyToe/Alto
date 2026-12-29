@@ -1,13 +1,17 @@
 import { BookOpen01Icon, BulbIcon, PlayCircleIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { useNavigate } from "react-router";
 import { setHomeView, useHomeView } from "../shell/home/home-view";
 import { DOCS } from "../name";
-import { VideoDialog } from "./alto-video";
 import { IconButton } from "./button";
+import { LazyPart } from "./error-boundary";
 import { useTipsLeft } from "../shell/home/tips";
 import { headerBar } from "./looks";
+
+/** Its code and the kit's, which come as the menu that has it opens: Safari lets it play only right after the press. */
+export const loadVideo = () => import("./alto-video");
+const VideoDialog = lazy(() => loadVideo().then((m) => ({ default: m.VideoDialog })));
 
 /** A row under Help. */
 export interface HelpRow {
@@ -25,13 +29,14 @@ export function useHelp({ tips = true }: { tips?: boolean } = {}) {
   const view = useHomeView();
   const navigate = useNavigate();
   const [video, setVideo] = useState(false);
+  const close = () => setVideo(false);
   const actions: HelpRow[] = [
     { icon: SmartPhone01Icon, label: "Set up your phone", onClick: () => void navigate(`${DOCS}/devices`) },
     { icon: BookOpen01Icon, label: "Docs", onClick: () => void navigate(DOCS) },
     { icon: PlayCircleIcon, label: "Video", onClick: () => setVideo(true) },
     ...(view.tips || !tips ? [] : [{ icon: BulbIcon, label: "Tips", onClick: () => setHomeView({ tips: true }) }]),
   ];
-  return { actions, video: video && <VideoDialog onClose={() => setVideo(false)} /> };
+  return { actions, video: video && <LazyPart onFail={close}><VideoDialog onClose={close} /></LazyPart> };
 }
 
 /**

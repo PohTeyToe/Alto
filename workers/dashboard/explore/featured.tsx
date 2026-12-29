@@ -12,7 +12,8 @@ import "alto-ui/kit/carousel.css?scoped=explore-top";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { Carousel } from "alto-ui/kit/carousel";
 import { Glass } from "alto-ui/kit/glass";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { inWindow } from "../src/components/use-film";
 import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../src/name";
 import type { App } from "./app-details";
 import { AppsArt, AgentArt, FilesArt, MacArt, MakeArt, TogetherArt } from "./featured-art";
@@ -38,8 +39,24 @@ const STORIES: Story[] = [
 function VideoStory({ site }: { site: string }) {
   const [open, setOpen] = useState(false);
   const file = (path: string) => new URL(path, new URL(site, location.href)).href;
+  const card = useRef<HTMLElement>(null);
+  // It stops once another card is in its place, but not in a window of its own. The card is what is watched, as the player leaves it for a full screen.
+  useEffect(() => {
+    if (!open) return;
+    const film = card.current!.querySelector("video")!;
+    let front = true;
+    const stop = () => front || inWindow(film) || film.pause();
+    // Less than half of it: beside the card in its place a phone still shows its edge.
+    const seen = new IntersectionObserver((told) => ((front = told.at(-1)!.intersectionRatio >= 0.5), stop()), { root: card.current!.closest(".carousel-view"), threshold: 0.5 });
+    seen.observe(card.current!);
+    film.addEventListener("leavepictureinpicture", stop);
+    return () => {
+      seen.disconnect();
+      film.removeEventListener("leavepictureinpicture", stop);
+    };
+  }, [open]);
   return (
-    <article className="story story-film" style={{ background: bgGradient(bgColors("slate", true)) }}>
+    <article ref={card} className="story story-film" style={{ background: bgGradient(bgColors("slate", true)) }}>
       {!open && <button type="button" className="story-open" aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} onClick={() => setOpen(true)} />}
       <div className="story-words">
         <span>Watch the video</span>
