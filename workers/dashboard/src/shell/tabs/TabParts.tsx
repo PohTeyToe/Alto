@@ -1,7 +1,7 @@
 // What a tab is drawn and closed with, wherever it is drawn: in the strip (Layout.tsx), in all tabs (AllTabs.tsx) and in More (shell/panels/MorePanel.tsx).
 import { useNavigate } from "react-router";
 import { abandon } from "../../lib/opening";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "../../tabs/tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
 import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "../../tabs/tabs";
 import { AppIcon } from "../../components/AppIcon";
 import { Icon, type IconName } from "../../components/Icon";

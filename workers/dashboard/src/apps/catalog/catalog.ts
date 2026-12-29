@@ -33,7 +33,7 @@ import { BUNDLES_ORIGIN, bundleUrl } from "../../lib/bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { STORE_NAME } from "../../name";
 import { startStoreBoot } from "../../lib/store-boot";
-import { isStartId } from "../../tabs/tab-ids";
+import { isStartId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../lib/timing-watch";
 import { storeChecked } from "../updates/updates";
 import { cloudWord } from "../../lib/live-workers/hosts";

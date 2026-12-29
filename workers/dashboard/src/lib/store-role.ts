@@ -6,7 +6,7 @@
 import { fileShellCount } from "./error-filing";
 import { EXPLORE_ENTRY } from "./public-apps";
 import { roleHolder } from "./role-holder";
-import { STORE } from "../tabs/tab-ids";
+import { STORE } from "../shell/tabs/tab-ids";
 
 export const storeRole = roleHolder("store", () => EXPLORE_ENTRY, { guests: false });
 

@@ -1,5 +1,5 @@
 // The ids of the shell's built-in tabs (start pages, the new tab's page, and the shell's own pages that open as tabs), beside app tabs, which are live files. And the store's, which is a page.
-import { STORE_NAME } from "../name";
+import { STORE_NAME } from "../../name";
 
 /**
  * The store: its icon's key on Home, and what Browse's Open names. It had a tab with this id until Dec 24, 2026, so one

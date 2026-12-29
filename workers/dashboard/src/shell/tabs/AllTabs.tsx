@@ -7,7 +7,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { TabName } from "../../components/FileName";
-import { HOME_TAB_ID, isPageId, isPagePane } from "../../tabs/tab-ids";
+import { HOME_TAB_ID, isPageId, isPagePane } from "./tab-ids";
 import { reorderTabs, useTabInfo } from "../../tabs/tabs";
 import { Icon } from "../../components/Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";

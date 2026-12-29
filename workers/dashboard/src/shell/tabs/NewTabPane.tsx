@@ -1,4 +1,4 @@
-// A new tab's page (tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
+// A new tab's page (shell/tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what is beside it and what the page has: Search finds a name here, in the page, as Search does
 // (shell/search/results.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
@@ -41,7 +41,7 @@ import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
 import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME } from "../../name";
-import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../../tabs/tab-ids";
+import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "./tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../../tabs/tabs";
 import { useFiles } from "../../files/use-files";
 import { useKept } from "../../lib/use-kept";

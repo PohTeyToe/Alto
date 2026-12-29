@@ -36,7 +36,7 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
-import { STORE_PATH } from "./tabs/tab-ids";
+import { STORE_PATH } from "./shell/tabs/tab-ids";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";

@@ -74,7 +74,7 @@ import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { showHome } from "../shell/home/first-picture";
 import { useHomeView } from "../shell/home/home-view";
 import { useStorePlace } from "../lib/store-role";
-import { STORE_ID, STORE_PATH } from "../tabs/tab-ids";
+import { STORE_ID, STORE_PATH } from "../shell/tabs/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";

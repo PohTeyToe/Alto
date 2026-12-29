@@ -22,7 +22,7 @@ import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { launch } from "../runtime/sandbox/sandbox";
 import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
-import { startId } from "../tabs/tab-ids";
+import { startId } from "../shell/tabs/tab-ids";
 import { StartPane } from "../apps/start/StartPane";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { promoteDevApp } from "../agents/tools/tools";

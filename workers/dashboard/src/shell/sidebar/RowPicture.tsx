@@ -4,7 +4,7 @@
 // and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/TabPreview.tsx).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fileShown, type HomeFile } from "../../lib/files";
-import { HOME_TAB_ID, pageTabAt } from "../../tabs/tab-ids";
+import { HOME_TAB_ID, pageTabAt } from "../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile } from "../../files/browser/FileWidgets";
 import { AppIcon } from "../../components/AppIcon";
 import { DrawnPage, TabPage } from "../tabs/LiveTab";

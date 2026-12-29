@@ -13,7 +13,7 @@ import { authorLine } from "./publisher";
 import { removeApps } from "./remove-app";
 import { say } from "./say";
 import { shownName } from "./shown-name";
-import { isStartId, startAppId, startId } from "../tabs/tab-ids";
+import { isStartId, startAppId, startId } from "../shell/tabs/tab-ids";
 import { onTabsClosed, openAnywhere } from "../tabs/tabs";
 
 const DAYS = 30;

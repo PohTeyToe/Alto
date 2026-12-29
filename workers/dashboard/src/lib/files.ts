@@ -35,7 +35,7 @@ import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "../files/picker/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../files/drafts/drafts";
 import { getTabs } from "../tabs/tabs";
-import { startId } from "../tabs/tab-ids";
+import { startId } from "../shell/tabs/tab-ids";
 import { looksUp } from "./timing-watch";
 import { withoutTryFiles } from "./try-list";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).

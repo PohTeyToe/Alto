@@ -24,7 +24,7 @@ import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { canPublish } from "./publisher";
 import { removalLock, removalOf } from "./remove-app";
 import { say } from "./say";
-import { STORE_ID } from "../tabs/tab-ids";
+import { STORE_ID } from "../shell/tabs/tab-ids";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {

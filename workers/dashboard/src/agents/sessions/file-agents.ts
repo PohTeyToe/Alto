@@ -8,7 +8,7 @@ import { getApp, onAppsChanged, type InstalledApp } from "../../lib/apps";
 import { guestOf, useAccount } from "../../lib/cloud";
 import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
 import { parseLiveWorkerId } from "../../lib/live-workers/model";
-import { isBuiltinId } from "../../tabs/tab-ids";
+import { isBuiltinId } from "../../shell/tabs/tab-ids";
 import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./session-client";
 import { closeFile, tellLeft } from "./session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
