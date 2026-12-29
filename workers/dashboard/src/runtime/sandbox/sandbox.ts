@@ -59,6 +59,7 @@ import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
 import { ownFile, told, cloudRequest } from "./sdk-handler";
 import { inlineFrames } from "./inline-frames";
+import { framePorts } from "./frame-ports";
 import { frameCapabilities } from "./frame-capabilities";
 import { frameAccess } from "./frame-access";
 
@@ -217,9 +218,6 @@ export interface LaunchOptions {
   seen?: Promise<void>;
 }
 
-/** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
-const PAGEHIDE_FLUSH_MS = 1500;
-
 const { embedShell, showAssistant, tryApp, showFileIn } = inlineFrames(launch);
 export { showAssistant, tryApp, showFileIn };
 
@@ -317,7 +315,7 @@ export function launch(
   };
   if (waiting && local) {
     void pressed.then(() => {
-      if (!disposed) stopMove = whenQuiet({ frames: () => [iframe], working: () => capabilities.busy() || looked(), looked, move: () => void moveIn().catch(() => {}) });
+      if (!disposed) stopMove = whenQuiet({ frames: () => [iframe], working: () => ports.busy() || looked(), looked, move: () => void moveIn().catch(() => {}) });
     }, () => {});
   }
   /**
@@ -382,9 +380,7 @@ export function launch(
     }
     return move;
   };
-  // Data ports (`alto:backend`, `alto:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
-  // capability ports (`alto:ai`, `alto:voice`) stop immediately.
-  const dataPorts: (() => void)[] = [];
+  const ports = framePorts();
   const access = frameAccess({ liveFile, embed, onAccess, onRestart, startNow, post: (message) => frame.post(message), signal: abort.signal });
   // Until its first press an app a link brought gets no file, and most draw nothing before they have one: a blank page gives
   // the person nothing to press, so Alto says over it what it waits for. `making`: it makes the file itself, with no dialog.
@@ -399,7 +395,7 @@ export function launch(
   const offSignIn = onSignIn((now) => frame.post({ type: `alto:${now}` }));
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
-  const capabilities = frameCapabilities({ appId: app.id, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart: !!onRestart, signal: abort.signal });
+  const capabilities = frameCapabilities({ appId: app.id, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart: !!onRestart, ports });
   const offApps = onAppsChanged(() => (latest = undefined));
   /** Keeps what this frame's open found of its app, and reads the app again: Alto's questions say who it is by (publisher.ts), as checked now. */
   const saveApp = async (...write: Parameters<typeof updateApp>) => {
@@ -519,8 +515,7 @@ export function launch(
       trust = next;
       if (!revoked) return;
       frame.clear("about:blank");
-      capabilities.stop();
-      for (const close of dataPorts.splice(0)) close();
+      ports.reset();
       boot(true);
     });
   };
@@ -593,8 +588,7 @@ export function launch(
   const refuseBuild = () => {
     clearBadge();
     frame.clear("about:blank");
-    capabilities.stop();
-    for (const close of dataPorts.splice(0)) close();
+    ports.reset();
     const problem = `${app.name} opened a different build from the one installed. Open it again to reinstall it.`;
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
     if (persist) void updateApp(app.id, { problem, sandbox: undefined }, { when: (saved) => saved.hash === app.hash });
@@ -928,7 +922,7 @@ export function launch(
           });
           break;
         }
-        dataPorts.push(
+        ports.data(
           serveBackend(
             port,
             async () => {
@@ -988,15 +982,19 @@ export function launch(
           post({ type: "alto:live-file:reply", id: typeof id === "string" ? id : "", ...body });
         // A file only shown (embed.role) is read-only, and a link's key writes: its frame hears the file, and gets no key.
         const readOnly = !!embed?.role;
-        const g = liveFile && !app.remote ? await getLiveFile(liveFile.id) : undefined;
-        if (!port || !g?.live) {
-          port?.close();
+        if (!port) {
           reply({ error: "not-live", message: "This file is not a live file." });
-          break;
+          return;
         }
-        dataPorts.push(serveLiveFile(port, g.live, readOnly));
-        reply({ url: liveFileUrl(location.origin, g.live.id, readOnly ? undefined : g.live.key) });
-        break;
+        return ports.connect(port, () => liveFile && !app.remote ? getLiveFile(liveFile.id) : undefined, (g) => {
+          if (!g?.live) {
+            port.close();
+            reply({ error: "not-live", message: "This file is not a live file." });
+            return;
+          }
+          ports.data(serveLiveFile(port, g.live, readOnly));
+          reply({ url: liveFileUrl(location.origin, g.live.id, readOnly ? undefined : g.live.key) });
+        });
       }
       case "alto:ai":
         return capabilities.ai(event.ports[0]);
@@ -1305,15 +1303,10 @@ export function launch(
     presses.stop();
     clearInterval(unsure);
     clearTimeout(badgeTimer);
-    capabilities.stop();
+    ports.stopCalls();
     offTheme();
     offShown?.();
     frame.dispose();
-    const flushing = dataPorts.splice(0);
-    if (flushing.length) {
-      setTimeout(() => {
-        for (const close of flushing) close();
-      }, PAGEHIDE_FLUSH_MS);
-    }
+    ports.flushWrites();
   };
 }

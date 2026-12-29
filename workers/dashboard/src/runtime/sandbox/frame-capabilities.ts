@@ -1,3 +1,4 @@
+import type { FramePorts } from "./frame-ports";
 import type { InstalledApp } from "../../lib/apps";
 import { CloudError, loadAccount } from "../../lib/cloud";
 import { cloudWord } from "../live-workers/hosts";
@@ -19,7 +20,7 @@ import { mustDeclare } from "./sdk-requests";
 import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
 import { told } from "./sdk-handler";
 
-export function frameCapabilities({ appId, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart, signal }: {
+export function frameCapabilities({ appId, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart, ports }: {
   appId: string;
   liveFile?: LiveFile;
   started(): Promise<void>;
@@ -29,7 +30,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
   showing(act: () => void): Promise<void>;
   hold?: () => () => void;
   canRestart: boolean;
-  signal: AbortSignal;
+  ports: FramePorts;
 }) {
   // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
   const ask = async (a: InstalledApp, cap: Capability) => {
@@ -37,76 +38,64 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     return requestPermission(a, cap);
   };
 
-  // A call leaves the set when it ends (`ended`), so a tab kept open doesn't keep every past call.
-  const capPorts = new Set<() => void>();
-  const capPort = (serve: (ended: () => void) => () => void) => {
-    const stop = serve(() => capPorts.delete(stop));
-    capPorts.add(stop);
-  };
-  const stopCapPorts = () => {
-    const all = [...capPorts];
-    capPorts.clear();
-    for (const close of all) close();
-  };
-
   async function ai(port: MessagePort | undefined) {
     // A shell capability (src/lib/capabilities): a port per call. The
     // permission check, and its prompt, run on the first request.
     if (!port) return;
-    await started();
-    const a = await currentApp();
-    if (signal.aborted) {
-      port.close();
-      return;
-    }
-    capPort((ended) => {
-      const answered = modelAnswers(a.bundleId);
-      const stop = serveAi(port, a.bundleId, {
-        allowed: async () => {
-          mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
-          // Out of sight, as a hover on its tab starts it, it waits also where it is allowed.
-          return (await shownYet()) && ask(a, "ai");
-        },
-        onNotConfigured: () => askToSetUpAi(a),
-        onOtherProvider: async () => (await shownYet()) && askInstead(a),
-        onOverLimit: () => askToRaiseLimit(a),
-        hold,
-        ended: () => {
+    return ports.connect(port, async () => {
+      await started();
+      return currentApp();
+    }, (a) => {
+      ports.capability((ended) => {
+        const answered = modelAnswers(a.bundleId);
+        const stop = serveAi(port, a.bundleId, {
+          allowed: async () => {
+            mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
+            // Out of sight, as a hover on its tab starts it, it waits also where it is allowed.
+            return (await shownYet()) && ask(a, "ai");
+          },
+          onNotConfigured: () => askToSetUpAi(a),
+          onOtherProvider: async () => (await shownYet()) && askInstead(a),
+          onOverLimit: () => askToRaiseLimit(a),
+          hold,
+          ended: () => {
+            answered();
+            ended();
+          },
+        });
+        return () => {
           answered();
-          ended();
-        },
+          stop();
+        };
       });
-      return () => {
-        answered();
-        stop();
-      };
     });
   }
 
   async function voice(port: MessagePort | undefined) {
     if (!port) return;
-    await started();
-    const [a, voice] = await Promise.all([currentApp(), waited(import("../capabilities/voice")).catch(() => undefined)]);
-    if (!voice) {
-      port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
-      port.postMessage({ event: "end" });
-    }
-    if (signal.aborted || !voice) {
-      port.close();
-      return;
-    }
-    capPort((ended) =>
-      voice.serveVoice(
-        port,
-        a.bundleId,
-        async () => {
-          mustDeclare(a, "microphone", (m) => new CapabilityError("not-declared", m));
-          return (await shownYet()) && ask(a, "microphone");
-        },
-        hold,
-        ended,
-      ),
-    );
+    return ports.connect(port, async () => {
+      await started();
+      return Promise.all([currentApp(), waited(import("../capabilities/voice")).catch(() => undefined)]);
+    }, ([a, voice]) => {
+      if (!voice) {
+        port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
+        port.postMessage({ event: "end" });
+        port.close();
+        return;
+      }
+      ports.capability((ended) =>
+        voice.serveVoice(
+          port,
+          a.bundleId,
+          async () => {
+            mustDeclare(a, "microphone", (m) => new CapabilityError("not-declared", m));
+            return (await shownYet()) && ask(a, "microphone");
+          },
+          hold,
+          ended,
+        ),
+      );
+    });
   }
 
   async function connections(data: Record<string, unknown>, event: MessageEvent, post: FramePost) {
@@ -230,5 +219,5 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     }
   }
 
-  return { ai, voice, connections, permission, busy: () => capPorts.size > 0, stop: stopCapPorts };
+  return { ai, voice, connections, permission };
 }
