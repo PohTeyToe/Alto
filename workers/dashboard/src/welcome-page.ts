@@ -48,12 +48,8 @@ export function showWelcome(key: string, leavingMs: number): void {
     answered();
   });
   addEventListener("pageshow", (e) => (e as PageTransitionEvent).persisted && signIn.removeAttribute("aria-busy"));
-  const video = page.querySelector<HTMLElement>("[data-video]");
-  video?.addEventListener("click", () => {
-    const player = Object.assign(document.createElement("video"), { src: video.dataset.video, controls: true, autoplay: true, playsInline: true, className: video.className });
-    player.setAttribute("aria-label", "The video about Alto");
-    video.replaceWith(player);
-    player.focus();
-  });
+  // The video's player is the shell's (shell/home/welcome-film.tsx): a press waits for it, and shows it does.
+  const video = page.querySelector<HTMLElement>("[data-video]")!;
+  video.addEventListener("click", () => void (video.ariaBusy = "true"));
   page.showModal();
 }

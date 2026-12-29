@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** How long the pointer rests on a playing video before its bar leaves. A mouse that goes off the video takes it at once. */
 const REST_MS = 1200;
@@ -8,9 +8,24 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 
 type Phone = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
+/** Whether `video` is in the browser's small window, over every other. */
+export const inWindow = (video: Element | null) => !!video && document.pictureInPictureElement === video;
+
 /**
- * How Alto's own video player works, for whoever draws one: Help's dialog (AltoVideo.tsx) and Explore's first card
- * (../../explore/Film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
+ * Its player is gone (the page changed, the dialog closed), and its small window goes on: it stays in the document, out
+ * of sight, until that closes. Moved whole where the browser can (moveBefore): taking it out may close the window.
+ */
+function outlive(video: HTMLVideoElement) {
+  const body = document.body as HTMLElement & { moveBefore?: (node: Node, before: Node | null) => void };
+  video.hidden = true;
+  if (body.moveBefore) body.moveBefore(video, null);
+  else body.append(video);
+  video.addEventListener("leavepictureinpicture", () => video.remove(), { once: true });
+}
+
+/**
+ * How Alto's own video player works, for whoever draws one: Help's dialog (AltoVideo.tsx), and Explore's first card
+ * and Welcome (../../explore/Film.tsx). It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
  * bar, there while the pointer moved a moment ago (not `resting`) or the keyboard is in it. Paused,
  * one round Play is in the middle. What isn't there is to be inert.
  */
@@ -27,6 +42,8 @@ export function useFilm() {
   /** What it goes back to from no sound at all. */
   const loud = useRef(1);
   const [full, setFull] = useState(false);
+  /** It is in a small window of its own. */
+  const [small, setSmall] = useState(false);
   const [at, setAt] = useState(0);
   const [length, setLength] = useState(0);
   const [resting, setResting] = useState(false);
@@ -43,7 +60,10 @@ export function useFilm() {
   };
   useEffect(() => () => clearTimeout(rest.current), []);
 
-  // It starts by itself; where the browser won't let it, it waits under Play.
+  // It starts by itself; where the browser won't let it, it waits under Play. One left in its small window ends as this one starts.
+  useEffect(() => {
+    if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {});
+  }, []);
   useEffect(() => void video.current?.play().catch(() => setPlaying(false)), []);
 
   // As it plays or pauses, the keyboard goes from what leaves to what comes: to Play in the middle, or to the bar's first
@@ -68,6 +88,18 @@ export function useFilm() {
     const changed = () => setFull(document.fullscreenElement === player.current);
     document.addEventListener("fullscreenchange", changed);
     return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  useLayoutEffect(() => {
+    const v = video.current!;
+    const changed = () => setSmall(inWindow(v));
+    v.addEventListener("enterpictureinpicture", changed);
+    v.addEventListener("leavepictureinpicture", changed);
+    return () => {
+      v.removeEventListener("enterpictureinpicture", changed);
+      v.removeEventListener("leavepictureinpicture", changed);
+      if (inWindow(v)) outlive(v);
+    };
   }, []);
 
   const toggle = () => {
@@ -103,8 +135,17 @@ export function useFilm() {
     else (video.current as Phone | null)?.webkitEnterFullscreen?.();
   };
 
+  /** Undefined where the browser has no such window for a page to open. */
+  const smallWindow = document.pictureInPictureEnabled
+    ? () => {
+        const v = video.current;
+        if (inWindow(v)) return void document.exitPictureInPicture().catch(() => {});
+        void v?.requestPictureInPicture().then(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {});
+      }
+    : undefined;
+
   return {
-    playing, muted, volume: muted ? 0 : volume, speed, full, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen,
+    playing, muted, volume: muted ? 0 : volume, speed, full, small, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, smallWindow,
     /** For the element around the video and its controls, which is what fills the screen. */
     playerProps: {
       ref: player,

@@ -1,4 +1,4 @@
-/* Alto's video player in a card (Film.tsx). */
+/* Alto's video player (Film.tsx). */
 .film {
   position: relative;
   width: 100%;
@@ -43,6 +43,8 @@
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.35));
 }
 .film-glass > .glass-pane {
+  -webkit-backdrop-filter: blur(3px) saturate(1.6);
+  backdrop-filter: blur(3px) saturate(1.6);
   background: linear-gradient(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.04)), rgb(0 0 0 / 0.14);
   box-shadow:
     inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.8),

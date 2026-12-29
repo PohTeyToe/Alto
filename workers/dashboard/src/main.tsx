@@ -195,6 +195,8 @@ function start() {
   window.altoStarted = true;
   // Whatever the shell draws in Home's place, the page's own doesn't stay over it.
   setTimeout(showHome, 5_000);
+  // Welcome is over it, in the page of a first visit: its video plays in Alto's own player.
+  if (document.getElementById("welcome")) void import("./shell/home/welcome-film").catch(() => {});
 
   requestAnimationFrame(() => {
     startUpdateChecks();

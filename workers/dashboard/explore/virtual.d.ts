@@ -22,5 +22,6 @@ declare module "virtual:doc-articles" {
 /** A stylesheet kept to Explore's page in the shell (./scoped-css.ts). */
 declare module "*.css?scoped";
 declare module "*.css?scoped=app-info";
+declare module "*.css?scoped=welcome-film";
 declare module "*.css?scoped=explore-top";
 declare module "*.css?scoped=accounts-dialog";

@@ -1,21 +1,29 @@
 // Welcome to Alto: the dialog over Home on somebody's first visit, which says what Alto is and asks whether to sign in or
 // go on as a guest. The build draws it into the page (src/first-home.tsx) with the Home that is in it too, and the page's
 // own script (src/welcome-page.ts) decides who sees it and closes it. None of it is in the shell's scripts.
+import { ComputerIcon, File01Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { Glass } from "alto-ui/kit/glass";
+import type { AnyIcon } from "alto-ui/kit/icons";
+import { ListRow } from "alto-ui/kit/list-row";
 import { Button, IconButton, pillButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
 import { guestDraftsOn } from "../../lib/guest";
-import { ALTO_VIDEO, ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../../name";
+import { ALTO_VIDEO_LENGTH, ALTO_VIDEO_POSTER } from "../../name";
 
 /** What Alto is, for somebody who never heard of it: what to do here, what is special, and what trying it takes. True for a guest, or it says what needs an account. */
-const LINES: { icon: IconName; title: string; text: string }[] = [
-  { icon: "computer", title: "A desktop in your browser", text: "Draw on a whiteboard, put up sticky notes, or open an app somebody sent you." },
-  { icon: "file-01", title: "Every app is a file", text: "Send an app the way you send a photo. It opens like a website, with nothing to install." },
-  { icon: "user", title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
+const LINES: { icon: AnyIcon; title: string; text: string }[] = [
+  { icon: ComputerIcon, title: "A desktop in your browser", text: "Draw, write, or open an app you were sent." },
+  { icon: File01Icon, title: "Every app is a file", text: "Send one like a photo. Nothing to install." },
+  { icon: UserIcon, title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Sign in so your work isn't cleared." },
 ];
 
-/** On a phone, for a finger. */
-const wide = "max-xs:w-full max-xs:[&.button]:min-h-11 max-xs:[&.button]:text-body";
+/** In two sides as Explore's first card is, the words and the video, which has the dialog's right to its edges; without the room for that, the video is under the title. */
+const sides = "min-[861px]:[&.dialog]:w-[min(1080px,100vw_-_32px)] min-[861px]:[&>*]:box-border min-[861px]:[&>:is(.dialog-body,.dialog-actions)]:w-100 min-[861px]:[--dialog-gutter:28px]";
+const videoSide = "relative mt-5 rounded-lg overflow-hidden aspect-[16/9] min-[861px]:absolute min-[861px]:inset-y-0 min-[861px]:right-0 min-[861px]:left-100 min-[861px]:mt-0 min-[861px]:rounded-none min-[861px]:aspect-auto";
+
+/** The two fill their row together. On a phone each has its own, for a finger. */
+const wide = "[&.button]:flex-auto! [&.button]:min-h-9 max-xs:w-full max-xs:[&.button]:min-h-11 max-xs:[&.button]:text-body";
 
 export function Welcome() {
   return (
@@ -24,7 +32,7 @@ export function Welcome() {
       aria-labelledby="welcome-title"
       onClose={() => {}}
       // Dimmed as Settings is, so Home shows behind it. Both are there with the page's first picture, so neither comes in.
-      className="[--dialog-width:480px] [&.dialog]:backdrop:bg-[#0000004d] [&.dialog]:[animation:none] [&.dialog]:backdrop:[animation:none] max-xs:[&_.dialog-actions]:flex-wrap-reverse"
+      className={`${sides} [--dialog-width:480px] [&.dialog]:backdrop:bg-[#0000004d] [&.dialog]:[animation:none] [&.dialog]:backdrop:[animation:none] max-xs:[&_.dialog-actions]:flex-wrap-reverse`}
       actions={
         <>
           <Button outlined type="submit" className={wide}>
@@ -34,35 +42,43 @@ export function Welcome() {
           <a href="/api/auth/login?return=%2F" data-sign-in className={`${pillButton} no-underline aria-busy:opacity-50 ${wide}`}>
             Sign in with Alto Cloud
           </a>
+          {/* Under both, on a phone too, whose rows go up from the last. Every way to sign in leads there while the gate is on (wrangler.alto.jsonc ALTO_DISCORD_GATE): this goes with it. */}
+          <p className="basis-full max-xs:order-first mt-1 mx-0 mb-0 text-center text-caption leading-caption text-muted-foreground">Signing in includes joining Alto's Discord.</p>
         </>
       }
     >
-      <IconButton icon="cancel-01" label="Close" data-close className="[&.icon-button]:absolute top-3 right-3 z-1" />
-      <h2 id="welcome-title" tabIndex={-1} autoFocus className="m-0 text-title-lg leading-[30px] font-medium outline-none">
-        Welcome to Alto <span className="sidebar-badge ml-1 inline-block align-middle">Developer preview</span>
+      {/* Over the video it is on the glass the player's controls are on. */}
+      <div className="absolute top-3 right-3 z-1">
+        <Glass className="film-glass max-[860px]:text-inherit! max-[860px]:[&>.glass-pane]:hidden max-[860px]:[&>button]:filter-none!">
+          <IconButton icon="cancel-01" label="Close" data-close className="min-[861px]:text-inherit! min-[861px]:bg-transparent! min-[861px]:hover:bg-[rgb(255_255_255_/_0.14)]!" />
+        </Glass>
+      </div>
+      {/* A quiet word, then the title: the Registry's App of the day. */}
+      <p className="m-0 text-muted-foreground">Developer preview</p>
+      <h2 id="welcome-title" tabIndex={-1} autoFocus className="mt-0.5 mx-0 mb-0 text-[length:28px] leading-[34px] font-normal outline-none">
+        Welcome to Alto
       </h2>
-      <button type="button" data-video={ALTO_VIDEO} aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} className="relative block w-full h-auto mt-5 p-0 border-0 rounded-lg overflow-hidden aspect-[16/9] bg-muted">
-        <img src={ALTO_VIDEO_POSTER} alt="" className="block w-full h-full object-cover" />
-        <span className="absolute inset-0 m-auto size-14 grid place-items-center rounded-full bg-kit-surface text-kit-ink shadow-kit-pill">
-          <Icon name="play" size={22} />
-        </span>
-        <span className="absolute right-2.5 bottom-2.5 px-2 rounded-full bg-kit-surface text-kit-ink text-caption leading-[20px] tabular-nums">{ALTO_VIDEO_LENGTH}</span>
-      </button>
-      <ul className="list-none mt-5 mx-0 mb-0 p-0 grid gap-4">
+      <div className={videoSide}>
+        <button type="button" data-video aria-label={`Play the video about Alto, ${ALTO_VIDEO_LENGTH}`} className="block w-full h-full p-0 border-0 rounded-none bg-muted aria-busy:opacity-50">
+          <img src={ALTO_VIDEO_POSTER} alt="" className="block w-full h-full object-cover" />
+          {/* As Explore's first card has it (explore/Film.tsx), whose player comes in its place. */}
+          <span className="film-over film-play">
+            <Glass className="film-glass film-round">
+              <span className="film-face">
+                <Icon name="play" size={24} />
+              </span>
+            </Glass>
+          </span>
+          <span className="absolute right-2.5 bottom-2.5 px-2 rounded-full bg-kit-surface text-kit-ink text-caption leading-[20px] tabular-nums">{ALTO_VIDEO_LENGTH}</span>
+        </button>
+      </div>
+      <ul className="list-none mt-4 mx-0 mb-0 p-0 [--surface:var(--kit-surface)] [--ink-2:var(--kit-ink-2)] [&_.list-words>span]:whitespace-normal! [&_.list-words>span]:text-pretty">
         {LINES.map(({ icon, title, text }) => (
-          <li key={title} className="flex gap-3.5">
-            <span className="flex-none text-ink-secondary">
-              <Icon name={icon} size={20} />
-            </span>
-            <span className="text-pretty">
-              <strong className="block font-medium">{title}</strong>
-              <span className="text-muted-foreground">{text}</span>
-            </span>
+          <li key={title}>
+            <ListRow icon={icon} title={title} about={text} />
           </li>
         ))}
       </ul>
-      {/* Every way to sign in leads there while the gate is on (wrangler.alto.jsonc ALTO_DISCORD_GATE): this goes with it. */}
-      <p className="mt-5 mx-0 mb-0 text-caption leading-caption text-muted-foreground">Signing in includes joining Alto's Discord.</p>
     </Dialog>
   );
 }

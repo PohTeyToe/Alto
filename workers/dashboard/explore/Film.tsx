@@ -1,11 +1,11 @@
-// Alto's own video player in a card: it works as the one in Help's dialog (../src/components/AltoVideo.tsx), drawn in the
+// Alto's own video player, in Explore's first card and in Welcome (../src/shell/home/welcome-film.tsx): it works as the one in Help's dialog (../src/components/AltoVideo.tsx), drawn in the
 // kit's glass, as Explore is also a page of its own and an app, which have none of the shell's styles.
-import { ArrowExpand01Icon, ArrowShrink01Icon, DashboardSpeed01Icon, Download01Icon, MoreHorizontalIcon, PauseIcon, PlayIcon, VolumeHighIcon, VolumeLowIcon, VolumeMute02Icon } from "@hugeicons/core-free-icons";
+import { ArrowExpand01Icon, ArrowShrink01Icon, DashboardSpeed01Icon, Download01Icon, MoreHorizontalIcon, PauseIcon, PictureInPictureExitIcon, PictureInPictureOnIcon, PlayIcon, VolumeHighIcon, VolumeLowIcon, VolumeMute02Icon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, Sub } from "alto-ui/kit";
 import { Glass } from "alto-ui/kit/glass";
 import { Icon } from "alto-ui/kit/icons";
 import { useEffect, type CSSProperties } from "react";
-import { clock, useFilm } from "../src/components/use-film";
+import { clock, inWindow, useFilm } from "../src/components/use-film";
 import "./film.css";
 
 /** Its icon, over the first picture too, where the whole card is what is pressed. */
@@ -25,14 +25,15 @@ function download(src: string, name: string) {
 
 /** `name`: the file it is downloaded as. */
 export function Film({ src, poster, label, name }: { src: string; poster: string; label: string; name: string }) {
-  const { playing, volume, speed, full, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, playerProps, videoProps } = useFilm();
+  const { playing, volume, speed, full, small, at, length, bar, play, toggle, seek, mute, turnTo, goAt, fullScreen, smallWindow, playerProps, videoProps } = useFilm();
   const { ref: video } = videoProps;
   /** A place in the video as the time it takes to get there at this speed. */
   const time = (s: number) => clock(s / speed);
-  // It stops once another card is in its place. The card is what is watched, as the player leaves it for a full screen.
+  // In a card, it stops once another is in its place, but not in a window of its own. The card is what is watched, as the player leaves it for a full screen.
   useEffect(() => {
-    const card = video.current!.closest("article")!;
-    const seen = new IntersectionObserver(([entry]) => entry!.isIntersecting || video.current?.pause(), { root: card.closest(".carousel-view") });
+    const card = video.current!.closest("article");
+    if (!card) return;
+    const seen = new IntersectionObserver(([entry]) => entry!.isIntersecting || inWindow(video.current) || video.current?.pause(), { root: card.closest(".carousel-view") });
     seen.observe(card);
     return () => seen.disconnect();
   }, [video]);
@@ -67,6 +68,7 @@ export function Film({ src, poster, label, name }: { src: string; poster: string
               Download
             </Item>
           </Menu>
+          {smallWindow && <IconButton icon={small ? PictureInPictureExitIcon : PictureInPictureOnIcon} swap label={small ? "Exit picture in picture" : "Picture in picture"} side="top" onClick={smallWindow} />}
           <IconButton icon={full ? ArrowShrink01Icon : ArrowExpand01Icon} swap label={full ? "Exit full screen" : "Full screen"} side="top" onClick={fullScreen} />
         </Glass>
       </div>

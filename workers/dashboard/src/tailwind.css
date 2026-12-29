@@ -26,6 +26,9 @@
 @import "alto-ui/kit/controls.css";
 @import "alto-ui/kit/glass.css";
 @import "alto-ui/kit/agent-dots.css";
+/* The video's player, for the face it has in Welcome before it is pressed. */
+@import "../explore/film.css";
+@import "alto-ui/kit/list-row.css";
 @import "alto-ui/kit/composer-tools.css";
 @import "alto-ui/kit/suggestions.css";
 @import "alto-ui/kit/usage-ring.css";

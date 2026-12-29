@@ -14,7 +14,7 @@ import { ALTO_VIDEO } from "../name";
  * middle.
  */
 export function VideoDialog({ onClose }: { onClose: () => void }) {
-  const { playing, muted, full, at, length, bar, play, toggle, seek, mute, fullScreen, playerProps, videoProps } = useFilm();
+  const { playing, muted, full, small, at, length, bar, play, toggle, seek, mute, fullScreen, smallWindow, playerProps, videoProps } = useFilm();
   const [ready, setReady] = useState(false);
 
   return (
@@ -67,6 +67,11 @@ export function VideoDialog({ onClose }: { onClose: () => void }) {
             >
               <IconSwap name={muted ? "volume-mute-02" : "volume-high"} />
             </IconButton>
+            {smallWindow && (
+              <IconButton label={small ? "Exit picture in picture" : "Picture in picture"} tip={small ? "Exit picture in picture" : "Picture in picture"} onClick={smallWindow}>
+                <IconSwap name={small ? "picture-in-picture-exit" : "picture-in-picture-on"} />
+              </IconButton>
+            )}
             <IconButton label={full ? "Exit full screen" : "Full screen"} tip={full ? "Exit full screen" : "Full screen"} onClick={fullScreen}>
               <IconSwap name={full ? "arrow-shrink-01" : "arrow-expand-01"} />
             </IconButton>
