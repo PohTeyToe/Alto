@@ -547,6 +547,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
   }
   const creating = !ifMissing && basename(path) !== OLD_DB;
   const existing = old ?? current;
+  // Refused whatever its -journal or -wal holds. The README's "Attachment storage and backups" says so: keep the two alike.
   if (existing && existing.size < MIN_PAGE_BYTES && !(creating && justMade(path, existing.size)))
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
