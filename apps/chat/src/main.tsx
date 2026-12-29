@@ -33,7 +33,7 @@ import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type L
 import type { Commands } from "../backend/src/host";
 import type { Place } from "./pick";
 import { markOf } from "alto-ui/as-seen";
-import { useHosts, type Host } from "./agents";
+import { useHosts, useStartHosts, type Host } from "./agents";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
@@ -631,10 +631,11 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, []);
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
+  const startHosts = useStartHosts(hosts);
   const watching = hosts.find((h) => h.id === watched);
   /** The computer a new conversation would run on, in place of this browser. */
   const [place, setPlace] = useState<string>();
-  const placed = hosts.find((h) => h.id === place && h.online);
+  const placed = startHosts.find((h) => h.id === place && h.online);
   const told = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
   useEffect(() => void (open && setReading(undefined)), [open]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
@@ -806,7 +807,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? (fresh ? placesOf(hosts) : [BROWSER]) : undefined} onPlace={setPlace} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={startHosts.length > 0 ? (fresh ? placesOf(startHosts) : [BROWSER]) : undefined} onPlace={setPlace} />
   );
   return (
     <>
@@ -839,7 +840,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh && placed ? (
-            <StartOn key={placed.id} hosts={hosts} host={placed} onPlace={setPlace} onStarted={() => (setPlace(undefined), setWatched(placed.id))} onProblem={told} />
+            <StartOn key={placed.id} hosts={startHosts} host={placed} onPlace={setPlace} onStarted={() => (setPlace(undefined), setWatched(placed.id))} onProblem={told} />
           ) : fresh ? (
             <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (

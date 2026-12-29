@@ -18,7 +18,7 @@ import { loadAccount, onAccountChanged, personNow } from "../../account/session"
 import { readRefusal } from "../../platform/cloud/refusal";
 import { LINE_CLOSED, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 import { onSessionsChanged } from "../sessions/session-client";
-import { onRolesChanged } from "../../account/roles-account";
+import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";
 
 type Host = { id: string; name: string; online: boolean; old?: true };
@@ -114,6 +114,9 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if ((await loadAccount()).status !== "signed-in") return end(closed("signed-out", "Sign in to Alto first.", true));
     user = personNow();
     if (!user || !home?.home || (home.of && home.of !== user)) return end(closed("forbidden", "Only the assistant's own file can read your agents.", true));
+    // Off for nearly everybody, which costs no request of its own: every Chat asks.
+    const roles = await loadRoles();
+    if (roles && !roles.hosts) return end(closed("unavailable", "This isn't switched on.", true));
     const holds = await assistantRole.holds(did, true);
     if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
     const as = user;

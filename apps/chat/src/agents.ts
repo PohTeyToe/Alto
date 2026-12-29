@@ -1,9 +1,9 @@
-// Experimental, and off: the agents on the person's own computers, to read and write to from Chat. Alto's shell will
-// give Chat, as the person's assistant, their computers and a line to one, on which Statewire Query answers "agents"
+// Experimental, and off: the agents on the person's own computers, to read and write to from Chat. Alto's shell gives
+// Chat, as the person's assistant, their computers and a line to one, on which Statewire Query answers "agents"
 // (what can be started there) and "thread": the newest conversation there, a document that grows as the agent writes.
 // Starting one, writing to it and stopping it are calls to the shell, which checks the person's own press and signs:
-// Chat never signs, and never confirms anything itself. Until the shell has that, the only source is a made-up
-// one (agents-made-up.ts), for a page whose address asks for it (?agents=made-up); for everybody else nothing here shows.
+// Chat never signs, and never confirms anything itself. Alto gives it only where it is switched on (agents-alto.ts), and for
+// everybody else nothing here shows. A page whose address asks for it (?agents=made-up) has a made-up one (agents-made-up.ts).
 //
 // A transcript can hold words a stranger wrote (a web page the agent read, a file, a tool's output). So what is read here
 // is drawn as plain text and nothing else (watch.tsx): no picture, preview or link is loaded from it. And it stays in
@@ -98,6 +98,8 @@ export interface Source {
   /** `asking`: the agents there are being asked and none has answered yet, which takes some seconds the first time. */
   agents(host: string, tell: (now: Answer<{ agents: Agent[]; asking?: true }>) => void): () => void;
   thread(host: string, tell: (now: Watched) => void): () => void;
+  /** It starts none and takes no words yet: its computers are there to read. */
+  readOnly?: true;
   /** Alto asks the person in its own window, then the agent starts with their first message: the conversation's id. */
   start(host: string, how: { harness: string; model?: string; effort?: string; message: Sent }): Promise<{ thread: string }>;
   /** Done once the computer has it; the agent may read it only after its turn. */
@@ -108,7 +110,12 @@ export interface Source {
   set(host: string, thread: string, to: { model?: string; effort?: string }): Promise<void>;
 }
 
-const source: Promise<Source> | undefined = new URLSearchParams(location.search).get("agents") === "made-up" ? import("./agents-made-up").then((m) => m.madeUp) : undefined;
+const source: Promise<Source> | undefined =
+  new URLSearchParams(location.search).get("agents") === "made-up"
+    ? import("./agents-made-up").then((m) => m.madeUp)
+    : window.parent !== window
+      ? import("./agents-alto").then((m) => m.fromAlto)
+      : undefined;
 
 /** A query of the source, as it is now. */
 function useAnswer<Data>(ask: (source: Source, tell: (now: Answer<Data>) => void) => () => void, key: string): Answer<Data> {
@@ -134,6 +141,13 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
+/** Those of them an agent can be started on from here. */
+export function useStartHosts(hosts: Host[]): Host[] {
+  const [starts, setStarts] = useState(false);
+  useEffect(() => void source?.then((s) => setStarts(!s.readOnly)), []);
+  return starts ? hosts : NONE;
+}
+const NONE: Host[] = [];
 /** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there. */
 export function useAgents(host: string): Agent[] | undefined {
   const { data } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => s.agents(host, tell), host);

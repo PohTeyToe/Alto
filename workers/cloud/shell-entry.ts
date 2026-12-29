@@ -54,7 +54,7 @@ import type { Refused } from "./identity/accounts/directory";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./identity/recovery/recovery-log-page";
 import { agentsRoute } from "./agents/sessions/routes";
-import { agentbaseHostRoute, registerHost } from "./agents/sessions/agentbase";
+import { agentbaseHostRoute, linesOn, registerHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agents/sessions/protocol";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidErrorCode, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import { STORE_CATALOG } from "./names";
@@ -357,7 +357,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
  */
 async function rolesRoute(request: Request, user: string, env: Env, exports: any): Promise<Response> {
   const workspace = exports.Workspace.getByName(user);
-  if (request.method === "GET") return json(await workspace.roles());
+  if (request.method === "GET") return json({ ...(await workspace.roles()), ...(linesOn(env, user) ? { hosts: true as const } : {}) });
   if (request.method !== "PUT") return fail("not-found", "Not found", 404);
   let body: Record<string, unknown>;
   try {

@@ -97,6 +97,8 @@ export function parseRoles(v: unknown): RoleName[] | undefined {
 export interface RolesState {
   /** Each role's holder by DID; a role that isn't here is the built-in one's. */
   holders: Partial<Record<RoleName, string>>;
+  /** Their assistant may read the agents on their computers: experimental, and only where it is switched on (workers/cloud/agents/sessions/assistant-line.ts). */
+  hosts?: true;
 }
 
 /**
