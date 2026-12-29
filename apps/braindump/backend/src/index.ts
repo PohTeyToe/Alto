@@ -1,5 +1,5 @@
 // Brain Dump's LiveWorker (alto.actors.BrainDump): one file, a dump of text and what was made of it. Its data lives
-// in the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
+// in the LiveWorker's own SQLite, and one Statewire host per file serves both doors:
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares

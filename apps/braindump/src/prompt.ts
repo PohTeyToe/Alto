@@ -1,4 +1,4 @@
-// What the model is asked, and how its answer is read (format.ts asks Alto's AI with it).
+// What the model is asked, and how its answer is read (formatting asks Alto's AI with it).
 import type { Kind } from "../backend/src/host.ts";
 
 /** What a dump is and how to read one, whatever is made of it. */
@@ -44,7 +44,7 @@ Give each note the type that fits how they said it:
 - "questions": the one to three questions whose answers would settle this. "guess" is your best guess at the answer, in a few words.`,
 };
 
-/** What a sticky can be: its colour on the page (styles.css). */
+/** What a sticky can be: its colour on the page. */
 export const NOTE_TYPES = ["topic", "idea", "want", "concern", "question", "todo"] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
 

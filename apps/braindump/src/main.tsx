@@ -1,6 +1,6 @@
 // Brain Dump's page, kept to one thing: a box that takes what you say or type, a Format button with four shapes to
-// pick from, and the result beside it (one at a time: a new one replaces the last). The dump and its formatted versions are the file's Statewire host's (backend/src/host.ts), live for
-// everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI (format.ts).
+// pick from, and the result beside it (one at a time: a new one replaces the last). The dump and its formatted versions are the file's Statewire host's, live for
+// everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI.
 // Drawn with alto-ui, as the other apps are. A prototype.
 import "./styles.css";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";

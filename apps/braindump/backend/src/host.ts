@@ -16,7 +16,7 @@
 // are its parts in order, each with what it is in front: "[summary] …", "[thought] …" then its "[take] …",
 // "[option] …", "[question] …" then its "[guess] …"). The page makes them with Alto's AI; the host only keeps them.
 // The dump is saved whole, over a revision (Commands.write), so nobody's save takes out what another wrote. Hooks come from "react", which this package's build
-// (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below
+// and `pnpm app:stub` read as tap's react-shim, so a hook inside the resource below
 // runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
@@ -122,7 +122,7 @@ export class Store {
   }
 }
 
-/** The file as the host reads and writes it. BrainDump (index.ts) gives it. */
+/** The file as the host reads and writes it. BrainDump gives it. */
 export interface BrainDumpFile {
   store: Store;
   once: Once;
