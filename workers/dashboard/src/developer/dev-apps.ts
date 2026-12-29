@@ -6,7 +6,7 @@ import { createSigningKey, deleteKey, signBuild } from "../lib/signing";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
-import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "../lib/dev-store";
+import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "../permissions/permissions";
 import { forgetKept } from "../lib/use-kept";
 import { platformFields } from "../../../../packages/app-bundle/src/swbn/platform-key.ts";

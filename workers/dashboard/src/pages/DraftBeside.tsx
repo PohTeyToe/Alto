@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Menu, MenuItem } from "../components/Menu";
 import { devLook, panelHandle } from "../components/looks";
-import { devIcon, type DevApp } from "../lib/dev-store";
+import { devIcon, type DevApp } from "../developer/dev-store";
 import { say } from "../lib/say";
 import { useKept } from "../lib/use-kept";
 import { closeSide } from "../lib/windows";

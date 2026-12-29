@@ -2,7 +2,7 @@ import { copyOf } from "../../app-moves";
 import { equal, sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, store, transaction } from "./db";
-import { listDevApps } from "./dev-store";
+import { listDevApps } from "../developer/dev-store";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type MoveOp, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "../../../../packages/app-bundle/src/swbn/integrity";

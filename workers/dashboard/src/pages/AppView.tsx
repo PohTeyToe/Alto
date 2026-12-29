@@ -63,7 +63,7 @@ import { holds } from "../updates/release-app-tabs";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../updates/updates";
 import { allowedKeys, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
-import { listDevApps } from "../lib/dev-store";
+import { listDevApps } from "../developer/dev-store";
 import type { BlankError } from "../../../sandbox/src/blank";
 import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";

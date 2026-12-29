@@ -1,4 +1,4 @@
-import type { DevApp } from "../lib/dev-store";
+import type { DevApp } from "../developer/dev-store";
 import type { EmbeddedSelection } from "../lib/embeds";
 import { useSyncExternalStore } from "react";
 import { deviceStore } from "../lib/device-store";

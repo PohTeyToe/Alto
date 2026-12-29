@@ -20,7 +20,7 @@ import { assistantNow, isAssistant } from "../agents/assistant/assistant";
 import { type InstalledApp } from "../lib/apps";
 import { CloudError } from "../lib/cloud";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../developer/dev-apps";
-import { listDevApps } from "../lib/dev-store";
+import { listDevApps } from "../developer/dev-store";
 import { madeBy, mayChange } from "./draft-changers";
 import { startNow, writing } from "./draft-writes";
 import { getLogs, runningApps } from "../lib/logs";

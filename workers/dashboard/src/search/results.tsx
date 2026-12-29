@@ -11,7 +11,7 @@ import { useAccount } from "../lib/cloud";
 import { mine } from "../lib/brought";
 import { isExploreApp } from "../lib/public-apps";
 import { useStorePlace } from "../lib/store-role";
-import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../developer/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { useLiveSessions } from "../agents/sessions/file-agents";
 import { browseAt, openBrowse } from "../lib/open-browse";

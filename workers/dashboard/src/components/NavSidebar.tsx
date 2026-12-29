@@ -19,7 +19,7 @@ import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../lib/cloud";
-import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../developer/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";

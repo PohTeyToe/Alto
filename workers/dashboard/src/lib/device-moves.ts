@@ -22,7 +22,7 @@ import { getApp, listApps, movedFromOf, replaceBundle, updateApp, verifySigned, 
 import { loadAccount } from "./cloud";
 import { firstToday } from "./daily";
 import { APPS, KEYS, done, req, transaction } from "./db";
-import { listDevApps, moveReleaseKey } from "./dev-store";
+import { listDevApps, moveReleaseKey } from "../developer/dev-store";
 import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
 import { freeEverywhere } from "../updates/release-app-tabs";

@@ -2,7 +2,7 @@ import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, s
 import { askToInstallFrom } from "../../install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
 import type { Template } from "../../developer/dev-apps";
-import { listDevApps, promotedApp } from "../../lib/dev-store";
+import { listDevApps, promotedApp } from "../../developer/dev-store";
 import { getLogs } from "../../lib/logs";
 import { isDraftId } from "../../tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";

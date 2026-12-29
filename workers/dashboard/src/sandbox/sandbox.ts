@@ -47,7 +47,7 @@ import { startWork } from "../lib/work";
 import { assistantNow, closeChat, toggleChat, type Front } from "../agents/assistant/assistant";
 import { requestStorage } from "../lib/storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../agents/sessions/agent-start";
-import { listDevApps } from "../lib/dev-store";
+import { listDevApps } from "../developer/dev-store";
 import { modelAnswers } from "../drafts/draft-writes";
 import { OPEN_DRAFT, type DraftShown } from "../lib/shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";

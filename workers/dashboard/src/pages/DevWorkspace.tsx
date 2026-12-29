@@ -12,7 +12,7 @@ import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { NARROW, Split, usePanels } from "../components/Panels";
 import { listApps, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../developer/dev-apps";
-import { codeKey, deleteDraftText, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../lib/dev-store";
+import { codeKey, deleteDraftText, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../developer/dev-store";
 import { whenWritten } from "../drafts/draft-writes";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
