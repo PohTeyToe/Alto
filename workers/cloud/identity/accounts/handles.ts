@@ -16,6 +16,7 @@ import { isKeptBack, namesOf, plainName } from "./public-names";
 import { isConfirmed, isMember } from "../../../dashboard/store";
 import { sha256Sync } from "../../../../packages/app-bundle/src/swbn/sha256";
 import type { Membership } from "../auth/auth";
+import { listed } from "../../integrations/discord";
 
 /** One account changes its handle at most once in this long. */
 export const RENAME_MS = 30 * 24 * 3600_000;
@@ -111,6 +112,12 @@ export class Directory {
     const r = this.sql.exec(`SELECT staff, email, verified FROM membership WHERE user = ?`, user).toArray()[0];
     if (!r) return undefined;
     return isMember({ staff: r.staff === 1, email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, extraMembers);
+  }
+
+  /** Whether the person passes the Discord gate by `list` (discord.ts listed), by the same kept sign-in; nobody with nothing kept. */
+  listedNow(user: string, list: string): boolean {
+    const r = this.sql.exec(`SELECT email, verified FROM membership WHERE user = ?`, user).toArray()[0];
+    return !!r && listed({ email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, list);
   }
 
   /**

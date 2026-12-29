@@ -39,6 +39,8 @@ export interface Env {
   ALTO_MINI?: string;
   /** "1": Alto's Discord gate, using Alto signed in takes being in Alto's Discord (discord-gate.ts, workers/cloud/integrations/discord.ts). */
   ALTO_DISCORD_GATE?: string;
+  /** Our own test accounts, which pass the Discord gate with no Discord account: whole addresses by commas or spaces (a secret; discord.ts listed). */
+  ALTO_TEST_MEMBERS?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   /** The token and revocation endpoints, per address: far above what the agents behind one address ask. */
   TOKEN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };

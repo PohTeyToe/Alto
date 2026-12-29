@@ -38,7 +38,7 @@ import { splitAddress } from "../../src/shell/tabs/navigation/addresses";
 import { CLOUD, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
 import { cookieOf } from "../../../cloud/identity/auth/cookies";
 import { parseResourcePath } from "../../../cloud/identity/oauth/oauth";
-import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../../../cloud/integrations/discord";
+import { DISCORD_INVITE, DISCORD_REQUIRED, listed, type DiscordAccess, type DiscordFinish, type DiscordFinishError } from "../../../cloud/integrations/discord";
 
 export const DISCORD_START = "/api/auth/discord/start";
 export const DISCORD_CALLBACK = "/api/auth/discord/callback";
@@ -131,11 +131,12 @@ function confirmPage(session: Session): Response {
 /**
  * The gate's answer for a signed-in person, or null when they pass (or the gate is off, or nobody is signed in). A page
  * load gets the gate page; anything else 403 discord-required. An address that isn't confirmed passes nowhere, whether the
- * gate is on or off.
+ * gate is on or off. Our own test accounts pass with no Discord account (ALTO_TEST_MEMBERS, discord.ts listed).
  */
-export async function discordRefusal(request: Request, session: Session | null | undefined, env: { ALTO_DISCORD_GATE?: string }, cloud: DiscordCloud | undefined, pageLoad: boolean): Promise<Response | null> {
+export async function discordRefusal(request: Request, session: Session | null | undefined, env: { ALTO_DISCORD_GATE?: string; ALTO_TEST_MEMBERS?: string }, cloud: DiscordCloud | undefined, pageLoad: boolean): Promise<Response | null> {
   if (session && unconfirmed(session)) return pageLoad ? confirmPage(session) : Response.json({ error: "unconfirmed", message: UNCONFIRMED }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (!discordGateOn(env) || !session || !cloud) return null;
+  if (listed({ email: session.user.email, emailVerified: session.principal.claims.email_verified === true }, env.ALTO_TEST_MEMBERS)) return null;
   const access = await discordAccessOf(cloud, userOf(session));
   if (access === "member") return null;
   if (!pageLoad) {

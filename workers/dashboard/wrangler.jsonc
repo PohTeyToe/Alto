@@ -26,6 +26,8 @@
   // serving what programs reach by its address (APIs, sign-in callbacks, DID documents, feeds, bundles, the CLI).
   // ALTO_DISCORD_GATE: "1" has everyone who signs in join Alto's Discord, once (discord-gate.ts, workers/cloud/integrations/discord.ts,
   // which needs the cloud's ALTO_DISCORD_CLIENT_ID and its two secrets).
+  // The ALTO_TEST_MEMBERS secret names our own test accounts, which pass that gate with no Discord account: whole
+  // addresses by commas or spaces (`wrangler secret put ALTO_TEST_MEMBERS -c <this config> --env=""`). Unset: nobody.
   // Open sign-up is ALTO_MEMBERS_ONLY "0" with ALTO_DISCORD_GATE "1": anyone may sign up, joining the Discord is the way
   // in, and signed out Alto works on the device. "1" and "0" is members only again. "0" is off for both.
   // ALTO_MINI: whose Alto has its apps by themselves at /app/<name>/ (the Worker's miniPage), accounts' ids by spaces, "*" for everyone.

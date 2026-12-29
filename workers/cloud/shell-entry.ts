@@ -13,7 +13,7 @@ import { DBCR_FLOW_HEADER, backToShell, callbackPage, dbcrRoute, flowCookie, par
 import { parseLiveWorkerId, type Role } from "../../packages/protocol/src/live-workers";
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./identity/auth/accounts-membership";
-import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";
+import { DISCORD_GATE, DISCORD_GATE_LISTED, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./integrations/discord";
 import { liveFileRoute } from "./files/live/livefile";
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./identity/recovery/restore";
@@ -730,6 +730,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return access;
   }
 
+  /**
+   * The same for a request the dashboard sent with DISCORD_GATE: whoever its list names passes too (discord.ts listed).
+   * A Directory a deploy behind has no listedNow() for some minutes: nobody is listed then.
+   */
+  async #gateAccess(request: Request, user: string): Promise<DiscordAccess> {
+    const list = request.headers.get(DISCORD_GATE_LISTED);
+    if (list && (await this.ctx.exports.Directory.getByName("all").listedNow(user, list).catch(() => false))) return "member";
+    return this.#discordAccess(user);
+  }
+
   /** Whether `user` may use Alto now, while the gate is on. */
   discordAccess(user: string, pressed = false): Promise<DiscordAccess> {
     return this.#discordAccess(user, pressed);
@@ -858,7 +868,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
     if (p?.confirmed === false) throw new Unconfirmed();
     // The Discord gate (discord.ts), on the same requests.
-    if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#discordAccess(p.id)) !== "member") throw new NotInDiscord();
+    if (p && request.headers.get(DISCORD_GATE) === "1" && (await this.#gateAccess(request, p.id)) !== "member") throw new NotInDiscord();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
@@ -1342,7 +1352,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       exports: this.ctx.exports,
       keys: () => platformKeys(this.ctx.exports),
       accounts: accountsMembership(this.env, log),
-      discord: (u) => this.#discordAccess(u),
+      discord: (u) => this.#gateAccess(request, u),
       fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
       ownHost: (h) => {
         const hostOf = (o: string | undefined) => {
@@ -1371,7 +1381,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
     // An Agentbase host's own calls (agentbase.ts): its token is the credential, no person's sign-in.
-    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), discord: (u) => this.#discordAccess(u), log }));
+    const host = await agentbaseHostRoute(request, path, this.ctx.exports, (user) => membershipNow(request, user, { exports: this.ctx.exports, accounts: accountsMembership(this.env, log), discord: (u) => this.#gateAccess(request, u), log }));
     if (host) return host;
     const person = await this.#person(request);
     const user = person?.sub;

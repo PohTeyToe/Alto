@@ -19,7 +19,8 @@
 // for the whole server), at most every CHECK_MS while they were in it (LEFT_CHECK_MS while they weren't, or when they
 // press Check again), and kept in the Directory. When Discord can't answer (down, rate limited, no bot token), what was
 // kept decides, and it is asked again RETRY_CHECK_MS later: someone in the server stays in (logged as
-// discord-check-failed), so a Discord outage locks out nobody already in. Someone never linked is gated whatever Discord says.
+// discord-check-failed), so a Discord outage locks out nobody already in. Someone never linked is gated whatever Discord says,
+// but for our own test accounts, which the dashboard's ALTO_TEST_MEMBERS names (listed).
 //
 // The flow's state is kept here, not in a cookie: an installed Safari app keeps cookies apart from Safari's, and Discord's
 // page may open in either. The state names the Alto account that started it, and the callback takes it only from a
@@ -29,6 +30,20 @@ import type { Sql } from "../files/drive/tree";
 
 /** On a request from the dashboard: the Discord gate is on (its value "1"). Only the dashboard's binding reaches the cloud. */
 export const DISCORD_GATE = "x-alto-discord-gate";
+/**
+ * With DISCORD_GATE: the dashboard's ALTO_TEST_MEMBERS, the accounts that pass the gate with no Discord account (listed).
+ * Only the dashboard's binding reaches the cloud.
+ */
+export const DISCORD_GATE_LISTED = "x-alto-discord-gate-listed";
+/**
+ * Whether an account passes the gate with no Discord account: its confirmed address is one `list` names (whole addresses
+ * by commas or spaces, any case; no patterns, no domains). For our own test accounts, which have no Discord account. It
+ * lets them in as a member is, and gives no other right. An empty or missing list names nobody.
+ */
+export function listed(who: { email: string | null | undefined; emailVerified: boolean }, list: string | null | undefined): boolean {
+  const email = who.emailVerified ? (who.email?.trim().toLowerCase() ?? "") : "";
+  return email !== "" && !!list && list.split(/[\s,]+/).some((m) => m.toLowerCase() === email);
+}
 /** Alto's Discord server. */
 export const DISCORD_GUILD = "1584485721329106996";
 /** The server's own invite, which never runs out: for whoever Discord didn't let the bot add. */

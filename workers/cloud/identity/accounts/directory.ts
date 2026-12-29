@@ -173,6 +173,9 @@ export class Directory extends DurableObject<Env> {
   memberNow(user: string, extraMembers: string): boolean | undefined {
     return this.#dir.memberNow(user, extraMembers);
   }
+  listedNow(user: string, list: string): boolean {
+    return this.#dir.listedNow(user, list);
+  }
   membershipAt(user: string): number | null {
     return this.#dir.membershipAt(user);
   }
