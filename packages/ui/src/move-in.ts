@@ -2,6 +2,7 @@ import { alto, CloudError, LiveWorker } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
 import { markOf } from "./as-seen";
 import { carriedOut, errorText, refusedAs } from "./error-text";
+import { shownInside } from "./here";
 import type { Toast } from "./kit/toasts";
 
 // What a person made in this browser (signed out, or on a file still on this device), on its way into a file of theirs.
@@ -467,7 +468,8 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
   };
   const begun = useRef(false);
   useEffect(() => {
-    if (!ready || begun.current) return;
+    // A page only shown inside another (a card in Library) moves nothing.
+    if (!ready || begun.current || shownInside()) return;
     begun.current = true;
     void run();
   }, [ready]);

@@ -5,6 +5,7 @@
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { shownInside } from "alto-ui/here";
 import { Offline, Waiting } from "alto-ui/live";
 import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
@@ -162,6 +163,8 @@ export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; vie
   }, [commands]);
   useEffect(() => {
     if (!editor) return;
+    // Only shown inside another page (a card in Library): nobody is at it, and nothing changes there.
+    if (shownInside()) return setWriter(false);
     mine.current.selection = editor.getState().selection;
     tell();
     const unsubscribe = editor.subscribe(() => {

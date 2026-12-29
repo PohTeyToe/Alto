@@ -250,8 +250,7 @@ function LiveBoard(board: LiveBoardFile) {
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
     return () => clearTimeout(timer);
   }, [unseen]);
-  // Not in a board that is only shown: a question or a note has no place there.
-  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, sendMove)), MOVE_WORDS);
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, sendMove)), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
     () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profiles[p.user]?.name || p.name })),

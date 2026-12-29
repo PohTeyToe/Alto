@@ -805,7 +805,9 @@ const CommunityHost = resource((file: CommunityFile) => {
   const [mounted] = useState(() => new Set<string>());
   /** One read filter per person (and whether they own the file), kept: its identity is what their attaches share. */
   const [filters] = useState(() => new Map<string, StatewireHost.Filter>());
-  /** Each person's open pages, by connection: who is here now, and what ends when they are removed. */
+  /** The pages somebody is at, and who: each says so as it attaches. */
+  const [at] = useState(() => new Map<StatewireHost.Attach, string>());
+  /** Each person's open pages, by connection: what ends when they are removed. */
   const [open] = useState(() => new Map<string, Map<string, StatewireHost.Attach | undefined>>());
 
   const rankOf = (ctx: StatewireHost.Ctx): Rank => {
@@ -1143,8 +1145,9 @@ const CommunityHost = resource((file: CommunityFile) => {
       for (const id of ids) this.attach.include(STREAM_PROTOCOL, [id]);
       return {};
     },
-    /** The caller has read stream `stream` up to message `id`: their marker moves there, never back. */
+    /** The caller has read stream `stream` up to message `id`: their marker moves there, never back. From a page they are at (contextChanged): one that is only a picture of the file reads nothing for them. */
     seen(stream: string, id: string) {
+      if (!at.has(this.attach)) return reject("Only a page somebody is at has read something.", "not-here");
       const s = streamOf(stream);
       const m = typeof id === "string" ? file.store.message(id) : undefined;
       // A forum is read up to its newest post, whose first message is in the post; a thread with no reply yet, up to its root.
@@ -1715,20 +1718,29 @@ const CommunityHost = resource((file: CommunityFile) => {
   );
   useEffect(() => file.sessionEnds.listen((session) => commands.as(commands.self).sessionEnded(session)), [file, commands]);
 
-  // Who is here: everyone with a page open, from their first to their last.
+  // Who is here: everyone at a page, from their first to their last.
+  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) => {
+    if (said.here !== true || at.has(attach)) return;
+    const user = String(attach.caller.auth);
+    at.set(attach, user);
+    void commands.as(commands.self).presence(user, true);
+  };
+  const detached = (attach: StatewireHost.Attach) => {
+    const user = at.get(attach);
+    if (user === undefined) return;
+    at.delete(attach);
+    if (![...at.values()].includes(user)) void commands.as(commands.self).presence(user, false);
+  };
   useOnConnect(({ id, caller, endpoint }) => {
     if (endpoint !== "statewire") return;
     const user = String(caller.auth);
     const pages = open.get(user) ?? new Map<string, StatewireHost.Attach | undefined>();
     open.set(user, pages.has(id) ? pages : pages.set(id, undefined));
     since.set(id, Date.now());
-    void commands.as(commands.self).presence(user, true);
     return () => {
       since.delete(id);
       pages.delete(id);
-      if (pages.size) return;
-      open.delete(user);
-      void commands.as(commands.self).presence(user, false);
+      if (!pages.size) open.delete(user);
     };
   });
 
@@ -1910,7 +1922,7 @@ const CommunityHost = resource((file: CommunityFile) => {
     events: { message, post, bound },
     eventStore: file.events.store,
   });
-  return { state, commands, mcp, filter };
+  return { state, commands, mcp, filter, contextChanged, detached };
 });
 
 /**

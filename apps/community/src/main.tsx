@@ -13,6 +13,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { copyText } from "alto-ui/clipboard";
+import { shownInside } from "alto-ui/here";
 import { errorText, refusedAs } from "alto-ui/error-text";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
@@ -110,7 +111,9 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 
 function LiveCommunity({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, documents, outbox } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, commands, connection, documents, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  // Somebody is at this page, and reads what it shows; not where it is only shown inside another (a card in Library).
+  useEffect(() => void (shownInside() || setContext("default", { here: true })), [setContext]);
   const canEdit = useCanWrite(worker);
   const [me, setMe] = useState<string>();
   const live = connection.status === "connected";
@@ -412,7 +415,7 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
     onReact: (m: Message, emoji: string, on: boolean) => run(send.react(m.id, emoji, on)),
     onSeen: (m: { id: string; n: number }) => {
       // Sent before the stream is up, it waits for it.
-      if (m.n > (marks[id] ?? 0)) void send.seen(id, m.id).catch(() => {});
+      if (!shownInside() && m.n > (marks[id] ?? 0)) void send.seen(id, m.id).catch(() => {});
     },
     onInvite: invite,
   });
