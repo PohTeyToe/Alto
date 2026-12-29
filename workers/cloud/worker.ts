@@ -37,26 +37,22 @@
 //   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
 
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { checkEgress, withoutKeys, type Network } from "./egress";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
 import { liveSessions } from "./agentbase";
 import { HookRelay } from "./relay";
 import { SignInRenewals } from "./renewals";
 import { invocationLine, logText, readerGone, routeOf, scheduleLine, type TracedInvocation } from "./invocation-log";
-import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
-import { declares, notDeclared, type Api } from "../../packages/app-bundle/src/swbn/manifest";
 import { AiAccount } from "./ai-account";
-import { storageDid } from "./did-alias";
-import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
 import { MintStore } from "./mint";
 import { ConnectionsAccount } from "./connections-account";
-import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../dashboard/src/lib/ai-spend";
 import { settleAdminChanges } from "./admin-changes";
 import { AllStorage, amount } from "./person-storage";
 import { log } from "./platform/log";
 import { type Env, LIMITS } from "./platform/config";
 
+export { Gateway } from "./runtime/network/gateway";
+export { aiGrant, aiBudget } from "./ai/budget";
 export { Workspace } from "./identity/accounts/workspace";
 export { Directory } from "./identity/accounts/directory";
 export { Drive, type DriveOp } from "./files/drive/owner";
@@ -68,107 +64,6 @@ export { type Notice, inviteNoticeKey, type Invite, Inbox, type Profile } from "
 export { overBuilds, overFiles } from "./platform/quota";
 export { type Env, type R2BucketLike, shellOrigins, LIMITS } from "./platform/config";
 export { log } from "./platform/log";
-
-// --- AI: each user's own key and per-app spend limits (ai-account.ts)
-
-const REFUSALS: Record<string, (limit?: number | null, spent?: number) => Refusal> = {
-  ask: () => ({ status: 403, type: "invalid_request_error", code: "ask", message: "The user hasn't allowed AI for this app yet. Alto is asking them." }),
-  denied: () => ({ status: 403, type: "invalid_request_error", code: "denied", message: "AI is turned off for this app. The user can turn it on in Alto Settings." }),
-  "no-key": () => ({ status: 403, type: "invalid_request_error", code: "no-key", message: NO_KEY_MESSAGE }),
-  "over-limit": (limit, spent) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null, spent) }),
-};
-
-/**
- * The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, or what
- * they said to another provider answering it.
- * The grant, like the limit and the spend below, is the app's under the DID its data is kept by (did-alias.ts).
- */
-export function aiGrant(exports: any, user: string, app: string): AiGrant {
-  const account = exports.AiAccount.getByName(user);
-  return {
-    async ask() {
-      const r: { refused: string } | { ok: true; instead: InsteadAnswers } = await account.grant(await storageDid(exports, app));
-      return "refused" in r ? REFUSALS[r.refused]!() : { instead: r.instead };
-    },
-    async refusedProvider(asked) {
-      await account.refusedProvider(await storageDid(exports, app), asked);
-    },
-  };
-}
-
-/**
- * One user's call for one app: their policy and key, its hold while it runs, and its spend after. `waitUntil` is the
- * request's: a call the client walked away from ends after its response is gone, and is still charged.
- */
-export function aiBudget(exports: any, user: string, app: string, waitUntil: (p: Promise<unknown>) => void): CallBudget {
-  const account = exports.AiAccount.getByName(user);
-  let hold = 0;
-  return {
-    async authorize(cost) {
-      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null; spent?: number } = await account.begin(await storageDid(exports, app), cost);
-      if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit, r.spent);
-      hold = r.held;
-      return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens, held: r.held };
-    },
-    async end(micros) {
-      const ended: Promise<void> = account.end(await storageDid(exports, app), hold, micros);
-      waitUntil(ended);
-      await ended;
-    },
-  };
-}
-
-// --- What app code may reach
-
-/**
- * globalOutbound for app code: https to the hosts its alto.network lists, or to any public host ("public").
- * An app server's (props.user, the signed-in caller) also reaches Alto's AI gateway: requests to
- * the Vercel AI Gateway host with Alto's key (workers/cloud/ai.ts), unless its build's alto.apis (props.apis) leaves
- * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
- */
-export class Gateway extends WorkerEntrypoint<Env> {
-  async fetch(request: Request): Promise<Response> {
-    const { allow, app, user, apis } = this.ctx.props as { allow: Network; app: string; user?: string; apis?: Api[] };
-    const url = new URL(request.url);
-    if (user && isAltoGatewayCall(request)) {
-      if (!declares(apis, "ai")) {
-        log("ai", { app, status: 403, refused: "not-declared" });
-        return refusalResponse({ status: 403, type: "invalid_request_error", code: "not-declared", message: notDeclared("ai") });
-      }
-      // The person's AI gateway app, when one holds the role, with this server's app as the caller.
-      const isCall = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST";
-      const byRole = isCall
-        ? await aiByRole(
-            this.ctx.exports,
-            user,
-            app,
-            { modelId: request.headers.get("ai-language-model-id"), streaming: request.headers.get("ai-language-model-streaming") === "true", body: request, signal: request.signal },
-            aiGrant(this.ctx.exports, user, app),
-          )
-        : undefined;
-      if (byRole) return byRole;
-      const res =
-        (isCall ? await builtInRefuses(request.headers.get("ai-language-model-id"), aiGrant(this.ctx.exports, user, app)) : undefined) ??
-        (await gatewayResponse(request, aiBudget(this.ctx.exports, user, app, (p) => this.ctx.waitUntil(p))));
-      log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
-      return res;
-    }
-    // The rules (workers/cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
-    // name that resolves to a private address. Backends reach Alto services only through env.alto (bindings).
-    const verdict = await checkEgress(url, allow);
-    if (!verdict.ok) {
-      log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
-      return new Response(verdict.message, { status: verdict.status });
-    }
-    // Redirects come back to the app, whose next fetch passes here again, so each hop is checked. Only the checked URL,
-    // the method, headers and body go out: never the request's cf options (resolveOverride, cache keys), which would
-    // send it somewhere or keep it in a way the check never saw.
-    const headers = withoutKeys(new Headers(request.headers), url);
-    for (const name of [...headers.keys()]) if (name.startsWith("cf-")) headers.delete(name);
-    const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body;
-    return fetch(url, { method: request.method, headers, body, redirect: "manual" });
-  }
-}
 
 /**
  * Collects app code's console output into Workers Logs, and an `app-invocation` line for each invocation that hit a
