@@ -5,7 +5,7 @@
 //   - every class the kit's toasts and Notice give defined in their own stylesheets, which alone draw them;
 //   - the shared tokens' two dark blocks (a dark device; the shell's own dark, data-theme) setting the same --kit-* tokens
 //     to the same values, each once;
-//   - every kit stylesheet (aside from the entrypoints) @imported once across the base kit and the full kit.
+//   - every kit stylesheet (aside from the full kit itself and the plain HTML sheet) @imported once from the full kit.
 // Exits 1 naming each problem.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -74,74 +74,34 @@ if (!device || !chosen) {
     }
 }
 const kitDir = join(root, "packages/ui/src/kit");
-const entrypoints = new Set(["kit.css", "all.css", "plain.css"]);
+const roots = new Set(["all.css", "plain.css"]);
 const sheets = new Set(
   readdirSync(kitDir, { recursive: true })
     .map((f) => f.replaceAll("\\", "/"))
-    .filter((f) => f.endsWith(".css") && !entrypoints.has(f)),
+    .filter((f) => f.endsWith(".css") && !roots.has(f)),
 );
-const importsIn = (file) => {
+const counts = new Map();
+const seen = new Set(["all.css"]);
+const walk = (file) => {
   const css = readFileSync(join(kitDir, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  return [...css.matchAll(/@import\s+["'](\.\/[^"']+)["']/g)].map((m) =>
-    posix.normalize(posix.join(posix.dirname(file), m[1])),
-  );
-};
-const kitImports = new Map();
-const seenInKit = new Set(["kit.css"]);
-const walkKit = (file) => {
-  for (const next of importsIn(file)) {
-    kitImports.set(next, (kitImports.get(next) ?? 0) + 1);
-    if (!seenInKit.has(next) && existsSync(join(kitDir, next))) {
-      seenInKit.add(next);
-      walkKit(next);
+  for (const [, spec] of css.matchAll(/@import\s+["'](\.\/[^"']+)["']/g)) {
+    const next = posix.normalize(posix.join(posix.dirname(file), spec));
+    counts.set(next, (counts.get(next) ?? 0) + 1);
+    if (!seen.has(next) && existsSync(join(kitDir, next))) {
+      seen.add(next);
+      walk(next);
     }
   }
 };
-walkKit("kit.css");
-const allImports = new Map();
-let allKitCount = 0;
-for (const next of importsIn("all.css")) {
-  if (next === "kit.css") {
-    allKitCount++;
-    continue;
-  }
-  allImports.set(next, (allImports.get(next) ?? 0) + 1);
-}
-if (allKitCount !== 1) {
-  bad++;
-  console.error(
-    allKitCount === 0
-      ? 'packages/ui/src/kit/all.css: missing @import "./kit.css"'
-      : `packages/ui/src/kit/all.css: imports ./kit.css ${allKitCount === 2 ? "twice" : `${allKitCount} times`}`,
-  );
-}
-for (const file of [...new Set([...sheets, ...kitImports.keys(), ...allImports.keys()])].sort()) {
-  const inKit = kitImports.get(file) ?? 0;
-  const inAll = allImports.get(file) ?? 0;
+walk("all.css");
+for (const file of [...new Set([...sheets, ...counts.keys()])].sort()) {
+  const count = counts.get(file) ?? 0;
   if (!sheets.has(file)) {
     bad++;
-    console.error(
-      entrypoints.has(file)
-        ? `packages/ui/src/kit/${file}: entrypoint imported in ${inKit ? "kit.css" : "all.css"}`
-        : `packages/ui/src/kit/${file}: imported in ${inKit ? "kit.css" : "all.css"}, but missing on disk`,
-    );
-    continue;
-  }
-  if (!inKit && !inAll) {
+    console.error(`packages/ui/src/kit/${file}: imported from all.css, ${roots.has(file) ? "an entrypoint" : "but missing on disk"}`);
+  } else if (count !== 1) {
     bad++;
-    console.error(`packages/ui/src/kit/${file}: missing from kit.css and all.css`);
-  }
-  if (inKit && inAll) {
-    bad++;
-    console.error(`packages/ui/src/kit/${file}: imported in both kit.css and all.css`);
-  }
-  if (inKit > 1) {
-    bad++;
-    console.error(`packages/ui/src/kit/${file}: imported ${inKit === 2 ? "twice" : `${inKit} times`} in kit.css's @import tree`);
-  }
-  if (inAll > 1) {
-    bad++;
-    console.error(`packages/ui/src/kit/${file}: imported ${inAll === 2 ? "twice" : `${inAll} times`} in all.css`);
+    console.error(`packages/ui/src/kit/${file}: ${count ? `imported ${count} times` : "not imported"} from all.css`);
   }
 }
 process.exit(bad ? 1 : 0);
