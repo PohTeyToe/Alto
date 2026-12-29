@@ -258,6 +258,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   /** Where a keyboard move went, for the grid to scroll to. */
   const follow = useRef<Pos>(undefined);
   const dragging = useRef(false);
+  /** The column a run of Tabs began in: Enter after it goes to the next row there, as a table is typed row by row. Any other move ends the run. */
+  const tabFrom = useRef<number>(undefined);
   const pointer = useRef("mouse");
   /** The text boxes an edit happens in, the caret to put in the one in use after a click adds a reference, and whether a drag is changing it. */
   const editorInput = useRef<HTMLTextAreaElement>(null);
@@ -370,8 +372,17 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (!extend) setActive(at);
     setCorner(at);
     if (scroll) follow.current = at;
+    tabFrom.current = undefined;
     setProblem(undefined);
   }
+  /** Tab: a cell to the right (or `back`, to the left), remembering where the run began. */
+  const tab = (back: boolean) => {
+    const from = tabFrom.current ?? active.c;
+    move(0, back ? -1 : 1);
+    tabFrom.current = from;
+  };
+  /** Enter: a row down, in the column a run of Tabs began in if there was one. */
+  const enter = () => select({ r: active.r + 1, c: tabFrom.current ?? active.c });
   const move = (dr: number, dc: number, extend = false) => {
     const from = extend ? corner : active;
     select({ r: from.r + dr, c: from.c + dc }, extend);
@@ -380,6 +391,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     setActive({ r: g.r1, c: g.c1 });
     setCorner({ r: g.r2, c: g.c2 });
     if (scroll) follow.current = { r: g.r1, c: g.c1 };
+    tabFrom.current = undefined;
   };
 
   /**
@@ -735,10 +747,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       case "Tab":
         // At the sheet's edge, Tab leaves the grid.
         if (e.shiftKey ? active.c === 0 : active.c === MAX_COLS - 1) return;
-        move(0, e.shiftKey ? -1 : 1);
+        tab(e.shiftKey);
         break;
       case "Enter":
         if (e.shiftKey) move(-1, 0);
+        // After a row filled with Tab, Enter goes on to the next row; anywhere else it edits the cell.
+        else if (tabFrom.current !== undefined && tabFrom.current !== active.c) enter();
         else startEdit();
         break;
       case "F2":
@@ -763,9 +777,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (composing(e)) return;
     const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     let to: [number, number] | undefined;
-    if (e.key === "Enter") to = [e.shiftKey ? -1 : 1, 0];
-    else if (e.key === "Tab") to = [0, e.shiftKey ? -1 : 1];
-    else if (editingRef.current?.arrows && e.key in arrows) to = arrows[e.key];
+    if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      if (!commit()) return;
+      if (e.key === "Tab") tab(e.shiftKey);
+      else if (e.shiftKey) move(-1, 0);
+      else enter();
+      return focusGrid();
+    } else if (editingRef.current?.arrows && e.key in arrows) to = arrows[e.key];
     else if (e.key === "Escape") {
       e.preventDefault();
       return cancel();

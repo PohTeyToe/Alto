@@ -12,7 +12,7 @@ Build with `pnpm exec vite build -c apps/sheets/vite.config.ts`. Run `node scrip
 
 ## Edit a sheet
 
-- Type to replace the active cell. Enter or F2 edits it. Tab and the arrow keys move, Shift extends the selection, Delete clears inputs and Escape cancels an edit. Type a range in the address box to select it.
+- Type to replace the active cell. Enter or F2 edits it. Enter while typing saves and goes down a row. After a row filled with Tab, Enter goes to the next row in the column where the row began, so a table can be typed row by row. Tab and the arrow keys move, Shift extends the selection, Delete clears inputs and Escape cancels an edit. Type a range in the address box to select it.
 - While you type a formula, click a cell to put its address in after `=`, an operator, `(` or a comma, or drag for a range. Clicking again replaces that reference until you type. This works with a mouse; a tap on a touch screen ends the edit.
 - Use ⌘B for bold, the format menu for numbers, percentages or currency, and a column header's edge to resize it.
 - The rows menu inserts as many rows as are selected, above or below the selection, or deletes the selected rows. The cells below move, and formula references follow the cells they name, whether or not they use `$`. A range grows when rows are inserted inside it and shrinks when some of its rows are deleted. A reference to a deleted cell becomes `#REF!`. An insert that would push cells past row 1000 is refused.
@@ -26,6 +26,8 @@ Build with `pnpm exec vite build -c apps/sheets/vite.config.ts`. Run `node scrip
   - Deleted rows are undone by one command: the rows, their cells and the formulas that read them come back together, between the rows they were between, also when other rows moved meanwhile. A formula that read a deleted row reads it again if it is still as the delete left it.
   - A sort is undone whole or not at all: only while every cell in its rows is as the sort left it, even outside the table. Rows inserted or deleted above it don't matter. A sort that was undone isn't on the redo list. Sort again from the menu.
   - A delete or a sort that was undone counts as if it never happened: older steps, an edit left open and an agent's later write still find their cells. One case is different. When two deletes at the same place are undone in the order they were made, not the latest first, all rows and cells come back, but those rows can come back in a different order next to each other, and steps from before the first delete no longer follow the rows of the second.
+  - Rows inserted while the row they aim at is deleted, and somebody's undo brings another row back at that place in the same moment, can land one row lower than meant.
+  - A redo of a formula edit that is sent while a row it reads is deleted writes `#REF!` there, also when that delete is undone before the redo arrives. Undo brings the earlier value back.
 
 ## Rows that move
 
