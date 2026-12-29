@@ -1,12 +1,12 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { invocationLine, logText, readerGone, routeOf, scheduleLine, type TracedInvocation } from "../../invocation-log";
+import { invocationLine, logText, readerGone, routeOf, scheduleLine, type TracedInvocation } from "./invocation-log";
 import { log } from "../../platform/log";
 import { type Env, LIMITS } from "../../platform/config";
 
 /**
  * Collects app code's console output into Workers Logs, and an `app-invocation` line for each invocation that hit a
  * limit, threw or came near the CPU limit, and an `app-schedule` line for each schedule of 250 ms or more
- * (workers/cloud/invocation-log.ts).
+ * (workers/cloud/runtime/runner/invocation-log.ts).
  */
 export class Tail extends WorkerEntrypoint<Env> {
   async tail(events: ({ logs?: { level: string; message: unknown }[]; exceptions?: { message: string }[] } & TracedInvocation)[]) {

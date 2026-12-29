@@ -15,7 +15,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "../../agents";
 import type { ClientKind, Via } from "../../identity/oauth/oauth";
 import { textAnswer } from "../../connections";
-import { toRunner } from "../../runner-reset";
+import { toRunner } from "../../runtime/runner/runner-reset";
 import { ROOT } from "../../drive";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../../../dashboard/src/lib/live-workers/model";

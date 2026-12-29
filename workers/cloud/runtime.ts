@@ -8,7 +8,7 @@ import { AGENT_NAME } from "./identity/auth/auth";
 import { BLOB_LIMITS } from "./blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
-import { FACET_RESTARTED } from "./runner-reset";
+import { FACET_RESTARTED } from "./runtime/runner/runner-reset";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
 /** The compatibility flags an app backend runs with: alto.js imports node:async_hooks (AsyncLocalStorage). */

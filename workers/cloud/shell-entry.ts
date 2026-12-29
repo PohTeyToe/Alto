@@ -17,7 +17,7 @@ import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUI
 import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./restore";
-import { cutAnswer, isRestart, toRunner } from "./runner-reset";
+import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";
 import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";

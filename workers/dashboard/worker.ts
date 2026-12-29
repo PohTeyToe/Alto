@@ -38,7 +38,7 @@ import { FILE_KEY_HEADER } from "./src/files/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/identity/auth/cookies";
-import { cutAnswer, isRestart } from "../cloud/runner-reset";
+import { cutAnswer, isRestart } from "../cloud/runtime/runner/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
@@ -863,7 +863,7 @@ function appAnswer(answer: Response): Response {
 const setClientIp = (headers: Headers, request: Request) => headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "unknown");
 
 /**
- * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runner-reset.ts
+ * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runtime/runner/runner-reset.ts
  * isRestart) gets the 503 the cloud answers for one; anything else throws as it came.
  */
 async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request): Promise<Response> {

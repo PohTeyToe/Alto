@@ -19,7 +19,7 @@ import { proofKey } from "./identity/auth/auth";
 import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./identity/oauth/oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
-import { isOldObject, toRunner } from "./runner-reset";
+import { isOldObject, toRunner } from "./runtime/runner/runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
 import { ALTO_GATEWAY_KEY } from "./ai";
 import { ROOT, baseName, fileAt } from "./drive";

@@ -13,7 +13,7 @@ import { build } from "esbuild-wasm";
 
 const bundled = (
   await build({
-    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts"; export { isOldObject } from "./workers/cloud/runner-reset.ts";`, resolveDir: process.cwd() },
+    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts"; export { isOldObject } from "./workers/cloud/runtime/runner/runner-reset.ts";`, resolveDir: process.cwd() },
     bundle: true,
     write: false,
     format: "esm",
@@ -256,7 +256,7 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
       const said = JSON.parse(text);
       failures = said.failures;
       // Workers' words for a method an object lacks: by them a call into one a deploy hasn't reached yet is tried again.
-      if (said.missing && !isOldObject(new Error(said.missing))) failures.push(`isOldObject (workers/cloud/runner-reset.ts) doesn't know what Workers says of a missing method: ${said.missing}`);
+      if (said.missing && !isOldObject(new Error(said.missing))) failures.push(`isOldObject (workers/cloud/runtime/runner/runner-reset.ts) doesn't know what Workers says of a missing method: ${said.missing}`);
     } catch {
       failures = [`the hostile app's check didn't run: ${text.slice(0, 500)}`];
     }

@@ -8,7 +8,7 @@
 //
 // For all this isolate's files, not in the file's object: the loader's memory outlives that.
 import { randomId } from "../../b64";
-import { LOAD_CUT, isRestart } from "../../runner-reset";
+import { LOAD_CUT, isRestart } from "./runner-reset";
 
 /** How long the first new id waits, twice as long after each load that failed since, and at most. */
 const AGAIN_MS = 1_000;

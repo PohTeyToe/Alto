@@ -33,7 +33,7 @@ import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
-import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "../../runner-reset";
+import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../bodies";
 import { MAX_AI_REQUEST } from "../../../dashboard/src/lib/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../person-storage";
@@ -708,7 +708,7 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof FileGone) return fail("no-actor", e.message, 404);
       if (e instanceof FileRestoring) return fail("restoring", e.message, 503);
       // A deploy reset this object or hasn't reached one it calls, Cloudflare dropped its connection, or its facet was
-      // replaced for a new build, mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
+      // replaced for a new build, mid-request: the edge tries a read again (workers/cloud/runtime/runner/runner-reset.ts). Not an error of the code's.
       if (isRestart(e) || isOldObject(e)) {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
         return resetAnswer(request.method, e instanceof CallUnrun);
@@ -5578,7 +5578,7 @@ export class AppRunner extends DurableObject<Env> {
       );
     } catch (e) {
       if (e instanceof FileGone) return none();
-      // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runner-reset.ts).
+      // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runtime/runner/runner-reset.ts).
       const cut = isRestart(e);
       log(cut ? "webhook-cut" : "webhook-error", { app: meta.app, message: e instanceof Error ? e.message.slice(0, cut ? 200 : undefined) : String(e) });
       res = cut ? resetAnswer(request.method, e instanceof CallUnrun) : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
