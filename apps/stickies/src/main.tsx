@@ -23,7 +23,7 @@ import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { Statewire } from "statewire";
-import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
+import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 
 
