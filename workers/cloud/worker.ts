@@ -1,50 +1,27 @@
 // Alto cloud: runs app backends that signed bundles carry, one supervised
 // instance per LiveWorker, each with its own SQLite.
 //
-// The worker has no public route. Two callers reach it over service bindings:
+// The dashboard and alto.town use service bindings. The Worker has no public route.
 //   AppEntry    the dashboard worker, for an app's requests: /api/cloud/app/* (the backend handle, with the app's
 //               token), a CLI's /api/cloud/cli/app/* (as /v1/<rest>), and a file's address (as /v1/at/…). No app
 //               origin has a path to it.
 //   ShellEntry  the dashboard worker, for the rest of /api/cloud/* (token minting, bundle upload, notifications,
 //               the drive, relays, Mint), with the person's assistant-ui access token when signed in.
-//   TownEntry   alto.town's Worker (workers/town), for what people published there: public, and it only reads (town.ts).
-//
-// Durable Objects (wrangler.jsonc's migrations):
-//   AppRunner       the supervisor of one instance; the app's class runs inside it as a facet (Worker Loader +
-//                   ctx.facets) with its own SQLite
-//   AppStore        one per app DID: verified bundles by hash, LiveWorker quotas
-//   KeyStore        one: the platform key that signs app tokens
-//   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
-//   Drive           one per user: their folders, and the name and folder of each file they own (drive/tree.ts)
-//   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
-//                   included, for members-only checks (handles.ts); the Discord gate's links (discord.ts); what admins
-//                   changed for others (admin-changes.ts)
-//   Workspace       one per user: their webhook relays' count, which files they let an agent into, their agent
-//                   sessions and Agentbase hosts, and which app holds each of their OS roles (roles.ts)
-//   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai/account.ts)
-//   GithubAccount   one per user: their connections (ConnectionsAccount, connections/account.ts)
-//   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
-//   FileQuota       one per client IP and kind: how many uploads of apps' secrets, or drafts without an account, it made lately (livefile.ts)
-//   Guest           one per browser with drafts and no account: which they are, and their end (guest.ts)
-//   GuestCount      one: how many of those drafts there are (guest.ts)
-//   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
-//   SignInRenewals  one: sign-in renewals in flight, and installed apps' sign-in hand-offs (renewals.ts)
-//   OAuthClients    one: registered OAuth clients and their rate limits (oauth/clients.ts)
-//   MintStore       one per Mint store
-//   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)
-//   AgentbaseHost   one per Agentbase host, a person's machine that runs agents for them: its socket and its
-//                   sessions' state (agentbase.ts)
-//   AgentTrace      one per agent session on an Agentbase host: its agent's log as raw chunks (agentbase.ts)
+//   TownEntry   alto.town's Worker reads only what people published there.
 
 import type { CloudExports } from "./platform/rpc";
-import { OAuthClients } from "./identity/oauth/clients";
-import { FileQuota, LiveFile } from "./files/live/livefile";
+export { OAuthClients } from "./identity/oauth/clients";
+// One quota per client IP and kind. Each live file has its own object, with the link as its key.
+export { FileQuota, LiveFile } from "./files/live/livefile";
 import { liveSessions } from "./agents/sessions/agentbase";
-import { HookRelay } from "./agents/relay/relay";
-import { SignInRenewals } from "./integrations/renewals";
-import { AiAccount } from "./ai/account";
-import { MintStore } from "./apps/publishing/mint-store";
-import { ConnectionsAccount } from "./integrations/connections/account";
+// One queue per webhook relay for deliveries waiting for a personal host.
+export { HookRelay } from "./agents/relay/relay";
+export { SignInRenewals } from "./integrations/renewals";
+export { AiAccount } from "./ai/account";
+export { MintStore } from "./apps/publishing/mint-store";
+// The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
+// every person's account (wrangler's renamed_classes), which is Simon's to run.
+export { ConnectionsAccount as GithubAccount } from "./integrations/connections/account";
 import { settleAdminChanges } from "./identity/accounts/admin-changes";
 import { amount } from "./files/storage/person-storage";
 import { log } from "./platform/log";
@@ -52,20 +29,22 @@ import type { Env } from "./platform/config";
 
 export { Tail, InstanceApi, FacetAttach } from "./runtime/runner/entrypoints";
 export { Gateway } from "./runtime/network/gateway";
+// Each person's sessions, Agentbase hosts, files shared with agents and OS roles.
 export { Workspace } from "./identity/accounts/workspace";
+// One directory of handles, memberships and admin changes.
 export { Directory } from "./identity/accounts/directory";
+// Each person's folders and the names and locations of their files.
 export { Drive } from "./files/drive/owner";
 export { KeyStore } from "./identity/keys";
 export { Inbox } from "./files/sharing/inbox";
 
-// The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
-// every person's account (wrangler's renamed_classes), which is Simon's to run.
-export { ConnectionsAccount as GithubAccount };
+// One supervisor per LiveWorker. The app runs as a facet with its own SQLite.
 export { AppRunner } from "./runtime/runner/app-runner";
-export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./identity/auth/dbat";
+// One draft holder per browser and one count across browsers.
 export { Guest, GuestCount } from "./files/guests/guest";
 export { AgentSession } from "./agents/sessions/agent-session";
+// Each host keeps its sessions. Each session has a separate log of raw chunks.
 export { AgentbaseHost, AgentTrace } from "./agents/sessions/agentbase";
 export { DidMoves } from "./identity/did/did-moves";
 export { RecoveryLog } from "./identity/recovery/recovery-log";
@@ -105,6 +84,7 @@ async function storageHour(exports: CloudExports): Promise<void> {
   for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});
 }
 
+// One store of verified bundles and LiveWorker quotas per app DID.
 export { AppStore } from "./apps/store/app-store";
 export { AppEntry } from "./app-entry";
 export { ShellEntry } from "./shell-entry";
