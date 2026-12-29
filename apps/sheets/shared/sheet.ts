@@ -568,6 +568,12 @@ function read(input: string): Node | ReadError {
   return node;
 }
 
+/** Leave an invalid reference as written so a move can't make it point to an unrelated cell. */
+function onSheet(t: Extract<Token, { t: "ref" }>): boolean {
+  const inside = (e: End) => inRange(SHEET, e.r ?? 0, e.c ?? 0);
+  return inside(t.a) && (!t.b || inside(t.b));
+}
+
 /**
  * The formula `input` moved by `dr` rows and `dc` columns, as a copy pastes it or a sort moves it: each reference
  * moves with it, except a part fixed with $. One moved off the sheet becomes #REF!. Anything else comes back as it is.
@@ -593,7 +599,7 @@ export function shift(input: string, dr: number, dc: number): string {
     return col + row;
   };
   for (const t of toks) {
-    if (t.t !== "ref") continue;
+    if (t.t !== "ref" || !onSheet(t)) continue;
     const a = move(t.a);
     const b = t.b && move(t.b);
     out += src.slice(at, t.s) + (a === undefined || (t.b && b === undefined) ? "#REF!" : t.b ? `${a}:${b}` : a);
@@ -629,7 +635,7 @@ export function rowsMoved(input: string, at: number, count: number): string {
   let out = "";
   let from = 0;
   for (const t of toks) {
-    if (t.t !== "ref") continue;
+    if (t.t !== "ref" || !onSheet(t)) continue;
     let moved: string;
     if (!t.b) {
       const r = row(t.a.r!);
