@@ -1,7 +1,8 @@
 // Which apps may change a draft (alto.drafts, app-drafts.ts): the one that made it and those the person let in, by the
 // DIDs they had then. What an app may do and what Alto calls it to the person go by this one rule (appNamed), on what is
 // on this device alone: a draft is only here, and its preview waits for its changers' names before it starts.
-import { listApps, type InstalledApp } from "../../lib/apps";
+import { listApps } from "../records/store";
+import type { InstalledApp } from "../records/model";
 import type { DevApp } from "../../developer/dev-store";
 import { appNamed } from "../updates/identities";
 import { shownName } from "../../lib/shown-name";

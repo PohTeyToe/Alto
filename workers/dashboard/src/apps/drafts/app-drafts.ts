@@ -17,7 +17,7 @@
 // or the person let it into (DevApp.letIn): any other's id answers as one that isn't there. What a draft asks the person
 // names these apps (draft-changers.ts, publisher.ts), as they may change it after a yes.
 import { assistantNow, isAssistant } from "../../agents/assistant/assistant";
-import { type InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { CloudError } from "../../platform/cloud/request";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../../developer/dev-apps";
 import { listDevApps } from "../../developer/dev-store";

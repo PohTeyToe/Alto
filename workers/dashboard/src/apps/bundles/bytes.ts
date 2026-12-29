@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { bundleHash, bytesHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { isSigned, parseSignedBundle, verifySignatures } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { limited } from "../../lib/answer-limit";

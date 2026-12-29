@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";

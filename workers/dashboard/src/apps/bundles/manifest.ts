@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 

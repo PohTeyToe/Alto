@@ -2,7 +2,7 @@
 import { createContext, lazy, useContext, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate } from "react-router";
-import type { AppSummary } from "../lib/apps";
+import type { AppSummary } from "./records/model";
 import { openAt } from "../lib/opening";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
