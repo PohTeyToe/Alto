@@ -38,7 +38,6 @@
 import type { EndedWhy } from "./agent-sessions";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
-import { fetchDidDocument } from "../../packages/app-bundle/src/swbn/did-fetch";
 import { checkEgress, withoutKeys, type Network } from "./egress";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
@@ -54,9 +53,7 @@ import { appRunner, appStore, didBatch, keptDid, storageDid, type StorageDid } f
 import type { StoreAbout } from "./app-store";
 import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
-import { MintStore, mintOrigin, mintPublic } from "./mint";
-import { parseMintPath } from "./mint-core";
-import { ownTownFile } from "./town";
+import { MintStore } from "./mint";
 import { ConnectionsAccount } from "./connections-account";
 import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../dashboard/src/lib/ai-spend";
 import { DriveError, ROOT, Tree, type Departure, type DriveFile, type Folder } from "./drive";
@@ -75,30 +72,13 @@ import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, amount, fileKey, type S
 import { log } from "./platform/log";
 import { type Env, LIMITS } from "./platform/config";
 
+export { didFetcher } from "./identity/did/documents";
 export { bundleKey, BUNDLE_HTTP, TooBig, getPublic, getPublicWith, type FeedRead, readFeeds, feedFailure, logFeedFailure, listedKey } from "./apps/store/bundles";
 export { signedOut, jsonBody, type Call, isAgentCall, safeDecode, appHeaders, withoutPlatformHeaders, withoutParams } from "./runtime/requests";
 export { type Notice, inviteNoticeKey, type Invite, Inbox, type Profile } from "./files/sharing/inbox";
 export { overBuilds, overFiles } from "./platform/quota";
 export { type Env, type R2BucketLike, shellOrigins, LIMITS } from "./platform/config";
 export { log } from "./platform/log";
-
-/**
- * The DID resolver the shared verification code uses (/__alto/did?id=…). Mint's own DID documents (workers/cloud/mint.ts,
- * and alto.town's, town.ts) are read from their store here, not over the internet: the same document the public route serves.
- */
-export function didFetcher(env: Env, exports: any) {
-  const origin = mintOrigin(env);
-  const fetcher = async (url: string, init?: RequestInit) => {
-    const town = await ownTownFile(exports, url);
-    if (town) return town;
-    const u = new URL(url);
-    const m = u.origin === origin ? parseMintPath(u.pathname) : undefined;
-    if (!m || m.file !== "did.json") return fetch(url, init);
-    const doc = await mintPublic(exports, m.store, m.app, m.file);
-    return doc ? new Response(JSON.stringify(doc), { headers: { "content-type": "application/did+json" } }) : new Response("Not found", { status: 404 });
-  };
-  return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), fetcher);
-}
 
 // --- Platform key
 

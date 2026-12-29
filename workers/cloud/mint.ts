@@ -58,7 +58,7 @@ import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type Seal
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import type { R2BucketLike } from "./platform/config";
-import { didFetcher } from "./worker";
+import { didFetcher, mintOrigin, storeName } from "./identity/did/documents";
 import { verifyBundle } from "../../packages/app-bundle/src/swbn/verify";
 import { readManifest } from "../../packages/app-bundle/src/swbn/manifest";
 import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
@@ -105,8 +105,6 @@ export interface Links {
   /** Opens this build in Alto. */
   open: string;
 }
-
-const storeName = (slug: string) => `s:${slug}`;
 
 /** An app as alto.town shows it to anyone: production's own words, the author's, as text to escape. */
 export interface ShownApp {
@@ -159,11 +157,6 @@ async function unwrap<T>(a: Promise<Answer<T>>): Promise<T> {
 function keptBack(e: unknown): MintError {
   const { code, message, status, cause } = unchecked(e);
   return status === 503 ? new MintError(code, message, status, { cause }) : new MintError("refused", `Mint signed it, but it wouldn't run: ${message}`, 400);
-}
-
-/** Mint's origin: its public files, its DIDs' host and the page its links open. */
-export function mintOrigin(env: MintEnv): string {
-  return new URL(env.ALTO_SHELL_ORIGINS.split(/\s+/).filter(Boolean)[0]!).origin;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -562,11 +555,6 @@ export async function mintSignSecrets(exports: any, user: string, payload: Uint8
   }
   const id = heldDid(did);
   return unwrap(exports.MintStore.getByName(heldName(id)).heldSignSecrets(user, id, payload));
-}
-
-/** A public file (/mint/<store>/…): a DID document, a feed or the catalog, as JSON; null for none. */
-export async function mintPublic(exports: any, store: string, app: string | undefined, file: string): Promise<unknown | null> {
-  return exports.MintStore.getByName(storeName(store)).publicFile(app ?? null, file);
 }
 
 /**
@@ -1378,7 +1366,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #didFetcher() {
-    return didFetcher(this.env as never, (this.ctx as unknown as { exports: any }).exports);
+    return didFetcher(this.env, (this.ctx as unknown as { exports: any }).exports);
   }
 
   // --- inside
