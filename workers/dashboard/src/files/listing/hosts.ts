@@ -6,7 +6,7 @@ import { backendApp } from "../../runtime/backend/app";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
 import { claimFiles } from "../livefile/records";
-import { noteHostApps, rememberHome } from "../livefile/hosts";
+import { noteHostApps, rememberHomes } from "../livefile/hosts";
 import { withoutTryFiles } from "../../lib/try-list";
 import type { FileHost } from "../location";
 import type { HostName, HostFolder } from "./entries";
@@ -42,6 +42,8 @@ const NO_TREE: CloudTreeSoFar = { files: [], folders: [], trash: [], sessions: [
  * `got` hears of each part. An app's files are in once its store has said which there are and the tree what they are called.
  */
 export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | undefined; answer: Promise<CloudListed> } {
+  const drops = cloudTreeDrops();
+  const homes = new Map<string, string | undefined>();
   const installed = new Set(apps.map((a) => a.bundleId));
   const own = new Map<string, { entries: LiveWorkerEntry[]; trash: TrashEntry[]; unread: boolean }>();
   let tree: () => CloudTreeSoFar | undefined = () => undefined;
@@ -128,7 +130,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       const there = await inTree(a.bundleId);
       if (there) {
         own.set(a.id, there);
-        if (!there.unread) void rememberHome(a.bundleId, CLOUD, there.entries.find((e) => e.home)?.id).catch(() => {});
+        if (!there.unread) homes.set(a.bundleId, there.entries.find((e) => e.home)?.id);
         return got?.();
       }
       // One the tree doesn't have, or with no tree, is asked for by itself: that also has the cloud note it, for the tree to have it from then on.
@@ -141,6 +143,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
   ]).then(() => {
     over = true;
     const all = now()!;
+    if (homes.size && drops === cloudTreeDrops()) void rememberHomes(CLOUD, homes).catch(() => {});
     if (listedTo) void claimFiles(listedTo, new Set([...all.files.map((f) => f.id), ...all.actors.flatMap(([, list]) => list.map((e) => e.id))])).catch(() => {});
     // What was in Trash stays known while part of it can't be read.
     rememberTrash([...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)], !!all.unread);
