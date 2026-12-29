@@ -48,6 +48,8 @@ export function accountsMembership(
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({ ids: [user] }),
+        // Accounts answers this itself: an answer in the 300s is a failed call, never followed.
+        redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) {
