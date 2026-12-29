@@ -10,8 +10,8 @@ const UsagePanel = lazy(() => loadPanel().then((m) => ({ default: m.UsagePanel }
 
 /**
  * What is left of the person's storage and of today's AI, whichever runs out first: the kit's usage ring
- * (alto-ui/kit/usage-ring) beside their name, in the sidebar's foot (nav-sidebar.tsx) and in the pages' corner
- * (header-menus.tsx AccountButton). A press shows the rest over it (usage-panel.tsx). Only signed in to the Alto Cloud, which counts it.
+ * beside their name, in the sidebar's foot and in the pages' corner
+ * (AccountButton). A press shows the rest over it. Only signed in to the Alto Cloud, which counts it.
  */
 export function Usage() {
   const signedIn = useAccountShown().status === "signed-in";

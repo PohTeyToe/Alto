@@ -1,8 +1,8 @@
 // Somebody pressed Sign out, and from then on they are signed out by a certain time, whatever becomes of the tab they pressed
-// it in: an open app may still save something, or the person be asked (left-in-apps.ts), but nobody who walks away stays
+// it in: an open app may still save something, or the person be asked, but nobody who walks away stays
 // signed in. So who, and by when, is noted on this device. Every open tab goes by it, one that was closed meanwhile is
 // taken up by the next page that opens, and it stays until a page has read that they are signed out: a sign-out without
-// network is done again. Only Cancel takes it back. This imports nothing: a sign-in (sign-in.ts) ends it too.
+// network is done again. Only Cancel takes it back. This imports nothing: a sign-in ends it too.
 const KEY = "alto-signing-out";
 /** `by`: ms. */
 export interface SigningOut {

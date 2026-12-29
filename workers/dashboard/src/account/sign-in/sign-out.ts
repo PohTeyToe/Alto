@@ -30,7 +30,7 @@ export function signOut() {
   if (user) noteSigningOut({ user, by: Date.now() });
   cover();
   if (user) forgetLeftDrafts(user);
-  // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
+  // The apps' device keys go with the sign-in: one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
   forgetPerson();
@@ -47,11 +47,11 @@ export function signOut() {
   form.action = "/api/auth/logout";
   form.hidden = true;
   document.body.append(form);
-  // This device's notifications end with the sign-in (src/runtime/capabilities/push.ts), while the account can still drop them: at most
+  // This device's notifications end with the sign-in, while the account can still drop them: at most
   // SIGN_OUT_PUSH_MS, then the logout goes on regardless. One that didn't end in time ends as the next page starts
   // signed out (startPush), and the account drops it when its next push answers 410.
   const pushEnded = import("../../runtime/capabilities/push").then((m) => m.endPushForSignOut()).catch(() => {});
-  // What the account alone has on Home goes with it (home-sync.ts).
+  // What the account alone has on Home goes with it.
   const left = import("../../shell/home/home-sync").then((m) => m.leaveHome()).catch(() => {});
   // And what was written to agents.
   try {
@@ -104,8 +104,8 @@ const endSignIn = (): Promise<string | undefined> =>
     .then((said: { to?: unknown } | undefined) => (typeof said?.to === "string" ? said.to : undefined))
     .catch(() => undefined);
 /**
- * When somebody signed out, until what they left here is forgotten: that takes longer than their page has (agent-commands.ts,
- * a request that holds a lock; left-in-apps.ts, a page for each app). `apps`: those that didn't answer yet, after `tries`.
+ * When somebody signed out, until what they left here is forgotten: that takes longer than their page has (the agents' commands,
+ * a request that holds a lock; what is left in apps, a page for each app). `apps`: those that didn't answer yet, after `tries`.
  */
 const LEFT = "alto-signed-out";
 interface Left {
@@ -135,13 +135,13 @@ const forgetLeft = async (written?: Promise<void>) => {
   if (apps.length && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries, apps } satisfies Left));
   else localStorage.removeItem(LEFT);
 };
-/** Signs out, as the person pressed: what open apps still save goes first (left-in-apps.ts). */
+/** Signs out, as the person pressed: what open apps still save goes first. */
 export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
 /** This page is on its way out of a sign-in. */
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
 const OTHERS_MS = 5_000;
-/** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time (signing-out.ts). */
+/** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. */
 export function watchSignOut(): void {
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;

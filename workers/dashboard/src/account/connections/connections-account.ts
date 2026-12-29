@@ -1,10 +1,10 @@
-// The person's connections in their Alto account (workers/cloud/integrations/connections/account.ts), as the
+// The person's connections in their Alto account (the cloud's ConnectionsAccount), as the
 // shell reaches them. Every credential stays in the cloud; the shell starts a sign-in, finishes it with the code the
 // service sends back, takes a key in its own dialog, and relays an app frame's calls (POST
 // /api/cloud/connections/call) with what the app's signed manifest declares.
 //
 // - A provider's (GitHub, an Atmosphere account): connected once in
-//   Settings. Each app's decision is a grant like AI's (src/runtime/permissions/permissions.ts), kept in the account so every device
+//   Settings. Each app's decision is a grant like AI's, kept in the account so every device
 //   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
@@ -34,13 +34,13 @@ import { SIGN_IN_ENDED } from "../../../../../packages/protocol/src/live-workers
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../runtime/live-workers/hosts";
 
-/** What every call here throws: the account's refusal or no answer (cloud/refusal.ts), or the shell's own no. */
+/** What every call here throws: the account's refusal or no answer, or the shell's own no. */
 export { ConnectionError };
 
 const connections = accountResource<CloudConnections>("connections");
 
 /**
- * `host`: a saved host that runs agent sessions (saved-hosts.ts sessionHosts), whose own custom connections its
+ * `host`: a saved host that runs agent sessions (sessionHosts), whose own custom connections its
  * sessions open (`/alto-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
  */
 const post = <T>(path: string, again: Again, body: unknown, host?: string): Promise<T> =>
@@ -95,7 +95,7 @@ export async function disconnect(provider: ProviderCapability): Promise<boolean>
 }
 
 /**
- * Sets an app's decision in the account, its one copy signed in (src/runtime/permissions/permissions.ts setGrant): allowed or not, for
+ * Sets an app's decision in the account, its one copy signed in (setGrant): allowed or not, for
  * the scopes the person was shown. Null forgets it (ask again). `as`: the user id it was made under (the cloud refuses
  * it, "other-user", when someone else is signed in). `at`: when the person made it; the account takes it only if no
  * later decision stands there. Resolves with the decision that stands after. Throws the account's refusal.
@@ -108,7 +108,7 @@ export async function pushPolicy(provider: ProviderCapability, did: string, poli
   return stands;
 }
 
-/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+/** The kept answer takes a policy the account took (here, or in another tab: the grants' outbox). */
 export function takePolicy(as: string, provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): void {
   connections.patch(as, (s) => {
     const apps = s.providers[provider]?.apps;
@@ -157,7 +157,7 @@ export interface ConnectionPrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
+  /** Who the app is by, as Alto checked it (authorLine). */
   publisher: string;
   /** The server's host, from the address as the cloud will bind it (parseCustomUrl): where the key or sign-in goes. */
   host: string;
@@ -185,7 +185,7 @@ export function answerConnectionPrompt(id: number, added: { id: string } | undef
 /**
  * alto.connections.add: asks the person, in Alto's own dialog, to connect `app` to the server at `target.url`. The
  * key they type, or the sign-in they make at the server, goes to the cloud from the dialog; the app gets the new
- * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (shell-actions.ts answerAddPrompt).
+ * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (answerAddPrompt).
  */
 export async function requestConnection(app: PublisherOf & { name: string; icon?: string; key: string }, target: Omit<AddTarget, "app">, fileName: string | undefined, mayAsk: () => boolean): Promise<{ id: string } | undefined | null> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", `Sign in to ${cloudWord()} to add connections.`);

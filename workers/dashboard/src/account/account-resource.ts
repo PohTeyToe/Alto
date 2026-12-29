@@ -25,9 +25,9 @@ export const resourceLoaded = (prefix: string): boolean => made.has(prefix);
 const DEVICE = "alto:device";
 let device: string | undefined;
 /**
- * This browser, to the account and the cloud alone: it orders one device's decisions by their clicks
- * (workers/cloud/decided.ts), and tells a draft only it ever opened (app-runner.ts #blank). Whatever keeps it there is
- * named in the privacy policy (explore/legal/privacy.md), with how long, or isn't kept.
+ * This browser, to the account and the cloud alone: it orders one device's decisions by their clicks,
+ * and tells a draft only it ever opened (the cloud's #blank). Whatever keeps it there is
+ * named in the privacy policy, with how long, or isn't kept.
  */
 export function deviceId(): string {
   try {
@@ -39,7 +39,7 @@ export function deviceId(): string {
   return device;
 }
 
-/** When a decision was made on this device: the click's time, and its place among this device's (decisions.ts). */
+/** When a decision was made on this device: the click's time, and its place among this device's. */
 export interface Clicked {
   at: number;
   seq: number;
@@ -124,7 +124,7 @@ export function accountResource<T>(prefix: string) {
     return cached;
   };
   const resource = {
-    /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud/refusal.ts). Nothing here hands out a bare fetch. */
+    /** A call there, limited unless it brings its own signal: its JSON, or a RefusalError in Alto's words. Nothing here hands out a bare fetch. */
     call: <A = unknown>(again: Again, path: string, init?: RequestInit): Promise<A> =>
       init?.signal ? answeredJson<A>(again, send(path, init)) : limited(init?.method ? "change" : "read", () => new RefusalError("unavailable", noAnswer(again)), (signal, heard) => answeredJson<A>(again, send(path, { ...init, signal }).then((res) => (heard(), res)))),
     /** call(), with the ok answer's body still to read. */

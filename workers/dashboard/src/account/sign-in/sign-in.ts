@@ -2,7 +2,7 @@
 import { SIGNED_IN_COOKIE } from "../../../../../packages/protocol/src/cloud-headers";
 import { noteSigningOut } from "./signing-out";
 
-/** In this tab: what the person said to Chat, until Chat has it (told.ts). */
+/** In this tab: what the person said to Chat, until Chat has it. */
 export const TOLD = "alto:told-assistant";
 /** In this tab: the way back, a link's key with it (keepReturn). */
 export const RETURN_HASH = "alto:return-hash";
@@ -14,7 +14,7 @@ export const RETURN_HASH = "alto:return-hash";
  * stopped.
  */
 let leaving = false;
-/** How long taps don't count once the page is on its way out, which may be stopped. Welcome in the page of a first visit goes by it too (welcome-page.ts). */
+/** How long taps don't count once the page is on its way out, which may be stopped. Welcome in the page of a first visit goes by it too. */
 export const LEAVING_MS = 10_000;
 addEventListener("pageshow", () => {
   leaving = false;
@@ -36,7 +36,7 @@ export function keepReturn(path: string) {
   const url = new URL(path, location.origin);
   unmarked(url);
   const kept: Kept = { path: url.pathname + url.search, at: Date.now() };
-  // Asked on the way there (the Discord page, explore/members-only.ts), the path has no fragment any more.
+  // Asked on the way there (the Discord page), the path has no fragment any more.
   const before = read(sessionStorageOf, RETURN_HASH);
   const hash = url.hash || (before?.path === kept.path ? before.hash : undefined);
   write(sessionStorageOf, RETURN_HASH, { ...kept, hash });
@@ -65,7 +65,7 @@ function write(storage: () => Storage, key: string, kept: Kept | undefined) {
 
 /**
  * The whole way back a sign-in began with, path and #fragment, as a page starts: once, whether the sign-in finished
- * (then this is that path, less its fragment) or `failed` (sign-in-problem.ts). This tab's own first: another may have begun one since.
+ * (then this is that path, less its fragment) or `failed`. This tab's own first: another may have begun one since.
  */
 export function backTo(failed: boolean): string | undefined {
   const here = read(sessionStorageOf, RETURN_HASH);
@@ -94,7 +94,7 @@ function unmarked(url: URL): string | null {
   if (value !== null) url.search = url.search.slice(1).split("&").filter((part) => !part.startsWith(`${MARK}=`)).join("&");
   return value;
 }
-/** As a page starts, before anything reads its address (sign-in-problem.ts backFromSignIn). */
+/** As a page starts, before anything reads its address (backFromSignIn). */
 export function cameBack() {
   const url = new URL(location.href);
   const value = unmarked(url);
@@ -118,7 +118,7 @@ export function pressedHere(): boolean {
   came = false;
   return was;
 }
-/** The way back to `url`, with the value of a press: to a file's page alone, the only one with a draft open (files/drafts/local-drafts.ts openDrafts). */
+/** The way back to `url`, with the value of a press: to a file's page alone, the only one with a draft open (openDrafts). */
 function marked(url: URL, pressed: boolean): string {
   const plain = url.pathname + url.search;
   try {
@@ -132,7 +132,7 @@ function marked(url: URL, pressed: boolean): string {
   }
 }
 
-/** Whose this device's memory of the cloud was last (person-here.ts). */
+/** Whose this device's memory of the cloud was last. */
 export const PERSON_KEY = "alto:person";
 /** The page leaves for a sign-in or a sign-out: nobody's, until the next page knows whose. */
 export function forgetPerson() {
@@ -151,7 +151,7 @@ export function signingIn(): boolean {
     return false;
   }
 }
-/** It was read (person-here.ts). */
+/** It was read. */
 export function signInEnded() {
   try {
     document.cookie = `${SIGNED_IN_COOKIE}=; Path=/; Max-Age=0`;
@@ -181,11 +181,11 @@ export function signIn(path = location.pathname + location.search + location.has
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
 }
 
-/** The installed app's hand-off page (workers/dashboard/handoff.ts): paste the code Safari shows. */
+/** The installed app's hand-off page: paste the code Safari shows. */
 const HANDOFF_PAGE = "/api/auth/handoff";
 
 /**
- * An installed Safari app's sign-in through Safari (workers/dashboard/handoff.ts), from the tap itself: iOS opens
+ * An installed Safari app's sign-in through Safari, from the tap itself: iOS opens
  * another app only from a tap, so Safari opens now, at the hand-off this names, as /start records it for this app (a
  * keepalive post: it lands even as iOS sets the app aside). Then the app shows the page to paste Safari's code in; it
  * signs in here when there is no hand-off to be had, except in Alto Desktop, whose window can't: there a page
@@ -206,14 +206,14 @@ function handOff(back: string) {
   );
 }
 
-/** In Alto Desktop's window (harness-sdk's apps/alto-desktop), which gives this page window.altoDesktop. */
+/** In Alto Desktop's window (harness-sdk's alto-desktop), which gives this page window.altoDesktop. */
 const inDesktop = () => "altoDesktop" in window;
 
 /**
  * An installed app with cookies of its own, apart from the browser's, where a sign-in finds no Google session: Safari's
  * (any Home Screen web app on iPhone and iPad, and a Mac's Dock web apps), and Alto Desktop, which opens the hand-off in
  * the Mac's default browser. It signs in through that browser instead
- * (workers/dashboard/handoff.ts), and says so to a host it signs in to (live-workers/host-client.ts authorizeUrl,
+ * (the hand-off), and says so to a host it signs in to (authorizeUrl,
  * alto_own_jar). Chrome's installed apps share the browser's cookies, and a tab is the browser.
  */
 export function ownJar(): boolean {

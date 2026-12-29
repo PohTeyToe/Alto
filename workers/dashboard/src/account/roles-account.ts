@@ -1,4 +1,4 @@
-// The person's OS roles in their Alto account (workers/cloud/roles.ts), for Settings' Roles section: which app holds
+// The person's OS roles in their Alto account, for Settings' Roles section: which app holds
 // each one. Only Settings changes them; no app can.
 import { accountResource } from "./account-resource";
 import { personNow } from "./session";

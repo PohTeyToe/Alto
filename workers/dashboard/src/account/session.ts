@@ -20,9 +20,9 @@ export type Account =
   | { status: "loading" }
   /** No sign-in here (a dev dashboard), or, `unreachable`, the sign-in couldn't be read just now (read again soon). */
   | { status: "unavailable"; unreachable?: true }
-  /** `guest`: their browser has drafts made without an account, under this id (guest.ts). */
+  /** `guest`: their browser has drafts made without an account, under this id. */
   | { status: "signed-out"; guest?: string }
-  /** `guest`: this browser has such drafts still, which the person hasn't said a word about (files/drafts/guest-draft.tsx asks). */
+  /** `guest`: this browser has such drafts still, which the person hasn't said a word about (GuestDraft asks). */
   | { status: "signed-in"; user: AccountUser; guest?: string };
 
 /** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
@@ -114,8 +114,8 @@ function set(next: Account) {
   if (now !== undefined && was !== now) accountChannel?.postMessage({ user: now });
   tell(listeners);
   if (now) firstHere ??= now;
-  // Until a sign-out is over, a read may still find the sign-in that ends. For another person this page starts again
-  // (next-person.ts), and its apps never hear of them.
+  // Until a sign-out is over, a read may still find the sign-in that ends. For another person this page starts again,
+  // and its apps never hear of them.
   if (now !== undefined && signingOut === undefined && (!now || now === firstHere)) say(now ? "signed-in" : "signed-out");
 }
 
@@ -150,7 +150,7 @@ async function readAccount(): Promise<Account> {
     const guest = res.headers.get(GUEST_ID_HEADER) ?? undefined;
     if (!body.user) return { status: "signed-out", ...(guest && { guest }) };
     // Before anything is asked for the person: a draft open in this tab, where they pressed Sign in just now, is theirs. The
-    // others are asked about (files/drafts/guest-drafts.tsx), those open in other tabs too: that sign-in may be anybody's.
+    // others are asked about (GuestDrafts), those open in other tabs too: that sign-in may be anybody's.
     if (guest && pressed) await claimOpen(body.user);
     return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {

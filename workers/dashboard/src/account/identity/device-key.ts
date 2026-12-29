@@ -1,9 +1,9 @@
 // This browser's key for starting agents, and what it signs. A computer starts an agent only when a device its
 // person added there signed the start, or once that person said yes to it on the computer itself (a host that `asksNew`:
-// harness-sdk packages/harness-launcher/harness-launcher/src/admit.ts; one without refuses it, its
-// packages/agentbase/agentbase/src/devices.ts), so what passes the start on can't make or change one. The key is the shell's own (kept.ts shellKey), one per person
+// harness-sdk's harness-launcher; one without refuses it, its
+// agentbase), so what passes the start on can't make or change one. The key is the shell's own (shellKey), one per person
 // and browser, and can't be read out; no app gets it. An app has a start signed only through Alto's start sheet, and its person's words
-// for a file of its own (sign-words.ts). The host knows it by its code, which the person types there.
+// for a file of its own. The host knows it by its code, which the person types there.
 //
 // Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder, the
 // first message, the model and the effort, for that one host. What opens in the session, its name and later messages aren't.
@@ -48,7 +48,7 @@ export async function deviceCode(): Promise<{ kid: string; shown: string; key: s
 
 // The confirmation: each start is confirmed by its person on this device, with Face ID, Touch ID or the device's password,
 // by a passkey of Alto's page that signs a hash of what this browser signed. The host checks both (harness-launcher's
-// passkey.ts, which says the same two formulas). The system's sheet names neither the folder nor the words, so nothing
+// passkey check, which says the same two formulas). The system's sheet names neither the folder nor the words, so nothing
 // else here ever asks for this passkey: whoever sees that sheet has just pressed Start.
 const sha256 = async (data: Uint8Array<ArrayBuffer>) => new Uint8Array(await crypto.subtle.digest("SHA-256", data));
 const hashOf = (words: readonly string[]) => sha256(new TextEncoder().encode(JSON.stringify(words)));
@@ -110,7 +110,7 @@ async function confirmStart(browserKey: string, signed: Uint8Array<ArrayBuffer>)
 /** A start for `host`, signed, and `confirmed` by the person on this device: the new session's id, and what POST /agents takes with it. */
 export async function signStart(host: string, start: HostStart, confirmed: boolean): Promise<{ id: string; signature: unknown; confirmation?: unknown }> {
   const id = `as_${randomId(16)}`;
-  // `aud` is a name the host writes the same (devices.ts), whichever address Alto is open at: nothing is fetched there.
+  // `aud` is a name the host writes the same, whichever address Alto is open at: nothing is fetched there.
   const data = { id, ...start };
   const signature = await sign(await deviceKey(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.start", to: { host }, data });
   return { id, signature, ...(confirmed ? { confirmation: await confirmStart(signature.key, signedBytes(signature, data)) } : {}) };
