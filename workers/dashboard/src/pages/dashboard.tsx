@@ -152,7 +152,7 @@ export function Dashboard() {
   /** The files and folders on Home (shell/home/layout.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
-  /** What each file shown as a widget has to say under its frame (files/browser/FileWidgets.tsx): shown, or can't be. */
+  /** What each file shown as a widget has to say under its frame (files/browser/file-widgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -368,7 +368,7 @@ export function Dashboard() {
     void tellFull().then((full) => full && setAlert({ id: Date.now(), text: "Home is full", detail: "What you added last is on this device alone. Take something off Home to make room" }), () => {});
   }, [kept]);
 
-  /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is (pages/ShareOpen.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
+  /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is (pages/share-open.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
   const openerOfAccepted = () => {
     const open = goFromHere();
     return async (i: Invite, last: () => boolean) => {
@@ -525,7 +525,7 @@ export function Dashboard() {
   };
   // Files and folders on Home (Browse's Add to Home; shell/home/layout.ts HomePin), each an icon as an app's: a file's is that
   // of its kind, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
-  // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
+  // file is and when it was opened, or what a folder holds (home-sheets.tsx AppGrid).
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
   /** A pin's name as it shows: a file's may be someone else's words. */
   const pinName = (pin: Pick<HomePin, "name">) => fileName(pin.name) ?? "File";
@@ -544,7 +544,7 @@ export function Dashboard() {
     if (!f) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     return f;
   }
-  /** What a file runs as when Home shows it itself, as a widget (files/browser/FileWidgets.tsx; files/opening/open-file.ts fileShown). */
+  /** What a file runs as when Home shows it itself, as a widget (files/browser/file-widgets.tsx; files/opening/open-file.ts fileShown). */
   async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
@@ -671,7 +671,7 @@ export function Dashboard() {
       const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
       return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
-  /** What the tips' top tip has Home put up (shell/home/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
+  /** What the tips' top tip has Home put up (shell/home/tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
   /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || !begun || reloading) && !error;
@@ -781,7 +781,7 @@ export function Dashboard() {
       ref={homeRef}
       // home-dashboard: Home itself, which pulls down to load again; Agents' pages are a .home too.
       // An icon's cell has 12px of the corner room under its name, so Home scrolls only once a row is as low as the corner buttons.
-      // The bar at its top right (shell/panels/PagePanels.tsx) has the first 44px, and beside an open panel Home keeps to the room that is left.
+      // The bar at its top right (shell/panels/page-panels.tsx) has the first 44px, and beside an open panel Home keeps to the room that is left.
       className={`${homeLook} ${pageGrows} home-dashboard min-w-0 mr-(--beside) [&.home]:pt-14 [&.home]:pb-[calc(var(--corner-room)_-_12px)] motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]`}
       data-size={view.size}
       data-deploy-check="home"
@@ -811,7 +811,7 @@ export function Dashboard() {
           // The same apps as rows in a card, each with what it does.
           // Home's apps as a list (Customize), as aiellie.apps' Apps has it (apps/apps/src/app.css
           // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
-          // over what it is in one muted line, and at its end the button that opens its menu (HomeSheets.tsx AppList),
+          // over what it is in one muted line, and at its end the button that opens its menu (home-sheets.tsx AppList),
           // there under the pointer or the keyboard, and always where there is no pointer to hover with.
           <div className="home-column [--row:36px] w-full max-w-160 my-0 mx-auto">
             <AppList items={iconsAt(layout)} />
@@ -821,7 +821,7 @@ export function Dashboard() {
           <AppGrid items={iconsAt(layout)} className={`${homeGrid} ${homeSwap}`} drag={asGuest ? undefined : drag} listRef={drag.grid} />
         )}
       </SkeletonReveal>
-      {/* The files shown as widgets, themselves: each frame over its widget's card (files/browser/FileWidgets.tsx). */}
+      {/* The files shown as widgets, themselves: each frame over its widget's card (files/browser/file-widgets.tsx). */}
       <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
       {/* Only with no icon on the page, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets
           here, what makes one, and Browse, which has what was taken off Home. It says an app file
@@ -867,7 +867,7 @@ export function Dashboard() {
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {/* A tour of how to get around, while Help's Tips are on (components/Help.tsx): a card a tip, beside what it is about. */}
+      {/* A tour of how to get around, while Help's Tips are on (components/help.tsx): a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
       {menu?.kind === "add" && (
         <Menu label="Add" x={menu.x} y={menu.y} onClose={closeMenu}>
@@ -879,7 +879,7 @@ export function Dashboard() {
           {store && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{storePlace.name}</MenuItem>}
           {storeHidden && <MenuItem icon="home-01" onClick={() => putBack([STORE_ID])}>Show {storePlace.name} on Home</MenuItem>}
-          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (shell/panels/PagePanels.tsx). */}
+          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (shell/panels/page-panels.tsx). */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}

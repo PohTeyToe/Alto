@@ -33,11 +33,11 @@ const CreateAppDialog = lazy(() => import("../apps/create-app-dialog"));
 const AppFileDialog = lazy(() => import("../components/app-file-dialog"));
 
 /**
- * An app being made, in panels (components/Panels.tsx). /dev/<id> is one app open to work on, running (DevWorkspace.tsx),
+ * An app being made, in panels (components/panels.tsx). /dev/<id> is one app open to work on, running (dev-workspace.tsx),
  * with its code in the right panel and its logs in the bottom one: a draft, or an installed app to look at, itself running
  * beside the files of its build, read-only. An app's menu and its dialogs are here. There is no sidebar of its own: Alto's
- * has Chat, and the drafts in its Recents (NavSidebar.tsx); the drafts are in Browse too, and the repository's apps on
- * /dev/run (DevRun.tsx). One Chat makes opens beside its conversation instead (DraftBeside.tsx). A gooey plus beside the assistant has Add and Quick open.
+ * has Chat, and the drafts in its Recents (nav-sidebar.tsx); the drafts are in Browse too, and the repository's apps on
+ * /dev/run (dev-run.tsx). One Chat makes opens beside its conversation instead (draft-beside.tsx). A gooey plus beside the assistant has Add and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();

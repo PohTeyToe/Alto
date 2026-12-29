@@ -1,7 +1,7 @@
-// A person's page (/<handle>, PathOpen.tsx): their picture, their name and handle, and their files in the Alto cloud that
+// A person's page (/<handle>, path-open.tsx): their picture, their name and handle, and their files in the Alto cloud that
 // whoever looks may open, the last changed first. To the person that is all of them; to anyone else the ones shared with
 // them, which their own listing has already: the page asks for nothing more of anybody. The top of Alto's menu leads
-// here (shell/header/HeaderMenus.tsx). A handle is told only to who is signed in, as an invite by handle is.
+// here (shell/header/header-menus.tsx). A handle is told only to who is signed in, as an invite by handle is.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";

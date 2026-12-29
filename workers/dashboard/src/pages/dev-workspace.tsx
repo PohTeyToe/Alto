@@ -43,7 +43,7 @@ const devStatus = "dev-status flex-1 min-w-0 py-0 px-1 text-caption text-right t
 
 const devBadge = "dev-badge flex-none inline-flex items-center h-5 py-0 px-2 rounded-full bg-accent-soft text-caption leading-caption font-book text-accent-ink whitespace-nowrap data-promoted:bg-selected data-promoted:text-ink-secondary @max-[321px]:hidden";
 
-// One dev app, open (/dev/<id>), as the parts Dev.tsx puts in its panels: its name and what's done with it in the main
+// One dev app, open (/dev/<id>), as the parts dev.tsx puts in its panels: its name and what's done with it in the main
 // header (DevBar), the app running in the main panel (DevPreview), its files beside the one being edited in the right
 // panel (DevCode) and what it logs in the bottom one (DevLogs). An installed app opens the same way, to look at: its
 // header (AppBar), the app itself running (AppPreview) and the files of the build it runs, read-only (AppCode).
@@ -88,7 +88,7 @@ export function useLogs(appId: string | undefined): LogEntry[] {
 }
 
 /**
- * What More has for a draft, in its header here and beside Chat (DraftBeside.tsx): put it on Home, or update it there, and
+ * What More has for a draft, in its header here and beside Chat (draft-beside.tsx): put it on Home, or update it there, and
  * delete it. `element` draws the menu while it is open, with `more` in it, and the question before a delete. `onStatus` hears
  * what came of it, `onGone` that the draft is deleted. `promoted`: its app on Home.
  */
@@ -605,7 +605,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   );
 
   return (
-    // Code: the file tree in a panel of its own (Panels.tsx Split) beside the open files, under a line from the
+    // Code: the file tree in a panel of its own (panels.tsx Split) beside the open files, under a line from the
     // header.
     <div ref={root} className={`dev-code flex-1 min-w-0 min-h-0 flex border-t border-t-border [--file-blue:light-dark(#1a85d4,#69b1ff)] [--file-cyan:light-dark(#1ca1c7,#68cdf2)] [--file-gray:light-dark(#84848a,#adadb1)] [--file-green:light-dark(#199f43,#5ecc71)] [--file-indigo:light-dark(#693acf,#9d6afb)] [--file-orange:light-dark(#d47628,#ffa359)] [--file-pink:light-dark(#d32a61,#ff678d)] [--file-yellow:light-dark(#d5a910,#ffd452)] [.about-code_&]:border-t-0 ${tight ? " tight [&:not(.folded)_#dev-code-side]:[flex:1_1_0px]! [&:not(.folded)_:is(#dev-code-main,_.panel-handle)]:hidden!" : ""}${folded ? " folded" : ""}`}>
       <Split id="dev-code" size={FILES} open={!folded} onOpenChange={(open) => setFolded(!open)} side={files}>
@@ -823,7 +823,7 @@ function keepFiles(id: string, read: FilesRead) {
 /**
  * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
  * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit. Developer
- * shows it, and App info's Sandbox (AppInfo.tsx), whose one skeleton stands for it until `onRead` says the files are
+ * shows it, and App info's Sandbox (app-info.tsx), whose one skeleton stands for it until `onRead` says the files are
  * read (or couldn't be).
  */
 export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => void }) {

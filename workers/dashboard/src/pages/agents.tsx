@@ -262,7 +262,7 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * How a Mac becomes a host: get Alto for Mac on its page (explore/AltoForMac.tsx), open it, sign in. Until a build of it is out, that it is
+ * How a Mac becomes a host: get Alto for Mac on its page (explore/alto-for-mac.tsx), open it, sign in. Until a build of it is out, that it is
  * coming. Anywhere else than on a Mac, it says to come back on one. `mayAdd`: the person may connect a computer; to anyone
  * else, and signed out, the app is Alto in a window.
  */
@@ -1076,7 +1076,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                   <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
                     Rename
                   </MenuItem>
-                  {/* The top bar's pinned agents (agents/sessions/PinnedAgents.tsx): sessions in Alto's cloud, whose files
+                  {/* The top bar's pinned agents (agents/sessions/pinned-agents.tsx): sessions in Alto's cloud, whose files
                      open from an app's tab. */}
                   {!where && (
                     <PinItem to="top bar" pinned={s.pinned !== undefined} onChange={(on) => void act(async () => (await pin(id, on), getSession(where, id)))} />

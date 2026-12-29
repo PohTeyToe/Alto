@@ -230,7 +230,7 @@ const UNSAVED_MS = 3 * 60 * 1000;
  * what shows when selected. Rendered by Layout so route changes never unmount
  * awake frames.
  */
-export function AppHost({ side, children }: { side?: string; /** Drawn over the panes, beside the active one: a draft (DraftBeside.tsx). */ children?: ReactNode }) {
+export function AppHost({ side, children }: { side?: string; /** Drawn over the panes, beside the active one: a draft (draft-beside.tsx). */ children?: ReactNode }) {
   const tabs = useTabs();
   const awake = useAwakeTabs();
   const rawOpenings = useOpenings();
@@ -356,7 +356,7 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   return (
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
-    // the header's line is all there is between (Layout.tsx). A new tab's page and an app's start page (.page-pane) reach up under the header, but not beside
+    // the header's line is all there is between (layout.tsx). A new tab's page and an app's start page (.page-pane) reach up under the header, but not beside
     // a side window, whose bar is at the host's top; they are over the shell's wallpaper, so this is clear under them.
     <div className={`app-host absolute top-[var(--header-h)] [&:has(.page-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.page-pane.active)),:has(.side-bar))_.page-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
@@ -453,7 +453,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   /** What the frame waits for before it moves; "closed" once the person closed the notice (at `closedAt`). */
   const [waits, setWaits] = useState<Waits | "closed">();
   const closedAt = useRef(0);
-  /** The frame goes for another, with the person's caret or an open menu in it: whether the new page puts one back, and what is said if not (PlaceGone.tsx). */
+  /** The frame goes for another, with the person's caret or an open menu in it: whether the new page puts one back, and what is said if not (place-gone-notice.tsx). */
   const place = usePlaceGone(() => frame.current, active);
   /** Tells the reads of the app's record which build the frame runs now. */
   const moved = useRef<(a: InstalledApp) => void>(undefined);
