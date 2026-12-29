@@ -73,7 +73,7 @@ function unchecked(text: string): string[] {
   let quotes = 0;
   let items: number[] = [];
   let fence: { marker: string; indent: number; from: number } | undefined;
-  for (const whole of text.split(/\r\n?|[\n\u2028\u2029]/)) {
+  for (const whole of text.split("\n")) {
     let line = whole;
     let depth = 0;
     // A ">" in an open fence is code, but for those of the quote it is in.
@@ -148,7 +148,7 @@ function withoutMarkers(items: string[]) {
 const oneNumber = /^(?:\d+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/;
 function splitCommas(text: string) {
   const held = text.replace(/\d+(?:[.,]\d+)+/g, (digits) => (oneNumber.test(digits) ? digits.replaceAll(",", "\0") : digits));
-  return held.split(/[,\r\n\u2028\u2029]/).map((part) => part.replaceAll("\0", ","));
+  return held.split(/[,\n]/).map((part) => part.replaceAll("\0", ","));
 }
 
 /**
@@ -276,6 +276,13 @@ async function ask(items: string[], instruction: string, signal: AbortSignal): P
 
 export type Output = { title: string; items: string[]; counts: number[]; duplicates: number };
 
+/**
+ * One way to write each letter and each line break, at the start and after each step: a Mac may write "ä" as two
+ * characters, which look the same and never match, and a line may end in \r\n, \r, U+2028 or U+2029. Every step then
+ * knows \n alone.
+ */
+const oneWay = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/g, "\n");
+
 /** Runs the steps on `input`, the saved note or the one asked for at this run. */
 export async function run(shortcut: Shortcut, input: string, signal: AbortSignal): Promise<Output> {
   if (input.length > MAX_INPUT) throw new RunError("Shorten the note to 20,000 characters.");
@@ -283,8 +290,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
   const date = today();
   const title = shortcut.title.replaceAll("{date}", date).trim();
   if (!title) throw new RunError("Give your list a title before running.");
-  // One way to write each letter, here and after each step: a Mac may write "ä" as two characters, which look the same and never match.
-  let items = [input.normalize("NFC")];
+  let items = [oneWay(input)];
   let length = items[0]!.length;
   let duplicates = 0;
   const counts: number[] = [];
@@ -299,7 +305,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
     }
     switch (step.kind) {
       case "split": {
-        const by = step.by === "semicolons" ? /[;\r\n\u2028\u2029]/ : /[\r\n\u2028\u2029]/;
+        const by = step.by === "semicolons" ? /[;\n]/ : "\n";
         items = items
           .flatMap((item) => (step.by === "commas" ? splitCommas(item) : item.split(by)))
           .map((s) => s.trim())
@@ -384,13 +390,13 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         break;
     }
     if (!items.length) throw new RunError("No items left. Check the text and separator.");
-    items = items.map((item) => item.normalize("NFC"));
+    items = items.map(oneWay);
     length = items.reduce((total, item) => total + item.length, 0);
     checkSize(length);
     counts.push(items.length);
   }
   if (items.length > 1000) throw new RunError("Use a smaller note. One list can hold up to 1,000 items.");
-  return { title, items: items.map((item) => item.trim().replace(/[\r\n]+/g, " ")), counts, duplicates };
+  return { title, items: items.map((item) => item.trim().replace(/\n+/g, " ")), counts, duplicates };
 }
 
 /** The list as text: Markdown with the title as a heading, or plain lines for anywhere else. */
