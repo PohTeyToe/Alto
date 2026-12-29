@@ -26,7 +26,7 @@ import { createRoot } from "react-dom/client";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
 import type { HostSummary, Person, TraceListItem } from "./api";
-import { gunzip } from "./gzip";
+import { gunzip } from "../shared/gzip";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 const MUTED = "text-muted-foreground";

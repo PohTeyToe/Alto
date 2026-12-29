@@ -27,7 +27,7 @@ import {
   RetractionError,
   putTrace,
 } from "../upstream/tracehub/src/storage/traces";
-import { gunzip, gzip } from "../src/gzip";
+import { gunzip, gzip } from "../shared/gzip";
 import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../src/api";
 
 import { type Github, mayAccess, NoGithub, refusal } from "./access";
