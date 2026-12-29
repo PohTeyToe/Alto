@@ -273,6 +273,16 @@
   color: var(--ink);
 }
 
+/* Over what is in Trash, when some of it couldn't be read. */
+.pane-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 calc(24px + var(--beside)) 16px;
+  color: var(--ink-2);
+}
+
 /* The Default view: a thing on a gray ground, its name under it. The ground is what takes the hover and pick tones. */
 .tiles.cards {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

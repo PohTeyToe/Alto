@@ -44,6 +44,7 @@ import {
   SortByDown02Icon,
   SquareLock02Icon,
   TableIcon,
+  Undo02Icon,
   UserAdd01Icon,
   UserMultipleIcon,
   ViewOffIcon,
@@ -51,7 +52,7 @@ import {
   Upload04Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { alto, type FileIndex, type IndexedFile, type IndexedFolder } from "@alto-os/sdk";
+import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
 import { channelName, AppInfo, AppInfoSkeleton, AppPicture, DOES, Fact, Facts, Part, PartSkeleton, Picture, Plate, STATES, SandboxSkeleton, Source, type Thing, Things, Tools, Verified, When, Words, connectsBy, mayIcon, sentence } from "alto-ui/app-info";
@@ -66,8 +67,8 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef
 import { createPortal, flushSync } from "react-dom";
 import { radioKeys } from "alto-ui/keys";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
-import { canMove, canShare, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { byTab, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps, picturedAt } from "./files";
+import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { byTab, tabsIn, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, hasTrash, opensInTrash, trashUnread, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps, picturedAt } from "./files";
 import { FilePreview } from "./file-preview";
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
@@ -86,9 +87,9 @@ export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
 /** A tap opens on a touch screen, where there is no double press. */
 export const touch = matchMedia("(hover: none)").matches;
 
-/** What a place is: Library, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
+/** What a place is: Library, its Trash, or a host (the device in the person's hands, the cloud, a computer of someone's) and its folders. */
 export function placeIcon(place: Place): AnyIcon {
-  if (place.at !== "folder") return LibraryIcon;
+  if (place.at !== "folder") return place.at === "trash" ? Delete02Icon : LibraryIcon;
   if (place.folder) return Folder01Icon;
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
@@ -99,6 +100,9 @@ export type Had = { here: number; preview: boolean; sandbox?: boolean };
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
   index: FileIndex | undefined;
+  trash: TrashedFile[];
+  /** Trash couldn't be read. */
+  trashFailed: boolean;
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
@@ -150,6 +154,8 @@ export interface Browse {
   load: () => void;
   /** To a place, with `select` selected there. */
   go: (place: Place, select?: string) => void;
+  /** Library with one kind of thing, or with any (""), also from Trash. */
+  showKind: (kind: string) => void;
   /** To the folder this one is in, with it selected. */
   up: () => void;
   select: (id: string) => void;
@@ -166,6 +172,8 @@ export interface Browse {
   /** The same for several at once. */
   moveAll: (entries: Entry[]) => void;
   removeAll: (entries: Entry[]) => void;
+  putBack: (files: TrashedFile[]) => void;
+  emptyTrash: () => void;
   /** Puts them all on Home, or takes them off it. */
   homeAll: (entries: Entry[], on: boolean) => void;
   forkAll: (files: IndexedFile[]) => void;
@@ -361,10 +369,15 @@ function SharedMark({ entry, brief, lead }: { entry: Entry; brief?: boolean; lea
   );
 }
 
-const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "draft" ? "Draft app" : fileKind(entry.file));
+const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "draft" ? "Draft app" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 /** The same for Details, where the app a file is of has a row of its own. */
-const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : entry.kind === "file" ? "File" : kindOf(entry));
-const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.added === undefined ? "not added" : `added ${ago(entry.app.added)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
+const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry && !opensInTrash(entry) ? "File" : kindOf(entry));
+const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.added === undefined ? "not added" : `added ${ago(entry.app.added)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "trashed" ? `deleted ${ago(entry.file.deleted)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
+/** How long a thing stays in Trash. */
+const leftOf = (file: TrashedFile) => {
+  const days = daysLeft(file.purgeAt);
+  return `${days} ${days === 1 ? "day" : "days"}`;
+};
 /** A file's size, or how much there is in a folder or of an app: nothing while there may be more. */
 function sizeOf(index: FileIndex, entry: Entry): string {
   if ("folder" in entry) return !isCounted(index, entry.folder.host) ? "" : items(countIn(index, entry.folder));
@@ -374,7 +387,7 @@ function sizeOf(index: FileIndex, entry: Entry): string {
 }
 /** What a list in the Info panel says at a thing's end: how large it is and when it last changed, else was opened, as far as that is known, or else where it is. */
 function endOf(index: FileIndex, entry: Entry): string {
-  if (entry.kind === "app" || entry.kind === "draft") return sentence(openedOf(entry));
+  if (entry.kind === "app" || entry.kind === "draft" || entry.kind === "trashed") return sentence(openedOf(entry));
   const at = entry.kind === "file" ? (changedAt(entry.file) ?? entry.file.at) : undefined;
   const known = [sizeOf(index, entry), at === undefined ? "" : ago(at)].filter(Boolean).join(" · ");
   if (known) return sentence(known);
@@ -391,10 +404,10 @@ const whatOf = (b: Browse, entry: Entry) => (b.gathered && entry.kind === "app" 
 
 // --- A table's columns
 
-type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did";
+type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "left" | "version" | "updates" | "channel" | "served" | "source" | "did";
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
-export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did"], off: [] };
+export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "left", "version", "updates", "channel", "served", "source", "did"], off: [] };
 
 /** How many things a table may have on a page. "all" is one page of everything. */
 export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
@@ -423,6 +436,7 @@ function orderOf({ columns }: Browse): ColumnId[] {
 
 /** Every column there is to have here, in the person's order, after the name. */
 function columnsOf(b: Browse): Column[] {
+  const trash = b.place.at === "trash";
   const { sorts } = b;
   const sort = (by: SortBy) => sorts.find((s) => s.value === by);
   const listed = listsApps(b.place, b.query);
@@ -468,8 +482,8 @@ function columnsOf(b: Browse): Column[] {
       track: b.gathered ? "minmax(0, 0.8fr)" : "132px",
       cell: (entry) => whatOf(b, entry),
     },
-    { id: "people", label: "People", filter: ["people", "sharing"], least: 104, track: "104px", cell: (entry: Entry, lead?: boolean) => <SharedWith entry={entry} lead={lead} /> },
-    {
+    trash ? undefined : { id: "people", label: "People", filter: ["people", "sharing"], least: 104, track: "104px", cell: (entry: Entry, lead?: boolean) => <SharedWith entry={entry} lead={lead} /> },
+    trash ? undefined : {
       id: "link",
       label: "Link",
       least: 72,
@@ -495,8 +509,9 @@ function columnsOf(b: Browse): Column[] {
       filter: ["date"],
       least: 128,
       track: "128px",
-      cell: (entry) => sentence(openedOf(entry)),
+      cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : openedOf(entry)),
     },
+    trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => entry.kind === "trashed" && leftOf(entry.file) } : undefined,
   ];
   return orderOf(b).flatMap((id) => all.find((c) => c?.id === id) ?? []);
 }
@@ -523,7 +538,7 @@ function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
 }
 
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
-const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)].filter(Boolean).join(" · ");
+const lineOf = (b: Browse, entry: Entry): string => [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry), entry.kind === "trashed" && `${leftOf(entry.file)} left`].filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // "…" at the end of its row, have what can be done with it.
@@ -721,7 +736,7 @@ function PinItem({ entry }: { entry: Entry }) {
   );
 }
 
-/** Takes it away, in the word for it. Alto asks first; an empty folder just goes. */
+/** Takes it away, in the word for it. Alto asks first, or Library for what is in Trash; an empty folder just goes. */
 function DropItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const word = dropWord(entry);
@@ -736,9 +751,25 @@ function DropItem({ entry }: { entry: Entry }) {
 }
 const dropIcon = (word: string) => (word === "Leave" ? Logout03Icon : Delete02Icon);
 
+/** Under Put back in a menu: who it lets in again. */
+function Back({ entries }: { entries: Entry[] }) {
+  const again = backTo(entries);
+  return again ? <p className="menu-label">{again}</p> : null;
+}
+
 function EntryItems({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const index = b.index!;
+  if (entry.kind === "trashed")
+    return (
+      <>
+        {opensInTrash(entry) && <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>}
+        <Item icon={Undo02Icon} onSelect={() => b.putBack([entry.file])}>Put back</Item>
+        <Back entries={[entry]} />
+        <InfoItem select={entry.id} />
+        <DropItem entry={entry} />
+      </>
+    );
   if (entry.kind === "location")
     return (
       <>
@@ -813,8 +844,12 @@ function PlaceItems() {
   const narrow = useNarrow();
   return (
     <>
-      <NewItems named />
-      <Line />
+      {b.place.at !== "trash" && (
+        <>
+          <NewItems named />
+          <Line />
+        </>
+      )}
       <Sub icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" width={180}>
         <ViewItems />
       </Sub>
@@ -832,6 +867,12 @@ function PlaceItems() {
       <Line />
       <InfoItem select="" />
       {b.view !== "gallery" && b.entries.length > 1 && <Item icon={CursorRectangleSelection01Icon} shortcut="mod+a" onSelect={() => b.mark(b.entries.map((e) => e.id))}>Select all</Item>}
+      {b.place.at === "trash" && b.trash.length > 0 && (
+        <>
+          <Line />
+          <Item icon={Delete02Icon} danger onSelect={b.emptyTrash}>Empty Trash…</Item>
+        </>
+      )}
     </>
   );
 }
@@ -862,6 +903,8 @@ function useDoings(entries: Entry[]): Doing[] {
     danger: true,
     run: () => (only ? b.remove(only) : b.removeAll(entries)),
   };
+  const trashed = entries.flatMap((e) => (e.kind === "trashed" ? [e.file] : []));
+  if (trashed.length) return [{ icon: Undo02Icon, label: "Put back", word: "Put back", run: () => b.putBack(trashed) }, dropping];
   const kept = pinsIn(index);
   const pinnable = entries.filter((e) => canPin(index, e));
   const on = pinnable.length > 0 && pinnable.every((e) => kept!.includes(e.id));
@@ -895,6 +938,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
       {!panels.isOpen("right") && <Item icon={InformationCircleIcon} onSelect={() => (b.showTab(""), panels.toggle("right"))}>Get info</Item>}
       {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
       {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === PinIcon ? part(entries.filter((e) => canPin(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
+      <Back entries={entries} />
       {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
       {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exported.length} end={exported.length ? part(exported) : NO_EXPORT} onSelect={() => b.downloadAll(exported)}>Export data (.zip)</Item>}
       {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy file addresses" : "Copy file address"}</Item>}
@@ -932,7 +976,7 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const narrow = useNarrow();
   const on = b.markedIds.has(entry.id);
   /** Whether a press opens it at once: a tap, on a touch screen. */
-  const taps = touch && !tapPicks;
+  const taps = touch && !tapPicks && (entry.kind !== "trashed" || opensInTrash(entry));
   /** Whether a press takes it in among the selected, or lets it go: with Shift or ⌘, and not in the gallery, which shows one. */
   const turns = (e: MouseEvent) => chooses(e) && b.view !== "gallery" && b.entries.includes(entry);
   const pick = () => {
@@ -1034,7 +1078,8 @@ function Grouped({ entries, children }: { entries: Entry[]; children: (entry: En
 }
 
 function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
-  const where = useBrowse().namesakes?.get(entry.id);
+  const namesake = useBrowse().namesakes?.get(entry.id);
+  const where = entry.kind === "trashed" ? `${leftOf(entry.file)} left` : namesake;
   return (
     <div className="tile" {...useOption(entry, lead)}>
       <Glyph entry={entry} size={48} />
@@ -1047,28 +1092,36 @@ function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
   );
 }
 
-/** The Default view's tabs: everything, or one kind of thing. None where all there is is of one kind. */
+/** The last tab, which is a place of its own. */
+const TRASH = "trash";
+/** The Default view's tabs: everything, or one kind of thing, then Trash, which has them in any view as the way back. None where all there is is of one kind. */
 export function KindTabs() {
   const b = useBrowse();
-  if (b.view !== "cards" || (!b.index && (b.failed || b.place.at !== "library"))) return null;
+  const row = useRef<HTMLDivElement>(null);
+  const inTrash = b.place.at === "trash";
+  // The last ones are past a phone's edge.
+  useEffect(() => void row.current?.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }), [inTrash, !b.index]);
+  if ((b.view !== "cards" && !inTrash) || (!b.index && (b.failed || b.place.at === "folder"))) return null;
   const chosen = b.filter.kind ?? [];
-  const here = tabsOf([...(b.choices.find((c) => c.by === "kind")?.choices.map((c) => c.value) ?? []), ...chosen]);
-  if (b.index && here.length < 2 && !chosen.length) return null;
-  const tabs = [{ value: "", label: "All" }, ...here];
-  const at = chosen.length === 1 ? chosen[0] : "";
+  const here = inTrash && b.index ? tabsIn(b.index) : tabsOf([...(b.choices.find((c) => c.by === "kind")?.choices.map((c) => c.value) ?? []), ...chosen]);
+  const last = b.index && b.place.at !== "folder" && hasTrash(b.index) ? [{ value: TRASH, label: "Trash" }] : [];
+  if (b.index && here.length < 2 && !chosen.length && !last.length) return null;
+  const tabs = [{ value: "", label: "All" }, ...here, ...last];
+  const at = inTrash ? TRASH : chosen.length === 1 ? chosen[0] : "";
+  const show = (value: string) => (value === TRASH ? b.go({ at: "trash" }) : b.showKind(value));
   return (
     <ScrollFade x className="kind-tabs">
       {b.index ? (
-        <div className="kind-row" role="radiogroup" aria-label="Show" onKeyDown={(e) => radioKeys(e, (i) => b.setFilter(kindOnly(b.filter, tabs[i]!.value)))}>
+        <div ref={row} className="kind-row" role="radiogroup" aria-label="Show" onKeyDown={(e) => radioKeys(e, (i) => show(tabs[i]!.value))}>
           {tabs.map(({ value, label }) => (
-            <button key={value} type="button" role="radio" aria-checked={value === at && chosen.length < 2} tabIndex={value === at ? 0 : -1} onClick={() => b.setFilter(kindOnly(b.filter, value))}>
+            <button key={value} type="button" role="radio" aria-checked={value === at && chosen.length < 2} tabIndex={value === at ? 0 : -1} onClick={() => show(value)}>
               {label}
             </button>
           ))}
         </div>
       ) : (
         <div className="kind-row">
-          {[22, 60, 32, 30, 46].map((width, i) => (
+          {[22, 60, 32, 30, 46, 36].map((width, i) => (
             <span key={i}>
               <Skeleton width={width} />
             </span>
@@ -1079,7 +1132,7 @@ export function KindTabs() {
   );
 }
 /** The filter with this kind alone, or with any. */
-function kindOnly(filter: Filter, kind: string): Filter {
+export function kindOnly(filter: Filter, kind: string): Filter {
   const { kind: _, ...rest } = filter;
   return kind ? { ...rest, kind: [kind] } : rest;
 }
@@ -1103,15 +1156,15 @@ function OnCard({ address }: { address: string }) {
   );
 }
 
-/** A file is a sheet with the file on it, as it is now; anything else is its own picture. */
+/** A file is a sheet with the file on it, as it is now, or its app's icon alone in Trash, where none runs; anything else is its own picture. */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
-  const where = b.namesakes?.get(entry.id);
+  const where = entry.kind === "trashed" ? `${leftOf(entry.file)} left` : b.namesakes?.get(entry.id);
   const address = entry.kind === "file" ? picturedAt(b.index!, entry.file) : undefined;
   return (
     <div className="tile big" {...useOption(entry, lead)}>
       <span className="big-ground">
-        {entry.kind === "file" ? (
+        {"file" in entry ? (
           <span className="big-sheet">
             <Glyph entry={entry} size={40} />
             {address && <OnCard address={address} />}
@@ -1560,12 +1613,12 @@ function Thumb({ entry, lead, shown }: { entry: Entry; lead: boolean; shown: boo
   );
 }
 
-/** What a double press does. */
+/** What a double press does, or the way out of Trash. */
 function MainButton({ entry, className }: { entry: Entry; className: string }) {
   const b = useBrowse();
   return (
-    <button type="button" className={className} disabled={entry.kind === "app" && entry.app.soon} onClick={() => b.open(entry)}>
-      Open
+    <button type="button" className={className} disabled={entry.kind === "app" && entry.app.soon} onClick={() => (entry.kind === "trashed" ? b.putBack([entry.file]) : b.open(entry))}>
+      {entry.kind === "trashed" ? "Put back" : "Open"}
     </button>
   );
 }
@@ -1881,6 +1934,7 @@ function SeveralInfo({ entries }: { entries: Entry[] }) {
         <div>
           <h3>{items(entries.length)} selected</h3>
           <p>{countOf(entries)}</p>
+          {backTo(entries) && <p>{backTo(entries)}</p>}
         </div>
       </header>
       <ScrollFade className="info-about">
@@ -1922,7 +1976,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
     );
   /** What its double press does. With nothing picked it is the place that is open already. */
   const main = picked && (
-    <Fact name={entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`}>
+    <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`} note={backTo([entry])}>
       <MainButton entry={entry} className="outline-btn" />
     </Fact>
   );
@@ -1937,6 +1991,31 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
       </Fact>
     );
   };
+  if (entry.kind === "trashed") {
+    const f = entry.file;
+    return (
+      <>
+        {picked && (
+          <Facts label="Actions">
+            {main}
+            {opensInTrash(entry) && (
+              <Fact name="Read it in Agents">
+                <button type="button" className="outline-btn" onClick={() => b.open(entry)}>
+                  Open
+                </button>
+              </Fact>
+            )}
+          </Facts>
+        )}
+        <Facts label="Details">
+          {type}
+          {!opensInTrash(entry) && app(f.app)}
+          <When name="Deleted" at={f.deleted} />
+          <Fact name="Gone for good">In {leftOf(f)}</Fact>
+        </Facts>
+      </>
+    );
+  }
   if (entry.kind === "location") {
     const { host } = entry.folder;
     const you = accountOn(index, host);
@@ -2262,10 +2341,10 @@ function Nothing() {
   );
   // The field is empty and ready for other words.
   const clearSearch = () => (b.find(""), document.querySelector<HTMLElement>(".search > input")?.focus());
-  const newFile = b.newFile && button("New file", b.newFile);
+  const newFile = b.place.at !== "trash" && b.newFile && button("New file", b.newFile);
   const place = b.place;
   const index = b.index!;
-  const missing = unlisted(index, place, b.query);
+  const missing = place.at === "trash" ? (b.trashFailed ? "Couldn't read Trash." : trashUnread(b.trash)) : unlisted(index, place, b.query);
   if (b.total)
     return (
       <>
@@ -2300,6 +2379,7 @@ function Nothing() {
         </div>
       </>
     );
+  if (place.at === "trash") return <p>Trash is empty.</p>;
   return (
     <>
       <p>{place.at === "library" ? "No files yet." : place.folder ? "This folder is empty." : `No files on ${placeName(b.index, place)} yet.`}</p>
@@ -2399,6 +2479,14 @@ export function Pane() {
                 onClick={(e: MouseEvent) => void ((e.target as Element).closest("[data-id], button, a") || b.select(""))}
                 {...(here && b.view !== "columns" ? b.dropOn("pane", here.host, here.folder) : {})}
               >
+                {b.entries.length > 0 && b.place.at === "trash" && trashUnread(b.trash) && (
+                  <p className="pane-note" role="status">
+                    {trashUnread(b.trash)}{" "}
+                    <button type="button" className="outline-btn" onClick={b.load}>
+                      Try again
+                    </button>
+                  </p>
+                )}
                 {!b.entries.length && (b.total > 0 || !(here && b.view === "columns")) ? (
                   <div className="alone">
                     <Nothing />
