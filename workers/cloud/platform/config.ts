@@ -151,6 +151,6 @@ export const LIMITS = {
   /** Members whose profile a LiveWorker has never seen are looked up at most this often. */
   profileLookupMs: 10 * 60_000,
   // AI has no call caps here: every call runs on the user's own key, under
-  // each app's daily spend limit (workers/cloud/ai-account.ts), at most
-  // MAX_OUTPUT_TOKENS a call, DEFAULT_OUTPUT_TOKENS unless it asks (workers/cloud/ai.ts).
+  // each app's daily spend limit (workers/cloud/ai/account.ts), at most
+  // MAX_OUTPUT_TOKENS a call, DEFAULT_OUTPUT_TOKENS unless it asks (workers/cloud/ai/gateway.ts).
 } as const;

@@ -1,6 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { checkEgress, withoutKeys, type Network } from "./egress";
-import { gatewayResponse, isAltoGatewayCall, refusalResponse } from "../../ai";
+import { gatewayResponse, isAltoGatewayCall, refusalResponse } from "../../ai/gateway";
 import { declares, notDeclared, type Api } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { aiByRole, builtInRefuses } from "../../roles";
 import { log } from "../../platform/log";
@@ -10,7 +10,7 @@ import { aiGrant, aiBudget } from "../../ai/budget";
 /**
  * globalOutbound for app code: https to the hosts its alto.network lists, or to any public host ("public").
  * An app server's (props.user, the signed-in caller) also reaches Alto's AI gateway: requests to
- * the Vercel AI Gateway host with Alto's key (workers/cloud/ai.ts), unless its build's alto.apis (props.apis) leaves
+ * the Vercel AI Gateway host with Alto's key (workers/cloud/ai/gateway.ts), unless its build's alto.apis (props.apis) leaves
  * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
  */
 export class Gateway extends WorkerEntrypoint<Env> {

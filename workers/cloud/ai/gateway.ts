@@ -1,5 +1,5 @@
 // Alto's AI Gateway: the Vercel AI Gateway's wire protocol, served with
-// the calling user's own AI key (workers/cloud/ai-account.ts) and budgets. An app's server code keeps the AI
+// the calling user's own AI key (workers/cloud/ai/account.ts) and budgets. An app's server code keeps the AI
 // SDK's stock gateway provider (`streamText({ model: "openai/gpt-5" })`, as
 // on Vercel); its runtime sets AI_GATEWAY_API_KEY to ALTO_GATEWAY_KEY, and
 // the app's outbound gateway (worker.ts, Gateway) answers requests to the
@@ -14,10 +14,10 @@
 //   errors: { error: { message, type } }, type as the gateway names them
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../dashboard/src/lib/ai-call";
-import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../../packages/protocol/src/ai-gateway";
-import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, fitOutput, MAX_OUTPUT_TOKENS, type CallCost } from "../dashboard/src/lib/ai-spend";
-import { readRequestCapped } from "./bodies";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../dashboard/src/lib/ai-call";
+import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../../../packages/protocol/src/ai-gateway";
+import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, fitOutput, MAX_OUTPUT_TOKENS, type CallCost } from "../../dashboard/src/lib/ai-spend";
+import { readRequestCapped } from "../bodies";
 
 export { ALTO_GATEWAY_KEY };
 

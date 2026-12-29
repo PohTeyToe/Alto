@@ -41,7 +41,7 @@ import { FileQuota, LiveFile } from "./files/live/livefile";
 import { liveSessions } from "./agents/sessions/agentbase";
 import { HookRelay } from "./agents/relay/relay";
 import { SignInRenewals } from "./renewals";
-import { AiAccount } from "./ai-account";
+import { AiAccount } from "./ai/account";
 import { MintStore } from "./apps/publishing/mint";
 import { ConnectionsAccount } from "./connections-account";
 import { settleAdminChanges } from "./admin-changes";

@@ -1,4 +1,4 @@
-// What the cloud keeps sealed: users' AI keys (workers/cloud/ai-account.ts), their connections' tokens, provider states
+// What the cloud keeps sealed: users' AI keys (workers/cloud/ai/account.ts), their connections' tokens, provider states
 // and custom connections' keys and sign-ins (workers/cloud/connections-account.ts), app servers' secrets
 // (AppStore.secrets), the keys Mint holds (mint.ts) and the Recovery Log's (recovery-log.ts). AES-GCM with a key from the
 // ALTO_AI_KEYS_SECRET cloud secret (named for its first use; aiKeysSecret), bound by associated data to its owner (the

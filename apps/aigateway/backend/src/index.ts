@@ -3,7 +3,7 @@
 // manifest's alto.roles: ["ai-gateway"]).
 //
 //   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
-//   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
+//   gateway answers it: workers/cloud/ai/gateway.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served by the provider the model names; a call that names
 //   no provider or model, by the first provider with a key. When the one it names has no key, or its model is no known
 //   provider's, that first one takes over only where the person said so for this app (ALLOWED), else the call is

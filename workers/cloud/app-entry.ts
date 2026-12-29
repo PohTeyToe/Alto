@@ -21,7 +21,7 @@ import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, under
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
 import { isOldObject, toRunner } from "./runtime/runner/runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
-import { ALTO_GATEWAY_KEY } from "./ai";
+import { ALTO_GATEWAY_KEY } from "./ai/gateway";
 import { ROOT, baseName, fileAt } from "./files/drive/tree";
 import { parseGitAddress } from "../dashboard/src/lib/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./identity/auth/signed-url";

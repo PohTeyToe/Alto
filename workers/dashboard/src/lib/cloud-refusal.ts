@@ -22,7 +22,7 @@ export function readRefusal(status: number, body: unknown, noAnswer = "unavailab
   const error = said?.error;
   // A page of a proxy's on the way says no code: nobody's no.
   const answered = !!error && saidNo(status);
-  // The AI gateway's errors name a code where Alto refuses the call, else only the gateway's type (workers/cloud/ai.ts).
+  // The AI gateway's errors name a code where Alto refuses the call, else only the gateway's type (workers/cloud/ai/gateway.ts).
   if (error && typeof error === "object") return { code: error.code ?? error.type ?? "provider", message: error.message ?? wrong, answered };
   // A 429 names the limit, which its caller may tell the person of.
   return { code: error && (answered || status === 429) ? error : noAnswer, message: said?.message ?? wrong, answered };

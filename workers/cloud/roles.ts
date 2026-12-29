@@ -7,7 +7,7 @@
 // env.alto.caller().serving. The shell's own AI calls for an app's page name that app, as they did before roles; the
 // sign-in work's origin proof is what will prove a page's app (the federation notes).
 //
-// AI gateway: with no holder, Alto's built-in gateway serves the call (workers/cloud/ai.ts, the person's key in
+// AI gateway: with no holder, Alto's built-in gateway serves the call (workers/cloud/ai/gateway.ts, the person's key in
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
@@ -101,7 +101,7 @@ export async function toHolder(
   );
 }
 
-/** A refusal in the gateway's shape (workers/cloud/ai.ts Refusal). */
+/** A refusal in the gateway's shape (workers/cloud/ai/gateway.ts Refusal). */
 type GatewayRefusal = { status: number; type: string; code: string; message: string };
 const refusal = (r: GatewayRefusal) =>
   Response.json({ error: { message: r.message, type: r.type, code: r.code } }, { status: r.status, headers: { "cache-control": "no-store" } });

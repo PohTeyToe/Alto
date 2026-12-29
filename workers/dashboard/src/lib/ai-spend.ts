@@ -1,9 +1,9 @@
 // AI spend: what a call costs, from its token usage and the model's price,
 // and the per-app daily limits users set. The one price table: the shell
-// (src/lib/ai-budget.ts) and the cloud (workers/cloud/ai-account.ts) both meter
+// (src/lib/ai-budget.ts) and the cloud (workers/cloud/ai/account.ts) both meter
 // with it. No imports, so the cloud worker and the page share it as is.
 
-/** What a user decided for one app: allowed or not, and its daily limit (the account's, workers/cloud/ai-account.ts). */
+/** What a user decided for one app: allowed or not, and its daily limit (the account's, workers/cloud/ai/account.ts). */
 export interface AppPolicy {
   allowed: boolean;
   limit: SpendLimit;

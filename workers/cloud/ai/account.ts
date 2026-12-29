@@ -1,6 +1,6 @@
 // One AiAccount Durable Object per signed-in user: their AI key, encrypted,
 // and what each app may spend of it (workers/dashboard/src/lib/ai-spend.ts). The cloud's AI
-// gateway (workers/cloud/ai.ts) serves a user's calls with their key, never a shared
+// gateway (workers/cloud/ai/gateway.ts) serves a user's calls with their key, never a shared
 // one, and only within the app's daily limit.
 //
 // The key is AES-GCM encrypted with ALTO_AI_KEYS_SECRET (a cloud secret,
@@ -8,11 +8,11 @@
 // apiKey of a model call; no route returns it and nothing logs it. Which key it is (keyId, a hash) the person's own page
 // hears, to drop a copy of it on their device (workers/dashboard/src/lib/ai-account.ts dropKeyCopy).
 import { DurableObject } from "cloudflare:workers";
-import { loggedAlarm } from "./alarm-error";
-import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "./ai-keys";
-import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
-import { keyId } from "../dashboard/src/lib/key-id";
-import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type InsteadAnswers, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import { loggedAlarm } from "../alarm-error";
+import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../ai-keys";
+import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "../decided";
+import { keyId } from "../../dashboard/src/lib/key-id";
+import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type InsteadAnswers, type SpendLimit } from "../../dashboard/src/lib/ai-spend";
 
 
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */

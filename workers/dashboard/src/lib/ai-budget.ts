@@ -2,7 +2,7 @@
 // App info, Settings), and what the app spent today on this device when the
 // shell calls the provider itself (signed out). Signed in, the limit is the
 // account's (src/lib/ai-account.ts), which meters and enforces it
-// (workers/cloud/ai-account.ts); this device's is used signed out.
+// (workers/cloud/ai/account.ts); this device's is used signed out.
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";

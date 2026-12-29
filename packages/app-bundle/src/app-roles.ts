@@ -9,7 +9,7 @@
 //   (one picked while Alto had a developer mode) reads as none: Alto's own serves the role.
 //
 // "ai-gateway": the app that serves other apps' AI calls with the person's provider keys. The host sends it each call
-// in the AI SDK gateway's wire protocol (workers/cloud/ai.ts), with the calling app's identity, which the host proves
+// in the AI SDK gateway's wire protocol (workers/cloud/ai/gateway.ts), with the calling app's identity, which the host proves
 // and the shell never sets (workers/cloud/roles.ts).
 //
 // "assistant": the app Alto opens from its face, in the panel beside what is open (assistant.ts). The role
@@ -98,7 +98,7 @@ export interface RolesState {
 
 /**
  * The protocol a role holder serves. "ai-gateway": POST <path> in the AI SDK gateway's wire protocol
- * (workers/cloud/ai.ts), language models only. The path is versioned so the protocol can grow (a trustedAI call's
+ * (workers/cloud/ai/gateway.ts), language models only. The path is versioned so the protocol can grow (a trustedAI call's
  * destination rule, such as "only Anthropic, zero retention", is the next step: reserved, not sent yet).
  */
 export const AI_GATEWAY_PATH = "/alto/ai-gateway/v1/language-model";
