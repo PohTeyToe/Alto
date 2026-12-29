@@ -5,7 +5,7 @@
 import { Lexer, Marked, type Tokens } from "marked";
 import { htmlTooMuch, isQuick } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
-import { headingWords } from "../../shared/heading-words";
+import { cutHeading, headingWords } from "../../shared/heading-words";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -85,7 +85,8 @@ export function titleOf(source: string): string | undefined {
   for (const length of [10_000, 4000, 1000]) {
     if (isQuick(read)) break;
     // To a line's end, or a title would be cut.
-    read = text.slice(0, text.lastIndexOf("\n", length) + 1 || length);
+    const end = text.lastIndexOf("\n", length) + 1;
+    read = end ? text.slice(0, end) : cutHeading(text, length);
   }
   try {
     const lexer = new Lexer({ gfm: true });

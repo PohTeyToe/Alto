@@ -27,10 +27,13 @@ const SOURCE_MAX = 2000;
 /** The address of a picture written into the text: longer than any words, so it goes before the text is cut. */
 const PICTURE = /([(<])data:image\/[\w.+;=-]*,[^\s)>]*/gi;
 
+/** The first `length` characters of a heading's `text`. A link's address that the cut leaves open is ended there: open, it would be read as words. */
+export const cutHeading = (text: string, length: number): string =>
+  text.length > length ? text.slice(0, length).replace(/\]\([^\s)]*(?:\s+["'][^"']*)?$/, "](#)") : text;
+
 /** The words of a heading's `text`, on one line, read by the `lexer` that found it; "" when it has none. */
 export function headingWords(lexer: Lexer, text: string): string {
-  // An address that a cut left open, here or before, is ended: it would be read as words.
-  const source = text.replace(PICTURE, "$1data:").slice(0, SOURCE_MAX).replace(/\]\([^)]*$/, "](#)");
+  const source = cutHeading(text.replace(PICTURE, "$1data:"), SOURCE_MAX);
   let title: string;
   try {
     title = parser.parseInline(lexer.inlineTokens(source), words);
