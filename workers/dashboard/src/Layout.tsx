@@ -59,7 +59,7 @@ import { EXPLORE_ENTRY, isBrowseApp, isExploreApp } from "./lib/public-apps";
 import { storeRole, useStorePlace } from "./lib/store-role";
 import { AppHost, markOpened } from "./pages/AppView";
 import { activeAppId } from "./tabs/navigation/addresses";
-import { useGoHome } from "./lib/use-go-home";
+import { useGoHome } from "./shell/home/use-go-home";
 import { withParam } from "./tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./lib/timing-watch";

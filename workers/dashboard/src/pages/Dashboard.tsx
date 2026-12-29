@@ -21,9 +21,9 @@ import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../compon
 import { WelcomeCard } from "../shell/home/WelcomeCard";
 import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
-import { useHomeDrag } from "../components/useHomeDrag";
+import { useHomeDrag } from "../shell/home/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
-import { SelectBar, selectAct, selectCount, selectLine } from "../components/SelectBar";
+import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/SelectBar";
 import { choosesAll, useMarquee } from "alto-ui/marquee";
 import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";

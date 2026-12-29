@@ -24,7 +24,7 @@ import { appOnHome, isOnHome, removeListed } from "../files/files-app";
 import { tabAt } from "../tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { SelectBar, selectAct, selectCount, selectLine } from "../components/SelectBar";
+import { SelectBar, selectAct, selectCount, selectLine } from "../shell/home/SelectBar";
 import { PinButton } from "../components/PinButton";
 import { appPin, setPinned, usePinned } from "../lib/pinned";
 import { noteAppOpened } from "../lib/opened-apps";
@@ -687,7 +687,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                   </div>
                 )}
                 {chosen.length > 0 && !marquee.rect && (
-                  // The selection's bar, as Home's is (components/SelectBar.tsx): over the picked cards, how many, a
+                  // The selection's bar, as Home's is (shell/home/SelectBar.tsx): over the picked cards, how many, a
                   // hairline, and what happens to them together.
                   <SelectBar under={() => bar.current} ids={chosen.map((o) => o.entry.address)} find={(address) => pane.current?.querySelector(`[${WIDGET_SLOT}="${CSS.escape(address)}"]`) ?? null}>
                     <span className={selectCount} role="status">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { pressDrag, type Press } from "./press-drag";
+import { pressDrag, type Press } from "../../components/press-drag";
 
 /** Time for the icons to slide to their new places, and for what was in hand to settle into its own. */
 const SLIDE_MS = 200;

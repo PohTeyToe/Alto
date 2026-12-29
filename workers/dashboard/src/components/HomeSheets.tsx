@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { WIDGET_SLOT } from "./FileWidgets";
 import type { ReactNode } from "react";
-import type { HomeDrag } from "./useHomeDrag";
+import type { HomeDrag } from "../shell/home/useHomeDrag";
 import { chooses } from "alto-ui/marquee";
 import { appFieldError, appGrid, homeGridCells, iconLift, sheetLook, widgetCard } from "./looks";
 

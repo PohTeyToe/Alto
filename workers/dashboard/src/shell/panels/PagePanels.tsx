@@ -29,7 +29,7 @@ import { Icon, type IconName } from "../../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { UnderPanel, useIsMobile } from "../../components/Panels";
 import type { Where } from "../search/results";
-import { useHomeDrag } from "../../components/useHomeDrag";
+import { useHomeDrag } from "../home/useHomeDrag";
 import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "../../components/looks";
 import { Tooltip } from "../../components/Tooltip";
 
