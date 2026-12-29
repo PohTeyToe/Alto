@@ -5,12 +5,12 @@
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
 import { composing } from "alto-ui/keys";
-import { OPEN_AGENT_SESSION } from "../agents/sessions/agent-start";
-import { tabAt } from "../shell/tabs/navigation/addresses";
-import { OPEN_LIVE_FILE } from "../runtime/sandbox/sandbox";
-import { OPEN_DRAFT } from "./shell-actions";
-import { NEW_TAB_ID, isStartId } from "../shell/tabs/tab-ids";
-import { getTabInfo } from "../shell/tabs/tabs";
+import { OPEN_AGENT_SESSION } from "../../agents/sessions/agent-start";
+import { tabAt } from "../../shell/tabs/navigation/addresses";
+import { OPEN_LIVE_FILE } from "../../runtime/sandbox/sandbox";
+import { OPEN_DRAFT } from "../../lib/shell-actions";
+import { NEW_TAB_ID, isStartId } from "../../shell/tabs/tab-ids";
+import { getTabInfo } from "../../shell/tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
 
 const PAGE: Readonly<Record<string, string>> = { "": "home", agents: "agents", library: "library", trash: "trash", explore: "explore", docs: "docs", mac: "docs", privacy: "docs", terms: "docs", chat: "chat", dev: "dev", settings: "settings", accounts: "settings", oauth: "consent", dbcr: "consent" };

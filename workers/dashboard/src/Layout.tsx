@@ -62,7 +62,7 @@ import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { useGoHome } from "./shell/home/use-go-home";
 import { withParam } from "./shell/tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
-import { going, pageShown } from "./lib/timing-watch";
+import { going, pageShown } from "./platform/telemetry/timing-watch";
 import { barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
@@ -727,7 +727,7 @@ export function Layout() {
   );
 }
 
-/** Beside the route's page, so it is there once that is (its code loaded): the page has shown (lib/timing-watch.ts). An app's pane tells for itself. */
+/** Beside the route's page, so it is there once that is (its code loaded): the page has shown (platform/telemetry/timing-watch.ts). An app's pane tells for itself. */
 function RouteShown({ where, page }: { where: string; page: boolean }) {
   useEffect(() => {
     if (page) pageShown(where);

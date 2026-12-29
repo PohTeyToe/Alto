@@ -7,7 +7,7 @@ import { openStoreApp, type CatalogApp } from "../apps/catalog/catalog";
 import { openApp } from "./files";
 import { openAt, type OpenAt } from "./opening";
 import { markOpenStart } from "../runtime/sandbox/sandbox";
-import { looksUp } from "./timing-watch";
+import { looksUp } from "../platform/telemetry/timing-watch";
 
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
 export const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;

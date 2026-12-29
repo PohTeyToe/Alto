@@ -69,7 +69,7 @@ import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { STORE_PATH } from "../shell/tabs/tab-ids";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
-import { going, refused, shown as tellShown } from "../lib/timing-watch";
+import { going, refused, shown as tellShown } from "../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../shell/tabs/tab-ids";
@@ -894,7 +894,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (settled) return ready(id);
   }, [id, settled, behind]);
 
-  // How long the open took (lib/timing-watch.ts): till the app shows, or none when it can't.
+  // How long the open took (platform/telemetry/timing-watch.ts): till the app shows, or none when it can't.
   const readyAt = useRef(0);
   useEffect(() => {
     if (loaded) readyAt.current = performance.now();

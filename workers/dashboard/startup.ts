@@ -35,7 +35,7 @@ export const BACKGROUND_KEY = "alto:background";
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
 // Last, a stand-in for React DevTools' hook where it isn't there: react-dom reads the hook once, as it loads, and calls
-// it on every commit, which the shell's slow-spot reports read (src/lib/react-commits.ts). It keeps its renderers as
+// it on every commit, which the shell's slow-spot reports read (src/platform/telemetry/react-commits.ts). It keeps its renderers as
 // DevTools' does: the dev server's Fast Refresh adds itself to a hook already there and reads them.
 export const STARTUP = `for (const name of ["localStorage", "sessionStorage"]) {
   try {

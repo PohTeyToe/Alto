@@ -34,7 +34,7 @@ import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../.
 import { STORE_NAME } from "../../name";
 import { startStoreBoot } from "../../lib/store-boot";
 import { isStartId } from "../../shell/tabs/tab-ids";
-import { looksUp } from "../../lib/timing-watch";
+import { looksUp } from "../../platform/telemetry/timing-watch";
 import { storeChecked } from "../updates/updates";
 import { cloudWord } from "../../lib/live-workers/hosts";
 

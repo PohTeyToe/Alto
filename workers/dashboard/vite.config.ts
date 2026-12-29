@@ -26,7 +26,7 @@ const COMPONENT_DECLARATION = /^(?:export\s+)?(?:default\s+)?(?:function\s+|cons
 
 /**
  * The build keeps the shell's components' names (its src/ and the kit's, alto-ui): its slow-spot reports name the
- * component a React update started at (src/lib/react-commits.ts), and a minified name says nothing. The minifier
+ * component a React update started at (src/platform/telemetry/react-commits.ts), and a minified name says nothing. The minifier
  * leaves those names alone (mangle's `reserved`); every other name is minified as before.
  */
 const keepComponentNames: Plugin = {

@@ -8,7 +8,7 @@ import { openApp } from "../../lib/files";
 import type { OpenAt } from "../../lib/opening";
 import { BROWSE_ENTRY } from "../../lib/public-apps";
 import { untilRemoved } from "../../lib/remove-app";
-import { looksUp } from "../../lib/timing-watch";
+import { looksUp } from "../../platform/telemetry/timing-watch";
 
 /** The path in Browse of a location, or of a folder in it. */
 export const browseAt = (host: string, folder = "") => `/?${new URLSearchParams({ host, folder })}`;

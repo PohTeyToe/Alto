@@ -67,7 +67,7 @@ export function checkCatalog(publicDir: string) {
     const same = listed && Object.keys(listed).length === Object.keys(own).length && Object.entries(own).every(([k, v]) => listed[k] === v);
     if (!same) wrong.push(`${own.name}'s entry in workers/dashboard/src/lib/public-apps.ts isn't the catalog's: copy it from catalog.json.`);
   }
-  // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/lib/timings.ts).
+  // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/platform/telemetry/timings.ts).
   const folders = readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
   for (const name of folders) if (!OWN_APPS.includes(name)) wrong.push(`${name} isn't in workers/dashboard/own-apps.json: add it.`);
   for (const name of OWN_APPS) if (!folders.includes(name)) wrong.push(`workers/dashboard/own-apps.json names ${name}, which has no public/apps/${name}/did.json.`);

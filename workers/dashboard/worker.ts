@@ -49,7 +49,7 @@ import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT } from "../cloud/oauth-routes";
 import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/lib/error-reports";
-import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/lib/timings";
+import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/platform/telemetry/timings";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
@@ -1372,7 +1372,7 @@ async function guestErrorReports(request: Request, env: Env): Promise<Response> 
 }
 
 /**
- * POST GUEST_TIMINGS: how long a signed-out visitor's shell took (src/lib/timings.ts), as the cloud's shell-timings takes a
+ * POST GUEST_TIMINGS: how long a signed-out visitor's shell took (src/platform/telemetry/timings.ts), as the cloud's shell-timings takes a
  * signed-in one's: one line, marked guest, as anyone can send one. Taken as guestErrorReports' are, and
  * counted apart from them.
  */

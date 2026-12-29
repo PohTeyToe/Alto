@@ -11,8 +11,8 @@
 // up by day and build (`nomos perf shell`).
 //
 // Pure: the page's side is timing-watch.ts, its sending error-filing.ts.
-import { firstPartyDids, newApp } from "../../app-moves.ts";
-import own from "../../own-apps.json" with { type: "json" };
+import { firstPartyDids, newApp } from "../../../app-moves.ts";
+import own from "../../../own-apps.json" with { type: "json" };
 
 /**
  * What is timed. A load, from its navigation: `first-byte`, `first-paint` and `largest-paint` (the web vitals' rules).

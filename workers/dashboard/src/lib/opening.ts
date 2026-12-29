@@ -3,7 +3,7 @@ import { isBuiltinId } from "../shell/tabs/tab-ids";
 import { markOpenStart } from "../runtime/sandbox/sandbox";
 import { appUrl } from "../shell/tabs/navigation/location";
 import { isAwake } from "../shell/tabs/tabs";
-import { asked } from "./timing-watch";
+import { asked } from "../platform/telemetry/timing-watch";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of

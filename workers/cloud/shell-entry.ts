@@ -40,7 +40,7 @@ import { filesAsTheyCome, listFiles } from "./files/list";
 import { homeWrites } from "./home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
-import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/lib/timings";
+import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
@@ -996,7 +996,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/lib/timings.ts): counts by fixed
+   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/platform/telemetry/timings.ts): counts by fixed
    * words, one shell-timings line in Workers Logs, which nomOS adds up. The line doesn't say who sent it. Counted per person.
    */
   async #shellTimings(request: Request, user: string): Promise<Response> {
