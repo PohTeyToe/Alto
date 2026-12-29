@@ -41,7 +41,7 @@ import { withoutCookies } from "../cloud/identity/auth/cookies";
 import { cutAnswer, isRestart } from "../cloud/runtime/runner/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
-import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
+import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type Beside, type RenewalStore, type TokenNames } from "./renewal";
 import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
@@ -231,6 +231,11 @@ const authFor = (env: Env, request: Request) => signInOf(env, request).auth;
 /** Whether an access token verifies for this sign-in (renewal.ts trusts its expiry only then). */
 const verifyFor = (env: Env, request: Request) => async (token: string) => (await authFor(env, request).verifier.verify(token)) !== null;
 
+/** A token nobody signed, in the shape of accounts' access tokens: the verifier loads the keys for it, and refuses it. */
+const UNSIGNED = [{ alg: "EdDSA", typ: "at+jwt" }, {}, 0].map((part) => btoa(JSON.stringify(part)).replace(/=+$/, "")).join(".");
+/** What a renewal does beside the wait for accounts (renewal.ts). */
+const besideFor = (env: Env, request: Request, ctx: Ctx): Beside => ({ waitUntil: (p) => ctx.waitUntil(p), loadKeys: () => authFor(env, request).verifier.verify(UNSIGNED) });
+
 /** The accounts issuer, once sign-in is set up (the CSP lets Sign out's form go there). */
 function issuerOf(env: Env, request: Request): string | undefined {
   if (!signInReady(env)) return undefined;
@@ -250,7 +255,7 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).resolve(r), (r) => r.setCookies).then(({ result, setCookies, stale }) => ({
+  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).resolve(r), (r) => r.setCookies, besideFor(env, request, ctx)).then(({ result, setCookies, stale }) => ({
     ...result,
     // Only a browser's sign-in names a web session: a CLI's device login token, put in the cookie, signs nobody in.
     session: result.session?.principal.sessionId ? result.session : null,
@@ -330,7 +335,7 @@ async function authRoute(asked: Request, env: Env, ctx: Ctx): Promise<Response |
   // The page's own sign-out (src/lib/cloud-headers.ts): a logout in all, but for its answer.
   const ends = new URL(asked.url).pathname === END_SIGN_IN;
   const request = ends ? new Request(new URL("/api/auth/logout", asked.url), asked) : asked;
-  const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? []);
+  const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? [], besideFor(env, request, ctx));
   ctx.waitUntil(handling.catch(() => {}));
   const { result, setCookies, stale } = await handling;
   if (!result) return null;

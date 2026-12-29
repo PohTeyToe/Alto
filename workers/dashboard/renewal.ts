@@ -236,13 +236,44 @@ function setTokenPairs(setCookies: string[], names: TokenNames): Map<string, str
   return out;
 }
 
-/** Renewals under way in this isolate, by the refresh token they spend: the token cookies each answer set. */
-const underway = new Map<string, Promise<string[]>>();
+/** What a renewal may do beside the wait for accounts. */
+export type Beside = {
+  /** Keeps the request alive until the promise settles (its ctx.waitUntil). */
+  waitUntil(promise: Promise<unknown>): void;
+  /** Loads accounts' keys, which the new access token is checked with. */
+  loadKeys(): Promise<unknown>;
+};
+
+/** The least time between two early loads of the keys in an isolate: a request with a refresh token nobody gave out starts one too. */
+const KEYS_EARLY_MS = 5_000;
+let keysEarlyAt = 0;
+
+function loadKeysEarly(beside: Beside): void {
+  const now = Date.now();
+  if (now - keysEarlyAt < KEYS_EARLY_MS) return;
+  keysEarlyAt = now;
+  beside.waitUntil(beside.loadKeys().catch(() => {}));
+}
+
+/** Renewals under way in this isolate, by the refresh token they spend: since when, and the token cookies each answer set. */
+const underway = new Map<string, { at: number; set: Promise<string[]> }>();
+/**
+ * Longer than any renewal and its record's write take. One whose request was cut off never ends, and its cookies are spent
+ * by the browser's next renewal: past this it is nobody's answer.
+ */
+const UNDERWAY_MS = 30_000;
+
+function underwayNow(refreshToken: string): Promise<string[]> | undefined {
+  const held = underway.get(refreshToken);
+  return held && Date.now() - held.at < UNDERWAY_MS ? held.set : undefined;
+}
 
 /**
  * Resolves a request's session (`run`, aui-auth) with renewals done once: a request that would renew with a token
  * another request in this isolate is renewing waits for it and goes on with its new cookies; one that would renew
  * with a token already exchanged is answered from the record (`prepare`); a renewal is written down (`record`).
+ * The record is written while the answer is on its way. Until it is there, this isolate answers the spent token from
+ * `underway`, and accounts answers it elsewhere with the same new one (its 60-second grace).
  * Answers what `run` answered, the Set-Cookies to send, and `stale`: the request is older than the browser's cookies.
  */
 export async function renewOnce<T>(
@@ -252,11 +283,12 @@ export async function renewOnce<T>(
   verify: Verify,
   run: (request: Request) => Promise<T>,
   setCookiesOf: (result: T) => string[],
+  beside: Beside,
 ): Promise<{ result: T; setCookies: string[]; stale: boolean }> {
   // Whatever reads the cookies from here on (this file, aui-auth) reads the same ones, none a planted __Host- look-alike.
   request = withPlainCookies(request);
   const due = await renewalDue(request, names, verify);
-  const running = due ? underway.get(due) : undefined;
+  const running = due ? underwayNow(due) : undefined;
   if (running) {
     const set = await running.catch(() => [] as string[]);
     const fresh = setTokenPairs(set, names);
@@ -268,20 +300,29 @@ export async function renewOnce<T>(
     }
   }
   // The first request to renew with a token here leads; later ones (above) take its cookies.
-  let finish: ((set: string[]) => void) | undefined;
-  if (due && !underway.has(due)) underway.set(due, new Promise<string[]>((done) => (finish = done)));
+  let finish!: (set: string[]) => void;
+  const mine = { at: Date.now(), set: new Promise<string[]>((done) => (finish = done)) };
+  const leads = !!due && !underwayNow(due);
+  if (leads) underway.set(due, mine);
+  let written: Promise<void> | undefined;
   try {
     const prepared = await prepare(request, store, names, due);
+    if (prepared.spends) loadKeysEarly(beside);
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
-    await record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
+    written = record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
+    beside.waitUntil(written);
     const answer = answerCookies(prepared, set, names);
-    finish?.(answer);
+    finish(answer);
     return { result, setCookies: answer, stale: prepared.stale };
   } finally {
-    if (finish) {
+    if (leads) {
       finish([]);
-      underway.delete(due!);
+      const over = () => {
+        if (underway.get(due) === mine) underway.delete(due);
+      };
+      if (written) void written.then(over);
+      else over();
     }
   }
 }
