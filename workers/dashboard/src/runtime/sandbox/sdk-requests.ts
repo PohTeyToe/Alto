@@ -1,7 +1,7 @@
 import type { InstalledApp } from "../../lib/apps";
 import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
-// The requests the @alto-os/sdk SDK in an app's frame makes of the shell that cloudRequest answers (sandbox.ts): launch()
+// The requests the @alto-os/sdk SDK in an app's frame makes of the shell that cloudRequest answers (sdk-handler.ts): launch()
 // forwards exactly these to it, so a new one is added here once, and cloudRequest answers each.
 export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:hello",

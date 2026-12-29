@@ -1,4 +1,4 @@
-// alto.agents, as the shell answers it for an app's frame (sandbox.ts cloudRequest, the "agents" entry of alto.apis):
+// alto.agents, as the shell answers it for an app's frame (sdk-handler.ts cloudRequest, the "agents" entry of alto.apis):
 // the person's agent sessions that have the frame's file open, and new ones started from it. The app never sees a
 // host's id, a folder, a token or what the agent did: only each session's id, name, where it runs and how it is doing.
 //

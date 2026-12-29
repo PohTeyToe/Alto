@@ -1,4 +1,4 @@
-// alto.drafts, as the shell answers it for an app's frame (sandbox.ts cloudRequest, the "drafts" entry of alto.apis): an
+// alto.drafts, as the shell answers it for an app's frame (sdk-handler.ts cloudRequest, the "drafts" entry of alto.apis): an
 // app that makes apps, as Chat does. The app has the code and what it does with it (its versions, what it is about).
 // Here is only what a web page can't do for itself: Alto keeps the draft with the person's others (dev-store.ts), signs it
 // with a key only this device has, runs it on an origin of its own, and hands back what it logs. The person alone renames
