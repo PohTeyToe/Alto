@@ -44,12 +44,14 @@ import {
   boxEndsShort,
   checkBeforeOpen,
   checkPages,
+  hasWalHeader,
   headerOf,
   noRoomToOpen,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
   transaction,
+  walChange,
   type FileRow,
   type Store,
 } from "./store.ts";
@@ -159,7 +161,7 @@ async function checkBoxPages(
   }
 }
 
-/** The change counter in the header of the box's database, read without locking it: a commit moves it, a rollback doesn't. */
+/** Read the box's commit counter without locking its database. */
 function commitsOf(path: string) {
   let header: Buffer | undefined;
   try {
@@ -168,6 +170,8 @@ function commitsOf(path: string) {
     // Before the box first starts, it hasn't made the database yet.
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
+  // A reader can keep the box in WAL at startup. A later checkpoint can move the main counter without a commit.
+  if (hasWalHeader(header)) return { wal: walChange(path) };
   // The first page the box writes in a new database isn't a change.
   return header?.readUInt32BE(24) ?? 1;
 }
@@ -666,7 +670,7 @@ function openFile(o: FilesOptions) {
     // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
     const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
     inUse.box = dataAt(boxDb);
-    let seenCommits: number | undefined;
+    let seenCommits: ReturnType<typeof commitsOf> | undefined;
     // An edit check mustn't replace the app's answer or error, retry a schedule or interrupt cleanup.
     const sawCommits = (when: string) => {
       try {
@@ -675,7 +679,12 @@ function openFile(o: FilesOptions) {
         let editedAt: number | undefined;
         // Its loss isn't a change, nor another in its place (checkData).
         if (dataAt(boxDb) === inUse.box) {
-          if (commits !== seenCommits) editedAt = o.now();
+          if (typeof commits === "object" && typeof seenCommits === "object") {
+            // Keep the last good counter if the index is missing or mid-write.
+            if (commits.wal === undefined) return o.store.touch(id);
+            if (seenCommits.wal !== undefined && commits.wal !== seenCommits.wal)
+              editedAt = o.now();
+          } else if (commits !== seenCommits) editedAt = o.now();
           seenCommits = commits;
         }
         o.store.touch(id, editedAt);
@@ -821,6 +830,11 @@ function openFile(o: FilesOptions) {
       let startupWake = wakeDetail.getStore();
       try {
         if (recovering && !firstTry) await check();
+        // SQLite starts iChange over when it rebuilds the index, before the first call can write.
+        if (typeof seenCommits === "object") {
+          const change = walChange(boxDb);
+          if (change === 0 || seenCommits.wal === undefined) seenCommits.wal = change;
+        }
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request, attachWake?: WakeDetail) =>

@@ -120,8 +120,8 @@ Anything else is refused at `start`, before altod serves.
     lists the table. An app that goes over every table there must skip those names. An empty `_cf_KV`, which an older
     altod made in every file, may be read and dropped; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
     can't refuse such SQL: after a drop, the kv data is gone and each kv call fails until the file's box starts again.
-  - `PRAGMA journal_mode` is refused the same way. A file that an app has put in write-ahead logging (WAL) mode goes back
-    to SQLite's default mode when its box next starts.
+  - `PRAGMA journal_mode` is refused the same way. At startup, the box tries to switch a file from write-ahead logging
+    (WAL) back to SQLite's default mode, but another reader can keep it in WAL mode.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
     addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. When a redirect crosses origins, altod
@@ -594,10 +594,11 @@ responses up to `--call-ms`, at most 5 seconds, to finish. It then disconnects a
 every box and keeps every file. A stop takes at most 8 seconds: what still runs then, such as a long `onUpgrade`, is cut
 off as in a crash.
 
-The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
-of `boxes/<id>/liveworker.sqlite` without locking the database. Only an app that opens that file itself, with
-`node:sqlite`, and puts it in WAL mode can keep commits out of that header; altod sees those once SQLite copies them
-into the main file. Leaving WAL mode counts as an edit too, once.
+The shell lists file changes to the minute. When a box call ends, altod checks `boxes/<id>/liveworker.sqlite` without
+locking it. It normally reads the change counter in the database header. If another reader keeps the file in
+write-ahead logging (WAL) mode at startup, altod checks the commit counter in SQLite's `-shm` index instead.
+A checkpoint alone leaves that counter unchanged. If altod can't read the index consistently, it keeps the last
+good counter and may report an edit late or miss it. Leaving WAL mode counts as one edit.
 
 altod also records blob-index changes on puts and deletes. A read-only call leaves the time alone, and so does moving
 to a newer build whose `onUpgrade` writes nothing. A commit counts even when the final contents are unchanged,

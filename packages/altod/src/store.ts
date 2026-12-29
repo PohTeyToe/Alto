@@ -245,8 +245,34 @@ const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
 /** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
-function hasWalHeader(header: Buffer | undefined): boolean {
+export function hasWalHeader(header: Buffer | undefined): boolean {
   return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
+}
+
+/** SQLite's iChange advances on commit. A checkpoint can empty the log without changing it. */
+export function walChange(path: string) {
+  const shm = `${path}-shm`;
+  const file = lstatSync(shm, { throwIfNoEntry: false });
+  if (!file?.isFile() || file.nlink !== 1) return;
+  let header: Buffer | undefined;
+  try {
+    header = readHeader(shm, 96, file);
+  } catch (e) {
+    // The last reader can close and remove the index after lstat.
+    if (noSidecar(e)) return;
+    throw e;
+  }
+  // Without a lock we can catch SQLite between copies of the index header (https://sqlite.org/walformat.html).
+  if (header?.[12] !== 1 || !header.subarray(0, 48).equals(header.subarray(48))) return;
+  // Unlike the WAL, the index stores both the words and their checksum in native byte order.
+  const words = new Uint32Array(header.buffer, header.byteOffset, 12);
+  if (words[0] !== 3_007_000) return;
+  let [a, b] = [0, 0];
+  for (let i = 0; i < 10; i += 2) {
+    a = (a + words[i]! + b) >>> 0;
+    b = (b + words[i + 1]! + a) >>> 0;
+  }
+  if (words[10] === a && words[11] === b) return words[2];
 }
 
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
@@ -351,7 +377,7 @@ async function boxWal(path: string, pageSize: number, most: number) {
   }
 }
 
-/** Why a -wal or -journal didn't open: none, a link, a socket. Any other error says nothing about the database. */
+/** Why a SQLite sidecar didn't open: none, a link, a socket. Any other error says nothing about the database. */
 const noSidecar = (e: unknown) => ["ENOENT", "ELOOP", "ENXIO"].includes((e as NodeJS.ErrnoException).code ?? "");
 
 /** A box's -wal or -journal is bigger than altod reads. */
