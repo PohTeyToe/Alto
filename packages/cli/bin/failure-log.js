@@ -1,6 +1,7 @@
 // A CLI's failures, for whoever watches this machine (nomOS Server reads ~/.local/state/<tool>/cli-errors.log as error
 // cases), mint's from the repository (its own files are anywhere in it): one line each, its time, the command's name (its first words, never its arguments or values) and what
-// happened: the exit code, or a crash's error class and the file it came from. Never throws.
+// happened: the exit code, or a crash's error class and its first frame in the CLI's own code (the function's name,
+// the file, line and column). Never throws. The Board's packages/cli/bin/failure-log.js is a copy: change both.
 //
 // Alto's CLIs share one exit-code rule: 0 done, 1 failed (logged), 2 the caller's mistake (a usage error, signed out,
 // a refusal of what was asked: not logged). A 5xx or 429 answer is a failure (1), never the caller's mistake. pnpm land writes its failed lands to land-failures.log the same way.
@@ -19,9 +20,14 @@ export function commandName(tool, argv) {
 }
 
 /**
- * A crash as a line says it: the error's class, and the file of its first frame inside the CLI's own package (`root`:
- * its folder, or the one file a bundled CLI is), relative to it: never a dependency's, wherever the CLI is installed
- * (an npm install's is under node_modules too). The home folder, wherever it still shows, is ~: a line never carries
+ * A crash as a line says it: the error's class, and its first frame inside the CLI's own package (`root`: its folder,
+ * or the one file a bundled CLI is): the function's name when the frame has one, then the file relative to it with
+ * its line and column (a bundled CLI is one file, so the file alone says nothing; the position is that version's).
+ * Never a dependency's frame, wherever the CLI is installed (an npm install's is under node_modules too), and never
+ * the error's message, which can hold values.
+ * The function's name stands before the file, never in parentheses: nomOS files a case by its message's class,
+ * which drops what stands in parentheses and blanks numbers, so "at run dist/cli.js:120:34" and
+ * "at main dist/cli.js:987:5" are two cases and "(run)", "(main)" were one. The home folder, wherever it still shows, is ~: a line never carries
  * the person's name.
  */
 export function crashText(error, root) {
@@ -31,10 +37,11 @@ export function crashText(error, root) {
   const home = process.env.HOME || homedir();
   const lines = root && !(home && `${home}/`.startsWith(`${root.replace(/\/$/, "")}/`)) && error instanceof Error ? (error.stack ?? "").split("\n") : [];
   for (const line of lines) {
-    const path = /(?:\(|at |@)(?:file:\/\/)?(\/[^\s()]+?)(?::\d+){1,2}\)?$/.exec(line.trim())?.[1];
+    const [, path, at = ""] = /(?:\(|at |@)(?:file:\/\/)?(\/[^\s()]+?)((?::\d+){1,2})\)?$/.exec(line.trim()) ?? [];
+    const fn = /^at (?:async )?([\w$.<>]+) \(/.exec(line.trim())?.[1];
     const rest = path === root ? basename(root) : path?.startsWith(`${root}/`) ? path.slice(root.length + 1) : undefined;
     if (rest && !rest.includes("node_modules/")) {
-      frame = rest;
+      frame = `${fn ? `${fn} ` : ""}${rest}${at}`;
       break;
     }
   }
