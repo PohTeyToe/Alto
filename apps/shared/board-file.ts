@@ -28,7 +28,7 @@ export async function openBoard(kind: string, options: {
     id ??= file?.actor ?? (await alto.files.open({ kind }))?.ids[0];
   } catch (e) {
     if (e instanceof CloudError && e.code === "signed-out") return { local: localKey() };
-    return { problem: `Open ${kind} from Alto. (${errorText(e)})` };
+    return { problem: `Open this app from Alto. (${errorText(e)})` };
   }
   if (!id) return;
 
