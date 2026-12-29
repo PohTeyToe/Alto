@@ -7,6 +7,7 @@
 // Any other app follows the home rule: an app with alto.home opens its home
 // file on the default host, made on first open; others open their last-used
 // file (or workspace), or a new one.
+import { pathTo } from "alto-ui/files";
 import { noteAppOpened } from "./opened-apps";
 import { deviceId } from "./account-resource";
 import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
@@ -197,15 +198,7 @@ export interface HostFolder extends CloudFolder {
 
 /** A folder's names from its host's top (["Work", "Plans"]): none at the top or for a folder it doesn't know. */
 export function folderNames(folders: readonly HostFolder[], id: string | undefined, host: FileHost = CLOUD): string[] {
-  const byId = new Map(folders.filter((f) => f.host === host).map((f) => [f.id, f]));
-  const names: string[] = [];
-  for (let at = id, n = 0; at && n < 64; n++) {
-    const f = byId.get(at);
-    if (!f) break;
-    names.unshift(f.name);
-    at = f.parent;
-  }
-  return names;
+  return id ? pathTo({ folders }, host, id).slice(-64).map((f) => f.name) : [];
 }
 
 /** One host's part of a listing, or the cloud's. `unread`: it couldn't be asked, so an empty list says nothing. */

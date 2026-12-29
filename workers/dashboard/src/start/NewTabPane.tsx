@@ -192,7 +192,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const chat = does.chat;
   // Only Chat takes what is said here (pages/ChatOpen.tsx).
   const other = pickedApp(useAssistant());
-  const search = useFound(chat ? "" : query);
+  const search = useFound(!chat && query.trim() ? query : undefined, tree);
   const { typed, missing } = search;
   const found = kind ? search.found.filter((h) => kind.groups.includes(h.group)) : search.found;
   // A kind that is picked is listed before a name is typed too, but for files, which the page has on it.

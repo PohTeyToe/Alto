@@ -6,8 +6,9 @@ import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
 /** Names in the order people read them: numbers by value ("2" before "10"), case and accents not counting. */
 export const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 
-const byHost = new WeakMap<IndexedFolder[], Map<string, Map<string, IndexedFolder>>>();
-function folderAt(index: FileIndex, host: string, id: string) {
+type Folders = { folders: readonly IndexedFolder[] };
+const byHost = new WeakMap<readonly IndexedFolder[], Map<string, Map<string, IndexedFolder>>>();
+function folderAt(index: Folders, host: string, id: string) {
   let hosts = byHost.get(index.folders);
   if (!hosts) {
     hosts = new Map();
@@ -29,7 +30,7 @@ export const fileOrder = (sort: "name" | "date") => (a: IndexedFile, b: IndexedF
 export const folderOf = (index: FileIndex, f: IndexedFile) => (f.folder && folderAt(index, f.host, f.folder) ? f.folder : "");
 
 /** The folders from the top of a host down to `folder`. */
-export function pathTo(index: FileIndex, host: string, folder: string): IndexedFolder[] {
+export function pathTo(index: Folders, host: string, folder: string): IndexedFolder[] {
   const out: IndexedFolder[] = [];
   const seen = new Set<string>();
   for (let at = folder; at && !seen.has(at); ) {

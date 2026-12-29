@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { useNavigate } from "react-router";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
@@ -17,7 +17,7 @@ import { useLiveSessions } from "../lib/file-agents";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { openAt, type OpenAt } from "../lib/opening";
 import { useOthers } from "../lib/use-others";
-import { hostsThat, useFiles } from "../files/use-files";
+import { hostsThat, type useFiles } from "../files/use-files";
 import { docPath, type Doc } from "../../explore/doc-list";
 import { searchName } from "../../former-names";
 import { openSettings } from "../settings/open";
@@ -76,19 +76,17 @@ function useGuides(on: boolean): Doc[] {
  * With it, what there is to say of the files and apps that couldn't be listed (`missing`), and whether what is found is all
  * there is: files may still be on their way (`waiting`), or not listed (`partly`).
  */
-export function useFound(query: string) {
+export function useFound(query: string | undefined, tree: ReturnType<typeof useFiles>) {
   const signedIn = useAccount().status === "signed-in";
   const storePlace = useStorePlace();
   const phone = useIsMobile();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
-  const typed = query.trim();
+  const typed = query?.trim() ?? "";
   // What only a name typed finds is read once one is.
   const { others, coming } = useOthers(apps instanceof Error ? undefined : apps, !!typed);
   const sessions = useLiveSessions(signedIn && !!typed);
   const guides = useGuides(!!typed);
-  // Files wait on their hosts, and join the list as they come in.
-  const tree = useFiles();
   useEffect(() => {
     let stale = false;
     // Apps are on this device and come first. Read again as they change: a new tab's page stays as long as its tab.
@@ -110,19 +108,19 @@ export function useFound(query: string) {
   }, []);
 
   const loaded = tree && !(tree instanceof Error) ? tree : undefined;
-  // Where a file is: its host, then its folders, so two of one name are told apart.
-  const place = (f: HomeFile) => [hostLabel(f.host), ...folderNames(loaded?.folders ?? [], f.folder, f.host)].join(" › ");
-  const files: Hit[] = (loaded?.files ?? []).map((f) => ({
+  const listing = query === undefined ? undefined : loaded;
+  const place = (host: string, folder?: string) => [hostLabel(host), ...folderNames(listing?.folders ?? [], folder, host)].join(" › ");
+  const files = useMemo(() => (listing?.files ?? []).map((f): Hit => ({
     key: `file:${f.key}`,
     group: "Files",
     name: f.title,
     ext: shownExtension({ ext: f.app.extension }, f.title),
-    meta: `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f)}.`,
+    get meta() { return `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f.host, f.folder)}.`; },
     does: `Open in ${f.app.name}`,
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     shows: { file: f },
     open: async () => ({ tab: await openHomeFile(f) }),
-  }));
+  })), [listing]);
   const installed = new Set((apps instanceof Error ? [] : apps).map((a) => a.id));
   const app = { group: "Apps", does: "Open" };
   // By kind, in the order the list has them: files last, as there are the most of them.
@@ -145,7 +143,7 @@ export function useFound(query: string) {
     sessions.map((s) => ({ key: `session:${s.id}`, group: "Agents", name: s.name, meta: "An agent session.", does: "Open", icon: "robot-01", open: async () => ({ path: `/agents/${s.id}` }) })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", shows: { page: "/trash" }, open: async () => ({ path: "/trash" }) }] : [],
-    typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, meta: `A folder on ${[hostLabel(d.host), ...folderNames(loaded!.folders, d.parent, d.host)].join(" › ")}.`, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
+    typed ? (loaded?.folders ?? []).map((d): Hit => ({ key: `folder:${d.host}:${d.id}`, group: "Folders", name: d.name, get meta() { return `A folder on ${place(d.host, d.parent)}.`; }, does: "Open", icon: { name: d.name, icon: folderPicture({ color: d.color }), appKey: d.id }, open: async () => tabOf(await openBrowse(browseAt(d.host, d.id))) })) : [],
     files,
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match

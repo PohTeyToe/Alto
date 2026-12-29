@@ -10,12 +10,13 @@ import { IconButton } from "../components/Button";
 import { FoundPreview } from "./FoundPreview";
 import { Icon } from "../components/Icon";
 import { useIsMobile } from "../components/Panels";
+import { useFiles } from "../files/use-files";
 import { openMore } from "../lib/more";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "./results";
 
 function useSearch(query: string, done: (to: Where) => void) {
   const [error, setError] = useState<string>();
-  const { found, typed, missing, waiting, partly } = useFound(query);
+  const { found, typed, missing, waiting, partly } = useFound(query, useFiles());
   const selection = useSelection(found, "quick-open", done, (e) => setError(e instanceof Error ? e.message : String(e)));
   const open = (h: Hit) => {
     setError(undefined);
