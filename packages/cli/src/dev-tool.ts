@@ -1,12 +1,8 @@
-/**
- * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once Alto's
- * scripts/alto.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-type DevCommand = { optionalTarget?: true; hidden?: true };
+type DevCommand = { optionalTarget?: true; hidden?: true; quiet?: true };
 export const DEV_COMMANDS = new Map<string, DevCommand>([
   ["push", {}],
   ["dev", {}],
@@ -19,10 +15,9 @@ export const DEV_COMMANDS = new Map<string, DevCommand>([
   ["origin", {}],
   ["secrets", {}],
   ["git-setup", { optionalTarget: true }],
-  ["git-credential", { hidden: true }],
+  ["git-credential", { hidden: true, quiet: true }],
 ]);
 const listed = [...DEV_COMMANDS].filter(([, command]) => !command.hidden).map(([name]) => name);
-/** What alto help says of them, beside devCommandsFile(), which it describes. */
 export const DEV_HELP = `alto ${listed.join(" | ")} …
                                   Build, sign, publish and push apps, or run one in dev mode (alto dev).
                                   alto push --help lists them all. A CLI run from an Alto checkout runs

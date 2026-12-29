@@ -10,7 +10,7 @@
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { OWN } from "./edition.ts";
 import { SignedOut, bearer } from "./auth.ts";
-import { agentAt } from "./client.ts";
+import { agentAt, callToolsWith, followLanesWith } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
 import { main as board } from "./cli.ts";
 import { boardCommand } from "./mcp/board-app.ts";
@@ -26,7 +26,6 @@ import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { markInUse, startUpdate, updateNews } from "./self-update.ts";
 import { SESSION_HELP, sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
-import { callToolsWith, followLanesWith } from "./client.ts";
 import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/lane.ts";
 
 // The boards' and the workspace's events lanes over their MCP servers (mcp/lane.ts), and the writes their tools send
@@ -39,6 +38,37 @@ const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (
 
 /** The apps' commands this CLI has built in. */
 const APPS = new Set(["board"]);
+
+type HelpGroup = "files" | "hosts";
+type Command = {
+  run: (args: string[], io: Out) => number | Promise<number>;
+  quiet?: true | { subcommand: string };
+} & ({ group: HelpGroup; help: string } | { alias: string } | { hidden: true });
+
+const COMMANDS = new Map<string, Command>([
+  ["files", { group: "files", run: listFiles, help: `  alto files [--json]             The files attached here that aren't boards (alto board boards lists those).` }],
+  ["headers", {
+    group: "files",
+    run: headersCommand,
+    quiet: true,
+    help: `  alto headers <name> [--board <PREFIX>]
+                                  The headers that sign a program on this machine in to that file's MCP server, as
+                                  one JSON object (harness-launcher's headersCommand). board: your workspace, or
+                                  the board --board names.`,
+  }],
+  ["inbox", { group: "files", run: inboxCommand, help: `  alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.` }],
+  ["dismiss", { group: "files", run: dismissCommand, help: `  alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.` }],
+  ["host", { group: "hosts", run: hostCommand.bind(null, "host"), help: HOST_HELP }],
+  ["hosts", { alias: "host", run: hostCommand.bind(null, "hosts") }],
+  // Not in the help yet: the Alto site serves no Alto Agent Host release so far.
+  ["agent-host", { hidden: true, run: agentHostCommand }],
+  ["drive", { group: "hosts", run: driveCommand, help: DRIVE_HELP }],
+  ["session", { group: "hosts", run: sessionCommand, help: SESSION_HELP, quiet: { subcommand: "headers" } }],
+]);
+
+function groupHelp(group: HelpGroup): string {
+  return [...COMMANDS.values()].flatMap((cmd) => ("group" in cmd && cmd.group === group ? [cmd.help] : [])).join("\n");
+}
 
 export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 
@@ -56,13 +86,7 @@ Every command:
                                   The first time in a terminal, it asks whether to install the Alto plugin in Claude
                                   Code and a board command too (alto setup installs them at any time). Elsewhere it
                                   only attaches.
-  alto files [--json]             The files attached here that aren't boards (alto board boards lists those).
-  alto headers <name> [--board <PREFIX>]
-                                  The headers that sign a program on this machine in to that file's MCP server, as
-                                  one JSON object (harness-launcher's headersCommand). board: your workspace, or
-                                  the board --board names.
-  alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.
-  alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.
+${groupHelp("files")}
   … --re <item>                   On any command: the write handles that item (the board marks it handled).
   alto detach <name>              Let a file go (a board: alto board detach <PREFIX>).
   alto <name> [--help]            The tools of the file attached as <name>, with their arguments.
@@ -83,9 +107,7 @@ Every command:
                                   Sign in with a file's host (without a URL: each attached board's). Without a URL,
                                   logout and whoami cover every app sign-in kept here; alto host logout ends the
                                   sign-in for host actions.
-${HOST_HELP}
-${DRIVE_HELP}
-${SESSION_HELP}
+${groupHelp("hosts")}
   alto stream                     The attached boards' events, as the plugin's monitor runs it.
   alto events | ping | hook <Event> | skill | connect | rename '<name>' | leave
                                   The Board's commands of these names (alto board help describes each).
@@ -103,9 +125,6 @@ ${SESSION_HELP}
   alto version | help
 
 Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
-
-/** The commands whose --help is their part of HELP (helpFor). */
-const HELPED = new Set([...OWN, "setup", "files", "headers", "inbox", "dismiss", "host", "hosts", "drive", "session"]);
 
 /** The entries of HELP that name `command` (its first line, `alto <command>` or `| <command>`, and the lines under it); all of it when none does. */
 export function helpFor(command: string): string {
@@ -132,10 +151,8 @@ export function takeRe(argv: string[]): { argv: string[]; re?: string } {
   return { argv: [...argv.slice(0, at), ...argv.slice(at + (argv[at]!.startsWith("--re=") ? 1 : 2))], re };
 }
 
-/** Run by a harness, or for as long as a session: no update starts beside them, and nothing is said (bin/alto.js QUIET has these and READ's too: it can import nothing). */
+/** Run by a harness, or for as long as a session: no update starts beside them, and nothing is said (bin/alto.js QUIET has these and the quiet commands too). */
 const UNATTENDED = new Set(["hook", "stream", "monitor", "events", "mcp", "channel"]);
-/** A program reads what they print, stderr too for some: the news waits for another command. */
-const READ = new Set(["headers", "git-credential"]);
 
 /**
  * What every command does beside its own work, the Board's too, here alone (self-update.ts): starts the CLI's update when
@@ -150,7 +167,8 @@ function besideCommand(argv: readonly string[], io: Out): void {
     return;
   }
   startUpdate();
-  if (READ.has(command) || (command === "session" && rest[0] === "headers") || argv.includes("--json")) return;
+  const quiet = COMMANDS.get(command)?.quiet ?? DEV_COMMANDS.get(command)?.quiet;
+  if (quiet === true || (quiet && rest[0] === quiet.subcommand) || argv.includes("--json")) return;
   const news = updateNews();
   if (news) io.err(news);
 }
@@ -174,8 +192,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   // agent, so only its first one asks this. A -h after -- is an argument, not a question.
   const flags = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
   const asks = command === "agent" ? rest[0] === "--help" || rest[0] === "-h" : flags.includes("--help") || flags.includes("-h");
-  if (asks && HELPED.has(command)) {
-    io.out(helpFor(command === "hosts" ? "host" : command));
+  const local = COMMANDS.get(command);
+  if (asks && ((local && !("hidden" in local)) || command === "setup" || OWN.has(command))) {
+    io.out(helpFor(local && "alias" in local ? local.alias : command));
     return 0;
   }
   switch (command) {
@@ -213,17 +232,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   }
   besideCommand(argv, io);
   try {
-    if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
-    // Not in the help yet: the Alto site serves no Alto Agent Host release so far.
-    if (command === "agent-host") return await agentHostCommand(rest, io);
-    if (command === "drive") return await driveCommand(rest, io);
-    if (command === "session") return await sessionCommand(rest, io);
+    if (local) return await local.run(rest, io);
     if (DEV_COMMANDS.has(command)) return await runDevTool(argv, io);
     if (APPS.has(command)) return await boardCommand(rest, io);
-    if (command === "files") return listFiles(rest, io);
-    if (command === "headers") return await headersCommand(rest, io);
-    if (command === "inbox") return await inboxCommand(rest, io);
-    if (command === "dismiss") return await dismissCommand(rest, io);
     if (command === "attach") {
       const attached = await attachFile(rest, io);
       if (attached !== undefined) return await afterAttach(attached, io);
