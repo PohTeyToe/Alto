@@ -11,7 +11,7 @@ import { TabName } from "../../components/file-name";
 import { lay, panesOf, release } from "./live-tab";
 import { IconPicture, PagePicture } from "../sidebar/row-picture";
 import { keepOpening, useOpenings, useShowing } from "../../lib/opening";
-import { HOME_TAB_ID, NEW_TAB_ID, isBuiltinId, isPageId } from "./tab-ids";
+import { NEW_TAB_ID, isBuiltinId } from "./tab-ids";
 import { useTabInfo, useTabs } from "./tabs";
 import { TabIcon, tabHref } from "./tab-parts";
 
@@ -33,12 +33,12 @@ export type Peek = { id: string; tab: HTMLElement; out?: boolean };
 export const PEEK_OUT_MS = 150;
 
 const mainOf = (el: Element) => el.closest(".shell")!.querySelector<HTMLElement>(":scope > main")!;
-/** What rolls as it is: a page of the shell's, and the new tab's. */
-const rolls = (id: string) => isPageId(id) || id === NEW_TAB_ID;
+/** What rolls as it is: the new tab's page. */
+const rolls = (id: string) => id === NEW_TAB_ID;
 
 export function TabPreview({ peek: { id, tab, out } }: { peek: Peek }) {
   const info = useTabInfo(id);
-  const tabs = [HOME_TAB_ID, ...useTabs()];
+  const tabs = useTabs();
   // The tab it is on, and the ones it came from while what was live of them goes.
   const [ids, setIds] = useState([id]);
   if (!ids.includes(id)) setIds([...ids, id]);

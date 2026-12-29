@@ -41,10 +41,9 @@ import { isAppItself } from "../../files/livefile/names";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
 import { failed, say } from "../../lib/say";
-import { useStorePlace } from "../../lib/store-role";
 import { useNewTabLinks } from "./new-tab-links";
-import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "./tab-ids";
-import { closeTab, replaceTab, setTabInfo } from "./tabs";
+import { NEW_TAB_ID } from "./tab-ids";
+import { closeTab, setTabInfo } from "./tabs";
 import { useFiles } from "../../files/listing/use-files";
 import { useKept } from "../../platform/storage/use-kept";
 import { become } from "../../apps/start/become";
@@ -121,7 +120,6 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const tree = useFiles();
   const pins = usePinned();
   const listed = useApps();
-  const store = useStorePlace().did;
   const apps = useMemo<AppSummary[]>(() => listed ?? [], [listed]);
   useEffect(() => setTabInfo(NEW_TAB_ID, { name: "New tab", appKey: NEW_TAB_ID, title: "New tab" }), []);
 
@@ -149,8 +147,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   }, [files, folders, apps, pins]);
 
   /**
-   * This tab becomes what was picked, where it is. A file or an app takes its tab and the URL; a page of the shell that
-   * opens as a tab takes its place in the strip; any other page is gone to, and this tab is put away; a pane of
+   * This tab becomes what was picked, where it is. A file or an app takes its tab and the URL; a page of the
+   * shell is gone to, and this tab is put away; a pane of
    * Settings opens over it, and Customize beside it. Nothing to open (the person said not now) leaves the page.
    */
   const go = (to: Where | undefined) => {
@@ -158,10 +156,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     if ("customize" in to) return openMore("customize");
     if ("settings" in to) return goTo(to, navigate);
     if ("path" in to) {
-      // An app that is the store has a tab of its own, which Explore's address opens (Layout.tsx).
-      const page = store && to.path === STORE_PATH ? undefined : pageTabAt(to.path);
-      if (page) replaceTab(NEW_TAB_ID, page);
-      else closeTab(NEW_TAB_ID);
+      closeTab(NEW_TAB_ID);
       return navigate(to.path);
     }
     become(NEW_TAB_ID, to.tab, navigate);

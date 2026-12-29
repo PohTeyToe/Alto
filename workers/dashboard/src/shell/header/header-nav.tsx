@@ -1,13 +1,12 @@
-// Where the shell's pages are named. Home is the first tab, always there (layout.tsx HomeTab). The
-// others are Explore and Agents, which open as tabs (shell/tabs/tab-ids.ts PAGE_TABS), and Library, an app, which opens in its own
-// (pages/browse-open.tsx), so the strip is where each shows while it is open; they are picked in the sidebar, under New,
+// Where the shell's pages are named. Explore and Agents are pages with no tab (shell/tabs/tab-ids.ts PAGE_PATHS), as Home is,
+// and Library is an app, which opens in a tab of its own (pages/browse-open.tsx); they are picked in the sidebar, under New,
 // from a phone's menu (both nav-sidebar.tsx), and Explore from a new tab's page too (shell/tabs/new-tab-pane.tsx). Chat is not
 // one of them: it opens in a tab too, and the assistant's face has it.
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useStorePlace } from "../../lib/store-role";
 import { isBrowseApp } from "../../lib/public-apps";
-import { LIBRARY_PATH, PAGE_TABS, STORE_PATH } from "../tabs/tab-ids";
+import { LIBRARY_PATH, PAGE_PATHS, STORE_PATH } from "../tabs/tab-ids";
 import { useTabInfo } from "../tabs/tabs";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
@@ -29,6 +28,6 @@ export function usePages(): Page[] {
     { href: LIBRARY_PATH, name: "Library", media: <Icon name="library" />, selected: at(LIBRARY_PATH) || (isBrowseApp(front?.app?.did) && !front?.file) },
     // Note from Ellie (Dec 28, 2026): I want Agents here while I'm designing, because I'm trying to design all the pages
     // consistently, and it's easiest when everything's in the same sidebar.
-    { href: PAGE_TABS["page-agents"]!, name: "Agents", media: <Icon name="robot-01" />, selected: at(PAGE_TABS["page-agents"]!), badge: "Beta" },
+    { href: PAGE_PATHS["page-agents"]!, name: "Agents", media: <Icon name="robot-01" />, selected: at(PAGE_PATHS["page-agents"]!), badge: "Beta" },
   ];
 }

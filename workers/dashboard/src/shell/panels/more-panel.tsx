@@ -15,7 +15,6 @@ import { GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloa
 import { useTopBarCanHide } from "../header/top-bar";
 import { openSettings } from "../settings/open";
 import { SETTINGS_FINDS } from "../settings/panes";
-import { HOME_TAB_ID } from "../tabs/tab-ids";
 import { TabIcon, useCloseTab } from "../tabs/tab-parts";
 import { useTabInfo } from "../tabs/tabs";
 import { Backgrounds } from "../home/background-choice";
@@ -29,7 +28,7 @@ import { UnderPanel, useIsMobile } from "../../components/panels";
 const LIMITS = [272, 480] as const;
 
 /**
- * `tabs`: the open ones, Home first. `front`: the one shown, if a tab is, and `toolsOf` its file, if that has tools for agents. `onHome`: Home is the page, so Customize has its choices
+ * `tabs`: the open ones. `front`: the one shown, if a tab is, and `toolsOf` its file, if that has tools for agents. `onHome`: Home is the page, so Customize has its choices
  * (`earlier`: at the way back to the earlier Home); another page draws its own in `slot`. `over`: it lies over the page, which has no room to give it.
  */
 export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onClose, tabs, front, toolsOf, onPick, onHome, earlier, slot }: {
@@ -98,22 +97,22 @@ const rows = "sidebar block! h-auto! text-ui leading-ui [--icon:16px]";
 /** Every open tab by name, to go to or close, then closing many at once. */
 function OpenTabs({ tabs, front, onPick }: { tabs: string[]; front?: string; onPick: (id: string) => void }) {
   const closeIt = useCloseTab();
-  const all = tabs.filter((id) => id !== HOME_TAB_ID);
-  const others = all.filter((id) => id !== front);
+  const others = tabs.filter((id) => id !== front);
   // The one shown goes last: nothing is left then to show in its place but Home.
-  const closeAll = () => [...others, ...all.filter((id) => id === front)].forEach((id) => closeIt(id, id === front));
+  const closeAll = () => [...others, ...tabs.filter((id) => id === front)].forEach((id) => closeIt(id, id === front));
   return (
     <>
+      {!tabs.length && <p className="m-0 py-1.5 px-2 text-ui leading-ui text-muted-foreground">No tabs open</p>}
       <div className={rows}>
         {tabs.map((id) => (
-          <TabRow key={id} id={id} front={id === front} onPick={() => onPick(id)} onClose={id === HOME_TAB_ID ? undefined : () => closeIt(id, id === front)} />
+          <TabRow key={id} id={id} front={id === front} onPick={() => onPick(id)} onClose={() => closeIt(id, id === front)} />
         ))}
       </div>
       <div className="flex gap-2 pt-3 px-2">
         <Button disabled={!others.length} className="secondary bg-kit-hover! disabled:opacity-40" onClick={() => others.forEach((id) => closeIt(id, false))}>
           Close others
         </Button>
-        <Button disabled={!all.length} className="secondary bg-kit-hover! disabled:opacity-40" onClick={closeAll}>
+        <Button disabled={!tabs.length} className="secondary bg-kit-hover! disabled:opacity-40" onClick={closeAll}>
           Close all
         </Button>
       </div>
@@ -121,7 +120,7 @@ function OpenTabs({ tabs, front, onPick }: { tabs: string[]; front?: string; onP
   );
 }
 
-function TabRow({ id, front, onPick, onClose }: { id: string; front: boolean; onPick: () => void; onClose?: () => void }) {
+function TabRow({ id, front, onPick, onClose }: { id: string; front: boolean; onPick: () => void; onClose: () => void }) {
   const info = useTabInfo(id);
   const name = info?.name ?? "…";
   return (

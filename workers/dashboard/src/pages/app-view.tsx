@@ -62,7 +62,7 @@ import { PageSkeleton } from "../components/skeleton-reveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, shownHere, updateLiveFile, type LiveFile } from "../files/livefile/records";
 import { isAppItself, liveFileTitle } from "../files/livefile/names";
 import { removeAppConfirm } from "../files/livefile/remove";
-import { NEW_TAB_ID, STORE_PATH, isBuiltinId, isPageTabId, isStartId, startId } from "../shell/tabs/tab-ids";
+import { NEW_TAB_ID, STORE_PATH, isBuiltinId, isStartId, startId } from "../shell/tabs/tab-ids";
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../runtime/live-workers/saved-hosts";
@@ -437,8 +437,6 @@ export function TabPane(props: PaneProps) {
 }
 
 function Pane({ id, active, side, behind, reopens }: PaneProps) {
-  // A page of the shell that is open as a tab has no pane: the page is its route's (Layout.tsx).
-  if (isPageTabId(id)) return null;
   return id === NEW_TAB_ID ? (
     <NewTabPane active={active} side={side} />
   ) : isStartId(id) ? (

@@ -2,7 +2,7 @@ import type { DevApp } from "../../developer/dev-store";
 import type { EmbeddedSelection } from "../../runtime/sandbox/embeds";
 import { useSyncExternalStore } from "react";
 import { deviceStore } from "../../platform/storage/device-store";
-import { LIBRARY_ID, STORE_ID, isBuiltinId } from "./tab-ids";
+import { LIBRARY_ID, STORE_ID, isBuiltinId, isPageId } from "./tab-ids";
 import { noteActivity, startWork } from "../../lib/work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
@@ -34,8 +34,8 @@ function load(): TabsState {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TabsState> | null;
     if (raw && Array.isArray(raw.ids) && raw.ids.every((id) => typeof id === "string")) {
       // "local-" ids were local pages' tabs, which are gone: alto dev's link is the way to run a page from this computer.
-      // STORE_ID was the App Store's, which is a page now (/explore), and LIBRARY_ID Library's, which is Browse's.
-      const ids = raw.ids.filter((id) => !id.startsWith("local-") && id !== STORE_ID && id !== LIBRARY_ID).slice(0, MAX_TABS);
+      // STORE_ID was the App Store's, which is a page now (/explore), LIBRARY_ID Library's, which is Browse's, and the shell's other pages had theirs (isPageId).
+      const ids = raw.ids.filter((id) => !id.startsWith("local-") && id !== STORE_ID && id !== LIBRARY_ID && !isPageId(id)).slice(0, MAX_TABS);
       const keep = new Set(ids);
       const used: Record<string, number> = {};
       if (raw.used && typeof raw.used === "object") {

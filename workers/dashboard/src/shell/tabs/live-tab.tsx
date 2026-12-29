@@ -5,12 +5,10 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes, useParams } from "react-router";
 import { altoDesktop } from "../../lib/alto-desktop";
-import { HOME_TAB_ID, NEW_TAB_ID, pageTabAt } from "./tab-ids";
+import { HOME_ID, NEW_TAB_ID, PAGE_PATHS, pageIdAt } from "./tab-ids";
 import { onPersonHere } from "../../lib/person-here";
-import { getTabs } from "./tabs";
 import { ErrorBoundary } from "../../components/error-boundary";
 import { PageSkeleton, SkeletonReveal } from "../../components/skeleton-reveal";
-import { tabHref } from "./tab-parts";
 import { Wallpaper } from "../home/wallpaper";
 
 const Agents = lazy(() => import("../../pages/agents").then((m) => ({ default: m.Agents })));
@@ -19,24 +17,23 @@ const Trash = lazy(() => import("../../pages/trash").then((m) => ({ default: m.T
 const NewTabPane = lazy(() => import("./new-tab-pane").then((m) => ({ default: m.NewTabPane })));
 const StartPane = lazy(() => import("../../apps/start/start-pane").then((m) => ({ default: m.StartPane })));
 
-/** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
+/** The shell's pages as they were when the person last left each, by its id: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
 // They show what was theirs who was signed in then.
 onPersonHere(() => left.clear());
 
-/** Keeps Home, and each page that opens as a tab, as it goes from `main`, for its picture. */
+/** Keeps each of the shell's pages (tab-ids.ts PAGE_PATHS) as it goes from `main`, for its picture. */
 export function useLeftPages(main: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const of = new WeakMap<Node, string>();
     const came = (nodes: Iterable<Node>) => {
-      const id = window.location.pathname === "/" ? HOME_TAB_ID : pageTabAt(window.location.pathname);
+      const id = pageIdAt(window.location.pathname);
       if (id) for (const n of nodes) of.set(n, id);
     };
     came(main.current!.children);
     const watch = new MutationObserver((changes) => {
       for (const { removedNodes } of changes) for (const n of removedNodes) if (of.has(n)) left.set(of.get(n)!, n as HTMLElement);
       for (const { addedNodes } of changes) came(addedNodes);
-      for (const id of left.keys()) if (id !== HOME_TAB_ID && !getTabs().includes(id)) left.delete(id);
     });
     watch.observe(main.current!, { childList: true });
     return () => watch.disconnect();
@@ -69,23 +66,22 @@ function LeftPage({ page }: { page: HTMLElement }) {
 }
 
 /**
- * The shell's page of tab `id`, filling what it is in; a skeleton while its code is on its way. `icon` for one that
- * isn't only drawn, until it was opened: an agent's session, and Agents in Alto Desktop, where the app draws a part of
+ * The shell's page `id`, filling what it is in; a skeleton while its code is on its way. `icon` for one that
+ * isn't only drawn, until it was opened: Agents in Alto Desktop, where the app draws a part of
  * its own over the page. Home is over its wallpaper, and until it was opened is that and its icon. `front`: the page's own
  * element, where it is the one in front, to show as it is now.
  */
 export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; front?: HTMLElement }) {
   const page = front ?? left.get(id);
-  const at = tabHref(id);
-  if (id === HOME_TAB_ID)
+  if (id === HOME_ID)
     return (
       <div className="absolute inset-0 grid place-items-center">
         <Wallpaper />
         {page ? <ScaledPage clear><LeftPage page={page} /></ScaledPage> : <span className="relative">{icon}</span>}
       </div>
     );
-  if (!page && at.startsWith("/agents") && (at !== "/agents" || altoDesktop())) return icon;
-  return <DrawnPage at={at} icon={icon} page={page} />;
+  if (!page && id === "page-agents" && altoDesktop()) return icon;
+  return <DrawnPage at={PAGE_PATHS[id]!} icon={icon} page={page} />;
 }
 
 /** An app's start page, by the address it is drawn at. Its pane is as the new tab's below. */

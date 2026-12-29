@@ -8,7 +8,7 @@ import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
 import { CHAT_ENTRY } from "../../lib/public-apps";
 import { pickedApp, roleHolder, type Holder } from "../../lib/role-holder";
 import { plainName } from "../../lib/shown-name";
-import { HOME_TAB_ID, NEW_TAB_ID } from "../../shell/tabs/tab-ids";
+import { HOME_ID, NEW_TAB_ID } from "../../shell/tabs/tab-ids";
 import { STORE_NAME } from "../../name";
 import { useTabInfo, useTabSelection } from "../../shell/tabs/tabs";
 import { history, type History } from "./history";
@@ -59,7 +59,7 @@ const NOTHING: Glance = { context: null, selection: null };
 const ALTO = "did:web:alto-os.com";
 const altoPage = (name: string): Glance => ({ context: { app: { did: ALTO, name } }, selection: null });
 const PAGES: Readonly<Record<string, Glance>> = {
-  [HOME_TAB_ID]: altoPage("Home"),
+  [HOME_ID]: altoPage("Home"),
   [NEW_TAB_ID]: altoPage("New tab"),
   "page-explore": altoPage(STORE_NAME),
   "page-agents": altoPage("Agents"),

@@ -26,7 +26,7 @@ import { isUnread } from "../../account/session";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
 import { openHomeFile } from "../../files/opening/open-file";
 import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
-import { altoDesktop } from "../../lib/alto-desktop";
+import { altoDesktop, useTitleBar, windowDrag } from "../../lib/alto-desktop";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -35,13 +35,14 @@ import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { useKept } from "../../platform/storage/use-kept";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
-import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
+import { DOCS, DOCS_NAME, PRODUCT_NAME, PRODUCT_VERSION } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/app-icon";
 import { Avatar, initials } from "../../components/avatar";
 import { Button, IconButton } from "../../components/button";
 import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
+import { HistoryButtons } from "../header/history-buttons";
 import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/home-sheets";
@@ -61,6 +62,8 @@ const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m
 /** Its width at first, and the least and the most a drag of its edge makes it: Agentbase's, in px, as the shell's rem is 14. */
 const WIDTH = 288;
 const LIMITS = [192, 448] as const;
+/** The least where the window's own buttons are in its top row, before Alto's. */
+const UNDER_TITLE_BAR = [208, 448] as const;
 /** The most Recents has, and the most files under an app: Search has them all. */
 const RECENTS = 20;
 const OF_APP = 10;
@@ -68,7 +71,7 @@ const OF_APP = 10;
 const APPS = 5;
 
 /**
- * Alto's sidebar, a column under the header along the window's start: whether it is open and how wide, kept for this
+ * Alto's sidebar, a column along the window's start, from its top to its foot: whether it is open and how wide, kept for this
  * device. On a `phone` it is the header's menu instead (NavMenu), over the page under the header, and going
  * anywhere puts it away, as does what acts on the page under it: Tips, a pick in Home's Customize. ⌘B or Ctrl+B opens and closes
  * it. `away`: not there at all, and what is kept stays. While it is shut, the pointer resting on its toggle floats it, as a card,
@@ -77,13 +80,29 @@ const APPS = 5;
 export function useNavSidebar(phone: boolean, away = false) {
   const { key } = useLocation();
   const [kept, set] = useKept("alto:nav-sidebar", true);
-  const [width, setWidth] = useKept("alto:nav-width", WIDTH);
+  const [keptWidth, setWidth] = useKept("alto:nav-width", WIDTH);
+  const limits = useTitleBar() ? UNDER_TITLE_BAR : LIMITS;
+  const width = Math.max(limits[0], keptWidth);
   const [up, setUp] = useState(false);
   const view = useHomeView();
   useEffect(() => setUp(false), [key, phone, view]);
   const open = !phone && !away && kept;
   const { peek, onRest } = usePeek(!phone && !away && !kept, ".nav-panel, .nav-toggle");
-  const toggle = () => (away ? undefined : phone ? setUp((was) => !was) : set(!kept));
+  /** The pointer is still where it rested to have the sidebar peek in: a press there keeps it open, whatever of the card is under it. */
+  const [resting, setResting] = useState(false);
+  const rest = (on: boolean) => (setResting(on), onRest(on));
+  // The open sidebar has a toggle of its own, and the header another while it is shut: the one pressed goes, so the other has the focus.
+  const pressed = useRef(false);
+  const toggle = () => {
+    if (away) return;
+    if (phone) return setUp((was) => !was);
+    pressed.current = !!document.activeElement?.closest(".nav-toggle");
+    set(!kept);
+  };
+  useEffect(() => {
+    if (pressed.current) document.querySelector<HTMLElement>(`${open ? ".nav-panel" : ".nav-bar"} .nav-toggle`)?.focus();
+    pressed.current = false;
+  }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
@@ -94,11 +113,11 @@ export function useNavSidebar(phone: boolean, away = false) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
-  return { phone, open, setOpen: set, peek: peek === "in", onRest, width, setWidth, sheet: phone && up, setSheet: setUp, toggle };
+  return { phone, open, setOpen: set, peek: peek === "in", resting, onRest: rest, width, limits, setWidth, sheet: phone && up, setSheet: setUp, toggle };
 }
 
 /**
- * The sidebar's toggle, first in the tabs' row, before Back and Forward (history-buttons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
+ * The sidebar's toggle, first in its top row, and in the window's while it is shut, before Back and Forward (history-buttons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
  * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
@@ -134,32 +153,41 @@ export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav
 // A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
 const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-name>span]:overflow-visible! [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
 
 /**
- * The sidebar, a flat column under the header along the window's start, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel), which has its toggle; on a
+ * The sidebar, a flat column along the window's start, from its top to its foot, or a card as Customize says and while it peeks in, of glass unless Customize says not (panels.tsx UnderPanel). Its top row is level with the tabs: its toggle, where it is while the sidebar is shut too, so it is under the pointer as the sidebar peeks in, and at the end Back and Forward. Under it are Alto's name, which goes Home, and `search`. On a
  * phone, the header's menu.
  */
 /** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both layout.tsx). */
-export function NavPanel({ nav, onHome, onNew, onPage }: { nav: ReturnType<typeof useNavSidebar>; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
-  const { phone, open, setOpen, peek, width, setWidth, sheet, setSheet } = nav;
+export function NavPanel({ nav, search, onHome, onNew, onPage }: { nav: ReturnType<typeof useNavSidebar>; search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
+  const { phone, open, setOpen, peek, width, limits, setWidth, sheet, setSheet } = nav;
   const glass = useSyncExternalStore(onThemeChanged, glassParts).sidebar;
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
+  const titleBar = useTitleBar();
   return (
     <>
       {!phone && (
-        <div className="nav-panel contents">
-          <UnderPanel label="Sidebar" open={open || peek} floating={peek} flat={!peek && !floats} under="var(--nav-top)" clear={glass} onOpen={setOpen} width={width} limits={LIMITS} onWidth={setWidth}>
-            <div className={`${navLook} pt-2`}>
-              <Places onHome={onHome} onNew={onNew} onPage={onPage} />
+        <div className="nav-panel contents [--header-h:0px] [&>:is(.under-panel,.panel-edge)]:z-10">
+          <UnderPanel label="Sidebar" open={open || peek} floating={peek} flat={!peek && !floats} clear={glass} onOpen={setOpen} width={width} limits={limits} onWidth={setWidth}>
+            <div className={`flex-none h-[var(--bar-h)] pt-[var(--safe-top)] flex items-center pl-[max(12px,env(titlebar-area-x,0px))] pr-2 ${titleBar ? windowDrag : ""}`}>
+              <div className={flatBar}>
+                <NavToggle nav={nav} />
+              </div>
+              <div className={`${flatBar} ml-auto`}>
+                <HistoryButtons />
+              </div>
+            </div>
+            <div className={navLook}>
+              <Places search={search} onHome={onHome} onNew={onNew} onPage={onPage} />
             </div>
           </UnderPanel>
         </div>
       )}
-      {sheet && <NavMenu onClose={() => setSheet(false)} onHome={onHome} onNew={onNew} onPage={onPage} />}
+      {sheet && <NavMenu onClose={() => setSheet(false)} onNew={onNew} onPage={onPage} />}
     </>
   );
 }
@@ -177,7 +205,7 @@ const menuLink =
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  * It has the focus as it opens, what it covers is inert (layout.tsx), and the button has the focus again as it closes.
  */
-function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
+function NavMenu({ onClose, onNew, onPage }: { onClose: () => void; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signedOut = useAccounts().cloud.status === "signed-out";
@@ -214,9 +242,6 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
     // A dialog, as what is drawn over the page is known by that (pages/agents.tsx OVER).
     <div ref={menu} id="nav-menu" role="dialog" aria-label="Menu" tabIndex={-1} className="nav-menu outline-none absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
-        <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
-          Home
-        </a>
         {pages.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href, () => onPage(p.href))}>
             <span className="flex items-center gap-2">
@@ -279,10 +304,10 @@ const appOf = (app: AppSummary, file?: HomeFile): RowPreview => (on) => <AppPict
 const iconOf = (colors: string | undefined, icon: ReactNode): RowPreview => () => <IconPicture colors={colors}>{icon}</IconPicture>;
 
 /**
- * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
+ * What is in the panel, laid out as Agentbase's: Alto's name, which goes Home, and Search; New, a new tab, and under it the shell's other pages
  * (header-nav.tsx), each lit while that is where the person is; then Pinned, Apps and Recents (Sections); then Docs and Trash; and at its foot the person, over Alto's menu. Each row has its picture on a card beside the sidebar, while the pointer rests on it.
  */
-function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
+function Places({ search, onHome, onNew, onPage }: { search: ReactNode; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
   const pages = usePages();
   const { pathname } = useLocation();
@@ -299,7 +324,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
     picked.current = null;
     fill.hidden = !link;
     if (link) fill.style.transform = `translateY(${link.parentElement!.offsetTop}px)`;
-  }, [onNewTab, onHome, page]);
+  }, [onNewTab, page]);
   // A link, so it opens in a new browser tab as one does.
   const to = (href: string, go: () => void = () => void navigate(href)) => ({
     href,
@@ -313,14 +338,18 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
   return (
     <Sidebar
       label={PRODUCT_NAME}
+      name={
+        <a className="inline-flex items-start gap-1 -ml-2 py-0.5 px-2 rounded-[10px] text-inherit no-underline leading-6 outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible)]:bg-kit-hover" aria-label={`${PRODUCT_NAME}: Home`} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
+          {PRODUCT_NAME}
+          <span className="pt-0.5 text-[length:9px] leading-[9px] font-normal text-kit-ink-2">V{PRODUCT_VERSION}</span>
+        </a>
+      }
+      end={<div className={flatBar}>{search}</div>}
       nav={
         <div className="relative isolate [&_a[aria-current]]:bg-transparent! [&_a[aria-current]]:transition-none! no-hover:[&_a:not(:focus-visible)]:bg-transparent! motion-reduce:[&_a]:transition-none! contrast-more:[&_a[aria-current]]:underline! forced-colors:[&_a[aria-current]]:underline!">
           <span ref={selection} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-1 h-8 rounded-[14px] bg-kit-hover motion-safe:can-hover:data-slide:[transition:transform_220ms_var(--kit-ease)]" />
           <SidebarItem media={<Icon name="add-01" />} selected={onNewTab} preview={pageOf(newTab, <Icon name="add-01" />)} {...to(newTab, onNew)}>
             New
-          </SidebarItem>
-          <SidebarItem media={<Icon name="home-01" />} selected={onHome} preview={pageOf("/", <Icon name="home-01" />)} {...to("/", () => onPage("/"))}>
-            Home
           </SidebarItem>
           {pages.map((p) => (
             <SidebarItem key={p.href} media={p.media} selected={p.selected} badge={p.badge} preview={pageOf(p.href, p.media)} {...to(p.href, () => onPage(p.href))}>

@@ -4,7 +4,7 @@
 // and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
-import { HOME_TAB_ID, isStartId, pageTabAt, startId } from "../tabs/tab-ids";
+import { HOME_ID, isStartId, pageIdAt, startId } from "../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile, type FileWidget } from "../../files/browser/file-widgets";
 import { AppIcon } from "../../components/app-icon";
 import { DrawnPage, TabPage } from "../tabs/live-tab";
@@ -43,12 +43,12 @@ const Edged = ({ children }: { children: ReactNode }) => (
 /** The shell's page at `at`. `colors`: its icon's (IconPicture). `after`: how long the pointer stays before it is drawn. */
 export function PagePicture({ at, icon, colors, after = 0, on }: { at: string; icon: ReactNode; colors?: string; after?: number; on: boolean }) {
   const been = useBeen(on, after);
-  const id = at === "/" ? HOME_TAB_ID : pageTabAt(at);
+  const id = pageIdAt(at);
   // The one the person is on is as it was when its row was first pointed at.
   const [front] = useState(() => (location.pathname === at && !isStartId(at.slice("/apps/".length)) ? (document.querySelector<HTMLElement>(".shell > main > :not(.app-host)") ?? undefined) : undefined));
   const still = <IconPicture colors={colors}>{icon}</IconPicture>;
   if (!been) return still;
-  return <Edged>{id ? <TabPage id={id} icon={id === HOME_TAB_ID ? <span className="[--icon:40px]">{icon}</span> : still} front={front} /> : <DrawnPage at={at} icon={still} page={front} />}</Edged>;
+  return <Edged>{id ? <TabPage id={id} icon={id === HOME_ID ? <span className="[--icon:40px]">{icon}</span> : still} front={front} /> : <DrawnPage at={at} icon={still} page={front} />}</Edged>;
 }
 
 /**

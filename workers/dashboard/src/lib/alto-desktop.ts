@@ -55,8 +55,9 @@ const watchOverlay = (changed: () => void) => {
 /** The header is the window's own title bar: in Alto Desktop, and in Alto installed from a browser that lets it be. */
 export const useTitleBar = () => useSyncExternalStore(watchOverlay, () => inDesktop || matchMedia(OVERLAY).matches);
 /**
- * The header's row as the window's title bar: its ground drags the window, all but what is there to press, and it keeps
- * room at its ends for the window's own buttons. Where those are the app or the browser tells the page: macOS's three at
- * the left (none in full screen, or under a bar of macOS's own), a browser's menu at the right.
+ * A row at the window's top as its title bar: its ground drags the window, all but what is there to press. The first and
+ * the last of them keep room for the window's own buttons. Where those are the app or the browser tells the page: macOS's
+ * three at the left (titlebar-area-x; none in full screen, or under a bar of macOS's own), a browser's menu at the right (`windowEnd`).
  */
-export const windowBar = "[-webkit-app-region:drag] [&_:is(button,a,input,[role=tab],[draggable=true])]:[-webkit-app-region:no-drag] [&&]:pl-[max(8px,env(titlebar-area-x,0px))] [&&]:pr-[max(8px,calc(100vw_-_env(titlebar-area-x,0px)_-_env(titlebar-area-width,100vw)))]";
+export const windowDrag = "[-webkit-app-region:drag] [&_:is(button,a,input,[role=tab],[draggable=true])]:[-webkit-app-region:no-drag]";
+export const windowEnd = "[&&]:pr-[max(8px,calc(100vw_-_env(titlebar-area-x,0px)_-_env(titlebar-area-width,100vw)))]";
