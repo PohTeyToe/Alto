@@ -2772,12 +2772,13 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   }, [worker]);
   useEffect(() => {
     if (!state) return;
-    const authors = [...(state.peers ?? []).map((p) => p.user), state.author, ...(state.comments ?? []).map((c) => c.author)].filter(Boolean);
+    // The opening read covers this tab even when its presence arrives after the page.
+    const authors = [...(state.peers ?? []).filter((p) => p.id !== tab).map((p) => p.user), state.author, ...(state.comments ?? []).map((c) => c.author)].filter(Boolean);
     const previous = asked.current;
     if (previous && authors.every((id) => byId.has(id) || previous.has(id))) return;
     asked.current = new Set(authors);
     readMembers();
-  }, [state, byId, readMembers]);
+  }, [state, byId, readMembers, tab]);
   /** The people here: one each however many pages they have it open in, this page's own person first. */
   const self = peers.find((p) => p.id === tab)?.user;
   me.user = self ?? "";
