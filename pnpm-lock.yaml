@@ -1828,8 +1828,8 @@ importers:
         specifier: 0.5.5
         version: 0.5.5(hono@4.13.28)(next@16.5.3(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       toolport:
-        specifier: 0.4.4
-        version: 0.4.4
+        specifier: 0.4.5
+        version: 0.4.5
     devDependencies:
       '@types/node':
         specifier: 26.6.12
@@ -5683,16 +5683,6 @@ packages:
   token-types@6.2.1:
     resolution: {integrity: sha512-FxXI5//am2o0yQYSKpBU+suNWz6sQOL4Mtx8joVCQ506nnf8V/S/l+9iSH2FwDLK4EyHHf0eVv6U3P6okpKWdw==}
     engines: {node: '>=14.16'}
-
-  toolport@0.4.4:
-    resolution: {integrity: sha512-+dqOFh3veZSHf8/hUyT2nNmbFBUdK5jN3JAdqlUihXb0P3LXksxHEiYTS8xOatA7T9oHhwdgr0bMdCXmh+5fzw==}
-    engines: {node: '>=20.19.0'}
-    hasBin: true
-    peerDependencies:
-      tsx: ^4.20.6
-    peerDependenciesMeta:
-      tsx:
-        optional: true
 
   toolport@0.4.5:
     resolution: {integrity: sha512-k595puCNrGL+Qg7WPWtXO0nxN9zySviSHjrXVzgb9TtOOvJ988HlkCvwZla/gBCxmYV1DiKe/7d4YqSR28qIGw==}
@@ -9714,10 +9704,6 @@ snapshots:
       '@borewit/text-codec': 0.2.3
       '@tokenizer/token': 1.0.0
       ieee754: 1.2.1
-
-  toolport@0.4.4:
-    dependencies:
-      '@modelcontextprotocol/client': 2.6.0
 
   toolport@0.4.5:
     dependencies:
