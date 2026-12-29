@@ -22,10 +22,10 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { cli, defaultCredentialsFile } from "aui-auth/cli";
+import { defaultCredentialsFile } from "aui-auth/cli";
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { callersMistake } from "./exit.ts";
-import { SignedOut, discoverIssuer, hostIssuer, isLoopback, signInFetch, unstoppable } from "./auth.ts";
+import { SignedOut, discoverIssuer, hostIssuer, isLoopback, keptSignIn, signInFetch } from "./auth.ts";
 import { configDir, readJson } from "./config.ts";
 import { signedInSite } from "./site.ts";
 
@@ -61,7 +61,7 @@ const hostLogin = (host: string, notice?: (line: string) => void) => personalSig
 export async function personalSignIn(host: string, scope: string, file: string, notice?: (line: string) => void) {
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host));
   if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}. Host actions only work on a personal host, one that signs you in itself (like Alto on a Mac).`);
-  return cli({ issuer: host, clientId: host, app: host, audience: host, scope, file, fetch: signInFetch(host, fetch, undefined, notice) });
+  return keptSignIn({ issuer: host, clientId: host, app: host, audience: host, scope, file, fetch: signInFetch(host, fetch, undefined, notice) });
 }
 
 /** The hosts with a host sign-in on this machine (from the hosts this CLI has looked up). */
@@ -76,8 +76,7 @@ export async function hostsCommand(_argv: string[], io: Out): Promise<number> {
 async function call(host: string, method: string, path: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<unknown> {
   const to = `${host}${ACTIONS}${path}`;
   // DPoP and a proof for this very request (a login from before keys: Bearer).
-  const login = await hostLogin(host);
-  const auth = await unstoppable(() => login.headers(method, to));
+  const auth = await (await hostLogin(host)).headers(method, to);
   if (!auth) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: alto host login ${host}`);
   const res = await fetch(to, { method, headers: { ...auth, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;

@@ -81,8 +81,7 @@ async function call(place: Place, path: string, method = "GET", body?: unknown):
   const to = `${host}${place.personal ? HOST_ROUTE : ROUTE}${path}`;
   let auth: Record<string, string>;
   if (place.personal) {
-    const login = await sessionsLogin(host);
-    const headers = await unstoppable(() => login.headers(method, to));
+    const headers = await (await sessionsLogin(host)).headers(method, to);
     if (!headers) throw new SignedOut(host, `Not signed in to ${host} for agent sessions. Run: alto session login --host ${host}`);
     auth = headers;
   } else auth = await deviceHeaders(host, method, to);
