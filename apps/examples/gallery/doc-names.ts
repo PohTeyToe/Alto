@@ -1,4 +1,4 @@
-// How a Docs page (gallery/Docs.tsx) is named: its route from its file, and a heading's id. Plain, so a Node script
+// How a Docs page (gallery/docs.tsx) is named: its route from its file, and a heading's id. Plain, so a Node script
 // (scripts/api-coverage.ts, which checks links to the pages) reads them as the page does.
 
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */

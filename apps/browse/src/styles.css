@@ -283,7 +283,7 @@
   color: var(--ink-2);
 }
 
-/* The Default view: a file's card is an app's start page's (workers/dashboard/src/apps/start/StartPane.tsx). Alto has the file behind this page, on this page's own color, so the page is clear there. */
+/* The Default view: a file's card is an app's start page's (workers/dashboard/src/apps/start/start-pane.tsx). Alto has the file behind this page, on this page's own color, so the page is clear there. */
 body:has(.tiles.cards),
 :is(.panels, .panels-main):has(.tiles.cards) {
   background: none;

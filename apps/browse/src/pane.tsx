@@ -1270,7 +1270,7 @@ function CardLine({ entry }: { entry: Extract<Entry, { kind: "file" }> }) {
   );
 }
 
-/** As a start page's (StartPane.tsx): the file fills its card, as it is now, over its name and where it is, with Pin and More on it under the pointer. In Trash, where none runs, it is its app's icon alone, and so is an app being made: Alto draws only its own (picture.ts drawn). */
+/** As a start page's (start-pane.tsx): the file fills its card, as it is now, over its name and where it is, with Pin and More on it under the pointer. In Trash, where none runs, it is its app's icon alone, and so is an app being made: Alto draws only its own (picture.ts drawn). */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);

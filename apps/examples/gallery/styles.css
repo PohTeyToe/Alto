@@ -819,7 +819,7 @@ code {
 .shell-row[data-role="read"] .shell-mark[data-state="done"] {
   color: var(--muted);
 }
-/* A command Bakeoff recorded (Transcript.tsx useStatementBoxes), under its text: one that failed faintly red, the one
+/* A command Bakeoff recorded (transcript.tsx useStatementBoxes), under its text: one that failed faintly red, the one
    under the pointer tinted. Its call as a whole has no hover of its own. */
 .statement {
   position: absolute;
@@ -844,7 +844,7 @@ code {
 .shell-row[data-statements] .shell-command[data-hover] {
   cursor: pointer;
 }
-/* Indent guides (Transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command;
+/* Indent guides (transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command;
    along a heredoc diff's outer column, the same 1px line turns green for additions and red for deletions. */
 .indent-guide {
   position: absolute;
@@ -910,7 +910,7 @@ code {
 .call-one[data-failed] .call-line {
   color: var(--danger);
 }
-/* A call's response: Radix's popover (Transcript.tsx Response), a card under (or over) what was clicked, its output
+/* A call's response: Radix's popover (transcript.tsx Response), a card under (or over) what was clicked, its output
    scrolling inside, an arrow at what it points to. Nothing behind it dims. */
 .response-popover {
   z-index: 20;

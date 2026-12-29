@@ -78,7 +78,7 @@ export function validStroke(s: unknown): s is Stroke {
   );
 }
 
-// What the commands do to a board. The page does the same before the board answers (App.tsx optimistic), so what it shows
+// What the commands do to a board. The page does the same before the board answers (app.tsx optimistic), so what it shows
 // and what the board does with the next press can't differ.
 
 /** A finished stroke goes on the board, and is no longer in progress. "full": there is no room for it; "had": it is there. */

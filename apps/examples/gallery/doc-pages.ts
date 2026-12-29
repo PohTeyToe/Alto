@@ -5,7 +5,7 @@
 // .md link fails the build. Headings get ids (doc-names.ts headingId). `<!-- diagram:<name> -->` puts gallery/docs/
 // <name>.svg there, and a ```dock block is a row of app icons from gallery/icons/apps/.
 //
-// The gallery owns this: its page (Docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
+// The gallery owns this: its page (docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
 import { PAGE_FILE, breakableCode, docTitle, headingId } from "./doc-names.ts";

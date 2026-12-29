@@ -9,7 +9,7 @@ import { rebase } from "alto-ui/rebase";
 export const TYPES = ["paragraph", "h1", "h2", "h3", "check", "bullet", "numbered", "quote", "callout", "code", "divider", "table"] as const;
 export const MARKS = ["bold", "italic", "underline", "strike", "code"] as const;
 
-/** One block, as Base's DocEditor holds it (src/base/DocEditor.tsx, DocBlock). */
+/** One block, as Base's DocEditor holds it (src/base/doc-editor.tsx, DocBlock). */
 export type Block = {
   id: string;
   type: (typeof TYPES)[number];
