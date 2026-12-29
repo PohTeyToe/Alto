@@ -27,7 +27,7 @@ const SANDBOX_PAGE = join(API_DIR, "web-sandbox.md");
 
 const PROTOCOL_FILES = [
   "workers/sandbox/src",
-  "packages/host/src",
+  "packages/shell/src",
   "packages/sdk/src/index.ts",
   "packages/sdk/src/language-model.ts",
   "packages/sdk/src/parent-origin.ts",

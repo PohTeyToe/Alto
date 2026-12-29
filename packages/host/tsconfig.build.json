@@ -3,11 +3,14 @@
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
-    "emitDeclarationOnly": true,
-    "rewriteRelativeImportExtensions": true,
-    "rootDir": "../..",
-    "outDir": "dist/types",
-    "types": ["node"]
+    "noResolve": true,
+    "noCheck": true,
+    "allowImportingTsExtensions": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "lib": ["ES2023"],
+    "types": []
   },
+  "files": [],
   "include": ["src"]
 }

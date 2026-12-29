@@ -45,7 +45,7 @@ This is for the team, as the app is published under Alto’s name. To publish an
 
 The [guides](apps/examples/gallery/docs) and [reference](apps/examples/gallery/api) feed the website and the Alto examples app. [How to edit and check the docs](apps/examples/README.md#edit-the-docs).
 
-Workspace apps import [`@alto-os/sdk`](packages/sdk) and [`@alto-os/host`](packages/host) from source. Use `pnpm client:build` and `pnpm host:build` for the compiled packages. The [npm workflow](.github/workflows/npm-publish.yml) publishes new 0.0.x patch versions from main. The [downloadable projects](apps/examples/gallery/published.ts) track published versions separately.
+Workspace apps import [`@alto-os/sdk`](packages/sdk) and [`@alto-os/shell`](packages/shell) from source. Use `pnpm client:build` and `pnpm shell:build` for the compiled packages. The [npm workflow](.github/workflows/npm-publish.yml) publishes new 0.0.x patch versions from main. The [downloadable projects](apps/examples/gallery/published.ts) track published versions separately.
 
 ## Report a problem
 

@@ -87,7 +87,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
       const [went] = await connectPrompts.ask({
         host: new URL(host).host,
         reason: word!,
-        // The host's own sign-in, in this tab (@alto-os/host's DbatBroker.signIn); back to this page after.
+        // The host's own sign-in, in this tab (@alto-os/shell's DbatBroker.signIn); back to this page after.
         go: () => {
           try {
             sessionStorage.setItem(RETURN_KEY, returnNote(location.pathname + location.search + location.hash, Date.now(), host));

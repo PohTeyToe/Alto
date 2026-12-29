@@ -5,7 +5,7 @@
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify) or no longer packs, or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/identity/did/did-alias.ts, or casts a DID from
-# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside fork-flow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
+# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside fork-flow.tsx, or changes @alto-os/shell's boot messages without a new version, or pastes a kit token's value into the shell's
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/checks/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
 # can't read it (scripts/checks/check-class-words.mjs), or changes the kit with a piece a server can't render (apps/registry/check.ts), or reads a key's isComposing outside packages/ui/src/keys.ts, or looks for the kit's dialogs by dialog[open], or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer
@@ -146,13 +146,13 @@ while read -r _ local_sha remote_ref remote_sha; do
     echo "$raw" >&2
     status=1
   fi
-  # What @alto-os/host sends the sandbox's boot page (its alto:* messages, in packages/host/src and the dashboard's
+  # What @alto-os/shell sends the sandbox's boot page (its alto:* messages, in packages/shell/src and the dashboard's
   # sandbox-frame.ts it bundles) changes only with a new version of the package: an installed host keeps sending the
   # old shape until it is updated, so a change to it is a release (h_oRkx5fZAQ-hY: 0.0.2 kept the copy key in the URL).
   case $remote_sha in *[!0]*)
-    if git diff "$remote_sha" "$local_sha" -- packages/host/src workers/dashboard/src/runtime/sandbox/sandbox-frame.ts | grep -qE '^[+-].*type: "alto:(ready|load|load-url|load-range|open|prepare|remote|stage|staged|erase|erased|keep-salt|salt|error)"' &&
-      ! git diff "$remote_sha" "$local_sha" -- packages/host/package.json | grep -qE '^\+\s*"version":'; then
-      echo "pre-push: the boot or erase messages @alto-os/host sends changed; bump packages/host/package.json's version (and its CHANGELOG.md) in the same push, so a host gets the new shape as a release." >&2
+    if git diff "$remote_sha" "$local_sha" -- packages/shell/src workers/dashboard/src/runtime/sandbox/sandbox-frame.ts | grep -qE '^[+-].*type: "alto:(ready|load|load-url|load-range|open|prepare|remote|stage|staged|erase|erased|keep-salt|salt|error)"' &&
+      ! git diff "$remote_sha" "$local_sha" -- packages/shell/package.json | grep -qE '^\+\s*"version":'; then
+      echo "pre-push: the boot or erase messages @alto-os/shell sends changed; bump packages/shell/package.json's version (and its CHANGELOG.md) in the same push, so a host gets the new shape as a release." >&2
       status=1
     fi ;;
   esac

@@ -7,7 +7,7 @@
 //   only there: signed out they answer 401 sign-in-required (the client shows
 //   "Sign in to continue"), and with the cloud down or absent 503
 //   cloud-unavailable. Only with no Alto shell (a tab of its own, or a
-//   site's embed through @alto-os/host) does the page run the same module itself
+//   site's embed through @alto-os/shell) does the page run the same module itself
 //   (/_alto/server.js, `export default { fetch }`).
 // - Requests to the Vercel AI Gateway with Alto's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
@@ -40,7 +40,7 @@ let server: Promise<Server> | undefined;
 const local = () => (server ??= import(SERVER_URL).then((m: { default: Server }) => m.default));
 
 /**
- * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/host says `site` in
+ * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/shell says `site` in
  * its hello. Alto's shell always answers hello, as itself (one that doesn't answer counts as the shell: its requests
  * then fail as the cloud's).
  */

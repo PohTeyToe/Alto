@@ -1,8 +1,8 @@
-// Shared sandbox iframe core for both Alto's shell (sandbox.ts, origins.ts) and @alto-os/host
+// Shared sandbox iframe core for both Alto's shell (sandbox.ts, origins.ts) and @alto-os/shell
 // (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + alto:empty fallback, hidden boot
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
-// Shared by dashboard and @alto-os/host, so it imports only from lightweight local/swbn/ helpers.
+// Shared by dashboard and @alto-os/shell, so it imports only from lightweight local/swbn/ helpers.
 import { watchColorScheme, type ColorSchemePreference } from "../../lib/color-scheme.ts";
 import { openExternal } from "../../lib/external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../../sandbox/src/config.ts";
@@ -13,7 +13,7 @@ import { hex } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
 
 /**
- * The iframe's sandbox flags: shared by Alto app frames, hidden boot frames, and @alto-os/host embeds.
+ * The iframe's sandbox flags: shared by Alto app frames, hidden boot frames, and @alto-os/shell embeds.
  * `allow-downloads`: an app hands the person a file (a link with `download`), e.g. a file kept in its blob storage.
  * `allow-popups-to-escape-sandbox`: a popup the app opens (a developer's own sign-in page) runs as that site does
  * anywhere. `allow-storage-access-by-user-activation`: a developer's frame in the app may
@@ -81,7 +81,7 @@ export function warmSandboxOrigin(keepOrigin: string): void {
 
 /** How often in a row a frame may answer that its origin holds no app, before it is an error (createSandboxFrame). */
 const MAX_EMPTY = 4;
-/** The error then, in words for any page that frames an app (@alto-os/host too): the browser's doing only where the files were gone. */
+/** The error then, in words for any page that frames an app (@alto-os/shell too): the browser's doing only where the files were gone. */
 const stuck = (reason: EmptyReason | "unknown"): BootErrorData & { code: StuckCode } =>
   reason === "missing"
     ? { code: "not-kept", message: "This browser window isn't keeping the app's files, so the app can't open here. Private windows can do that. Open this page in a normal window, or reload it to try again." }
@@ -400,7 +400,7 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
 /**
  * Opens a sandbox boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with
  * the first message whose type is in `until` (an alto:error rejects). Shared by the dashboard and
- * @alto-os/host.
+ * @alto-os/shell.
  *
  * A stale boot page's refusal (staleBootPage) opens the frame once more, a second later, and `start` sends again to
  * the fresh page (to the stale one its transfers were copies, so they still hold). Any other page's is the answer.

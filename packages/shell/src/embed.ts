@@ -132,7 +132,7 @@ export interface EmbedOptions {
    * shared with the page's own sendBeacon and keepalive fetches, has room; otherwise, or when one fails, as plain
    * requests, which a closing page may lose. A batch whose answer was lost after it arrived may arrive twice.
    * Missing: nothing is sent.
-   * `readErrorReports` (@alto-os/host/server) checks a body.
+   * `readErrorReports` (@alto-os/shell/server) checks a body.
    */
   forwardErrors?: string | URL;
   /**

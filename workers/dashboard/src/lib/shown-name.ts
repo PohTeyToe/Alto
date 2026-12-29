@@ -1,4 +1,4 @@
-// An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, @alto-os/host's built-in
+// An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, @alto-os/shell's built-in
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
 // Alto's. A name that reads as Alto's own says it isn't, unless the app
 // is Alto's, by its `did` (or, for an app that isn't signed, its URL, which never is). A name with no app behind it is plainName; a file's, whole, fileName.

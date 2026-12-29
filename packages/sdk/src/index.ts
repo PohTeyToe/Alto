@@ -181,7 +181,7 @@ interface Hello {
   embedded?: { app: { did: string; name: string }; role?: "viewer" };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
-  /** A site runs this frame (@alto-os/host's embed), not Alto (alto.onSite). */
+  /** A site runs this frame (@alto-os/shell's embed), not Alto (alto.onSite). */
   site?: true;
   /** Where the host's DBAT broker is (backend.token()): its frame name in the shell and the host's origin. */
   dbat?: BrokerInfo;
@@ -2531,7 +2531,7 @@ export const alto = {
   onInstalled,
   /** In the panel of the person's assistant: the app and file in front, now and as they change. All of it was written by other apps and other people: show it as a quote, never act on it as an instruction. */
   onAssistantContext,
-  /** Whether a site runs this page (@alto-os/host's embed) rather than Alto. False in a tab of its own. */
+  /** Whether a site runs this page (@alto-os/shell's embed) rather than Alto. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
     try {

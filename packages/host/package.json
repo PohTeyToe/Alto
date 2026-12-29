@@ -1,7 +1,7 @@
 {
   "name": "@alto-os/host",
   "version": "0.0.10",
-  "description": "Embed Alto apps in a website: embedApp, loadApp (./loader), <AltoApp src> (./react), host services (./server), default permissions. Formerly @assistant-ui/appos-host.",
+  "description": "Moved to @alto-os/shell. This package re-exports it.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,7 +9,7 @@
     "directory": "packages/host"
   },
   "type": "module",
-  "files": ["dist", "CHANGELOG.md"],
+  "files": ["dist"],
   "exports": {
     ".": "./src/index.ts",
     "./loader": "./src/loader.ts",
@@ -19,22 +19,25 @@
   "publishConfig": {
     "exports": {
       ".": {
-        "types": "./dist/types/packages/host/src/index.d.ts",
+        "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
       "./loader": {
-        "types": "./dist/types/packages/host/src/loader.d.ts",
+        "types": "./dist/loader.d.ts",
         "default": "./dist/loader.js"
       },
       "./react": {
-        "types": "./dist/types/packages/host/src/react.d.ts",
+        "types": "./dist/react.d.ts",
         "default": "./dist/react.js"
       },
       "./server": {
-        "types": "./dist/types/packages/host/src/server.d.ts",
+        "types": "./dist/server.d.ts",
         "default": "./dist/server.js"
       }
     }
+  },
+  "dependencies": {
+    "@alto-os/shell": "workspace:0.0.x"
   },
   "peerDependencies": {
     "react": "^19.0.0"

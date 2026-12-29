@@ -161,7 +161,7 @@ downloaded whole the first time the guest reads it, then kept on the device. Bui
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. Alto's release job on the Mac mini builds
 each before it publishes, again only when its source changed. A site's
-embed (`@alto-os/host`), the local dev relay (`alto push`) and `alto dev` take the
+embed (`@alto-os/shell`), the local dev relay (`alto push`) and `alto dev` take the
 bundle whole.
 
 Extensions, built-in ones too, run on the app's companion origin
@@ -180,7 +180,7 @@ frame of the app's page on the app's origin, which the sandbox lets run
 (`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
 too.
 
-Embedded by a site (@alto-os/host), the app opens a workspace the page sends
+Embedded by a site (@alto-os/shell), the app opens a workspace the page sends
 (`src/seed.ts`):
 
 1. The app posts `{ type: "code:ready" }` to its parent.

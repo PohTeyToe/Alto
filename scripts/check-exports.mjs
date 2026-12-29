@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Each published package exports the names Simon approved, no more and no fewer. A published package is one under
-// packages/ that isn't private and has an `exports` map (@alto-os/sdk and @alto-os/host); its
-// publishConfig.exports, when it has them, are what npm gets. Its public-exports.json holds,
-// per entry of `exports`, the `approved` names: the names npm has (seeded from @assistant-ui/appos 0.0.2's tarball)
+// packages/ that isn't private and has an `exports` map (@alto-os/sdk, @alto-os/shell and
+// @alto-os/host, its old name, which re-exports it); its publishConfig.exports, when it has them, are what npm gets. Its
+// public-exports.json holds, per entry of `exports`, the `approved` names: the names npm has (seeded from @assistant-ui/appos 0.0.2's tarball)
 // and the changes Simon approved since. A name added to or removed from an entry fails the check until the export is
 // undone or Simon approves the change to that file: changing `approved` is the approval. A name waiting on a decision
 // of his is listed under `pending`, by entry, with where he decides it: the check passes on it and lists it, and
@@ -14,7 +14,7 @@
 // (tsconfig.build.json's rootDir and outDir), and that source's export statements are read, `export *` followed.
 //
 //   node scripts/check-exports.mjs [<commit>]              every difference fails (pre-push)
-//   node scripts/check-exports.mjs [<commit>] --publish=packages/host   that package's pending names fail too
+//   node scripts/check-exports.mjs [<commit>] --publish=packages/shell   that package's pending names fail too
 //                                                          (npm-publish.yml, per package)
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
@@ -26,7 +26,7 @@ const APPROVED = "public-exports.json";
 /**
  * The names a module exports, `export *` followed (`default` excepted, as ES modules do). `read(path)` gives a
  * repo-relative file's text, or undefined. Throws for what it can't list: a file it can't read or parse, `export =`,
- * or an `export *` from a package.
+ * or an `export *` from a package that isn't one of this repo's.
  */
 function moduleNames(file, read, seen = new Set()) {
   if (seen.has(file)) return new Set();
@@ -64,8 +64,14 @@ function bindingNames(pattern) {
   return [];
 }
 
-/** A relative specifier's file, as TypeScript looks for it: as written, then by extension, then an index file. */
+/**
+ * A relative specifier's file, as TypeScript looks for it: as written, then by extension, then an index file. For an
+ * entry of a package in this repo (@alto-os/host re-exports @alto-os/shell), the source its `exports` name.
+ */
 function resolveModule(from, specifier, read) {
+  const [, pkg, entry = ""] = /^@alto-os\/([\w-]+)(\/.+)?$/.exec(specifier) ?? [];
+  const source = pkg && JSON.parse(read(`packages/${pkg}/package.json`) ?? "null")?.exports?.[`.${entry}`];
+  if (typeof source === "string") return posix.join("packages", pkg, source);
   if (!specifier.startsWith(".")) throw new Error(`${from}: export * from "${specifier}" re-exports a package, whose names can't be listed here`);
   const base = posix.join(posix.dirname(from), specifier);
   const stem = base.replace(/\.[cm]?js$/, "");

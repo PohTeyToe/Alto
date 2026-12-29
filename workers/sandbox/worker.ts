@@ -15,7 +15,7 @@ interface Env {
 
 /**
  * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (Alto, sites and apps,
- * @alto-os/host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
+ * @alto-os/shell; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
  * runs only on the origin made for its parent. A companion origin's page (src/companion.ts)
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
  * boot page frames the app's companion origin to erase it with the app (boot.ts) and the page's copy of the app's old

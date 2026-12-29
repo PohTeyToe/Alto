@@ -176,13 +176,13 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 /**
  * Whether a copy of `id` takes its page's salt (labelInSalted): only a signed app's, named by its DID. An app from a URL
  * or an unsigned bundle runs on labelIn(its URL, the page) even where the page brings a salt. The one rule for the
- * sandbox (boot.ts), Alto (origins.ts) and @alto-os/host (copies.ts).
+ * sandbox (boot.ts), Alto (origins.ts) and @alto-os/shell (copies.ts).
  */
 export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
  * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/lib/origins.ts; any site's
- * `salt`, @alto-os/host): labelInChain on the chain from the page's origin and the app's key from that salt
+ * `salt`, @alto-os/shell): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.
  */
@@ -294,7 +294,7 @@ export async function provesOrigin(origin: string, proof: unknown, sandboxes: st
 }
 
 /**
- * The identity of an unsigned .wbn served at `raw` (@alto-os/host embeds): its
+ * The identity of an unsigned .wbn served at `raw` (@alto-os/shell embeds): its
  * URL without query or fragment. Only https, or http on localhost, *.localhost or 127.0.0.1 for dev (the sandbox's
  * LOCAL_HTTP_HOSTS, and an app's own origin in a local sandbox); its origin label is labelForUrl of it. Undefined if
  * not allowed.
@@ -506,7 +506,7 @@ function publisherUnreachable(id: string): string {
 export interface Trust {
   identity?: VerifiedIdentity;
   /**
-   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/host's copies.ts sends
+   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/shell's copies.ts sends
    * it back as alto:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
    * stageApp learns the running build another way.
    */

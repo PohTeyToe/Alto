@@ -1,9 +1,15 @@
-# @alto-os/host
+# @alto-os/shell
 
-Versions below 0.0.1 (0.0.51 and down) were published as `@assistant-ui/appos-host`, and spoke the names of their
-time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths. Their entries below use Alto's names
-for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
-`/__appos/` paths; 0.0.2 renamed them.
+Versions up to 0.0.10 were published as `@alto-os/host`. Those below 0.0.1 (0.0.51 and down) were published as
+`@assistant-ui/appos-host`, and spoke the names of their time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and
+`/__appos/` paths. Their entries below use Alto's names for the same things. 0.0.1 still had `<AppOSApp>`
+(`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
+
+## 0.0.11
+
+- The package is `@alto-os/shell`; it was `@alto-os/host`. The exports, the entry points and what a page has stored are
+  the same: install it and change the name in your imports.
+- AI spending limits count an answer's length by the same rule as Alto.
 
 ## 0.0.10
 

@@ -119,7 +119,7 @@ export interface FramePresses {
  * browser says of any message sent that way whether the person just pressed in the frame it is from. The page can repeat
  * it, never make it up. A message that itself needs a press (alto:save-key) is sent that way too: a check here can only be as
  * strict as what the page's script tells, and an older script may still run once after a release. Windows of one app count as one, and a press in an app that a page has inside itself
- * (@alto-os/host) counts for that page too; one Alto shows over it (embeds.ts) is a frame beside it, and doesn't.
+ * (@alto-os/shell) counts for that page too; one Alto shows over it (embeds.ts) is a frame beside it, and doesn't.
  *
  * Where the browser says nothing of the kind (Safari, Firefox), what Alto's page knows itself does (Watch below): alto:pressed
  * then only says when to look.

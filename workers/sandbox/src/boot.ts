@@ -55,7 +55,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    alto:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  alto:error { message, code }
 //   parent -> boot    alto:stage { bundle, apply, current?, trust? }  an update
-//                     (workers/dashboard/src/apps/updates/updates.ts, @alto-os/host's stageApp): the same checks as
+//                     (workers/dashboard/src/apps/updates/updates.ts, @alto-os/shell's stageApp): the same checks as
 //                     alto:load, and the build must be newer than `current` (the release the parent runs,
 //                     { version, build? }) when it sends one; this origin's own record (checkRan) is checked
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No
@@ -65,7 +65,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
 //   parent -> boot    alto:load-url { bundle, url, path? }  an unsigned
-//                     .wbn (@alto-os/host embeds): `url` must be on the parent's
+//                     .wbn (@alto-os/shell embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. alto:open finds it again by hash.
@@ -98,7 +98,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 // alto:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
 // open). A parent that sends none gets nothing from this origin's identity record: every bundle is checked as on a
 // first install. Which builds may run is this origin's own record instead (checkRan): the parent can't roll a copy back.
-// `trust.highest` is the build that runs there: @alto-os/host's stageApp sends it back as alto:stage's `current`, so it
+// `trust.highest` is the build that runs there: @alto-os/shell's stageApp sends it back as alto:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
 // `bundle` is a signed bundle (.wbn). It is stored only after its
@@ -307,7 +307,7 @@ function fail(origin: string, error: unknown) {
     message = PUBLISHER_UNREACHED;
   }
   say(`Could not load app: ${message}`);
-  // No code means the bundle's host couldn't be read, and only that: @alto-os/host then sends the bundle whole.
+  // No code means the bundle's host couldn't be read, and only that: @alto-os/shell then sends the bundle whole.
   reply(origin, { type: "alto:error", message, code: outage(error) ? undefined : typeof code === "string" ? code : "sandbox" });
 }
 
@@ -583,7 +583,7 @@ window.addEventListener("message", (event) => {
     parent = frameParent(event.origin, window.parent === window.top);
     if ("refused" in parent) {
       say(parent.refused);
-      // Tell the page why, so it can show it (@alto-os/host does).
+      // Tell the page why, so it can show it (@alto-os/shell does).
       reply(event.origin, { type: "alto:error", message: parent.refused, code: "refused-parent" });
       return;
     }

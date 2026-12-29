@@ -3,8 +3,8 @@
 // "HTTP-network-or-cache fetch", step 10). Chromium and WebKit both do, at exactly that: headers don't count, and each
 // frame has a budget of its own, an app's beside the shell's (both seen Dec 28, 2026). So each counts for itself: the
 // shell's reports, and in an app's frame what the SDK saves as the page goes (packages/sdk/src/leaving.ts).
-// What else a frame's scripts send so, this count can't see: a site that embeds apps (@alto-os/host) spends the budget
-// with its own sendBeacon and keepalive fetches, so the embed resends a refused one itself (packages/host/src/embed.ts).
+// What else a frame's scripts send so, this count can't see: a site that embeds apps (@alto-os/shell) spends the budget
+// with its own sendBeacon and keepalive fetches, so the embed resends a refused one itself (packages/shell/src/embed.ts).
 
 /** A frame's keepalive budget: body bytes in flight together. */
 const KEEPALIVE_BYTES = 64 * 1024;

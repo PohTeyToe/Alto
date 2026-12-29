@@ -18,7 +18,7 @@ import { callMeter, withCost } from "../../../../../packages/ai/src/meter";
 import { claudeModel, DEFAULT_MODEL, onlyClaude, otherThanClaude } from "../../../../../packages/ai/src/providers";
 import { fitOutput } from "../../../../../packages/ai/src/output";
 import { holdSpend, limitMicros, overLimitMessage } from "../../../../../packages/ai/src/limits";
-// The same option rules as every @alto-os/host shell.
+// The same option rules as every page that runs apps with @alto-os/shell.
 import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../lib/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */

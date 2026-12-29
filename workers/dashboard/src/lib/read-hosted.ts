@@ -1,7 +1,7 @@
 // What a shell reads of a signed bundle at a URL before it runs it (AUI-745): its head, primary HTML, manifest, name
 // and icon, each checked against the bundle's signed file list. The sandbox reads and streams the bundle itself.
 //
-// Shared by Alto's shell and @alto-os/host, so it imports only from swbn/ and bundle-meta.
+// Shared by Alto's shell and @alto-os/shell, so it imports only from swbn/ and bundle-meta.
 import { bundleMeta, iconDataUrl } from "./bundle-meta";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, manifestPaths, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";

@@ -1,4 +1,4 @@
-// Builds dist/ (`pnpm host:build`): @alto-os/host imports Alto's
+// Builds dist/ (`pnpm shell:build`): @alto-os/shell imports Alto's
 // own packages/app-bundle/src (bundle verification, identity), so the published package
 // carries a bundle of it. dist/ is a build output: npm Publish builds it
 // before it packs.
