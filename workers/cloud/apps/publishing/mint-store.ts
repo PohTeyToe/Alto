@@ -325,7 +325,7 @@ export class MintStore extends DurableObject<MintEnv> {
       case "store":
         return { slug: store.slug, created: store.created, catalog: catalogUrl(mintOrigin(this.env), store.slug) };
       case "apps":
-        return { apps: this.#apps() };
+        return { apps: this.#appRows().map((r) => this.#listed(r)) };
       case "app": {
         const app = this.#app(checkSlug("app", i.app));
         return { app: this.#listed(app), deployments: this.#deployments(app.slug).map((d) => ({ ...d, links: this.#links(app.slug, d.hash) })), promotions: this.#promotions(app.slug) };
@@ -1150,10 +1150,6 @@ export class MintStore extends DurableObject<MintEnv> {
 
   #appRows(): AppRow[] {
     return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down, once FROM apps ORDER BY slug`).toArray() as never;
-  }
-
-  #apps(): MintApp[] {
-    return this.#appRows().map((r) => this.#listed(r));
   }
 
   #deployment(id: string): Deployment | undefined {
