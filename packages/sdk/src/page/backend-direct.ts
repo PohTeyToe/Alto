@@ -5,7 +5,7 @@ import { CloudError } from "./cloud-error.ts";
 import { originProof, PERSON_MS, ask } from "./shell-ask.ts";
 import { type Hello, getHello } from "./hello.ts";
 import { liveWorkerPathOf, explain } from "./sheets.ts";
-import { alto } from "../index.ts";
+import { reportError } from "./report-error.ts";
 
 /**
  * What this frame keeps per host its own calls reach (by CallTarget.to: a file, "server" or "site"): where that host's
@@ -63,7 +63,7 @@ export async function directBackend(h: Hello, path: string): Promise<DirectBacke
     throw new CloudError("no-broker", "Alto can't reach this app's data. Sign in and try again.", signedOut ? 401 : 0);
   }
   if ("refused" in to) {
-    alto.reportError("dbat-wrong-host");
+    reportError("dbat-wrong-host");
     throw new CloudError("wrong-host", "The shell named a broker on another host than the one this call goes to, so the app doesn't send it there.");
   }
   const st = stateOf(target);

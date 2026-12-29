@@ -33,6 +33,7 @@ import { experimentalAssistant } from "./experimental-assistant.ts";
 import { controlCall, directSocket } from "./page/dbat.ts";
 import { leaving } from "./page/leaving.ts";
 import { CloudError } from "./page/cloud-error.ts";
+import { reportError } from "./page/report-error.ts";
 import { nextSeq, PERSON_MS, ask, ON_RESTART, restartListeners, mayRestart, tell } from "./page/shell-ask.ts";
 import { getHello, removedListeners, removedSeen, deliverRemoved } from "./page/hello.ts";
 import { type Linkable, type AppFile, type IndexedFolder, type FileIndex, type TrashedFile, type LiveFile, openFiles } from "./page/files.ts";
@@ -645,10 +646,7 @@ export const alto = {
    * ("runs-didnt-load"); `error` is what was thrown or shown, of which only its first line goes. Never put what people
    * wrote in either. Nothing comes back; outside a shell it does nothing (alto:error-report).
    */
-  reportError(code: string, error?: unknown): void {
-    const message = error === undefined ? "" : error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    tell("alto:error-report", { report: { code, message, route: location.pathname } });
-  },
+  reportError,
   /** Another app's page in this one: embed(slot, did, path); see alto.embeddable in that app's manifest. */
   embed,
   /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see alto.embeddableFiles in that app's manifest. */

@@ -2,7 +2,8 @@
 // own, so a page can load it without the server's half.
 import { type Statewire } from "statewire";
 import { StatewireHttp } from "statewire/http";
-import { alto, type LiveWorker } from "../index.ts";
+import { type LiveWorker } from "../page/live-workers.ts";
+import { reportError } from "../page/report-error.ts";
 import { statewireFetch } from "./statewire-socket.ts";
 
 type HttpOptions = Parameters<typeof StatewireHttp>[0];
@@ -41,7 +42,7 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
       // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says. A file
       // deleted while its page was open ends so, and is no error.
       if (connection.status === "stopped" && !(deleted && connection.message === "HTTP 404"))
-        alto.reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
+        reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
     },
   } as HttpOptions);
 }
