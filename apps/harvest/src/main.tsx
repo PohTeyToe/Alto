@@ -50,7 +50,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** The item whose reason field is open, the state it would go to, and what's typed so far. */
   const [asking, setAsking] = useState<Asking>();
   const shown = useRef({ source, view });
-  /** How many pages of the tab are on screen: a reload reads as many, so Older's items stay. */
+  /** How many pages of the tab are wanted, the one Older is reading too: a reload reads as many, so Older's items stay. */
   const pages = useRef(1);
   /** The newest read of the tab, and of each item whole: an answer to an older one is dropped, never shown over it. */
   const loads = useRef(0);
@@ -74,8 +74,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** A state's items of a source: most severe first for errors and perf, newest first for review. */
   const itemsPath = (s: Source, state: State, before?: number) => `/items?state=${state}&source=${s}${s === "review" ? "" : "&sort=severity"}${before !== undefined ? `&before=${before}` : ""}`;
 
-  /** Reads the tab again, `count` pages of it. Only this clears `problem`: then all that shows is as it is now. */
-  async function load(s: Source, v: View, count = pages.current) {
+  /** Reads the tab again, every page wanted. Only this clears `problem`: then all that shows is as it is now. */
+  async function load(s: Source, v: View) {
     const n = ++loads.current;
     if (v === "overview") {
       const d = await call<Dashboard>(`/dashboard?source=${s}`);
@@ -83,12 +83,11 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       setBoard(d);
     } else {
       let p = await call<Page>(itemsPath(s, v));
-      for (let n = 1; n < count && p.next !== undefined; n++) {
+      for (let n = 1; n < pages.current && p.next !== undefined; n++) {
         const more = await call<Page>(itemsPath(s, v, p.next));
         p = { ...more, items: [...p.items, ...more.items] };
       }
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
-      pages.current = count;
       setPage(p);
     }
     setReadFor(`${s} ${v}`);
@@ -118,18 +117,22 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     if (page?.next === undefined || view === "overview") return;
     const { source: s, view: v } = shown.current;
     if (v === "overview") return;
+    const elsewhere = () => shown.current.source !== s || shown.current.view !== v;
     // The list read again meanwhile (a change heard): this page goes on from the older list, so the pages are read
     // again, one more of them, against the list as it is now.
     const n = loads.current;
+    pages.current++;
     try {
       // The list may be behind: all of it again, with the older page.
-      if (problem) return await load(s, v, pages.current + 1);
+      if (problem) return await load(s, v);
       const more = await call<Page>(itemsPath(s, v, page.next));
-      if (shown.current.source !== s || shown.current.view !== v) return;
-      pages.current++;
+      if (elsewhere()) return;
       if (n !== loads.current) return await load(s, v);
-      setPage({ ...more, items: [...page.items, ...more.items] });
+      // A read that began before this one and is through has this page.
+      setPage((now) => (now === page ? { ...more, items: [...page.items, ...more.items] } : now));
     } catch (e) {
+      if (elsewhere()) return;
+      pages.current = Math.max(1, pages.current - 1);
       setProblem(errorText(e));
     }
   }
