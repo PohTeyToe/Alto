@@ -4,7 +4,7 @@ import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
 import { SESSION_ID } from "../../agents/sessions/protocol";
-import { randomId, timingSafeEqual } from "../../b64";
+import { randomId } from "../../b64";
 import { firstSecret } from "../../ai-keys";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
@@ -30,8 +30,8 @@ import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefu
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
 import { RunnerCallerLinks } from "./runner-caller-links";
-import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../platform/bodies";
+import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
+import { cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
@@ -47,7 +47,7 @@ import { RunnerOAuth } from "./runner-oauth";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../identity/auth/signed-url";
 import { drop, endable, isLongLived } from "../../platform/streams";
 import { cleanImage, cleanName } from "../../identity/auth/token";
-import { NO_STORE, fail, json } from "../../answers";
+import { fail, json } from "../../answers";
 import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
@@ -64,7 +64,6 @@ import {
   CALLER_TICKET_MS,
   agentRefused,
   appAnswer,
-  appHeaders,
   bodyBytes,
   fromRefused,
   isAgentCall,
@@ -84,6 +83,7 @@ import { overFiles } from "../../platform/quota";
 import { urlKey } from "../../identity/keys";
 import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
+import { RunnerNoSignIn } from "./runner-no-sign-in";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
@@ -5015,71 +5015,33 @@ export class AppRunner extends DurableObject<Env> {
     return `${address}${clean}?${SIG_PARAM}=${sig}`;
   }
 
-  /**
-   * A GET or HEAD at a signed URL (AppEntry #atAddress checked the signature, the path and the expiry), while the file
-   * is open to the web under the grant it was signed under. It reaches the app's fetch() with no user: the runtime's
-   * caller() says { roles: [], signed: true }. Headers as the open web's: the client's own, minus cookies and anything
-   * x-alto-*. An event stream it answers ends when the URL expires, or when the file is closed to the web.
-   */
-  async #signedRequest(request: Request, call: Call): Promise<Response> {
-    const meta = this.#meta();
-    const running = this.#running();
-    const exp = call.signed?.exp;
-    if (!meta || meta.deleted !== undefined || typeof exp !== "number" || meta.app !== call.app || meta.className !== call.target.className || call.target.call !== undefined || !running?.backend?.classes.includes(meta.className)) {
-      return signedOut();
-    }
-    const grant = await this.#openWebGrant();
-    if (!grant || grant.at !== call.signed?.grant) return signedOut();
-    if (request.method !== "GET" && request.method !== "HEAD") return signedOut();
-    if (this.#over("signed-rate", 60_000, LIMITS.openWebPerMinute)) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
-    await this.#deliverAccess();
-    const url = new URL(request.url);
-    url.pathname = call.target.path;
-    url.search = "";
-    const headers = appHeaders(request.headers);
-    headers.set("x-alto-signed", "1");
-    const res = appAnswer(await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" }))));
-    // An event stream ends when the URL does, as an agent's ends with its token, or when the file is closed to the web.
-    return this.#webAnswer(res, grant.at, exp * 1000);
+  readonly #noSignIn = new RunnerNoSignIn({
+    meta: () => this.#meta(),
+    running: () => this.#running(),
+    webhookKey: () => this.#kv.get<string>("hook"),
+    openWebGrant: () => this.#openWebGrant(),
+    over: (key, ms, limit) => this.#over(key, ms, limit),
+    deliverAccess: () => this.#deliverAccess(),
+    deliverSessionEvents: () => this.#deliverSessionEvents(),
+    fetch: (request) => this.#withFacet((facet) => facet.fetch(request())),
+    webAnswer: (res, at, until) => this.#webAnswer(res, at, until),
+    measure: () => this.#measure(),
+    streamIn: (request, limit) => this.#streamIn(request, limit),
+    changesFirst: () => this.#changesFirst(),
+    fetchIn: (url, method, headers, body) => this.#fetchIn(url, method, headers, body),
+    noteChange: () => this.#noteChange(),
+  });
+
+  #signedRequest(request: Request, call: Call): Promise<Response> {
+    return this.#noSignIn.signedRequest(request, call);
   }
 
-  /**
-   * A delivery to the LiveWorker's webhook URL (ShellEntry, POST /hook/…). Only a
-   * LiveWorker open to the web that asked for its URL has one; a wrong key, a LiveWorker that never asked or was
-   * closed, a deleted one and an unknown one all answer the same 404. The app's onWebhook runs with no caller.
-   */
-  async #webhook(request: Request, key: string): Promise<Response> {
-    const none = () => fail("not-found", "No such webhook.", 404);
-    const meta = this.#meta();
-    const want = this.#kv.get<string>("hook");
-    if (!meta || meta.deleted !== undefined || !want || !timingSafeEqual(key, want) || !this.#running()) return none();
-    if (!(await this.#openWebGrant())) return none();
-    if (this.#over("hook-rate", 60_000, LIMITS.webhooksPerMinute)) return fail("rate-limited", "Too many webhook deliveries; try again in a minute.", 429, {});
-    const body = await readRequestCapped(request, LIMITS.requestBytes);
-    if (!body) return fail("too-big", "Webhook bodies are capped at 1 MB.", 413);
-    const headers = appHeaders(request.headers);
-    headers.delete("content-length");
-    headers.set("x-alto-webhook", "1");
-    const started = Date.now();
-    let res: Response;
-    try {
-      res = await this.#withFacet((facet) =>
-        facet.fetch(new Request("https://actor.invalid/_webhook", { method: "POST", headers, body })),
-      );
-    } catch (e) {
-      if (e instanceof FileGone) return none();
-      // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runtime/runner/runner-reset.ts).
-      const cut = isRestart(e);
-      log(cut ? "webhook-cut" : "webhook-error", { app: meta.app, message: e instanceof Error ? e.message.slice(0, cut ? 200 : undefined) : String(e) });
-      res = cut ? resetAnswer(request.method, e instanceof CallUnrun) : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
-    }
-    log("request", { app: meta.app, kind: "webhook", class: meta.className, status: res.status, ms: Date.now() - started });
-    // The sender learns the status and a short body; nothing the app set in headers goes out. Only that much of the
-    // app's answer is read: one that is big or never ends is cancelled past it, not held in this runner's memory.
-    const text = await readTextStart(res.body, 2000).catch(() => "");
-    const out = new Response(text, { status: res.status, headers: { "Content-Type": res.headers.get("content-type") ?? "text/plain", ...NO_STORE } });
-    if (res.headers.has(RUNNER_RESET)) out.headers.set("Retry-After", "1");
-    return out;
+  #webhook(request: Request, key: string): Promise<Response> {
+    return this.#noSignIn.webhook(request, key);
+  }
+
+  #openWebRequest(request: Request, call: Call): Promise<Response> {
+    return this.#noSignIn.openWebRequest(request, call);
   }
 
   // --- Open to the web
@@ -5144,43 +5106,6 @@ export class AppRunner extends DurableObject<Env> {
     await this.#index(meta, "web");
     log("open-web", { app: meta.app, class: meta.className, open: body.open });
     return json({ openWeb: await this.#openWebState(meta) });
-  }
-
-  /**
-   * A request from the open web (AppEntry #atAddress: no platform sign-in). It reaches the app's fetch() only when the
-   * owner opened this file and the running build declares alto.openWeb; anything else gets the same 401 as before.
-   * It carries no identity header, so the app sees nobody the platform vouches for (caller() is
-   * { roles: [], web: true }), and Authorization arrives untouched for the app to check. The body streams through
-   * up to the build's alto.openWeb.maxBody.
-   */
-  async #openWebRequest(request: Request, call: Call): Promise<Response> {
-    const meta = this.#meta();
-    const running = this.#running();
-    const limit = running?.openWeb?.maxBody;
-    if (!meta || meta.deleted !== undefined || !limit || meta.app !== call.app || meta.className !== call.target.className || !running.backend?.classes.includes(meta.className)) {
-      return signedOut();
-    }
-    const grant = await this.#openWebGrant();
-    if (!grant) return signedOut();
-    if (this.#over("open-web-rate", 60_000, LIMITS.openWebPerMinute)) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
-    const tooBig = () => fail("too-big", `Requests to this file are capped at ${limit} bytes.`, 413);
-    const write = request.method !== "GET" && request.method !== "HEAD";
-    if (write) await this.#measure();
-    // Streamed, cut at the build's limit: past it, the rest is read before the 413.
-    const body = write ? await this.#streamIn(request, limit) : null;
-    if (body === "over") return tooBig();
-    if (write) await this.#changesFirst();
-    // What changed in who may come in, and what agent sessions told the file, reach the app before this request does.
-    await this.#deliverAccess();
-    await this.#deliverSessionEvents();
-    const url = new URL(request.url);
-    url.pathname = call.target.path;
-    const headers = appHeaders(request.headers, { authorization: true });
-    const res = await this.#fetchIn(url, request.method, headers, body);
-    if (res === "over") return tooBig();
-    if (write) this.#noteChange();
-    // An event stream ends when the file is closed to the web (#openWebCall).
-    return this.#webAnswer(res, grant.at);
   }
 
   /**
