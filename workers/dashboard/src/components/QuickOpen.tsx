@@ -11,7 +11,6 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { FoundPreview } from "./FoundPreview";
-import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
 import { useIsMobile } from "./Panels";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -58,11 +57,11 @@ export type Where = { tab: string | OpenAt } | { path: string } | { settings: Se
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, what its preview is of when not its icon (FoundPreview.tsx), and where it goes. */
-export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; shows?: { app: string } | { file: HomeFile } | { page: string }; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"]; name: string } | IconName; open: () => Promise<Where | undefined> };
+export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; shows?: { app: string } | { file: HomeFile } | { page: string }; icon: { name: string; icon?: string; appKey: string } | IconName; open: () => Promise<Where | undefined> };
 
-/** An app's picture; for a file the icon of its kind, as the sidebar and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
+/** An app's picture, which is its files' too; or for one of Alto's places its icon, in the room the picture would take. */
 export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
-  if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} name={icon.name} size={large ? 40 : 20} /> : <AppIcon {...icon} />;
+  if (typeof icon !== "string") return <AppIcon {...icon} />;
   return (
     <span className="grid flex-none place-items-center w-[var(--icon)] h-[var(--icon)]">
       <Icon name={icon} size={large ? 32 : 16} />
@@ -128,7 +127,7 @@ export function useFound(query: string) {
     ext: shownExtension({ ext: f.app.extension }, f.title),
     meta: `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f)}.`,
     does: `Open in ${f.app.name}`,
-    icon: { file: f.app, name: f.title },
+    icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     shows: { file: f },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));

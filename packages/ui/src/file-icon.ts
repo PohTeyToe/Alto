@@ -1,6 +1,6 @@
 // The icon a file is drawn as: one for each kind of file, by the app it is of. It says the kind of file, never what is
-// in this one. Browse draws its files with it, and so does Alto's shell (its sidebar, tabs, Search, Library, Trash and
-// Home), so a file looks the same in all of them. The icons are Hugeicons', as every icon here is.
+// in this one. For a file with no app's icon to have: one given to a message, or a link whose app has none. A list of
+// files has their apps' icons. The icons are Hugeicons', as every icon here is.
 import {
   BlueprintIcon,
   Brain02Icon,

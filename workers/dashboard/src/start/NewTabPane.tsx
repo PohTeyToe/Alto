@@ -13,7 +13,6 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AltoFace } from "../components/AltoFace";
 import { CreateWidget, type WidgetSize } from "../components/CreateWidget";
 import { AppIcon } from "../components/AppIcon";
-import { FileGlyph } from "../components/Glyph";
 import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
@@ -75,7 +74,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         return tab ? { tab } : undefined;
       },
     });
-    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} name={file.title} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
+    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
     // Which files are an app itself, not a file of it (live-files.ts), or its home file: among what was used last, the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);

@@ -114,7 +114,7 @@ written under it.
 | show numbers | a chart from `diagrammatic`, in `Chart` from `alto-ui/kit/chart`: `Column`, `Line`, `Bar`, `Pie` with `inner`; `Sparkline` and `ProgressRing` on their own. Never drawn by hand, its colors are set, one measure to a chart |
 | show how much happened on each day, over weeks | `ActivityGraph` from `alto-ui/kit/activity-graph`, with a count for each day |
 | lay out an app with a sidebar, details or a drawer | `Panels` from `alto-ui/kit/panels`: `left`, `right`, `bottom`, and `headers`. It has the toggles, ⌘B ⌘I ⌘J, and sheets on a phone |
-| go from place to place | `Sidebar` in `left` of `Panels`: pages with an icon in `nav`, then a `SidebarSection` for each kind of thing, its rows without icons, `SidebarGroup` for days, and `SidebarAccount` in `foot`. The open one is gray, not blue |
+| go from place to place | `Sidebar` in `left` of `Panels`: pages with an icon in `nav`, then a `SidebarSection` for each kind of thing, its rows without icons, `SidebarGroup` for days, `SidebarFold` for a row with rows of its own under it, and `SidebarAccount` in `foot`. The open one is gray, not blue |
 | show who is signed in, settings, help and signing out | `Menu` on the sidebar's `SidebarAccount`: `MenuWho` first, `MenuNews` in a Help `Sub` |
 | show what is left of a plan | `UsageRing`, beside the `SidebarAccount`; `UsageMeter` where there is room for a bar |
 | say one word about a thing: its state, a count, that it is new | `Badge` |

@@ -4,8 +4,8 @@
 import { goesForGood, sharesAgain } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
-import { FileGlyph } from "../components/Glyph";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
@@ -105,7 +105,7 @@ export function Trash() {
                   const again = sharesAgain([t]);
                   return (
                     <li key={t.key} className="flex flex-wrap content-start items-center gap-x-3 py-1.5 [--icon:40px]">
-                      <FileGlyph app={t.app} name={t.title} size={40} />
+                      <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>

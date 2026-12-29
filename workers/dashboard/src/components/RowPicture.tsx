@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { fileShown, type HomeFile } from "../lib/files";
 import { HOME_TAB_ID, pageTabAt } from "../tabs/tab-ids";
 import { WIDGET_SCALE, useLiveFile } from "./FileWidgets";
-import { FileGlyph } from "./Glyph";
+import { AppIcon } from "./AppIcon";
 import { DrawnPage, TabPage } from "./LiveTab";
 
 /** How long the pointer stays on a file's row before the file runs: one passed by doesn't. */
@@ -54,7 +54,7 @@ export function FilePicture({ file, on }: { file: HomeFile; on: boolean }) {
   return (
     <Edged>
       <IconPicture>
-        <FileGlyph app={file.app} name={file.title} size={40} />
+        <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />
       </IconPicture>
       {been && <Live file={file} />}
     </Edged>

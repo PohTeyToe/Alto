@@ -236,6 +236,10 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
   const rows = appRows(apps, home, others?.read, drafts);
   const onHome = { onHome: true as const };
+  const elsewhere = others && othersOf(others.read, mine(apps), home);
+  // A file has its app's icon, also while that isn't here.
+  const icons = new Map(elsewhere?.map((a) => [a.did, a.icon]));
+  const withIcon = (app: (typeof index.files)[number]["app"]) => (app.icon || !icons.get(app.did) ? app : { ...app, icon: icons.get(app.did) });
   return {
     ...index,
     newApp: true,
@@ -268,7 +272,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         }
       : {}),
     // The apps the person could have too, or has on another device.
-    ...(others ? { otherApps: othersOf(others.read, mine(apps), home), ...(others.coming ? { otherAppsComing: true as const } : {}) } : {}),
+    ...(elsewhere ? { otherApps: elsewhere, ...(others.coming ? { otherAppsComing: true as const } : {}) } : {}),
     // What is pinned, the oldest first.
     favorites: readPinned().map(pinnedId),
     ...(coming ? { peopleComing: true as const } : {}),
@@ -278,7 +282,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     ...((await storeOpen()) ? { store: true } : {}),
     // Who the foot of Browse's sidebar names, as the header's menu does: null for a guest, signed in nowhere. `host`: where they are that. Left out while the cloud can't say.
     ...(first ? { account: { name: first.label, host: first.host, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
-    files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
+    files: index.files.map((f) => ({ ...f, app: withIcon(f.app), ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: mine(apps)
       // Browse lists itself only while it is off Home: this is where it is put back.

@@ -74,10 +74,14 @@
 .sidebar-label > button:is(:hover, :focus-visible) {
   color: var(--kit-ink);
 }
-.sidebar-label > button > svg {
-  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+.sidebar-label > button > svg,
+.sidebar-text + svg {
+  transition:
+    rotate 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 120ms ease-out;
 }
-.sidebar-label > [aria-expanded="true"] > svg {
+.sidebar-label > [aria-expanded="true"] > svg,
+[aria-expanded="true"] > .sidebar-text + svg {
   rotate: 90deg;
 }
 .sidebar-end {
@@ -99,8 +103,23 @@
 .sidebar-item {
   position: relative;
 }
-.sidebar-item + .sidebar-item:not(.sidebar-nav > *) {
+:is(.sidebar-item, .sidebar-fold) + :is(.sidebar-item, .sidebar-fold):not(.sidebar-nav > *),
+.sidebar-fold > .fold > div > :first-child {
   margin-top: 2px;
+}
+/* What a row folds (SidebarFold): in line with its name, past its picture, and a little apart from the row after. */
+.sidebar-fold > .fold > div > :last-child {
+  margin-bottom: 8px;
+}
+.sidebar-fold > .fold .sidebar-text {
+  margin-left: 24px;
+}
+/* Its chevron is by its name, as a section's is. */
+.sidebar-item > [aria-expanded] > .sidebar-text {
+  flex: 0 1 auto;
+}
+.sidebar-item > [aria-expanded] > .sidebar-text + svg {
+  margin-left: -4px;
 }
 .sidebar-item > :is(a, button) {
   display: flex;
@@ -171,6 +190,9 @@
 @media (hover: hover) {
   .sidebar-item:not(:hover) > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])),
   .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])) {
+    opacity: 0;
+  }
+  .sidebar-item:not(:hover) > :not(:focus-visible) > .sidebar-text + svg {
     opacity: 0;
   }
 }

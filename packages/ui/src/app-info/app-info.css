@@ -10,7 +10,7 @@
   overflow: hidden;
 }
 
-/* An app is its icon, or its first letter on a plate like one; a file is the icon of its kind, on a tile from 32px on. A folder is a picture of its own (alto-ui/folder). */
+/* An app is its icon, or its first letter on a plate like one, and a file is its app's. A folder is a picture of its own (alto-ui/folder). */
 .glyph {
   display: grid;
   place-items: center;
@@ -22,12 +22,6 @@
   background: var(--track);
   font-weight: 500;
   line-height: 1;
-}
-/* A file's tile: the page's own ground inside a fine edge, with an app icon's corners. */
-.glyph.is-file {
-  border-radius: 22%;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .ext {
   color: var(--ink-3);

@@ -74,7 +74,6 @@ import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, p
 import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
-import { fileIcon } from "alto-ui/file-icon";
 
 export type View = "icons" | "list" | "table" | "columns" | "gallery";
 /** What needs a page wide enough: on a narrower one they are the list. */
@@ -242,19 +241,14 @@ export function useBrowse() {
 
 // --- What a thing looks like and says
 
-/** A location's drive, a folder, an app's icon, or for a file the icon of its kind (alto-ui/file-icon): from 32px on, on a tile. */
+/** A location's drive, a folder, or an app's icon, which its files have too. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
   // Too small a one has no room for its icon, and keeps its color.
   if (entry.kind === "folder") return <Picture src={folderPicture(size < 32 ? { color: entry.folder.color } : entry.folder)} size={size} />;
   if (entry.kind === "location") return <Picture src={drivePicture(size < 32 ? undefined : (placeIcon({ at: "folder", host: entry.folder.host, folder: "" }) as IconSvgElement))} size={size} />;
   if (entry.kind === "app") return <AppPicture app={entry.app} size={size} />;
   if (entry.kind === "draft") return <AppPicture app={entry.draft} size={size} />;
-  const small = size < 32;
-  return (
-    <span className={cx("glyph", !small && "is-file")} style={{ width: size, height: size }} aria-hidden>
-      <Icon name={fileIcon(entry.file.app, entry.name)} size={small ? size : Math.round(size * 0.5)} />
-    </span>
-  );
+  return <AppPicture app={entry.file.app} size={size} />;
 }
 
 const extensionOf = (entry: Entry) => (entry.kind === "file" ? shownExtension(entry.file.app, entry.name) : undefined);

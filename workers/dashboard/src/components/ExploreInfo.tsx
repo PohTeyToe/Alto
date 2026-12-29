@@ -6,11 +6,9 @@
 import "alto-ui/kit/motion.css?scoped=app-info";
 import "alto-ui/kit.css?scoped=app-info";
 import "alto-ui/app-info.css?scoped=app-info";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { ago } from "alto-ui/ago";
-import { AppInfo, AppInfoSkeleton, Fact, sentence, type Thing } from "alto-ui/app-info";
+import { AppInfo, AppInfoSkeleton, AppPicture, Fact, sentence, type Thing } from "alto-ui/app-info";
 import { answerWith, askFor, canSay, customLimitText, onSaid, readTools, type ListedApp } from "alto-ui/app-info/says";
-import { fileIcon } from "alto-ui/file-icon";
 import { shownExtension } from "alto-ui/file-kinds";
 import { formatSize } from "alto-ui/files";
 import { SkeletonReveal } from "alto-ui/kit";
@@ -109,11 +107,7 @@ function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (
         id: f.key,
         name: f.title,
         ext: shownExtension({ ext: f.app.extension }, f.title),
-        picture: (
-          <span className="glyph" aria-hidden>
-            <HugeiconsIcon icon={fileIcon({ did, ext: f.app.extension }, f.title)} size={18} />
-          </span>
-        ),
+        picture: <AppPicture app={f.app} size={18} />,
         end: known ? sentence(known) : f.draft ? "Draft" : hostLabel(f.host),
         onPress: () => open(f),
       };

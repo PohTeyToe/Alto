@@ -1,7 +1,5 @@
 // Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useRef, useState } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { fileIcon } from "alto-ui/file-icon";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { IconButton, ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
@@ -12,7 +10,7 @@ import { WIDGET_SLOT } from "./FileWidgets";
 import type { ReactNode } from "react";
 import type { HomeDrag } from "./useHomeDrag";
 import { chooses } from "alto-ui/marquee";
-import { appFieldError, appGrid, homeGridCells, iconLift, iconTile, sheetLook, widgetCard } from "./looks";
+import { appFieldError, appGrid, homeGridCells, iconLift, sheetLook, widgetCard } from "./looks";
 
 
 
@@ -72,8 +70,6 @@ export interface AppsItem {
   menu?: (x: number, y: number) => void;
   /** A folder on Home, by how it looks: its picture is a folder, where an app's is its icon. */
   folder?: FolderLook;
-  /** A file on Home: its picture is the icon of its kind (alto-ui/file-icon), so it isn't taken for the app. */
-  file?: { did: string; ext?: string };
   /**
    * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
@@ -81,23 +77,11 @@ export interface AppsItem {
    * it can't be shown (`state`). Welcome's has `picture` instead of either (WelcomeCard.tsx). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */
-  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; picture?: ReactNode; rows?: Pick<AppsItem, "key" | "name" | "icon" | "appKey" | "folder" | "file">[] };
+  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; picture?: ReactNode; rows?: Pick<AppsItem, "key" | "name" | "icon" | "appKey" | "folder">[] };
 }
 
-/** An item's picture: its app's icon; a folder's; or for a file, the icon of its kind on a tile, or alone where it is `small` (under 32px), as Glyph.tsx has it. */
-function Tile({ a, small }: { small?: boolean; a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file"> }) {
-  // A folder on Home (lib/apps.ts HomePin): the picture Browse has of one.
-  if (a.folder) return <AppIcon name={a.name} icon={folderPicture(a.folder)} appKey={a.appKey} />;
-  if (a.file && small) return <HugeiconsIcon className="flex-none size-(--icon) text-ink-secondary" icon={fileIcon(a.file, a.name)} aria-hidden />;
-  return a.file ? (
-    // A file on Home: the icon of its kind (alto-ui/file-icon) on a tile, as the sidebar and Search draw one (Glyph.tsx), so it isn't taken for the app beside it. In the small list (28px) it is alone.
-    <span className={`${iconTile} file-tile bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>svg]:w-1/2 [&>svg]:h-1/2 [[data-size='small']_.home-column_&]:bg-transparent! [[data-size='small']_.home-column_&]:[box-shadow:none]! [[data-size='small']_.home-column_&]:[&>svg]:size-full!`} aria-hidden>
-      <HugeiconsIcon icon={fileIcon(a.file, a.name)} />
-    </span>
-  ) : (
-    <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
-  );
-}
+/** An item's picture: its app's icon, a file's too; or a folder's, as Browse has it. */
+const Tile = ({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder"> }) => <AppIcon name={a.name} icon={a.folder ? folderPicture(a.folder) : a.icon} appKey={a.appKey} />;
 
 /** What a screen reader hears after an app's name: its waiting update. */
 const note = (a: AppsItem) => (a.update ? "Update available" : undefined);
@@ -214,7 +198,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     widget.rows.length ? (
                       widget.rows.map((row) => (
                         <span key={row.key} className="widget-row flex items-center gap-2 min-w-0 text-[length:12px] leading-[16px] [&>span:last-child]:overflow-hidden [&>span:last-child]:text-ellipsis [&>span:last-child]:whitespace-nowrap">
-                          <Tile a={row} small />
+                          <Tile a={row} />
                           <span>{row.name}</span>
                         </span>
                       ))

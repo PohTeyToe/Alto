@@ -132,8 +132,8 @@ export const SidebarGroup = ({ label, children }: { label: string; children: Rea
   </div>
 );
 
-/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. */
-export function SidebarItem({ icon, media, selected, note, badge, end, preview, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
+/** A row: a link with `href`, else a button. Pages have an `icon`; what a person named doesn't, but for `media`, its own picture. `note`: a count. `badge`: a word such as "Beta". `end`: a button that shows under the pointer, and always on a touch screen. `preview`: its picture, which a card beside the sidebar shows while the pointer rests on the row or the keyboard is on it, and rolls to the next row's as PreviewList does. `open`: whether the rows it folds are out (SidebarFold). */
+export function SidebarItem({ icon, media, selected, note, badge, end, preview, open, href, onClick, onDoubleClick, children }: { icon?: AnyIcon; media?: ReactNode; selected?: boolean; note?: ReactNode; badge?: string; end?: ReactNode; preview?: RowPreview; open?: boolean; href?: string; onClick?: (e: MouseEvent<HTMLElement>) => void; onDoubleClick?: () => void; children: ReactNode }) {
   // A name too long for its row slides along to show the rest of itself under the pointer.
   const [slide, setSlide] = useState(0);
   const enter = (e: PointerEvent<HTMLElement>) => {
@@ -158,11 +158,12 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
       <span className="sidebar-text" data-slides={slide > 0 || undefined} style={{ "--slide": `${slide}px`, "--slide-time": `${Math.max(600, slide * 25)}ms` } as CSSProperties}>
         <span>{children}</span>
       </span>
+      {open !== undefined && <Icon name="chevron-right" size={14} />}
       {badge && <span className="sidebar-badge">{badge}</span>}
       {note != null && <small>{note}</small>}
     </>
   );
-  const row = { "aria-current": selected ? ("page" as const) : undefined, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };
+  const row = { "aria-current": selected ? ("page" as const) : undefined, "aria-expanded": open, onClick, onDoubleClick, "data-preview": preview && id, onPointerEnter: enter, onPointerLeave: leave, onFocus: (e: FocusEvent<HTMLElement>) => preview && e.currentTarget.matches(":focus-visible") && previews?.point(e.currentTarget), onBlur: () => preview && previews?.point() };
   return (
     <div className={cx("sidebar-item", !!end && "has-end")}>
       {href ? (
@@ -178,6 +179,16 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
     </div>
   );
 }
+
+/** A row whose own rows fold out under it, such as an app over its files: a press folds them. They are names alone, in line with its name. */
+export const SidebarFold = ({ label, media, end, open, onFold, children }: { label: string; media: ReactNode; end?: ReactNode; open: boolean; onFold: () => void; children: ReactNode }) => (
+  <div className="sidebar-fold" role="group" aria-label={label}>
+    <SidebarItem media={media} end={end} open={open} onClick={onFold}>
+      {label}
+    </SidebarItem>
+    <Fold open={open}>{children}</Fold>
+  </div>
+);
 
 /** Who is here, at the foot: the `trigger` of a `Menu` that opens upward, or with `still` their name alone. `media`: their picture, in place of the kit's `Avatar`. */
 export function SidebarAccount({ name, detail, image, media, still, ref, ...props }: { name: string; detail?: string; image?: string; media?: ReactNode; still?: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
