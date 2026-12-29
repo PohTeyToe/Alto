@@ -7,6 +7,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
 import { Button, Select } from "alto-ui";
 import { ago } from "alto-ui/ago";
+import { errorText } from "alto-ui/error-text";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "../shared/commits";
@@ -47,7 +48,7 @@ function problemText(e: unknown): string {
   if (e instanceof CloudError && (e.code === "not-connected" || e.code === "reconnect")) return "Connect GitHub in Alto Settings → Connections, then try again.";
   if (e instanceof CloudError && e.code === "denied") return "GitHub is off for this app. Turn it on in App info.";
   if (e instanceof CloudError && e.code === "no-shell") return "Open this app from Alto.";
-  return e instanceof Error ? e.message : String(e);
+  return errorText(e);
 }
 
 /** The person's home file (or the file Alto opened the app on): its LiveWorker keeps the index. */

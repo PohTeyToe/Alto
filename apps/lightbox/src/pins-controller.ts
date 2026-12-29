@@ -1,4 +1,5 @@
 // Pin loading, canvas marker rendering, and comment draft submission for Lightbox.
+import { errorText } from "alto-ui/error-text";
 import { DEVICES, frameId, newPinId, parsePins, type PinState, type Placed, type Registry } from "./model";
 import type { DraftBox } from "./overlays";
 
@@ -168,7 +169,7 @@ export function createPinsController(deps: PinsControllerDeps) {
       drawPins();
       deps.say(`Sent to ${registry.name}${report.crop ? ", with a crop" : ""}.`);
     } catch (e) {
-      deps.say(`Couldn't send: ${e instanceof Error ? e.message : String(e)}`);
+      deps.say(`Couldn't send: ${errorText(e)}`);
     } finally {
       sending = false;
       deps.redraw();

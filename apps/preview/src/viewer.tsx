@@ -1,5 +1,6 @@
 // What every viewer is given and shares: the original to read, and whom to tell that it shows or can't.
 import { MinusSignIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { errorText } from "alto-ui/error-text";
 import { Icon, IconButton, Item, Menu, type AnyIcon } from "alto-ui/kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Reader } from "alto-ui/original-parts";
@@ -26,7 +27,7 @@ export function useWhole({ reader, onFail, onProgress }: ViewerProps, most?: { b
     const whole = most && reader.original.size > most.bytes ? Promise.reject(new Error(most.why)) : reader.whole((share) => here && tell.current.onProgress(share));
     whole.then(
       (b) => here && setBlob(b),
-      (e: unknown) => here && tell.current.onFail(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => here && tell.current.onFail(errorText(e)),
     );
     return () => void (here = false);
   }, [reader]);

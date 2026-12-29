@@ -5,6 +5,7 @@ import "./pdf.css";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { ArrowDown01Icon, ArrowUp01Icon, FitToScreenIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Icon, IconButton, Pop } from "alto-ui/kit";
 import * as pdfjs from "pdfjs-dist";
@@ -72,7 +73,7 @@ export default function Pdf({ reader, name, onReady, onFail }: ViewerProps) {
       requestDataRange(from: number, to: number) {
         reader.range(from, to).then(
           (bytes) => here && this.onDataRange(from, bytes),
-          (e: unknown) => here && tell.current.onFail(e instanceof Error ? e.message : String(e)),
+          (e: unknown) => here && tell.current.onFail(errorText(e)),
         );
       }
     })(reader.original.size, null);

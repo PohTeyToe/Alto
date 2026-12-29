@@ -4,6 +4,7 @@
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { alto, CloudError } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import built from "virtual:store-apps";
 import "../../../workers/dashboard/explore/ds/tokens.css";
 import "../../../workers/dashboard/explore/ds/bundle.css";
@@ -70,7 +71,7 @@ function Explore() {
       .catch((e: unknown) => {
         const code = e instanceof CloudError ? e.code : undefined;
         if (code === "not-store") setProblem({ text: `Pick ${STORE_NAME} as your store in Settings, under Roles, to add apps from here.`, settings: true });
-        else if (code !== "declined") setProblem({ text: e instanceof Error ? e.message : String(e) });
+        else if (code !== "declined") setProblem({ text: errorText(e) });
       })
       .finally(() => setAsking((dids) => dids.filter((d) => d !== app.did)));
   };

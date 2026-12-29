@@ -13,6 +13,7 @@
 // this page heard since added on top (useRecording). A save that fails otherwise shows, and is tried again while it may
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { errorText } from "alto-ui/error-text";
 import { isRetryable } from "alto-ui/retry";
 import type { SessionState, Utterance } from "../../shared/protocol";
 import { deviceKept, finished, type Heard, heardId, type Kept, loadHeard, NewerCopy, tx } from "./kept.ts";
@@ -180,7 +181,7 @@ export class Recording {
       const retrying = isRetryable(e);
       this.failures++;
       if (retrying || this.again) this.saveSoon();
-      this.setSaveError({ message: e instanceof Error ? e.message : String(e), retrying });
+      this.setSaveError({ message: errorText(e), retrying });
       return;
     } finally {
       this.saving = false;

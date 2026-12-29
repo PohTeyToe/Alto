@@ -6,6 +6,7 @@ import "./styles.css";
 import { alto } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
 import { confirm } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
@@ -17,12 +18,11 @@ import { MOVE_WORDS, moveOf, openStore, sameRef, type Saved, type Store } from "
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 
 /** GitHub's errors, said as what to do. */
 function githubProblem(e: unknown, ref: PrRef): string {
-  const m = message(e);
+  const m = errorText(e);
   if (/^GitHub 40[34]/.test(m))
     return `GitHub didn't show ${label(ref)} to you through Alto. If it's private, install Alto's GitHub App on ${ref.owner} (Alto Settings → Connections), or check the link.`;
   if (/^GitHub rate limit/.test(m)) return "GitHub's rate limit was reached. Try again in a few minutes.";
@@ -126,7 +126,7 @@ function App({ store }: { store: Store }) {
   const abort = useRef<AbortController>(undefined);
 
   useEffect(() => {
-    void store.summaries().then((list) => (setSaved(list), setRead(true)), (e: unknown) => setProblem(`Couldn't read your summaries: ${message(e)}`));
+    void store.summaries().then((list) => (setSaved(list), setRead(true)), (e: unknown) => setProblem(`Couldn't read your summaries: ${errorText(e)}`));
     return store.watch(setSaved);
   }, [store]);
   const name = useAppName();
@@ -143,7 +143,7 @@ function App({ store }: { store: Store }) {
       setSaved(list);
       setShown(list.find((p) => sameRef(p.ref, entry.ref))?.key);
     } catch (e) {
-      setUnsaved({ entry, replacing, why: message(e), retry: isRetryable(e) });
+      setUnsaved({ entry, replacing, why: errorText(e), retry: isRetryable(e) });
       setShown(entry.key);
     }
   }
@@ -194,7 +194,7 @@ function App({ store }: { store: Store }) {
       await save(entry, existing);
     } catch (e) {
       if (!signal.aborted) setProblem(githubProblem(e, ref));
-      else if (signal.reason?.name !== "AbortError") setProblem(message(signal.reason));
+      else if (signal.reason?.name !== "AbortError") setProblem(errorText(signal.reason));
     } finally {
       controller.abort();
       setBusy(undefined);
@@ -268,7 +268,7 @@ function App({ store }: { store: Store }) {
                       aria-label={`Remove ${s.ref}`}
                       onClick={async () =>
                         (await confirm({ title: `Remove the summary of ${s.ref}?`, text: "A new one means summarizing it again.", action: "Remove" })) &&
-                        void store.remove(s.key).then(setSaved, (e: unknown) => setProblem(message(e)))
+                        void store.remove(s.key).then(setSaved, (e: unknown) => setProblem(errorText(e)))
                       }
                       className="-mr-2 grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
@@ -309,5 +309,5 @@ function App({ store }: { store: Store }) {
 const root = createRoot(document.getElementById("root")!);
 openStore().then(
   (store) => root.render(<App store={store} />),
-  (e: unknown) => root.render(<p className="mx-auto mt-16 max-w-md px-4 text-center text-[13.5px] text-muted-foreground">Your summaries can't be opened right now: {message(e)}</p>),
+  (e: unknown) => root.render(<p className="mx-auto mt-16 max-w-md px-4 text-center text-[13.5px] text-muted-foreground">Your summaries can't be opened right now: {errorText(e)}</p>),
 );

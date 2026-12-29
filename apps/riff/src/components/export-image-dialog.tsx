@@ -1,6 +1,7 @@
 import { Check, Copy, Download, Loader2, Share } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, cn } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { type ImageMeta, type OutlineBlock, TALL_IMAGE, imageFilename, outlineFromBlocks } from "../export/share-image";
 import { renderShareImage } from "../export/share-image-render";
 
@@ -71,7 +72,7 @@ export function ExportImageDialog({
     let cancelled = false;
     renderShareImage(meta, outline, { times, summaries }).then(
       ({ blob, width, height }) => !cancelled && show({ blob, url: URL.createObjectURL(blob), width, height, key: renderKey }),
-      (e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => !cancelled && setError(errorText(e)),
     );
     return () => {
       cancelled = true;

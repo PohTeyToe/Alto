@@ -1,11 +1,12 @@
 // Drag-and-drop moving between folders and uploading files dropped from the person's computer.
 import { alto, type FileIndex } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { canMove, dropMoves, isDraft } from "alto-ui/files";
 import { type Toast } from "alto-ui/kit";
 import { useEffect, useRef, useState, type Dispatch, type DragEvent, type RefObject, type SetStateAction } from "react";
 import { going, hostLabel, stopUpload, takesUploads, upload as uploadTo, uploadShare, whereIs, type Entry, type Made } from "./files";
 import { DRAG, dragged, type Dragged } from "./pane";
-import { cancelled, each, why, type Say } from "./use-browse-index";
+import { cancelled, each, type Say } from "./use-browse-index";
 
 /** A drag that began on this page. */
 let dragsOwn = false;
@@ -76,7 +77,7 @@ export function useBrowseDrop({
         made.current.ids.push(`file:${key}`);
         void list();
       } catch (e) {
-        if (!cancelled(e)) say(why(e), true);
+        if (!cancelled(e)) say(errorText(e), true);
       }
     }
     clearInterval(asking);

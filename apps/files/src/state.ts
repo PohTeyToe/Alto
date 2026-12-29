@@ -1,6 +1,7 @@
 // Files app state, navigation, dialog/menu coordination, and alto.files.* actions.
 import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { canMove, canShare, goesForGood, isDraft, ownsFile } from "alto-ui/files";
 import { fileSearch, moveTargets, type SortBy } from "./group";
 
@@ -72,7 +73,6 @@ export const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.
 
 export const hostOf = (id: string) => index?.hosts.find((h) => h.id === id);
 export const say = (text: string) => ((status = text), redraw());
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function selectEntry(id: string) {
   selected = id;
@@ -134,7 +134,7 @@ export async function run(fn: () => Promise<unknown>, failing: string) {
     say("");
   } catch (e) {
     // A no to Alto's own question is not a failure.
-    say(e instanceof CloudError && e.code === "cancelled" ? "" : `${failing}: ${why(e)}`);
+    say(e instanceof CloudError && e.code === "cancelled" ? "" : `${failing}: ${errorText(e)}`);
   }
   await load();
 }
@@ -167,7 +167,7 @@ async function deleteFile(f: IndexedFile) {
     say("");
   } catch (e) {
     if (e instanceof CloudError && e.code === "cancelled") return;
-    say(`Couldn't delete ${f.title}: ${why(e)}`);
+    say(`Couldn't delete ${f.title}: ${errorText(e)}`);
   }
   await load();
 }
@@ -193,7 +193,7 @@ async function forkFile(f: IndexedFile, into?: string) {
     say(into ? `${title} is in your fork of ${f.forks?.find((x) => x.did === into)?.name ?? f.app.name}.` : `Made ${title}.`);
   } catch (e) {
     await load();
-    say(e instanceof CloudError && e.code === "cancelled" ? "" : `Couldn't ${into ? "fork" : "duplicate"} ${f.title}: ${why(e)}`);
+    say(e instanceof CloudError && e.code === "cancelled" ? "" : `Couldn't ${into ? "fork" : "duplicate"} ${f.title}: ${errorText(e)}`);
   }
 }
 
@@ -310,7 +310,7 @@ export async function load() {
       if (status === "Loading…") status = "";
     } catch (e) {
       index = undefined;
-      status = e instanceof CloudError && e.code === "forbidden" ? "Only the Files app from the App Store can list your files." : `Couldn't list your files: ${why(e)}`;
+      status = e instanceof CloudError && e.code === "forbidden" ? "Only the Files app from the App Store can list your files." : `Couldn't list your files: ${errorText(e)}`;
     }
     redraw();
   })();
@@ -341,7 +341,7 @@ export async function loadTrash() {
   } catch (e) {
     if (n !== trashReads) return;
     trash = [];
-    status = `Couldn't read Trash: ${why(e)}`;
+    status = `Couldn't read Trash: ${errorText(e)}`;
   }
   redraw();
 }

@@ -2,6 +2,7 @@ import { ArrowUp, Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { AgentRun } from "../../shared/protocol";
 import { Button } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useIsMobile } from "../hooks/use-mobile";
 
 /**
@@ -37,7 +38,7 @@ export function CommandBar({
       setText("");
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     }
   };
 

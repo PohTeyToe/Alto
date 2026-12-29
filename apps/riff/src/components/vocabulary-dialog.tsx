@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MAX_VOCABULARY_TERM_LENGTH, MAX_VOCABULARY_TERMS } from "../../shared/protocol";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Textarea, cn } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 
 const parse = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
@@ -52,7 +53,7 @@ export function VocabularyDialog({
     // The edits made here onto the list as it is now, so another window's change since the dialog opened stays.
     const removed = new Set(base.filter((t) => !lines.includes(t)));
     const merged = terms.join("\n") === base.join("\n") ? lines : [...terms.filter((t) => !removed.has(t)), ...lines.filter((l) => !base.includes(l) && !terms.includes(l))];
-    onSave(merged).then(onClose, (error: unknown) => setState({ saving: false, error: error instanceof Error ? error.message : String(error) }));
+    onSave(merged).then(onClose, (error: unknown) => setState({ saving: false, error: errorText(error) }));
   };
 
   return (

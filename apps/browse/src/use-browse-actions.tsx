@@ -3,6 +3,7 @@ import { alto, CloudError, type FileIndex, type IndexedFile, type TrashedFile } 
 import { Picture } from "alto-ui/app-info";
 import { customLimitText } from "alto-ui/app-info/says";
 import { copyText } from "alto-ui/clipboard";
+import { errorText } from "alto-ui/error-text";
 import { goesForGood, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { folderPicture } from "alto-ui/folder";
 import { Icon } from "alto-ui/kit";
@@ -11,7 +12,7 @@ import { type Ask } from "./asking";
 import { placeIcon, type Browse } from "./browse-context";
 import { addsLocations, appsOf, backTo, dropWord, dropWordOf, folderId, going, holderOf, items, keepsLooks, moveTargets, opensInTrash, samePlace, sharedTargets, withPin, type Entry, type FileEntry, type Made, type Place } from "./files";
 import { type Dragged } from "./pane";
-import { cancelled, each, why, type Say } from "./use-browse-index";
+import { cancelled, each, type Say } from "./use-browse-index";
 
 let asked = 0;
 
@@ -111,7 +112,7 @@ export function useBrowseActions({
           else stayed.push(t.title), (first ??= e);
         }
       }
-      if (stayed.length) throw new Error(`Still in Trash: ${stayed.join(", ")}. ${why(first)}`);
+      if (stayed.length) throw new Error(`Still in Trash: ${stayed.join(", ")}. ${errorText(first)}`);
       const back = files.length - missing.length;
       say([back && (files.length > 1 ? `Put ${items(back)} back.` : `Put ${files[0]!.title} back.`), missing.length && `Not in Trash any more: ${missing.join(", ")}.`].filter(Boolean).join(" "));
     }, files.length > 1 ? "Couldn't put them all back." : `Couldn't put ${files[0]!.title} back.`);
@@ -132,7 +133,7 @@ export function useBrowseActions({
     if (entry.kind !== "file" && entry.kind !== "folder" && entry.kind !== "app") return;
     (entry.kind === "app" ? alto.files.openInApp(`app-on-home:${entry.app.key}`).then(() => true) : entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
       (added) => (say(added ? `${entry.name} is on Home.` : `${entry.name} is on Home already.`), load()),
-      (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${why(e)}`, true),
+      (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${errorText(e)}`, true),
     );
   };
 
@@ -141,7 +142,7 @@ export function useBrowseActions({
       if (entry.kind === "app" && entry.app.soon) say(`${entry.name} has no build to open yet.`, true);
       else if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
       else if (entry.kind === "trashed" && !opensInTrash(entry)) say(`${entry.name} is in Trash. Put it back to open it.${backTo([entry]) ? ` ${backTo([entry])}.` : ""}`, false, { label: "Put back", run: () => putBack([entry.file]) });
-      else return alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
+      else return alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${errorText(e)}`, true));
     },
     canRename,
     rename(entry: Entry) {
@@ -160,7 +161,7 @@ export function useBrowseActions({
             if (entry.kind === "file") await alto.files.rename(entry.file.key, name, { from: was });
             else if (entry.kind === "folder") await alto.files.folders.rename(entry.folder.host, entry.folder.id, name, look);
           } catch (e) {
-            return why(e);
+            return errorText(e);
           }
           void load();
           return undefined;
@@ -274,8 +275,8 @@ export function useBrowseActions({
     },
     forkApp: ({ key, name }: Parameters<Browse["forkApp"]>[0]) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     // Alto says that it is under way, and how it ended.
-    download: (f: IndexedFile) => askExport([f], () => void alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't export ${f.title}. ${why(e)}`, true))),
-    share: (f: IndexedFile) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
+    download: (f: IndexedFile) => askExport([f], () => void alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't export ${f.title}. ${errorText(e)}`, true))),
+    share: (f: IndexedFile) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${errorText(e)}`, true)),
     copyLink(listed: IndexedFile) {
       // Its address now: the list may have changed under an open menu (a folder renamed).
       const f = index?.files.find((x) => x.key === listed.key);
@@ -289,7 +290,7 @@ export function useBrowseActions({
         made.current.copies.push({ did: into ?? f.app.did, title });
         say(into ? `${title} is in your fork of ${f.forks?.find((x) => x.did === into)?.name ?? f.app.name}.` : `Made ${title}.`);
       } catch (e) {
-        if (!cancelled(e)) say(`Couldn't ${into ? "fork" : "duplicate"} ${f.title}. ${why(e)}`, true);
+        if (!cancelled(e)) say(`Couldn't ${into ? "fork" : "duplicate"} ${f.title}. ${errorText(e)}`, true);
       }
       await load();
     },
@@ -299,7 +300,7 @@ export function useBrowseActions({
       if (entry.kind !== "file" && entry.kind !== "folder" && entry.kind !== "app") return;
       alto.files.openInApp(entry.kind === "app" ? `app-off-home:${entry.app.key}` : `off-home:${entry.kind === "file" ? `file:${entry.file.key}` : `folder:${entry.folder.host}:${entry.folder.id}`}`).then(
         () => (say(`${entry.name} removed from Home`, false, { label: "Undo", run: () => addToHome(entry) }), load()),
-        (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${why(e)}`, true),
+        (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${errorText(e)}`, true),
       );
     },
     pin(entry: Entry, on: boolean) {
@@ -307,7 +308,7 @@ export function useBrowseActions({
       keep(on);
       alto.files.openInApp(`${on ? "favorite" : "unfavorite"}:${entry.id}`).catch((e: unknown) => {
         keep(!on);
-        say(`Couldn't ${on ? "pin" : "unpin"} ${entry.name}. ${why(e)}`, true);
+        say(`Couldn't ${on ? "pin" : "unpin"} ${entry.name}. ${errorText(e)}`, true);
       });
     },
     newFolder:
@@ -329,7 +330,7 @@ export function useBrowseActions({
               await load();
               go(here ? place : there, folderId(keeps.id, id));
             } catch (e) {
-              return why(e);
+              return errorText(e);
             }
             return undefined;
           },
@@ -353,7 +354,7 @@ export function useBrowseActions({
           placeholder: "https://example.com/app/updates.json",
         },
         action: "Use feed",
-        done: (url) => done(url).then(() => undefined, why),
+        done: (url) => done(url).then(() => undefined, errorText),
       })) satisfies Browse["askFeed"],
     askLimit: ((app, value, done) =>
       asks({
@@ -362,9 +363,9 @@ export function useBrowseActions({
         value,
         field: { kind: "dollars", about: customLimitText(app.name), placeholder: "10" },
         action: "Set limit",
-        done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))).then(() => undefined, why),
+        done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))).then(() => undefined, errorText),
       })) satisfies Browse["askLimit"],
-    newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${why(e)}`, true)),
+    newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${errorText(e)}`, true)),
     // The shell goes to that server's sign-in, and comes back here with it added.
     newLocation:
       index && place.at === "library" && addsLocations(index)
@@ -380,7 +381,7 @@ export function useBrowseActions({
                   await alto.files.openInApp(`location:${address}`);
                   await load();
                 } catch (e) {
-                  return why(e);
+                  return errorText(e);
                 }
               },
             })

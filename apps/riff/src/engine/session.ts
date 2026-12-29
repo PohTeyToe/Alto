@@ -1,3 +1,4 @@
+import { errorText } from "alto-ui/error-text";
 import {
   type AgentRun,
   DEFAULT_UPDATER_MODEL,
@@ -26,7 +27,6 @@ const SETUP_BACKOFF_MS = 60_000;
 export const AI_SETUP_ERRORS = new Set(["not-configured", "denied", "over-limit"]);
 const MAX_RUNS = 50;
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const errorCode = (error: unknown) => {
   const code = (error as { code?: unknown } | null)?.code;
   return typeof code === "string" ? { errorCode: code } : {};
@@ -228,7 +228,7 @@ export class Session {
         () => this.patchRun(runId, { status: "done", endedAt: Date.now() }),
         (error) => {
           console.error("[session] reorganize failed", error);
-          this.patchRun(runId, { status: "error", endedAt: Date.now(), error: errorMessage(error), ...errorCode(error) });
+          this.patchRun(runId, { status: "error", endedAt: Date.now(), error: errorText(error), ...errorCode(error) });
         },
       )
       .finally(() => {
@@ -310,7 +310,7 @@ export class Session {
       const { errorCode: code } = errorCode(error);
       const doubled = Math.min(MAX_BACKOFF_MS, BACKOFF_MS * 2 ** (this.failures - 1));
       this.backoffUntil = Date.now() + (code && AI_SETUP_ERRORS.has(code) ? Math.max(SETUP_BACKOFF_MS, doubled) : doubled);
-      this.state.failing = { error: errorMessage(error), ...(code ? { errorCode: code } : {}) };
+      this.state.failing = { error: errorText(error), ...(code ? { errorCode: code } : {}) };
     } finally {
       this.busy = false;
       this.schedule();
@@ -368,7 +368,7 @@ export class Session {
       await this.updater.run(runId, pending, partial, earlier);
       this.patchRun(runId, { status: "done", endedAt: Date.now() });
     } catch (error) {
-      this.patchRun(runId, { status: "error", endedAt: Date.now(), error: errorMessage(error), ...errorCode(error) });
+      this.patchRun(runId, { status: "error", endedAt: Date.now(), error: errorText(error), ...errorCode(error) });
       throw error;
     }
   }

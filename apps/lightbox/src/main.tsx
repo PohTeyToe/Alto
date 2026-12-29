@@ -11,6 +11,7 @@
 // it moves with every pointer event, and its pages load a few at a time.
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -140,7 +141,7 @@ async function load(src: Source) {
     say(
       blocked
         ? `Couldn't reach ${src.name}. If it's on your local network, allow local network access for Alto, then reload.`
-        : `Couldn't load the scenes: ${e instanceof Error ? e.message : String(e)}`,
+        : `Couldn't load the scenes: ${errorText(e)}`,
     );
     return;
   }
@@ -447,6 +448,6 @@ openSource().then(
   },
   (e: unknown) => {
     asking = true;
-    say(`Couldn't open the scenes: ${e instanceof Error ? e.message : String(e)}`);
+    say(`Couldn't open the scenes: ${errorText(e)}`);
   },
 );

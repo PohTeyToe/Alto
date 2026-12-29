@@ -2,6 +2,7 @@ import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Segment } from "../../../shared/protocol";
 import { copyText } from "alto-ui/clipboard";
+import { errorText } from "alto-ui/error-text";
 import { cn } from "alto-ui";
 import { pointsAsMarkdown } from "../../export/export";
 import { formatOffset } from "../../format";
@@ -57,7 +58,7 @@ export function SubjectTimeline({
         setCopy({ copied: true });
         setTimeout(() => setCopy({ copied: false }), 1500);
       },
-      (error: unknown) => setCopy({ copied: false, error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => setCopy({ copied: false, error: errorText(error) }),
     );
   const { selected, clear, onPointDown, onPointClick, onEmptyDown } = usePointSelection(points, parentOf, list, onJump, () => void copySelected());
 

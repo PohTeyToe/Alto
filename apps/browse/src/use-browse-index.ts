@@ -1,5 +1,6 @@
 // Loading Browse's file index and Trash from the shell, polling while hosts or apps are still answering, and reading per-app metadata on demand.
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { type Toast } from "alto-ui/kit";
 import { askFor, canSay, onSaid, readTools, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,8 +9,6 @@ import { isComing, joining, keepingWhile, listsApps, othersComing, peopleComing,
 import type { TableColumns, View } from "./browse-context";
 
 const NO_TRASH: TrashedFile[] = [];
-
-export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const cancelled = (e: unknown) => e instanceof CloudError && e.code === "cancelled";
 
@@ -50,7 +49,7 @@ export function useBrowseIndex(say: Say) {
       setFailed(undefined);
     } catch (e) {
       if (n !== reads.current) return;
-      setFailed(e instanceof CloudError && e.code === "forbidden" ? "Alto lets only its own file apps list your files." : `Couldn't list your files. ${why(e)}`);
+      setFailed(e instanceof CloudError && e.code === "forbidden" ? "Alto lets only its own file apps list your files." : `Couldn't list your files. ${errorText(e)}`);
     }
   }, []);
   const trashReads = useRef(0);
@@ -88,7 +87,7 @@ export function useBrowseIndex(say: Say) {
     try {
       await work();
     } catch (e) {
-      if (!cancelled(e)) say(`${failing} ${why(e)}`, true);
+      if (!cancelled(e)) say(`${failing} ${errorText(e)}`, true);
     }
     await load();
   }
