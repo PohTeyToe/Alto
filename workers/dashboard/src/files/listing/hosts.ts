@@ -73,12 +73,12 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       const its = own.get(id);
       // An app that moved is in the tree by its newest DID, while this device may still run it as the one before.
       const as = appIn(said, did) ?? did;
-      // Files the tree hasn't named wait for it, or go with it where it can't say. With no tree at all, they show as this device knows them.
-      const unnamed = !!tree() && !!its?.entries.some((e) => !said.files.some((f) => f.id === e.id)) && (said.silent.has(as) || (said.apps.has(as) ? said.waiting.has(as) : said.waiting.size > 0));
+      // An app the tree doesn't have yet: its files wait for their names while the tree is still coming, or go with it where it was cut off. With no tree at all, they show as this device knows them.
+      const unnamed = !!tree() && !!its?.entries.some((e) => !said.files.some((f) => f.id === e.id)) && !said.apps.has(as) && said.waiting.size > 0;
       // By the DID it has here.
       if (as !== did && late.delete(as)) late.add(did);
       if (as !== did && silent.delete(as)) silent.add(did);
-      if (its && (its.unread || (unnamed && (over || said.silent.has(as))))) silent.add(did);
+      if (its && (its.unread || (unnamed && over))) silent.add(did);
       if (!its || (unnamed && !silent.has(did))) late.add(did);
       if (!its || unnamed) {
         heldApps.add(as);
