@@ -50,7 +50,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.
 - **One name.** The page's title and its file's name are the same, whichever the
-  person changes (`src/named.ts`).
+  person changes (`src/named.ts`). The file keeps how the two last were, so every
+  device tells a rename from a name another page gave it. Were both changed,
+  each stays until one changes again.
 - **Skills.** A page can be a skill (`Page.skill`): how to do something, written
   down for agents. It says so under its title, with the name agents call it by
   and when to use it, agents that read the page are told, and it downloads as a
