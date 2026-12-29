@@ -34,11 +34,7 @@ const PROTOCOL_FILES = [
   "packages/sdk/src/next/page.ts",
   // What an app's page hears through the kit: the shell names the account's changes from a variable (cloud.ts onSignIn).
   "packages/ui/src",
-  "workers/dashboard/src/runtime/sandbox/sandbox-frame.ts",
-  "workers/dashboard/src/runtime/sandbox/sandbox.ts",
-  "workers/dashboard/src/runtime/sandbox/sdk-requests.ts",
-  "workers/dashboard/src/runtime/sandbox/frame-pinch.ts",
-  "workers/dashboard/src/runtime/sandbox/embeds.ts",
+  "workers/dashboard/src/runtime/sandbox",
   "workers/dashboard/src/lib/did-moves.ts",
   "workers/dashboard/src/apps/updates/updates.ts",
   "workers/dashboard/src/lib/origins.ts",
