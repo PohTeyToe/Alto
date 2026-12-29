@@ -21,6 +21,7 @@ import { useAddedApps } from "../../apps/catalog/added-apps";
 import { useOpenedApps } from "../../lib/opened-apps";
 import { useRemovals } from "../../lib/remove-app";
 import { isAppItself } from "../../files/livefile/names";
+import { PagePictures } from "../tabs/page-pictures";
 import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../account/session";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
@@ -192,6 +193,7 @@ export function NavPanel({ nav, search, onHome, onNew, onPage }: { nav: ReturnTy
           </UnderPanel>
         </div>
       )}
+      {!phone && <PagePictures />}
       {sheet && <NavMenu onHome={onHome} onClose={() => setSheet(false)} onNew={onNew} onPage={onPage} />}
     </>
   );

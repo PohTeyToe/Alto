@@ -1,13 +1,14 @@
 // What a row of the sidebar (nav-sidebar.tsx) has on the card that comes beside it under the pointer (alto-ui/kit/sidebar
 // `preview`): a page of the shell's as it is, small; a file itself, live and only to see; an app as the page it opens on;
-// and of a draft or a folder its icon, on the icon's own colors. A page, a file and an app are drawn once their row is pointed at, over their icon,
-// and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
+// and of a draft or a folder its icon, on the icon's own colors. A page was drawn before (shell/tabs/page-pictures.tsx); a file
+// and an app are once their row is pointed at, over their icon, and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
 import { useEffect, useState, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
 import { HOME_ID, isStartId, pageIdAt, startId } from "../tabs/tab-ids";
 import { LivePage, WIDGET_SCALE } from "../../files/browser/file-widgets";
 import { AppIcon } from "../../components/app-icon";
-import { DrawnPage, TabPage } from "../tabs/live-tab";
+import { TabPage } from "../tabs/live-tab";
+import { PageStill } from "../tabs/page-pictures";
 import type { AppSummary } from "../../apps/records/model";
 import type { HomeFile } from "../../files/listing/entries";
 
@@ -48,7 +49,7 @@ export function PagePicture({ at, icon, colors, after = 0, on }: { at: string; i
   const [front] = useState(() => (location.pathname === at && !isStartId(at.slice("/apps/".length)) ? (document.querySelector<HTMLElement>(".shell > main > :not(.app-host)") ?? undefined) : undefined));
   const still = <IconPicture colors={colors}>{icon}</IconPicture>;
   if (!been) return still;
-  return <Edged>{id ? <TabPage id={id} icon={id === HOME_ID ? <span className="[--icon:40px]">{icon}</span> : still} front={front} /> : <DrawnPage at={at} icon={still} page={front} />}</Edged>;
+  return <Edged>{id === HOME_ID ? <TabPage id={id} icon={<span className="[--icon:40px]">{icon}</span>} front={front} still /> : <PageStill at={at} icon={still} front={front} />}</Edged>;
 }
 
 /**

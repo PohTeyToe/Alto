@@ -21,6 +21,11 @@ const StartPane = lazy(() => import("../../apps/start/start-pane").then((m) => (
 const left = new Map<string, HTMLElement>();
 // They show what was theirs who was signed in then.
 onPersonHere(() => left.clear());
+/** The page at the address `at` as it was left, if it was. */
+export const leftPage = (at: string): HTMLElement | undefined => left.get(pageIdAt(at) ?? "");
+const leaving = new Set<(at: string) => void>();
+/** Calls `fn` with the address of each page the person leaves. */
+export const onLeft = (fn: (at: string) => void): void => void leaving.add(fn);
 
 /** Keeps each of the shell's pages (tab-ids.ts PAGE_PATHS) as it goes from `main`, for its picture. */
 export function useLeftPages(main: RefObject<HTMLElement | null>) {
@@ -32,7 +37,11 @@ export function useLeftPages(main: RefObject<HTMLElement | null>) {
     };
     came(main.current!.children);
     const watch = new MutationObserver((changes) => {
-      for (const { removedNodes } of changes) for (const n of removedNodes) if (of.has(n)) left.set(of.get(n)!, n as HTMLElement);
+      for (const { removedNodes } of changes) for (const n of removedNodes) if (of.has(n)) {
+        const id = of.get(n)!;
+        left.set(id, n as HTMLElement);
+        for (const fn of leaving) fn(PAGE_PATHS[id]!);
+      }
       for (const { addedNodes } of changes) came(addedNodes);
     });
     watch.observe(main.current!, { childList: true });
@@ -70,12 +79,12 @@ function LeftPage({ page }: { page: HTMLElement }) {
  * it can't be drawn. Home is over its wallpaper, and until it was opened is that and its icon. `front`: the page's own
  * element, where it is the one in front, to show as it is now.
  */
-export function TabPage({ id, icon, front }: { id: string; icon: ReactNode; front?: HTMLElement }) {
+export function TabPage({ id, icon, front, still }: { id: string; icon: ReactNode; front?: HTMLElement; /** Home's wallpaper holds still. */ still?: boolean }) {
   const page = front ?? left.get(id);
   if (id === HOME_ID)
     return (
       <div className="absolute inset-0 grid place-items-center">
-        <Wallpaper />
+        <Wallpaper still={still} />
         {page ? <ScaledPage clear><LeftPage page={page} /></ScaledPage> : <span className="relative">{icon}</span>}
       </div>
     );
