@@ -404,6 +404,11 @@ altod listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start 
 Serve it on https's own port, 443: Alto's shell frames a host's broker page (`/dbat/frame`) only there, so on another
 port an app's page can't get its token and says the host can't be reached.
 
+Give altod a hostname of its own. A browser sends a name's cookies to every port of that name: anything else served
+under the same name, on any port, receives altod's sign-in cookies with each request, and altod receives theirs. If the
+machine's name already serves other things (a dev server, another app's dashboard), put altod on another name: a
+subdomain of its own, or on a tailnet a second node or a Tailscale Service.
+
 - **Tailscale**, so only your own devices reach it. On the VM, with Tailscale installed and signed in:
 
   ```sh
@@ -486,7 +491,8 @@ Node 24 or later from nodejs.org, `nvm install 24`, or `brew install node`, then
 is built in, so nothing else is needed.
 
 For your other devices, Tailscale's `serve` puts HTTPS in front of it, on port 443 (the only port Alto's shell
-frames a host's broker page on):
+frames a host's broker page on). If this Mac's tailnet name serves anything else, on any port, give altod
+[a hostname of its own](#4-https-in-front):
 
 ```sh
 tailscale serve --bg 8787
@@ -648,6 +654,8 @@ Known limits:
   twice the database's committed size at the first try for that build. Pages still in the `-wal` count once, even
   if the app rewrote them many times. Retries use the same size even if a failed attempt wrote more. An update
   can copy a large table, and a file already over the limit can still be updated, opened and cleaned up.
+- Cookies don't keep ports apart on any name: whatever else is served under altod's hostname, on any port, receives
+  altod's cookies and can sign in on its pages as you. altod's hostname should serve nothing else.
 - A new device can read a kept bundle without signing in at `/apps/<hash>.wbn`. GET serves
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.
