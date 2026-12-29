@@ -5,7 +5,7 @@ import { shownName } from "../../lib/shown-name";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "../../components/AppIcon";
-import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../../lib/ai-spend";
+import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import type { Unread } from "./grant-outbox";
@@ -13,7 +13,6 @@ import { useAccount } from "../../account/session";
 import { currentLimitNotice, dismissLimitNotice, onPrompts, type LimitNotice } from "./permissions";
 import { ghostButton } from "../../components/Button";
 import { noticeLine, settingsAside, settingsHint, settingsSaved } from "../../components/looks";
-
 
 type Choice = number | "none" | "custom";
 

@@ -14,7 +14,10 @@ import { loadAiSettings } from "./settings";
 import { isUnread, loadAccount } from "../../account/session";
 import { cloudModel } from "../../lib/ai-account";
 import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../../lib/ai-budget";
-import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, onlyClaude, otherThanClaude, overLimitMessage, withCost } from "../../lib/ai-spend";
+import { callMeter, withCost } from "../../../../../packages/ai/src/meter";
+import { claudeModel, DEFAULT_MODEL, onlyClaude, otherThanClaude } from "../../../../../packages/ai/src/providers";
+import { fitOutput } from "../../../../../packages/ai/src/output";
+import { holdSpend, limitMicros, overLimitMessage } from "../../../../../packages/ai/src/limits";
 // The same option rules as every @alto-os/host shell.
 import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../lib/ai-call";
 

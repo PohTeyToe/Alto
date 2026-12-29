@@ -8,8 +8,7 @@
 // at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
 import { META, committed, req, store } from "../../lib/db";
 import { loadAccount } from "../../account/session";
-import { DEFAULT_LIMIT, type SpendLimit } from "../../lib/ai-spend";
-import type { AiDecision, AppPolicy } from "../../lib/ai-spend";
+import { DEFAULT_LIMIT, type SpendLimit, type AiDecision, type AppPolicy } from "../../../../../packages/ai/src/limits";
 import type { ConnectionPolicy } from "../../../../cloud/integrations/connections/connections";
 import type { PushPolicy } from "../../../../cloud/push";
 import { resourceLoaded, type Clicked } from "../../account/account-resource";

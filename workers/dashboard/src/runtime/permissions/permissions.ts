@@ -24,11 +24,10 @@ import { META, committed, done, req, store } from "../../lib/db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
 import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../lib/decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
-import { DEFAULT_LIMIT } from "../../lib/ai-spend";
+import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { loadAccount } from "../../account/session";
 import { signedIn } from "../../account/account-resource";
 import { notice } from "../../lib/stale-chunks";
-import { utcDay, type SpendLimit } from "../../lib/ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
