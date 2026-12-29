@@ -8,7 +8,7 @@ import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "../../lib/hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
-import { CloudError, loadAccount, onSignIn, signInPage } from "../../lib/cloud";
+import { CloudError, loadAccount, onSignIn } from "../../lib/cloud";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
@@ -63,6 +63,7 @@ import { frameWatches } from "./messages/watches";
 import { DEVICE, hostLabel } from "../../files/location";
 import { beginsInPage } from "../../files/drafts/guest-files";
 import { makeBegun, moveToHost } from "../../files/move-to-host";
+import { signInPage } from "../../account/identity/access";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
