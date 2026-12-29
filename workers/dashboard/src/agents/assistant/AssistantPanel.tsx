@@ -19,7 +19,7 @@ import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/PlaceGone";
 import { addRoleApp } from "../../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../../lib/public-apps";
 import { front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";
 import { appManifest } from "../../apps/install/app-manifest";

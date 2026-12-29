@@ -5,7 +5,7 @@
 // alto.agents.start and attach do.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged, type InstalledApp } from "../../lib/apps";
-import { guestOf, useAccount } from "../../lib/cloud";
+import { guestOf, useAccount } from "../../account/session";
 import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
 import { parseLiveWorkerId } from "../../lib/live-workers/model";
 import { isBuiltinId } from "../../shell/tabs/tab-ids";

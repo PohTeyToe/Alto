@@ -11,7 +11,7 @@ import { AgentDots } from "../assistant/AgentDots";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { showAgent } from "../../shell/tabs/TabMenu";
 import { barButton, barWords, headerBar } from "../../components/looks";
-import { useAccount } from "../../lib/cloud";
+import { useAccount } from "../../account/session";
 import { activeAppId } from "../../shell/tabs/navigation/addresses";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "./file-agents";

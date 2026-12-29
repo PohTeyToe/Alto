@@ -3,7 +3,7 @@
 // goes as they sign out (cloud.ts signOut). While Chat hasn't taken it, a toast has it, to copy (shell/panels/Said.tsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
-import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../lib/cloud";
+import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../account/session";
 import { say } from "../../lib/say";
 import { TOLD } from "../../account/sign-in/sign-in";
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { firstPartyDids } from "../../../app-moves";
 import { filesBeside, type BesideFile } from "./session-client";
-import { WHOLE } from "../../lib/cloud";
+import { WHOLE } from "../../files/listing/cloud-tree";
 import { withoutTryFiles } from "../../lib/try-list";
 import { loadFileTree } from "../../files/listing/tree";
 import { liveWorkerHosts, type HostFile } from "../../runtime/live-workers/hosts";

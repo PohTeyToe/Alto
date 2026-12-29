@@ -29,7 +29,7 @@
 // role on it in this app's store (agent-sessions-routes.ts fileToOpen).
 import { movedFromOf, type InstalledApp } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
-import { CloudError } from "../../lib/cloud";
+import { CloudError } from "../../platform/cloud/request";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./session-client";
 import { findLiveWorkerLiveFile, liveFileTitle } from "../../lib/live-files";
 import { closeFile, tellLeft } from "./session-pair";

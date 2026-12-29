@@ -12,7 +12,7 @@ import { randomId } from "../../../../cloud/b64";
 import type { CommandAnswer } from "../../../../cloud/agents/sessions/agentbase";
 import { MESSAGE_MAX } from "../../../../cloud/agents/sessions/protocol";
 import { limited, type Asked } from "../../lib/answer-limit";
-import { loadAccount } from "../../lib/cloud";
+import { loadAccount } from "../../account/session";
 import { connection } from "../../lib/db.ts";
 import { deviceCode, deviceKey } from "../../account/identity/device-key";
 import { nameFor } from "../../platform/storage/storage-move";
