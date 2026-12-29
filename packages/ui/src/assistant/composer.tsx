@@ -28,7 +28,7 @@ export type More = { panel?: { width: number; most: number }; menu?: ReactNode }
 function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
   const look = useAssistantLook();
   return (
-    <Menu label="Options" tip="Options" side="top" align="end" width={224} trigger={<button type="button" className="ib" aria-label="Options"><Icon name={PreferenceHorizontalIcon} /></button>}>
+    <Menu label="Options" side="top" align="end" width={224} trigger={<IconButton icon={PreferenceHorizontalIcon} label="Options" side="top" />}>
       <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={320} className="chat-models">
         {MAKERS.map((by, i) => (
           <Fragment key={by.name}>
