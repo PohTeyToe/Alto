@@ -3,7 +3,7 @@
 //   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
 // A signed bundle names its app here: its signatures count only if this DID lists their keys.
-// "update" is where Alto looks for newer versions (workers/dashboard/src/apps/updates/updates.ts).
+// "update" is where Alto looks for newer versions (the shell's update checks).
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //

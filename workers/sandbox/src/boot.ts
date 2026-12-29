@@ -55,7 +55,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    alto:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  alto:error { message, code }
 //   parent -> boot    alto:stage { bundle, apply, current?, trust? }  an update
-//                     (workers/dashboard/src/apps/updates/updates.ts, @alto-os/shell's stageApp): the same checks as
+//                     (the shell's stage, @alto-os/shell's stageApp): the same checks as
 //                     alto:load, and the build must be newer than `current` (the release the parent runs,
 //                     { version, build? }) when it sends one; this origin's own record (checkRan) is checked
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No

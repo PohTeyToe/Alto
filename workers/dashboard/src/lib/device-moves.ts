@@ -3,7 +3,7 @@
 // origin: the app moves there with its data, as one that moved to another DID does (did-moves.ts), but on this device
 // alone. Nothing is posted anywhere: only this device has the key, so no one else could have moved it, and no one waits.
 //
-// One app at a time, soon after Alto opens and on each scan after (updates/schedule.ts), under the app's moveLock, so no tab
+// One app at a time, soon after Alto opens and on each scan after (startUpdateChecks), under the app's moveLock, so no tab
 // opens the app meanwhile:
 //   1. a new key is made, and kept in one write with `moving` on the app's record: the op the old key signed, which the
 //      new key countersigned (identity.ts MoveOp ack). A try cut short goes on with the same key;

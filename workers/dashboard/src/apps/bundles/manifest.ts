@@ -8,7 +8,7 @@ export function appManifest(app: Pick<InstalledApp, "manifest" | "bundle"> & Par
   try {
     return readManifest(innerBundle(new Uint8Array(app.bundle)));
   } catch {
-    // A bundle this shell can't read (a .swbn, before it moves: updates/swbn.ts moveFromSwbn): what its record kept of it, so
+    // A bundle this shell can't read (a .swbn, before it moves: moveFromSwbn): what its record kept of it, so
     // its next build's hosts are compared with the ones it had, not with none.
     return app.network ? { network: app.network } : {};
   }

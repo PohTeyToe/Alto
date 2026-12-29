@@ -372,8 +372,8 @@ export function launch(
   let hash = app.hash;
   // The build this frame runs is gone from its host (its feed keeps only its newest builds): the app moves to the
   // feed's newest whatever its update setting (an app set to ask or off kept a build that no longer exists, so there is
-  // nothing left to ask: its setting holds for the next update), with every check an update makes (updates/now.ts
-  // updateNow), and its frame relaunches there. One move per build: a build moved to that is gone too, or a feed with
+  // nothing left to ask: its setting holds for the next update), with every check an update makes
+  // (updateNow), and its frame relaunches there. One move per build: a build moved to that is gone too, or a feed with
   // nothing newer, shows the error instead of booting again. True once it moved.
   const moves = new Map<string | undefined, Promise<boolean>>();
   const moveOn = () => {

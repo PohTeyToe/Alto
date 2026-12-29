@@ -448,7 +448,7 @@ export async function cloudRequest(
       return {};
     }
     case "alto:check-update": {
-      // The app asks for its newest build now (alto.checkForUpdate): its feed, applied at once (updates/now.ts updateNow).
+      // The app asks for its newest build now (alto.checkForUpdate): its feed, applied at once (updateNow).
       const result = await updateNow(app.id);
       return { ...result };
     }

@@ -186,7 +186,7 @@ export interface UpdateState {
   mode?: UpdateMode;
   /** When the update manifest was last fetched, successful or not. */
   lastCheck?: number;
-  /** The feed check that started last, in any window (updates/check.ts checkForUpdate): only its answer is kept. */
+  /** The feed check that started last, in any window (checkForUpdate): only its answer is kept. */
   check?: string;
   /** Why the last check or update failed; the installed version stays. */
   lastError?: string;
@@ -199,7 +199,7 @@ export interface UpdateState {
   customFeed?: string;
   /** An offered build. */
   available?: UpdateEntry;
-  /** The highest build `feed` listed when it was last read (updates/feed.ts aheadOfFeed). */
+  /** The highest build `feed` listed when it was last read (aheadOfFeed). */
   newest?: { feed: string; build?: number };
   /**
    * A verified update queued for the next launch. Hosted builds keep their URL (`src`). `name` and `icon` are the
@@ -210,7 +210,7 @@ export interface UpdateState {
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };
   /**
    * A newer build whose alto.network lists hosts the installed one doesn't (`hosts`, "public" for any): held until
-   * the person allows it as the app opens (updates/held.ts askHeld). `from` and `src` say where it is installed from then.
+   * the person allows it as the app opens (askHeld). `from` and `src` say where it is installed from then.
    */
   held?: { version: string; build?: number; hash: string; hosts: string[]; from: "feed" | "host" | "cloud"; src: string; allowed?: true };
 }

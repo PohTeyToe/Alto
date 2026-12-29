@@ -21,7 +21,7 @@ const networkTaken = new Set<string>();
 
 /**
  * Tells the cloud this build runs here (POST /network): the build installed on this device is one the person allowed
- * (updates/checks.ts holds one that adds hosts till they do), and the cloud runs the app's server for the app's own calls
+ * (checkUpdate holds one that adds hosts till they do), and the cloud runs the app's server for the app's own calls
  * only within what they allowed (workers/cloud/runtime/network/server-network.ts). Waits for the first try; one that fails keeps
  * trying in the background (the app keeps the build it was handed and doesn't ask again), and a later ask for the
  * same build joins it.

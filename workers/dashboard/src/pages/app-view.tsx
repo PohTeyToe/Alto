@@ -1112,7 +1112,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
 
 /**
  * An app whose build its host no longer keeps (code "gone": a feed keeps only its newest few), with a feed: the person
- * updates it now, with its data (updates/now.ts updateGone: a staged build first, a build that wants new hosts asked about
+ * updates it now, with its data (updateGone: a staged build first, a build that wants new hosts asked about
  * once a press). Removing it stays, second.
  */
 function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) {

@@ -53,7 +53,7 @@ export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
  * passes the sandbox's install checks (verifySigned), so nothing reaches the
  * store that its sandbox would refuse for who signed it. `verified` is that
  * check's answer for these same signed bytes, when the caller ran it already
- * (an update, checked before its sandbox stores it: stage in updates/apply.ts).
+ * (an update, checked before its sandbox stores it: an update's stage).
  */
 async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: VerifiedBundle) {
   let bundle = bytes;
@@ -160,9 +160,9 @@ function followChannel(
  * screen. An unsigned bundle is signed with the app's own key, so a key app
  * keeps its origin and data. Open copies of the app reload. A build of the
  * same DID no newer than the installed one goes in only when the app's copy
- * would run it (updates/apply.ts copyTakes: its floor, alto.minimumBuild): else it
+ * would run it (copyTakes: its floor, alto.minimumBuild): else it
  * would only break the app.
- * `staged`: a bundle the app's copy took already (updates/apply.ts stage, which checks it against its floor and stores it),
+ * `staged`: a bundle the app's copy took already (an update's stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
  * `over`: the hash of the build it was made from; an app that has another by now keeps that one. When that is this very
  * build (another window put it in first), there is nothing left to do.

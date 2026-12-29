@@ -1,4 +1,4 @@
-// Remove after Mar 15, 2027, with its call (schedule.ts startUpdateChecks) and home-sync.ts accountApps.
+// Remove after Mar 15, 2027, with its call (startUpdateChecks) and home-sync.ts accountApps.
 import { listApps } from "../records/store";
 import type { AppSummary } from "../records/model";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
