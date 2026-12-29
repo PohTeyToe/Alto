@@ -16,7 +16,8 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { asSeen, markOf, notDone, SHOWN } from "alto-ui/as-seen";
 import { kindOf } from "alto-ui/file-kinds";
-import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw, type Store } from "./store";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "../../shared/original";
+import type { Store } from "./store";
 
 export type State = { original: Original | null };
 export type Commands = {

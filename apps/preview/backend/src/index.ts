@@ -12,7 +12,8 @@ import { DurableObject } from "cloudflare:workers";
 import { canWrite, fileEvents } from "@alto-os/sdk/statewire";
 import { StatewireReject } from "statewire/host";
 import { begin, finish, infoOf, previewHost } from "./host";
-import { Store, type Blobs, type Original } from "./store";
+import type { Original } from "../../shared/original";
+import { Store, type Blobs } from "./store";
 
 type Env = { alto?: { blobs?: Blobs; caller(): { roles: string[] } | undefined } };
 

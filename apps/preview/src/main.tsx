@@ -15,7 +15,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "../backend/src/store";
+import { BAD_NAME, isName, MAX_BYTES, mayRename, PART, type Original, type Saw } from "../shared/original";
 import { Reader, send } from "./parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
 
