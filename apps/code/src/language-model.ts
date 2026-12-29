@@ -5,7 +5,7 @@
 // "appos" in these VS Code ids is the name from before the Alto rename: extensions select the vendor by it, so it stays.
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { aiCall } from "@alto-os/sdk";
-import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";
+import { MAX_OUTPUT_TOKENS } from "../../../packages/ai/src/output";
 import { EXTENSION_ID } from "./options/store-port";
 import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, type Message, type RequestOptions, toCallOptions } from "./chat-request";
 

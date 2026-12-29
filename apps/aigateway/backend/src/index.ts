@@ -22,7 +22,8 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 // The same option rules as Alto's own gateway (no imports there; it bundles as is).
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
-import { callMeter, type OtherProvider } from "../../../../workers/dashboard/src/lib/ai-spend";
+import { callMeter } from "../../../../packages/ai/src/meter";
+import type { OtherProvider } from "../../../../packages/ai/src/providers";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";

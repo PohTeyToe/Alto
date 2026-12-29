@@ -35,7 +35,7 @@ import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource }
 import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { aiBudget, browserSpendStore, pageSpendLimit, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
-import { type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
+import type { SpendLimit } from "../../ai/src/limits.ts";
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/platform/telemetry/error-reports.ts";
 import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
 import { brokerHello, type DbatBroker } from "./dbat.ts";
