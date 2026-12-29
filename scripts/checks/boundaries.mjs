@@ -15,10 +15,6 @@ const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 function targetOf(file, spec) {
   const [path] = spec.split(/[?#]/);
   if (file.startsWith(kit + "/") && path === "alto-ui/kit") return kit;
-  if (file.startsWith("apps/riff/")) {
-    if (path.startsWith("@/")) return join("apps/riff/src", path.slice(2));
-    if (path.startsWith("@shared/")) return join("apps/riff/shared", path.slice(8));
-  }
   if (path.startsWith(".")) return join(dirname(file), path);
 }
 
