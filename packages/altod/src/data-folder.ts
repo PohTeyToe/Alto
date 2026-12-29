@@ -25,7 +25,7 @@ export const defaultData = () => {
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Application Support") : xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share");
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
-  const hasDatabase = (folder: string) => ["apposd.sqlite", "altod.sqlite"].some((name) => databaseExists(join(folder, name)));
+  const hasDatabase = (folder: string) => [OLD_DB, CURRENT_DB].some((name) => databaseExists(join(folder, name)));
   if (hasDatabase(dir)) return dir;
   checkDataLink(dir);
   return checkDataLink(old)?.isDirectory() && hasDatabase(old) ? old : dir;
@@ -51,9 +51,10 @@ export function databaseExists(db: string) {
  */
 export function storePath(dataDir: string): string {
   const old = join(dataDir, OLD_DB);
-  return databaseExists(old) ? old : join(dataDir, "altod.sqlite");
+  return databaseExists(old) ? old : join(dataDir, CURRENT_DB);
 }
 export const OLD_DB = "apposd.sqlite";
+export const CURRENT_DB = "altod.sqlite";
 
 /**
  * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the

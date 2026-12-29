@@ -16,7 +16,7 @@ import {
   type Login,
 } from "./kit.ts";
 import { MIN_PAGE_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
-import { OLD_DB, checkPlace, justMade } from "./data-folder.ts";
+import { CURRENT_DB, OLD_DB, checkPlace, justMade } from "./data-folder.ts";
 
 export interface Owner {
   /** The user id LiveWorkers see as `user`: made once, never shown as a name. */
@@ -166,7 +166,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
   // An empty apposd.sqlite can hide an owner in altod.sqlite: no command picks one (even opening it for setup writes a
   // schema), and each says how to recover (README, "Keep the host's database").
   const old = present(OLD_DB);
-  const current = present("altod.sqlite");
+  const current = present(CURRENT_DB);
   if (old && current) {
     throw new Error(
       `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices")} --data '<copy>'`,
