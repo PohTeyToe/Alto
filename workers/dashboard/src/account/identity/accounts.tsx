@@ -126,10 +126,14 @@ export function AccountsDialog({ setting, onClose }: { setting?: string; onClose
   const [adding, setAdding] = useState(false);
   // One Search found: Add account's menu, or what is in the first account's panel.
   const first = ready ? accounts[0]?.host : undefined;
+  const sought = useRef<{ setting: string; first: string }>(undefined);
   useEffect(() => {
     if (!setting || !ready) return;
     if (setting === "Add account") return setAdding(true);
     if (setting === "Manage accounts" || !first) return;
+    // Only in the account that was first as it opened: once that is signed out of, the next one's panel isn't what was asked for.
+    if (sought.current?.setting === setting && sought.current.first !== first) return;
+    sought.current = { setting, first };
     show(first);
     return dialog.current ? seekIn(dialog.current, setting) : undefined;
   }, [setting, ready, first]);
