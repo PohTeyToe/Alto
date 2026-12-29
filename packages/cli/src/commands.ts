@@ -77,9 +77,9 @@ function listFiles(argv: string[], io: Out): number {
 }
 
 async function inboxCommand(rest: string[], io: Out): Promise<number> {
-  const { found, more } = await inboxOf(attached());
-  io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more }) : inboxText(found, more));
-  return 0;
+  const { found, more, unread } = await inboxOf(attached());
+  io.out(rest.includes("--json") ? JSON.stringify({ items: found.map(({ board, item }) => ({ board: board.prefix, ...item })), more, ...(unread.length && { unread }) }) : inboxText(found, more, unread));
+  return unread.length ? 1 : 0;
 }
 
 async function dismissCommand(rest: string[], io: Out): Promise<number> {

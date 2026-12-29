@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/replay.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/replay.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Restarts and catch-up (assistant-ui/alto packages/cli README, "Restarts"; the Alto CLI only, edition.ts). A restart is a session's stream starting again
  * after it stopped (a resumed session, the CLI or Claude Code crashing, the machine sleeping), and every restart

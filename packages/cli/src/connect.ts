@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner

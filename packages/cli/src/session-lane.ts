@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session-lane.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session-lane.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A lane's rows through its agent's Alto session (AUI-1204), for the channel (channel.ts): instead of asking the board
  * for them with this machine's sign-in, it hears them from a session that has the board open, as the agent its owner

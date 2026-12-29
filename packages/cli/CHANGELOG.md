@@ -5,6 +5,8 @@ The Alto site serves the newest build, and an installed CLI updates itself to it
 
 ## 0.1.6, built from Dec 27, 2026
 
+- `alto inbox` says which board it couldn't read, and why, and ends with an error. `alto board agent inbox` answers alike.
+- Inside an agent's session, `alto agent` starts no agent for a mistaken command (one word, or a command's name).
 - `alto sign app.wbn` writes `app.signed.wbn` beside it and leaves `app.wbn` as it is; to overwrite it as before, pass `--in-place`.
 - The first `alto attach` in a terminal asks before it installs the Claude Code plugin and the `board` command, and
   elsewhere it installs nothing; `alto setup` installs them at any time.

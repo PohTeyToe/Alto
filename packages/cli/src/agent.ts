@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -45,9 +45,11 @@ import { CLI_DIR, reinstallCommand } from "./update.ts";
 import { shellLine } from "./shell.ts";
 import { stoppedBy } from "./wake.ts";
 import { alto, cmd } from "./edition.ts";
+import { envSession } from "./identity.ts";
+import { TASK_KEY_PATTERN } from "./protocol.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
-export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];
+export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name", "inbox"];
 
 /** The Claude Code plugin where this CLI is installed (update.ts CLI_DIR): packages/cli/plugin in a checkout, the package's plugin/ once installed. */
 export const PLUGIN_DIR = join(CLI_DIR, "plugin");
@@ -99,6 +101,14 @@ const MONITOR_ENV = { BOARD_MONITOR: "on" } as const;
 
 /** Whether `board agent <rest>` launches a coding agent: anything but one of the CLI's own subcommands. */
 export const launches = (rest: string[]): boolean => !AGENT_SUBCOMMANDS.includes(rest[0] ?? "");
+
+/**
+ * The word an agent's session gave `board agent` that is a mistaken command, never a prompt: one word alone, the name of
+ * another of this CLI's `commands`, or a word and a task's key (`show AUI-1`). The agent it would start reads the same words that sent this
+ * one here, and starts the next. After `--` it is a prompt.
+ */
+export const mistaken = (rest: string[], commands: ReadonlySet<string>, env: NodeJS.ProcessEnv = process.env): string | undefined =>
+  (rest.length === 1 ? /^\w[\w.:-]*$/.test(rest[0]!) : commands.has(rest[0] ?? "") || (/^[a-z][a-z.-]*$/.test(rest[0] ?? "") && TASK_KEY_PATTERN.test(rest[1] ?? ""))) && (envSession(env) || env.CLAUDECODE) ? rest[0] : undefined;
 
 export type Launch = {
   /** The program: BOARD_CLAUDE, else claude on the PATH. */

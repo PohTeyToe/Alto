@@ -1,18 +1,18 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 2a5435015a4995ba7e1bfbd4a117f8e6f576d5b5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at f7c68a489a9562353f3061389524ce969d32f21e: change it there, then pnpm -C packages/cli sync:board.
 /**
- * The agent inbox (assistant-ui/alto packages/cli README, "What waits, and when it is handled"; the Alto CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
- * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
- * command that names it (`--re <item>`: the `alto-re` header, client.ts), or `alto dismiss <item> '<why>'`.
- *   - `alto inbox`: what waits, any time.
- *   - The Stop hook (hooks.ts) holds the stop while items wait, showing each one's command; after three holds in a row
- *     with nothing handled it lets go, and tells the board the agent stopped with each (its owner sees that).
+ * What waits on this agent, as its boards keep it (`GET <board>/agent/inbox`, apps/board/src/engine/agent-inbox.ts):
+ * `alto inbox`, and `board agent inbox` in either CLI. In the Alto CLI also the Stop hook (hooks.ts), which holds the stop
+ * while items wait (HOLDS), and two ways to close an item beside the board's own rule: `--re <item>` on the command that
+ * handles it, and `alto dismiss <item> '<why>'`.
  * Every line is this CLI's own: an item's id, its task's key and a command made here, never a board's words (an item's
  * `text`) as an instruction.
  */
-import { cmd } from "./edition.ts";
+import { alto, cmd } from "./edition.ts";
 import type { Attached } from "./boards.ts";
 import { Refused, type InboxItem } from "./client.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
+import { printable } from "./remote.ts";
+import { clip } from "./text.ts";
 
 /** An item's id, as a board makes one. */
 export const ITEM_ID = /^(outcome|words|turn):[A-Za-z0-9._:-]{1,200}$/;
@@ -21,9 +21,13 @@ export const HOLDS = 3;
 
 export type Found = { board: Attached; item: InboxItem };
 
-/** What waits on this agent on each board; one that fails is left out. */
-export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Found[]; more: number }> {
+/** A board whose inbox couldn't be read, and why. */
+export type Unread = { board: string; error: string };
+
+/** What waits on this agent on each board, and the boards that couldn't be read. */
+export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Found[]; more: number; unread: Unread[] }> {
   let more = 0;
+  const unread: Unread[] = [];
   const found: Found[] = [];
   await Promise.all(
     boards.map(async (board) => {
@@ -31,15 +35,20 @@ export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Fou
         const answer = await board.client.agentInbox();
         more += typeof answer.more === "number" ? answer.more : 0;
         for (const item of Array.isArray(answer.items) ? answer.items : []) if (typeof item?.id === "string" && ITEM_ID.test(item.id) && TASK_KEY_PATTERN.test(item.task)) found.push({ board, item });
-      } catch {}
+      } catch (error) {
+        // It may be a board's refusal: one line, so that it can't pass for one of this CLI's.
+        unread.push({ board: board.prefix, error: printable(clip(error instanceof Error ? error.message : String(error), 200)) });
+      }
     }),
   );
-  return { found, more };
+  return { found, more, unread };
 }
 
 /** The command that handles an item, made here from its kind and key (and a step's number the board said, if it is one). */
 function commandFor(item: InboxItem): string {
   const key = item.task;
+  // `--re` and `dismiss` are the Alto CLI's alone.
+  if (!alto()) return item.kind === "words" ? `${cmd("thread")} ${key} (to read them), then ${cmd("reply")} ${key} '<your answer>'` : `${cmd("show")} ${key}, then ${item.kind === "turn" ? "work it" : "handle the outcome and close its step"}`;
   const re = `--re ${item.id}`;
   if (item.kind === "outcome") {
     const n = /^board step done [A-Z][A-Z0-9]{1,9}-\d+ (\d{1,4}) /.exec(item.command)?.[1];
@@ -58,13 +67,15 @@ export function itemLine({ item }: Found): string {
   return `- ${item.task}: ${what(item)}${waited}${stopped}: ${commandFor(item)}`;
 }
 
-/** `alto inbox`: what waits on this agent, each with its command. */
-export function inboxText(found: readonly Found[], more: number): string {
-  if (!found.length) return "Nothing waits on you.";
+/** `alto inbox` and `board agent inbox`: what waits on this agent, each with its command. */
+export function inboxText(found: readonly Found[], more: number, unread: readonly Unread[] = []): string {
+  const failed = unread.map((u) => `${u.board} couldn't be read, so something may wait there: ${u.error}`);
+  if (!found.length) return [`Nothing waits on you${failed.length ? " on the boards that could be read" : ""}.`, ...failed].join("\n");
   return [
-    `${found.length + more} wait${found.length + more === 1 ? "s" : ""} on you. Handle each with its command, or dismiss one that needs nothing: alto dismiss <id> '<why>'.`,
+    `${found.length + more} wait${found.length + more === 1 ? "s" : ""} on you. Handle each with its command${alto() ? ", or dismiss one that needs nothing: alto dismiss <id> '<why>'" : ""}.`,
     ...found.map(itemLine),
-    ...(more ? [`And ${more} more: handle these, then alto inbox again.`] : []),
+    ...(more ? [`And ${more} more: handle these, then ${alto() ? "alto inbox" : cmd("agent inbox")} again.`] : []),
+    ...failed,
   ].join("\n");
 }
 
