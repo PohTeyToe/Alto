@@ -127,6 +127,9 @@ const ImagesHost = resource((file: ImagesFile) => {
     return { user: caller.auth ?? "", agent: agent === true || !!(session ?? client) };
   };
 
+  /** Lets go of what was done to pictures the file no longer has. Which it has, the store says, at this moment: one kept while something else was waited for is among them. */
+  const prune = () => edits.prune([store.shown(), ...store.kept()].flatMap((one) => (one ? one.id : [])));
+
   const commands = useStatewireCommands({
     async begin(id: string, name: string, type: string, size: number) {
       mayWrite(this, "put a picture here");
@@ -146,7 +149,7 @@ const ImagesHost = resource((file: ImagesFile) => {
       // The version before keeps its own, so these are new ones.
       for (const mark of marks) edits.put("marks", { ...mark, id: crypto.randomUUID() });
       for (const thread of threads) edits.put("threads", { ...thread, id: crypto.randomUUID() });
-      edits.prune([original.id, ...store.kept().map((one) => one.id)]);
+      prune();
       Object.assign(state, kept());
       events.emit("changed", { what: "picture" }, this.caller);
       return { ...original, ...size };
@@ -162,7 +165,7 @@ const ImagesHost = resource((file: ImagesFile) => {
     async forget() {
       mayWrite(this, "delete versions");
       await store.forget();
-      edits.prune([picture().id]);
+      prune();
       state.versions = kept().versions;
       return { done: true as const };
     },
