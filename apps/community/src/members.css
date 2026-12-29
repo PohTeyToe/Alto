@@ -1,0 +1,84 @@
+/* The right panel: who is here, by group. */
+.members {
+  display: grid;
+  gap: 20px;
+  padding: 4px 8px 16px;
+}
+.member-group > h3 {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  color: var(--ink-3);
+  font: 400 12px/16px var(--font);
+}
+.member-group > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 4px 0 8px;
+  border-radius: 12px;
+}
+.member:hover {
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+}
+.member-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.member-name > small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+/* Under an agent's name: whose it is, and what it hears. */
+.member.is-agent {
+  padding-block: 4px;
+}
+.is-agent > .member-name > small {
+  display: block;
+  overflow: hidden;
+  line-height: 16px;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .member:not(:hover) > :last-child:not(.member-name, :focus-within, :has([aria-expanded="true"])) {
+    opacity: 0;
+  }
+}
+
+/* Who has the community open now: a dot on their picture. */
+.member-face {
+  position: relative;
+}
+.member-face[data-here]::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--good-ink);
+  box-sizing: content-box;
+}
+.removed > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.removed > li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
