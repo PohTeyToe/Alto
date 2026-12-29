@@ -25,9 +25,17 @@ export function Maker({ start, tool, busy, onMake, onFiles, onClose }: { start?:
   useEffect(() => {
     if (tool) form.current!.querySelector("textarea")!.focus();
   }, [tool]);
+  /** The template prompt that was put in the box last. */
+  const put = useRef("");
   useEffect(() => {
     if (!start) return;
-    setWords(start.words);
+    // It goes before what they typed themselves, and in place of the template's that was there.
+    const was = put.current;
+    put.current = start.words;
+    setWords((words) => {
+      const own = (was && words.startsWith(was) ? words.slice(was.length) : words).trim();
+      return own ? `${start.words} ${own}` : start.words;
+    });
     setShape(start.shape);
     const field = form.current!.querySelector("textarea")!;
     // Their own details go after it.
