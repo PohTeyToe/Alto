@@ -72,7 +72,7 @@ function unchecked(text: string): string[] {
   /** How many quote marks the lines before had, the columns where the text of each list item we are in starts, and the open fence. */
   let quotes = 0;
   let items: number[] = [];
-  let fence: { marker: string; indent: number } | undefined;
+  let fence: { marker: string; indent: number; from: number } | undefined;
   for (const whole of text.split(/\r\n?|\n/)) {
     let line = whole;
     let depth = 0;
@@ -92,15 +92,18 @@ function unchecked(text: string): string[] {
       else {
         const marker = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
         // Four extra spaces make even a closing fence literal.
-        if (marker?.startsWith(fence.marker) && indent - fence.indent < 4) fence = undefined;
+        if (marker?.startsWith(fence.marker) && indent - fence.from < 4) fence = undefined;
         continue;
       }
     }
     items = items.filter((start) => start <= indent);
     if (list) items.push(columns(list));
     const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(line.slice(list?.length ?? 0))?.[1];
-    if (marker) fence = { marker, indent: items.at(-1) ?? 0 };
-    else {
+    if (marker) {
+      // A fence on a line of its own, four or more columns in from what holds it, closes as deep as it opened.
+      const holds = items.at(-1) ?? 0;
+      fence = { marker, indent: holds, from: !list && indent - holds >= 4 ? indent : holds };
+    } else {
       const item = /^\s*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
       if (item) tasks.push(item);
     }
