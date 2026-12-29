@@ -67,7 +67,7 @@ export const docTerms: Record<string, string[]> = {
   "community#hand-the-conversation-to-a-new-owner": ["community messages", "save chat history", "download a copy of a community"],
   "pages-comments#ask-about-a-particular-line": ["add a comment", "resolve a comment", "resolved comments", "resolved threads", "reopen a comment"],
   "agent-integration#share-a-selection": ["selected text", "text selection", "share selected text"],
-  "pages-comments#ask-alto-to-edit-the-page": ["ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai", "can AI read comments", "AI see resolved threads", "AI see resolved comments", "assistant see resolved comments", "AI selected text", "Pages model context"],
+  "pages-comments#ask-pages-to-edit-the-page": ["ask pages", "ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai", "can AI read comments", "AI see resolved threads", "AI see resolved comments", "assistant see resolved comments", "AI selected text", "Pages model context"],
   "pages-comments#write-a-skill-for-an-agent": ["skill", "skills", "SKILL.md", "agent instructions", "skill template", "download skill", "export as SKILL.md"],
   "ask-alto": ["assistant", "face icon", "chat", "summarize", "summarise"],
   "ask-alto#start-a-conversation": ["change model", "choose model", "ask or plan", "chat modes", "model picker"],

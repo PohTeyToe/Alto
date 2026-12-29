@@ -15,7 +15,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Chat** keeps conversations and attachments in your account. The provider that answers gets what the app sends, including any attachments. [Check which provider gets a request](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider) if you use AI Gateway. Voice input can send audio to your browser’s speech service or to ElevenLabs. [Check who bills you](../03-ai-and-agents/01-ask-alto.md#which-assistant-am-i-using) and [where you saved your key](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 
-**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page)** keeps its conversation here for your account. Sharing the page doesn’t share the conversation. Even a viewer can ask about the page. The person asking can send the whole page to their AI provider, including code files, comments and resolved threads. Selecting a sentence doesn’t limit that access. Anyone with access to the page sees edits the assistant makes.
+**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page)** keeps its conversation here for your account. Sharing the page doesn’t share the conversation. Even a viewer can ask about the page. The person asking can send the whole page to their AI provider, including code files, comments and resolved threads. Selecting a sentence doesn’t limit that access. Anyone with access to the page sees edits the assistant makes.
 
 **Connections** let apps use services such as GitHub with your permission. To cut off access, [review app permissions and connections](../03-ai-and-agents/02-app-permissions.md). If you pasted a private key into a chat, app or public build, revoke the key with its provider.
 
@@ -25,7 +25,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Before you start, use a separate browser profile.** Other people who use the same profile can see work you keep on this device.
 
-**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier, and also what Pages kept here under another host’s sign-in. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, or an app can’t be reached, Alto clears the rest the next time it opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
+**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier, and also what Pages kept here under another host’s sign-in. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, or an app can’t be reached, Alto clears the rest the next time it opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
 
 In [Stickies](../02-projects/00-stickies.md), new guest notes can move into the next person’s empty private board. If you chose **Keep them here**, the notes stay in this browser until someone agrees to move them. Anyone using the same profile can make that choice.
 

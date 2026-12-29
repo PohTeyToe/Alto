@@ -33,7 +33,7 @@ Chat works out from your words what to do. There is nothing to pick first.
 - **A change** to an app is asked for in the conversation the app was made in. Open that conversation from the list and say what to change.
 - **Not ready yet?** Say *don’t make it yet* and Chat works through a plan with you first.
 
-**Inside an app**, the eyes in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
+**Inside an app**, the eyes in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
 
 ## Stop a reply or delete a conversation
 
@@ -50,6 +50,6 @@ To change which app opens with the eyes or the face, use **Settings → Roles �
 | Where you started | Who bills you | How to stop it |
 | --- | --- | --- |
 | Chat in Alto | Your API provider. [Alto’s limits](03-ai-and-voice.md#control-spending) apply only with the built-in service. | In [App permissions](02-app-permissions.md#change-your-answer), turn off AI for Chat. |
-| [The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) | Your AI provider | Turn off **AI** for **Pages** in **App permissions**. Chat keeps its own permission. |
+| [The assistant in Pages](../02-projects/02-pages-comments.md#ask-pages-to-edit-the-page) | Your AI provider | Turn off **AI** for **Pages** in **App permissions**. Chat keeps its own permission. |
 | [Your own assistant on one file](06-connect-an-agent.md) | Your assistant’s plan, outside Alto’s limits | In **Share → Connected agents**, [revoke access](06-connect-an-agent.md#revoke-access). |
 | [A coding agent on your Mac](05-agents.md) | Your coding agent’s plan, outside Alto’s limits | In the session, use [More → End session…](05-agents.md#stop-work). |

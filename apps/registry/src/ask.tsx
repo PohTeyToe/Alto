@@ -42,5 +42,5 @@ export function Ask({ assistant, mode, components = NONE }: { assistant: Registr
     },
     [components],
   );
-  return <AskAlto assistant={assistant} {...ABOUT[mode]} useOffers={useOffers} />;
+  return <AskAlto app="Registry" assistant={assistant} {...ABOUT[mode]} useOffers={useOffers} />;
 }

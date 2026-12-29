@@ -191,7 +191,7 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; about?: string; typed?:
 ];
 /** What the "/" menu offers before the blocks: things the page does. */
 const DOES: { kind: "assistant" | "page" | "link" | "templates" | "mention" | "highlight" | "comment" | keyof typeof TAKES; label: string; icon: AnyIcon; about?: string; group: Group; find?: string }[] = [
-  { kind: "assistant", label: "Ask Alto", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ai assistant chat help generate prompt" },
+  { kind: "assistant", label: "Ask Pages", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ask alto ai assistant chat help generate prompt" },
   { kind: "page", label: "Page", icon: FileAddIcon, about: "A new page inside this one", group: "Pages", find: "subpage new" },
   { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
   { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
@@ -2282,6 +2282,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         </button>
       </Tip>
       <AskAlto
+        app="Pages"
         assistant={assistant}
         about={writes ? "Ask about this page, or say what to write or change." : "Ask about this page."}
         starts={STARTS[!writes ? "read" : blank ? "blank" : "written"]}
