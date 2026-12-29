@@ -11,36 +11,29 @@
 // it moves with every pointer event, and its pages load a few at a time.
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
-import { escapes } from "alto-ui/keys";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Bar } from "./bar";
+import { listenCanvas } from "./canvas-input";
 import {
   bounds,
   DEVICES,
   fit,
   frameId,
   frameSrc,
-  framePoint,
   keepLoaded,
   layout,
   LAYOUT,
   LIVE_ZOOM,
   newPinId,
   normalizeUrl,
-  panBy,
   parsePins,
-  pinchBy,
   parseRegistry,
   visible,
-  wheelPixels,
-  wheelZoom,
-  zoomAt,
   type Camera,
   type PinState,
   type Placed,
-  type Point,
   type Registry,
   type Scheme,
   type Section,
@@ -496,113 +489,6 @@ function openTyped(typed: string) {
 
 // --- Input on the canvas
 
-/** A point in the viewport's own pixels. */
-function local(e: { clientX: number; clientY: number }): Point {
-  const r = viewport.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
-}
-
-function listen() {
-  // One pointer drags the canvas; two (fingers on a touch screen) pinch it.
-  const pointers = new Map<number, Point>();
-  viewport.addEventListener("pointerdown", (e) => {
-    // A frame in use has the keys once its page is clicked, so Esc may never reach this page: a press outside it
-    // leaves it too.
-    if (using && !(e.target as HTMLElement).closest(".frame.using, [data-over-canvas]")) leaveUsing();
-    // Only the main button comments or drags: a right or middle click keeps the comment being written.
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const hit = (e.target as HTMLElement).closest<HTMLElement>(".hit");
-    if (commenting && hit && !pointers.size) {
-      const f = frames.find((x) => x.id === hit.dataset.hit);
-      if (!f) return;
-      const p = framePoint(hit.getBoundingClientRect(), f, e.clientX, e.clientY);
-      openDraft(f, p.x, p.y, e.clientX, e.clientY);
-      return;
-    }
-    if ((e.target as HTMLElement).closest(".pin, [data-over-canvas], iframe")) return;
-    pointers.set(e.pointerId, local(e));
-    viewport.setPointerCapture(e.pointerId);
-    viewport.classList.add("dragging");
-  });
-  viewport.addEventListener("pointermove", (e) => {
-    const prev = pointers.get(e.pointerId);
-    if (!prev) return;
-    const next = local(e);
-    const [a, b] = [...pointers.keys()];
-    if (pointers.size === 1) camera = panBy(camera, next.x - prev.x, next.y - prev.y);
-    else if (e.pointerId === a || e.pointerId === b) {
-      const from: [Point, Point] = [pointers.get(a!)!, pointers.get(b!)!];
-      const to: [Point, Point] = e.pointerId === a ? [next, from[1]] : [from[0], next];
-      camera = pinchBy(camera, from, to);
-    }
-    pointers.set(e.pointerId, next);
-    apply();
-  });
-  const endDrag = (e: PointerEvent) => {
-    pointers.delete(e.pointerId);
-    if (!pointers.size) viewport.classList.remove("dragging");
-  };
-  viewport.addEventListener("pointerup", endDrag);
-  viewport.addEventListener("pointercancel", endDrag);
-
-  // Scroll pans; a trackpad pinch (ctrl+wheel in Chrome and Firefox) and
-  // ⌘/Ctrl-scroll zoom at the pointer. Not passive, so the page never zooms.
-  viewport.addEventListener(
-    "wheel",
-    (e) => {
-      if ((e.target as HTMLElement).closest("[data-over-canvas]")) return;
-      e.preventDefault();
-      const p = local(e);
-      camera =
-        e.ctrlKey || e.metaKey
-          ? zoomAt(camera, p.x, p.y, wheelZoom(e.deltaY, e.deltaMode))
-          : panBy(camera, -wheelPixels(e.deltaX, e.deltaMode), -wheelPixels(e.deltaY, e.deltaMode));
-      apply();
-    },
-    { passive: false },
-  );
-  // Safari's trackpad pinch: gesture events, with the scale since the gesture began.
-  // On a touch screen Safari sends them too, alongside the pointers that already pinch.
-  let gestureScale = 1;
-  type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
-  viewport.addEventListener("gesturestart", (e) => {
-    e.preventDefault();
-    gestureScale = 1;
-  });
-  viewport.addEventListener("gesturechange", (e) => {
-    e.preventDefault();
-    const g = e as GestureEvent;
-    if (!(g.scale > 0) || pointers.size > 1) return;
-    const p = local(g);
-    camera = zoomAt(camera, p.x, p.y, g.scale / gestureScale);
-    gestureScale = g.scale;
-    apply();
-  });
-  viewport.addEventListener("gestureend", (e) => e.preventDefault());
-  // Double-click a frame to use it; Esc or a press outside it leaves it.
-  viewport.addEventListener("dblclick", (e) => {
-    // Found under the pointer: a press captures the pointer for a drag, so the click lands on the viewport itself.
-    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".hit");
-    if (hit && !commenting) use(hit);
-  });
-  // Enter or Space on a frame (a click with no pointer): a pin at its middle in comment mode, else it's used.
-  viewport.addEventListener("click", (e) => {
-    const hit = (e.target as HTMLElement).closest<HTMLElement>(".hit");
-    const f = hit && e.detail === 0 && frames.find((x) => x.id === hit.dataset.hit);
-    if (!f) return;
-    const r = hit.getBoundingClientRect();
-    if (commenting) openDraft(f, f.width / 2, f.height / 2, r.left + r.width / 2, r.top + r.height / 2);
-    else use(hit);
-  });
-  world.addEventListener("focusin", (e) => {
-    const target = e.target as HTMLElement;
-    if (using && !target.closest(".frame.using")) leaveUsing();
-    // A frame reached with Tab comes into view, big enough to read.
-    const f = target.matches(".hit:focus-visible") && frames.find((x) => x.id === target.dataset.hit);
-    if (f) focusOn(f);
-  });
-}
-
 /** Uses a frame's page: it takes the pointer and the keys until Esc, or a press or focus outside it. */
 function use(hit: HTMLElement) {
   leaveUsing();
@@ -623,30 +509,6 @@ function leaveUsing() {
   using = undefined;
 }
 
-/** Keys on the canvas: arrows pan it a step, + and - zoom at its middle. */
-const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [120, 0], ArrowRight: [-120, 0], ArrowUp: [0, 120], ArrowDown: [0, -120] };
-const ZOOM_KEYS: Record<string, number> = { "+": 1.25, "=": 1.25, "-": 0.8 };
-
-addEventListener("keydown", (e: KeyboardEvent) => {
-  const target = e.target as HTMLElement;
-  if (e.key === "Escape") {
-    if (!escapes(e)) return;
-    if (draft) {
-      if (!keepDraft()) closeDraft();
-    } else if (using) leaveUsing();
-    else setCommenting(false);
-    return;
-  }
-  if (target.closest("textarea, input") || e.metaKey || e.ctrlKey) return;
-  if (e.key === "c" || e.key === "C") return setCommenting(!commenting);
-  const pan = PAN_KEYS[e.key];
-  const zoom = ZOOM_KEYS[e.key];
-  if ((!pan && !zoom) || (target !== document.body && !target.closest(".viewport"))) return;
-  e.preventDefault();
-  camera = pan ? panBy(camera, ...pan) : zoomAt(camera, viewport.clientWidth / 2, viewport.clientHeight / 2, zoom!);
-  apply();
-});
-addEventListener("resize", () => apply());
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void refreshPins();
 });
@@ -695,7 +557,29 @@ function Lightbox() {
 
 // Drawn at once, so the canvas's elements are there for what follows.
 flushSync(() => createRoot(document.getElementById("root")!).render(<Lightbox />));
-listen();
+listenCanvas({
+  viewport,
+  world,
+  getCamera: () => camera,
+  setCamera: (next) => {
+    camera = next;
+  },
+  apply,
+  getFrames: () => frames,
+  isCommenting: () => commenting,
+  isUsing: () => !!using,
+  onUse: use,
+  onLeaveUsing: leaveUsing,
+  onFocusFrame: (f) => focusOn(f),
+  onOpenDraft: openDraft,
+  onToggleCommenting: () => setCommenting(!commenting),
+  onEscape: () => {
+    if (draft) {
+      if (!keepDraft()) closeDraft();
+    } else if (using) leaveUsing();
+    else setCommenting(false);
+  },
+});
 
 // --- Start
 
