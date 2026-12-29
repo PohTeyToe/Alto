@@ -435,6 +435,10 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         items = await ask(items, step.prompt, signal);
         if (!items.length) throw new RunError("The AI answered with an empty list. Change the instruction, then run again.");
         break;
+      default: {
+        const _: never = step;
+        return _;
+      }
     }
     if (!items.length) throw new RunError("No items left. Check the text and separator.");
     items = items.map(oneWay);

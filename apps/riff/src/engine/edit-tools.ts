@@ -3,6 +3,7 @@ import type { LanguageModelPromptOptions, LanguageModelTool } from "@alto-os/sdk
 /** One step of a prompt's tool loop, as stopWhen gets it. */
 export type LanguageModelStep = Parameters<NonNullable<LanguageModelPromptOptions["stopWhen"]>>[0];
 import { z } from "zod";
+import { PointStateSchema, SubjectStatusSchema } from "../../shared/protocol.ts";
 import type { Session } from "./session.ts";
 import { applyEdit, EditError, type FileEdit, tidyText, unescapeQuotesIn } from "./subjects-file.ts";
 
@@ -122,7 +123,7 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
         id: z.string().min(1).describe("Short kebab-case slug; a new id creates a subject."),
         title: z.string().optional(),
         summary: z.string().optional(),
-        status: z.enum(["active", "parked", "resolved"]).optional(),
+        status: SubjectStatusSchema.optional(),
         parentId: z.string().min(1).nullable().optional().describe("The top-level subject this one sits under; null makes it top-level."),
         at: atField.describe("For a new subject: where the talk turned to it."),
         remove: z.boolean().optional().describe("Deletes the subject and its entries, e.g. after merging it into another."),
@@ -151,7 +152,7 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
     ),
     mark_point: checkedTool(
       "Marks a point, however old, as done (completed, answered) or discarded (dropped, rejected), or open again. Found by its exact current text.",
-      z.object({ subjectId: z.string().min(1), text: z.string(), state: z.enum(["done", "discarded", "open"]) }),
+      z.object({ subjectId: z.string().min(1), text: z.string(), state: z.enum([...PointStateSchema.options, "open"]) }),
       (input) => apply({ op: "mark_point", ...input }, `${input.subjectId}: ${input.state}: ${input.text}`),
       reject,
     ),

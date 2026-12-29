@@ -322,6 +322,10 @@ export function applyEdit(current: string, edit: FileEdit, stretches = true): { 
       }
       break;
     }
+    default: {
+      const _: never = edit;
+      return _;
+    }
   }
   tidy(data, stretches);
   const text = serialize(data);

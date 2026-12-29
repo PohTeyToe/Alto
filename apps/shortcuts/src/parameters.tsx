@@ -177,7 +177,14 @@ export function Parameter({
           <p className="hint">Sends the items at this step and your instruction to the AI model set up in Alto Settings when you run it.</p>
         </>
       );
-    default:
+    case "tasks":
+    case "links":
+    case "clean":
+    case "count":
       return <span className="hint">{actions[step.kind].hint}</span>;
+    default: {
+      const _: never = step;
+      return _;
+    }
   }
 }

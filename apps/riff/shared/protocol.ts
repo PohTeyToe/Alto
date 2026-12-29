@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const SubjectStatusSchema = z.enum(["active", "parked", "resolved"]);
+
 /**
  * A subject as the updater's file lists it. Where and when it was discussed lives in the timeline. A subject can sit
  * under one broader, top-level subject (`parentId`); nesting goes one level deep.
@@ -9,7 +11,7 @@ const SubjectEntrySchema = z
     id: z.string().min(1),
     title: z.string().min(1),
     summary: z.string(),
-    status: z.enum(["active", "parked", "resolved"]),
+    status: SubjectStatusSchema,
     parentId: z.string().min(1).optional(),
   })
   .strict();
@@ -18,7 +20,7 @@ const at = z.number().nonnegative().describe("Seconds from the start of the sess
 const segmentId = z.string().optional().describe("The transcript segment this came from, when known.");
 
 /** What became of a point: an action item that got done (shown checked off), or an idea that was dropped (struck through). */
-const PointStateSchema = z.enum(["done", "discarded"]);
+export const PointStateSchema = z.enum(["done", "discarded"]);
 
 /**
  * One entry of the session timeline, ordered by `at`. A "span" entry marks the talk turning to a subject (the first

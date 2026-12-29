@@ -54,7 +54,7 @@ function paintShareImage(ctx: CanvasRenderingContext2D, layout: ImageLayout) {
     } else if (op.kind === "rule") {
       ctx.fillStyle = op.color;
       ctx.fillRect(op.x, op.y, op.w, op.h);
-    } else {
+    } else if (op.kind === "mark") {
       ctx.fillStyle = PAGE.ink;
       ctx.beginPath();
       ctx.roundRect(op.x, op.y, op.size, op.size, op.size * 0.27);
@@ -71,6 +71,9 @@ function paintShareImage(ctx: CanvasRenderingContext2D, layout: ImageLayout) {
         ctx.lineTo(ox + x * unit, oy + bottom * unit);
       }
       ctx.stroke();
+    } else {
+      const _: never = op;
+      return _;
     }
   }
 }
