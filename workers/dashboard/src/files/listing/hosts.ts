@@ -1,5 +1,5 @@
 import { CLOUD } from "../../lib/live-workers/model";
-import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
+import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile, type HostListing } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
@@ -166,23 +166,32 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
   const stop = new AbortController();
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
-  const asked = eachApp(apps, async (a) => {
-    const full = await getApp(a.id);
-    const list = await (full ? host.list(backendApp(full), stop.signal) : Promise.resolve([])).catch((e: unknown) => {
+  const read = (byApp?: HostListing["byApp"]) => eachApp(apps, async (a) => {
+    const group = byApp?.get(a.bundleId);
+    if (byApp && group !== null) {
+      actors.push([a.id, group ?? []]);
+      return;
+    }
+    const app = host.fileListing ? { did: a.bundleId } : await getApp(a.id).then((full) => full && backendApp(full));
+    const list = await (app ? host.list(app, stop.signal) : Promise.resolve([])).catch((e: unknown) => {
       // A refusal is an answer (its status); no answer isn't.
       unread ||= typeof (e as { status?: unknown }).status !== "number";
       return [];
     });
     actors.push([a.id, list]);
   });
-  const read = async (files: HostFile[]): Promise<Listed> => (await asked, { files, actors, unread, host: host.id });
+  const asked = host.fileListing ? undefined : read();
   try {
-    const all = await read(await host.files(stop.signal));
+    const { files, byApp }: HostListing = host.fileListing ? await host.fileListing(stop.signal) : { files: await host.files(stop.signal) };
+    await (asked ?? read(byApp));
     const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
-    await noteHostApps(host.id, [...all.files.map((f) => f.app.did), ...all.actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
-    return all;
+    await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
+    return { files, actors, unread, host: host.id };
   } catch (e) {
-    if ((e as { status?: unknown }).status === 404) return read([]);
+    if ((e as { status?: unknown }).status === 404) {
+      await (asked ?? read());
+      return { files: [], actors, unread, host: host.id };
+    }
     // What is still being asked of it ends too.
     stop.abort();
     await asked;
