@@ -12,11 +12,12 @@ import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows } from "../components/looks";
 import { dropCloudTreeCache, useAccount } from "../lib/cloud";
-import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile } from "../lib/files";
+import { loadTrash, SESSIONS_UNREAD } from "../lib/files";
 import { purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
 import { endedWhy } from "../agents/sessions/session-client";
 import type { TrashFile } from "../files/trash/entries";
+import { onTrashChanged, purgeFiles, restoreFile } from "../files/trash/actions";
 
 /** How often a Trash that shows is read again: a file may be put back on another device. */
 const READ_MS = 30_000;
