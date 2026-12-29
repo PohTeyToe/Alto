@@ -5,7 +5,7 @@
 // changed the same lines, what is typed stays here and the person picks (useEdits). Which files are open is this page's alone. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { onPageAway } from "alto-ui/on-page-away";
@@ -13,9 +13,9 @@ import { AppName } from "alto-ui/app-name";
 import { markOf } from "alto-ui/as-seen";
 import { copyText } from "alto-ui/clipboard";
 import { errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Dialog, Field, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, TextField, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Dialog, Field, IconButton, Notice, Sidebar, SidebarItem, TabStrip, TextField, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
-import { Panels, usePanels } from "alto-ui/kit/panels";
+import { Panels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -23,28 +23,8 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { Editor, MAX_COLORED } from "./editor";
+import { FileMenu, nameOf, Rows, tree, type File } from "./files-tree";
 import { refusal, useEdits } from "./use-edits";
-
-
-type File = State["files"][number];
-type Folder = { name: string; folders: Folder[]; files: File[] };
-
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-
-/** The files as folders, A to Z: a folder is the part of a path before a slash. */
-function tree(files: File[]): Folder {
-  const root: Folder = { name: "", folders: [], files: [] };
-  for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
-    let at = root;
-    for (const name of file.path.split("/").slice(0, -1)) {
-      let next = at.folders.find((f) => f.name === name);
-      if (!next) at.folders.push((next = { name, folders: [], files: [] }));
-      at = next;
-    }
-    at.files.push(file);
-  }
-  return root;
-}
 
 /**
  * A command as the page shows it before the project answers. Not a write: a file here is always the project's own text at
@@ -396,41 +376,6 @@ function Project({ worker }: { worker: LiveWorker }) {
       </Dialog>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={dismiss} />
     </>
-  );
-}
-
-/** A folder's rows: its folders, each folding, then its files. */
-function Rows({ folder, front, show, menu }: { folder: Folder; front?: string; show: (id: string) => void; menu?: (file: File) => React.ReactNode }) {
-  const { closeSheet } = usePanels();
-  return (
-    <>
-      {folder.folders.map((inside) => (
-        <SidebarSection key={inside.name} label={inside.name}>
-          <div className="folder">
-            <Rows folder={inside} front={front} show={show} menu={menu} />
-          </div>
-        </SidebarSection>
-      ))}
-      {folder.files.map((file) => (
-        // On a phone the sidebar is a sheet: the file takes its place.
-        <SidebarItem key={file.id} selected={file.id === front} onClick={() => (show(file.id), closeSheet())} end={menu?.(file)}>
-          {nameOf(file.path)}
-        </SidebarItem>
-      ))}
-    </>
-  );
-}
-
-function FileMenu({ file, rename, remove }: { file: File; rename: () => void; remove: () => void }) {
-  return (
-    <Menu label={nameOf(file.path)} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
-      <Item icon={Edit02Icon} onSelect={rename}>
-        Rename
-      </Item>
-      <Item icon={Delete02Icon} onSelect={remove}>
-        Remove
-      </Item>
-    </Menu>
   );
 }
 

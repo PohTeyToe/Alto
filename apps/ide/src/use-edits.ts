@@ -4,9 +4,8 @@ import { errorText } from "alto-ui/error-text";
 import { mergeLines } from "alto-ui/merge-lines";
 import { useRef, useState } from "react";
 import { StatewireSendError } from "statewire";
-import type { Stale, State } from "../backend/src/host";
-
-type File = State["files"][number];
+import type { Stale } from "../backend/src/host";
+import type { File } from "./files-tree";
 
 /** A command's refusal: its code, and what came with it. */
 export const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as { code?: string; payload?: unknown }) : {});
