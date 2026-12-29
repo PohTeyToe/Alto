@@ -16,12 +16,15 @@ export const townFeed = (name: string, app: string) => `${townPage(name, app)}/u
 /** Whether `name` could be someone's: a handle (handles.ts), one DNS label. */
 export const isTownName = (name: string): boolean => HANDLE_RE.test(name) && !name.includes("--");
 
+export type TownFile = "did.json" | "updates.json";
+export type TownPath = { app?: never; file?: never } | { app: string; file?: TownFile };
+
 /** A path on <name>.alto.town: the person's page, an app's, or an app's file. Undefined for any other. */
-export function parseTownPath(pathname: string): { app?: string; file?: "did.json" | "updates.json" } | undefined {
+export function parseTownPath(pathname: string): TownPath | undefined {
   if (pathname === "/") return {};
   const m = /^\/apps\/([^/]+)(?:\/(did\.json|updates\.json)?)?$/.exec(pathname);
   if (!m || !SLUG.test(m[1]!)) return undefined;
-  return { app: m[1]!, ...(m[2] ? { file: m[2] as "did.json" | "updates.json" } : {}) };
+  return { app: m[1]!, ...(m[2] ? { file: m[2] as TownFile } : {}) };
 }
 
 /** The name and app a DID on alto.town names; undefined for any other DID. */

@@ -46,7 +46,7 @@ import {
   type Deployment,
   type Promotion,
 } from "./mint-core";
-import { townDid, townFeed, townPage } from "../../town-did";
+import { townDid, townFeed, townPage, type TownFile } from "../../town-did";
 import { FROM_MINT, newDid } from "../../../dashboard/app-moves";
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "../../ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "../deployment/deploy";
@@ -433,7 +433,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   /** `app`'s file on <name>.alto.town (town.ts townFile), null for none: only under the name in its DID. */
-  townFile(name: string, app: string, file: "did.json" | "updates.json", own: boolean): unknown | null {
+  townFile(name: string, app: string, file: TownFile, own: boolean): unknown | null {
     const row = this.#appRow(app);
     if (!row || row.town !== name || (!own && !this.#promotions(app).length)) return null;
     return this.#file(row, file);
