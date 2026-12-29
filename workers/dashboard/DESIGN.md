@@ -75,7 +75,9 @@ Type: the system font. Sizes by name (`text-caption leading-caption` and so on):
 ## Styling: Tailwind
 
 The shell is styled with Tailwind v4 utilities in its class names, and nothing else. `src/tailwind.css` (through
-`@tailwindcss/vite`) is its theme and what utilities don't express; there is no other stylesheet of the shell's own.
+`@tailwindcss/vite`) is its theme and what utilities don't express; there is no other stylesheet of the shell's own, but one: `src/mini/mini.css`,
+for the page of an app by itself (`/app/<name>/`), which starts without the shell's sheet to be quick. It holds layout
+alone; what that page draws is the kit's (`alto-ui/kit/shared.css`, `controls.css`, `buttons.css`).
 Utilities are made for the words in the shell's code and in `@assistant-ui/trajectory`'s transcript (`@source`).
 
 The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (`foreground` is `--fg`,
