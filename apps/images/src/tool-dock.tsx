@@ -4,7 +4,9 @@ import type { Cut, Look, Mark, Size } from "../shared/picture";
 import type { Tools } from "./interact";
 import { Maker, type Wanted } from "./maker";
 import type { Shown } from "./picture";
-import { AdjustOptions, CommentOptions, CutOptions, Dock, EraseOptions, MarkupOptions, ResizeOptions } from "./tools";
+import { AdjustOptions } from "./adjust";
+import { Dock } from "./dock";
+import { CommentOptions, CutOptions, EraseOptions, MarkupOptions, ResizeOptions } from "./tools";
 
 type ToolDockProps = {
   tools: Tools;

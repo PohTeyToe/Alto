@@ -9,7 +9,8 @@ import type { Place } from "./comments";
 import type { History } from "./history";
 import { draws, PEN, thinned, type Pen } from "./marks";
 import type { Frame, Hand, Press, Zoom } from "./stage";
-import { BRUSH, BRUSHES, type Brush, type Tool } from "./tools";
+import type { Tool } from "./dock";
+import { BRUSH, BRUSHES, type Brush } from "./tools";
 
 const EDGE = 12;
 
