@@ -12,7 +12,8 @@ import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../lib/live-workers/mod
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { asTheyCome } from "../listing/partial-results";
 import { backendApp } from "../../runtime/backend/app";
-import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../lib/live-files";
+import { createLiveFile } from "../livefile/create";
+import { findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../livefile/records";
 import { appManifest } from "../../apps/bundles/manifest";
 import { mayListFiles } from "../../lib/public-apps";
 import { dropTryFile } from "../../lib/try-list";

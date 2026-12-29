@@ -4,7 +4,8 @@ import { liveWorkerHosts, type LiveWorkerHost } from "../../runtime/live-workers
 import { listApps } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { dropCloudTreeCache } from "./cloud-cache";
-import { getLiveFile, hiddenLiveWorkers, listLiveFiles, wentFromHere } from "../../lib/live-files";
+import { getLiveFile, hiddenLiveWorkers, listLiveFiles } from "../livefile/records";
+import { wentFromHere } from "../livefile/remove";
 import { SO_FAR_MS } from "./partial-results";
 import type { FileHost } from "../location";
 import { type HomeFile, homeFiles, lastOpenedFirst, type HostFolder } from "./entries";
