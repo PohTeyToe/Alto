@@ -1,0 +1,9 @@
+/* Sticky-note paper: the one color on the page that is the person's own. Each has a dark sheet, not the light one dimmed. */
+:root {
+  --paper-yellow: light-dark(#fdf0a6, #5a4f14);
+  --paper-pink: light-dark(#fbd3df, #5c2a3a);
+  --paper-blue: light-dark(#cde2fb, #1e3f60);
+  --paper-green: light-dark(#cfeccf, #23492b);
+  --paper-purple: light-dark(#e0d7fb, #3c3066);
+  --paper-gray: light-dark(#ebebeb, #3a3a3a);
+}

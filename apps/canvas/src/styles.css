@@ -1,6 +1,7 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Canvas' own: the board,
    what is on it, and the few controls the kit has no piece for (a swatch, a handle). */
 @import "alto-ui/kit.css";
+@import "../../shared/paper.css";
 @import "./overlay.css";
 @import "./tools.css";
 
@@ -10,72 +11,38 @@
 :root {
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --c-ink: var(--ink);
-  --c-gray: #8d8d8d;
-  --c-red: #e5484d;
-  --c-orange: #f76b15;
-  --c-yellow: #f2b100;
-  --c-green: #30a46c;
-  --c-teal: #12a594;
-  --c-blue: #0090ff;
-  --c-purple: #8e4ec6;
-  --c-pink: #e93d82;
-  --s-ink: #d9d9d9;
-  --s-gray: #ebebeb;
-  --s-red: #fbd5d5;
-  --s-orange: #ffdcc3;
-  --s-yellow: #fdf0a6;
-  --s-green: #cfeccf;
-  --s-teal: #c7ebe5;
-  --s-blue: #cde2fb;
-  --s-purple: #e0d7fb;
-  --s-pink: #fbd3df;
+  --c-gray: light-dark(#8d8d8d, #9a9a9a);
+  --c-red: light-dark(#e5484d, #f2555a);
+  --c-orange: light-dark(#f76b15, #ff8b3e);
+  --c-yellow: light-dark(#f2b100, #ffd60a);
+  --c-green: light-dark(#30a46c, #46c17f);
+  --c-teal: light-dark(#12a594, #2cc5b0);
+  --c-blue: light-dark(#0090ff, #3b9eff);
+  --c-purple: light-dark(#8e4ec6, #b279e8);
+  --c-pink: light-dark(#e93d82, #f76a9f);
+  --s-ink: light-dark(#d9d9d9, #4a4a4a);
+  --s-gray: var(--paper-gray);
+  --s-red: light-dark(#fbd5d5, #5c2a2c);
+  --s-orange: light-dark(#ffdcc3, #5c3a1e);
+  --s-yellow: var(--paper-yellow);
+  --s-green: var(--paper-green);
+  --s-teal: light-dark(#c7ebe5, #1b4a44);
+  --s-blue: var(--paper-blue);
+  --s-purple: var(--paper-purple);
+  --s-pink: var(--paper-pink);
   --on-ink: var(--ground);
-  --on-gray: #ffffff;
-  --on-red: #ffffff;
-  --on-orange: #ffffff;
-  --on-yellow: #2b2100;
-  --on-green: #ffffff;
-  --on-teal: #ffffff;
-  --on-blue: #ffffff;
-  --on-purple: #ffffff;
-  --on-pink: #ffffff;
+  --on-gray: light-dark(#ffffff, #171717);
+  --on-red: light-dark(#ffffff, #171717);
+  --on-orange: light-dark(#ffffff, #171717);
+  --on-yellow: light-dark(#2b2100, #171717);
+  --on-green: light-dark(#ffffff, #171717);
+  --on-teal: light-dark(#ffffff, #171717);
+  --on-blue: light-dark(#ffffff, #171717);
+  --on-purple: light-dark(#ffffff, #171717);
+  --on-pink: light-dark(#ffffff, #171717);
   /* The ground's dots and rules. */
-  --mark: #00000024;
-  --rule: #0000000f;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-gray: #9a9a9a;
-    --c-red: #f2555a;
-    --c-orange: #ff8b3e;
-    --c-yellow: #ffd60a;
-    --c-green: #46c17f;
-    --c-teal: #2cc5b0;
-    --c-blue: #3b9eff;
-    --c-purple: #b279e8;
-    --c-pink: #f76a9f;
-    --s-ink: #4a4a4a;
-    --s-gray: #3a3a3a;
-    --s-red: #5c2a2c;
-    --s-orange: #5c3a1e;
-    --s-yellow: #5a4f14;
-    --s-green: #23492b;
-    --s-teal: #1b4a44;
-    --s-blue: #1e3f60;
-    --s-purple: #3c3066;
-    --s-pink: #5c2a3a;
-    --on-gray: #171717;
-    --on-red: #171717;
-    --on-orange: #171717;
-    --on-yellow: #171717;
-    --on-green: #171717;
-    --on-teal: #171717;
-    --on-blue: #171717;
-    --on-purple: #171717;
-    --on-pink: #171717;
-    --mark: #ffffff2e;
-    --rule: #ffffff12;
-  }
+  --mark: light-dark(#00000024, #ffffff2e);
+  --rule: light-dark(#0000000f, #ffffff12);
 }
 
 /* The board: the whole window, under everything else. Its ground's pattern is placed and sized by the board, so it
