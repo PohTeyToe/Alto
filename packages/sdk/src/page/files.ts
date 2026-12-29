@@ -143,7 +143,7 @@ export async function openFiles(arg: string | { multiple?: boolean; kind?: strin
   const { multiple = false, kind } = arg;
   try {
     // The user takes their time: no timeout to speak of.
-    return await ask<{ ids: string[]; workspace?: string }>("alto:files-open", { multiple, ...(kind ? { kind } : {}) }, 24 * 3600_000);
+    return await ask("alto:files-open", { multiple, ...(kind ? { kind } : {}) }, 24 * 3600_000);
   } catch (e) {
     if (e instanceof CloudError && e.code === "cancelled") return null;
     throw e;

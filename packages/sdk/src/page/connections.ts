@@ -44,7 +44,7 @@ export async function connectionFetch(id: string, url: string, init: ConnectionI
   const headers: Record<string, string> = {};
   if (init.headers) new Headers(init.headers).forEach((v, k) => (headers[k] = v));
   const body = init.body === undefined || init.body === null ? null : typeof init.body === "string" ? init.body : JSON.stringify(init.body);
-  const { answer } = await ask<{ answer: { status: number; headers: Record<string, string>; body: string } }>(
+  const { answer } = await ask(
     "alto:connections",
     { op: "fetch", connection: id, request: { method: init.method ?? "GET", url, headers, body } },
     10 * 60_000,

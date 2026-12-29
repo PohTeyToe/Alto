@@ -194,11 +194,11 @@ const liveWorkers = {
 const permissions = {
   /** The grant now: "prompt" until the user has answered. */
   async query(cap: Capability): Promise<PermissionState> {
-    return (await ask<{ state: PermissionState }>("alto:permission", { cap })).state;
+    return (await ask("alto:permission", { cap })).state;
   },
   /** Asks the user (the shell's prompt) if they never have; the answer is remembered per app. */
   async request(cap: Capability): Promise<PermissionState> {
-    return (await ask<{ state: PermissionState }>("alto:permission", { cap, request: true }, PERSON_MS)).state;
+    return (await ask("alto:permission", { cap, request: true }, PERSON_MS)).state;
   },
 };
 
@@ -211,16 +211,16 @@ const connections = {
    * editors; by default the file this page runs.
    */
   async add(input: { url: string; label?: string; liveWorker?: string }): Promise<{ id: string }> {
-    return (await ask<{ connection: { id: string } }>("alto:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, PERSON_MS)).connection;
+    return (await ask("alto:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, PERSON_MS)).connection;
   },
   /** The connections this app may use now: GitHub and atproto once the person connected each and allowed the app, and the ones they added for it. */
   async list(): Promise<Connection[]> {
-    return (await ask<{ connections: Connection[] }>("alto:connections", { op: "list" })).connections;
+    return (await ask("alto:connections", { op: "list" })).connections;
   },
   fetch: connectionFetch,
   /** Removes a connection the person added for this app: Alto forgets its key or sign-in. False when there was none. */
   async remove(id: string): Promise<boolean> {
-    return (await ask<{ removed: boolean }>("alto:connections", { op: "remove", connection: id })).removed;
+    return (await ask("alto:connections", { op: "remove", connection: id })).removed;
   },
 };
 
@@ -239,14 +239,14 @@ const drafts = {
    * file, 32 MB together), "too-many" (50 drafts of this app's here).
    */
   async create(name: string, files: Record<string, string>): Promise<string> {
-    return (await ask<{ draft: string }>("alto:drafts-create", { name, files }, PERSON_MS)).draft;
+    return (await ask("alto:drafts-create", { name, files }, PERSON_MS)).draft;
   },
   /**
    * Its files now, which the person may have changed. Like every call on a draft, it rejects with CloudError "no-draft"
    * for one this app neither made nor was let into, one the person deleted, and one made in another browser.
    */
   async read(id: string): Promise<Record<string, string>> {
-    return (await ask<{ files: Record<string, string> }>("alto:drafts-read", { draft: id }, PERSON_MS)).files;
+    return (await ask("alto:drafts-read", { draft: id }, PERSON_MS)).files;
   },
   /** Writes these files, null deleting one: all of them or, when it rejects, none. A draft that runs starts again once this app is done: it asks for the draft's logs, or has no answer of the model under way and wrote nothing for a second. What is on Home stays as it is. */
   async write(id: string, files: Record<string, string | null>): Promise<void> {
@@ -258,7 +258,7 @@ const drafts = {
   },
   /** What it logged after the line `since` (its seq), oldest first, uncaught errors too, once it started with what was written. CloudError "not-running" while it isn't open in this window. */
   async logs(id: string, since = 0): Promise<DraftLog[]> {
-    return (await ask<{ logs: DraftLog[] }>("alto:drafts-logs", { draft: id, since }, PERSON_MS)).logs;
+    return (await ask("alto:drafts-logs", { draft: id, since }, PERSON_MS)).logs;
   },
 };
 
@@ -274,7 +274,7 @@ const agents = {
    * The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
    */
   async start(opts: { name?: string; brief?: string; provider?: "claude" | "codex" | "antigravity"; model?: string; effort?: string } = {}): Promise<AgentSession | null> {
-    return (await ask<{ session: AgentSession | null }>("alto:agents-start", { ...pageFile(), ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}), ...(opts.provider !== undefined ? { provider: opts.provider } : {}), ...(opts.model !== undefined ? { model: opts.model } : {}), ...(opts.effort !== undefined ? { effort: opts.effort } : {}) }, PERSON_MS)).session;
+    return (await ask("alto:agents-start", { ...pageFile(), ...(opts.name !== undefined ? { name: opts.name } : {}), ...(opts.brief !== undefined ? { brief: opts.brief } : {}), ...(opts.provider !== undefined ? { provider: opts.provider } : {}), ...(opts.model !== undefined ? { model: opts.model } : {}), ...(opts.effort !== undefined ? { effort: opts.effort } : {}) }, PERSON_MS)).session;
   },
   /**
    * Opens this file in one of the person's live sessions (as editor at most), and its agent hears this file's MCP
@@ -284,14 +284,14 @@ const agents = {
    * isn't one of their live sessions.
    */
   async attach(id?: string): Promise<AgentSession | null> {
-    return (await ask<{ session: AgentSession | null }>("alto:agents-attach", { ...pageFile(), ...(id !== undefined ? { session: id } : {}) }, PERSON_MS)).session;
+    return (await ask("alto:agents-attach", { ...pageFile(), ...(id !== undefined ? { session: id } : {}) }, PERSON_MS)).session;
   },
   /**
    * The person's live sessions that have this file open, newest first. One that isn't in it ended, or let go of the file.
    * Rejects with CloudError "try-again" while Alto can't tell.
    */
   async list(): Promise<AgentSession[]> {
-    return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", pageFile(), PERSON_MS)).sessions;
+    return (await ask("alto:agents-list", pageFile(), PERSON_MS)).sessions;
   },
   /**
    * Closes this file in that session, and the files the person opened there with it: its agent no longer reads or hears
@@ -363,7 +363,7 @@ export const alto = {
    */
   checkForUpdate(): Promise<{ status: string; version?: string; build?: number; error?: string }> {
     // The shell answers a failed check with its `error` field, which ask() rejects on: here it is an answer.
-    return ask<{ status: string; version?: string; build?: number; error?: string }>("alto:check-update", {}, 120_000).catch((e: unknown) => {
+    return ask("alto:check-update", {}, 120_000).catch((e: unknown) => {
       if (e instanceof CloudError && e.details.status === "failed") return { status: "failed", error: e.code };
       throw e;
     });
@@ -421,7 +421,7 @@ export const alto = {
      * for those it is shared with; a conversation's opens only for the person.
      */
     async links({ ask: mayAsk = true }: { ask?: boolean } = {}): Promise<Linkable[]> {
-      return (await ask<{ links: Linkable[] }>("alto:files-links", { ask: mayAsk }, PERSON_MS)).links;
+      return (await ask("alto:files-links", { ask: mayAsk }, PERSON_MS)).links;
     },
     /**
      * This app's files the person owns or that are shared with them, on every host the shell is signed in to and this
@@ -431,11 +431,11 @@ export const alto = {
      * files on another host of theirs that doesn't answer are left out.
      */
     async list({ folder }: { folder?: string } = {}): Promise<AppFile[]> {
-      return (await ask<{ files: AppFile[] }>("alto:files-list", folder === undefined ? {} : { folder }, 60_000)).files;
+      return (await ask("alto:files-list", folder === undefined ? {} : { folder }, 60_000)).files;
     },
     /** This app's files the person opened on this device lately, newest first: `limit` of them (10; at most 50). Rejects with "unreachable" as list() does. */
     async recent({ limit }: { limit?: number } = {}): Promise<AppFile[]> {
-      return (await ask<{ files: AppFile[] }>("alto:files-recent", limit === undefined ? {} : { limit }, 60_000)).files;
+      return (await ask("alto:files-recent", limit === undefined ? {} : { limit }, 60_000)).files;
     },
     /**
      * The shell's New dialog: the user picks a host, a folder and a name, and the shell makes a file of this app
@@ -444,7 +444,7 @@ export const alto = {
      */
     async create({ kind }: { kind?: string } = {}): Promise<{ id: string } | null> {
       try {
-        const { actor } = await ask<{ actor: string }>("alto:files-new", { ...(kind ? { kind } : {}) }, 24 * 3600_000);
+        const { actor } = await ask("alto:files-new", { ...(kind ? { kind } : {}) }, 24 * 3600_000);
         return { id: actor };
       } catch (e) {
         if (e instanceof CloudError && e.code === "cancelled") return null;
@@ -458,15 +458,15 @@ export const alto = {
      * where each is, never its data. Other apps get CloudError "forbidden".
      */
     all(): Promise<FileIndex> {
-      return ask<FileIndex>("alto:files-all", {}, 60_000);
+      return ask("alto:files-all", {}, 60_000);
     },
     /** The Files app only: opens a file all() listed in its own app, in a tab. */
     openInApp(key: string): Promise<void> {
-      return ask<void>("alto:files-open-in", { key }, PERSON_MS);
+      return ask("alto:files-open-in", { key }, PERSON_MS) as Promise<unknown> as Promise<void>;
     },
     /** The Files app only: closes a file all() listed as openWeb to the web. */
     closeOpenWeb(key: string): Promise<void> {
-      return ask<void>("alto:files-close-open-web", { key }, 60_000);
+      return ask("alto:files-close-open-web", { key }, 60_000) as Promise<unknown> as Promise<void>;
     },
     /**
      * rename, move, delete and share below are the Files app's, on any file by the `key` all() gave it; and any app's
@@ -478,7 +478,7 @@ export const alto = {
      * file is called something else now, nothing changes and it rejects with CloudError "changed".
      */
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
-      return (await ask<{ title: string }>("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
+      return (await ask("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
     },
     /** Moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
     async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {
@@ -493,7 +493,7 @@ export const alto = {
      */
     async delete(key: string, { from }: { from?: string } = {}): Promise<"trash" | "delete" | "remove"> {
       // The person takes their time over Alto's question: no timeout to speak of.
-      return (await ask<{ kind: "trash" | "delete" | "remove" }>("alto:files-do", { op: "delete", key, ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).kind;
+      return (await ask("alto:files-do", { op: "delete", key, ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).kind;
     },
     /** Opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
@@ -508,11 +508,11 @@ export const alto = {
      * "unsupported"). Resolves to the copy's name. `from`: as for rename().
      */
     async fork(key: string, { into, from }: { into?: string; from?: string } = {}): Promise<string> {
-      return (await ask<{ title: string }>("alto:files-do", { op: "fork", key, ...(into !== undefined ? { into } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).title;
+      return (await ask("alto:files-do", { op: "fork", key, ...(into !== undefined ? { into } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).title;
     },
     /** The Files app only: the files in Trash, newest first. */
     async trash(): Promise<TrashedFile[]> {
-      return (await ask<{ files: TrashedFile[] }>("alto:files-do", { op: "trash" }, 60_000)).files;
+      return (await ask("alto:files-do", { op: "trash" }, 60_000)).files;
     },
     /** The Files app only: back from Trash, in its folder (or at the top), its name suffixed if it was taken. */
     async restore(key: string): Promise<void> {
@@ -540,24 +540,24 @@ export const alto = {
      * it is, never its data. False when it was there already.
      */
     async addToHome(key: string): Promise<boolean> {
-      return (await ask<{ added: boolean }>("alto:files-do", { op: "home", key }, 60_000)).added;
+      return (await ask("alto:files-do", { op: "home", key }, 60_000)).added;
     },
     /** The Files app only: a host's folders. Folders only organize; sharing is per file. */
     folders: {
       /** Puts a folder on Home, as addToHome puts a file: its icon there opens the folder. False when it was there already. */
       async addToHome(host: string, id: string): Promise<boolean> {
-        return (await ask<{ added: boolean }>("alto:files-do", { op: "home", host, id }, 60_000)).added;
+        return (await ask("alto:files-do", { op: "home", host, id }, 60_000)).added;
       },
       /** `look`: its color and icon, by their names in Alto. */
       async create(host: string, name: string, parent = "", look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "mkdir", host, name, parent, color: look.color, icon: look.icon }, 60_000)).folder;
+        return (await ask("alto:files-do", { op: "mkdir", host, name, parent, color: look.color, icon: look.icon }, 60_000)).folder!;
       },
       /** With `look`, how it looks changes too: "" takes its color or its icon off, and one left out stays. */
       async rename(host: string, id: string, name: string, look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder;
+        return (await ask("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder!;
       },
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
+        return (await ask("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder!;
       },
       /** An empty folder goes at once. For any other Alto asks first, with the files in it (CloudError "cancelled" after a no): the ones the person picks go to Trash, and the others move to where the folder was. */
       async delete(host: string, id: string): Promise<void> {
@@ -574,7 +574,7 @@ export const alto = {
   async newLiveFile(): Promise<{ id: string; kind: "local" | "cloud" } | null> {
     try {
       // The reply's `id` names the request; the file is `file`.
-      const r = await ask<{ file: string; kind: "local" | "cloud" }>("alto:new-grain", {}, 24 * 3600_000);
+      const r = await ask("alto:new-grain", {}, 24 * 3600_000);
       return { id: r.file, kind: r.kind };
     } catch (e) {
       if (e instanceof CloudError && e.code === "cancelled") return null;
@@ -688,7 +688,7 @@ export const alto = {
       location.reload();
       return new Promise<never>(() => {});
     }
-    return ask<never>("alto:restart", {}, 10_000);
+    return ask("alto:restart", {}, 10_000);
   },
   /**
    * Alto is about to start the app again by itself (a new build of it, or its move to a new address) and asks whether it
@@ -765,7 +765,7 @@ export const alto = {
    * data, and its manifest's alto.network. The answer is the same whether the person had the app or not.
    */
   async install(app: string | ArrayBuffer): Promise<{ name: string; did: string }> {
-    return (await ask<{ app: { name: string; did: string } }>("alto:install", typeof app === "string" ? { did: app } : { bundle: app }, PERSON_MS, typeof app === "string" ? [] : [app])).app;
+    return (await ask("alto:install", typeof app === "string" ? { did: app } : { bundle: app }, PERSON_MS, typeof app === "string" ? [] : [app])).app;
   },
   /**
    * Opens Alto Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's

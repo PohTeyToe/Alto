@@ -49,7 +49,7 @@ async function readBootHello(): Promise<Hello | undefined> {
 }
 
 export const getHello = () =>
-  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("alto:hello", removedListeners.length ? { acks: true } : {})))().then(
+  (hello ??= (async () => (await readBootHello()) ?? (await ask("alto:hello", removedListeners.length ? { acks: true } : {})))().then(
     (h) => {
       if (h.name) appName = h.name;
       if (h.removed?.length) void deliverRemoved(removedListeners, h.removed);

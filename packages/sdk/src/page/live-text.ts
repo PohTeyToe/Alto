@@ -207,7 +207,7 @@ export class LiveText {
 export async function liveText(): Promise<LiveText | undefined> {
   const channel = new MessageChannel();
   try {
-    const r = await ask<{ url: string }>("alto:live-file", {}, 20_000, [channel.port2]);
+    const r = await ask("alto:live-file", {}, 20_000, [channel.port2]);
     return new LiveText(channel.port1, r.url);
   } catch (e) {
     channel.port1.close();
@@ -222,5 +222,5 @@ export async function liveText(): Promise<LiveText | undefined> {
  * other file it rejects with code "no-new-links", and a message for the person. Share with alto.share() instead.
  */
 export async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
-  return ask<{ url: string; created: boolean }>("alto:share-file", { data }, 30_000);
+  return ask("alto:share-file", { data }, 30_000);
 }

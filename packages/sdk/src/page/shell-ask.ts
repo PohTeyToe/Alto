@@ -1,6 +1,7 @@
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { CloudError } from "./cloud-error.ts";
 import type { SdkRequestName } from "../../../protocol/src/shell-requests.ts";
+import type { ShellRequestData, ShellRequestOp, ShellRequestOpData, ShellRequestOpReply, ShellRequestReply, ShellRequestShapes } from "./shell-request-shapes.ts";
 
 // --- The shell, over postMessage
 
@@ -40,10 +41,14 @@ export async function signInRedirect(url: string): Promise<void> {
  */
 export const PERSON_MS = 24 * 3600_000;
 
+type Asked<F extends string> = { [K in SdkRequestName]: ShellRequestShapes[K] extends Record<F, unknown> ? K : never }[SdkRequestName];
+
+export function ask<K extends Asked<"reply">>(type: K, data?: ShellRequestData<K>, timeoutMs?: number, transfer?: Transferable[]): Promise<ShellRequestReply<K>>;
+export function ask<K extends Asked<"ops">, O extends ShellRequestOp<K>>(type: K, data: { op: O } & ShellRequestOpData<K, O>, timeoutMs?: number, transfer?: Transferable[]): Promise<ShellRequestOpReply<K, O>>;
 /** Asks the Alto shell; it answers only frames it opened, on their own origin. */
 export function ask<T>(
   type: SdkRequestName,
-  data: Record<string, unknown> = {},
+  data: object = {},
   timeoutMs = 20_000,
   transfer: Transferable[] = [],
 ): Promise<T> {

@@ -73,7 +73,7 @@ export async function directBackend(h: Hello, path: string): Promise<DirectBacke
     token: async (fresh) => (await dbatToken(fresh, target)).token,
     build: (again) => {
       if (again || !st.build) {
-        const asked = ask<{ hash: string }>("alto:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
+        const asked = ask("alto:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
         asked.then(
           (hash) => void (st.build === asked && (st.hash = hash)),
           () => st.build === asked && (st.build = undefined),
@@ -116,7 +116,7 @@ async function brokerOf(h: Hello, target: CallTarget): Promise<BrokerInfo | unde
   if (h.site) return h.dbat;
   if (target.host === hostOrigin(parentOrigin()) && h.dbat) return h.dbat;
   const st = stateOf(target);
-  const asked = (st.broker ??= ask<{ dbat?: BrokerInfo; signedOut?: boolean }>("alto:dbat-broker", targetAsk(target), 15_000).then(
+  const asked = (st.broker ??= ask("alto:dbat-broker", targetAsk(target), 15_000).then(
     (r) => ((st.signedOut = r.signedOut), r.dbat),
     () => ((st.signedOut = undefined), undefined),
   ));
@@ -213,7 +213,7 @@ export async function shellIsHome(h: Hello, path: string): Promise<boolean> {
 async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   if (h.site || target.host === hostOrigin(parentOrigin())) return false;
   const st = stateOf(target);
-  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("alto:dbat-connect", targetAsk(target), PERSON_MS).then(
+  const asked = (st.connect ??= ask("alto:dbat-connect", targetAsk(target), PERSON_MS).then(
     (r) => {
       // The host is out of reach (offline, slow), not kept out: the call fails as offline, with no sheet.
       if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`);

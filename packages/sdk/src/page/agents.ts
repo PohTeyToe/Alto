@@ -52,7 +52,7 @@ function onAgentsMessage(e: MessageEvent) {
  */
 export function startWatchingAgents() {
   addEventListener("message", onAgentsMessage);
-  ask<{ sessions: AgentSession[] }>("alto:agents-watch", pageFile(), PERSON_MS).then(
+  ask("alto:agents-watch", pageFile(), PERSON_MS).then(
     ({ sessions }) => agentWatchers.size && heardAgents(sessions),
     (e: unknown) => console.warn("alto.agents.watch:", e),
   );
