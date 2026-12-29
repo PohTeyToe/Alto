@@ -16,7 +16,7 @@ import { forkFile, forkRefusal } from "../apps/fork/fork";
 import { worksOutside } from "../lib/works-outside";
 import { appFileText, builtListing, builtFiles, type BuiltFile } from "../lib/hosted";
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
-import { callByDid, fileCopy } from "../lib/backend";
+import { callByDid, fileCopy } from "../runtime/live-workers/calls";
 import { accountNow, loadAccount } from "../account/session";
 import { CloudError } from "../platform/cloud/request";
 import { cloudSignIn, liveWorkerHosts } from "../runtime/live-workers/hosts";

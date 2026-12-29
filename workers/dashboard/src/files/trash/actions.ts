@@ -2,7 +2,7 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
 import { getApp } from "../../lib/apps";
 import { backendApp } from "../../runtime/backend/app";
-import { liveWorkerCall, callByDid } from "../../lib/backend";
+import { liveWorkerCall } from "../../lib/backend";
 import { purgeSession, restoreSession, SessionError } from "../../agents/sessions/session-client";
 import { CloudError } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";
@@ -13,6 +13,7 @@ import { type FileHost, DEVICE, hostLabel } from "../location";
 import { type HomeFile, savedName } from "../listing/entries";
 import { fileApp } from "../file-app";
 import { type TrashFile, noteRestored } from "./entries";
+import { callByDid } from "../../runtime/live-workers/calls";
 
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {

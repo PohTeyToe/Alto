@@ -5,13 +5,14 @@
 import { copyOf } from "../../../app-moves";
 import { getApp, listApps, type InstalledApp } from "../../lib/apps";
 import { backendApp } from "../backend/app";
-import { discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../../lib/backend";
+import { liveWorkerCall, liveWorkerRequest, newLiveWorker } from "../../lib/backend";
 import { loadCatalog, loadUnpublished, storeApp } from "../../apps/catalog/catalog";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";
 import { classesOf } from "../../files/picker/picker";
 import { CLOUD } from "../../lib/live-workers/model";
 import { driveChange, dropCloudTreeCache } from "../../files/listing/cloud-cache";
+import { discardByDid } from "../live-workers/calls";
 
 /** What Library asks about one on its way by the id it gave it, before that. `uploads` in alto.files.all() says this shell has it. */
 export const UPLOADING = "uploading:";
