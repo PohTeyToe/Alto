@@ -8,7 +8,15 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
-- `alto.shareFile(data)` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
+- Breaking, types and answers that now say what Alto does:
+  - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links.
+  - `alto.checkForUpdate()` answers one of its statuses by name, and with `"held"` the `hosts` the new build would reach.
+  - `alto.files.rename()` and `alto.files.folders.create()`, `rename()` and `move()` always answer the name or the folder,
+    or reject: an answer from Alto Cloud that names neither rejects with `"unreachable"`.
+  - `LiveFile` has `unmade` (the file begins in the page and isn't made yet) and `guest` (a draft made without an account).
+  - `alto.files.openInApp()` (the Files app and Library) answers a record, not nothing.
+
+- `alto.shareFile()` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
   person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
   answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.
 

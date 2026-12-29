@@ -34,7 +34,7 @@ The `default` export is the same `alto` object. Run page code in a browser. For 
 
 - `alto.onUpgrade((from, to) => …)` runs on a change of local label. Use this to update a cache. Keep the schema version of durable data with the data itself. Storage can be empty even for someone upgrading.
 - `alto.onRestart(fn)` returns an unsubscribe function. The callback can save, then return `true` when everything is safe or `false` to defer an automatic restart. It can run more than once. With no answer, an error or a timeout, Alto decides based on page activity. A person can still choose **Update**.
-- `await alto.checkForUpdate()` checks the feed and can replace the frame. When there’s no update, expect `status: "none"`. On a failed check, handle `status: "failed"` and `error`. The call can also reject.
+- `await alto.checkForUpdate()` checks the feed and can replace the frame. When there’s no update, expect `status: "none"`. A build that reaches more hosts waits for the person’s OK: `status: "held"` with those `hosts`. On a failed check, handle `status: "failed"` and `error`. The call can also reject.
 - `await alto.restart()` starts the current page afresh. It skips `onRestart` and never resolves on success. Save first.
 
 ## Window and navigation

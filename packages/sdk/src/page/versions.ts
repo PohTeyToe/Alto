@@ -6,6 +6,16 @@ const OLD_VERSION_KEY = "appos:version";
 
 // --- Versions: one origin, one active version per device
 
+/**
+ * What alto.checkForUpdate() found. "held": the newer build reaches more hosts (`hosts`) than this one, and waits for
+ * the person's OK. "failed": `error` is the refusal's code.
+ */
+export type UpdateCheck =
+  | { status: "skipped" | "none" }
+  | { status: "available" | "ready" | "updated"; version: string; build?: number }
+  | { status: "held"; version: string; build?: number; hosts: string[] }
+  | { status: "failed"; error: string };
+
 export let current:
   | { version: string; build?: number; previousVersion?: string; upgrade?: { from: string; to: string } }
   | undefined;

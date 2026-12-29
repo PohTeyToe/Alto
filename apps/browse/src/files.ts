@@ -37,8 +37,8 @@ const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[] }).dra
 export const takesUploads = (index: FileIndex) => (index as { uploads?: true }).uploads === true;
 /** Puts one there, under `id`, which the two below ask about while it goes. Answers its key. */
 export const upload = async (id: string, file: File, host: string, folder: string) =>
-  ((await alto.files.openInApp({ upload: id, file, host, folder } as unknown as string)) as unknown as { key: string }).key;
-export const uploadShare = async (id: string) => ((await alto.files.openInApp(`uploading:${id}`)) as unknown as { share: number }).share;
+  (await alto.files.openInApp({ upload: id, file, host, folder })).key;
+export const uploadShare = async (id: string) => (await alto.files.openInApp(`uploading:${id}`)).share;
 export const stopUpload = (id: string) => alto.files.openInApp(`stop-upload:${id}`);
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;

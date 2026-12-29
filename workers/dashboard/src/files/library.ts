@@ -859,7 +859,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         ? { op, name: msg.name, parent: str(msg.parent) ?? "", ...look }
         : { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}), ...look },
     );
-    return (r.folder ? { folder: { ...r.folder, host: CLOUD } } : {}) satisfies Did<"mkdir">;
+    return { folder: { ...r.folder, host: CLOUD } } satisfies Did<"mkdir">;
   }
   if (op === "home") {
     // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (shell/home/layout.ts
@@ -910,15 +910,15 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // The Drive checks the name again as it writes, the saved one: another change may have landed since the read above.
       const r = await driveChange({ op, app: f.app.bundleId, id, name: msg.name, ...(typeof msg.from === "string" ? { from: savedName(f) } : {}) });
       // Its tab and Home show the new name too, and every list is read again: one never opened here has only those.
-      if (f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
+      if (f.liveFile) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       else notifyLiveFilesChanged();
-      return { title: r.file?.name } satisfies Did<"rename">;
+      return { title: r.file.name } satisfies Did<"rename">;
     }
     case "move": {
       const id = owned(f, "moved");
       const r = await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: savedName(f) } : {}) });
       // A draft is saved there, maybe under the next free name.
-      if (f.draft && f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
+      if (f.draft && f.liveFile) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       return {} satisfies Did<"move">;
     }
     case "delete": {

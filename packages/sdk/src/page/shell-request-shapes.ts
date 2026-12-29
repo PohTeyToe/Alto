@@ -3,7 +3,8 @@ import type { AgentSession, DraftLog } from "./agents.ts";
 import type { Capability, PermissionState } from "./capabilities.ts";
 import type { Connection } from "./connections.ts";
 import type { BrokerInfo } from "./dbat.ts";
-import type { AppFile, FileIndex, IndexedFolder, Linkable, TrashedFile } from "./files.ts";
+import type { AppFile, FileIndex, FileUpload, IndexedFolder, Linkable, TrashedFile } from "./files.ts";
+import type { UpdateCheck } from "./versions.ts";
 import type { Hello } from "./hello.ts";
 
 type PageFile = { file?: string };
@@ -31,7 +32,7 @@ export type ShellRequestShapes = ForEveryName<{
   "alto:files-recent": { data: { limit?: number }; reply: { files: AppFile[] } };
   "alto:files-open-address": { data: { address: string }; reply: Record<string, never> };
   "alto:files-all": { data: {}; reply: FileIndex };
-  "alto:files-open-in": { data: { key: string }; reply: object };
+  "alto:files-open-in": { data: { key: string | FileUpload }; reply: object };
   "alto:open-web": { data: {}; reply: { open: boolean; url?: string } };
   "alto:install": { data: { did: string } | { bundle: ArrayBuffer }; reply: { app: { name: string; did: string } } };
   "alto:store-rows": Untyped;
@@ -41,7 +42,7 @@ export type ShellRequestShapes = ForEveryName<{
   "alto:files-close-open-web": { data: { key: string }; reply: Record<string, never> };
   "alto:files-do": {
     ops: {
-      rename: { data: { key: string; name: string; from?: string }; reply: { title?: string } };
+      rename: { data: { key: string; name: string; from?: string }; reply: { title: string } };
       move: { data: { key: string; folder: string; from?: string }; reply: Record<string, never> };
       delete: { data: { key: string; from?: string }; reply: { kind: "trash" | "delete" | "remove" } };
       share: { data: { key: string }; reply: Record<string, never> };
@@ -51,16 +52,16 @@ export type ShellRequestShapes = ForEveryName<{
       new: { data: { host: string; folder: string }; reply: Record<string, never> };
       empty: { data: { files?: { key: string; deleted: number }[] }; reply: Record<string, never> };
       home: { data: { key: string } | { host: string; id: string }; reply: { added: boolean } };
-      mkdir: { data: { host: string; name: string; parent: string; color?: string; icon?: string }; reply: { folder?: IndexedFolder } };
-      folder: { data: { host: string; id: string; name?: string; parent?: string; color?: string; icon?: string }; reply: { folder?: IndexedFolder } };
+      mkdir: { data: { host: string; name: string; parent: string; color?: string; icon?: string }; reply: { folder: IndexedFolder } };
+      folder: { data: { host: string; id: string; name?: string; parent?: string; color?: string; icon?: string }; reply: { folder: IndexedFolder } };
       rmdir: { data: { host: string; id: string }; reply: Record<string, never> };
     };
   };
   "alto:set-title": { data: { title: string }; reply: Record<string, never> };
   "alto:share-sheet": { data: { actor?: string }; reply: Record<string, never> };
-  "alto:share-file": { data: { data: string }; reply: { url: string; created: boolean } };
+  "alto:share-file": { data: {}; reply: { url: string; created: boolean } };
   "alto:sign-in": { data: {}; reply: Record<string, never> };
-  "alto:check-update": { data: {}; reply: { status: "skipped" | "none" } | { status: "available" | "ready" | "updated"; version: string; build?: number } | { status: "held"; version: string; build?: number; hosts: string[] } | { status: "failed"; error: string } };
+  "alto:check-update": { data: {}; reply: UpdateCheck };
   "alto:dbat-broker": { data: Target; reply: { dbat?: BrokerInfo; signedOut?: boolean } };
   "alto:dbat-build": { data: Target & { again?: true }; reply: { hash: string } };
   "alto:dbat-connect": { data: Target; reply: { connected: boolean; offline?: true } };

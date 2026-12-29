@@ -1,5 +1,5 @@
 import { CloudError } from "./cloud-error.ts";
-import { ask } from "./shell-ask.ts";
+import { ask, PERSON_MS } from "./shell-ask.ts";
 
 /** Something outside the app to link to (alto.files.links()): its name and a link that opens it, never what is in it. */
 export interface Linkable {
@@ -119,6 +119,21 @@ export interface LiveFile {
   /** A workspace (alto.multiple): the LiveWorkers it names, on any hosts. Open each and merge them. */
   actors?: string[];
   title?: string;
+  /**
+   * It isn't made yet and begins in this page: the app makes its LiveWorker at the first change to it. "account":
+   * somebody is signed in, so it can be made now.
+   */
+  unmade?: true | "account";
+  /** A draft made without an account: Alto may delete it under its page, which then keeps what it has. */
+  guest?: true;
+}
+
+/** Library only: a file from the person's computer, put on `host` in `folder` under the id `upload` (alto.files.openInApp). */
+export interface FileUpload {
+  upload: string;
+  file: File;
+  host: string;
+  folder: string;
 }
 
 /**
@@ -148,4 +163,16 @@ export async function openFiles(arg: string | { multiple?: boolean; kind?: strin
     if (e instanceof CloudError && e.code === "cancelled") return null;
     throw e;
   }
+}
+
+/**
+ * The Files app and Library only. Opens a file alto.files.all() listed in its own app, in a tab, or does what else all()
+ * gave a key for; what it answers then is that key's (an empty record for an open).
+ * Library alone: an upload answers the new file's key in all(), and "uploading:<id>" how much of it is up, from 0 to 1.
+ */
+export function openInApp(upload: FileUpload): Promise<{ key: string }>;
+export function openInApp(key: `uploading:${string}`): Promise<{ share: number }>;
+export function openInApp(key: string): Promise<object>;
+export function openInApp(key: string | FileUpload): Promise<object> {
+  return ask("alto:files-open-in", { key }, PERSON_MS);
 }

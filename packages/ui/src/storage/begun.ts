@@ -23,17 +23,16 @@ import type { Connection, Toast } from "../kit/toasts";
 import { since, type Thing, type Things } from "../text/since";
 import { BEGUN_CHANNEL, UNSENT, unsentKey } from "./kept-names";
 
-type Unmade = { unmade?: true | "account" };
-/** Whether Alto says that this file isn't made yet and starts in the page. In no SDK type. */
-export const startsHere = (file: LiveFile | undefined): file is LiveFile => !!file && !file.actor && !!(file as Unmade).unmade;
+/** Whether Alto says that this file isn't made yet and starts in the page. */
+export const startsHere = (file: LiveFile | undefined): file is LiveFile => !!file && !file.actor && !!file.unmade;
 /**
  * The LiveWorker of such a file, made now, for a page whose browser keeps what is on it from before (a build of the app that
  * didn't know this) and whose person is signed in: that moves into it. Undefined with nobody signed in, or while it can't be made: it stays there.
  */
-export const madeForKept = async (file: LiveFile, name: string): Promise<string | undefined> => ((file as Unmade).unmade === "account" ? await alto.liveWorkers.create(name).then((made) => made.id, () => undefined) : undefined);
+export const madeForKept = async (file: LiveFile, name: string): Promise<string | undefined> => (file.unmade === "account" ? await alto.liveWorkers.create(name).then((made) => made.id, () => undefined) : undefined);
 
-/** The id of a draft made without an account, whose page keeps what it has if it is deleted under it; undefined for any other file, of which nothing is kept. In no SDK type. */
-export const draftOf = (file: LiveFile | undefined): string | undefined => ((file as { guest?: true } | undefined)?.guest ? file!.id : undefined);
+/** The id of a draft made without an account, whose page keeps what it has if it is deleted under it; undefined for any other file, of which nothing is kept. */
+export const draftOf = (file: LiveFile | undefined): string | undefined => (file?.guest ? file.id : undefined);
 
 /** One command of a page's to its file. */
 export interface Sent {

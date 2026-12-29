@@ -117,7 +117,7 @@ The owner can duplicate a file in Library. [See which data and settings carry ov
 
 **For older apps.** Anyone with a live text link can edit without signing in. No one can turn off the link. Use [`alto.share()` with a hosted file](#sharing-and-access) for new invitations.
 
-`await alto.shareFile(text)` returns the existing link of a file that was shared this way, as `{ url, created: false }`. Alto no longer makes new links of this kind. For any other file the call rejects with code `no-new-links`. One exception: a file still in the browser of a signed-in person, in an app with `movesIn`, moves to their files first. Alto then opens its own Share sheet and the call rejects with code `moved`.
+`await alto.shareFile()` returns the existing link of a file that was shared this way, as `{ url, created: false }`. Alto no longer makes new links of this kind. For any other file the call rejects with code `no-new-links`. One exception: a file still in the browser of a signed-in person, in an app with `movesIn`, moves to their files first. Alto then opens its own Share sheet and the call rejects with code `moved`.
 
 `await alto.liveText()` returns a `LiveText` connection or `undefined`. Call `await loaded()` for the initial string. `data` holds the last value and `at` the last known host timestamp in milliseconds. `save(text)` replaces the whole value. `saving` stays true during an unconfirmed write. The latest write wins.
 

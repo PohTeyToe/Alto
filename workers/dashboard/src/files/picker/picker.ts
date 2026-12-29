@@ -193,8 +193,8 @@ export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, 
   // Saved from its app's sandbox: the person's file now.
   dropTryFile(liveWorker);
   dropCloudTreeCache();
-  const savedName = res.file?.name ?? name;
-  const savedFolder = res.file?.folder ?? folder;
+  const savedName = res.file.name;
+  const savedFolder = res.file.folder;
   const existing = await findLiveWorkerLiveFile(app.id, liveWorker);
   if (existing) await updateLiveFile(existing.id, { title: savedName });
   return { name: savedName, folder: savedFolder };

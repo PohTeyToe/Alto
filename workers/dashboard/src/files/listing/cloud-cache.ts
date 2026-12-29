@@ -1,4 +1,4 @@
-import { cloudJson } from "../../platform/cloud/request";
+import { CloudError, cloudJson } from "../../platform/cloud/request";
 import type { CloudFolder, TreeRead } from "./cloud-tree";
 
 export const CLOUD_TREE_TTL_MS = 5_000;
@@ -44,11 +44,21 @@ export function cachedTree(user: string, begin: (user: string) => TreeRead): Tre
   return (treeRead = read);
 }
 
-/** One change to the person's cloud files (workers/cloud/files/drive/tree.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */
-export async function driveChange(op: Record<string, unknown>): Promise<{ file?: { name: string; folder: string }; folder?: CloudFolder }> {
+type DriveOp = { op: "rename" | "move" | "save" | "mkdir" | "folder" | "rmdir" } & Record<string, unknown>;
+/** What the cloud says of a change: the file as it is kept now, the folder, or nothing for a folder that went. */
+type DriveChanged<Op extends string> = Op extends "rename" | "move" | "save" ? { file: { name: string; folder: string } } : Op extends "mkdir" | "folder" ? { folder: CloudFolder } : Record<string, never>;
+
+/**
+ * One change to the person's cloud files (workers/cloud/files/drive/tree.ts): rename, move, save, mkdir, folder, rmdir.
+ * Throws the cloud's refusal, and an answer without the file or folder it changed: nobody goes on with half an answer.
+ */
+export async function driveChange<Op extends DriveOp>(op: Op): Promise<DriveChanged<Op["op"]>> {
   dropTree();
   try {
-    return await cloudJson("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op) });
+    const said = await cloudJson<{ file?: unknown; folder?: unknown }>("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op) });
+    const has = op.op === "rmdir" ? true : op.op === "mkdir" || op.op === "folder" ? !!said.folder : !!said.file;
+    if (!has) throw new CloudError("unreachable", "Alto Cloud didn't say what it changed, so the change may or may not be in. Look at your files before you try again.");
+    return said as DriveChanged<Op["op"]>;
   } finally {
     dropTree();
     treeChannel?.postMessage({ changed: true });

@@ -37,9 +37,9 @@ import { CloudError } from "./page/cloud-error.ts";
 import { reportError } from "./page/report-error.ts";
 import { nextSeq, PERSON_MS, ask, ON_RESTART, restartListeners, mayRestart, tell } from "./page/shell-ask.ts";
 import { getHello, removedListeners, removedSeen, deliverRemoved } from "./page/hello.ts";
-import { type Linkable, type AppFile, type IndexedFolder, type FileIndex, type TrashedFile, type LiveFile, openFiles } from "./page/files.ts";
+import { type Linkable, type AppFile, type IndexedFolder, type FileIndex, type TrashedFile, type LiveFile, openFiles, openInApp } from "./page/files.ts";
 import { embed, embedFile, setSelection, onSelection, onInstalled, onAssistantContext } from "./page/embed.ts";
-import { current, upgradeListeners, ready } from "./page/versions.ts";
+import { current, upgradeListeners, ready, type UpdateCheck } from "./page/versions.ts";
 import { liveText, shareFile } from "./page/live-text.ts";
 import { type Capability, type PermissionState, hostsLine, assistantLine, capError, transcribe } from "./page/capabilities.ts";
 import { type Connection, connectionFetch, githubFetch, githubPermission } from "./page/connections.ts";
@@ -359,11 +359,12 @@ export const alto = {
    * Asks the shell for this app's newest build now (the app's server said it
    * is too old, or the app came back into view): the shell checks the app's
    * update feed and applies what it lists at once, relaunching this frame.
-   * Answers when there was nothing to apply ("none"), or the check failed.
+   * Answers when there was nothing to apply ("none"), the build waits for the person's OK ("held", with the `hosts`
+   * it would reach besides), or the check failed.
    */
-  checkForUpdate(): Promise<{ status: string; version?: string; build?: number; error?: string }> {
+  checkForUpdate(): Promise<UpdateCheck> {
     // The shell answers a failed check with its `error` field, which ask() rejects on: here it is an answer.
-    return ask("alto:check-update", {}, 120_000).catch((e: unknown) => {
+    return ask("alto:check-update", {}, 120_000).catch((e: unknown): UpdateCheck => {
       if (e instanceof CloudError && e.details.status === "failed") return { status: "failed", error: e.code };
       throw e;
     });
@@ -460,10 +461,7 @@ export const alto = {
     all(): Promise<FileIndex> {
       return ask("alto:files-all", {}, 60_000);
     },
-    /** The Files app only: opens a file all() listed in its own app, in a tab. */
-    openInApp(key: string): Promise<void> {
-      return ask("alto:files-open-in", { key }, PERSON_MS) as Promise<unknown> as Promise<void>;
-    },
+    openInApp,
     /** The Files app only: closes a file all() listed as openWeb to the web. */
     closeOpenWeb(key: string): Promise<void> {
       return ask("alto:files-close-open-web", { key }, 60_000) as Promise<unknown> as Promise<void>;
@@ -478,7 +476,7 @@ export const alto = {
      * file is called something else now, nothing changes and it rejects with CloudError "changed".
      */
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
-      return (await ask("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title!;
+      return (await ask("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
     },
     /** Moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
     async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {
@@ -550,14 +548,14 @@ export const alto = {
       },
       /** `look`: its color and icon, by their names in Alto. */
       async create(host: string, name: string, parent = "", look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
-        return (await ask("alto:files-do", { op: "mkdir", host, name, parent, color: look.color, icon: look.icon }, 60_000)).folder!;
+        return (await ask("alto:files-do", { op: "mkdir", host, name, parent, color: look.color, icon: look.icon }, 60_000)).folder;
       },
       /** With `look`, how it looks changes too: "" takes its color or its icon off, and one left out stays. */
       async rename(host: string, id: string, name: string, look: Pick<IndexedFolder, "color" | "icon"> = {}): Promise<IndexedFolder> {
-        return (await ask("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder!;
+        return (await ask("alto:files-do", { op: "folder", host, id, name, color: look.color, icon: look.icon }, 60_000)).folder;
       },
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
-        return (await ask("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder!;
+        return (await ask("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
       },
       /** An empty folder goes at once. For any other Alto asks first, with the files in it (CloudError "cancelled" after a no): the ones the person picks go to Trash, and the others move to where the folder was. */
       async delete(host: string, id: string): Promise<void> {

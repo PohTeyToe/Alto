@@ -138,7 +138,6 @@ export async function cloudRequest(
               ...(liveFile.actor ? { actor: liveFile.actor } : {}),
               ...(liveFile.actors ? { actors: liveFile.actors } : {}),
               ...(liveFile.title ? { title: liveFile.title } : {}),
-              // Read by alto-ui/begun, in no SDK type.
               ...(begins ? { unmade: accountNow().status === "signed-in" ? "account" : true } : {}),
               ...(liveFile.guest ? { guest: true } : {}),
             },
@@ -414,7 +413,7 @@ export async function cloudRequest(
       if (liveFile.actor && parseLiveWorkerId(liveFile.actor)?.host === "cloud" && !isTryFile(liveFile.actor)) {
         const named = await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => undefined);
         // Its tab shows the name it has there: the one the person gave it, or this one. Unanswered, the one it had here.
-        title = named?.file?.name ?? (await getLiveFile(liveFile.id))?.title ?? title;
+        title = named?.file.name ?? (await getLiveFile(liveFile.id))?.title ?? title;
       }
       // Its owner's name may have come meanwhile.
       if (!(await getLiveFile(liveFile.id))?.theirs) await updateLiveFile(liveFile.id, { title });

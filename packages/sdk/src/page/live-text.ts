@@ -223,6 +223,6 @@ export async function liveText(): Promise<LiveText | undefined> {
  * file still in the browser of somebody signed in, in an app with `movesIn`, goes to their files first: Alto opens its
  * own Share sheet for it, and this rejects with code "moved".
  */
-export async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
-  return ask("alto:share-file", { data }, 30_000);
+export async function shareFile(): Promise<{ url: string; created: boolean }> {
+  return ask("alto:share-file", {}, 30_000);
 }
