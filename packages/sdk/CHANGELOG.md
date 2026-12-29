@@ -34,7 +34,6 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
     or reject: an answer from Alto Cloud that names neither rejects with `"unreachable"`.
   - `LiveFile` has `unmade` (the file begins in the page and isn't made yet) and `guest` (a draft made without an account).
   - `alto.files.openInApp()` (the Files app and Library) answers a record, not nothing.
-
 - `alto.agents`: a session (`AgentSession`) may say why its agent doesn't answer now, in `why` (experimental: it may
   change or go at any time): `"limit"`, its usage limit is used up until `until` (ISO 8601); `"asks"`, its start waits for
   the person's yes on its host; `"stopped"`. A session that none of the person's hosts lists is no longer `"idle"`: it is
@@ -46,7 +45,6 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `alto.shareFile()` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
   person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
   answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.
-
 - `alto.experimental.assistant` (experimental: it may change or go at any time): `offer({ tools, starters })` says what the
   person's assistant may use in the file the page shows, each tool with a name, a description, a JSON Schema and an
   `execute` that runs in the page, as the person. `open()` opens the assistant's panel at a press. Alto asks the person
@@ -115,6 +113,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   add to the URL you hand out, or the `validationToken` by which Microsoft Graph checks it. It was dropped. A redirect
   the handler answers now goes to the sender as that status, without its `Location`. Alto followed it: the handler ran
   again, and the sender got that second answer. This holds for every app, whatever version it is built with.
+- `cloudTransport`: when the owner takes the person off the file, the stopped connection has `code: "not-member"`, and that
+  isn't sent as an error of the app's any more.
+- `alto.files.folders` (the Files app and Library): `addToHome`, `rename`, `move` and `delete` answer. They did what they
+  were asked and then rejected with `"timeout"`.
 
 ## 0.0.12
 
