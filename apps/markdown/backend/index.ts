@@ -7,8 +7,8 @@
 //     this save (alto-ui/saves), tell it with that text which save of its own the file took last. A page from before that
 //     writes through liveWorker.call's write(text, rev), where the text's JSON has to fit the request too. So does Library's
 //     upload while it fits, which a Markdown from before that takes; a longer one it sends as the page does.
-//   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp()
-//     (apps/shared/mcp.ts). `alto attach <link>`, then `alto markdown <tool>`.
+//   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp().
+//     `alto attach <link>`, then `alto markdown <tool>`.
 //
 //   Tools   read {}             anyone on the file: { text, rev }
 //           write { text, rev } owner, editor: the whole text, only over the revision read answered (else a conflict:

@@ -1,5 +1,5 @@
-// Markdown on Alto: each file is one document, kept in its LiveWorker on the person's host (backend/index.ts), or on this
-// device while signed out (store.ts). View renders it; Edit is a plain text box that saves as you type. The first H1 names the file on
+// Markdown on Alto: each file is one document, kept in its LiveWorker on the person's host, or on this
+// device while signed out. View renders it; Edit is a plain text box that saves as you type. The first H1 names the file on
 // Home and in Recent. New makes another file; Import and drop fill an empty
 // document, or open the text as a new one. Share opens Alto's Share sheet, which takes an account. A document shared
 // before it did is on a link of its own: whoever has it edits the document live, and Copy link copies it again.
@@ -257,7 +257,7 @@ const noNew = (e: unknown) =>
   say(e instanceof CloudError && e.code !== "no-shell" ? `No new document could be made. ${e.message}` : "Open Markdown from Alto to make new documents.", 4000);
 
 async function importFile(file: File) {
-  // What a document on a host holds (backend/index.ts MAX_BYTES), so it fits there once it moves.
+  // What a document on a host holds (the backend's MAX_BYTES), so it fits there once it moves.
   if (file.size > 900 * 1024) return say("That file is over 900 KB.");
   await place(await file.text());
 }
@@ -460,7 +460,7 @@ function Markdown() {
 const reader = () => new Worker(new URL("./render-worker.ts", import.meta.url), { type: "module" });
 
 /**
- * The document as a page. render() escapes raw HTML and keeps only safe links (render.ts). A long one is read beside the
+ * The document as a page. render() escapes raw HTML and keeps only safe links. A long one is read beside the
  * page (a worker): it stays as it was drawn until then.
  */
 function Page({ text }: { text: string }) {

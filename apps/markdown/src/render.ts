@@ -21,7 +21,7 @@ const slug = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "") || "section";
 
-/** Undefined for a document that is too much to draw: the page shows its text. A long one is read in a worker (render-worker.ts). */
+/** Undefined for a document that is too much to draw: the page shows its text. A long one is read in a worker. */
 export function render(source: string): string | undefined {
   /** The ids given so far, and the next suffix to try for each base. */
   const used = new Set<string>();
