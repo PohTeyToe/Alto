@@ -221,7 +221,9 @@ const notAfter = (also: string) => String.raw`(?<!${letter(also)})`;
 const emailStart = String.raw`(?:(?<![\p{L}\p{M}\p{N}._%+-]['’]?)|(?<=\p{Emoji}\ufe0f\u20e3?['’]?))`;
 const emailPart = String.raw`(?:${letter()}|[._%+-])+`;
 const emailLocal = String.raw`${emailStart}${emailPart}(?:['’]${emailPart})*`;
-const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+(?:(?:\p{L}${marks}){2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
+const punycodePrefix = "[Xx][Nn]--";
+const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
+const emailDomain = String.raw`(?:(?:${letter()}|-)+\.)+${emailSuffix}`;
 const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
 const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
