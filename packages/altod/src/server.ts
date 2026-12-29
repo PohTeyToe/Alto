@@ -61,14 +61,8 @@ import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
 import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
-import {
-  checkPlace,
-  fileMinute,
-  holdFolder,
-  openStore,
-  storePath,
-  type FileRow,
-} from "./store.ts";
+import { fileMinute, holdFolder, openStore, type FileRow } from "./store.ts";
+import { checkPlace, storePath } from "./data-folder.ts";
 import { LinkedBoxDatabase } from "./sqlite-pages.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 

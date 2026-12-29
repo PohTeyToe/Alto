@@ -1,15 +1,7 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
-import { on } from "node:events";
-import {
-  existsSync,
-  lstatSync,
-  rmSync,
-  statSync,
-  watch,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, rmSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,7 +15,8 @@ import {
   type Deployed,
   type Login,
 } from "./kit.ts";
-import { MIN_PAGE_BYTES, NEW_DB_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
+import { MIN_PAGE_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
+import { OLD_DB, checkPlace, justMade } from "./data-folder.ts";
 
 export interface Owner {
   /** The user id LiveWorkers see as `user`: made once, never shown as a name. */
@@ -120,49 +113,6 @@ type FileLog = (id: string, line: string) => void;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
-/** Count even a dangling link so checkPlace can refuse it by name. */
-export function databaseExists(db: string) {
-  try {
-    return lstatSync(db, { throwIfNoEntry: false }) !== undefined;
-  } catch (e) {
-    throw new Error(
-      `Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`,
-      { cause: e },
-    );
-  }
-}
-
-/**
- * The host's database in its data folder. One database file per host: altod opens apposd.sqlite in place if it exists
- * (a folder made before the rename, Dec 2026), else altod.sqlite; it never renames.
- */
-export function storePath(dataDir: string): string {
-  const old = join(dataDir, OLD_DB);
-  return databaseExists(old) ? old : join(dataDir, "altod.sqlite");
-}
-const OLD_DB = "apposd.sqlite";
-
-/**
- * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
- * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
- */
-export function checkPlace(path: string, ifMissing?: Error): void {
-  // The folder protects both SQLite's files and the boxes. mkdir's mode only applies to new folders.
-  const dataDir = dirname(path);
-  const dir = statSync(dataDir, { throwIfNoEntry: false });
-  if (!dir && ifMissing) throw ifMissing;
-  if (!dir?.isDirectory() || dir.uid !== process.geteuid?.() || (dir.mode & 0o777) !== 0o700) {
-    throw new Error(
-      `Use a private --data folder you own (mode 0700). If ${JSON.stringify(dataDir)} is your dedicated altod folder, run chmod 700 on it and retry.`,
-    );
-  }
-  const file = lstatSync(path, { throwIfNoEntry: false });
-  if (!file && ifMissing) throw ifMissing;
-  if (file && (!file.isFile() || file.nlink !== 1)) {
-    throw new Error(`Keep ${JSON.stringify(path)} as a regular file inside the private --data folder, without symbolic or hard links.`);
-  }
-}
-
 /**
  * Runs `fn` in a transaction: all of what it writes, or nothing. SQLite may have rolled it back itself (a full disk): the
  * error is then that one, not a second rollback's.
@@ -201,26 +151,6 @@ export function holdFolder(dataDir: string): DatabaseSync {
     throw new Error(
       `Another altod is running on ${JSON.stringify(dataDir)}, or still stopping. Stop it before you start this one, or give this one a --data folder of its own.`,
     );
-  }
-}
-
-/** A database that openStore may take for a new one: another init made it and hasn't written its first page yet. */
-const justMade = (path: string, size: number | undefined) =>
-  basename(path) !== OLD_DB && size !== undefined && size <= NEW_DB_BYTES;
-
-/** Gives another init the same second to write its first page that openStore gives a writer. */
-export async function waitForCreation(path: string) {
-  const starting = () => justMade(path, lstatSync(path, { throwIfNoEntry: false })?.size);
-  if (!starting()) return;
-  checkPlace(path);
-  const watcher = watch(path, { signal: AbortSignal.timeout(1_000) });
-  try {
-    const changes = on(watcher, "change", { close: ["close"] });
-    while (starting()) {
-      if ((await changes.next()).done) break;
-    }
-  } finally {
-    watcher.close();
   }
 }
 
