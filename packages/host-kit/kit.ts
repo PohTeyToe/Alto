@@ -118,7 +118,7 @@ export {
   type AppTokenClaims,
   type SigningKey,
   type VerifyingKey,
-} from "../../workers/cloud/token";
+} from "../../workers/cloud/identity/auth/token";
 export { OriginError, bearerOf, checkShell, cliUrlApp } from "../../workers/cloud/routing";
 export { RELAY_LIMITS, RelayExpired, relayClient, type RelayDelivery } from "../../workers/cloud/agents/relay/relay-client";
 export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobLog, type BlobObjects, type BlobRoom } from "../../workers/cloud/blobs";

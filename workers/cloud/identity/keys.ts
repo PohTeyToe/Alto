@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { importUrlKey } from "../signed-url";
-import { generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "../token";
+import { importUrlKey } from "./auth/signed-url";
+import { generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./auth/token";
 import { log } from "../platform/log";
 import type { Env } from "../platform/config";
 
@@ -22,7 +22,7 @@ export class KeyStore extends DurableObject<Env> {
     return k;
   }
 
-  /** The deployment's secret for signed URLs (workers/cloud/signed-url.ts): 32 random bytes, made on first use, never sent. */
+  /** The deployment's secret for signed URLs (workers/cloud/identity/auth/signed-url.ts): 32 random bytes, made on first use, never sent. */
   async urlSecret(): Promise<Uint8Array> {
     const kv = this.ctx.storage.kv;
     let secret = kv.get<Uint8Array>("url-secret");

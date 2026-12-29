@@ -2,7 +2,7 @@
 // says so (guest_…), known only by the cookie the dashboard Worker keeps for their browser. They have draft files of two
 // apps and nothing else: no handle, no file tree, no Home, no sharing (guest.ts keeps the drafts and deletes them).
 // No platform imports: the dashboard Worker reads this too.
-import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token";
+import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./identity/auth/token";
 import { randomId } from "./b64";
 import type { InstanceTarget } from "./routing";
 

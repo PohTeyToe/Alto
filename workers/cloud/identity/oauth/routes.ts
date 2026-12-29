@@ -62,7 +62,7 @@ import {
   verifyPlatformJwt,
   type SigningKey,
   type VerifyingKey,
-} from "../../token";
+} from "../auth/token";
 import { json } from "../../answers";
 import { MEMBERS_ONLY, UNCONFIRMED_OWNER } from "../auth/auth";
 import type { Standing } from "../../handles";

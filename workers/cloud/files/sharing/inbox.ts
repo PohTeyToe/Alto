@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { GrantRole } from "../../../dashboard/src/lib/live-workers/model";
-import { cleanImage } from "../../token";
+import { cleanImage } from "../../identity/auth/token";
 import { loggedAlarm } from "../../alarm-error";
 import { HAND_OVER, askNotice, askNoticeKey, type HandOverAsk } from "../../hand-over";
 import { forget, wakeBy, type By } from "../../decided";

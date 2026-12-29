@@ -69,7 +69,7 @@ import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { log } from "../../platform/log";
 import { platformKeys } from "../../identity/keys";
 import type { Env } from "../../platform/config";
-import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../token";
+import { FILE_TOKEN_TYPE, signPlatformJwt } from "../../identity/auth/token";
 import { OAUTH } from "../../identity/oauth/oauth";
 import { HOSTS_CLOSED, PROVIDER_NAMES, SESSION_APP, appsOn, cantStart, isChoice, isProvider, startAsSent, type EndedWhy, type HostStart } from "./protocol";
 import { DISCORD_REQUIRED } from "../../discord";

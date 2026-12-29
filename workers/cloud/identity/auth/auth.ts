@@ -9,7 +9,7 @@
 import { randomId } from "../../b64";
 import { createMemoryReplayStore, createVerifier, dpopProofKey, type Principal } from "aui-auth/verify";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "../../token";
+import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "./token";
 import { DEVICE_GRANT, newUserCode, sha256B64 } from "../oauth/oauth";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { handleFrom } from "../../../dashboard/src/lib/handles";

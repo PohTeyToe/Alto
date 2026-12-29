@@ -23,7 +23,7 @@
 // origin it was handed to, so its calls never pass through the shell.
 import { toBase64Url, fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
-import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "../../token.ts";
+import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
 
 export const DBAT_TOKEN_TYPE = "alto-dbat+jwt";
 /** A token's lifetime: at most 10 minutes (the spec's cap). */

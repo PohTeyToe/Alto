@@ -9,7 +9,7 @@
 // backend's own headers, never the platform's (x-alto-*), but for those its page's client reads (KEPT).
 import { DBAT_TOKEN_TYPE } from "../cloud/identity/auth/dbat-record";
 import { bearerOf } from "../cloud/routing";
-import { peekTokenType } from "../cloud/token";
+import { peekTokenType } from "../cloud/identity/auth/token";
 import { SERVER_REDIRECT_HEADER, isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
