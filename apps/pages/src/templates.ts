@@ -20,7 +20,7 @@ export interface Template {
 }
 
 /** A sandbox page to start from: two components and their styles, written about with each of them live. */
-export const PROJECT: Template = {
+const PROJECT: Template = {
   name: "Design system",
   icon: "🎨",
   about: "Your components live in a document, all from one set of files.",

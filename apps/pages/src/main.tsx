@@ -130,7 +130,7 @@ import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type C
 import { AppPage } from "./app";
 import { Files, MediaBlock, PageFiles, TAKES } from "./media";
 import { DocGrid } from "./grid";
-import { PROJECT as SANDBOX_PAGE, templateBlocks, TEMPLATES, type Template } from "./templates";
+import { templateBlocks, TEMPLATES, type Template } from "./templates";
 
 
 /** Who this page is open as, once the file has said (the page's root keeps it in step): a comment not yet answered is theirs. */
@@ -2375,9 +2375,6 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             <Sub icon={Add01Icon} label="New page" width={188}>
               <Item icon={File01Icon} onSelect={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))}>
                 Blank page
-              </Item>
-              <Item icon={SourceCodeSquareIcon} onSelect={() => start(SANDBOX_PAGE, true)}>
-                Sandbox page
               </Item>
               <Item icon={LayoutTemplateIcon} onSelect={() => setTemplates("new")}>
                 Templates
