@@ -41,8 +41,7 @@ export function accountsMembership(
         scopes: [MEMBERSHIP_READ],
         // A fresh token for every request, retries included: accounts spends each once.
         credential: { kind: "workload", token: () => oidc.getToken() },
-        // The token never follows a redirect to another host.
-        fetch: (url, init) => fetchImpl(url, { ...init, redirect: "manual" }),
+        fetch: fetchImpl,
         timeoutMs: TIMEOUT_MS,
       });
       const res = await fetchImpl(new URL("/api/admin/v1/rpc/people.membership", issuer), {
