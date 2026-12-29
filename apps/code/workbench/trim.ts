@@ -1,12 +1,12 @@
-// What the Code app leaves out of Code-OSS's web build (workbench/build.ts), so the signed bundle stays under the
-// 128 MiB that `alto push` takes (scripts/dev/relay.ts) with TypeScript's language features still in. Two kinds:
+// What the Code app leaves out of Code-OSS's web build, so the signed bundle stays under the
+// 128 MiB that `alto push` takes with TypeScript's language features still in. Two kinds:
 //
 //   EXCLUDED_EXTENSIONS  built-in extensions the build never packages (patches/build-exclude-extensions.patch), so the workbench's inlined list
 //                        of built-ins doesn't name them either. Deleting their folders afterwards would leave the list
 //                        pointing at files that aren't there.
 //   keep(path)           files dropped while copying the build into the app: parts the workbench never loads here
 //                        (the Agents window, chat's voices and agent host), or only for features this app turns off
-//                        (src/options/settings.ts: tree-sitter, language detection, AI).
+//                        (tree-sitter, language detection, AI).
 
 /** Built-in extensions left out of the build, by folder. */
 export const EXCLUDED_EXTENSIONS = [

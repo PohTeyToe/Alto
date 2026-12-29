@@ -1,5 +1,5 @@
 // Light or dark as Alto has it. The shell sets it on the app's frame, which makes it this page's own
-// prefers-color-scheme (watchColorScheme), from the first paint and live as it changes.
+// prefers-color-scheme, from the first paint and live as it changes.
 const DARK = "(prefers-color-scheme: dark)";
 
 export const scheme = (): "light" | "dark" => (matchMedia(DARK).matches ? "dark" : "light");

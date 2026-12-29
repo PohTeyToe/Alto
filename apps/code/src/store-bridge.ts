@@ -1,7 +1,7 @@
 // The workspace on this device for the extension host (README, "Code"). The extension host's worker runs on the
 // app's companion origin, apart from the app's storage, so the built-in extension's file system and search
-// (extensions/workspace-fs/extension.ts) make their store.ts calls on this page, over the extension's port
-// (options/store-port.ts, `messagePorts`):
+// make their store calls on this page, over the extension's port
+// (`messagePorts`):
 // each call by name and id, its result or StoreError back. Every extension shares the extension host's realm, so any
 // of them could take that port: this page answers only for the folder the window opened.
 import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, filesUnder, pathsUnder, readDirectory, readFile, remove, rename, stat, StoreError, type StoreErrorCode, writeFile } from "./store";
@@ -71,7 +71,7 @@ export function serveStore(port: MessagePort, db: IDBDatabase, root: string, cha
   port.start();
 }
 
-/** A change to the workspace made on the page, by the terminal's Linux (terminal-fs.ts), for the extension to report. */
+/** A change to the workspace made on the page, by the terminal's Linux, for the extension to report. */
 export interface StoreChange {
   type: "changed";
   change: ChangeType;

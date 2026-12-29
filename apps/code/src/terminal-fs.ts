@@ -1,13 +1,13 @@
-// The window's folder as the terminal's Linux sees it at /workspace (linux.ts): an unkernel Fs, which its kernel
-// serves to the guest over 9p, on the page's store.ts. Paths come normalised, with no "." or "..", so a guest path
+// The window's folder as the terminal's Linux sees it at /workspace: an unkernel Fs, which its kernel
+// serves to the guest over 9p, on the page's store. Paths come normalised, with no "." or "..", so a guest path
 // joined to the folder never leaves it. The extension's file system reports its own changes, so the guest's are reported
-// here (`changed`), for the page to pass on (options/store-port.ts).
+// here (`changed`), for the page to pass on.
 //
 // The guest and the editor (this window's, or another's) share the store as programs share a disk: each write counts
 // from when it was made, an append goes to the file's end as it is then, and a deleted file stays deleted for whoever
 // has it open. The store keeps whole files, so writing each of the guest's through would store the whole file each
 // time. An open file is read once instead, into a copy every fid on its path shares, and the guest's writes to it are
-// kept as writes, for up to a second or until it syncs or closes the file. writeInto (store.ts) then makes them to
+// kept as writes, for up to a second or until it syncs or closes the file. writeInto then makes them to
 // whatever the file holds by then: that one place decides who wins.
 //
 // Linux's 9p client gets a file wrong that grows on this side: it takes everything past the size it first saw for zeros

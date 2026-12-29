@@ -1,4 +1,4 @@
-// The workspace the window opens: a folder on this device (../store.ts), or none for the runner's Extension
+// The workspace the window opens: a folder on this device, or none for the runner's Extension
 // Development Host. Trusted, since it's the person's own.
 import type { OptionModule, Uri } from "../options";
 import { SCHEME } from "../store";

@@ -1,5 +1,5 @@
 // Search in the workspace on this device: what Quick Open and the Search view find in appos-device: folders. The
-// workbench searches other schemes only through an extension's providers (extension.ts registers them); this is their
+// workbench searches other schemes only through an extension's providers (the extension registers them); this is their
 // matching, with each folder's include and exclude globs applied before the result limit counts (the workbench can't
 // find what a full limit left out), and Quick Open ranks the files itself.
 

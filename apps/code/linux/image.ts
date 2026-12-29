@@ -1,11 +1,11 @@
-// Builds an app's distro image (index.ts): Alpine 3.24 aarch64 with the packages its linux.json names baked in, as an
+// Builds an app's distro image: Alpine 3.24 aarch64 with the packages its linux.json names baked in, as an
 // erofs image labelled kwroot that unkernel mounts read-only under the guest's root overlay. The guest has no network,
 // so what it runs has to be in the image. Needs Docker on an arm64 host (Apple Silicon runs it natively).
 //
 //   node apps/code/linux/image.ts <app>/linux.json
 //       writes <app>/public/linux/<name>.erofs (gitignore it), which the app's `vite build` puts in the bundle, and
 //       <app>/linux-packages.txt: what the image holds and the aports commit each package was built from, for its
-//       source (source.ts)
+//       source
 //
 // It follows unkernel's own Alpine image (guest/distro/alpine at the commit the app's unkernel was built from): the
 // same pinned minirootfs, rootfs files and account, then erofs with zstd (unkernel's kernel reads zstd and lzma, not

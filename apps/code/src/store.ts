@@ -1,11 +1,11 @@
 // The Code app's files on this device: one IndexedDB database on the app's origin. The workspace's file system
-// (extensions/workspace-fs/extension.ts, in the extension host's worker) reads and writes it, and so does the page: seed.ts fills seeded
-// workspaces before the workbench starts, and options/secrets.ts keeps the workbench's secrets here. A path is the path of
+// (in the extension host's worker) reads and writes it, and so does the page: the seed fills seeded
+// workspaces before the workbench starts, and the workbench's options keep its secrets here. A path is the path of
 // an `appos-device:` URI: "/" is the root, each folder in it a workspace ("/Workspace/src/index.ts").
 
 /** Its "appos" is from before the Alto rename: workspaces and recent folders keep these URIs, so it stays. */
 export const SCHEME = "appos-device";
-/** The command the workspace's extension registers once its file system is (extension.ts). */
+/** The command the workspace's extension registers once its file system is. */
 export const READY_COMMAND = "workspaceFs.ready";
 
 /** vscode.FileType's values. */
@@ -32,7 +32,7 @@ export interface Entry {
 export type FileIdentity = Pick<Entry, "id" | "ctime">;
 export const sameFile = (a: FileIdentity, b: FileIdentity) => (a.id && b.id ? a.id === b.id : a.ctime === b.ctime);
 
-/** Named as vscode.FileSystemError's factories, which extension.ts maps them to. */
+/** Named as vscode.FileSystemError's factories, which the extension maps them to. */
 export type StoreErrorCode = "FileNotFound" | "FileExists" | "FileNotADirectory" | "FileIsADirectory" | "NoPermissions" | "NotEmpty";
 
 export class StoreError extends Error {
@@ -296,7 +296,7 @@ export async function rename(db: IDBDatabase, from: string, to: string, options:
   });
 }
 
-/** The path of every file under the folder `dir`, at any depth, read from keys alone: what Quick Open goes through (extension.ts). */
+/** The path of every file under the folder `dir`, at any depth, read from keys alone: what Quick Open goes through. */
 export async function pathsUnder(db: IDBDatabase, dir: string): Promise<string[]> {
   return transact(db, [FILES], "readonly", async (t) => {
     const files = t.objectStore(FILES);
@@ -306,7 +306,7 @@ export async function pathsUnder(db: IDBDatabase, dir: string): Promise<string[]
   });
 }
 
-/** Every file under the folder `dir`, at any depth, with its path and contents: what text search goes through (extension.ts). */
+/** Every file under the folder `dir`, at any depth, with its path and contents: what text search goes through. */
 export async function filesUnder(db: IDBDatabase, dir: string): Promise<[string, Entry][]> {
   return transact(db, [FILES], "readonly", async (t) => {
     const files = t.objectStore(FILES);
@@ -340,7 +340,7 @@ export async function writeSeed(db: IDBDatabase, name: string, files: Map<string
   });
 }
 
-// The workbench's secrets (its ISecretStorageProvider, options/secrets.ts).
+// The workbench's secrets (its ISecretStorageProvider).
 
 export const getSecret = (db: IDBDatabase, key: string) =>
   transact(db, [SECRETS], "readonly", (t) => request<string | undefined>(t.objectStore(SECRETS).get(key)));

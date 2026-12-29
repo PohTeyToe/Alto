@@ -1,5 +1,5 @@
-// The complete corresponding source of an app's Linux (index.ts), for GPL-2.0 section 3: unkernel's kernel is Linux
-// with unkernel's patches, its base system carries Alpine's static BusyBox, and the app's distro image (image.ts) holds
+// The complete corresponding source of an app's Linux, for GPL-2.0 section 3: unkernel's kernel is Linux
+// with unkernel's patches, its base system carries Alpine's static BusyBox, and the app's distro image holds
 // Alpine packages, some under a GPL. The app's build puts sourceOffer() in the bundle as linux/SOURCE.md, beside the
 // licenses (vite.ts); this script assembles the source it names, the copy the written offer is answered from:
 //
@@ -39,7 +39,7 @@ export function readConfig(file: string): LinuxConfig {
   return { name, packages, contact, dir: dirname(resolve(file)) };
 }
 
-/** The app's distro image's packages, written by image.ts. */
+/** The app's distro image's packages, written by the image's build. */
 export const packageList = ({ dir }: Pick<LinuxConfig, "dir">) => join(dir, "linux-packages.txt");
 
 /** Each file of the source: where it comes from, its SHA-256 where upstream publishes one, and what it is. */
@@ -69,7 +69,7 @@ const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
 ];
 
 /**
- * The distro image's packages under a GPL (packageList, written by image.ts): each with the aports commit it was built
+ * The distro image's packages under a GPL (packageList, written by the image's build): each with the aports commit it was built
  * from, whose folder for it (APKBUILD, patches) and the upstream sources it names are its source.
  */
 function gplPackages(list: string): { name: string; version: string; origin: string; commit: string; license: string }[] {
