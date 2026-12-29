@@ -24,11 +24,15 @@ const inShell =
 const loose =
   "[--shadow-card:var(--kit-shadow-menu)] [&_.suggest-dots]:w-max [&_.suggest-dots]:mx-auto [&_.suggest-dots]:mt-2 [&_.suggest-dots]:py-1.5! [&_.suggest-dots]:px-2.5 [&_.suggest-dots]:rounded-full [&_.suggest-dots]:bg-kit-surface [&_.suggest-dots]:[box-shadow:var(--kit-shadow-pill)]";
 
-/** The invite a notice is about, by its key (workers/cloud/files/sharing/inbox.ts inviteNoticeKey). */
-function inviteOf(n: Note): { app: string; id: string } | undefined {
-  const at = n.own && n.key?.startsWith("invite ") ? n.key.slice("invite ".length) : undefined;
-  const cut = at?.indexOf(" ") ?? -1;
-  return at && cut > 0 ? { app: at.slice(0, cut), id: at.slice(cut + 1) } : undefined;
+/** An invite's answers. An accepted one gives access: its yes waits until it was seen, as Home's does. */
+function Answers({ busy, answer }: { busy: boolean; answer: (accept: boolean) => void }) {
+  const armed = useArmed();
+  return (
+    <>
+      <Button disabled={!armed || busy} onClick={() => answer(true)}>Accept</Button>
+      <Button outlined disabled={busy} onClick={() => answer(false)}>Decline</Button>
+    </>
+  );
 }
 
 type Update = ReturnType<typeof useUpdate>;
@@ -43,8 +47,6 @@ function useItems(notes: Note[] | undefined, update: Update, close: () => void) 
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [updating, setUpdating] = useState(false);
-  // An accepted invite gives access: its yes waits until it was seen, as Home's does.
-  const armed = useArmed();
   const go = (path: string) => {
     close();
     void navigate(path);
@@ -65,7 +67,7 @@ function useItems(notes: Note[] | undefined, update: Update, close: () => void) 
   };
 
   const items = (notes ?? []).map((n): Suggestion => {
-    const invite = inviteOf(n);
+    const { invite } = n;
     // Alto's own words name the app they are of; an app's say they are from it.
     const app = n.from && shownName(n.from.name, n.app);
     const name = n.own || n.held ? app : `From ${app ?? "an app that isn’t on this device"}`;
@@ -89,10 +91,7 @@ function useItems(notes: Note[] | undefined, update: Update, close: () => void) 
           )}
           <div className="flex flex-wrap gap-2">
             {invite ? (
-              <>
-                <Button disabled={!armed || busy} onClick={() => void answer(n, invite, true)}>Accept</Button>
-                <Button outlined disabled={busy} onClick={() => void answer(n, invite, false)}>Decline</Button>
-              </>
+              <Answers busy={busy} answer={(accept) => void answer(n, invite, accept)} />
             ) : (
               <>
                 {n.ask && <Button onClick={() => (close(), void waited(requestPermission(n.ask!, "notifications")).then(loadNotices))}>Allow notifications…</Button>}

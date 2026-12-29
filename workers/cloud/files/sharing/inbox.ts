@@ -30,6 +30,8 @@ export interface Notice {
   held?: true;
   /** Alto's own words (a file filling up, an invite, an admin's change), not the app's: as list() says, never kept. */
   own?: true;
+  /** The invite it is about, to be answered from it: as list() says, never kept. */
+  invite?: Pick<Invite, "app" | "id">;
 }
 
 /** The Inbox key of an invite's notice, which goes with the invite. */
@@ -233,12 +235,14 @@ export class Inbox extends DurableObject<Env> {
   list(): Notice[] {
     const apps = this.pushApps();
     const held = new Set<string>();
-    const invited = new Set([...this.invites().map((i) => inviteNoticeKey(i.app, i.id)), ...this.handOvers().map((a) => askNoticeKey(a.from))]);
+    const invites = new Map(this.invites().map(({ app, id }) => [inviteNoticeKey(app, id), { app, id }]));
+    const asks = new Set(this.handOvers().map((a) => askNoticeKey(a.from)));
     const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map(({ person: _, ...n }) => ({ ...n, own: true, unseen: true }));
     for (const { person: _, ...n } of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];
       if (ownNotice(n)) {
-        if (!/^(?:invite|handover ask) /.test(n.key!) || invited.has(n.key!)) out.push({ ...n, own: true });
+        const invite = invites.get(n.key!);
+        if (invite || !/^(?:invite|handover ask) /.test(n.key!) || asks.has(n.key!)) out.push({ ...n, own: true, ...(invite && { invite }) });
       } else if (policy?.allowed) out.push(n);
       else if (!policy && !held.has(n.app)) {
         held.add(n.app);

@@ -7,7 +7,7 @@ const YES_DELAY_MS = 600;
 const present = () => document.visibilityState === "visible" && document.hasFocus();
 
 /**
- * False until YES_DELAY_MS after the component shows: a question's yes, or Settings' Allow. Only while the page is
+ * For the component that shows the one question, not one above it. False until YES_DELAY_MS after the component shows: a question's yes, or Settings' Allow. Only while the page is
  * visible and focused, and from the start again each time it is again: a page that opened this one in a popup or
  * another window over it can't time a click to land on a yes the person never saw.
  */

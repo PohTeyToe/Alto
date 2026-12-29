@@ -78,7 +78,8 @@ export function Suggestions({ label = "Suggestions", items: all, whole, onOpen, 
               </span>
               {all.length > 1 && <span className="sr-only">{`${at + 1} of ${all.length}. Press for the next.`}</span>}
             </button>
-            {more && <div className="suggest-more">{more}</div>}
+            {/* New once its card is on top: a yes that waits until it was seen counts from there. */}
+            {more && <div key={i ? "under" : "top"} className="suggest-more">{more}</div>}
             {!still && <IconButton icon={ArrowRight02Icon} label="Open" className="suggest-go" onClick={() => onOpen(id)} />}
             {onDismiss && !stays && (
               <button type="button" className="suggest-close" aria-label="Dismiss" onClick={() => dismiss(id, 1)}>

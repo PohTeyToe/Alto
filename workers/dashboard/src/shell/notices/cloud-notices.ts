@@ -13,6 +13,8 @@ export interface CloudNotice {
   held?: true;
   /** Alto's own words, not the app's. */
   own?: true;
+  /** The invite it is about, to answer it here. */
+  invite?: { app: string; id: string };
   /** What somebody typed, which stands apart from Alto's words. */
   said?: { label: string; text: string }[];
   /** What an admin of Alto changed, first until the person puts it away. */
