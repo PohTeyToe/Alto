@@ -4,10 +4,11 @@ import { copyOf } from "../../../app-moves";
 import { isTeamOnly } from "../../../team-apps";
 import { listApps } from "../../lib/apps";
 import type { CatalogApp } from "../catalog/catalog";
-import { CloudError, ownCloudFile, type Invite } from "../../lib/cloud";
+import { CloudError, type Invite } from "../../lib/cloud";
 import type { FileAt } from "../../runtime/sandbox/embed-file";
 import { cloudWord, type AppRef } from "../../runtime/live-workers/hosts";
 import { cloudJson } from "../../platform/cloud/request";
+import { ownCloudFile } from "../../files/listing/own-cloud";
 
 /** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/apps/store/offers.ts). */
 export async function offered(did: string): Promise<void> {

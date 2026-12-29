@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { firstPartyDids } from "../../../app-moves";
 import { filesBeside, type BesideFile } from "./session-client";
-import { ownCloudTree, WHOLE } from "../../lib/cloud";
+import { WHOLE } from "../../lib/cloud";
 import { withoutTryFiles } from "../../lib/try-list";
 import { loadFileTree } from "../../files/listing/tree";
 import { liveWorkerHosts, type HostFile } from "../../runtime/live-workers/hosts";
@@ -11,6 +11,7 @@ import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";
 import { fileName } from "../../lib/shown-name";
 import { ghostButton } from "../../components/Button";
 import { agentsHint } from "../../components/looks";
+import { ownCloudTree } from "../../files/listing/own-cloud";
 
 /** A file another one lists (a workspace's board), as its own host names it to the person. Only what they tick is opened. */
 export interface Beside {

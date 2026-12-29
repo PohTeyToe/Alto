@@ -10,7 +10,7 @@ import { byName } from "alto-ui/files";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
 import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
-import { filesOfApp, ownCloudFolders, ownCloudTree } from "../lib/cloud";
+import { filesOfApp } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { loadFileTree } from "./listing/tree";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
@@ -26,6 +26,7 @@ import { folderNames, homeFiles, type HomeFile, type HostFolder, type HostName }
 import { fileUrl, isShared } from "./listing/file-index";
 import { liveWorkerLink } from "./sharing/links";
 import { filesUnread } from "./listing/unread";
+import { ownCloudFolders, ownCloudTree } from "./listing/own-cloud";
 
 /** An app file and the Home file it is, which never leaves the shell. */
 export interface Own {
