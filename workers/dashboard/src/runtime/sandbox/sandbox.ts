@@ -74,7 +74,7 @@ import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, runsOn } from "../../lib/origins";
-import { SDK_REQUESTS } from "./sdk-requests";
+import { SDK_REQUESTS, API_OF, mustDeclare, READ_ONLY_ASKS, READ_ONLY } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { placeGoneIn } from "../../apps/updates/place-gone";
@@ -127,51 +127,6 @@ function clickedIn(iframe: HTMLIFrameElement): boolean {
   return ((activation?.isActive ?? true) && document.activeElement === iframe) || pressedIn(iframe);
 }
 
-/**
- * The requests that are an API alto.apis lists (swbn/manifest.ts APIS), by message: refused at once ("not-declared")
- * for an app whose manifest has alto.apis without it. "ai" and "microphone" are their ports' (alto:ai, alto:voice)
- * and the permission prompt's (requestPermission).
- */
-const API_OF: Record<string, Api> = {
-  "alto:files-list": "files",
-  "alto:files-recent": "files",
-  "alto:files-open": "files",
-  "alto:files-links": "files",
-  "alto:files-new": "files",
-  "alto:files-save": "files",
-  "alto:files-open-address": "files",
-  "alto:files-all": "files",
-  "alto:files-open-in": "files",
-  "alto:files-do": "files",
-  "alto:files-close-open-web": "files",
-  "alto:new-grain": "files",
-  "alto:open-grain": "files",
-  "alto:share-file": "files",
-  "alto:install": "install",
-  "alto:store-rows": "install",
-  "alto:store-tools": "install",
-  "alto:store-show": "install",
-  "alto:agents-start": "agents",
-  "alto:agents-list": "agents",
-  "alto:agents-end": "agents",
-  "alto:agents-attach": "agents",
-  "alto:agents-detach": "agents",
-  "alto:agents-watch": "agents",
-  "alto:agents-unwatch": "agents",
-  "alto:agents-show": "agents",
-  "alto:sign": "agents",
-  "alto:drafts-create": "drafts",
-  "alto:drafts-read": "drafts",
-  "alto:drafts-write": "drafts",
-  "alto:drafts-open": "drafts",
-  "alto:drafts-logs": "drafts",
-};
-
-/** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
-function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api | undefined, refuse: (message: string) => E): void {
-  if (api && !declares(app.apis, api)) throw refuse(notDeclared(api));
-}
-
 /** The most listeners alto.onInstalled keeps for one frame. */
 const WATCHES_MAX = 8;
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
@@ -180,19 +135,6 @@ const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker
 
 /** How long an app's hello waits for its file to move to a host; the SDK gives the whole hello 20 s. */
 const MOVE_WAIT_MS = 10_000;
-
-/** What a read-only frame (a file another app shows, alto.embedFile) may ask its shell: to start, its tokens, and reads. */
-const READ_ONLY_ASKS = new Set([
-  "alto:hello",
-  "alto:removed-done",
-  "alto:dbat-broker",
-  "alto:dbat-connect",
-  "alto:dbat-build",
-  "alto:files-list",
-  "alto:files-recent",
-  "alto:check-update",
-]);
-const READ_ONLY = "This file is shown inside another app, read-only. Open it to change it.";
 
 /**
  * What an app hears of an error of the shell's: its code, and its message, but the bridge's own words where the shell's may
