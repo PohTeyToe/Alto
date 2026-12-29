@@ -29,7 +29,6 @@ import { Here, type OpenIn } from "alto-ui/here-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import {
-  addr,
   applyChanges,
   bounds,
   clearingRange,
