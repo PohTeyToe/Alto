@@ -1,6 +1,6 @@
 // Which first-party apps moved to alto-os.com for good, as the host says now. The one answer for everything that must
 // only touch, or must never break, a committed move (scripts/app-moves.mjs).
-import { firstPartyDids, NEW_HOST, newApp } from "../workers/dashboard/app-moves.ts";
+import { firstPartyDids, NEW_HOST, newApp } from "../../workers/dashboard/app-moves.ts";
 
 async function read(path) {
   const res = await fetch(`https://${NEW_HOST}/api/cloud/${path}`, { cache: "no-store" });

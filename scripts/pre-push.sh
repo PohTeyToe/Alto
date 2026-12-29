@@ -167,17 +167,17 @@ while read -r _ local_sha remote_ref remote_sha; do
     const bad = ids.filter((id) => !parseDid(id));
     if (bad.length) { console.error(`pre-push: these listed apps no longer parse as DIDs (identity.ts parseDid), so they would stop opening: ${bad.join(", ")}`); process.exit(1); }
   ' || status=1
-  # No manifest this push gives another DID names one its app's move isn't committed to (scripts/app-store.mjs
+  # No manifest this push gives another DID names one its app's move isn't committed to (scripts/release/app-store.mjs
   # namedTooEarly). The host is asked about those alone, so a push that changes none goes through while it is down.
   node --input-type=module -e '
     import { execFileSync } from "node:child_process";
-    import { namedTooEarly } from "./scripts/app-store.mjs";
+    import { namedTooEarly } from "./scripts/release/app-store.mjs";
     const [from, to] = process.argv.slice(1);
     const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     const did = (sha, file) => { try { return JSON.parse(git("show", `${sha}:${file}`)).alto?.did; } catch { return undefined; } };
     const changed = git("diff", "--name-only", "--diff-filter=d", from, to, "--", "apps/*/manifest.json").split("\n").filter((file) => file && did(from, file) !== did(to, file));
     const early = await namedTooEarly(process.cwd(), changed.map((file) => file.split("/")[1]));
-    if (early.length) { console.error(`pre-push: the host has not committed these apps\u0027 moves, and their manifests name the new DID already: ${early.join(", ")}. Land it once scripts/committed-apps.mjs has them.`); process.exit(1); }
+    if (early.length) { console.error(`pre-push: the host has not committed these apps\u0027 moves, and their manifests name the new DID already: ${early.join(", ")}. Land it once scripts/release/committed-apps.mjs has them.`); process.exit(1); }
   ' "$remote_sha" "$local_sha" || status=1
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(search -nE 'keptDid\((app\)|([^)]*\.did|([^)]*[^)A-Za-z0-9_])?(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest))([^A-Za-z0-9_]|$))' 'workers/cloud/*.ts' ':!workers/cloud/identity/did/did-alias.ts') || status=1

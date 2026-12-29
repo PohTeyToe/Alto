@@ -2,7 +2,7 @@
 // Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()), or
 // of Alto examples, which builds as a site's app does (its build:app), to
 // the App Store: it builds the app, has Mint sign it (the key Mint holds for the app, which
-// its DID document lists) and uploads it with Mint's upload proof (scripts/app-store.mjs signed). Only Mint signs: when it can't
+// its DID document lists) and uploads it with Mint's upload proof (scripts/release/app-store.mjs signed). Only Mint signs: when it can't
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
 // dashboard Worker lists it in its feed, the manifest's alto.update that every installed copy checks
 // (https://alto-os.com/apps/<app>/feed.json for an app moved to alto-os.com, else
@@ -27,7 +27,7 @@
 //                                   on main. Without --back an older commit is refused, by hand and by the job alike
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
 //
-// Only a commit that is on main is released: land first. scripts/app-releases.mjs keeps each build's commit.
+// Only a commit that is on main is released: land first. scripts/release/app-releases.mjs keeps each build's commit.
 //
 // An app with a command-line tool names it in its manifest (`alto.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
@@ -39,9 +39,9 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./app-store.mjs";
+import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./release/app-store.mjs";
 import { firstPartyDids } from "../workers/dashboard/app-moves.ts";
-import { NotReleased, releaseFrom } from "./app-releases.mjs";
+import { NotReleased, releaseFrom } from "./release/app-releases.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 
 const repo = resolve(import.meta.dirname, "..");

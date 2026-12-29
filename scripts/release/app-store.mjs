@@ -9,11 +9,11 @@ import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { committedApps } from "./committed-apps.mjs";
-import { keyedDid, newDid, oldDid } from "../workers/dashboard/app-moves.ts";
-import { uploadParts } from "../packages/app-bundle/src/swbn/parts.ts";
-import { hex } from "../packages/app-bundle/src/swbn/digest.ts";
-import { parseAppBundle } from "../packages/app-bundle/src/swbn/sections.ts";
-import { BUNDLE_MAX_BYTES } from "../packages/app-bundle/src/swbn/updates.ts";
+import { keyedDid, newDid, oldDid } from "../../workers/dashboard/app-moves.ts";
+import { uploadParts } from "../../packages/app-bundle/src/swbn/parts.ts";
+import { hex } from "../../packages/app-bundle/src/swbn/digest.ts";
+import { parseAppBundle } from "../../packages/app-bundle/src/swbn/sections.ts";
+import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 
@@ -91,7 +91,7 @@ function pack(app, stdout) {
   const dir = mkdtempSync(join(tmpdir(), "app-pack-"));
   try {
     const out = join(dir, "app.wbn");
-    execFileSync(process.execPath, [join(import.meta.dirname, "alto.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", stdout, "inherit"] });
+    execFileSync(process.execPath, [join(import.meta.dirname, "../alto.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", stdout, "inherit"] });
     return readFileSync(out);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -106,14 +106,14 @@ function pack(app, stdout) {
  */
 export async function signed(did, app, file, { who, automatic = false }) {
   // Only here: a deploy and the pre-push hook read builds' numbers from this file, and need none of Mint.
-  const { MintRefused, signWithMint } = await import("../apps/mint/cli/sign-client.ts");
-  const { SignedOut } = await import("../packages/cli/src/auth.ts");
+  const { MintRefused, signWithMint } = await import("../../apps/mint/cli/sign-client.ts");
+  const { SignedOut } = await import("../../packages/cli/src/auth.ts");
   const bytes = pack(app, "inherit");
   let bundle;
   try {
     bundle = await signWithMint(bytes);
   } catch (e) {
-    if (e instanceof SignedOut) throw new Error(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
+    if (e instanceof SignedOut) throw new Error(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../../apps/mint/cli/mint.ts")} login`);
     if (e instanceof MintRefused && e.code === "not-held") {
       throw new Error(`${who}: ${automatic ? "skipped: " : ""}${e.message} If Mint made its key for somebody else, they share it with the account signed in here: node apps/mint/cli/mint.ts key share ${did} <@its handle>. An app whose key Mint never had: mint key create, or key add.`);
     }

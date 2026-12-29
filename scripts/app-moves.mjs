@@ -28,8 +28,8 @@ import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDoc
 import { fetchDidDocument } from "../packages/app-bundle/src/swbn/did-fetch.ts";
 import { verifyBundle } from "../packages/app-bundle/src/swbn/verify.ts";
 import { MOVE_HOLD_HOURS, MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/identity/did/move-times.ts";
-import { committedApps, logEntries } from "./committed-apps.mjs";
-import { newestBuild } from "./app-store.mjs";
+import { committedApps, logEntries } from "./release/committed-apps.mjs";
+import { newestBuild } from "./release/app-store.mjs";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
 
 const repo = resolve(import.meta.dirname, "..");

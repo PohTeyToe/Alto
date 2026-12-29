@@ -37,7 +37,7 @@ export interface MintSigned {
   did: string;
   /** The build hash, hex. */
   hash: string;
-  /** at=&sig=: what the App Store upload takes (scripts/app-store.mjs upload). */
+  /** at=&sig=: what the App Store upload takes (scripts/release/app-store.mjs upload). */
   proof: string;
 }
 

@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 import { readJsonc } from "./jsonc.mjs";
-import { newestBuild } from "./app-store.mjs";
+import { newestBuild } from "./release/app-store.mjs";
 import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
 import { buildFloorFromDidDocument } from "../packages/app-bundle/src/swbn/identity.ts";
 import { newDocument } from "../workers/dashboard/app-moves.ts";
