@@ -29,11 +29,9 @@ import { noteEarly } from "./account/person-here";
 import { accountNow, loadAccount, onPerson } from "./account/session";
 import { finishSignOut, watchSignOut } from "./account/sign-in/sign-out";
 import { readGuestDrafts } from "./files/drafts/guest-files";
-import { resumeHandoff } from "./account/sign-in/sign-in";
 import { signOutNoted } from "./account/sign-in/signing-out";
 import { tellArrived } from "./account/sign-in/arrived";
 import { showHome } from "./shell/home/first-picture";
-import { backFromSignIn } from "./account/sign-in/sign-in-problem";
 import { syncAi } from "./runtime/capabilities/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./platform/telemetry/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
@@ -48,7 +46,8 @@ import { appMessage } from "./components/looks";
 import type { PageName } from "./shell/pages";
 import { STORE_PATH } from "./shell/tabs/tab-ids";
 import { ownPage } from "./mini/apps";
-import { KEY_PATH, keyBack } from "./account/key-ask";
+import { KEY_PATH } from "./account/key-ask";
+import { backInTab } from "./account/back";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
@@ -315,13 +314,7 @@ if (location.pathname.startsWith(KEY_PATH)) {
 else if (!ownPage()) start();
 
 function start() {
-  // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
-  // One that failed is said, with Sign in.
-  backFromSignIn();
-  // Back from the page a key was typed on, in this tab.
-  keyBack();
-  // An installed app back from signing in through Safari, which iOS started over here, goes back to paste its code (handoff.ts).
-  resumeHandoff();
+  backInTab();
   watchBrought();
   watchShellErrors();
   tellEntryTries();

@@ -11,8 +11,7 @@ import { early } from "../account/early";
 import { startOverForNextPerson } from "../account/identity/next-person";
 import { finishSignOut, watchSignOut } from "../account/sign-in/sign-out";
 import { onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
-import { resumeHandoff } from "../account/sign-in/sign-in";
-import { backFromSignIn } from "../account/sign-in/sign-in-problem";
+import { backInTab } from "../account/back";
 import { tellArrived } from "../account/sign-in/arrived";
 import { personHere } from "../account/person-here";
 import { fileShellError, tellEntryTries, watchShellErrors } from "../platform/telemetry/error-filing";
@@ -343,8 +342,7 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
 }
 
 function start() {
-  backFromSignIn();
-  resumeHandoff();
+  backInTab();
   watchShellErrors();
   tellEntryTries();
   pinViewport();

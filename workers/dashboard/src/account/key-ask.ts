@@ -4,11 +4,13 @@
 //
 //   localStorage    alto:key-ask:<token>   what the page shows, once: only a page Alto asked for has a field
 //   BroadcastChannel alto:key:<token>      the window's answer: { key }, or { closed } as it goes
-//   sessionStorage  alto:key-answer        this tab's answer, { token, key }, until Alto is back and takes it
+//   sessionStorage  alto:key-answer        this tab's answer, { token, key }, until Alto is back and takes it, on whatever
+//                                          page of its own (account/back.ts)
 //   sessionStorage  alto:key-resume        what to do with it then, and for whom, { token, then, who }: the page that asked is gone
 import { isIos, isStandalone } from "../shell/pwa";
 import { altoDesktop } from "../platform/desktop/alto-desktop";
-import { accountNow, loadAccount, type Account } from "./session";
+import { accountNow, isUnread, loadAccount, UNREAD_WORDS, type Account } from "./session";
+import { personHere } from "./person-here";
 
 export const KEY_PATH = "/settings/key/";
 export const ASK = "alto:key-ask:";
@@ -64,7 +66,7 @@ export function askKey(label: string, then: KeyThen): KeyAsked {
   const opened = (isIos() && isStandalone()) || altoDesktop() ? null : window.open(address, "_blank", `popup,width=${WIDTH},height=${HEIGHT},left=${left},top=${top}`);
   if (!opened) {
     ask(true);
-    sessionStorage.setItem(RESUME, JSON.stringify({ token, then, who: person(accountNow()) }));
+    sessionStorage.setItem(RESUME, JSON.stringify({ token, then, who: asker() }));
     const key = new Promise<string>((got) => waiting.set(token, got));
     location.assign(address);
     return { key, window: false, close: () => {} };
@@ -106,13 +108,27 @@ const tell = (words: string) => void import("../platform/browser/stale-chunks").
 
 /** Who is signed in, or null: a key is saved only for who asked. */
 const person = (account: Account) => (account.status === "signed-in" ? account.user.id : null);
+/** A sign-in that hasn't been read, or couldn't be: it says nothing about who is here. */
+const unread = (account: Account) => account.status === "loading" || isUnread(account);
+/** Who asks, as the tab leaves: where the sign-in isn't read just then, whoever this browser had last. */
+const asker = (): string | null => (unread(accountNow()) ? (personHere() ?? null) : person(accountNow()));
+
+/** How long until the sign-in is looked at again where it couldn't be read. */
+const READ_AGAIN_MS = 3_000;
 
 async function save(then: KeyThen, key: string, who: string | null): Promise<void> {
-  const account = await loadAccount();
-  if (person(account) !== who) throw new Error("Somebody else is signed in now.");
-  if (then.kind === "connection") return void (await (await import("./connections/connections-account")).addWithKey(then.target, key, then.host));
   const { saveAiSettings } = await import("../runtime/capabilities/settings");
-  if (then.field === "elevenlabsKey") return saveAiSettings({ elevenlabsKey: key });
+  // This device's, whoever uses it: nobody's account is in it.
+  if (then.kind === "ai" && then.field === "elevenlabsKey") return saveAiSettings({ elevenlabsKey: key });
+  let account = await loadAccount();
+  // Not read is not somebody else: the key waits here, in this page alone, until it is.
+  for (let said = false; unread(account); account = await loadAccount()) {
+    if (!said) tell(UNREAD_WORDS);
+    said = true;
+    await new Promise((r) => setTimeout(r, READ_AGAIN_MS));
+  }
+  if (person(account) !== who) throw new Error(person(account) === null ? "You're signed out now." : "Somebody else is signed in now.");
+  if (then.kind === "connection") return void (await (await import("./connections/connections-account")).addWithKey(then.target, key, then.host));
   // The account's, for somebody signed in (Settings' AiKeyField).
   if (account.status === "signed-in") return (await import("../runtime/capabilities/ai-account")).saveCloudKey(key);
   return saveAiSettings({ anthropicKey: key });

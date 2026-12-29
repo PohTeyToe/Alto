@@ -11,7 +11,7 @@ You can use Alto without AI. To ask [Chat](01-ask-alto.md) a question or have it
 If you use Claude, [API billing is separate from your subscription](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan). [Create a Developer API key](https://platform.claude.com/docs/en/get-api-key) for one workspace. Paste it in Settings, never in a message.
 
 1. Sign in to Alto. Open the account menu and choose **Settings → AI & voice**.
-2. Under **Anthropic API key**, enter your key and choose **Save**. If **Key on this device** shows your key, check the last characters and account email. **Save to account** moves that key into your account. If it belongs to someone else, leave it alone and enter yours in the field above.
+2. Beside **Anthropic API key**, choose **Add a key**. Enter your key on the page that opens and choose **Save**. If **Key on this device** shows your key, check the last characters and account email. **Save to account** moves that key into your account. If it belongs to someone else, leave it alone and add yours with **Add a key** above.
 3. Open [Ask Alto](01-ask-alto.md#start-a-conversation) and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
 
 ## Remove a key
