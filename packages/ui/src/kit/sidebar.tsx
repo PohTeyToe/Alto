@@ -217,7 +217,7 @@ export function SidebarItem({ icon, media, selected, note, badge, end, preview, 
   );
 }
 
-/** A row whose own rows fold out under it, such as an app over its files: a press opens it as any row, and the chevron by its name folds them. They stand a step further in, as in a folder. */
+/** A row whose own rows fold out under it, such as an app over its files: a press opens it as any row, and the chevron in its picture's place folds them (by its name on a touch screen). They stand a step further in, as in a folder. */
 export const SidebarFold = ({ label, open, onFold, children, ...row }: { label: string; open: boolean; onFold: () => void; children: ReactNode } & Pick<ComponentProps<typeof SidebarItem>, "media" | "selected" | "end" | "preview" | "onClick">) => (
   <div className="sidebar-fold" role="group" aria-label={label}>
     <SidebarItem
