@@ -63,7 +63,7 @@ import { readMcpListing } from "./app-stub/read-mcp-listing.mjs";
 import { stubShell } from "./app-stub/shell.mjs";
 import { stubServer } from "./app-stub/vite.ts";
 import { backendEntry } from "./apps/backend.ts";
-import { isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
+import { ROLE_HEADER, isPlatformHeader } from "../packages/protocol/src/cloud-headers.ts";
 
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
@@ -125,8 +125,8 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     res.on("close", () => gone.abort());
     const answer = await to.fetch(new Request(url + req.url, { method: req.method, headers, body, signal: gone.signal }));
     // The caller's role goes along, as the cloud says it on every answer (withRole).
-    const role = !webhook && ["owner", "editor", "viewer"].find((r) => caller.roles.includes(r));
-    res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(role && { "x-alto-role": role }) });
+    const role = !webhook && responseRole(caller.roles);
+    res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(role && { [ROLE_HEADER]: role }) });
     res.flushHeaders();
     if (answer.body) await pipeline(Readable.fromWeb(answer.body), res).catch(() => {});
     else res.end();
@@ -294,7 +294,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/identity/oauth/sign-in.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/identity/auth/cookies.ts")));
   const modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
-  const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));
+  const { responseRole, stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub/info.ts"));
   const LiveWorker = (await loadBackend(modules))[className];
 
   await server.listen();
