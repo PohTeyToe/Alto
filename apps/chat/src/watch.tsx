@@ -178,13 +178,14 @@ export function Watched({ host, now, onProblem }: { host: Host; now: Now; onProb
   useLayoutEffect(() => {
     if (there) foot.toFoot();
   }, [there]);
-  if (status === "ended") return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Chat can't read the agents on ${host.name} any more`}>{now.message}</Notice></div></div>;
-  if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
   // What the person sends takes them back to the newest words.
   const count = data?.messages.filter((m) => m.role === "user").length;
   useLayoutEffect(() => {
     if (count) foot.toFoot();
   }, [count]);
+  // Every hook is above: what follows leaves early, and may not be so on the next draw.
+  if (status === "ended") return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Chat can't read the agents on ${host.name} any more`}>{now.message}</Notice></div></div>;
+  if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
   return (
     <>
     <div className="chat-scroll" ref={box} {...foot.handlers}>
