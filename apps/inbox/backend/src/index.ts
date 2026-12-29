@@ -11,7 +11,8 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
-import { inboxHost, SessionEnds, Store } from "./host";
+import { inboxHost } from "./host";
+import { SessionEnds, Store } from "./store";
 
 /** How long a session's end waits for the host to act on it before the platform is told to try again. */
 const ENDED_WAIT_MS = 10_000;
