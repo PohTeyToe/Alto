@@ -11,7 +11,7 @@ import type { Env } from "./platform/config";
 /** A person's page: their name and the apps they offer, or, with `app`, that one alone. `moved`: under their name now. */
 export type TownPage = { name: string; apps: ShownApp[] } | { moved: string };
 
-/** The store of the person `user` (mint.ts). */
+/** The store of the person `user` (mint-store.ts). */
 export const personStore = (exports: CloudExports, user: string) => exports.MintStore.getByName(`p:${user}`);
 
 /**
