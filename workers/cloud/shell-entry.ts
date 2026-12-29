@@ -14,7 +14,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { membershipNow, oauthRoute } from "./identity/oauth/routes";
 import { accountsMembership } from "./identity/auth/accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
-import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
+import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./files/live/livefile";
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./restore";
 import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";

@@ -1,5 +1,5 @@
 // Live files in the Alto cloud: the wire format and the limits. Pure, so the
-// cloud worker (workers/cloud/livefile.ts) and the shell share one copy.
+// cloud worker (workers/cloud/files/live/livefile.ts) and the shell share one copy.
 //
 // A live file has no owner and no account behind it. Its link is the
 // capability: https://<dashboard>/f/<id>#k=<key>. The id names the file; the

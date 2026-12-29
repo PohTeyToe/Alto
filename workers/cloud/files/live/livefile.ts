@@ -23,10 +23,10 @@
 // the last SHRINK_KEPT texts a write cut to less than half are kept (a burst can push those out; the hourly ones stay).
 // Any of them can be restored. There is no DELETE. Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
-import { loggedAlarm } from "./alarm-error";
-import { readJson, readRequestCapped } from "./bodies";
-import { CLIENT_IP_HEADER } from "../../packages/protocol/src/cloud-headers";
-import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
+import { loggedAlarm } from "../../alarm-error";
+import { readJson, readRequestCapped } from "../../bodies";
+import { CLIENT_IP_HEADER } from "../../../../packages/protocol/src/cloud-headers";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import {
   FILE_ID_BYTES,
   FILE_KEY_BYTES,
@@ -45,11 +45,11 @@ import {
   ipBucket,
   parseClientMessage,
   type FileMessage,
-} from "../dashboard/src/files/livefile/protocol";
+} from "../../../dashboard/src/files/livefile/protocol";
 import { hashKey, keyFromProtocols, randomToken } from "./room-keys";
-import { timingSafeEqual } from "./b64";
-import { fail, json } from "./answers";
-import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
+import { timingSafeEqual } from "../../b64";
+import { fail, json } from "../../answers";
+import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 
 interface Meta {
   app: string;

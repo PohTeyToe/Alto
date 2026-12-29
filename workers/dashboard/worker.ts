@@ -1160,7 +1160,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/files/* (live files, workers/cloud/livefile.ts): no sign-in and no
+ * /api/cloud/files/* (live files, workers/cloud/files/live/livefile.ts): no sign-in and no
  * cookies. The link's key is the credential, so the person's session never
  * goes along. Only this origin's page may write or connect (another site
  * can't use the cloud as its storage).
@@ -1476,7 +1476,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const needsSignIn =
     pathname.startsWith("/api/auth/") ||
     // Bundles by hash are public (share links open apps for anyone).
-    // So are live files: the link is the capability (workers/cloud/livefile.ts).
+    // So are live files: the link is the capability (workers/cloud/files/live/livefile.ts).
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
   if (needsSignIn && !signInReady(env)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.
@@ -1532,7 +1532,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/api/cloud/")) {
-    // A new live file is counted per network as well (workers/cloud/livefile.ts).
+    // A new live file is counted per network as well (workers/cloud/files/live/livefile.ts).
     res = await cloud(request, env, ctx, pathname === "/api/cloud/files" ? { [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "unknown" } : {});
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
