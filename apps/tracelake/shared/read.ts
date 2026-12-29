@@ -2,7 +2,7 @@
 // its raw files the agent's converter reads, in what order, and each one's text from the zstd frames its blob holds.
 import { converters, type Converter } from "@assistant-ui/trajectory/convert";
 import { decompress } from "fzstd";
-import type { Part } from "./store";
+import type { Part } from "../backend/src/store";
 
 const decoder = new TextDecoder();
 

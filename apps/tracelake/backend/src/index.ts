@@ -30,7 +30,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { canWrite } from "@alto-os/sdk/statewire";
 import { tracelakeHost } from "./host";
-import { isDatabase } from "./read";
+import { isDatabase } from "../../shared/read";
 import { redactedFile } from "./redact";
 import { Refusal, Store, type Blobs } from "./store";
 

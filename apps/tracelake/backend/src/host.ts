@@ -19,7 +19,7 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpServer } from "statewire/mcp";
 import { rolesOf } from "../../../shared/mcp.ts";
-import { rawText, sessionFiles } from "./read";
+import { rawText, sessionFiles } from "../../shared/read";
 import { redacted } from "./redact";
 import type { Converter } from "@assistant-ui/trajectory/convert";
 import type { Blobs, Part, Session, Store } from "./store";

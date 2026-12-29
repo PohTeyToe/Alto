@@ -53,6 +53,7 @@
     "aui-auth": "0.5.4",
     "diagrammatic": "0.0.4",
     "fractional-indexing": "4.0.0",
+    "fzstd": "0.1.1",
     "katex": "0.19.1",
     "lexical": "0.54.0",
     "pdfjs-dist": "6.5.438",
