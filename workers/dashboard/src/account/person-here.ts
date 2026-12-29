@@ -1,4 +1,4 @@
-// Whose this device's memory of the Alto cloud is to show: the files a person had here (files/livefile/records.ts), their tabs and what
+// Whose this device's memory of the Alto cloud is to show: the files a person had here, their tabs and what
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
 import { accountNow, onAccountChanged, onSignIn, personNow, signOutUnderWay, useAccount, type Account, type AccountUser } from "./session";
 import { committed, META, req, store } from "../platform/storage/db";
@@ -29,14 +29,14 @@ const mayKeep = (user: string): boolean => {
 };
 
 const forgets = new Set<() => void>();
-/** Clears every personStore: as a sign-out begins, in each tab, again right before its page goes (account/sign-in/sign-out.ts), and whenever nobody is signed in. */
+/** Clears every personStore: as a sign-out begins, in each tab, again right before its page goes, and whenever nobody is signed in. */
 export const forgetKept = (): void => {
   for (const forget of forgets) forget();
 };
 onSignIn((now) => now === "signing-out" && forgetKept());
 
 /**
- * A small thing of the person's that the shell keeps on this device (device-store.ts), so that it shows at once the next
+ * A small thing of the person's that the shell keeps on this device, so that it shows at once the next
  * time: one person's at a time, never another's, and gone with their sign-in. `parse` reads it (undefined: it is none).
  */
 export function personStore<T>(key: string, parse: (kept: unknown) => T | undefined) {
@@ -104,7 +104,7 @@ function heard() {
   for (const fn of listeners) fn();
 }
 
-/** What begins the key of each account that had its Home here (home-sync.ts). */
+/** What begins the key of each account that had its Home here. */
 export const HOME_OF = "home-sync:";
 /** Whether no other account than `user` (null: none at all) was ever on this device: what it kept before it wrote down whose, is theirs. */
 export async function onlyPersonHere(user: string | null): Promise<boolean> {
@@ -114,7 +114,7 @@ export async function onlyPersonHere(user: string | null): Promise<boolean> {
 
 /** The accounts that were here as this browser first ran the build of Dec 28, 2026. */
 const EARLY = "people-early";
-/** Notes them, once: before Home notes who is here now (home-sync.ts). */
+/** Notes them, once: before Home notes who is here now. */
 export async function noteEarly(): Promise<void> {
   const meta = await store("readwrite", META);
   if ((await req(meta.get(EARLY))) !== undefined) return;

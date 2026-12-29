@@ -5,7 +5,7 @@ import { pillButton } from "../components/button";
 
 /**
  * /settings/key/<what for>#<token>: the one page a key is typed on, with no app and nothing else of Alto's around it
- * (main.tsx starts only this). It has a field only when Alto asked for this very page (account/key-ask.ts), and what is
+ * (the shell starts only this). It has a field only when Alto asked for this very page, and what is
  * typed goes back to that page alone, never into an address. It holds the key until Save.
  */
 export function KeyPage() {

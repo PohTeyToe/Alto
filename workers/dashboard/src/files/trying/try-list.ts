@@ -1,4 +1,4 @@
-// The temporary cloud files this browser made to try apps on (try-files.ts), until each is deleted. No list here shows
+// The temporary cloud files this browser made to try apps on, until each is deleted. No list here shows
 // one while it is a draft. Kept on this device alone: anywhere else it is a draft like any other, so one that is never
 // cleaned up here is still there to see and delete.
 

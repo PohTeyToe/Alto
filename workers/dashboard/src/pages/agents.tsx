@@ -1,9 +1,9 @@
-// Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agents/sessions/agent-session.ts). A session is one
+// Agents (/agents, /agents/<id>): the person's agent sessions. A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
-// agent's tools and events. Or a session whose agent runs on one of their hosts (workers/cloud/agents/sessions/agentbase.ts):
+// agent's tools and events. Or a session whose agent runs on one of their hosts:
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
-// Alto (harness-sdk's apps/alto-desktop) or Agentbase (apps/agentbase-desktop). GetMacApp offers Alto once it is out.
+// Alto (harness-sdk's alto-desktop app) or Agentbase (its agentbase-desktop app). GetMacApp offers Alto once it is out.
 import { openSettings } from "../shell/settings/open";
 import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -130,7 +130,7 @@ const agentsRow = "agents-row flex flex-wrap items-center gap-[4px_12px] py-2.5 
 
 const agentsList = "agents-list list-none mt-0 mx-0 mb-2 p-0 flex flex-col gap-1";
 
-/** A page of this tab: a column in the middle, as wide as Explore's and spaced as it is (explore/explore.css .ex-explore). Its name is where Explore's is, with the way back over it. */
+/** A page of this tab: a column in the middle, as wide as Explore's and spaced as it is (.ex-explore). Its name is where Explore's is, with the way back over it. */
 const agentsPage = `agents w-full max-w-[1008px] mx-auto box-border relative pt-5 px-6 pb-[var(--corner-room)] flex flex-col ${pageGrows}`;
 
 const agentsSection = "agents-section mt-8 mx-0 mb-3 [.agents-head+&]:mt-0 text-ui font-book text-muted-foreground";
@@ -166,7 +166,7 @@ const UNNAMED = "Agent session";
 const READ_MS = 10_000;
 /** And while something is on its way, such as an agent that starts, or waits for a yes on its computer. */
 const SOON_MS = 3_000;
-/** What `read` answers (sessions/session-client.ts, whose reads end by themselves, also after sleep), read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
+/** What `read` answers (the session client's, whose reads end by themselves, also after sleep), read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
 function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => false): { now?: T; error?: string; code?: string } {
   const [state, setState] = useState<{ now?: T; error?: string; code?: string }>({});
   useEffect(() => {
@@ -189,7 +189,7 @@ function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => 
   return state;
 }
 
-/** Alto's Discord gate, once more: on to `return` for someone who is in, else its page, whose button joins (workers/dashboard/worker/sign-in/discord-gate.ts). */
+/** Alto's Discord gate, once more: on to `return` for someone who is in, else its page, whose button joins. */
 const DISCORD_CHECK = "/api/auth/discord/check?return=/agents";
 /** Why it couldn't be read, with the way in for someone who isn't in Alto's Discord yet. */
 function ReadError({ error, code, className = "" }: { error?: string; code?: string; className?: string }) {
@@ -276,7 +276,7 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * How a Mac becomes a host: get Alto for Mac on its page (explore/alto-for-mac.tsx), open it, sign in. Until a build of it is out, that it is
+ * How a Mac becomes a host: get Alto for Mac on its page, open it, sign in. Until a build of it is out, that it is
  * coming. Anywhere else than on a Mac, it says to come back on one. `mayAdd`: the person may connect a computer; to anyone
  * else, and signed out, the app is Alto in a window.
  */
@@ -834,7 +834,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
       })
       .catch((e: Error) => setFileError(e.message));
   };
-  /** The files ticked beside `lw`, each on its own server (session-pair.ts); then this session as it is with them. */
+  /** The files ticked beside `lw`, each on its own server; then this session as it is with them. */
   const openTicked = async (v: AgentSessionView, lw: string, beside: Beside[], offered: Beside[], joins?: string, access?: ToolAccess): Promise<AgentSessionView> => {
     if (!beside.length) return rememberBeside(user, lw, offered, []), v;
     const { opened, failed } = await openBeside({ where, session: v }, lw, beside.map(({ file, role }) => ({ app: file.app.did, lw: file.id, name: nameOf(file), role, access })), joins);
@@ -1092,7 +1092,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                   <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
                     Rename
                   </MenuItem>
-                  {/* The top bar's pinned agents (agents/sessions/pinned-agents.tsx): sessions in Alto's cloud, whose files
+                  {/* The top bar's pinned agents: sessions in Alto's cloud, whose files
                      open from an app's tab. */}
                   {!where && (
                     <PinItem to="top bar" pinned={s.pinned !== undefined} onChange={(on) => void act(async () => (await pin(id, on), getSession(where, id)))} />
@@ -1451,7 +1451,7 @@ const LOOK_MS = 3_000;
 const HELLO_MS = 5 * 60_000;
 
 /**
- * Words to an agent on a computer that takes only what this person's browser signed (agents/sessions/agent-commands.ts). Each of
+ * Words to an agent on a computer that takes only what this person's browser signed. Each of
  * the last ones says what became of it, with what the person can do.
  */
 function SignedComposer({ on, host, session }: { on: { id: string; host: string }; host: AgentbaseHostView; session: HostSessionView }) {
@@ -1840,7 +1840,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
     if (!f.kind) void (f.own ? sessionIdIn(f.app, session.id) : Promise.resolve(session.id)).then((id) => !dead && setKnown(id));
     return () => void (dead = true);
   }, [f.kind, f.own, f.app, session.id]);
-  // As the session relays them (workers/cloud/agents/sessions/session-core.ts visible).
+  // As the session relays them (the cloud's visible).
   const reads = f.readOnly || f.viewing === true;
   const permits = toolFilter(f);
   const allowed = (t: string) => permits(t, f.readOnlyTools.includes(t));

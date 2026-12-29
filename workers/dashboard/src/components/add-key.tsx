@@ -3,7 +3,7 @@ import { askKey, type KeyAsked, type KeyThen } from "../account/key-ask";
 
 /**
  * "Add a key": the one way a key or another secret of the person's gets into Alto, from Settings, Agents and a
- * connection's question. The key is typed on a page of its own (pages/key.tsx), in a small window; `onKey` gets it as
+ * connection's question. The key is typed on a page of its own, in a small window; `onKey` gets it as
  * that closes. Where no window opens the tab goes there and comes back, and `then` says what the key was for.
  */
 export function AddKey({ label, then, onKey, disabled, className, children = "Add a key" }: { label: string; then: KeyThen; onKey: (key: string) => void; disabled?: boolean; className?: string; children?: string }) {

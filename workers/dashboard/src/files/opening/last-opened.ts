@@ -1,9 +1,9 @@
 // The file an address of Alto's (a file's own, or /chat) opened the last time, for the person signed in. Opened again, its
 // frame starts as soon as it is known who that is, while the cloud is asked what the address names, as ever. It starts out
-// of sight, as a press's does (opening.ts), and only the cloud's word that it is this person's file there shows it: else
+// of sight, as a press's does, and only the cloud's word that it is this person's file there shows it: else
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
-// Kept on this device, one person's at a time, while they are signed in (person-here.ts personStore).
+// Kept on this device, one person's at a time, while they are signed in (personStore).
 import { appWithBundleId } from "../../apps/records/store";
 import { backendApp } from "../../runtime/backend/app";
 import { warmBackend } from "../../runtime/backend/warm-info";
@@ -48,7 +48,7 @@ export const wasSignedIn = (): boolean => last.read() !== undefined;
 let warmed: string | undefined;
 /**
  * Asks for what the first calls of the file `key` opened the last time need, beside the read of who is signed in: the cloud gives
- * it to whoever that is (account/early.ts). As the page starts (main.tsx), before the page at the address is even drawn.
+ * it to whoever that is. As the page starts, before the page at the address is even drawn.
  */
 export function warmLast(key: string): void {
   const at = warmed === key ? undefined : last.read()?.[key];

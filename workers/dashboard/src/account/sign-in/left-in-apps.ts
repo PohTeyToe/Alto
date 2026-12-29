@@ -34,7 +34,7 @@ const ANSWER_MS = 20_000;
 let leaving = false;
 /**
  * Signs out, as the person pressed. What an open app has not saved yet is waited for, and they are asked before it is lost.
- * From the press on it has an end, which every tab goes by (signing-out.ts), and a tab that closes meanwhile makes it now.
+ * From the press on it has an end, which every tab goes by, and a tab that closes meanwhile makes it now.
  * Only Cancel keeps them signed in.
  */
 export async function signOutOnceSaved(): Promise<void> {

@@ -1,4 +1,4 @@
-/** The emoji an app's icon or a file's name can have. By themselves, so Rename doesn't load the icons Create app draws (app-icon.ts). */
+/** The emoji an app's icon or a file's name can have. By themselves, so Rename doesn't load the icons Create app draws. */
 export const EMOJI = [
   "😀", "😎", "🤖", "👻", "🐱", "🐶", "🦊", "🐼", "🦄", "🐝", "🌱", "🌸", "🌈", "⭐️", "🔥", "⚡️",
   "🌙", "☀️", "🌍", "🍎", "🍕", "☕️", "🎂", "🎮", "🎲", "🎨", "🎵", "🎬", "📷", "📚", "✏️", "📝",

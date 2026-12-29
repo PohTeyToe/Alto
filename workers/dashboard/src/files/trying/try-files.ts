@@ -1,6 +1,6 @@
-// A file to try an app on, for an app whose files are in the cloud alone (inline-frames.ts embedShell's TRY): a new, empty
+// A file to try an app on, for an app whose files are in the cloud alone (embedShell's TRY): a new, empty
 // draft in the Alto cloud, deleted for good when its sandbox closes. A page that goes without closing it (a crash, a
-// closed window) leaves it on this browser's list (try-list.ts), and Alto deletes it when it next starts here.
+// closed window) leaves it on this browser's list, and Alto deletes it when it next starts here.
 //
 // Deleting for good can't be undone, so only what is surely nobody's goes: a file this browser made for this, still a
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.

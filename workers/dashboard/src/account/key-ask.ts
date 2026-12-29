@@ -1,11 +1,11 @@
-// A key or another secret of the person's is typed on a page of its own, /settings/key/<what for> (src/pages/key.tsx),
-// never on a page that shows apps. Alto asks for one here (components/add-key.tsx): in a small window, or, where none
+// A key or another secret of the person's is typed on a page of its own, /settings/key/<what for>,
+// never on a page that shows apps. Alto asks for one here: in a small window, or, where none
 // opens, in this tab, which then comes back to where the person was.
 //
 //   localStorage    alto:key-ask:<token>   what the page shows, once: only a page Alto asked for has a field
 //   BroadcastChannel alto:key:<token>      the window's answer: { key }, or { closed } as it goes
 //   sessionStorage  alto:key-answer        this tab's answer, { token, key }, until Alto is back and takes it, on whatever
-//                                          page of its own (account/back.ts)
+//                                          page of its own
 //   sessionStorage  alto:key-resume        what to do with it then, and for whom, { token, then, who }: the page that asked is gone
 import { isIos, isStandalone } from "../shell/pwa";
 import { altoDesktop } from "../platform/desktop/alto-desktop";
