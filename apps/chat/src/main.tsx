@@ -6,7 +6,7 @@
 // It runs in a tab of its own and beside another app (a narrow panel), so everything works at 320px. Drawn with the kit
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, ComputerIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, AiMagicIcon, Archive01Icon, ArchiveArrowUpIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUpDownIcon, Attachment01Icon, BookOpen01Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon, Edit02Icon, File01Icon, FilterHorizontalIcon, FilterIcon, Folder01Icon, GitForkIcon, LeftToRightListBulletIcon, MoreHorizontalIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, PinIcon, RefreshIcon, Settings01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
@@ -41,7 +41,7 @@ import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks,
 import { MODES, modeOf, type Mode } from "./modes";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
-import { BROWSER, placesOf, StartOn, Watch } from "./watch";
+import { BROWSER, Computers, placesOf, StartOn, Watch } from "./watch";
 import { Picker } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -543,12 +543,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const [unsure, setUnsure] = useState(false);
   /** What is shown in a conversation's place: one of Alto's earlier chat, or (experimental, agents.ts) the agent on a computer of the person's. One state, so whatever takes the person to a conversation leaves both. */
   type Reading = { chat: OldChat; messages?: Message[]; failed?: string };
-  const [beside, setBeside] = useState<Reading | { host: string }>();
+  const [beside, setBeside] = useState<Reading | { host: string; thread?: string }>();
   const reading = beside && "chat" in beside ? beside : undefined;
-  const watched = beside && "host" in beside ? beside.host : undefined;
+  const watched = beside && "host" in beside ? beside : undefined;
   /** An answer that comes late changes the earlier chat it is for, and nothing while something else is shown. */
   const setReading = (to: Reading | undefined | ((now: Reading | undefined) => Reading | undefined)) => setBeside((now) => (typeof to !== "function" ? to : now && "chat" in now ? to(now) : now));
-  const setWatched = (host: string) => setBeside({ host });
+  const setWatched = (host: string, thread?: string) => setBeside({ host, thread });
   /** Which messages the open one's original has, once it is known. */
   const [covers, setCovers] = useState<{ of: string; messages: ReadonlySet<string> }>();
   const moved = head?.original !== undefined ? head.id : undefined;
@@ -632,7 +632,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // Experimental (agents.ts): the person's computers, and the one whose agent is watched. None for everybody else.
   const hosts = useHosts();
   const startHosts = useStartHosts(hosts);
-  const watching = hosts.find((h) => h.id === watched);
+  const watching = hosts.find((h) => h.id === watched?.host);
   /** The computer a new conversation would run on, in place of this browser. */
   const [place, setPlace] = useState<string>();
   const placed = startHosts.find((h) => h.id === place && h.online);
@@ -814,11 +814,11 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: watching ? <span>{watching.name}</span> : <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} does={does} running={!!running} /> }}
-        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watching?.id} onWatch={(id) => (go(undefined), setWatched(id))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
+        left={inHead ? undefined : <List old={old && earlier ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={watching ? undefined : open} hosts={hosts} watched={watched} onWatch={(id, thread) => (go(undefined), setWatched(id, thread))} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} does={canEdit ? does : undefined} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching ? (
-            <Watch key={watching.id} host={watching} onProblem={told} />
+            <Watch key={`${watching.id} ${watched?.thread}`} host={watching} thread={watched?.thread} onProblem={told} />
           ) : reading ? (
             <>
               <Thread
@@ -840,7 +840,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh && placed ? (
-            <StartOn key={placed.id} hosts={startHosts} host={placed} onPlace={setPlace} onStarted={() => (setPlace(undefined), setWatched(placed.id))} onProblem={told} />
+            <StartOn key={placed.id} hosts={startHosts} host={placed} words={mine.kept<string>("text:new") ?? ""} onWords={(text) => mine.keep("text:new", text || undefined)} onPlace={setPlace} onStarted={(thread) => (setPlace(undefined), setWatched(placed.id, thread))} onProblem={told} />
           ) : fresh ? (
             <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
@@ -1016,7 +1016,7 @@ const ListWait = ({ n }: { n: number }) =>
 type ListView = { group: "none" | "date"; sort: "recent" | "name"; only: "all" | "made" | "forks" | "archived"; off?: "pinned" | "recents" };
 const PLAIN: ListView = { group: "none", sort: "recent", only: "all" };
 
-function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: string; onWatch: (host: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
+function List({ old, chats, loading, open, hosts, watched, onWatch, running, onOpen, onNew, does, foot }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; /** The person's computers, whose agents can be watched (agents.ts), and the one that is. */ hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void; running: Record<string, unknown>; onOpen: (id: string) => void; onNew?: () => void; /** None where they are only read. */ does?: Does; foot?: ReactNode }) {
   const { closeSheet } = usePanels();
   const [had] = useState(() => kept<number>("listed") ?? 3);
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
@@ -1076,11 +1076,7 @@ function List({ old, chats, loading, open, hosts, watched, onWatch, running, onO
               : shown.map(row)}
           </SidebarSection>
         )}
-        {hosts.length > 0 && (
-          <SidebarSection label="Your computers" keepAs="computers">
-            {hosts.map((h) => <SidebarItem key={h.id} icon={ComputerIcon} selected={h.id === watched} note={h.online ? undefined : "Offline"} onClick={() => (onWatch(h.id), closeSheet())}>{h.name}</SidebarItem>)}
-          </SidebarSection>
-        )}
+        {hosts.length > 0 && <Computers hosts={hosts} watched={watched} onWatch={(host, thread) => (onWatch(host, thread), closeSheet())} />}
         {old && (
           <SidebarGroup label="Alto's earlier chat, in this browser">
             {old.moving ? (

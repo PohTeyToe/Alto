@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 /** One answer from the model, one thing a person wrote, or one thing the agent's program put in. @assistant-ui/trajectory's, by its readers: read from there once it is released with it. */
 export interface Message {
   type: "message";
+  /** Not for anything lasting: an answer that grows has one id, and the finished one that takes its place another. */
   id: string;
   role: "user" | "assistant" | "system";
   status: "streaming" | "done" | "interrupted" | "failed";
@@ -50,13 +51,13 @@ export interface ErrorPart {
 
 /** A computer of the person's, by an id Alto made for this app. */
 export type Host = ExperimentalHost;
-/** An agent on a computer. `signedIn` false: it is there, but a start would fail. `models`: none where it didn't say. `problem`: why none can start on it there now, in words for people. */
+/** An agent on a computer. `signedIn` false: it is there, but a start would fail. `models`: none where it didn't say. `why`: the reason none can start on it there now. */
 export interface Agent {
   harness: string;
   name: string;
   signedIn: boolean;
   models?: Model[];
-  problem?: string;
+  why?: "signed-out" | "own-sign-in" | "not-running" | "not-yet" | "no-answer";
 }
 export interface Model {
   id: string;
@@ -66,13 +67,28 @@ export interface Model {
   efforts: string[];
   effort?: string;
 }
+/** A conversation in a computer's list, the newest first. */
+export interface ThreadHead {
+  id: string;
+  title?: string;
+  harness: string;
+  status: Thread["status"];
+  /** With "waiting": it waits at a usage limit, until then. Without: it waits for the person. */
+  waitsUntil?: string;
+  /** When something last changed in it, ISO 8601. */
+  at: string;
+}
 export interface Thread {
   id: string;
-  title: string;
+  title?: string;
   harness: string;
   model?: string;
   effort?: string;
   status: "idle" | "running" | "waiting" | "ended";
+  /** A stop was asked for, and the agent hasn't confirmed it yet. */
+  interrupting?: true;
+  /** What the person sent that the agent hasn't read yet, the oldest first: each leaves here in the step in which it stands among the messages. */
+  queued: Sent[];
   /** What it takes now: the box is there for `send`, Stop for `interrupt`, and its model and effort change for `model`. */
   can: { send: boolean; interrupt: boolean; answer: boolean; model: boolean };
   /** How it runs, chosen in Alto's own window as it starts. */
@@ -94,14 +110,17 @@ export interface Sent {
   text: string;
 }
 /** Why a call failed, as the `code` of its error. "cancelled": the person closed Alto's window, and nothing is said. */
-export type AgentError = "cancelled" | "no-press" | "offline" | "not-paired" | "signed-out" | "no-agent" | "ended" | "idle" | "no-access";
+export type AgentError = "cancelled" | "no-press" | "offline" | "not-paired" | "signed-out" | "no-agent" | "ended" | "too-long" | "too-many-wait" | "late" | "no-access";
 
 /** Where they come from. A query tells now and at every change, until what it gives back is called. */
 export interface Source {
   hosts(tell: (hosts: Host[]) => void): () => void;
   /** `asking`: the agents there are being asked and none has answered yet, which takes some seconds the first time. */
   agents(host: string, tell: (now: Answer<{ agents: Agent[]; asking?: true }>) => void): () => void;
-  thread(host: string, tell: (now: Watched) => void): () => void;
+  /** The conversations of the agents on `host`, the newest first. A source without it has one a computer, the newest. */
+  threads?(host: string, tell: (now: Answer<{ threads: ThreadHead[] }>) => void): () => void;
+  /** One of them; without `id`, the newest. */
+  thread(host: string, tell: (now: Watched) => void, id?: string): () => void;
   /** It starts none and takes no words yet: its computers are there to read. */
   readOnly?: true;
   /** Alto asks the person in its own window, then the agent starts with their first message: the conversation's id. */
@@ -145,6 +164,12 @@ export function useHosts(): Host[] {
   }, []);
   return hosts;
 }
+/** Whether a computer's conversations can be listed, and not only its newest read. */
+export function useListed(): boolean {
+  const [listed, setListed] = useState(false);
+  useEffect(() => void source?.then((s) => setListed(!!s.threads)), []);
+  return listed;
+}
 /** Those of them an agent can be started on from here. */
 export function useStartHosts(hosts: Host[]): Host[] {
   const [starts, setStarts] = useState(false);
@@ -159,8 +184,9 @@ export function useAgents(host: string): Agent[] | undefined {
   useEffect(() => void (known && keep(`agents:${host}`, known)), [known, host]);
   return known ?? kept<Agent[]>(`agents:${host}`);
 }
-/** The newest conversation on `host`, live. */
-export const useThread = (host: string): Watched => useAnswer<Thread>((s, tell) => s.thread(host, tell), host);
+/** A conversation on `host`, live: the newest without `id`. */
+export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => s.thread(host, tell, id), `${host} ${id}`);
+export const useThreads = (host: string) => useAnswer<{ threads: ThreadHead[] }>((s, tell) => s.threads!(host, tell), host);
 
 /** The calls, each from the person's own press. */
 export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> = {
@@ -173,7 +199,10 @@ export const agents: Pick<Source, "start" | "send" | "interrupt" | "set"> = {
 /** What to say when a call failed, or nothing where the person said no themselves. */
 export function failed(e: unknown, host: Host): string | undefined {
   const code = (e as { code?: AgentError } | null)?.code;
-  if (code === "cancelled" || code === "idle") return undefined;
+  if (code === "cancelled") return undefined;
+  if (code === "too-long") return "That message is too long for an agent. Send it in parts.";
+  if (code === "too-many-wait") return "The agent has 100 messages waiting already. Wait until it has read some.";
+  if (code === "late") return "That took too long to reach the agent, so it wasn't handed on. Send it again.";
   if (code === "offline") return `${host.name} is offline. Open Alto on that computer, then send it again.`;
   if (code === "not-paired") return `This browser can't write to agents on ${host.name} yet. Set it up once on Alto's Agents page.`;
   if (code === "signed-out") return `That agent is signed out on ${host.name}. Sign in to it there, then send it again.`;

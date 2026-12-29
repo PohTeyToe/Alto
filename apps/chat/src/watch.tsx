@@ -5,11 +5,12 @@
 // All of it is plain text: what an agent read may be a stranger's words, so nothing in it is loaded or followed (agents.ts).
 // A piece shows as it arrives, whole: nothing here makes words come one by one.
 import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { AgentDots, type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
+import { AgentDots, type AnyIcon, Composer, Icon, Notice, ShimmerText, SidebarFolder, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
+import { keep, kept } from "alto-ui/kept";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
 import { useLayoutEffect, useRef, useState } from "react";
-import { agents, failed, useAgents, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
+import { agents, failed, useAgents, useListed, useThread, useThreads, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
 import { Picker, settle, type Picked, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
@@ -66,7 +67,7 @@ function Said({ message }: { message: Message }) {
       })}
       {message.status === "streaming" && last?.type !== "text" && !(last?.type === "call" && last.status === "running") && <span role="status"><ShimmerText>Thinking</ShimmerText></span>}
       <More message={message} />
-      {message.status === "interrupted" && <Notice title="Interrupted" />}
+      {message.status === "interrupted" && <Notice title="Stopped">Commands the agent started in the background go on.</Notice>}
       {message.status === "failed" && !message.children.some((part) => part.type === "error") && <Notice tone="problem" title="This answer failed" />}
     </li>
   );
@@ -80,7 +81,7 @@ const Wait = () => (
 );
 
 /** The newest conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
-export const Watch = ({ host, onProblem }: { host: Host; onProblem: Told }) => <Watched host={host} now={useThread(host.id)} onProblem={onProblem} />;
+export const Watch = ({ host, thread, onProblem }: { host: Host; /** One of its conversations; the newest without. */ thread?: string; onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} onProblem={onProblem} />;
 
 /** Says what went wrong, in words for the person. */
 type Told = (problem: string) => void;
@@ -95,19 +96,57 @@ export const placesOf = (hosts: Host[]): Place[] => [BROWSER, ...hosts.map((h) =
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
 const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: LEVELS[id] ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);
+/** Why no agent can start on one, after its name. */
+const WHY: Record<NonNullable<Agent["why"]>, string> = { "signed-out": "signed out there", "own-sign-in": "it has only your own sign-in there, which Alto's agents don't get", "not-running": "its server isn't running there", "not-yet": "it can't be started from Alto yet", "no-answer": "it didn't say what it offers there" };
 /** A computer's agents as the menu's providers: one that can't start there says why, and comes last. */
 const providersOf = (all: Agent[], host: Host): Provider[] =>
   all
-    .map((a) => ({ id: a.harness, name: a.name, icon: markOf(a.harness), models: (a.models ?? []).map((m) => ({ id: m.id, name: m.name, default: m.default, efforts: levelsOf(m) })), problem: a.problem ?? (a.signedIn ? undefined : `signed out on ${host.name}`) }))
+    .map((a) => ({ id: a.harness, name: a.name, icon: markOf(a.harness), models: (a.models ?? []).map((m) => ({ id: m.id, name: m.name, default: m.default, efforts: levelsOf(m) })), problem: a.why ? WHY[a.why].replace("there", `on ${host.name}`) : a.signedIn ? undefined : WHY["signed-out"].replace("there", `on ${host.name}`) }))
     .sort((a, b) => Number(!!a.problem) - Number(!!b.problem));
 /** How agents run today, said at the menu's foot. */
 const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
+/** In the list: the person's computers, each with the conversations of its agents, the newest first; one that works says so, and one that waits for the person. */
+export function Computers({ hosts, watched, onWatch }: { hosts: Host[]; watched?: { host: string; thread?: string }; onWatch: (host: string, thread?: string) => void }) {
+  // Where a computer has no list of them, it is one row, for its newest.
+  const listed = useListed();
+  const [shut, setShut] = useState<string[]>(() => kept<string[]>("computers-shut") ?? []);
+  const fold = (id: string) => {
+    const next = shut.includes(id) ? shut.filter((h) => h !== id) : [...shut, id];
+    setShut(next);
+    keep("computers-shut", next);
+  };
+  return (
+    <SidebarSection label="Your computers" keepAs="computers">
+      {hosts.map((h) =>
+        h.online && listed ? (
+          <SidebarFolder key={h.id} id={h.id} label={h.name} media={<Icon name={ComputerIcon} />} open={!shut.includes(h.id)} onFold={() => fold(h.id)}>
+            <Threads host={h} watched={watched?.host === h.id ? (watched.thread ?? "") : undefined} onWatch={(thread) => onWatch(h.id, thread)} />
+          </SidebarFolder>
+        ) : (
+          <SidebarItem key={h.id} icon={ComputerIcon} selected={h.id === watched?.host} note={h.online ? undefined : "Offline"} onClick={() => onWatch(h.id)}>{h.name}</SidebarItem>
+        ),
+      )}
+    </SidebarSection>
+  );
+}
+function Threads({ host, watched, onWatch }: { host: Host; /** The one that is open: "" for the newest. */ watched?: string; onWatch: (thread: string) => void }) {
+  const { data, status } = useThreads(host.id);
+  if (!data) return <p className="chat-none">{status === "ended" ? "Chat can't read them any more." : "Asking " + host.name}</p>;
+  if (!data.threads.length) return <p className="chat-none">No conversations yet.</p>;
+  return data.threads.map((t, i) => (
+    <SidebarItem key={t.id} selected={watched === t.id || (watched === "" && i === 0)} note={t.status === "running" ? "…" : t.status === "waiting" && !t.waitsUntil ? "Needs you" : undefined} onClick={() => onWatch(t.id)}>
+      {t.title || "Conversation"}
+    </SidebarItem>
+  ));
+}
+
 /** A new conversation with an agent on `host`: the agent, model and effort there, and the person's first words. Alto asks in its own window before it starts. */
-export function StartOn({ hosts, host, onPlace, onStarted, onProblem }: { hosts: Host[]; host: Host; onPlace: (host?: string) => void; onStarted: () => void; onProblem: Told }) {
+export function StartOn({ hosts, host, words, onWords, onPlace, onStarted, onProblem }: { hosts: Host[]; host: Host; /** What was typed before this computer was picked, and where it is kept as it changes: the same words stay in the box whichever place is picked. */ words: string; onWords: (text: string) => void; onPlace: (host?: string) => void; onStarted: (thread: string) => void; onProblem: Told }) {
   const all = useAgents(host.id);
   const [picked, setPicked] = useState<Picked>({ place: host.id });
-  const [text, setText] = useState("");
+  const [text, setOwn] = useState(words);
+  const setText = (to: string) => (setOwn(to), onWords(to));
   const [starting, setStarting] = useState(false);
   const providers = all && providersOf(all, host);
   const { provider, model, effort } = settle(providers ?? [], picked);
@@ -115,7 +154,7 @@ export function StartOn({ hosts, host, onPlace, onStarted, onProblem }: { hosts:
   const start = () => {
     if (!agent) return;
     setStarting(true);
-    agents.start(host.id, { harness: agent.id, model: model?.id, effort: effort?.id || undefined, message: { id: crypto.randomUUID(), text: text.trim() } }).then(onStarted, (e: unknown) => {
+    agents.start(host.id, { harness: agent.id, model: model?.id, effort: effort?.id || undefined, message: { id: crypto.randomUUID(), text: text.trim() } }).then(({ thread }) => (onWords(""), onStarted(thread)), (e: unknown) => {
       setStarting(false);
       const why = failed(e, host);
       if (why) onProblem(why);
@@ -189,7 +228,7 @@ export function Watched({ host, now, onProblem }: { host: Host; now: Now; onProb
     if (there) foot.toFoot();
   }, [there]);
   // What the person sends takes them back to the newest words.
-  const count = data?.messages.filter((m) => m.role === "user").length;
+  const count = data && data.messages.filter((m) => m.role === "user").length + data.queued.length;
   useLayoutEffect(() => {
     if (count) foot.toFoot();
   }, [count]);
@@ -203,6 +242,8 @@ export function Watched({ host, now, onProblem }: { host: Host; now: Now; onProb
         {data && (
           <ol className="chat-messages" aria-label={data.title}>
             {data.messages.map((m) => <Said key={m.id} message={m} />)}
+            {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
+            {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
             {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this computer, not ones started in a terminal there.</Notice></li>}
             {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
           </ol>

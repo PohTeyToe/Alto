@@ -2,7 +2,7 @@
 // until Alto's shell gives it the real ones. Loaded only by a page that asks for it (?agents=made-up). It behaves as the
 // real path is meant to: an answer grows a line at a time, a message the person sends stands at once under the id Chat
 // gave it and stays under it, and Stop cuts the turn that runs.
-import type { Agent, AgentError, CallPart, Message, Sent, Source, Thread, Watched } from "./agents";
+import type { Agent, AgentError, Answer, CallPart, Message, Sent, Source, Thread, ThreadHead, Watched } from "./agents";
 
 const said = (id: string, role: Message["role"], children: Message["children"], status: Message["status"] = "done"): Message => ({ type: "message", id, role, status, harness: "claude-code", ...(role === "assistant" && { model: "opus" }), children });
 const call = (id: string, name: string, input: CallPart["input"], status: CallPart["status"] = "done", preview?: string, bytes?: number): CallPart => ({ type: "call", id, name, status, input, ...(preview !== undefined && { preview, bytes: bytes ?? preview.length }) });
@@ -33,18 +33,28 @@ const NEXT: Turn = {
 const LEVELS = ["low", "medium", "high", "xhigh", "max"];
 const AGENTS: Agent[] = [
   { harness: "claude-code", name: "Claude Code", signedIn: true, models: [{ id: "fable", name: "Fable 5.2", efforts: LEVELS, effort: "high" }, { id: "opus", name: "Opus 5.6", default: true, efforts: LEVELS, effort: "high" }, { id: "sonnet", name: "Sonnet 5.6", efforts: LEVELS.slice(0, 3) }, { id: "haiku", name: "Haiku 5.5", efforts: [] }] },
-  { harness: "antigravity-cli", name: "Antigravity", signedIn: true, models: [{ id: "gemini-pro", name: "Gemini 4 Pro (High)", default: true, efforts: [] }], problem: "it can't be started from Alto yet" },
-  { harness: "codex", name: "Codex", signedIn: false, models: [{ id: "gpt-6.3-astra", name: "GPT-6.3 Astra", default: true, efforts: LEVELS.slice(0, 4), effort: "medium" }] },
+  { harness: "antigravity-cli", name: "Antigravity", signedIn: true, models: [{ id: "gemini-pro", name: "Gemini 4 Pro (High)", default: true, efforts: [] }], why: "own-sign-in" },
+  { harness: "codex", name: "Codex", signedIn: false, why: "signed-out", models: [{ id: "gpt-6.3-astra", name: "GPT-6.3 Astra", default: true, efforts: LEVELS.slice(0, 4), effort: "medium" }] },
 ];
 /** How the made-up world ends up, for a look at each state: &then=disconnected, no-access, account, empty, or cancel (the person says no in Alto's window). */
 const then = new URLSearchParams(location.search).get("then");
 
 /** The conversation on the one computer that is online, and who hears of its changes. */
-let thread: Thread | undefined = then === "empty" ? undefined : { id: "t1", title: "Fix the flaky login test", harness: "claude-code", model: "opus", effort: "high", status: "running", can: { send: true, interrupt: true, answer: false, model: true }, mode: "acts on its own", messages: BEFORE };
+let thread: Thread | undefined = then === "empty" ? undefined : { id: "t1", title: "Fix the flaky login test", harness: "claude-code", model: "opus", effort: "high", status: "running", can: { send: true, interrupt: true, answer: false, model: false }, mode: "acts on its own", queued: [], messages: BEFORE };
 let ended: Watched | undefined;
 const hearing = new Set<(now: Watched) => void>();
-const now = (): Watched => ended ?? { status: "live", data: thread ?? { id: "", title: "", harness: "claude-code", status: "ended", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", messages: [] } };
-const tell = () => hearing.forEach((hear) => hear(now()));
+const now = (): Watched => ended ?? { status: "live", data: thread ?? { id: "", title: "", harness: "claude-code", status: "ended", can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [] } };
+/** The ones before it on that computer: one that is done, one cut short with part of an answer left on the computer, the newest first. */
+const idle = (id: string, title: string, messages: Message[]): Thread => ({ id, title, harness: "claude-code", model: "sonnet", status: "idle", can: { send: true, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [], messages });
+const earlier: Thread[] = then === "empty" ? [] : [
+  idle("t0", "Tighten the API types", [said("o1", "user", [{ type: "text", text: "Make the API's answers typed end to end." }]), said("o2", "assistant", [{ type: "text", text: "Every route has a typed answer now, and the client reads the same types." }])]),
+  idle("t-1", "Read the whole changelog", [said("p1", "user", [{ type: "text", text: "Read the changelog and say what changed this year." }]), { ...said("p2", "assistant", [{ type: "text", text: "This year's entries, the newest first:\n\n- The sign-in moved to codes.\n- The session keeps its own clock.", bytes: 48_200 }]), more: 3 }]),
+];
+const times = new Map<string, string>();
+const headOf = (t: Thread, i: number): ThreadHead => ({ id: t.id, title: t.title, harness: t.harness, status: t.status, at: times.get(t.id) ?? (times.set(t.id, new Date(Date.now() - i * 3_600_000).toISOString()), times.get(t.id)!) });
+const lists = new Set<(now: Answer<{ threads: ThreadHead[] }>) => void>();
+const listed = (): Answer<{ threads: ThreadHead[] }> => ({ status: "live", data: { threads: [...(thread ? [thread] : []), ...earlier].map(headOf) } });
+const tell = () => (hearing.forEach((hear) => hear(now())), lists.forEach((hear) => hear(listed())));
 const change = (to: Partial<Thread>) => ((thread = { ...thread!, ...to }), tell());
 /** A message in its place under its id, or at the end. */
 const put = (m: Message) => change({ messages: thread!.messages.some((o) => o.id === m.id) ? thread!.messages.map((o) => (o.id === m.id ? m : o)) : [...thread!.messages, m] });
@@ -100,8 +110,16 @@ export const madeUp: Source = {
     const answered = setTimeout(() => tell({ status: "live", data: { agents: AGENTS } }), 1200);
     return () => clearTimeout(answered);
   },
-  thread(host, hear) {
+  threads(host, hear) {
     if (host !== "made-up-1") return (hear({ status: "loading" }), () => {});
+    lists.add(hear);
+    hear(listed());
+    return () => void lists.delete(hear);
+  },
+  thread(host, hear, id) {
+    if (host !== "made-up-1") return (hear({ status: "loading" }), () => {});
+    const old = earlier.find((t) => t.id === id);
+    if (old) return (hear({ status: "live", data: old }), () => {});
     hearing.add(hear);
     hear(now());
     return () => void hearing.delete(hear);
@@ -113,7 +131,9 @@ export const madeUp: Source = {
     if (then === "cancel") throw refuse("cancelled");
     if (!AGENTS.some((a) => a.harness === harness && a.signedIn)) throw refuse("signed-out");
     clearTimeout(timer);
-    thread = { id: `t${Date.now()}`, title: message.text.slice(0, 60), harness, model, effort, status: "running", can: { send: true, interrupt: true, answer: false, model: true }, mode: "acts on its own", messages: [said(message.id, "user", [{ type: "text", text: message.text }])] };
+    // The one that ran till now stays in the list as it is.
+    if (thread) earlier.unshift({ ...thread, status: "idle", can: { ...thread.can, interrupt: false }, messages: thread.messages.map((m) => (m.status === "streaming" ? { ...m, status: "interrupted" as const } : m)) });
+    thread = { id: `t${Date.now()}`, title: message.text.slice(0, 60), harness, model, effort, status: "running", can: { send: true, interrupt: true, answer: false, model: false }, mode: "acts on its own", queued: [], messages: [said(message.id, "user", [{ type: "text", text: message.text }])] };
     tell();
     answer(NEXT);
     return { thread: thread.id };
@@ -121,13 +141,17 @@ export const madeUp: Source = {
   async send(host, id, message: Sent) {
     online(host);
     if (thread?.id !== id || !thread.can.send) throw refuse("ended");
-    // It stands at once, as Statewire Query's client has it stand, and the computer's own takes its place under the same id.
-    put(said(message.id, "user", [{ type: "text", text: message.text }]));
+    // It stands at once among what waits, as Statewire Query's client has it stand, and the computer's own takes its place there under the same id.
+    change({ queued: [...thread.queued, message] });
     await wait(400);
-    const busy = thread.status === "running";
-    put(said(message.id, "user", [{ type: "text", text: message.text }]));
-    // While a turn runs it waits its turn; the made-up agent reads it once it is free.
-    if (!busy) answer(NEXT);
+    // The agent reads it once it is free: then it is one of the messages, in the same step.
+    const read = () => {
+      if (thread?.id !== id) return;
+      if (thread.status === "running") return void setTimeout(read, 500);
+      change({ queued: thread.queued.filter((w) => w.id !== message.id), messages: [...thread.messages, said(message.id, "user", [{ type: "text", text: message.text }])] });
+      answer(NEXT);
+    };
+    setTimeout(read, 600);
   },
   async set(host, id, to) {
     online(host);
@@ -138,11 +162,17 @@ export const madeUp: Source = {
   async interrupt(host, id) {
     online(host);
     if (thread?.id !== id) throw refuse("ended");
-    if (thread.status !== "running") throw refuse("idle");
+    if (thread.status !== "running") return;
     clearTimeout(timer);
-    await wait(200);
-    const cut = thread.messages.findLast((m) => m.status === "streaming");
-    if (cut) put({ ...cut, status: "interrupted", children: cut.children.map((part) => (part.type === "call" && part.status === "running" ? { ...part, status: "unknown" as const } : part)) });
-    change({ status: "idle", can: { ...thread.can, interrupt: false } });
+    // Asked for, and then stopped: two steps.
+    change({ interrupting: true });
+    setTimeout(() => {
+      if (thread?.id !== id) return;
+      const cut = thread.messages.findLast((m) => m.status === "streaming");
+      if (cut) put({ ...cut, status: "interrupted", children: cut.children.map((part) => (part.type === "call" && part.status === "running" ? { ...part, status: "unknown" as const } : part)) });
+      const { interrupting: _, ...rest } = thread;
+      thread = { ...rest, status: "idle", can: { ...thread.can, interrupt: false } };
+      tell();
+    }, 500);
   },
 };

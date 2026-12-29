@@ -44,16 +44,16 @@ export interface Picked {
 
 type Last = Record<string, { provider?: string; model?: Record<string, string>; effort?: Record<string, string> }>;
 const last = () => kept<Last>("picked") ?? {};
-/** Remembers a pick for its place: the provider, that provider's model, and that model's effort. */
+/** Remembers a pick for its place: the provider, that provider's model, and that model's effort, also the one it takes by itself. */
 function remember({ place, provider, model, effort }: Picked) {
   const all = last();
   const was = all[place] ?? {};
-  keep("picked", { ...all, [place]: { provider: provider ?? was.provider, model: { ...was.model, ...(provider && model && { [provider]: model }) }, effort: { ...was.effort, ...(model && effort && { [model]: effort }) } } });
+  keep("picked", { ...all, [place]: { provider: provider ?? was.provider, model: { ...was.model, ...(provider && model && { [provider]: model }) }, effort: { ...was.effort, ...(model && effort !== undefined && { [model]: effort }) } } });
 }
 
-/** What `want` comes to among `providers`: each part as asked for, else as used there last, else its default. */
-export function settle(providers: Provider[], want: Picked): { provider?: Provider; model?: PickModel; effort?: Level } {
-  const was = last()[want.place] ?? {};
+/** What `want` comes to among `providers`: each part as asked for, else as used there last, else its default. `asIs`: it is what a conversation runs with, so nothing used last stands in for a part it doesn't name. */
+export function settle(providers: Provider[], want: Picked, asIs = false): { provider?: Provider; model?: PickModel; effort?: Level } {
+  const was = (!asIs && last()[want.place]) || {};
   const usable = providers.filter((p) => !p.problem);
   const provider = providers.find((p) => p.id === want.provider) ?? usable.find((p) => p.id === was.provider) ?? usable[0] ?? providers[0];
   if (!provider || provider.problem) return { provider };
@@ -84,9 +84,16 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
   const [find, setFind] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const place = places.find((p) => p.id === value.place) ?? places[0]!;
-  const { provider, model, effort } = settle(providers ?? [], value);
+  const { provider, model, effort } = settle(providers ?? [], value, fixed);
   const several = places.length > 1;
-  const pick = (to: Picked) => (remember(to), onChange(to));
+  /** A press says one part. What is right of it is settled here, once, so what is shown is what is handed on. Another place is handed on alone: what it has isn't known yet. */
+  const pick = (to: Picked) => {
+    if (to.place !== place.id) return onChange(to);
+    const got = settle(providers ?? [], to);
+    const whole = { place: to.place, provider: got.provider?.id, model: got.model?.id, effort: got.effort?.id };
+    remember(whole);
+    onChange(whole);
+  };
   const models = provider?.models.filter((m) => m.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
   // An effort the model takes by itself has no word in the button.
   const what = [model?.name ?? provider?.name, effort?.id ? effort.name : undefined].filter(Boolean).join(" ");
@@ -135,7 +142,7 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
           <div className="pick-cols">
             {several && shows("place") && (
               <div className="pick-places" data-col role="group" aria-label="Where it runs">
-                {(fixed ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.offline ? "Offline" : undefined, off: p.offline }))}
+                {(fixed ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.offline ? "Offline" : undefined, off: p.offline }))}
               </div>
             )}
             {shows("model") && (providers?.length ?? 0) > 1 && (

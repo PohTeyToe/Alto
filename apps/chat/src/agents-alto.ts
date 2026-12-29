@@ -13,7 +13,7 @@ type Told = Pick<Thread, "id" | "harness" | "status" | "messages"> & Partial<Thr
 /** Alto may list them again in a while; for any other reason it won't. */
 const PASSES = new Set(["try-again", "too-many"]);
 const AGAIN_MS = 30_000;
-const READ_ONLY: Pick<Thread, "can" | "mode"> = { can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own" };
+const READ_ONLY: Pick<Thread, "can" | "mode" | "queued"> = { can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [] };
 const EMPTY: Thread = { id: "", title: "", harness: "", status: "idle", messages: [], ...READ_ONLY };
 
 const notYet = () => Promise.reject(Object.assign(new Error("Alto doesn't write to agents for Chat yet."), { code: "no-access" }));
