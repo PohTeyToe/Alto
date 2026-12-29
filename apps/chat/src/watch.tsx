@@ -210,7 +210,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
     <div className="chat-scroll" ref={box} {...foot.handlers}>
       <SkeletonReveal loading={!there} skeleton={<Wait />}>
         {data && drawing && (
-          <drawing.Transcript messages={data.messages} scroller={box.current} onProblem={onProblem}>
+          <drawing.Transcript messages={data.messages} scroller={box.current}>
           <ol className="chat-messages" aria-label={data.title}>
             {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
