@@ -58,6 +58,15 @@ function* dependencies(file, source, staticOnly = false) {
 }
 
 const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
+// Source files other repositories copy by name (the Board, a personal host): a listed one that moved fails here, so its line moves with it.
+for (const list of ["packages/sdk/copied.json", "packages/shell/copied.json"]) {
+  const [[, json]] = readSources(files, [list]);
+  for (const [name, path] of Object.entries(JSON.parse(json))) {
+    if (files.has(join(dirname(list), path))) continue;
+    console.error(`${list} names "${name}" at ${path}, which is not there. Others copy it by that name: give its new path.`);
+    process.exit(1);
+  }
+}
 const modules = [...files.keys()].filter((file) => {
   if (!/\.[cm]?[jt]sx?$/.test(file) || /\.d\.[cm]?ts$/.test(file)) return false;
   return !file.startsWith("apps/") || appModule.test(file);

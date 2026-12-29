@@ -1,0 +1,4 @@
+{
+  "loader": "src/loader.ts",
+  "copies": "src/copies.ts"
+}
