@@ -15,7 +15,8 @@ const AFTER = `export async function captureLead(form) {
     queueFailureAlert(error);
     throw error;
   }
-}`;
+}
+export type LeadResult = { success: true };`;
 
 export default function Fix() {
   return (
