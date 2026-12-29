@@ -8,7 +8,7 @@ import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage,
 import { signIn } from "../../lib/sign-in";
 import { CLOUD, CLOUD_NAME } from "../../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../../cloud/person-storage";
-import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../../lib/live-workers/saved-hosts";
+import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../../runtime/live-workers/saved-hosts";
 import { refusedSignIn, type HostLogin } from "../../runtime/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../../lib/dbat";

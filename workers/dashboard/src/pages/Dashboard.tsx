@@ -50,7 +50,7 @@ import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type I
 import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../lib/sign-in";
 import type { Toast } from "alto-ui/kit/toasts";
-import { onHostsChanged } from "../lib/live-workers/saved-hosts";
+import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";

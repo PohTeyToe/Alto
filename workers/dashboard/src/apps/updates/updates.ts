@@ -64,7 +64,7 @@ import { readCapped } from "../../../../../packages/app-bundle/src/swbn/did-fetc
 import { readCbor } from "../../../../../packages/app-bundle/src/swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "../../../../../packages/app-bundle/src/swbn/release";
-import { hostClient, loadHosts } from "../../lib/live-workers/saved-hosts";
+import { hostClient, loadHosts } from "../../runtime/live-workers/saved-hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import {
   UpdateError,

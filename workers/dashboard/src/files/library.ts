@@ -20,7 +20,7 @@ import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, f
 import { cloudSignIn, liveWorkerHosts } from "../lib/live-workers/hosts";
 import { parseHostInput } from "../runtime/live-workers/host-client";
 import { CLOUD, purgeAt } from "../lib/live-workers/model";
-import { addHost, loadHosts } from "../lib/live-workers/saved-hosts";
+import { addHost, loadHosts } from "../runtime/live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "../lib/delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "../lib/files";

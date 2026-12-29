@@ -75,7 +75,7 @@ import { allLiveFiles, filesOfOthers, getLiveFile, isAppItself, liveFileTitle, l
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../shell/tabs/tab-ids";
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
-import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
+import { fileOnLocalNetwork } from "../runtime/live-workers/saved-hosts";
 import { tabNavigation } from "../shell/tabs/navigation/navigation";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../apps/start/StartPane";

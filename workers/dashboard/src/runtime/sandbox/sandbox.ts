@@ -93,7 +93,7 @@ import { placeGoneIn } from "../../apps/updates/place-gone";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../../lib/dbat";
-import { loadHosts } from "../../lib/live-workers/saved-hosts";
+import { loadHosts } from "../live-workers/saved-hosts";
 import { onShellHost } from "../../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";

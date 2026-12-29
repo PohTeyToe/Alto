@@ -47,7 +47,7 @@ import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
 import { DEV_ORIGINS } from "./remote-apps";
-import { appsOnSavedHosts } from "./live-workers/saved-hosts";
+import { appsOnSavedHosts } from "../runtime/live-workers/saved-hosts";
 import { removalOf } from "./remove-app";
 
 /** An app's move, as the host says it stands (workers/cloud/did-moves.ts DidMove). */

@@ -29,7 +29,7 @@ import { PinButton } from "../../components/PinButton";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
 import { onLiveFilesChanged } from "../../lib/live-files";
-import { onHostsChanged } from "../../lib/live-workers/saved-hosts";
+import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
 import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
 import { signIn } from "../../lib/sign-in";
 import { askHostsAgain } from "../../lib/live-workers/hosts";

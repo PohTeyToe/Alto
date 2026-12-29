@@ -4,7 +4,7 @@ import { watchListing } from "./partial-results";
 import { filesSoFar, keepingFiles, type FileTree, type ListingState } from "../lib/files";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { askHostsAgain } from "../lib/live-workers/hosts";
-import { onHostsChanged } from "../lib/live-workers/saved-hosts";
+import { onHostsChanged } from "../runtime/live-workers/saved-hosts";
 
 /**
  * The files so far, again as each host answers and whenever they change; undefined until there is something to show, and

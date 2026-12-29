@@ -4,7 +4,7 @@ import { isUnread, notifications, sawNotice, signOutPressed, type CloudNotice } 
 import { signIn } from "../../lib/sign-in";
 import { useAccounts, useCloudSignIn } from "../../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../../lib/apps";
-import { setDefaultHost } from "../../lib/live-workers/saved-hosts";
+import { setDefaultHost } from "../../runtime/live-workers/saved-hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../../runtime/permissions/permissions";
 import { shownName } from "../../lib/shown-name";

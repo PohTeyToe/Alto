@@ -31,7 +31,7 @@ import { promptQueue } from "../../lib/prompt-queue";
 import { answerAddPrompt } from "../../lib/shell-actions";
 import { standing } from "../../lib/ai-account";
 import { SIGN_IN_ENDED } from "../../lib/live-workers/model";
-import { hostSessionCall } from "../../lib/live-workers/saved-hosts";
+import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../lib/live-workers/hosts";
 
 /** What every call here throws: the account's refusal or no answer (cloud-refusal.ts), or the shell's own no. */

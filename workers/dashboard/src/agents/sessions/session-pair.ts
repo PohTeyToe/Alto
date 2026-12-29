@@ -3,7 +3,7 @@ import { closeInSession, endSession, getSession, listSessions, openInSession, pu
 import { PAIR_MARK, closesWith } from "../../../../cloud/agent-sessions";
 import { loadAccount } from "../../lib/cloud";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { sessionHosts } from "../../lib/live-workers/saved-hosts";
+import { sessionHosts } from "../../runtime/live-workers/saved-hosts";
 import { cloudWord } from "../../lib/live-workers/hosts";
 import { ShellError } from "../../lib/shell-error";
 

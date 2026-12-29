@@ -19,7 +19,7 @@ import { answerDeletePrompt, type DeletePrompt } from "../../lib/delete-question
 import { hostInSentence } from "../../lib/files";
 import { AI_BILLING_DOCS } from "../../name";
 import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../../shell/home/home-question";
-import { signInAgain } from "../../lib/live-workers/saved-hosts";
+import { signInAgain } from "../live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../../apps/install/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../../apps/install/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../../lib/network-question";
