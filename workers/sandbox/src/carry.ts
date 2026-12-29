@@ -172,14 +172,14 @@ async function answer(asker: string, raw: unknown): Promise<void> {
 // --- The new origin's side
 
 /** What a carry brought: what the old copy held, now all here. */
-export interface Carried {
+interface Carried {
   records: number;
   items: number;
   files: number;
 }
 
 /** Its message is a sentence of its own: App info puts "Not moved yet:" or "Not yet:" before it. */
-export class CarryError extends Error {
+class CarryError extends Error {
   constructor(
     message: string,
     readonly code: "carry-refused" | "carry-failed" | "carry-busy",
