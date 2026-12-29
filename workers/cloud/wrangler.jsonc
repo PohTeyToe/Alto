@@ -36,6 +36,8 @@
     { "tag": "v18", "new_sqlite_classes": ["Guest", "GuestCount"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
+  // Which deploy runs: a restart by one costs a guest's draft nothing (files/guests/account.ts guestExit).
+  "version_metadata": { "binding": "VERSION" },
   // Blob storage for actors (env.alto.blobs, workers/cloud/files/storage/blobs.ts): each actor's files under a prefix of its own.
   // Signed bundles by DID and hash (BUNDLES): public at https://bundles.cdn.auiusercontent.com/<DID>/<hash>, its custom domain. Never
   // BLOBS, which is private. The buckets, like the Workers, keep their names from before the Alto rename: they hold the data.

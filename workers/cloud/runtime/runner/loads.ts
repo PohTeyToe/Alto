@@ -19,7 +19,8 @@ export const LOAD_MS = 30_000;
 /** `worked`: its code came, in this isolate. */
 type Load = { id: string; worked?: true; failedAt?: number; wait: number };
 const loads = new Map<string, Load>();
-const pending = new Map<string, number>();
+/** The ids the loader asked the code of and has neither got nor lost yet. */
+const pending = new Set<string>();
 /** So many are remembered, the oldest forgotten first: a failure kept for one of them is known again by its words. */
 const LOADS_KEPT = 10_000;
 function keep(name: string, load: Load): void {
@@ -37,19 +38,15 @@ export function loadId(name: string): string {
 }
 
 /** The loader asks for the code of `name`, for the first time or again: whether it comes is open. */
-export function loadAsked(name: string, id: string) {
+export function loadAsked(name: string, id: string): void {
   const load = loads.get(name);
   if (load) delete load.worked;
-  pending.set(id, (pending.get(id) ?? 0) + 1);
-  return () => {
-    const left = pending.get(id)! - 1;
-    if (left) pending.set(id, left);
-    else pending.delete(id);
-  };
+  pending.add(id);
 }
 
 /** The code of `name` didn't come for `id`. Told again of the same failure, it changes nothing. */
 export function loadFailed(name: string, id: string): void {
+  pending.delete(id);
   const load = loads.get(name) ?? { id: name, wait: AGAIN_MS };
   if (load.id === id && load.failedAt === undefined) keep(name, { id, failedAt: Date.now(), wait: load.wait });
 }
@@ -60,8 +57,9 @@ export function loadPendingOrFailed(name: string, id: string): boolean {
   return pending.has(id) || (load?.id === id && load.failedAt !== undefined);
 }
 
-/** The code came: `id` stays, and should it ever fail, the first wait is short again. */
+/** The code came: `id` stays, and should it ever fail, the first wait is short again. A load of it that was cut off before, with its runner, waits for nothing any more. */
 export function loadWorked(name: string, id: string): void {
+  pending.delete(id);
   if ((loads.get(name)?.id ?? name) === id) keep(name, { id, worked: true, wait: AGAIN_MS });
 }
 

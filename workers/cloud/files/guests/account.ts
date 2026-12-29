@@ -18,7 +18,7 @@ export interface GuestAccount {
   more?: number;
   /** How often its facet ended today with a page connected and nobody said why. */
   lost?: number;
-  /** How often today it ended with its runner's isolate, as at a deploy. */
+  /** How often today it ended with its runner's isolate, and no deploy says why. */
   restarted?: number;
   /** When it was last told there is nothing more for it: what reading it may cost is counted since the first time. */
   no?: number;
@@ -40,6 +40,8 @@ interface GuestFacet {
   gone?: "cut" | "failed";
   /** The runner's isolate then: another one means a deploy or Cloudflare ended them both. */
   isolate: string;
+  /** The cloud's version then, by Cloudflare's own id: another one means a deploy did. */
+  version?: string;
 }
 /** This isolate's name, given at its first use: none can be made as a Worker starts. */
 let isolateName: string | undefined;
@@ -73,8 +75,8 @@ export function guestMay(a: GuestAccount | undefined): [number, number] {
   return [billed + Math.max(0, Math.floor(a.left / GUEST_COST.row) - GUEST_SPARE_ROWS), Math.ceil(guestNeed(a) / GUEST_COST.row)];
 }
 
-export function guestFacet(nth: number): GuestFacet {
-  return { nth, at: Date.now(), writes: 0, heard: 0, billed: 0, sockets: 0, isolate: isolate() };
+export function guestFacet(nth: number, version: string | undefined): GuestFacet {
+  return { nth, at: Date.now(), writes: 0, heard: 0, billed: 0, sockets: 0, isolate: isolate(), ...(version ? { version } : {}) };
 }
 
 /** Before a new build's code arrives, only a previous facet lost in this isolate could have written. */
@@ -82,15 +84,17 @@ export function guestUnheard(was: GuestFacet | undefined): boolean {
   return !!was && (!!was.gone || was.sockets > 0) && was.isolate === isolate();
 }
 
-type Exit = { kind: "large"; rows?: number } | { kind: "restarted" | "unreported" };
+type Exit = { kind: "large"; rows?: number } | { kind: "restarted"; deploy: boolean } | { kind: "unreported" };
 
-export function guestExit(a: GuestAccount, was: GuestFacet | undefined, overran: number | undefined): Exit | undefined {
+/** `version`: the cloud's now. A deploy ends every draft's facet, which is nobody's doing, however many a day has. No app can make one, so none restarts free by it more often than we deploy. */
+export function guestExit(a: GuestAccount, was: GuestFacet | undefined, overran: number | undefined, version: string | undefined): Exit | undefined {
   if (overran !== undefined) return { kind: "large", rows: Math.max(0, overran - (was?.billed ?? 0)) };
   if (!was) return;
   const restarted = was.isolate !== isolate();
   if (restarted) {
+    if (version && was.version && was.version !== version) return { kind: "restarted", deploy: true };
     a.restarted = (a.restarted ?? 0) + 1;
-    if (a.restarted <= GUEST_COST.losses) return { kind: "restarted" };
+    if (a.restarted <= GUEST_COST.losses) return { kind: "restarted", deploy: false };
   }
   if (was.gone === "cut" || Date.now() - was.at < GUEST_YOUNG_MS) return { kind: "large" };
   if (restarted || guestUnheard(was)) return { kind: "unreported" };

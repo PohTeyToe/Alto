@@ -220,14 +220,17 @@ class FileRestoring extends Error {
   }
 }
 
+/** Which code of the app's failed before anything was asked of it: its constructor, or its onUpgrade. */
+type AppFailed = "start failed" | "update failed";
+
 /**
  * What was to be asked never got to the app (AppRunner #asked): why. `app`: its own code before that was the reason, the
- * constructor or onUpgrade, which failed, or still "runs". Without it, it is something of ours, and no app code ran.
+ * constructor or onUpgrade, which failed, or one of them still "runs". Without it, it is something of ours, and no app code ran.
  */
 class Unreached extends Error {
   readonly why: unknown;
-  readonly app?: "failed" | "runs";
-  constructor(why: unknown, app?: "failed" | "runs") {
+  readonly app?: AppFailed | "runs";
+  constructor(why: unknown, app?: AppFailed | "runs") {
     super(why instanceof Error ? why.message : String(why));
     this.why = why;
     this.app = app;
@@ -1360,7 +1363,8 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * That alarm. While a page is connected, or a call runs, its time is paid for again. Else, or with nothing to pay it
    * with, the facet is ended here, whatever it says of itself, and what the draft was given and doesn't need goes back.
-   * One that doesn't answer, or still starts, may have used all of that: it counts as spent.
+   * One that doesn't answer, or whose code still starts, may have used all of that: it counts as spent. A start that
+   * failed was counted as it did (#attach), and one that waits for something of ours used nothing.
    */
   async #guestDue(): Promise<void> {
     const had = this.#guestAccount();
@@ -1369,6 +1373,7 @@ export class AppRunner extends DurableObject<Env> {
     if (had.state !== "open" && had.day !== today()) await this.#guestAsk();
     let open = false;
     let deaf = false;
+    let failed = false;
     if ((this.#guestAccount()?.paid ?? 0) <= Date.now() && (this.#guestAccount()?.facet || this.#attaching)) {
       try {
         // First whether it is still there: one that is gone may have used what would go back.
@@ -1377,7 +1382,9 @@ export class AppRunner extends DurableObject<Env> {
       } catch (e) {
         // Never asked, for a reason of ours, it isn't deaf: a page may be connected, so it is paid for, and asked at the next
         // alarm. One that starts is looked at below; a build that is refused was ended with what it hadn't told.
-        if (!(e instanceof Unreached) || e.app || e.why instanceof BuildRefused) deaf = true;
+        if (!(e instanceof Unreached) || e.why instanceof BuildRefused) deaf = true;
+        else if (e.app === "start failed") failed = true;
+        else if (e.app) deaf = true;
         else open = !this.#attaching && !!this.#guestAccount()?.facet;
       }
     }
@@ -1387,13 +1394,13 @@ export class AppRunner extends DurableObject<Env> {
     if (open && (await this.#guestPays(Date.now() + GUEST_SLICE_MS))) return;
     this.#kv.delete("sockets-until");
     const last = this.#guestAccount();
-    if (last && (last.facet || deaf || this.#attaching)) {
+    if (last && (last.facet || deaf || failed || this.#attaching)) {
       // The time it was waited for just now, too.
       const cost = (Math.max(0, Date.now() - (last.paid ?? Date.now())) / 1000) * GUEST_COST.second;
       last.spent += cost;
       last.left -= cost;
-      // With no code yet, only one before it can have used any: cut off, or with a page connected.
-      if ((deaf || this.#attaching) && (!this.#codeMissing() || guestUnheard(last.facet))) {
+      // While something of ours is waited for, only one before it can have used any: cut off, or with a page connected.
+      if ((deaf && !this.#codeMissing()) || this.#appRuns() || ((deaf || this.#attaching) && guestUnheard(last.facet))) {
         const held = Math.max(0, last.left);
         // `asked`, too: it isn't what the draft uses, so it asks for no more because of it.
         Object.assign(last, { spent: last.spent + held, left: last.left - held, asked: last.spent + held });
@@ -1433,7 +1440,7 @@ export class AppRunner extends DurableObject<Env> {
     const a = (this.#guestAccountNow ??= this.#guestAccount() ?? { day: 0, state: "open", spent: 0, left: 0, asked: 0, items: writes });
     const was = a.facet;
     if (was?.nth !== nth) {
-      a.facet = guestFacet(nth);
+      a.facet = guestFacet(nth, this.env.VERSION?.id);
       if (!a.day) Object.assign(a.facet, { writes, heard, billed });
       // Time nobody paid for counts from now. One started without a page's call has as long as a call's.
       if ((a.paid ?? 0) <= Date.now()) {
@@ -1442,9 +1449,9 @@ export class AppRunner extends DurableObject<Env> {
         await this.#wakeForSockets();
       }
       this.#guestWrote(nth, writes, heard, billed);
-      const exit = guestExit(a, was, overran);
+      const exit = guestExit(a, was, overran, this.env.VERSION?.id);
       if (exit?.kind === "large") await this.#guestLarge(exit.rows);
-      else if (exit?.kind === "restarted") log("guest-restarted", { app: this.#meta()?.app });
+      else if (exit?.kind === "restarted") log("guest-restarted", { app: this.#meta()?.app, deploy: exit.deploy });
       else if (exit?.kind === "unreported") await this.#guestUnsaid();
     } else this.#guestWrote(nth, writes, heard, billed);
     this.#kv.put("guest-account", this.#guestAccount()!);
@@ -2951,7 +2958,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#loadOpen = false;
       }
       const worker = this.env.LOADER.get(load, async () => {
-        const finish = loadAsked(name, load);
+        loadAsked(name, load);
         try {
           const code = await within(LOAD_MS, this.#code(running));
           // Before any of it runs, and for good: tables stay when a later build has none (#forgetPrivate).
@@ -2968,8 +2975,6 @@ export class AppRunner extends DurableObject<Env> {
           loadFailed(name, load);
           log("load-failed", { app: running.did, message: e instanceof Error ? e.message : String(e) });
           throw unread(e);
-        } finally {
-          finish();
         }
       });
       // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
@@ -3044,11 +3049,16 @@ export class AppRunner extends DurableObject<Env> {
             this.#endFacet(FACET_RESTARTED);
             if (unheard) await this.#guestUnsaid();
           }
-          if (this.#ended === ended) this.#appThrew.add(e);
+          if (this.#ended === ended) this.#appThrew.set(e, "start failed");
           // An update's constructor threw, and may have filled the file first.
           if (this.#updateDue(running) && !isRestart(e) && !isUnread(e)) await this.#measureUpdate(undefined, true);
           // A guest's may have written all the draft held, and nothing of it can say so any more. Not where its code didn't come: that start is ended above.
-          if (this.#ended === ended && this.#guestAccount()?.day) await this.#guestUnsaid();
+          const a = this.#guestAccount();
+          if (this.#ended === ended && a?.day) {
+            // With all the draft held, what the facet before this one may not have said is counted, too: not once more.
+            a.facet = undefined;
+            await this.#guestUnsaid();
+          }
           throw e;
         } finally {
           if (this.#appStarts === ended) this.#appStarts = undefined;
@@ -3132,7 +3142,7 @@ export class AppRunner extends DurableObject<Env> {
         log("upgrade-hook-failed", { app: running.did, from: ran.version, to: running.version, message });
         const failed = new UpgradeFailed(`The app's onUpgrade(${ran.version}, ${running.version}) failed: ${message}`);
         // Not where this runner ended it.
-        if (this.#ended === ended) this.#appThrew.add(failed);
+        if (this.#ended === ended) this.#appThrew.set(failed, "update failed");
         throw failed;
       }
       // A facet the runtime started again answered before any app code ran: #withFacet attaches it and calls again.
@@ -3264,9 +3274,11 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** What a start failed with once the app's code was there (#attach), and an onUpgrade (#upgrade): the app's, whatever the words. */
-  readonly #appThrew = new WeakSet<object>();
+  readonly #appThrew = new WeakMap<object, AppFailed>();
   /** While a facet is asked to attach, which runs the app's constructor: #ended then. What #attach asks of ours before and after isn't the app's. */
   #appStarts?: number;
+  /** The app's constructor or its onUpgrade runs. */
+  #appRuns = () => !!this.#upgrading || (this.#appStarts === this.#ended && !this.#codeMissing());
 
   /**
    * As #withFacet, for who has to know whether the app was asked at all, and done within `ms`, if given: Unreached for all
@@ -3287,8 +3299,7 @@ export class AppRunner extends DurableObject<Env> {
     } catch (e) {
       over = true;
       if (reached) throw e;
-      const runs = !!this.#upgrading || (this.#appStarts === this.#ended && !this.#codeMissing());
-      throw new Unreached(e, this.#appThrew.has(e as object) ? "failed" : runs ? "runs" : undefined);
+      throw new Unreached(e, this.#appThrew.get(e as object) ?? (this.#appRuns() ? "runs" : undefined));
     }
   }
 

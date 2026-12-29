@@ -54,6 +54,8 @@ export interface Env extends SealingEnv {
    */
   ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
+  /** This deploy of the cloud, by Cloudflare's id for it: another one after each deploy. */
+  VERSION?: { id: string };
   /** Calls of one guest a minute, before any object: at their drafts, and for their list, tokens and drafts (guest.ts). */
   GUEST_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   GUEST_SHELL_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
