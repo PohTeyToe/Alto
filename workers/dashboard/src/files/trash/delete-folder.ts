@@ -15,6 +15,13 @@ import { folderAsk, type DeletePrompt } from "./delete-question";
 export type AskFolder = (question: Pick<DeletePrompt, "title" | "text" | "action" | "files">) => Promise<string[] | undefined>;
 
 export async function deleteFolder(id: string, ask: AskFolder, erase: Parameters<typeof deleteFile>[1]): Promise<void> {
+  // Its host says whether it is empty: that needs no app's store to answer.
+  try {
+    await driveChange({ op: "rmdir", id });
+    return notifyLiveFilesChanged();
+  } catch (e) {
+    if (!(e instanceof CloudError && e.code === "not-empty")) throw e;
+  }
   // Read afresh, and whole: what the question doesn't show is not deleted.
   dropCloudTreeCache();
   const tree = await loadFileTree([]);

@@ -140,7 +140,8 @@ async function run(fn: () => Promise<unknown>, failing: string) {
     await fn();
     say("");
   } catch (e) {
-    say(`${failing}: ${why(e)}`);
+    // A no to Alto's own question is not a failure.
+    say(e instanceof CloudError && e.code === "cancelled" ? "" : `${failing}: ${why(e)}`);
   }
   await load();
 }

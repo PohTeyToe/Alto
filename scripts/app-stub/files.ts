@@ -391,7 +391,9 @@ alto.files.folders.move = async (host, id, parent) => {
   return { ...d };
 };
 alto.files.folders.delete = async (host, id) => {
-  folderOf(host, id);
-  if (index.files.some((f) => f.host === host && f.folder === id) || index.folders.some((d) => d.host === host && d.parent === id)) throw new CloudError("not-empty", "That folder isn't empty.");
-  index.folders = index.folders.filter((d) => !(d.host === host && d.id === id));
+  // As the shell does after a yes with every file ticked. It asks nothing here.
+  const going = new Set([folderOf(host, id).id]);
+  for (const at of going) for (const d of index.folders) if (d.host === host && d.parent === at) going.add(d.id);
+  for (const f of index.files.filter((f) => f.host === host && f.folder && going.has(f.folder))) await alto.files.delete(f.key);
+  index.folders = index.folders.filter((d) => !(d.host === host && going.has(d.id)));
 };
