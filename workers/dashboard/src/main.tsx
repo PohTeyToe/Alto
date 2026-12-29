@@ -1,5 +1,5 @@
-import { StrictMode, Suspense, lazy } from "react";
-import { createRoot } from "react-dom/client";
+import { StrictMode, Suspense, lazy, use, useLayoutEffect, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { Layout } from "./layout";
 import { AppRoute } from "./pages/app-view";
@@ -34,6 +34,9 @@ import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./shell/shell-styles";
 import { ErrorBoundary, errorText } from "./components/error-boundary";
+import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
+import { LINGER_MS, goWithoutFrames, leaveFrame } from "./runtime/sandbox/leave-frame";
+import { quietApps } from "./runtime/sandbox/sandbox";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
@@ -70,6 +73,64 @@ const Explore = lazy(() => import("./pages/explore").then((m) => ({ default: m.E
 const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default: m.StoreOpen })));
 const BrowseOpen = lazy(() => import("./pages/browse-open").then((m) => ({ default: m.BrowseOpen })));
 const Trash = lazy(() => import("./pages/trash").then((m) => ({ default: m.Trash })));
+
+/**
+ * Alto itself failed. What it was goes in two steps, as the last words of a file are lost with a frame that is taken out at once.
+ * Out of sight, it stays for LINGER_MS, as a closed tab does: the boundary's answer never comes (Stays), so React keeps what it
+ * had. Its apps can only save: Alto answers nothing else of theirs, and nobody's question. Then their frames leave, and all of it
+ * is unmounted. What is said of it is a page of its own, which nothing of the one that failed can touch or bring back: it is there
+ * until the person reloads.
+ */
+let failed: { error: unknown } | undefined;
+const NEVER = new Promise<never>(() => {});
+function Stays({ error }: { error: unknown }) {
+  failed ??= { error };
+  return use(NEVER);
+}
+/** In the place of what failed. React tells a boundary of a failure only with its answer, so it is filed here. */
+function Stop() {
+  useLayoutEffect(() => void (failed && stop(failed.error)), []);
+  return null;
+}
+/** All of Alto, until it fails. */
+const Whole = ({ children }: { children: ReactNode }) => (
+  <Suspense fallback={<Stop />}>
+    <ErrorBoundary fallback={(error) => <Stays error={error} />}>{children}</ErrorBoundary>
+  </Suspense>
+);
+let root: Root;
+let stopping = false;
+function stop(error: unknown): void {
+  if (stopping) return;
+  stopping = true;
+  reportError(error);
+  quietApps();
+  // The questions first, by their own no; then what else is open over the page, which would keep the person from Reload.
+  refuseAll();
+  onAnyPrompt(refuseAll);
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+  const was = document.getElementById("root")!;
+  was.style.display = "none";
+  let ending: Promise<void> | undefined;
+  const end = () =>
+    (ending ??= Promise.all([...was.querySelectorAll("iframe")].map(leaveFrame)).then(() => {
+      root.unmount();
+      // An app may have taken the keyboard meanwhile.
+      page.querySelector("button")?.focus();
+    }));
+  setTimeout(end, LINGER_MS);
+  const page = document.createElement("div");
+  document.body.append(page);
+  createRoot(page).render(
+    <div className={appMessage} role="alert">
+      <h2>Alto stopped</h2>
+      <p>{errorText(error)}</p>
+      <button autoFocus onClick={() => void end().finally(() => goWithoutFrames(() => location.reload()))}>
+        Reload
+      </button>
+    </div>,
+  );
+}
 
 start();
 
@@ -109,17 +170,10 @@ function start() {
     root.style.visibility = "hidden";
     void Promise.race([loadAccount(), new Promise((r) => setTimeout(r, 5_000))]).then(() => setTimeout(() => (root.style.visibility = ""), signOutNoted() && accountNow().status === "signed-in" ? 5_000 : 0));
   }
-  createRoot(document.getElementById("root")!).render(
+  root = createRoot(document.getElementById("root")!);
+  root.render(
     <StrictMode>
-      <ErrorBoundary
-        fallback={(error) => (
-          <div className={appMessage} role="alert">
-            <h2>Alto stopped</h2>
-            <p>{errorText(error)}</p>
-            <button onClick={() => location.reload()}>Reload</button>
-          </div>
-        )}
-      >
+      <Whole>
         <BrowserRouter>
           <Suspense fallback={null}>
             <Routes>
@@ -188,7 +242,7 @@ function start() {
             </Routes>
           </Suspense>
         </BrowserRouter>
-      </ErrorBoundary>
+      </Whole>
     </StrictMode>,
   );
 

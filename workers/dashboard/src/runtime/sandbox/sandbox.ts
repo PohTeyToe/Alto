@@ -234,6 +234,11 @@ const BADGE_MS = 250;
 /** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
 const movesGoing = new Map<string, Promise<boolean>>();
 
+/** Each running launch's way to hear and answer its app no more, but for its open files, where the app's last words go. */
+const quiets = new Set<() => void>();
+/** Alto stopped (main.tsx): no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
+export const quietApps = (): void => quiets.forEach((quiet) => quiet());
+
 /**
  * Opens the app in `iframe`.
  *
@@ -1227,8 +1232,14 @@ export function launch(
   const unmark = markRunning(app.id);
   const offKeyboard = untouched ? leavesKeyboard(iframe) : undefined;
   const untrack = trackFrame(app.id, iframe);
+  const quiet = () => {
+    ports.stopCalls();
+    frame.dispose();
+  };
+  quiets.add(quiet);
   return () => {
     disposed = true;
+    quiets.delete(quiet);
     visibility.dispose();
     access.dispose();
     offSignIn();

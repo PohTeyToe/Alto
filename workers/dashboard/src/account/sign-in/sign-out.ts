@@ -4,6 +4,7 @@ import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "./si
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
 import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
+import { onAnyPrompt, refuseAll } from "../../lib/prompt-kinds";
 import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 
 /**
@@ -17,6 +18,8 @@ import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
  * POST, because link prefetching runs a GET; same-origin, which aui-auth checks.
  */
 export function signOut() {
+  // Once in a page: a second would end the sign-in of whoever is next. One set aside comes back as a new page (watchSignOut).
+  if (leaves) return;
   // The others hold their minting till this tab's next page reads the sign-in (signed out) and says so.
   beginSignOut();
   // Until a page has read that they are (watchSignOut): this may find no network.
@@ -88,6 +91,9 @@ function cover(): void {
   it.addEventListener("close", () => it.isConnected && it.showModal());
   document.body.append(it);
   it.showModal();
+  // Nobody can answer what is asked under it, now or while this page goes.
+  refuseAll();
+  onAnyPrompt(refuseAll);
 }
 const END_MS = 5_000;
 /** Ends Alto's own sign-in: where the page goes to end accounts' as well, or undefined with no answer in END_MS. */
@@ -155,10 +161,8 @@ export function watchSignOut(): void {
   // A page set aside had no timer.
   document.addEventListener("visibilitychange", look);
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted) {
-      leaves = false;
-      over?.remove();
-    }
+    // Back to the page of a sign-out: what it holds is of whoever signed out, so it stays covered and starts anew.
+    if (e.persisted && leaves) return location.reload();
     look();
   });
 }

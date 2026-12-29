@@ -62,7 +62,7 @@ export async function signOutOnceSaved(): Promise<void> {
       if (!stopped && unsent) {
         const by = Date.now() + ANSWER_MS;
         noteSigningOut({ user, by });
-        stopped = !(await askSure({ title: "Sign out without saving?", text: "Your last changes in an open app aren't saved yet. If you sign out now, they're lost.", by, action: "Sign out" }));
+        stopped = !(await askSure({ title: "Sign out without saving?", text: "Your last changes in an open app aren't saved yet. If you sign out now, they're lost.", by, action: "Sign out", goesOn: true }));
       }
       if (stopped) return noteSigningOut(undefined);
     }

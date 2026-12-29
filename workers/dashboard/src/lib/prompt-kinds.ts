@@ -1,37 +1,40 @@
 // Alto's own questions, one list for the two places that read them: Layout mounts the prompt layer while any is
 // waiting, and PermissionPrompts shows one dialog at a time, the first kind here with a question. A new kind is added
 // here only (each keeps its queue in its own module: prompt-queue.ts).
-import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "../runtime/permissions/permissions";
-import { currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
-import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
-import { currentDeletePrompt, onDeletePrompts } from "../files/trash/delete-question";
-import { currentHomePrompt, onHomePrompts } from "../shell/home/home-question";
-import { currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
-import { currentUrlInstallPrompt, onUrlInstallPrompts } from "../apps/install/install-question";
-import { currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";
-import { currentLeavePrompt, onLeavePrompts } from "./dbcr";
-import { currentConnectPrompt, onConnectPrompts } from "../runtime/dbat/prompts";
-import { currentNetworkPrompt, onNetworkPrompts } from "./network-question";
-import { currentPressPrompt, onPressPrompts } from "./press-question";
-import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
+import { answerPrompt, currentLimitNotice, currentPrompt, currentSetupNotice, dismissLimitNotice, dismissSetupNotice, onPrompts } from "../runtime/permissions/permissions";
+import { answerInsteadPrompt, currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
+import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
+import { answerDeletePrompt, currentDeletePrompt, onDeletePrompts } from "../files/trash/delete-question";
+import { answerHomePrompt, currentHomePrompt, onHomePrompts } from "../shell/home/home-question";
+import { answerAddPrompt, currentAddPrompt, onAddPrompts } from "../apps/install/add-question";
+import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts } from "../apps/install/install-question";
+import { answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts } from "../account/connections/connections-account";
+import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts } from "./dbcr";
+import { answerConnectPrompt, currentConnectPrompt, onConnectPrompts } from "../runtime/dbat/prompts";
+import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts } from "./network-question";
+import { answerPressPrompt, currentPressPrompt, onPressPrompts } from "./press-question";
+import { answerAgentAttachPrompt, answerAgentStartPrompt, currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts, onAgentStartPrompts } from "../agents/sessions/agent-start";
 
-/** In the order they show. */
+/**
+ * In the order they show. `no`: what Escape answers, for a question nobody can answer any more (refuseAll). But "Sign out
+ * without saving?" (`goesOn`) is done then: only the person's Cancel stops a sign-out.
+ */
 export const PROMPT_KINDS = [
-  { kind: "permission", current: currentPrompt, on: onPrompts },
-  { kind: "setup", current: currentSetupNotice, on: onPrompts },
-  { kind: "instead", current: currentInsteadPrompt, on: onInsteadPrompts },
-  { kind: "owner", current: currentOwnerPrompt, on: onOwnerPrompts },
-  { kind: "delete", current: currentDeletePrompt, on: onDeletePrompts },
-  { kind: "home", current: currentHomePrompt, on: onHomePrompts },
-  { kind: "press", current: currentPressPrompt, on: onPressPrompts },
-  { kind: "add", current: currentAddPrompt, on: onAddPrompts },
-  { kind: "url-install", current: currentUrlInstallPrompt, on: onUrlInstallPrompts },
-  { kind: "connection", current: currentConnectionPrompt, on: onConnectionPrompts },
-  { kind: "leave", current: currentLeavePrompt, on: onLeavePrompts },
-  { kind: "connect-host", current: currentConnectPrompt, on: onConnectPrompts },
-  { kind: "network", current: currentNetworkPrompt, on: onNetworkPrompts },
-  { kind: "agent-start", current: currentAgentStartPrompt, on: onAgentStartPrompts },
-  { kind: "agent-attach", current: currentAgentAttachPrompt, on: onAgentAttachPrompts },
+  { kind: "permission", current: currentPrompt, on: onPrompts, no: (id: number) => answerPrompt(id, undefined) },
+  { kind: "setup", current: currentSetupNotice, on: onPrompts, no: dismissSetupNotice },
+  { kind: "instead", current: currentInsteadPrompt, on: onInsteadPrompts, no: (id: number) => answerInsteadPrompt(id, undefined) },
+  { kind: "owner", current: currentOwnerPrompt, on: onOwnerPrompts, no: (id: number) => answerOwnerPrompt(id, false) },
+  { kind: "delete", current: currentDeletePrompt, on: onDeletePrompts, no: (id: number, value: object) => answerDeletePrompt(id, (value as { goesOn?: true }).goesOn === true) },
+  { kind: "home", current: currentHomePrompt, on: onHomePrompts, no: (id: number) => answerHomePrompt(id, undefined) },
+  { kind: "press", current: currentPressPrompt, on: onPressPrompts, no: (id: number) => answerPressPrompt(id, false) },
+  { kind: "add", current: currentAddPrompt, on: onAddPrompts, no: (id: number) => answerAddPrompt(id, false) },
+  { kind: "url-install", current: currentUrlInstallPrompt, on: onUrlInstallPrompts, no: (id: number) => answerUrlInstallPrompt(id, false) },
+  { kind: "connection", current: currentConnectionPrompt, on: onConnectionPrompts, no: (id: number) => answerConnectionPrompt(id, undefined) },
+  { kind: "leave", current: currentLeavePrompt, on: onLeavePrompts, no: (id: number) => answerLeavePrompt(id, false) },
+  { kind: "connect-host", current: currentConnectPrompt, on: onConnectPrompts, no: (id: number) => answerConnectPrompt(id, false) },
+  { kind: "network", current: currentNetworkPrompt, on: onNetworkPrompts, no: (id: number) => answerNetworkPrompt(id, false) },
+  { kind: "agent-start", current: currentAgentStartPrompt, on: onAgentStartPrompts, no: (id: number) => answerAgentStartPrompt(id, null) },
+  { kind: "agent-attach", current: currentAgentAttachPrompt, on: onAgentAttachPrompts, no: (id: number) => answerAgentAttachPrompt(id, null) },
 ] as const;
 
 export type PromptKind = (typeof PROMPT_KINDS)[number]["kind"];
@@ -43,6 +46,15 @@ export function shownPrompt(): { kind: PromptKind; value: object } | undefined {
     if (value) return { kind: k.kind, value };
   }
   return undefined;
+}
+
+/** Its kind's no to every question that waits, as if the person had closed each: Alto stopped (main.tsx), or signs out (sign-out.ts). */
+export function refuseAll(): void {
+  for (let shown = shownPrompt(); shown; shown = shownPrompt()) {
+    const { kind, value } = shown;
+    PROMPT_KINDS.find((k) => k.kind === kind)!.no((value as { id: number }).id, value);
+  }
+  if (currentLimitNotice()) dismissLimitNotice();
 }
 
 /** The shown question itself (a stable object while it shows): for useSyncExternalStore. */

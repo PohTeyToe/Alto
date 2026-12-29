@@ -5,6 +5,7 @@ import { forgetKept } from "../../platform/storage/kept";
 import { eraseTarget, formerOriginsOf } from "../../lib/origins";
 import { ERASE_PATH } from "../../../../sandbox/src/config";
 import { sandboxOrigin } from "./origin";
+import { sendAway } from "./leave-frame";
 
 /** Each app's frames launch() runs in this page, by app id. */
 const appFrames = new Map<string, Set<HTMLIFrameElement>>();
@@ -26,8 +27,7 @@ async function stopFrames(appId: string): Promise<void> {
         new Promise<void>((done) => {
           const timer = setTimeout(done, 2000);
           iframe.addEventListener("load", () => (clearTimeout(timer), done()), { once: true });
-          // Not by `src`, which adds a step to the browser's history (leave-frame.ts sendAway).
-          iframe.contentWindow?.location.replace("about:blank");
+          sendAway(iframe);
         }),
     ),
   );
