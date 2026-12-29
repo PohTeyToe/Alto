@@ -14,7 +14,7 @@
 // imageType knows are shown, and everything else goes out as bytes to save.
 import { canWrite } from "@alto-os/sdk/statewire";
 import { fileName, ID, LIMITS } from "../../shared/community";
-import type { Store } from "./host";
+import type { Store } from "./store";
 
 /** The part of env.alto.blobs this uses. */
 export interface Blobs {

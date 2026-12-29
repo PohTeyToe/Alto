@@ -7,7 +7,8 @@
 //
 // A copy comes from anywhere, so each part of it is checked as a member's command is (host.ts), with the same limits.
 import { channelName, fileName, ID, LIMITS, SLOW, type AuthorKind, type Mention, type Thread } from "../../shared/community";
-import { EMOJI, type Person, type Store } from "./host";
+import { EMOJI } from "./host";
+import type { Person, Store } from "./store";
 import { FORMAT, COPY_CHARS, type CopyPart } from "../../shared/copy-format";
 
 type CopyMessage = { id: string; channel: string; thread?: string; kind?: AuthorKind; author: string; text: string; at: number; editedAt?: number; replyTo?: string; reactions?: { emoji: string; users: string[] }[]; files?: { name: string; type: string; size: number }[]; mentions?: Mention[]; deleted?: true };

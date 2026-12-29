@@ -18,7 +18,8 @@ import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import { Downloads } from "./copy";
 import { Files, type Blobs } from "./files";
-import { communityHost, Heard, Store, type AccessEvent, type Person } from "./host";
+import { communityHost, Heard } from "./host";
+import { Store, type AccessEvent, type Person } from "./store";
 
 /** How long what Alto tells the file waits for the host to act on it before the platform is told to try again. */
 const HEARD_WAIT_MS = 10_000;

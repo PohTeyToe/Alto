@@ -61,7 +61,6 @@ import { EVERYONE, EVERYONE_NAME, mentionsIn } from "../../shared/mentions";
 import { useCommunityMcp } from "./mcp";
 import { Store, type AccessEvent, type Person } from "./store";
 
-export { Store, type AccessEvent, type Person } from "./store";
 export type { State };
 type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
 export type Commands = {
