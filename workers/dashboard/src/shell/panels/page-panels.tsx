@@ -27,7 +27,7 @@ import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "../../apps/catalog/app-acts";
 import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon, type IconName } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { UnderPanel, useIsMobile } from "../../components/Panels";

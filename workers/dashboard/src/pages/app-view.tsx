@@ -71,7 +71,7 @@ import { ErrorBoundary, GONE, IfGone, errorText } from "../components/error-boun
 import { StartPane } from "../apps/start/start-pane";
 import { NewTabPane } from "../shell/tabs/new-tab-pane";
 import { stepTo } from "../apps/start/become";
-import { ConfirmDialog } from "../components/HomeSheets";
+import { ConfirmDialog } from "../components/home-sheets";
 import { ForkButton } from "../apps/fork/fork-button";
 import { Button, ghostButton, pillButton } from "../components/button";
 import { accountNeeded } from "../files/picker/picker";

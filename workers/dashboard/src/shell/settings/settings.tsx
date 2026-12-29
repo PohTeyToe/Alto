@@ -51,7 +51,7 @@ import type { PushDeviceSummary } from "../../../../cloud/push";
 import { ghostButton } from "../../components/button";
 import { SignInAgain } from "../../account/sign-in/sign-in-again";
 import { SESSION_APP } from "../../agents/sessions/session-client";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
 

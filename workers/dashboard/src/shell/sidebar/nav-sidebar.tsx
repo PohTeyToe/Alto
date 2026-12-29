@@ -44,7 +44,7 @@ import { AltoMenu, GuestFigure } from "../header/header-menus";
 import { usePages } from "../header/header-nav";
 import { Notices } from "../notices/notices";
 import { Usage } from "../../account/usage/usage";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { useAppActs } from "../../apps/catalog/app-acts";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { useHelp } from "../../components/Help";

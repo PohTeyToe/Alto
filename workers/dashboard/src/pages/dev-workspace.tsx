@@ -6,7 +6,7 @@ import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/app-icon";
 import { Button, IconButton } from "../components/button";
 import { errorText } from "../components/error-boundary";
-import { ConfirmDialog } from "../components/HomeSheets";
+import { ConfirmDialog } from "../components/home-sheets";
 import { Icon, type IconName } from "../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/menu";
 import { NARROW, Split, usePanels } from "../components/Panels";

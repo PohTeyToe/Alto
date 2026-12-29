@@ -11,7 +11,7 @@ import { Icon } from "../../components/icon";
 import type { InstalledApp } from "../../apps/records/model";
 import { useAccount } from "../../account/session";
 import { signIn } from "../../account/sign-in/sign-in";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { isServerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { hostInSentence, hostLabel } from "../location";

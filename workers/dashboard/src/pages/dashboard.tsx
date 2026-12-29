@@ -14,7 +14,7 @@ import {
   ConfirmDialog,
   useLongPress,
   type AppsItem,
-} from "../components/HomeSheets";
+} from "../components/home-sheets";
 import { openMore } from "../shell/panels/more";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/menu";

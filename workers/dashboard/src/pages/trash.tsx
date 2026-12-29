@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { FileName, extOf } from "../components/FileName";
 import { AppIcon } from "../components/app-icon";
 import { Button, IconButton, ghostButton } from "../components/button";
-import { ConfirmDialog } from "../components/HomeSheets";
+import { ConfirmDialog } from "../components/home-sheets";
 import { Menu, MenuItem } from "../components/menu";
 import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
 import { alone, errorLine, pageGrows } from "../components/looks";

@@ -7,7 +7,7 @@ import { getApp } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { failed } from "../../lib/say";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
 

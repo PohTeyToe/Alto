@@ -6,7 +6,7 @@ import { liveFileTitle } from "../livefile/names";
 import type { LiveFile } from "../livefile/records";
 import type { InstalledApp } from "../../apps/records/model";
 import { draftGone, signInFrom } from "./guest-files";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon } from "../../components/icon";
 import { ghostButton } from "../../components/button";
 import { frameNotice } from "../../components/looks";

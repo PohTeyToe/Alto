@@ -29,7 +29,7 @@ import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/explore-info";
 import { ErrorBoundary } from "../components/error-boundary";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
-import { ConfirmDialog } from "../components/HomeSheets";
+import { ConfirmDialog } from "../components/home-sheets";
 import { BesidePage } from "../shell/panels/page-panels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../platform/storage/use-kept";

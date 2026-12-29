@@ -14,7 +14,7 @@ import { useForkFlow } from "./fork/fork-flow";
 
 const CreateAppDialog = lazy(() => import("./create-app-dialog"));
 const StartDialog = lazy(() => import("./start/start-dialog"));
-const AddAppSheet = lazy(() => import("../components/HomeSheets").then((m) => ({ default: m.AddAppSheet })));
+const AddAppSheet = lazy(() => import("../components/home-sheets").then((m) => ({ default: m.AddAppSheet })));
 
 /**
  * Each way, and the dialogs they open: render `dialogs`. The shell alone calls it (Layout), as a fork goes on away

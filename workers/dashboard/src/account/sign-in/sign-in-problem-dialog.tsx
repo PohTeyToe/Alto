@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAccount } from "../session";
 import { signIn } from "./sign-in";
 import { signInProblem } from "./sign-in-problem";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { useCloudSignIn } from "../identity/host-accounts";
 import { CLOUD_NAME } from "../../lib/live-workers/model";
 

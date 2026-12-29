@@ -33,7 +33,7 @@ import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
 import { Avatar } from "../../components/Avatar";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { HandOverDialog } from "./hand-over-dialogs";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";

@@ -10,7 +10,7 @@ import { removeSaid } from "../../lib/remove-app";
 import { failed } from "../../lib/say";
 import { useOpenApp } from "../../files/opening/use-open-app";
 import { useAppActs } from "./app-acts";
-import { ConfirmDialog } from "../../components/HomeSheets";
+import { ConfirmDialog } from "../../components/home-sheets";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 
 /** `app`: whose menu is up, under `anchor`: none, and only a question it asked still is. */
