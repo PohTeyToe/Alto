@@ -1,6 +1,7 @@
-import { Add01Icon, ArrowRight01Icon, Delete02Icon, Folder01Icon, FolderOpenIcon, MoreHorizontalIcon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { Icon, Item, Menu } from "alto-ui/kit";
-import { FilesSplit, KindIcon, type FilesAt } from "alto-ui/kit/code-files";
+import { FilesSplit, type FilesAt } from "alto-ui/kit/code-files";
+import { FolderIcon, KindIcon } from "alto-ui/kit/file-kind";
 import { keep, kept } from "alto-ui/kept";
 import { escapes } from "alto-ui/keys";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -124,7 +125,7 @@ export function FileEditor({ name, files, most, canEdit, dark, onChange, onText,
                 onClick={() => (row.folder ? fold(row.path) : setPicked(row.path))}
               >
                 <span className="tree-chevron">{row.folder && <Icon name={ArrowRight01Icon} size={12} />}</span>
-                {row.folder ? <Icon name={closed.has(row.path) ? Folder01Icon : FolderOpenIcon} size={16} /> : <KindIcon path={row.path} />}
+                {row.folder ? <FolderIcon open={!closed.has(row.path)} /> : <KindIcon path={row.path} />}
                 <span className="tree-label">{row.name}</span>
               </button>
               {canEdit && !row.folder && (

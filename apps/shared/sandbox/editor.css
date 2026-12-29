@@ -57,6 +57,10 @@ button.tree-row:is(:hover, :focus-visible),
 .tree-add {
   color: var(--ink-3);
 }
+/* As wide as a file's icon, so its words line up with the names. */
+.tree-add > svg {
+  margin: 0 2px;
+}
 .tree-more {
   position: absolute;
   top: 4px;

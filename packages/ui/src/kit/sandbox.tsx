@@ -4,8 +4,9 @@ import { ReloadIcon } from "@hugeicons/core-free-icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { Code } from "./code";
 import { CopyButton } from "./copy-button";
-import { CodeTree, FilesSplit, type FilesAt } from "./code-files";
+import { FilesSplit, type FilesAt } from "./code-files";
 import { cx } from "./cx";
+import { FileTree } from "./file-tree";
 import { IconButton } from "./icon-button";
 import { Segments } from "./selection";
 
@@ -69,7 +70,7 @@ export function CodeOf({ files, at, onAt, named }: { files: SandboxFile[]; at: R
   return (
     open && (
       <FilesSplit at={at} onAt={(now) => onAt({ ...at, ...now })}>
-        <CodeTree paths={files.map((f) => f.path)} open={open.path} closed={at.closed ?? []} onOpen={(path) => onAt({ ...at, path })} onClosed={(closed) => onAt({ ...at, closed })} />
+        <FileTree paths={files.map((f) => f.path)} open={open.path} closed={at.closed ?? []} onOpen={(path) => onAt({ ...at, path })} onClosed={(closed) => onAt({ ...at, closed })} />
         <div key={open.path} className="sand-text">
           {named && (
             <div className="code-head">

@@ -78,7 +78,7 @@ written under it.
 | show what was made with what was asked for on top | `Layers`; a site in it, `SiteFrame`, and a brand's email, `Poster` |
 | show slides | `DeckCard`; three to five small cards of anything in a pile, `CardFan` |
 | give an empty place, or somebody without a picture, a face | `Critter` |
-| list what something is made with, or who it works with | `LogoList`, with the marks in `alto-ui/kit/logos` |
+| list what something is made with, or who it works with | `LogoList`, with the marks in `alto-ui/kit/logos`; for apps, their own `picture`s |
 | scroll in a place of its own | `ScrollArea`; `ScrollFade` where no bar should show |
 | part two things that don't belong together | `Separator`, with a word such as "or" in it for a choice; space alone where that is enough |
 | name a control that isn't an `IconButton` | `Tip` around it, with its `shortcut` |
@@ -139,6 +139,7 @@ written under it.
 | fill in a few things over the page | `Dialog`, its buttons in `foot`. For what can't be undone, `Confirm`. When the page shows the command's result before the answer (`optimistic`), the dialog closes as it is pressed. Refused, it opens again with what was typed and why (`Field`'s `error`), or, if the person has gone on to something else, a toast says so and its action opens it |
 | look through a list, or fill in more than a dialog holds, over the page | `Drawer`, from the side, and from the foot on a phone |
 | show code | `Code` from `alto-ui/kit/code`, always with its `language`; `CopyButton` from `alto-ui/kit/copy-button` beside anything else to copy. Never code in one color |
+| show the files of a project | `FileTree` from `alto-ui/kit/file-tree`; one file alone, `KindIcon` from `alto-ui/kit/file-kind` |
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
 | show what a conversation made, read and used | `ThreadSummary`, in a `.card` or a `Pop` |
 | show where the others in a file are | `PersonCaret` in the text, with `PersonSelection` before it; `PersonBox` around a block they picked; `PersonPointer` over a board. A color each from `PEOPLE_COLORS` |

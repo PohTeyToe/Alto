@@ -8,7 +8,8 @@ import { formatSize } from "../files/files";
 import { keep, kept } from "../storage/kept";
 import { IconButton, Segments, SkeletonReveal } from "../kit";
 import { CopyButton } from "../kit/copy-button";
-import { CodeTree, FilesSplit, type FilesAt } from "../kit/code-files";
+import { FilesSplit, type FilesAt } from "../kit/code-files";
+import { FileTree } from "../kit/file-tree";
 import { SandboxGround } from "../kit/sandbox";
 import { AppPicture, Words } from "./parts";
 import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./says";
@@ -132,7 +133,7 @@ export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) =
             <SkeletonReveal loading={!all} skeleton={<CodeSkeleton />}>
               {all && open && (
                 <FilesSplit at={left} onAt={leave}>
-                  <CodeTree paths={all.map((f) => f.path)} open={open.path} closed={left.closed} onOpen={(path) => leave({ path })} onClosed={(closed) => leave({ closed })} />
+                  <FileTree paths={all.map((f) => f.path)} open={open.path} closed={left.closed} onOpen={(path) => leave({ path })} onClosed={(closed) => leave({ closed })} />
                   <Shown key={open.path} file={open} view={view} />
                 </FilesSplit>
               )}

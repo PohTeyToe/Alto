@@ -1,6 +1,7 @@
 /* Sandbox: what runs, on the colors of its icon, and its buttons on them too. In the kit's --kit-* tokens, so Alto's
    shell draws it too. */
 @import "./code.css";
+@import "./file-tree.css";
 @import "./web-preview.css";
 
 .sand {
