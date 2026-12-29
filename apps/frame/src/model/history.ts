@@ -1,6 +1,6 @@
 import { lay } from "alto-ui/lay";
 import { apply, sawIn } from "../../shared/model/apply";
-import { placementIn } from "./commands";
+import { placementIn } from "./hierarchy-ops";
 import { worldMatrix } from "../../shared/model/geometry";
 import type { Doc, NodeProps, Op, SceneNode } from "../../shared/model/types";
 
