@@ -93,10 +93,8 @@ export function createWakes(o: {
     for (const { id, at } of due.sort((a, b) => a.wait - b.wait)) {
       if (waking.size >= o.atOnce) return;
       if (waking.has(id)) continue;
-      if (at !== "read") {
-        next.delete(id);
-        reads.delete(id);
-      }
+      // A read that failed stays in `reads` until one succeeds, with the reason it logged: a wake reads again too.
+      if (at !== "read") next.delete(id);
       const ended = Promise.resolve(id)
         .then(at === "read" ? o.read : o.wake)
         .catch((e: unknown): NotWoken => ({ why: String(e) }))
