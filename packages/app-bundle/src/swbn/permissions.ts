@@ -1,31 +1,44 @@
-/**
- * What alto.apis may list: the Alto APIs an app uses that no other manifest field declares. The list is a ceiling,
- * not a grant: a call to an API it doesn't list fails at once with code "not-declared" (notDeclared), and the shell
- * asks nothing. Each is one of two kinds, by whether there is anything for the person to judge:
- *   "declared"  a capability the app has once it lists it, with no prompt, as alto.network, alto.actors,
- *               alto.server and alto.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
- *               after Alto's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
- *               files, the Files app's every-file calls), "install" (handing Alto an app to install, which asks
- *               the person itself) and "file-fetch" (env.alto.files.fetch: a LiveWorker calls another file of its
- *               app as the person whose request it serves, workers/cloud/runtime/runner/app-runner.ts platformFileFetch), and "drafts"
- *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, workers/dashboard/src/apps/drafts/app-drafts.ts).
- *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
- *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
- *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
- *               opens, signed in; workers/dashboard/src/runtime/capabilities/push.ts), and "agents" (alto.agents: agent sessions on the person's
- *               Agentbase hosts with the app's file open; every start also takes the person's pick in Alto's own sheet,
- *               workers/dashboard/src/agents/sessions/agent-start.ts).
- * "notifications", "agents" and "drafts" count only where listed: a manifest from before alto.apis doesn't have them
- * (declares).
- * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
- * alto.connections, alto.storage, alto.openWeb, alto.mcp, and alto.permissions' clipboard-read and local-network.
- * What every app has needs no entry: its own file (alto.liveFile, liveText), its title, errors, updates, restart,
- * Settings, external links and embeds.
- */
-export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", agents: "asked", drafts: "declared", files: "declared", install: "declared", "sign-in": "declared", "file-fetch": "declared" } as const;
-export type Api = keyof typeof APIS;
-/** The APIs an app's first call of asks the person for. */
-export type AskedApi = { [K in Api]: (typeof APIS)[K] extends "asked" ? K : never }[Api];
+// What the manifest must declare for each capability, who can ask and where the decision lives.
+// An older app without alto.apis has every API except those marked listedOnly. A declaration is never a grant.
+type Grant = { asks: "frame" | "shell"; kept: "device" | "account" };
+type Permission =
+  | ({ field: "apis"; listedOnly: boolean } & (Grant | { asks: false }))
+  | ({ field: "permissions"; name: string; allow: string } & Grant)
+  | ({ field: "connections" | "none" } & Grant);
+
+export const PERMISSIONS = {
+  ai: { field: "apis", listedOnly: false, asks: "frame", kept: "account" },
+  microphone: { field: "apis", listedOnly: false, asks: "frame", kept: "device" },
+  github: { field: "connections", asks: "frame", kept: "account" },
+  atproto: { field: "connections", asks: "frame", kept: "account" },
+  notifications: { field: "apis", listedOnly: true, asks: "shell", kept: "account" },
+  agents: { field: "apis", listedOnly: true, asks: "shell", kept: "device" },
+  names: { field: "none", asks: "shell", kept: "device" },
+  "local-network": { field: "permissions", name: "local-network", allow: "local-network-access", asks: "frame", kept: "device" },
+  clipboard: { field: "permissions", name: "clipboard-read", allow: "clipboard-read", asks: "frame", kept: "device" },
+  drafts: { field: "apis", listedOnly: true, asks: false },
+  files: { field: "apis", listedOnly: false, asks: false },
+  install: { field: "apis", listedOnly: false, asks: false },
+  "sign-in": { field: "apis", listedOnly: false, asks: false },
+  "file-fetch": { field: "apis", listedOnly: false, asks: false },
+} as const satisfies Record<string, Permission>;
+
+type Rules = typeof PERMISSIONS;
+type Matching<T> = { [K in keyof Rules]: Rules[K] extends T ? K : never }[keyof Rules];
+export type Api = Matching<{ field: "apis" }>;
+export type AskedApi = Matching<{ field: "apis" } & Grant>;
+
+function names<F extends Permission["field"]>(field: F) {
+  return (Object.keys(PERMISSIONS) as (keyof Rules)[]).filter((name): name is Matching<{ field: F }> => PERMISSIONS[name].field === field);
+}
+
+const apis = /* @__PURE__ */ names("apis");
+export const APIS = /* @__PURE__ */ apiKinds();
+function apiKinds() {
+  return Object.fromEntries(apis.map((api) => [api, PERMISSIONS[api].asks ? "asked" : "declared"])) as {
+    readonly [K in Api]: K extends AskedApi ? "asked" : "declared";
+  };
+}
 
 /** alto.apis: the names it knows, once each; anything else is ignored (a newer Alto may know it). One that isn't a list declares none. */
 export function parseApis(v: unknown): Api[] {
@@ -38,7 +51,7 @@ export function parseApis(v: unknown): Api[] {
  */
 export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => Object.hasOwn(APIS, api) && (apis ? apis.includes(api) : !LISTED_ONLY.includes(api));
 /** The APIs an app has only by listing them, whatever its manifest is from. */
-const LISTED_ONLY: readonly Api[] = ["notifications", "agents", "drafts"];
+const LISTED_ONLY = /* @__PURE__ */ apis.filter((api) => PERMISSIONS[api].listedOnly);
 
 /** What a call to an API the manifest doesn't list answers ("not-declared"): the entry to add. */
 export const notDeclared = (api: Api): string =>
@@ -46,16 +59,21 @@ export const notDeclared = (api: Api): string =>
 
 /**
  * What alto.permissions may list: the iframe allow feature each delegates (`allow`), and the capability the person
- * allows the app first (`ask`, workers/dashboard/src/runtime/permissions/permissions.ts). Chrome keys a delegated
+ * allows the app first (`ask`). Chrome keys a delegated
  * permission on the top-level origin, so after one browser grant every frame whose allow names it would use it
  * silently, whichever app runs there.
  */
-const FRAME_PERMISSIONS = {
-  "local-network": { allow: "local-network-access", ask: "local-network" },
-  "clipboard-read": { allow: "clipboard-read", ask: "clipboard" },
-} as const;
-export type FramePermission = keyof typeof FRAME_PERMISSIONS;
-type AskedCapability = (typeof FRAME_PERMISSIONS)[FramePermission]["ask"];
+type AskedCapability = Matching<{ field: "permissions" }>;
+export type FramePermission = Rules[AskedCapability]["name"];
+const FRAME_PERMISSIONS = /* @__PURE__ */ framePermissions();
+function framePermissions() {
+  return Object.fromEntries(
+    names("permissions").map((ask) => {
+      const { name, allow } = PERMISSIONS[ask];
+      return [name, { allow, ask }];
+    }),
+  ) as Record<FramePermission, { allow: string; ask: AskedCapability }>;
+}
 
 /** alto.permissions: the known names, once each; anything else is ignored (a newer Alto may know it). */
 export function parsePermissions(v: unknown): FramePermission[] | undefined {
