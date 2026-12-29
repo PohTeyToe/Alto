@@ -170,7 +170,7 @@ export function Dev() {
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
   const homeMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "home", id: appId });
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
-  // What is in front, for the assistant beside it (lib/assistant.ts).
+  // What is in front, for the assistant beside it (agents/assistant/assistant.ts).
   const by = JSON.stringify([app?.madeBy, app?.letIn]);
   useEffect(() => {
     if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, madeBy: app.madeBy, letIn: app.letIn } });

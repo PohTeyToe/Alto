@@ -16,7 +16,7 @@
 // the role again. Each call reaches only the drafts this app made (DevApp.madeBy)
 // or the person let it into (DevApp.letIn): any other's id answers as one that isn't there. What a draft asks the person
 // names these apps (draft-changers.ts, publisher.ts), as they may change it after a yes.
-import { assistantNow, isAssistant } from "../lib/assistant";
+import { assistantNow, isAssistant } from "../agents/assistant/assistant";
 import { type InstalledApp } from "../lib/apps";
 import { CloudError } from "../lib/cloud";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "../lib/dev-apps";

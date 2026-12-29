@@ -30,7 +30,7 @@ import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
 import { AssistantButton, ChatPanel, useSidebar } from "./components/Sidebar";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./components/NavSidebar";
-import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./lib/assistant";
+import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
 import { Wallpaper } from "./components/Wallpaper";
 import { AccountButton } from "./components/HeaderMenus";
 import { TipsBar } from "./components/Help";
@@ -511,7 +511,7 @@ export function Layout() {
            one a new tab, whose page is where one goes from and searches (start/NewTabPane.tsx), so the pages have no links
            here beside their own tabs; and at its end, while there are any, Update (a new version waits), the agents pinned
            to it (PinnedAgents) and Home's Tips; then Search (QuickOpen.tsx), all tabs (AllTabs.tsx) and More, a menu of panels (MorePanel.tsx), as one group. It has,
-           with a keyboard, no button for the assistant: over an open app its keys open it (lib/assistant.ts);
+           with a keyboard, no button for the assistant: over an open app its keys open it (agents/assistant/assistant.ts);
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
            its icon alone, and what is in the row is 36px. */}

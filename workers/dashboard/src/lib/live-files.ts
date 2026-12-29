@@ -8,7 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { WELCOME_FILE, keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
-import { ROLE_WORD, assistantNow } from "./assistant";
+import { ROLE_WORD, assistantNow } from "../agents/assistant/assistant";
 import { WHOLE, accountNow, cloudTree, driveChange, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";

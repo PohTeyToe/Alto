@@ -2,15 +2,15 @@
 // it in a panel beside what is open (components/Sidebar.tsx): from the corner, the top bar and a key. With none picked,
 // signed out, or where the app isn't on this device, it is Chat, which comes with Alto (public-apps.ts CHAT_ENTRY).
 import { useMemo } from "react";
-import { mayChange } from "../drafts/draft-changers";
-import type { EmbeddedSelection } from "./embeds";
-import { ROLES } from "../../../../packages/app-bundle/src/app-roles";
-import { CHAT_ENTRY } from "./public-apps";
-import { pickedApp, roleHolder, type Holder } from "./role-holder";
-import { plainName } from "./shown-name";
-import { HOME_TAB_ID, NEW_TAB_ID } from "../tabs/tab-ids";
-import { STORE_NAME } from "../name";
-import { useTabInfo, useTabSelection } from "../tabs/tabs";
+import { mayChange } from "../../drafts/draft-changers";
+import type { EmbeddedSelection } from "../../lib/embeds";
+import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
+import { CHAT_ENTRY } from "../../lib/public-apps";
+import { pickedApp, roleHolder, type Holder } from "../../lib/role-holder";
+import { plainName } from "../../lib/shown-name";
+import { HOME_TAB_ID, NEW_TAB_ID } from "../../tabs/tab-ids";
+import { STORE_NAME } from "../../name";
+import { useTabInfo, useTabSelection } from "../../tabs/tabs";
 
 /** What the role is called inside a sentence ("your assistant"). */
 export const ROLE_WORD = ROLES.assistant.title.toLowerCase();

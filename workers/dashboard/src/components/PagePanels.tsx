@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import { createPortal } from "react-dom";
 import { FileName } from "./FileName";
 import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
-import { useAssistant } from "../lib/assistant";
+import { useAssistant } from "../agents/assistant/assistant";
 import { mine } from "../lib/brought";
 import { useStoreAccess } from "../lib/catalog";
 import { openApp } from "../lib/files";

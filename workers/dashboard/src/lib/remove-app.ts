@@ -14,7 +14,7 @@ import { firstPartyDids } from "../../app-moves";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "../sandbox/sandbox";
-import { assistantRole } from "./assistant";
+import { assistantRole } from "../agents/assistant/assistant";
 import { storeRole } from "./store-role";
 import { say } from "./say";
 

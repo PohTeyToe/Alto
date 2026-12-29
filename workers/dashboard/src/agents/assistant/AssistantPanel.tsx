@@ -1,9 +1,9 @@
-// The person's assistant (lib/assistant.ts) in the shell: Alto's head, which names the app, and under it the app's home
+// The person's assistant (agents/assistant/assistant.ts) in the shell: Alto's head, which names the app, and under it the app's home
 // file, run as its tab runs it. It stands over the pane `slot` (a floating panel or the
 // sidebar, Sidebar.tsx), but isn't in it: a frame that moves in the page loads again, so this layer stays put, follows
 // the slot as it moves and sizes, and is hidden with its frame running while there is none.
 // The head is the shell's, above the frame and never under it: the app can't draw there or cover it. Its second line says
-// what the app sees of what is in front (the glance, lib/assistant.ts), always, so no page can pass one of its own for it,
+// what the app sees of what is in front (the glance, agents/assistant/assistant.ts), always, so no page can pass one of its own for it,
 // and has the one press that lets the assistant's agent into the file in front.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { AgentDots } from "./AgentDots";
@@ -16,7 +16,7 @@ import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
 import { PlaceGoneNotice, usePlaceGone } from "../../components/PlaceGone";
-import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "../../lib/assistant";
+import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "./assistant";
 import { useAccount } from "../../lib/cloud";
 import type { AppAgentSession } from "../sessions/agent-start";
 import { addToSession, inCloud, useFileAgents, useTabFile, type TabFile } from "../sessions/file-agents";

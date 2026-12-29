@@ -31,7 +31,7 @@ import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../search/results";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
-import { pickedApp, useAssistant } from "../lib/assistant";
+import { pickedApp, useAssistant } from "../agents/assistant/assistant";
 import { tellAssistant, type Told } from "../agents/assistant/told";
 import { openMore } from "../lib/more";
 import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";

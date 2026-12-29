@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { SidebarItem } from "alto-ui/kit/sidebar";
 import { TabName } from "./FileName";
 import { onAppsChanged } from "../lib/apps";
-import { pickedApp, useAssistant } from "../lib/assistant";
+import { pickedApp, useAssistant } from "../agents/assistant/assistant";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { MORE_VIEWS, type MoreView } from "../lib/more";

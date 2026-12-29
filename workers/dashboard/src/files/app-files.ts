@@ -8,7 +8,7 @@
 // apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
 import { byName } from "alto-ui/files";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
-import { assistantNow } from "../lib/assistant";
+import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
 import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";

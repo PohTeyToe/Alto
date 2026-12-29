@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AgentDots } from "alto-ui/kit/agent-dots";
-import { pickedApp, useAssistant } from "../lib/assistant";
+import { pickedApp, useAssistant } from "../agents/assistant/assistant";
 import { setHomeView } from "../lib/home-view";
 import { Icon } from "./Icon";
 

@@ -44,7 +44,7 @@ import { openApp } from "../lib/files";
 import { tellRefused } from "../lib/guest";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { startWork } from "../lib/work";
-import { assistantNow, closeChat, toggleChat, type Front } from "../lib/assistant";
+import { assistantNow, closeChat, toggleChat, type Front } from "../agents/assistant/assistant";
 import { requestStorage } from "../lib/storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "../agents/sessions/agent-start";
 import { listDevApps } from "../lib/dev-store";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../app-moves";
 import { getHomeLayout, type AppSummary } from "./apps";
-import { useAssistant } from "./assistant";
+import { useAssistant } from "../agents/assistant/assistant";
 import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
 import { useAccount } from "./cloud";
 import { addedByPerson } from "./first-open";

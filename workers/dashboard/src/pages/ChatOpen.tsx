@@ -7,7 +7,7 @@ import { AltoFace } from "../components/AltoFace";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { Button, ghostButton } from "../components/Button";
 import { appLoading, appMessage } from "../components/looks";
-import { addChat, useAssistant } from "../lib/assistant";
+import { addChat, useAssistant } from "../agents/assistant/assistant";
 import { useAccount } from "../lib/cloud";
 import { openApp } from "../lib/files";
 import { noteOpened, startAsLast } from "../lib/last-opened";
