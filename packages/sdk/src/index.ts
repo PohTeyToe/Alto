@@ -478,7 +478,7 @@ export const alto = {
      * file is called something else now, nothing changes and it rejects with CloudError "changed".
      */
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
-      return (await ask("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
+      return (await ask("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title!;
     },
     /** Moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
     async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {

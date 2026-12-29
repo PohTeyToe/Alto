@@ -41,7 +41,7 @@ export type ShellRequestShapes = ForEveryName<{
   "alto:files-close-open-web": { data: { key: string }; reply: Record<string, never> };
   "alto:files-do": {
     ops: {
-      rename: { data: { key: string; name: string; from?: string }; reply: { title: string } };
+      rename: { data: { key: string; name: string; from?: string }; reply: { title?: string } };
       move: { data: { key: string; folder: string; from?: string }; reply: Record<string, never> };
       delete: { data: { key: string; from?: string }; reply: { kind: "trash" | "delete" | "remove" } };
       share: { data: { key: string }; reply: Record<string, never> };

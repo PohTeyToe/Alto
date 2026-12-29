@@ -18,6 +18,7 @@ import { askInstead } from "../../capabilities/ai-instead";
 import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../sandbox-frame";
 import type { Press } from "../../permissions/first-open";
+import type { ShellRequestOpReply as OpReply, ShellRequestReply as Reply } from "../../../../../../packages/sdk/src/page/shell-request-shapes";
 import { mustDeclare } from "./sdk-requests";
 import { CHUNK_FAILED, waited } from "../../../platform/browser/stale-chunks";
 import { told } from "./sdk-handler";
@@ -157,7 +158,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
       if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to ${cloudWord()} and connect ${words.name} in Settings.` : `Sign in to ${cloudWord()} first.`);
       if (op !== "list") await seen;
       if (op === "list") {
-        reply({ connections: await connectionList(a.bundleId, declared) });
+        reply({ connections: await connectionList(a.bundleId, declared) } satisfies OpReply<"alto:connections", "list">);
       } else if (op === "add") {
         if (!declared!.custom) throw new ConnectionError("not-declared", "This app doesn't declare alto.connections.custom in its manifest.");
         // A dialog, and before it the cloud's probe of the address the app chose: counted as a shell action.
@@ -176,9 +177,9 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
           addCancelled(appId);
           throw new ConnectionError("denied", "The connection wasn't added.");
         }
-        reply({ connection: added });
+        reply({ connection: added } satisfies OpReply<"alto:connections", "add">);
       } else if (op === "remove") {
-        reply({ removed: typeof msg.connection === "string" && (await removeConnection(msg.connection, a.bundleId)) });
+        reply({ removed: typeof msg.connection === "string" && (await removeConnection(msg.connection, a.bundleId)) } satisfies OpReply<"alto:connections", "remove">);
       } else if (op === "fetch" && typeof id === "string") {
         if (provider && words) {
           // Nothing to allow until it is connected: Connect first, the app's prompt after.
@@ -196,7 +197,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
           if (grant === "unread") throw new ConnectionError("unavailable", UNREACHABLE);
           if (!(await requestPermission(a, provider))) throw denied;
         }
-        reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) });
+        reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) } satisfies OpReply<"alto:connections", "fetch">);
       } else {
         throw new ConnectionError("bad-request", "Unknown connections request.");
       }
@@ -247,7 +248,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
           : (await grantsOf(a.bundleId))[msg.cap];
       // An app hears one of three states (alto.permissions.query): an answer that couldn't be read is "prompt" to it,
       // and its request then answers without a question (requestPermission).
-      reply({ state: state === undefined || state === "unread" ? "prompt" : state });
+      reply({ state: state === undefined || state === "unread" ? "prompt" : state } satisfies Reply<"alto:permission">);
     } finally {
       releaseHold?.();
     }

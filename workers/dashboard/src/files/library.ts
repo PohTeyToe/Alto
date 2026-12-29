@@ -30,6 +30,7 @@ import { listDevApps, promotedApp } from "../developer/dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./trash/delete-question";
 import { openApp } from "./opening/open-app";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
+import type { ShellRequestOp, ShellRequestOpReply } from "../../../../packages/sdk/src/page/shell-request-shapes.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../shell/sidebar/pinned";
 import { getLiveFile, notifyLiveFilesChanged, updateLiveFile } from "./livefile/records";
@@ -789,6 +790,8 @@ function owned(f: HomeFile, what: string): string {
   return f.liveWorker;
 }
 
+type Did<O extends ShellRequestOp<"alto:files-do">> = ShellRequestOpReply<"alto:files-do", O>;
+
 /**
  * alto.files.rename / move / delete / share / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
  * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
@@ -824,7 +827,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           ...(t.othersWork ? { othersWork: t.othersWork } : {}),
         }));
       // Said with the list (alto.files.trash() gives the app this very array), in no SDK type yet: Browse and Files read it.
-      return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list };
+      return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list } satisfies Did<"trash">;
     }
     if (op === "empty") {
       // Empty Trash: every file in it, for good. `files`: the ones the person was shown (key and when deleted); only
@@ -837,18 +840,18 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // All of it, by an app that doesn't say what it showed: not while some of it is unread.
       if (!shown && sessionsUnread) throw unread();
       await purgeFiles(shown ? all.filter((t) => shown.some((s) => s.key === t.key)) : all);
-      return {};
+      return {} satisfies Did<"empty">;
     }
     const t = trash.find((x) => x.key === msg.key);
     if (!t) throw sessionsUnread ? unread() : gone();
     await restoreFile(t);
-    return {};
+    return {} satisfies Did<"restore">;
   }
   if (op === "mkdir" || op === "folder" || op === "rmdir") {
     if (msg.host !== CLOUD) throw new CloudError("unsupported", "Only the Alto cloud keeps folders yet.");
     if (op === "rmdir") {
       await deleteFolder(str(msg.id) ?? "", ops.askFolder, ops.erase);
-      return {};
+      return {} satisfies Did<"rmdir">;
     }
     const look = { ...(str(msg.color) !== undefined ? { color: msg.color } : {}), ...(str(msg.icon) !== undefined ? { icon: msg.icon } : {}) };
     const r = await driveChange(
@@ -856,7 +859,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         ? { op, name: msg.name, parent: str(msg.parent) ?? "", ...look }
         : { op, id: msg.id, ...(msg.name !== undefined ? { name: msg.name } : {}), ...(str(msg.parent) !== undefined ? { parent: msg.parent } : {}), ...look },
     );
-    return r.folder ? { folder: { ...r.folder, host: CLOUD } } : {};
+    return (r.folder ? { folder: { ...r.folder, host: CLOUD } } : {}) satisfies Did<"mkdir">;
   }
   if (op === "home") {
     // Add to Home: an icon there for a file (by its key) or a folder (by its host and id), which opens it (shell/home/layout.ts
@@ -867,18 +870,18 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (unread) throw filesUnread([host]);
       const folder = hostFolders.find((d) => d.host === host && d.id === msg.id);
       if (!folder) throw new CloudError("no-folder", "That folder is gone.");
-      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon }, ...sizeAgain(`folder:${host}:${folder.id}`) }) };
+      return { added: await addHomePin({ kind: "folder", id: folder.id, host, name: folder.name, look: { color: folder.color, icon: folder.icon }, ...sizeAgain(`folder:${host}:${folder.id}`) }) } satisfies Did<"home">;
     }
     const f = await findFile(msg.key);
     if (!f || f.app.bundleId === self) throw gone();
-    return { added: await addHomePin({ kind: "file", id: f.key, name: savedName(f), app: f.app.bundleId, ...sizeAgain(`file:${f.key}`) }) };
+    return { added: await addHomePin({ kind: "file", id: f.key, name: savedName(f), app: f.app.bundleId, ...sizeAgain(`file:${f.key}`) }) } satisfies Did<"home">;
   }
   if (op === "new") {
     // The shell's New dialog, at the Files app's host and folder; the user picks the app. Opens it in that app.
     const made = await createAnyFile({ host: str(msg.host) ?? CLOUD, folder: str(msg.folder) ?? "" });
     if (!made) throw new CloudError("cancelled", "No file was made.");
     ops.open(await liveFileForLiveWorker(made.app, made.id, "new", made.title));
-    return {};
+    return {} satisfies Did<"new">;
   }
   // The name the Files app showed is checked against the cloud's names now, not a listing from moments ago.
   if (typeof msg.from === "string") dropCloudTreeCache();
@@ -901,7 +904,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === shown.toLowerCase());
         if (taken) throw new CloudError("name-taken", `There's already "${shown}" on this device.`);
         await updateLiveFile(f.liveFile.id, { title: name });
-        return { title: name };
+        return { title: name } satisfies Did<"rename">;
       }
       const id = owned(f, "renamed");
       // The Drive checks the name again as it writes, the saved one: another change may have landed since the read above.
@@ -909,14 +912,14 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // Its tab and Home show the new name too, and every list is read again: one never opened here has only those.
       if (f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       else notifyLiveFilesChanged();
-      return { title: r.file?.name };
+      return { title: r.file?.name } satisfies Did<"rename">;
     }
     case "move": {
       const id = owned(f, "moved");
       const r = await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: savedName(f) } : {}) });
       // A draft is saved there, maybe under the next free name.
       if (f.draft && f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
-      return {};
+      return {} satisfies Did<"move">;
     }
     case "delete": {
       // Owner: Trash in the cloud, for good elsewhere; anyone else: off their view here (the file stays).
@@ -926,7 +929,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (msg.expect !== undefined && msg.expect !== kind) throw new CloudError("changed", `${f.title} changed: deleting it now ${DOES[kind]}. Nothing was done.`, { kind });
       if (msg.expect === undefined && !(await ops.askGone(deleteAsk([f])))) throw new CloudError("cancelled", "Nothing was deleted.");
       await deleteFile(f, ops.erase);
-      return { kind };
+      return { kind } satisfies Did<"delete">;
     }
     case "share": {
       if (f.liveFile?.live) throw new CloudError("unsupported", "This file is shared by its own link. Open it to copy the link.");
@@ -934,7 +937,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
       await isCloudDraft(f.liveWorker);
       void ops.share(f.app, f.liveWorker, savedName(f));
-      return {};
+      return {} satisfies Did<"share">;
     }
     case "fork": {
       // A copy on the file's host: a duplicate, or into an installed fork of its app once its owner says yes here.
@@ -943,7 +946,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       if (plan.into && !(await ops.askFork(plan.into, f.title))) throw new CloudError("cancelled", "Nothing was copied.");
       const copy = await forkFile(f.app, plan.liveWorker, plan.into?.id);
       dropCloudTreeCache();
-      return { title: copy.title };
+      return { title: copy.title } satisfies Did<"fork">;
     }
   }
   throw new CloudError("bad-request", "Not something Files can do.");
