@@ -45,9 +45,12 @@ export function sandboxPackages(more: More = {}): Plugin {
   return {
     name: "alto-sandbox-packages",
     configureServer(server) {
+      const page = resolve(import.meta.dirname, "react-frame.ts");
+      // Vite watches the app's own folder alone.
+      server.watcher.add(page);
       for (const [name, { type, make }] of Object.entries(FILES)) {
         let made: Promise<string> | undefined;
-        if (name.endsWith(".js")) server.watcher.on("change", (path) => [resolve(import.meta.dirname, "react-frame.ts"), more.with].includes(path) && (made = undefined));
+        if (name.endsWith(".js")) server.watcher.on("change", (path) => [page, more.with].includes(path) && (made = undefined));
         server.middlewares.use(`/${name}`, (_req, res, next) => {
           (made ??= make()).then((text) => (res.setHeader("content-type", type), res.end(text)), next);
         });

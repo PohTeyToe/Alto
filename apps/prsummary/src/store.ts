@@ -6,14 +6,12 @@
 // kept in plain storage.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
-import { sameRef, type Saved } from "../shared/saved";
+import { MAX, newer, sameRef, type Saved } from "../shared/saved";
 
 export { sameRef, type Saved };
 
 const TOKEN = "prsummary:github-token";
 const SUMMARIES = "prsummary:summaries";
-/** The most a file keeps (backend/index.ts): one more pushes its oldest out. */
-const MAX = 100;
 
 export interface Store {
   /** The file's LiveWorker, once it's on a host: its roles say who may change it. None signed out, where anyone may. */
@@ -37,9 +35,6 @@ function kept(): Saved[] {
     return [];
   }
 }
-
-const newer = (entry: Saved, replacing: Saved | undefined) => (p: Saved) =>
-  sameRef(p.ref, entry.ref) && (p.read ?? p.at) > (entry.read ?? entry.at) && !(replacing && p.key === replacing.key && p.at === replacing.at);
 
 /** Signed out: the summaries in this browser, the token in memory for this launch (an old one kept here is read). */
 function browserStore(): Store {

@@ -118,9 +118,8 @@ What `src/tailwind.css` keeps as CSS, and why:
 
 ## Selection and hover motion
 
-Open app tabs, panel tabs and pill tabs share a reflection on hover. Only the selected fill slides, over 240ms.
-Labels and close buttons stay in place. A drag or a tab beyond the faded edge skips the slide. On phones, a sheet
-with several panels keeps its height so switching tabs leaves the controls under the finger.
+Open app tabs and pill tabs share a reflection on hover. Only the selected fill slides, over 240ms.
+Labels and close buttons stay in place. A drag or a tab beyond the faded edge skips the slide.
 
 The sidebar fill follows a click in 220ms. The account menu's theme picker moves its fill in 240ms, separate
 from the page fade. Keyboard selection and reduced motion skip the slides.

@@ -11,9 +11,8 @@ import { tool } from "statewire/mcp";
 import { mcpTools } from "../../shared/mcp.ts";
 import { Vault } from "../../shared/google/vault.ts";
 import { parsePrRef } from "../vendor/src/github.ts";
-import { sameRef, type Saved } from "../shared/saved.ts";
+import { MAX, newer, sameRef, type Saved } from "../shared/saved.ts";
 
-const MAX = 100;
 const ORDER = "order";
 const TOKEN = "token";
 const at = (key: string) => `summary:${key}`;
@@ -60,9 +59,7 @@ export class Summaries extends DurableObject<Env> {
     this.#writer();
     if (!isSaved(entry)) throw new Error("Not a summary.");
     const list = this.list();
-    const read = entry.read ?? entry.at;
-    const newer = (p: Saved) => sameRef(p.ref, entry.ref) && (p.read ?? p.at) > read && !(replacing && p.key === replacing.key && p.at === replacing.at);
-    if (list.some(newer)) return list;
+    if (list.some(newer(entry, replacing))) return list;
     const next = [entry, ...list.filter((p) => !sameRef(p.ref, entry.ref) && p.key !== entry.key)].slice(0, MAX);
     for (const p of list) if (!next.some((n) => n.key === p.key)) this.ctx.storage.kv.delete(at(p.key));
     this.ctx.storage.kv.put(at(entry.key), entry);
