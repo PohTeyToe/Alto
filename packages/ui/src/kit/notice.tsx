@@ -6,8 +6,8 @@ import { Fold } from "./fold";
 
 const ICONS = { info: InformationCircleIcon, good: CheckmarkCircle02Icon, warning: Alert02Icon, problem: AlertCircleIcon };
 
-/** What can be done about it, in a word or two. */
-export type NoticeAction = { label: string; run: () => void };
+/** What can be done about it, in a word or two. `expanded`: it shows or hides more of the notice, and whether that shows now. */
+export type NoticeAction = { label: string; run: () => void; expanded?: boolean };
 
 /**
  * Something to know, in the page beside what it is about, for as long as it is true. `problem` is read out at once. What
@@ -32,8 +32,8 @@ export function Notice({ tone, icon = ICONS[tone ?? "info"], title, action, onCl
       </div>
       {action && (
         <div className="notice-acts">
-          {[action].flat().map(({ label, run }, i) => (
-            <button key={i} type="button" className="notice-act" onClick={run}>
+          {[action].flat().map(({ label, run, expanded }, i) => (
+            <button key={i} type="button" className="notice-act" aria-expanded={expanded} onClick={run}>
               {label}
             </button>
           ))}
