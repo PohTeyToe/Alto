@@ -235,8 +235,6 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
         ([all]) => {
           if (mine !== run) return;
           show(all);
-          // One that is gone (deleted, or renamed: its address changed) is no longer selected.
-          setPicked((now) => new Set(all.own.flatMap((o) => (now.has(o.entry.address) ? [o.entry.address] : []))));
           void ownFolders().then((list) => mine === run && setFolders(list), () => {});
         },
         (e) => mine === run && setListError(why(e)),
@@ -402,7 +400,8 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     setFailed(null);
     void jobs.catch((e: unknown) => setFailed(why(e))).then(() => setRelist((n) => n + 1));
   };
-  const chosen = all.filter((o) => picked.has(o.entry.address));
+  // Only what is there to see: nothing is moved or deleted with the others that Search or Filter has put out of sight.
+  const chosen = shown.filter((o) => picked.has(o.entry.address));
   /** Takes one in, or lets it go. */
   const choose = (address: string) => setPicked((now) => new Set(now.has(address) ? [...now].filter((x) => x !== address) : [...now, address]));
   // As on Home (pages/dashboard.tsx): a mouse drag from the ground selects the cards it crosses, and a click there lets them go.
@@ -410,6 +409,8 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   // Escape lets go of them, and ⌘A selects every one: never from a field, a dialog or a menu.
   const selectable = useRef<string[]>([]);
   selectable.current = shown.map((o) => o.entry.address);
+  // One that goes out of sight (searched or filtered away, deleted, renamed) is let go, and isn't selected if it comes back.
+  useEffect(() => setPicked((now) => (now.size ? new Set(selectable.current.filter((address) => now.has(address))) : now)), [addresses]);
   useEffect(() => {
     if (!active) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
