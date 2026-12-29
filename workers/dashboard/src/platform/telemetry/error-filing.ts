@@ -3,23 +3,23 @@
 // or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
 // the path (404) or no connection drops the batch.
-import { ENTRY_TRIES } from "../../entry-retry";
-import { accountNow, loadAccount } from "../account/session";
-import { isDevRun, type InstalledApp } from "../apps/records/model";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { liveWorkerHosts } from "../runtime/live-workers/hosts";
-import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../platform/telemetry/error-reports";
-import { perfFiler, type PerfDest, type PerfReport } from "../platform/telemetry/perf-reports";
-import { GUEST_TIMINGS, type Timing, type Timings } from "../platform/telemetry/timings";
-import { netNow, watchTimings } from "../platform/telemetry/timing-watch";
-import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
-import { watchPageReports } from "../../../sandbox/src/page-reports";
-import { watchCommits } from "../platform/telemetry/react-commits";
-import { withKeepalive } from "./keepalive";
-import { isStaleChunk } from "./chunk-retry";
-import { StorageBlocked } from "./db";
-import { watchStaleChunks } from "./stale-chunks";
-import { signedInFetch } from "../platform/cloud/request";
+import { ENTRY_TRIES } from "../../../entry-retry";
+import { accountNow, loadAccount } from "../../account/session";
+import { isDevRun, type InstalledApp } from "../../apps/records/model";
+import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
+import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
+import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
+import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
+import { GUEST_TIMINGS, type Timing, type Timings } from "./timings";
+import { netNow, watchTimings } from "./timing-watch";
+import { watchSlowSpots } from "../../../../sandbox/src/slow-spots";
+import { watchPageReports } from "../../../../sandbox/src/page-reports";
+import { watchCommits } from "./react-commits";
+import { withKeepalive } from "../../lib/keepalive";
+import { isStaleChunk } from "../browser/chunk-retry";
+import { StorageBlocked } from "../storage/db";
+import { watchStaleChunks } from "../browser/stale-chunks";
+import { signedInFetch } from "../cloud/request";
 
 const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 

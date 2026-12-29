@@ -10,7 +10,7 @@ import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/identity/accounts/admin-changes";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { Name } from "../components/file-name";
-import { ShellError } from "../lib/shell-error";
+import { ShellError } from "../platform/telemetry/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
 // shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page

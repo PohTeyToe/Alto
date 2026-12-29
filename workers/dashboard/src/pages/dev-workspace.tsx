@@ -1,6 +1,6 @@
 import { byName } from "alto-ui/files";
 import { nameMatch } from "alto-ui/find";
-import { waited } from "../lib/stale-chunks";
+import { waited } from "../platform/browser/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useFoot } from "alto-ui/use-foot";

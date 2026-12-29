@@ -1,5 +1,5 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
-import { connection, done, req } from "../lib/db.ts";
+import { connection, done, req } from "../platform/storage/db.ts";
 import { nameFor } from "../platform/storage/storage-move";
 
 /**

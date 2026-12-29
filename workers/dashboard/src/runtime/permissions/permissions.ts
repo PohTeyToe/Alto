@@ -20,14 +20,14 @@
 // the user allowed this app here.
 import { authorLine, type PublisherOf } from "../../lib/publisher";
 import { shownName } from "../../lib/shown-name";
-import { META, committed, done, req, store } from "../../lib/db";
+import { META, committed, done, req, store } from "../../platform/storage/db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
 import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../lib/decisions";
 import { accountView, enqueue, flush, onOutboxChanged, settled, whose, LAST_ACCOUNT_KEY, type AccountCap, type Unread } from "./grant-outbox";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { loadAccount } from "../../account/session";
 import { signedIn } from "../../account/account-resource";
-import { notice } from "../../lib/stale-chunks";
+import { notice } from "../../platform/browser/stale-chunks";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */

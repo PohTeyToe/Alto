@@ -15,7 +15,7 @@ import { loadAccount, onSignIn } from "../../account/session";
 import { fileHost } from "../../../../../packages/sdk/src/page/dbat.ts";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHost } from "../live-workers/hosts";
-import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
+import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../platform/telemetry/error-filing";
 import { getLiveFile, type LiveFile } from "../../files/livefile/records";
 import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
@@ -984,7 +984,7 @@ export function launch(
         break;
       case "alto:error-report":
         // An error the app's page reports, filed with the host
-        // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
+        // of the file it has open, or the cloud's log (src/platform/telemetry/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
       case "alto:blank":

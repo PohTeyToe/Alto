@@ -125,7 +125,7 @@ import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
 import type { ErrorReport } from "../../platform/telemetry/error-reports";
 import { ROLE_CAP_HEADER, isPlatformHeader } from "../../../../../packages/protocol/src/cloud-headers";
 import { withKeepalive } from "../../lib/keepalive";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 
 export const HOST_API = "/alto-host/v1";
 /**

@@ -15,7 +15,7 @@ export type PageCode = "uncaught" | "rejection" | "console-error" | "console-war
  * An uncaught error and a rejection come with where they were thrown (`at`), apart from the message.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
- * (workers/dashboard/src/lib/error-filing.ts).
+ * (workers/dashboard/src/platform/telemetry/error-filing.ts).
  */
 export function watchPageReports(report: (code: PageCode, message: string, at?: string) => void, skip: (reason: unknown) => boolean = () => false): void {
   const text = (e: unknown) => {

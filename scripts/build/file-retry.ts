@@ -1,12 +1,12 @@
 // A page's file that isn't there for a moment (a deploy still reaching Cloudflare's machines) is asked for again. The shell
 // and the landing page both build with this, and it brings the two halves together, so neither page has one alone:
 // - what the page's HTML names: the inline script its index.html has as %ALTO_ENTRY_RETRY% (workers/dashboard/entry-retry.ts);
-// - every lazy import: they go through Vite's preload helper, which gets workers/dashboard/src/lib/chunk-retry.ts around it.
+// - every lazy import: they go through Vite's preload helper, which gets workers/dashboard/src/platform/browser/chunk-retry.ts around it.
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { ENTRY_RETRY } from "../../workers/dashboard/entry-retry.ts";
 
-const RETRY = join(import.meta.dirname, "../../workers/dashboard/src/lib/chunk-retry.ts");
+const RETRY = join(import.meta.dirname, "../../workers/dashboard/src/platform/browser/chunk-retry.ts");
 const EXPORT = "export const __vitePreload =";
 
 export function fileRetry(): Plugin {

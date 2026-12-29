@@ -27,8 +27,8 @@ import { NEW_TAB_ID, startId } from "../tabs/tab-ids";
 import { isUnread } from "../../account/session";
 import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../../developer/dev-store";
 import { openHomeFile } from "../../files/opening/open-file";
-import { MAC_PAGE, onMac, useMacApp } from "../../lib/mac-app";
-import { altoDesktop, useTitleBar, windowDrag } from "../../lib/alto-desktop";
+import { MAC_PAGE, onMac, useMacApp } from "../../platform/desktop/mac-app";
+import { altoDesktop, useTitleBar, windowDrag } from "../../platform/desktop/alto-desktop";
 import { useHomeView } from "../home/home-view";
 import { failed } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -403,7 +403,7 @@ function Person({ onHome }: { onHome: boolean }) {
   );
 }
 
-/** Alto for Mac's page (lib/mac-app.ts), on a Mac, once a build is out; not in the app itself. */
+/** Alto for Mac's page (platform/desktop/mac-app.ts), on a Mac, once a build is out; not in the app itself. */
 function GetMac() {
   const navigate = useNavigate();
   const mac = useMacApp();

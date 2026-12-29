@@ -15,7 +15,7 @@ import { resumeHandoff } from "../account/sign-in/sign-in";
 import { backFromSignIn } from "../account/sign-in/sign-in-problem";
 import { tellArrived } from "../lib/arrived";
 import { personHere } from "../lib/person-here";
-import { fileShellError, tellEntryTries, watchShellErrors } from "../lib/error-filing";
+import { fileShellError, tellEntryTries, watchShellErrors } from "../platform/telemetry/error-filing";
 import { reportMessage } from "../platform/telemetry/error-reports";
 import { pinViewport } from "../platform/browser/viewport";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";

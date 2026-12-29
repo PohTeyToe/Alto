@@ -8,7 +8,7 @@
 // couldn't be read is. So a reader only loads and listens, and checks nobody itself.
 import { DOUBT_MS } from "../../../cloud/decided";
 import { accountNow, isUnread, loadAccount, onAccountChanged, personChanges, personNow } from "./session";
-import { limited } from "../lib/answer-limit";
+import { limited } from "../platform/cloud/answer-limit";
 import { RefusalError, answered, answeredJson, noAnswer, type Again } from "../platform/cloud/refusal";
 
 export const signedIn = async (): Promise<boolean> => (await loadAccount()).status === "signed-in";

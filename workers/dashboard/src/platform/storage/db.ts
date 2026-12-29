@@ -19,8 +19,8 @@ export const PUBLISHED_PREFIX = "published:";
 /** The meta key of the hosts this shell is signed in to (live-workers/saved-hosts.ts). */
 export const SAVED_HOSTS = "hosts";
 
-import { moveShellStorage, nameFor } from "../platform/storage/storage-move";
-import { ShellError } from "./shell-error";
+import { moveShellStorage, nameFor } from "./storage-move";
+import { ShellError } from "../telemetry/shell-error";
 
 export function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

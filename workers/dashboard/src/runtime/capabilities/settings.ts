@@ -4,7 +4,7 @@
 // is the account's alone (src/lib/ai-account.ts). An ElevenLabs key is always here, since the browser calls ElevenLabs itself.
 //
 // A stopgap until Alto has a credential vault (alto#3).
-import { META, committed, req, store } from "../../lib/db";
+import { META, committed, req, store } from "../../platform/storage/db";
 
 export type VoiceChoice = "device" | "elevenlabs";
 

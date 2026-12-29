@@ -1435,7 +1435,7 @@ async function macDownload(request: Request, env: Env, pathname: string): Promis
 }
 
 /**
- * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/lib/error-filing.ts),
+ * POST /api/guest-error-reports: errors in a signed-out visitor's shell and its apps' pages (src/platform/telemetry/error-filing.ts),
  * which the cloud's error-reports takes only signed in: the shell's own only, read as there (errorReportLines), each one
  * client-error line (shell-count for one of the shell's counts) in this Worker's log with a code the shell files, the error's name, its build and a count, marked guest (nomOS takes
  * a guest's report as unverified: one case per kind, never a flush). No sign-in, so counted
@@ -1482,7 +1482,7 @@ export default {
 /**
  * A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs); undefined when it
  * isn't there. When the bucket can't be asked, a 503: a 404 would tell an open tab that the file is gone for good
- * (src/lib/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
+ * (src/platform/browser/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
  */
 async function keptFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
   if (!env.BUILT_FILES || !HASHED_FILE.test(pathname) || (request.method !== "GET" && request.method !== "HEAD")) return undefined;

@@ -8,7 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { loadAccount } from "../../account/session";
-import { LIVE_FILES, META, HOME_HIDDEN, committed, done, req, store } from "../../lib/db";
+import { LIVE_FILES, META, HOME_HIDDEN, committed, done, req, store } from "../../platform/storage/db";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { onPersonHere, onlyPersonHere, personHere, personKnown } from "../../lib/person-here";
 import { signingIn } from "../../account/sign-in/sign-in";

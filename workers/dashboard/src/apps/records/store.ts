@@ -1,4 +1,4 @@
-import { APPS, committed, done, META, PUBLISHED_PREFIX, req, store, transaction } from "../../lib/db";
+import { APPS, committed, done, META, PUBLISHED_PREFIX, req, store, transaction } from "../../platform/storage/db";
 import { tabMemo } from "../../shell/tabs/tab-memo";
 import { asDidSource, pinnableKey, pinnedSource, pinOf } from "../install/app-source";
 import { type InstalledApp, type UpdateState, type AppSummary, summarize } from "./model";

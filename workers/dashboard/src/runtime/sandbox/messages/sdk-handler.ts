@@ -9,7 +9,7 @@ import { CloudError } from "../../../platform/cloud/request";
 import { driveChange } from "../../../files/listing/cloud-cache";
 import { CLOUD, parseLiveWorkerId } from "../../../lib/live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "../../live-workers/hosts";
-import { fileShellError } from "../../../lib/error-filing";
+import { fileShellError } from "../../../platform/telemetry/error-filing";
 import { ackRemoved, peekRemoved, takeRemoved } from "../../../files/livefile/removal-log";
 import { findLiveWorkerLiveFile, getLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../../../files/livefile/records";
 import { liveFileTitle } from "../../../files/livefile/names";

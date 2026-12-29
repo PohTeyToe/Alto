@@ -2,7 +2,7 @@
 // in over it while the pointer rests at the window's top (layout.tsx).
 import { useSyncExternalStore } from "react";
 import { useIsMobile } from "../../components/panels";
-import { useTitleBar } from "../../lib/alto-desktop";
+import { useTitleBar } from "../../platform/desktop/alto-desktop";
 
 const HOVERS = "(hover: hover)";
 const watchHover = (changed: () => void) => {

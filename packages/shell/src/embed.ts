@@ -189,7 +189,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   // Any other page framed by a site keeps its calls: the site above it is nobody it trusts.
   const nested = window.parent !== window && ownSandbox() !== undefined;
 
-  // The app's error reports, held and sent as Alto's shell sends its own (workers/dashboard/src/lib/error-filing.ts); `host` is the
+  // The app's error reports, held and sent as Alto's shell sends its own (workers/dashboard/src/platform/telemetry/error-filing.ts); `host` is the
   // URL each was filed for. The site's own sendBeacon and keepalive fetches share the page's keepalive budget, which
   // withKeepalive can't count, so a keepalive request that fails goes once more as a plain one. That may send a batch
   // twice: a request that reached the site's server but whose answer was lost fails too.

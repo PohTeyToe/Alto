@@ -64,7 +64,7 @@ import {
   type UpdateEntry,
   type UpdateMode,
 } from "../../../../../packages/app-bundle/src/swbn/updates";
-import { background } from "../../lib/stale-chunks";
+import { background } from "../../platform/browser/stale-chunks";
 import { appManifest } from "../bundles/manifest";
 import { replaceBundle, verifySigned } from "../install/install-bundle";
 import { signedInFetch, CloudError } from "../../platform/cloud/request";

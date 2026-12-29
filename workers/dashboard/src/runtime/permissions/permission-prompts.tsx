@@ -47,7 +47,7 @@ import { FileQuestionDialog } from "../../agents/assistant/file-question";
 import type { StartSheet } from "../../agents/assistant/host-calls";
 import { StartSheetDialog } from "../../agents/assistant/start-sheet";
 import { NotConfirmed } from "../../account/identity/device-key";
-import { useSetUpWords } from "../../lib/mac-app";
+import { useSetUpWords } from "../../platform/desktop/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../../cloud/agents/sessions/protocol";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../../agents/sessions/session-client";
 import { useCloudSignIn } from "../../account/identity/host-accounts";

@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import { appWithBundleId, getApp, updateApp } from "../apps/records/store";
 import { replaced, sameInstall } from "../apps/records/model";
 import { firstPartyDids } from "../../app-moves";
-import { fileRemoveFailed, fileShellTiming } from "./error-filing";
+import { fileRemoveFailed, fileShellTiming } from "../platform/telemetry/error-filing";
 import { liveFilesOf } from "../files/livefile/records";
 import { removeAppWithFiles } from "../files/livefile/remove";
 import { eraseAppData, type EraseMark } from "../runtime/sandbox/erase";

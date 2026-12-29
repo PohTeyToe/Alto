@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
-import { isStaleChunk } from "../lib/chunk-retry";
-import { fileShellError } from "../lib/error-filing";
-import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, noticeAway, offerCurrent, openCurrent } from "../lib/stale-chunks";
+import { isStaleChunk } from "../platform/browser/chunk-retry";
+import { fileShellError } from "../platform/telemetry/error-filing";
+import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, noticeAway, offerCurrent, openCurrent } from "../platform/browser/stale-chunks";
 import { reportMessage, type PartName } from "../platform/telemetry/error-reports";
 import { keepsFocus } from "../runtime/sandbox/frame-focus";
 
@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     if (this.props.onError) return this.props.onError(error);
-    // A lazy part whose chunk failed to load: lib/stale-chunks.ts files it if it should be; the fallback says so.
+    // A lazy part whose chunk failed to load: platform/browser/stale-chunks.ts files it if it should be; the fallback says so.
     if (isStaleChunk(error)) return;
     reportError(error);
   }

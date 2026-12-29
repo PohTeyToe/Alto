@@ -12,7 +12,7 @@ declare global {
 /**
  * The tab's tries (sessionStorage): how many, when the last was, and when the first page began. Each page clears them as it
  * starts, so none is taken for the other's. The shell files them first, else nobody would hear of the wait: each try is a
- * page of its own (src/lib/error-filing.ts tellEntryTries).
+ * page of its own (src/platform/telemetry/error-filing.ts tellEntryTries).
  */
 export const ENTRY_TRIES = "alto:entry-retry";
 /** The tries' pauses, in ms: 15.5 s in all. */
@@ -34,7 +34,7 @@ const SLOW_MS = 8_000;
 // - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
 //   already. It stays until the page draws.
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
-// (src/lib/chunk-retry.ts).
+// (src/platform/browser/chunk-retry.ts).
 export const ENTRY_RETRY = `{
   const KEY = "${ENTRY_TRIES}", PAUSES = ${JSON.stringify(PAUSES)};
   const say = (text) => {

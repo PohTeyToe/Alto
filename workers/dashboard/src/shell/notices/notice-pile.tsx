@@ -8,7 +8,7 @@ import { answerInvite } from "../../files/sharing/invitations";
 import { dismissNotice, loadNotices, type Note } from "./use-notices";
 import { failed } from "../../lib/say";
 import { shownName } from "../../lib/shown-name";
-import { waited } from "../../lib/stale-chunks";
+import { waited } from "../../platform/browser/stale-chunks";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import type { useUpdate } from "../../apps/updates/update";
 import { AppIcon } from "../../components/app-icon";

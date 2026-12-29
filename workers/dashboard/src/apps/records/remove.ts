@@ -1,4 +1,4 @@
-import { APPS, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, transaction } from "../../lib/db";
+import { APPS, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, transaction } from "../../platform/storage/db";
 import { listDevApps } from "../../developer/dev-store";
 import type { LiveFile } from "../../files/livefile/records";
 import { type InstalledApp, movedFromOf, sameInstall, replaced } from "./model";

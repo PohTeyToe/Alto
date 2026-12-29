@@ -40,8 +40,8 @@
 import { getApp, listApps, updateApp } from "../apps/records/store";
 import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { pinOf } from "../apps/install/app-source";
-import { firstToday } from "./daily";
-import { fileShellCount } from "./error-filing";
+import { firstToday } from "../platform/storage/daily";
+import { fileShellCount } from "../platform/telemetry/error-filing";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { hiddenBootFrame } from "../runtime/sandbox/sandbox-frame";
 import { moveDeviceGrants } from "../runtime/permissions/permissions";

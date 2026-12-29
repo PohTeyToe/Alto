@@ -1,4 +1,4 @@
-import { META, REMOVED_PREFIX, committed, req, store } from "../../lib/db";
+import { META, REMOVED_PREFIX, committed, req, store } from "../../platform/storage/db";
 
 /** At most this many removed files wait for an app (the oldest go first): a launch hands them all over. */
 const REMOVED_MAX = 5000;

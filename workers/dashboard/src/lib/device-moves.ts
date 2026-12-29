@@ -21,11 +21,11 @@
 import { getApp, listApps, updateApp } from "../apps/records/store";
 import { movedFromOf, type AppSummary, type InstalledApp } from "../apps/records/model";
 import { loadAccount } from "../account/session";
-import { firstToday } from "./daily";
-import { APPS, KEYS, done, req, transaction } from "./db";
+import { firstToday } from "../platform/storage/daily";
+import { APPS, KEYS, done, req, transaction } from "../platform/storage/db";
 import { listDevApps, moveReleaseKey } from "../developer/dev-store";
 import { carryOver, finish, keptOnHost, moveLock } from "./did-moves";
-import { fileShellCount, fileShellError } from "./error-filing";
+import { fileShellCount, fileShellError } from "../platform/telemetry/error-filing";
 import { freeEverywhere } from "../apps/updates/release-app-tabs";
 import { allLiveFiles } from "../files/livefile/records";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";

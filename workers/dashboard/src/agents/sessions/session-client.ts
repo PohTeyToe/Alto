@@ -6,7 +6,7 @@ import type { BesideFile, ToolAccess } from "../../../../cloud/agents/sessions/p
 import type { SessionPair } from "../../../../cloud/agents/sessions/session-core";
 import { readRefusal } from "../../platform/cloud/refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { limited, type Asked } from "../../lib/answer-limit";
+import { limited, type Asked } from "../../platform/cloud/answer-limit";
 import { hostSessionCall } from "../../runtime/live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { HOST_ID } from "../../../../cloud/agents/sessions/protocol";
@@ -14,7 +14,7 @@ import { isConversation } from "../../../../cloud/agents/sessions/hidden";
 import { signHide, signResume, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
 import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
 import { appOn, resumeAsSent, startAsSent, type EndedWhy, type HostResume, type HostStart } from "../../../../cloud/agents/sessions/protocol";
-import { ShellError } from "../../lib/shell-error";
+import { ShellError } from "../../platform/telemetry/shell-error";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
