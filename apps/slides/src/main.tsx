@@ -19,14 +19,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
-import { isTitle, slideAt, split, titleOf } from "../shared/deck";
+import { isTitle, lf, slideAt, split, titleOf } from "../shared/deck";
 import type { Commands, State } from "../backend/src/host";
 import { conflicts, lineRanges, rebase, restore, shiftRanges, slideAfter, type Range } from "./merge";
 
 const SAVE_MS = 400;
-
-/** The deck as the text box has it: a textarea reads every line break as \n, so its offsets count them so. */
-const lf = (text: string) => text.replace(/\r\n?/g, "\n");
 
 
 /** The LiveWorker refused a save over a revision that isn't the deck's any more (host.ts, `conflict`). */

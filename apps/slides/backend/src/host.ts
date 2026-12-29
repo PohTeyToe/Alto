@@ -31,7 +31,7 @@ import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, t
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "../../shared/deck";
+import { leftOpen, lf, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "../../shared/deck";
 import { Saves } from "alto-ui/saves-host";
 
 /**
@@ -77,7 +77,7 @@ const MAX_CHARS = 200_000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** The file's deck, in its SQLite: one row. */
+/** The file's deck, in its SQLite: one row. Its lines end in \n (lf); those of one kept before that are made so as it is read. */
 export class Store {
   /** Which saves of each page the deck took (State's `saves`). */
   readonly saves: Saves;
@@ -105,7 +105,7 @@ export class Store {
 
   get(): State {
     const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
-    const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
+    const state: State = row ? { text: lf(String(row.text)), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
     state.saves = this.saves.all();
     const [r] = this.#sql(`SELECT rev, over, from_rev, revs, at FROM replaced WHERE id = 1`);
     if (r) {
@@ -120,7 +120,7 @@ export class Store {
   /** The deck from before agents' latest run of changes, whole. */
   beforeAgents(): { rev: number; over: number; text: string } | undefined {
     const [g] = this.#sql(`SELECT text, rev, over FROM before_agents WHERE id = 1`);
-    return g && { text: String(g.text), rev: Number(g.rev), over: Number(g.over) };
+    return g && { text: lf(String(g.text)), rev: Number(g.rev), over: Number(g.over) };
   }
 
   /** Keeps `text`, revision `rev`, as the deck agents' changes replaced, up to revision `over`: the last run only. */
@@ -138,7 +138,7 @@ export class Store {
   /** The version replaced last, whole. */
   replaced(): { rev: number; over: number; text: string; won?: string } | undefined {
     const [r] = this.#sql(`SELECT text, rev, over, won FROM replaced WHERE id = 1`);
-    return r ? { text: String(r.text), rev: Number(r.rev), over: Number(r.over), ...(r.won != null && { won: String(r.won) }) } : undefined;
+    return r ? { text: lf(String(r.text)), rev: Number(r.rev), over: Number(r.over), ...(r.won != null && { won: lf(String(r.won)) }) } : undefined;
   }
 
   /**
@@ -187,17 +187,15 @@ function mustWrite(ctx: StatewireHost.Ctx) {
 /** A slide's Markdown from a command: text that is one slide, not several. */
 function oneSlide(markdown: unknown): string {
   if (typeof markdown !== "string") reject("Send the slide's Markdown as `markdown`.", "invalid");
-  const parts = split(markdown as string);
+  const parts = split(lf(markdown as string));
   if (parts.length > 1) reject("A slide can't hold a `---` line after a blank line: that starts another slide. Add each slide on its own, or write the whole deck.", "several-slides");
   const text = parts[0]?.text ?? "";
-  if (leftOpen(text)) reject("The slide ends in a code block that isn't closed, so what follows would read as code. Close it with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
+  if (leftOpen(text)) reject("A code block in the slide isn't closed, so what follows it may read as code. Close each with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
   return text;
 }
 
 /** `deck` with its characters from `from` to `to` replaced by `text`. */
 function splice(deck: string, from: number, to: number, text: string) {
-  // An inserted LF would join the separator's lone CR and lose the blank line before the slide.
-  if (deck[from - 1] === "\r" && text.startsWith("\n")) text = "\r" + text;
   return deck.slice(0, from) + text + deck.slice(to);
 }
 
@@ -264,6 +262,7 @@ const SlidesHost = resource((file: SlidesFile) => {
   function save(ctx: StatewireHost.Ctx, text: string, rev?: number, replacing?: Replacing | number | boolean): { rev: number } {
     mustWrite(ctx);
     if (typeof text !== "string") reject("Send the deck's Markdown as `text`.", "invalid");
+    text = lf(text);
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
     // First: an agent's write sent again after its answer was lost is done, whatever revision it names.
     if (text === state.text) return { rev: state.rev };
@@ -273,8 +272,8 @@ const SlidesHost = resource((file: SlidesFile) => {
     state.text = saved.text;
     state.rev = saved.rev;
     state.at = saved.at;
-    // Its lines are offsets in the deck it was saved over, so they hold only with `rev` (and a deck the page reads as it is).
-    const lines = rev !== undefined && !was.text.includes("\r") ? replacedLines(replacing, was) : undefined;
+    // Its lines are offsets in the deck it was saved over, so they hold only with `rev`.
+    const lines = rev !== undefined ? replacedLines(replacing, was) : undefined;
     const from = lines
       ? lines.revs[0]! - 1
       : typeof replacing === "number" && Number.isFinite(replacing)
@@ -367,7 +366,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     const slides = split(state.text);
     const revs = slideRevs(slides, state.rev);
     const there = slides[slide - 1];
-    if (there && mayGo({ text: there.text, rev: revs[slide - 1]!, more: true }, rev, to === undefined ? undefined : split(to)[0]?.text)) return;
+    if (there && mayGo({ text: there.text, rev: revs[slide - 1]!, more: true }, rev, to === undefined ? undefined : split(lf(to))[0]?.text)) return;
     const at = revs.indexOf(rev) + 1;
     const mine = at ? ` The one you read is slide ${at} now.` : "";
     if (!Number.isSafeInteger(slide) || slide < 1 || slide > slides.length) reject(`There is no slide ${slide}: the deck has ${slides.length}, numbered from 1.${mine}`, at ? "stale" : "not-found");

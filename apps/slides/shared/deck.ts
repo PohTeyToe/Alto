@@ -1,10 +1,11 @@
 // A deck is Markdown: a line of `---` with a blank line before it starts the next slide, as in Marp and reveal.js. The
 // blank line is what tells a slide break from a setext heading ("Title" over "---" is an h2, as in any Markdown), and a
-// `---` inside a fenced code block is code. The LiveWorker (host.ts) and the page both read decks with these.
+// `---` inside a fenced code block is code. The LiveWorker (host.ts) and the page both read decks with these, whose lines
+// end in \n: both make them so where a text comes in (lf).
 
 import { markOf } from "alto-ui/as-seen";
 import { tooMuch } from "alto-ui/markdown-limits";
-import { Lexer, Parser } from "marked";
+import { Lexer, Parser, TextRenderer, type Token, type Tokens } from "marked";
 
 interface Slide {
   /** The slide's Markdown, without the blank lines around it. */
@@ -17,6 +18,9 @@ interface Slide {
 /** What goes between two slides when a slide is added. */
 export const SEPARATOR = "\n\n---\n\n";
 
+/** `text` with each of its lines ended by \n, as a textarea has them. */
+export const lf = (text: string) => text.replace(/\r\n?/g, "\n");
+
 interface Fence {
   mark: string;
   indent: number;
@@ -28,18 +32,11 @@ const ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| |$)/;
 const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/;
 const CLOSE = /^( *)(`{3,}|~{3,})\s*$/;
 const BREAK = /^---[ \t]*$/;
-const EOL = /\r\n?|\n/;
 
 /** `line` with its tabs as spaces: Markdown counts indentation in columns, including the space after a list marker. */
 const columns = (line: string) => (line.includes("\t") ? line.split("\t").reduce((left, right) => left + " ".repeat(4 - (left.length % 4)) + right) : line);
 
-/** The open code fence that `line` is still under: one in a list item ends with the item, at a line indented less than the item's text. */
-function fenceAt(fence: Fence | undefined, line: string): Fence | undefined {
-  if (!fence?.indent || !line.trim()) return fence;
-  return columns(line).search(/[^ ]/) < fence.indent ? undefined : fence;
-}
-
-/** The code fence open after `line`, given the one open before it (undefined: none): split and titleOf both read code this way. */
+/** The code fence open after `line`, given the one open before it (undefined: none). */
 function fenceAfter(fence: Fence | undefined, line: string): Fence | undefined {
   if (!line.includes("```") && !line.includes("~~~")) return fence;
   line = columns(line);
@@ -72,7 +69,7 @@ function closesIn(item: number, mark: string, lines: readonly string[], at: numb
   return false;
 }
 
-export const trimLeadingBlankLines = (text: string) => text.replace(/^(?:[ \t]*[\r\n])+/, "");
+export const trimLeadingBlankLines = (text: string) => text.replace(/^(?:[ \t]*\n)+/, "");
 const tidy = (text: string) => trimLeadingBlankLines(text).trimEnd();
 
 /** The deck's slides (split), and whether a code block is open at its end. */
@@ -86,11 +83,9 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
   let closes: boolean | undefined;
   let blank = true;
   let at = 0;
-  const lines = deck.split(EOL);
-  for (const [i, line] of lines.entries()) {
-    // The tools splice the original deck, where a CRLF takes two characters.
-    const end = at + line.length;
-    const next = Math.min(end + (deck.startsWith("\r\n", end) ? 2 : 1), deck.length);
+  const all = deck.split("\n");
+  for (const [i, line] of all.entries()) {
+    const next = Math.min(at + line.length + 1, deck.length);
     if (line.trim()) {
       const text = columns(line);
       if (text.search(/[^ ]/) < item) {
@@ -106,7 +101,7 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
     }
     fence = fenceAfter(fence, line);
     // A break ends a list, and with it the code block somebody left open in its item.
-    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, lines, i + 1))))) {
+    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, all, i + 1))))) {
       fence = undefined;
       item = 0;
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
@@ -126,15 +121,29 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
  */
 export const split = (deck: string): Slide[] => (deck.trim() ? read(deck).slides : []);
 
+/** A slide's blocks as Markdown has them, and the reader, which knows the addresses named under the text. None for more than the page draws. */
+function blocksOf(slide: string): { reader: Lexer; blocks: Token[] } {
+  const reader = new Lexer({ gfm: true });
+  return { reader, blocks: tooMuch(slide) ? [] : reader.blockTokens(slide) };
+}
+
+/** Whether a code block that a fence starts has the fence that ends it. */
+function closed({ raw }: Token): boolean {
+  const mark = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
+  // Without a fence it is code by its indentation.
+  if (!mark) return true;
+  const [, ...rest] = raw.trimEnd().split("\n");
+  return CLOSE.exec(rest.at(-1) ?? "")?.[2]!.startsWith(mark) ?? false;
+}
+
 /**
- * Whether a slide's code block is still open at its end, as split reads it or as Markdown does. Split takes a closing
- * fence that isn't indented as its list is; in Markdown that one opens a block, and the page draws the rest as code.
+ * Whether a code block in a slide isn't closed, as split reads it or as Markdown does. Split takes a closing fence that
+ * isn't indented as its list is; in Markdown the block ends with the list's item, and that fence opens another.
  */
 export function leftOpen(slide: string): boolean {
-  if (read(slide).open) return true;
-  if (tooMuch(slide)) return false;
-  // A block open at the end takes in a rule put after it.
-  return new Lexer({ gfm: true }).blockTokens(`${slide.replace(/\r\n?/g, "\n")}\n\n---`).at(-1)?.type === "code";
+  const open = (block: Token): boolean =>
+    block.type === "code" ? !closed(block) : block.type === "list" ? (block as Tokens.List).items.some(open) : block.type === "blockquote" || block.type === "list_item" ? !!block.tokens?.some(open) : false;
+  return read(slide).open || blocksOf(slide).blocks.some(open);
 }
 
 /**
@@ -157,37 +166,32 @@ export function slideAt(slides: readonly Slide[], offset: number): number {
   return index;
 }
 
-const ATX = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
-const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
-/** A line that starts a block other than a paragraph, so an underline under it isn't a heading's. */
-const NOT_PARAGRAPH = /^ {0,3}(?:[-*+][ \t]|\d+[.)][ \t]|[>|#])/;
-
 const parser = new Parser();
-
-/** Read the link's words and keep punctuation inside code, even where it would otherwise be Markdown. */
-function plain(heading: string): string | undefined {
-  if (tooMuch(heading)) return undefined;
-  return parser.parseInline(Lexer.lexInline(heading), parser.textRenderer).trim() || undefined;
-}
-
-/** The slide's first heading (`# Title`, or `Title` over `===` or `---`), as plain text, or undefined. */
-export function titleOf(slide: string): string | undefined {
-  let fence: Fence | undefined;
-  let paragraph: string[] = [];
-  for (const raw of slide.split(EOL)) {
-    const inCode = fenceAt(fence, raw);
-    fence = fenceAfter(inCode, raw);
-    if (inCode || fence) {
-      paragraph = [];
-      continue;
-    }
-    // ATX backtracks quadratically on a long run of spaces.
-    const line = raw.slice(0, 500);
-    const heading = ATX.exec(line)?.[1] ?? (paragraph.length && UNDERLINE.test(line) ? paragraph.join(" ") : undefined);
-    if (heading) return plain(heading);
-    paragraph = line.trim() && !NOT_PARAGRAPH.test(line) ? [...paragraph, line.trim()] : [];
+/** The characters written by name that a heading is likely to have. marked leaves them as they are written. */
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", copy: "©", reg: "®", trade: "™" };
+const named = (text: string) =>
+  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (as, ten?: string, hex?: string, name?: string) => {
+    if (name) return Object.hasOwn(NAMED, name) ? NAMED[name]! : as;
+    const code = ten ? Number(ten) : parseInt(hex!, 16);
+    return code && code <= 0x10ffff ? String.fromCodePoint(code) : as;
+  });
+/** A heading's words, without its marks. In code a character's name stays as it is written. */
+class Words extends TextRenderer {
+  text({ text }: { text: string }) {
+    return named(text);
   }
-  return undefined;
+  br() {
+    return " ";
+  }
+}
+const words = new Words();
+
+/** The slide's first heading, as plain text, or undefined. */
+export function titleOf(slide: string): string | undefined {
+  const { reader, blocks } = blocksOf(slide);
+  const heading = blocks.find((block): block is Tokens.Heading => block.type === "heading" && !!block.text);
+  if (!heading) return undefined;
+  return parser.parseInline(reader.inlineTokens(heading.text.slice(0, 500)), words).replace(/\s+/g, " ").trim() || undefined;
 }
 
 /**
@@ -195,9 +199,7 @@ export function titleOf(slide: string): string | undefined {
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  if (tooMuch(slide)) return false;
-  const blocks = new Lexer({ gfm: true }).blockTokens(slide.replace(/\r\n?/g, "\n"));
-  const [heading, ...body] = blocks.filter((block) => block.type !== "space");
+  const [heading, ...body] = blocksOf(slide).blocks.filter((block) => block.type !== "space");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
   if (body.some((block) => block.type !== "paragraph")) return false;
   const lines = body.flatMap((block) => block.raw.trimEnd().split("\n"));

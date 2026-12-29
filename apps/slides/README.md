@@ -12,8 +12,8 @@ is code. An h1 (`# Title` or `Title` over `===`) with up to two short lines of p
   sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide. Thumbnail labels and
   the titles agents get from `read` use the first heading's text, keeping link labels and literal punctuation in code.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
-  every change. `shared/deck.ts` splits it into slides for both sides. The page and tools count CR, CRLF and LF
-  as one line break each, even in the same deck. Agents use its MCP tools: `read`, `write`
+  every change. `shared/deck.ts` splits it into slides for both sides. It is kept with LF line breaks, whatever a
+  tool wrote. Agents use its MCP tools: `read`, `write`
   (the whole deck, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
   number and the slide's own `rev` from `read`, so never another slide than the one they read), and `wait_for_events` for `changed`.
 
