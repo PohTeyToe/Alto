@@ -299,14 +299,15 @@ const elevenlabs: VoiceProvider = {
     });
     worklet.port.start();
 
+    const trackEnded = () => ctx.track.readyState === "ended";
     const connect = async () => {
-      if (stopped || ctx.track.readyState === "ended") return;
+      if (stopped || trackEnded()) return;
       const res = await fetch(TOKEN_URL, { method: "POST", headers: { "xi-api-key": key } });
       if (res.status === 401 || res.status === 403)
         throw new CapabilityError("not-configured", `ElevenLabs refused the key in ${VOICE_SETTINGS} (it needs Speech to Text access).`);
       if (!res.ok) throw new CapabilityError("provider", `ElevenLabs didn't give a transcription token (${res.status}).`);
       const { token } = (await res.json()) as { token: string };
-      if (stopped || ctx.track.readyState === "ended") return;
+      if (stopped || trackEnded()) return;
       const params = new URLSearchParams({
         model_id: "scribe_v2_realtime",
         audio_format: "pcm_16000",
