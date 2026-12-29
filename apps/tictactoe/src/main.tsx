@@ -14,7 +14,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { again, play, type State } from "../backend/src/game";
+import { again, play, type State } from "../shared/game";
 import type { Commands } from "../backend/src/host";
 
 

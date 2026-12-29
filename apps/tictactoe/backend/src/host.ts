@@ -23,7 +23,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { again, drawn, fresh, play, type Mark, type State } from "./game";
+import { again, drawn, fresh, play, type Mark, type State } from "../../shared/game";
 
 export type { State };
 export type Commands = {
