@@ -5,9 +5,10 @@
 //   localStorage    alto:key-ask:<token>   what the page shows, once: only a page Alto asked for has a field
 //   BroadcastChannel alto:key:<token>      the window's answer: { key }, or { closed } as it goes
 //   sessionStorage  alto:key-answer        this tab's answer, { token, key }, until Alto is back and takes it
-//   sessionStorage  alto:key-resume        what to do with it then, { token, then }: the page that asked is gone
+//   sessionStorage  alto:key-resume        what to do with it then, and for whom, { token, then, who }: the page that asked is gone
 import { isIos, isStandalone } from "../shell/pwa";
 import { altoDesktop } from "../platform/desktop/alto-desktop";
+import { accountNow, loadAccount, type Account } from "./session";
 
 export const KEY_PATH = "/settings/key/";
 export const ASK = "alto:key-ask:";
@@ -63,7 +64,7 @@ export function askKey(label: string, then: KeyThen): KeyAsked {
   const opened = (isIos() && isStandalone()) || altoDesktop() ? null : window.open(address, "_blank", `popup,width=${WIDTH},height=${HEIGHT},left=${left},top=${top}`);
   if (!opened) {
     ask(true);
-    sessionStorage.setItem(RESUME, JSON.stringify({ token, then }));
+    sessionStorage.setItem(RESUME, JSON.stringify({ token, then, who: person(accountNow()) }));
     const key = new Promise<string>((got) => waiting.set(token, got));
     location.assign(address);
     return { key, window: false, close: () => {} };
@@ -88,13 +89,13 @@ export function askKey(label: string, then: KeyThen): KeyAsked {
 /** Alto is back in a tab that went to the page: the key goes to who asked, if that page is still here, else by what it left. */
 export function keyBack(): void {
   const answer = take<{ token: string; key: string }>(sessionStorage, ANSWER);
-  const resume = take<{ token: string; then: KeyThen }>(sessionStorage, RESUME);
+  const resume = take<{ token: string; then: KeyThen; who: string | null }>(sessionStorage, RESUME);
   if (!resume) return;
   const asked = waiting.get(resume.token);
   waiting.delete(resume.token);
   if (!answer || answer.token !== resume.token) return;
   if (asked) return asked(answer.key);
-  void save(resume.then, answer.key).then(
+  void save(resume.then, answer.key, resume.who).then(
     () => tell(resume.then.kind === "ai" ? "The key is saved." : "The connection is added."),
     (e: unknown) => tell(`The key wasn't saved. ${e instanceof Error ? e.message : String(e)}`),
   );
@@ -103,11 +104,16 @@ window.addEventListener("pageshow", (e) => e.persisted && keyBack());
 
 const tell = (words: string) => void import("../platform/browser/stale-chunks").then((m) => m.notice(words, { label: "OK", run: () => {} }));
 
-async function save(then: KeyThen, key: string): Promise<void> {
+/** Who is signed in, or null: a key is saved only for who asked. */
+const person = (account: Account) => (account.status === "signed-in" ? account.user.id : null);
+
+async function save(then: KeyThen, key: string, who: string | null): Promise<void> {
+  const account = await loadAccount();
+  if (person(account) !== who) throw new Error("Somebody else is signed in now.");
   if (then.kind === "connection") return void (await (await import("./connections/connections-account")).addWithKey(then.target, key, then.host));
   const { saveAiSettings } = await import("../runtime/capabilities/settings");
   if (then.field === "elevenlabsKey") return saveAiSettings({ elevenlabsKey: key });
   // The account's, for somebody signed in (Settings' AiKeyField).
-  if ((await (await import("./session")).loadAccount()).status === "signed-in") return (await import("../runtime/capabilities/ai-account")).saveCloudKey(key);
+  if (account.status === "signed-in") return (await import("../runtime/capabilities/ai-account")).saveCloudKey(key);
   return saveAiSettings({ anthropicKey: key });
 }

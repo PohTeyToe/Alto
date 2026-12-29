@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { ANSWER, ASK, CHANNEL, take, type KeyAsk } from "../account/key-ask";
 import { pillButton } from "../components/button";
 
@@ -15,14 +16,18 @@ export function KeyPage() {
   });
   const [ask] = useState(() => (token && window.top === window ? take<KeyAsk>(localStorage, ASK + token) : undefined));
   const [key, setKey] = useState("");
+  // Left once, it has nothing more to fill in, also when the browser shows it again as it was (Forward).
+  const [over, setOver] = useState(false);
   const [channel] = useState(() => (ask && !ask.tab ? new BroadcastChannel(CHANNEL + token) : undefined));
   // Closed by its own button: who asked hears that too.
   useEffect(() => {
     const gone = () => channel?.postMessage({ closed: true });
+    const again = (e: PageTransitionEvent) => e.persisted && setOver(true);
     window.addEventListener("pagehide", gone);
-    return () => window.removeEventListener("pagehide", gone);
+    window.addEventListener("pageshow", again);
+    return () => (window.removeEventListener("pagehide", gone), window.removeEventListener("pageshow", again));
   }, [channel]);
-  if (!ask) {
+  if (!ask || over) {
     return (
       <main className="flex flex-col gap-2 p-5 text-ui leading-ui text-muted-foreground">
         <p className="m-0">Nothing to fill in here. Alto opens this page when it asks you for a key.</p>
@@ -30,6 +35,7 @@ export function KeyPage() {
     );
   }
   const leave = (answer?: string) => {
+    flushSync(() => (setKey(""), setOver(true)));
     if (channel) {
       // Who asked closes the window as the answer comes; by itself if that page is gone.
       channel.postMessage(answer === undefined ? { closed: true } : { key: answer });
