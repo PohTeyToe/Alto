@@ -60,8 +60,11 @@ function onAgentsMessage(e: MessageEvent) {
 
 /** The pauses before the watch is asked for again after Alto couldn't answer it, the last one from then on. */
 const WATCH_AGAIN_MS = [1_000, 2_000, 5_000, 15_000, 30_000, 60_000];
-/** What asking again won't change: the person said no, or there is no Alto or no file to watch here. */
-const WATCH_OVER = new Set(["denied", "no-file", "unsupported", "no-shell"]);
+/**
+ * What asking again won't change: the person said no, there is no Alto or no file to watch here, the app's manifest
+ * doesn't name "agents", or the page is one Alto lets do no such thing (a file shown inside another app, a picture of one).
+ */
+const WATCH_OVER = new Set(["denied", "no-file", "unsupported", "no-shell", "not-declared", "read-only", "unavailable"]);
 /** The watch asked for now: one that was stopped since, or replaced, counts for nothing when its answer comes. */
 let watching = 0;
 let watchAgain: ReturnType<typeof setTimeout> | undefined;
