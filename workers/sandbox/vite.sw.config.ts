@@ -35,9 +35,9 @@ function bootDigests(): Plugin {
     name: "alto-boot-digests",
     configResolved: (config) => void (outDir = config.build.outDir),
     transform(code, id) {
-      if (!id.endsWith("/sandbox/src/sw.ts")) return undefined;
+      if (!id.endsWith("/sandbox/src/sw/boot-cache.ts")) return undefined;
       const fallback = 'typeof __ALTO_BOOT_DIGESTS__ === "undefined" ? {} : __ALTO_BOOT_DIGESTS__';
-      if (!code.includes(fallback)) throw new Error(`workers/sandbox/src/sw.ts no longer reads ${fallback}`);
+      if (!code.includes(fallback)) throw new Error(`workers/sandbox/src/sw/boot-cache.ts no longer reads ${fallback}`);
       return code.replace(fallback, JSON.stringify(digests()));
     },
   };
