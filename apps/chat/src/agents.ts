@@ -96,6 +96,16 @@ export interface Thread {
   /** How it runs, chosen in Alto's own window as it starts. */
   mode: "acts on its own" | "asks first";
   messages: Message[];
+  /** Messages that aren't here but on the computer, each by the one they stand before. */
+  older?: Older[];
+}
+export interface Older {
+  /** The id of the message right after them. */
+  before: string;
+  count: number;
+  loading: boolean;
+  /** Asks for the newest of them. */
+  load(): void;
 }
 /**
  * A query's answer as it is now: what @statewire/query's useStatewireQuery(client, name, …) gives, so that hook takes

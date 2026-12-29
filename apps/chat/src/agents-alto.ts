@@ -3,12 +3,14 @@
 // "thread" and "agents" (@statewire/query). Where Alto doesn't offer it, there are no computers, and nothing of it shows. What
 // comes is kept in this page's memory alone, and only while it is shown. What the person writes goes to Alto, which signs it.
 import { alto } from "@alto-os/sdk";
-import type { Agent, Answer, Source, Thread } from "./agents";
+import type { Agent, Answer, Message, Older, Source, Thread } from "./agents";
 
 const { hosts } = alto.experimental;
 
 /** What harness-launcher answers "thread" with: an older one says nothing of what it takes, which is nothing. */
-type Told = Pick<Thread, "id" | "harness" | "status" | "messages"> & Partial<Thread>;
+type Told = Omit<Pick<Thread, "id" | "harness" | "status"> & Partial<Thread>, "messages" | "older"> & { messages: (Message | Gap)[] };
+/** A place in a long conversation where messages are missing, as Query puts it among them. */
+type Gap = { readonly count: number; readonly loading: boolean; readonly load: (from?: "start" | "end") => void };
 
 /** Alto may list them again in a while; for any other reason it won't. */
 const PASSES = new Set(["try-again", "too-many"]);
@@ -18,6 +20,23 @@ const FIXED_THERE = new Set(["not-paired", "not-allowed", "needs-update"]);
 const FIXED_MS = 10_000;
 const READ_ONLY: Pick<Thread, "can" | "mode" | "queued"> = { can: { send: false, interrupt: false, answer: false, model: false }, mode: "acts on its own", queued: [] };
 const EMPTY: Thread = { id: "", title: "", harness: "", status: "idle", messages: [], ...READ_ONLY };
+
+/** The messages that are here, and beside them where some are missing. */
+function whole({ messages: all, ...about }: Told): Thread {
+  const messages: Message[] = [];
+  const older: Older[] = [];
+  let gap: Gap | undefined;
+  for (const m of all) {
+    if ("load" in m) {
+      gap = m;
+      continue;
+    }
+    if (gap) older.push({ before: m.id, count: gap.count, loading: gap.loading, load: gap.load });
+    gap = undefined;
+    messages.push(m);
+  }
+  return { title: "", ...READ_ONLY, ...about, messages, ...(older.length && { older }) };
+}
 
 /** Asks `host` one thing, until what it gives back is called. */
 function ask<Data>(host: string, name: string, tell: (now: Answer<Data>) => void): () => void {
@@ -68,7 +87,7 @@ export const fromAlto: Source = {
     ask<Told>(host, "thread", (now) => {
       // It shows by itself once an agent there has one.
       if (now.status === "ended" && now.reason === "no-conversation") tell({ status: "live", data: EMPTY });
-      else tell(now.data ? { status: now.status, data: { title: "", ...READ_ONLY, ...now.data } } : now);
+      else tell(now.data ? { status: now.status, data: whole(now.data) } : now);
     }),
   start: hosts.start,
   send: hosts.send,

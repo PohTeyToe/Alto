@@ -8,8 +8,8 @@ import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01I
 import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
-import { useLayoutEffect, useRef, useState } from "react";
-import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type Older, type TextPart, type Model, type Thread, type Watched as Now, type Refusal } from "./agents";
 import { Picker, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
@@ -154,6 +154,28 @@ function Box({ host, thread, hosts = [host], onElsewhere, onProblem }: { host: H
 }
 
 /** The same, from the query's answer as it is `now`. */
+/** Messages that are still on the computer: they come as the person nears them, or at a press. */
+function Earlier({ older, root }: { older: Older; root: React.RefObject<HTMLDivElement | null> }) {
+  const row = useRef<HTMLLIElement>(null);
+  /** How many there were as they were last asked for: a load that brought none isn't asked for again but by a press. */
+  const asked = useRef<number>(undefined);
+  useEffect(() => {
+    if (older.loading || asked.current === older.count) return;
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e!.isIntersecting || asked.current === older.count) return;
+      asked.current = older.count;
+      older.load();
+    }, { root: root.current, rootMargin: "600px 0px" });
+    seen.observe(row.current!);
+    return () => seen.disconnect();
+  }, [older.loading, older.count, older.before]);
+  return (
+    <li ref={row} className="chat-earlier" role="status">
+      {older.loading ? <ShimmerText>Loading earlier messages</ShimmerText> : <button type="button" onClick={() => older.load()}>{older.count === 1 ? "1 earlier message" : `${older.count.toLocaleString("en-US")} earlier messages`}</button>}
+    </li>
+  );
+}
+
 export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; now: Now; onProblem: Told } & Elsewhere) {
   const { data, status } = now;
   const box = useRef<HTMLDivElement>(null);
@@ -162,21 +184,29 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
   useLayoutEffect(() => {
     if (there) foot.toFoot();
   }, [there]);
-  // What the person sends takes them back to the newest words.
-  const count = data && data.messages.filter((m) => m.role === "user").length + data.queued.length;
+  // What the person sends takes them back to the newest words; earlier ones that come in don't.
+  const sent = data && (data.queued.at(-1)?.id ?? data.messages.findLast((m) => m.role === "user")?.id);
   useLayoutEffect(() => {
-    if (count) foot.toFoot();
-  }, [count]);
+    if (sent) foot.toFoot();
+  }, [sent]);
+  // What was at the top stays where it was on the screen as earlier messages come in above it.
+  const top = useRef<{ el: HTMLElement; at: number }>(undefined);
+  useLayoutEffect(() => {
+    const was = top.current;
+    if (was?.el.isConnected && box.current) box.current.scrollTop += was.el.offsetTop - was.at;
+    const el = box.current?.querySelector<HTMLElement>("ol > li:not(.chat-earlier)");
+    top.current = el ? { el, at: el.offsetTop } : undefined;
+  });
   // Every hook is above: what follows leaves early, and may not be so on the next draw.
   if (status === "ended") return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Chat can't read the agents on ${host.name}`}>{now.message}</Notice></div></div>;
   if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
   return (
     <>
-    <div className="chat-scroll" ref={box} {...foot.handlers}>
+    <div className="chat-scroll" style={{ overflowAnchor: data?.older ? "none" : undefined }} ref={box} {...foot.handlers}>
       <SkeletonReveal loading={!data} skeleton={<Wait />}>
         {data && (
           <ol className="chat-messages" aria-label={data.title}>
-            {data.messages.map((m) => <Said key={m.id} message={m} />)}
+            {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
             {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
             {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this computer, not ones started in a terminal there.</Notice></li>}

@@ -379,6 +379,25 @@
   max-width: 320px;
 }
 /* Under a message to an agent that hasn't read it yet. */
+/* Where earlier messages of an agent's conversation are still on its computer. */
+.chat-earlier {
+  display: grid;
+  justify-items: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.chat-earlier > button {
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-earlier > button:hover {
+  color: var(--ink);
+}
 .chat-asked > small {
   color: var(--ink-3);
   font-size: 12px;
