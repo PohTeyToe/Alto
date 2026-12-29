@@ -1,7 +1,7 @@
 // Alto's Discord gate: while it's on, anyone may sign up, and using Alto signed in takes being in Alto's Discord server.
 // Signed out, Alto works on the device without it. One
 // switch, the dashboard's ALTO_DISCORD_GATE (workers/dashboard/wrangler*.jsonc), turns it all on or off: the dashboard
-// gates pages and the shell's API calls itself (workers/dashboard/discord-gate.ts), and sends DISCORD_GATE on the
+// gates pages and the shell's API calls itself (workers/dashboard/worker/sign-in/discord-gate.ts), and sends DISCORD_GATE on the
 // requests whose sign-in only the cloud sees (CLIs, agents' refreshes, Agentbase hosts), as it does members-only's.
 //
 // Each Alto account links one Discord account, by Discord's OAuth (scopes identify and guilds.join): the dashboard's

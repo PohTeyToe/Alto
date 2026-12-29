@@ -21,7 +21,7 @@
 import { cookieOf, cookiePairs } from "../cloud/identity/auth/cookies";
 import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/identity/oauth/sign-in";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
-import aui from "./aui.json";
+import aui from "./worker/aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
@@ -44,7 +44,7 @@ import { cutAnswer, isRestart } from "../cloud/runtime/runner/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
-import { signInUnread, signInUnsure } from "./sign-in-state";
+import { signInUnread, signInUnsure } from "./worker/sign-in/sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { sessionOfPath } from "../cloud/agents/sessions/protocol";
@@ -59,7 +59,7 @@ import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatClou
 import { guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "./guest";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
-import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
+import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./worker/sign-in/discord-gate";
 import { DISCORD_GATE, DISCORD_INVITE } from "../cloud/integrations/discord";
 import { HASHED_FILE } from "./built-files";
 

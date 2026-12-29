@@ -4,7 +4,7 @@
 // DBAT (/dbat/*) and host-owned sign-in (/dbcr/*).
 //
 // Sign-in goes through staging accounts (https://accounts.aui.dev) as the origin client http://localhost:10031
-// (workers/dashboard/aui.json, environment dev): accounts takes a localhost origin without registration, on its
+// (workers/dashboard/worker/aui.json, environment dev): accounts takes a localhost origin without registration, on its
 // development issuer only, and asks the person to authorize it at each sign-in. Not the registered appos-dev client,
 // which would skip that page: accounts gives a dev client only http://localhost:3000 to 3009, where accounts and the
 // other dashboards run, and the relay, the CLI and the docs name :10031. Staging lets in only addresses in its

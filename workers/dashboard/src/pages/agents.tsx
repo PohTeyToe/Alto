@@ -188,7 +188,7 @@ function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => 
   return state;
 }
 
-/** Alto's Discord gate, once more: on to `return` for someone who is in, else its page, whose button joins (workers/dashboard/discord-gate.ts). */
+/** Alto's Discord gate, once more: on to `return` for someone who is in, else its page, whose button joins (workers/dashboard/worker/sign-in/discord-gate.ts). */
 const DISCORD_CHECK = "/api/auth/discord/check?return=/agents";
 /** Why it couldn't be read, with the way in for someone who isn't in Alto's Discord yet. */
 function ReadError({ error, code, className = "" }: { error?: string; code?: string; className?: string }) {
