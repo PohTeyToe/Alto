@@ -939,7 +939,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   }
   const { session, setCookies, unread: unknown } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
-  // So do apps' DID moves (workers/cloud/did-moves.ts): every device follows them, signed in or not;
+  // So do apps' DID moves (workers/cloud/identity/did/did-moves.ts): every device follows them, signed in or not;
   // and the Alto Recovery Log (workers/cloud/recovery-log.ts), which anyone may read and check.
   // Reading them, that is: a person's upload of one takes their sign-in, and so the gates.
   const open = (url.pathname.startsWith("/api/cloud/bundles/") && !write) || url.pathname === "/api/cloud/did-moves" || /^\/api\/cloud\/recovery-log(\/|$)/.test(url.pathname);

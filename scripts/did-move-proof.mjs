@@ -1,7 +1,7 @@
 // The AltoMovedTo entry an app's old DID document carries to move the app to another DID (AUI-1063,
 // packages/app-bundle/src/swbn/identity.ts), with its proof: a P-384 (or legacy Ed25519) signature by one of the old
 // DID's assertion keys over moveStatement(old, new) (identity.ts). Alto's host takes no move without it
-// (workers/cloud/did-moves.ts): it lets every install's old copy check the move after the old document is gone, so the
+// (workers/cloud/identity/did/did-moves.ts): it lets every install's old copy check the move after the old document is gone, so the
 // old host can be retired once the move commits.
 //
 //   node scripts/did-move-proof.mjs --key <pem> <old DID> <new DID>

@@ -12,7 +12,7 @@
 //                                        proofs there already stay as they are. ALTO_APPS_MOVED is "1" in
 //                                        workers/dashboard/wrangler.jsonc, so LANDING A PROOF STARTS THAT APP'S MOVE: its
 //                                        old document says AltoMovedTo once deployed. Simon's to approve. An app with
-//                                        a set time (workers/cloud/move-times.ts) then MOVES FOR GOOD at the host's first
+//                                        a set time (workers/cloud/identity/did/move-times.ts) then MOVES FOR GOOD at the host's first
 //                                        check: taking its proof out again cancels nothing. Any other is held 72 hours,
 //                                        and taking the proof out while the move is pending cancels it
 //   node scripts/app-moves.mjs dry-run   what landing the proofs here changes, read live: per app, the entry its old
@@ -27,7 +27,7 @@ import { FROM_MINT, keyedDid, movedToEntry, newDid, newDocument, newFeedPath, NE
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../packages/app-bundle/src/swbn/identity.ts";
 import { fetchDidDocument } from "../packages/app-bundle/src/swbn/did-fetch.ts";
 import { verifyBundle } from "../packages/app-bundle/src/swbn/verify.ts";
-import { MOVE_HOLD_HOURS, MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
+import { MOVE_HOLD_HOURS, MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/identity/did/move-times.ts";
 import { committedApps, logEntries } from "./committed-apps.mjs";
 import { newestBuild } from "./app-store.mjs";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";

@@ -1,4 +1,4 @@
-// Following an app that moved to another DID (AUI-1063). The host (Alto Cloud, workers/cloud/did-moves.ts) commits a
+// Following an app that moved to another DID (AUI-1063). The host (Alto Cloud, workers/cloud/identity/did/did-moves.ts) commits a
 // move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom (swbn/identity.ts) for 72 hours, or,
 // for a did:key, once its key's signed op and the new document's alsoKnownAs have stood as long (AUI-1139);
 // this shell trusts what it commits, as it trusts the host that serves it. Pending moves change nothing here: App info
@@ -50,7 +50,7 @@ import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "../runtime/live-workers/saved-hosts";
 import { removalOf } from "./remove-app";
 
-/** An app's move, as the host says it stands (workers/cloud/did-moves.ts DidMove). */
+/** An app's move, as the host says it stands (workers/cloud/identity/did/did-moves.ts DidMove). */
 export interface DidMove {
   from: string;
   to: string;

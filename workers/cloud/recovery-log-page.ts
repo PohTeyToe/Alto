@@ -1,6 +1,6 @@
 // The Alto Recovery Log's public page (GET /api/cloud/recovery-log): its format and its limits. Public API: a change to
 // what an entry holds is a new version (`v`), and what is written here must stay true of every entry already there.
-import { MOVE_HOLD_HOURS } from "./move-times";
+import { MOVE_HOLD_HOURS } from "./identity/did/move-times";
 
 export const RECOVERY_LOG_PAGE = `# Alto Recovery Log, format 1
 

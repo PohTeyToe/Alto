@@ -596,8 +596,8 @@ export async function checkIdentity(
 // and the new DID's document must name it back:
 //   { "id": "<new>#moved-from", "type": "AltoMovedFrom", "serviceEndpoint": "<old DID>" }
 // or list it in `alsoKnownAs`. A did:key has no document, so its move is a signed op instead (MoveOp, below), which the
-// host takes when it is posted to it (workers/cloud/did-moves.ts propose); the new document names it back the same way.
-// Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
+// host takes when it is posted to it (workers/cloud/identity/did/did-moves.ts propose); the new document names it back the same way.
+// Alto's host (workers/cloud/identity/did/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
 // committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, a P-384 or Ed25519 signature by one of the old DID's assertion keys over
 // moveStatement(old, new), is required (checkMove): it is the old publisher's own word for the new one, which the app's
@@ -678,7 +678,7 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
  * signed by `key`, which is `did` itself, over the JCS form (RFC 8785) of the op without `sig`; the key's own algorithm
  * (P-384 or Ed25519) decides the signature. The op proves itself, now or years from now, with no document. `at`, when
  * it was signed (ms since 1970), orders one DID's ops: the host takes a move only from an op newer than the one it holds
- * (workers/cloud/did-moves.ts propose), so a captured older op can't redirect a move. It goes verbatim where it is
+ * (workers/cloud/identity/did/did-moves.ts propose), so a captured older op can't redirect a move. It goes verbatim where it is
  * kept: the host's DidMoves, and the committed list.
  *
  * A move to another did:key also carries `ack`: that key's signature over the whole op (ackBytes), its word that it

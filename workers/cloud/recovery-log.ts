@@ -22,7 +22,7 @@ import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "./ai-keys";
 import { b64 } from "./b64";
 import { consistencyProof, inclusionProof, leafHash, openCheckpoint, rootOf, signCheckpoint, unb64, verifyConsistency, verifyInclusion, vkeyOf, type Hash } from "./tlog";
-import { SET_TIMES } from "./move-times";
+import { SET_TIMES } from "./identity/did/move-times";
 import { didFetcher } from "./identity/did/documents";
 import { log } from "./platform/log";
 import type { Env } from "./platform/config";

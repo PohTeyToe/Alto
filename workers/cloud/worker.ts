@@ -73,7 +73,7 @@ export { DbatStore } from "./identity/auth/dbat";
 export { Guest, GuestCount } from "./guest";
 export { AgentSession } from "./agents/sessions/agent-session";
 export { AgentbaseHost, AgentTrace } from "./agents/sessions/agentbase";
-export { DidMoves } from "./did-moves";
+export { DidMoves } from "./identity/did/did-moves";
 export { RecoveryLog } from "./recovery-log";
 export { RestoreEntry } from "./restore";
 
