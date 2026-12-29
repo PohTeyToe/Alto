@@ -1523,13 +1523,12 @@ export function sorting(cells: Cells, g: Range, col: number, descending = false)
  */
 export function sortArea(cells: Cells, sel: Range, col: number): { g: Range; totals: number } | undefined {
   const picked = sel.r2 > sel.r1 && !(sel.r1 === 0 && sel.r2 === MAX_ROWS - 1);
-  const where = new Columns(Object.keys(cells));
+  // Where there is something to read: a cell with only bold or a format joins no table, beside it or under it.
+  const where = new Columns(Object.keys(cells).filter((key) => cells[key]!.input));
   const filled = (g: Range) => g.r2 >= g.r1 && where.each(g, () => true) === true;
   const lastRow = (c1: number, c2: number) => {
     let last = -1;
-    where.each({ r1: 0, c1, r2: MAX_ROWS - 1, c2 }, (r, c) => {
-      if (r > last && (picked || cells[addr(r, c)]?.input)) last = r;
-    });
+    where.each({ r1: 0, c1, r2: MAX_ROWS - 1, c2 }, (r) => void (last = Math.max(last, r)));
     return last;
   };
   let [c1, c2] = sel.c1 === 0 && sel.c2 === MAX_COLS - 1 ? [0, MAX_COLS - 1] : [Math.min(sel.c1, col), Math.max(sel.c2, col)];
