@@ -1,5 +1,5 @@
 import { shownExtension } from "alto-ui/file-kinds";
-import { activeAppId, fileAddress, setFileAddress } from "../tabs/navigation/addresses";
+import { activeAppId, fileAddress, setFileAddress } from "../shell/tabs/navigation/addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { reportMessage } from "../lib/error-reports";
@@ -76,7 +76,7 @@ import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../tab
 import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { tabNavigation } from "../tabs/navigation/navigation";
+import { tabNavigation } from "../shell/tabs/navigation/navigation";
 import { ErrorBoundary, GONE, IfGone, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../apps/start/StartPane";
 import { NewTabPane } from "../shell/tabs/NewTabPane";
@@ -937,7 +937,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   // app's, by that update's name and icon.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;
-  // A cloud file's tab shows its own name and address (src/tabs/navigation/addresses.ts), once the cloud says them.
+  // A cloud file's tab shows its own name and address (src/shell/tabs/navigation/addresses.ts), once the cloud says them.
   const actor = liveFile?.actor;
   const extension = shown?.extension;
   useEffect(() => {

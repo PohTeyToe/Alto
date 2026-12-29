@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "../tabs/tab-ids";
 import { markOpenStart } from "../runtime/sandbox/sandbox";
-import { appUrl } from "../tabs/navigation/location";
+import { appUrl } from "../shell/tabs/navigation/location";
 import { isAwake } from "../tabs/tabs";
 import { asked } from "./timing-watch";
 

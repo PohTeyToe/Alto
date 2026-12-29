@@ -1,6 +1,6 @@
 // The one check of "a page on the app's own origin": a path an app's page or a URL gives (untrusted), before anything
 // goes there or shows it. Every copy imports it: the boot page's landing (boot.ts), the sandbox's script on every app
-// page for alto:navigate (inject.ts, which stringifies it), and the shell's URL (workers/dashboard/src/tabs/navigation/location.ts).
+// page for alto:navigate (inject.ts, which stringifies it), and the shell's URL (workers/dashboard/src/shell/tabs/navigation/location.ts).
 import { RESERVED_PREFIX } from "./config.ts";
 
 /**

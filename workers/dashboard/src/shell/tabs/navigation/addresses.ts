@@ -5,7 +5,7 @@
 // The cloud's addresses come percent-encoded already (src/lib/address.ts addressPath), and go in the URL as they are:
 // encoding them again made a name with a space or a "·" an address nothing is at once reloaded.
 
-import { parseLiveWorkerId } from "../../lib/live-workers/model";
+import { parseLiveWorkerId } from "../../../lib/live-workers/model";
 
 type Address = { path: string; shown: string };
 const byId = new Map<string, Address>();
@@ -75,7 +75,7 @@ export function tabAt(pathname: string): { id: string; page?: string } | undefin
   return id === undefined ? undefined : { id, page };
 }
 
-/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/tabs/navigation/location.ts). */
+/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/shell/tabs/navigation/location.ts). */
 export function activeAppId(pathname: string): string | undefined {
   return tabAt(pathname)?.id;
 }

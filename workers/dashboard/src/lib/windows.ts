@@ -1,4 +1,4 @@
-import { tabAt } from "../tabs/navigation/addresses";
+import { tabAt } from "../shell/tabs/navigation/addresses";
 import { useSyncExternalStore } from "react";
 import * as wm from "./wm";
 

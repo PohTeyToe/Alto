@@ -21,7 +21,7 @@ import { canRename, changeFile } from "../../files/change-file";
 import { filesUnread, useAccount } from "../../lib/cloud";
 import { DEVICE, hostInSentence, keepsFilesOnHosts, liveFileForLiveWorker, makeFile, newOf, newPlace, openApp, openHomeFile, openMakesFile, savedName } from "../../lib/files";
 import { appOnHome, isOnHome, removeListed } from "../../files/library";
-import { tabAt } from "../../tabs/navigation/addresses";
+import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../lib/delete-question";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/SelectBar";

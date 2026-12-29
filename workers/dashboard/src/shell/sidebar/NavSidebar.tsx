@@ -33,7 +33,7 @@ import { useKept } from "../../lib/use-kept";
 import { useOpenApp } from "../../lib/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
-import { activeAppId } from "../../tabs/navigation/addresses";
+import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/AppIcon";
 import { Avatar } from "../../components/Avatar";
 import { Button, IconButton } from "../../components/Button";

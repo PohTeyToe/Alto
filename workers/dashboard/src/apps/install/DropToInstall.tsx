@@ -3,7 +3,7 @@ import { LazyPart } from "../../components/ErrorBoundary";
 import { useLocation, useNavigate } from "react-router";
 import { installFromFile, openFile } from "../../lib/apps";
 import { openApp } from "../../lib/files";
-import { tabAt } from "../../tabs/navigation/addresses";
+import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { openAt, useShowing } from "../../lib/opening";
 import { consumeLaunchQueue } from "../../lib/pwa";
 import { failed, say } from "../../lib/say";

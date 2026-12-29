@@ -137,7 +137,7 @@ function start() {
               <Route element={<Layout />}>
                 {/* Home. */}
                 <Route index element={<Dashboard />} />
-                {/* An open file, then the page its app is on (src/tabs/navigation/location.ts). */}
+                {/* An open file, then the page its app is on (src/shell/tabs/navigation/location.ts). */}
                 {/* The App Store's tab, until Dec 24, 2026. */}
                 <Route path="apps/store" element={<Navigate to={STORE_PATH} replace />} />
                 <Route path="apps/:id/*" element={<AppRoute />} />

@@ -12,7 +12,7 @@ import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { showAgent } from "../../shell/tabs/TabMenu";
 import { barButton, barWords, headerBar } from "../../components/looks";
 import { useAccount } from "../../lib/cloud";
-import { activeAppId } from "../../tabs/navigation/addresses";
+import { activeAppId } from "../../shell/tabs/navigation/addresses";
 import { useTabInfo } from "../../tabs/tabs";
 import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "./file-agents";
 
