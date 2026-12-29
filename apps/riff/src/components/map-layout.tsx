@@ -6,9 +6,8 @@ import { useTranscriptPanel } from "@/hooks/use-transcript-panel";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { type Jump, TranscriptPanel } from "@/components/transcript-panel";
 import { Sidebar, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "alto-ui";
-import type { TimelineBlock, TranscriptTarget } from "@/lib/timeline";
-import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger, cn } from "alto-ui";
+import type { TimelineBlock, TranscriptTarget } from "@/components/timeline/build-timeline";
 
 /** Matches the sidebar's slide (see Sidebar in ui/sidebar.tsx). */
 const PANEL_TRANSITION = { duration: 0.2, ease: "easeOut" } as const;

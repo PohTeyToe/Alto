@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
-import type { TimelinePoint } from "@/lib/timeline";
-import { cn } from "@/lib/utils";
+import { cn } from "alto-ui";
+import type { TimelinePoint } from "./build-timeline";
 
 /** What a point says: checked off when done, struck through when discarded. `className` styles an open point. */
 export function PointText({ point, className }: { point: Pick<TimelinePoint, "text" | "state">; className?: string }) {

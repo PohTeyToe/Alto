@@ -1,7 +1,7 @@
 import { StrictMode, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "alto-ui";
-import { EMBED_PATH } from "@/lib/embed";
+import { EMBED_PATH } from "@/embed-protocol";
 import "./index.css";
 
 // /embed shows a conversation another page sends (embed-view.tsx) and never

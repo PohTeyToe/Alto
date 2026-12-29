@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { MapLayout } from "@/components/map-layout";
 import { SubjectTimeline } from "@/components/timeline/subject-timeline";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { type EmbeddedSession, parentOrigin, readEmbedMessage } from "@/lib/embed";
-import { buildTimeline } from "@/lib/timeline";
+import { type EmbeddedSession, parentOrigin, readEmbedMessage } from "@/embed-protocol";
+import { buildTimeline } from "@/components/timeline/build-timeline";
 
 /**
- * /embed (lib/embed.ts): another page frames Riff and sends it one finished conversation, shown read-only: the
+ * /embed (embed-protocol.ts): another page frames Riff and sends it one finished conversation, shown read-only: the
  * timeline, subjects and transcript, with no recording, commands or model. Nothing is stored, not even the
  * transcript panel's open state or width.
  */

@@ -1,4 +1,4 @@
-import type { TimelineBlock, TimelinePoint } from "@/lib/timeline";
+import type { TimelineBlock, TimelinePoint } from "./build-timeline";
 
 /** One row of the lane view: a subject the talk turned to, or a point made on one. */
 export type LaneRow = (

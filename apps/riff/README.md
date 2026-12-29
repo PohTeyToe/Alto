@@ -35,4 +35,4 @@ read-only, that its parent page sends: it posts `{ type: "riff:embed-ready" }`
 to the parent's origin, takes `{ type: "riff:embed", title, segments,
 subjectsText, speakerName? }` from that window only, and answers one it can't
 read with `riff:embed-failed`. It stores nothing and asks the shell nothing.
-nomOS's Calls page uses it (`apps/riff/src/lib/embed.ts`).
+nomOS's Calls page uses it (`apps/riff/src/embed-protocol.ts`).

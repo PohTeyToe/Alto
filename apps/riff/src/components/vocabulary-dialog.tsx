@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { MAX_VOCABULARY_TERM_LENGTH, MAX_VOCABULARY_TERMS } from "@shared/protocol";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Textarea } from "alto-ui";
-import { cn } from "@/lib/utils";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Textarea, cn } from "alto-ui";
 
 const parse = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 

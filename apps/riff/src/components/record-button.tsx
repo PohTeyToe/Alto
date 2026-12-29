@@ -1,8 +1,7 @@
 import { Loader2, Mic } from "lucide-react";
-import { Button } from "alto-ui";
+import { Button, cn } from "alto-ui";
 import type { TranscriptionStatus } from "@/hooks/use-transcription";
-import { formatOffset } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { formatOffset } from "@/format";
 
 /**
  * One control for recording. Idle, it says what it does; while listening it shows a red dot, the input level (so a

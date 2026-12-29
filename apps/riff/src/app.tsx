@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranscription } from "@/hooks/use-transcription";
 import { useVocabulary } from "@/hooks/use-vocabulary";
-import { buildTimeline } from "@/lib/timeline";
+import { buildTimeline } from "@/components/timeline/build-timeline";
 import { parse } from "@/engine/subjects-file";
 import { openFile, type Recording, useRecording, useRecordingState } from "@/engine/store";
 

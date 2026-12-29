@@ -4,7 +4,7 @@
  * the canvas has to be sized to the page's full height first; renderShareImage measures the text with that canvas and
  * paints the layout on it.
  */
-import { formatOffset } from "./format.ts";
+import { formatOffset } from "../format.ts";
 
 /** What the image needs from a timeline block (TimelineBlock fits it). */
 export type OutlineBlock = {

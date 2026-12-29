@@ -10,9 +10,9 @@
 // Only the parent window, on its own origin, is heard and answered. Any site
 // may embed this: it only ever shows what that site itself sent.
 import { z } from "zod";
-import { DEFAULT_SPEAKER_NAME, type Segment, type Subject, type TimelineEntry } from "../../shared/protocol.ts";
-import { subjectsFromFile } from "../../shared/timeline.ts";
-import { parse } from "../engine/subjects-file.ts";
+import { DEFAULT_SPEAKER_NAME, type Segment, type Subject, type TimelineEntry } from "../shared/protocol.ts";
+import { subjectsFromFile } from "../shared/timeline.ts";
+import { parse } from "./engine/subjects-file.ts";
 
 export const EMBED_PATH = "/embed";
 
@@ -75,4 +75,4 @@ export function readEmbedMessage(data: unknown): EmbeddedSession | "invalid" | n
 }
 
 /** The parent's origin, by the SDK's rule. */
-export { parentOrigin } from "../../../../packages/sdk/src/page/parent-origin.ts";
+export { parentOrigin } from "../../../packages/sdk/src/page/parent-origin.ts";
