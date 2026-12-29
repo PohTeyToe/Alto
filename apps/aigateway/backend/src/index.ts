@@ -27,7 +27,7 @@ import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
-import { PROVIDERS, standIn, type Provider } from "./providers";
+import { PROVIDERS, standIn, type Provider } from "../../shared/providers";
 
 /** The paths the host sends the role's calls to (packages/app-bundle/src/app-roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
 const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);

@@ -9,7 +9,7 @@ import { Button, confirm, Input } from "alto-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { SavedKey, Usage } from "../backend/src/index";
-import { PROVIDERS, standIn, type Provider } from "../backend/src/providers";
+import { PROVIDERS, standIn, type Provider } from "../shared/providers";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
