@@ -351,7 +351,7 @@ const SheetsHost = resource((file: SheetsFile) => {
       mustWrite(this);
       const plan = refused(() => restoringRows(state, row, count, gone, mend, seen));
       const changed = commit(this, plan);
-      return { changed, moves: state.moves.n, row: plan.at + 1, rows: copied(inRows(state.cells, plan.at, plan.at + count - 1)) };
+      return { changed, moves: state.moves.n, row: plan.at + 1, rows: copied(inRows(state.cells, plan.at, plan.at + plan.count - 1)) };
     },
     setWidth(column: string, width: number) {
       mustWrite(this);

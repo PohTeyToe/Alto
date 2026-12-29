@@ -112,6 +112,8 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
+/** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
+type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
  * Compare against the input at focus time, since another editor can change the cell while it's open. `pointing` is the
  * reference a click put into a formula being typed (at `at`, `length` long, from `anchor` to the cells `g`): a drag
@@ -263,11 +265,21 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const followed = useRef(moves.n);
   /**
    * This page's own insert or delete of rows on its way to the file. Rows move here when the file has moved them, so
-   * until then the selection stays where it is and the grid takes no changes: what is typed is held (`text`) and goes
-   * into the cell the selection moves to (column `col`), once the file has answered where the rows are (`done`) and
-   * this page has them. A click elsewhere meanwhile keeps the selection the person chose (`keep`).
+   * until then the selection stays where it is and the grid takes no changes: the keys pressed are held (`keys`), and
+   * go through the grid's own key handling, in order, once the file has answered where the rows are (`done`), this
+   * page has them and the selection is on them (column `col`). A click elsewhere meanwhile is the person's own
+   * choice of a cell (`keep`): the selection ends there, after the held keys went where they were meant.
    */
-  const moving = useRef<{ col: number; text: string; keep?: boolean; done?: { row: number; count: number; moves: number; insert: boolean } }>(undefined);
+  const moving = useRef<{ col: number; keys: Key[]; keep?: boolean; done?: { row: number; count: number; moves: number; insert: boolean } }>(undefined);
+  /** Held keys going through the grid's key handling, one after each draw, from the draw after the selection was put on the rows (`placed`), and the selection to end on (`back`). */
+  const heldKeys = useRef<{ keys: Key[]; back?: { active: Pos; corner: Pos }; placed?: boolean }>(undefined);
+  /** True while one of them is handled: it may change cells, which nothing else may until they are through. */
+  const replayingKey = useRef(false);
+  const selection = useRef({ active, corner });
+  selection.current = { active, corner };
+  /** The sheet as this page last drew it. */
+  const drawn = useRef(state);
+  drawn.current = state;
   /** The changes, undos and redos whose answers are still to come, one behind the other. */
   const turns = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
@@ -357,7 +369,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }, [moves.n]);
 
   // This page's own row move has arrived: the selection goes to its rows.
-  useLayoutEffect(() => placeMove(state), [moves.n]);
+  useLayoutEffect(() => placeMove(), [moves.n]);
 
   // A reference a click put in: the caret goes after it.
   useLayoutEffect(() => {
@@ -556,15 +568,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
     if (!Object.keys(moved.changes).length) return;
-    const held = (moving.current = { col: active.c, text: "" });
+    const held: NonNullable<typeof moving.current> = (moving.current = { col: active.c, keys: [] });
     const landed = (insert: boolean) => (done: { row: number; moves: number }) => {
       held.done = { row: done.row, count: Math.abs(count), moves: done.moves, insert };
-      placeMove(getState());
+      placeMove();
     };
     const refused = (e: unknown) => {
-      // Nothing moved: what was typed meanwhile goes where the selection is.
+      // Nothing moved: the keys pressed meanwhile go where the selection is.
       if (moving.current === held) moving.current = undefined;
-      if (held.text && !held.keep && !editingRef.current) setEditing(activeEdit("cell", held.text, true));
+      if (held.keys.length) heldKeys.current = { keys: held.keys };
+      redraw();
       throw e;
     };
     track(
@@ -576,29 +589,64 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     );
   }
 
-  /**
-   * Puts the selection on this page's own rows once it has them (`sheet` counts the move the file answered): the rows
-   * put in, or the row that came up where rows were deleted. What was typed meanwhile opens as an edit there.
-   */
-  /** Whether this page's own rows are on their way and the selection waits for them: nothing is done to the cells meanwhile. */
-  const waitsForRows = () => !!moving.current && !moving.current.keep;
-  /** The person picked a cell themselves while their rows were on the way: the selection stays theirs. */
+  /** Whether this page's own rows are on their way, or the keys held for them aren't through yet: nothing else changes cells meanwhile. */
+  const waitsForRows = () => !replayingKey.current && ((!!moving.current && !moving.current.keep) || !!heldKeys.current);
+  /** The person picked a cell themselves while their rows were on the way: the selection ends there. */
   const choseCell = () => void (moving.current && (moving.current.keep = true));
 
-  function placeMove(sheet: State | undefined) {
+  /**
+   * Puts the selection on this page's own rows once it has drawn them (the file has answered which move that is): the rows
+   * put in, or the row that came up where rows were deleted. The keys held meanwhile then go through the grid's key
+   * handling there.
+   */
+  function placeMove() {
     const held = moving.current;
-    if (!held?.done || !sheet || sheet.moves.n < held.done.moves) return;
+    const sheet = drawn.current;
+    // Only once the page has drawn the rows and followed them with its selection and its open edit.
+    if (!held?.done || !sheet || sheet.moves.n < held.done.moves || followed.current < held.done.moves) return;
     moving.current = undefined;
-    if (held.keep) return;
+    if (held.keep && !held.keys.length) return;
     const since = movesSince(sheet.moves, held.done.moves) ?? [];
     const top = held.done.insert ? rowAfter(held.done.row - 1, since) : pointAfter(held.done.row - 1, since);
-    if (top === undefined) return;
-    const r = Math.min(top, MAX_ROWS - 1);
-    selectRange({ r1: r, c1: held.col, r2: held.done.insert ? Math.min(r + held.done.count - 1, MAX_ROWS - 1) : r, c2: held.col });
-    if (!held.text || editingRef.current) return;
-    const key = addr(r, held.col);
-    setEditing({ key, seen: sheet.moves.n, initial: (sheet.cells[key]?.input ?? "").replace(/\r\n?/g, "\n"), text: held.text, arrows: true, from: "cell" });
+    // After a click elsewhere, an edit open there is saved first, and the selection comes back to that cell.
+    const back = held.keep ? selection.current : undefined;
+    if (top !== undefined && (!back || commit())) {
+      const r = Math.min(top, MAX_ROWS - 1);
+      selectRange({ r1: r, c1: held.col, r2: held.done.insert ? Math.min(r + held.done.count - 1, MAX_ROWS - 1) : r, c2: held.col });
+    }
+    if (held.keys.length) heldKeys.current = { keys: held.keys, back, placed: true };
+    redraw();
   }
+
+  // The keys held while rows were on their way: one after each draw, so each meets the selection and the edit the one
+  // before it left, as when they are typed.
+  useEffect(() => {
+    const held = heldKeys.current;
+    if (!held || (moving.current && !moving.current.keep)) return;
+    if (held.placed) {
+      // The selection was set in this draw: the keys start with the next, which has it.
+      held.placed = false;
+      return redraw();
+    }
+    const k = held.keys.shift();
+    replayingKey.current = true;
+    try {
+      const e = editingRef.current;
+      if (!k) {
+        heldKeys.current = undefined;
+        if (held.back && commit()) {
+          setActive(held.back.active);
+          setCorner(held.back.corner);
+        }
+      } else if (!e) gridKey(k);
+      else if (k.key.length === 1 && !k.metaKey && !k.ctrlKey) setEditing({ ...e, text: e.text + k.key, pointing: undefined });
+      else if (k.key === "Backspace") setEditing({ ...e, text: e.text.slice(0, -1), pointing: undefined });
+      else editKey(k);
+    } finally {
+      replayingKey.current = false;
+    }
+    redraw();
+  });
 
   /** Keep formula-like text literal in other spreadsheets while leaving negative numbers alone. */
   function exportCellText(r: number, c: number) {
@@ -746,19 +794,22 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget || composing(e)) return;
+    // This page's rows are on their way: the key waits for them, behind the ones before it.
+    const held = moving.current && !moving.current.keep ? moving.current.keys : heldKeys.current?.keys;
+    if (held) {
+      held.push({ key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, preventDefault: () => undefined });
+      return e.preventDefault();
+    }
+    gridKey(e);
+  }
+
+  /** A key on the grid. */
+  function gridKey(e: Key) {
     if (editingRef.current) {
       if (e.key === "Escape") cancel();
       return;
     }
     const mod = e.metaKey || e.ctrlKey;
-    const held = moving.current;
-    if (held && !held.keep) {
-      // This page's rows are on their way: typing is held for the cell the selection goes to; nothing else is done
-      // to cells that are about to move.
-      if (e.key.length === 1 && !mod) held.text += e.key;
-      else if (e.key === "Backspace") held.text = held.text.slice(0, -1);
-      if (!mod || e.key.toLowerCase() !== "z") return e.preventDefault();
-    }
     if (mod && !e.altKey) {
       const k = e.key.toLowerCase();
       if (k === "z") replay(!e.shiftKey);
@@ -826,7 +877,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   /** Keys in the cell's text box and the formula bar: Enter and Tab save and move on, Escape puts it back. */
   function onEditKey(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (composing(e)) return;
+    if (!composing(e)) editKey(e);
+  }
+
+  function editKey(e: Key) {
     const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     let to: [number, number] | undefined;
     if (e.key === "Enter" || e.key === "Tab") {

@@ -1813,7 +1813,8 @@ export function deletingRows(sheet: Sheet, row: unknown, count: unknown, seen: u
   const since = sinceSeen(sheet, seen);
   const g = rangeAfter({ r1: from, c1: 0, r2: from + n - 1, c2: 0 }, since) ?? refuse(MOVED, "moved");
   if (ifEmpty === true && Object.keys(inRows(sheet.cells, g.r1, g.r2)).length) return refuse(WRITTEN_IN, "changed");
-  if (expected !== undefined) {
+  // Left out, also as the null the wire puts in the place of an argument left out before another.
+  if (expected !== undefined && expected !== null) {
     const restored = isRecord(expected) && cellsAfter(expected, since);
     if (!restored || !sameRows(sheet.cells, g, restored)) return refuse("Those rows changed after they were restored. Check them before deleting them again.", "changed");
   }
@@ -1847,7 +1848,7 @@ export function deletedRows(cells: Cells, at: number, count: number): { gone: Ce
  * delete (`seen`: the count it answered) are followed: the rows go back between the rows they were between, and
  * `gone` and `mend`, written before those moves, are read as if the rows had been there through them (withRows).
  */
-export function restoringRows(sheet: Sheet, row: unknown, count: unknown, gone: unknown, mend: unknown, seen: unknown): Plan & { move: RowMove; at: number } {
+export function restoringRows(sheet: Sheet, row: unknown, count: unknown, gone: unknown, mend: unknown, seen: unknown): Plan & { move: RowMove; at: number; count: number } {
   // As many rows as a delete takes: all of them, from row 1.
   const [from, n] = rowsOf(row, count, true);
   const since = sinceSeen(sheet, seen);
@@ -1875,5 +1876,5 @@ export function restoringRows(sheet: Sheet, row: unknown, count: unknown, gone: 
   // The delete this takes back, when `seen` is the count that delete made: together they leave no trace (movesSince).
   const del = moveNumbered(sheet.moves, seen);
   const back = del && !("to" in del) && del.at === from && del.count === -n ? { back: seen as number } : {};
-  return { changes: checked(sheet, raw), move: { at, count: n, ...back }, at };
+  return { changes: checked(sheet, raw), move: { at, count: n, ...back }, at, count: n };
 }
