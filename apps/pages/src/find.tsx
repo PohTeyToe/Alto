@@ -91,6 +91,7 @@ export function Find({ root, blocks, el, onClose }: { root: { current: HTMLEleme
         onChange={ask}
         onCurrent={(to) => ((going.current = true), setCurrent({ current: to }))}
         onClose={onClose}
+        refocus={() => document.querySelector<HTMLElement>(".bar-find button")}
       />
     </div>
   );
