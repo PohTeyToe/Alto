@@ -1,5 +1,6 @@
 // Video and audio, with controls of the app's own: a sandboxed frame has no full screen, so the picture fills the page.
 // A recording's track is its waveform.
+import "./media.css";
 import { PauseIcon, PlayIcon, VolumeHighIcon, VolumeOffIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu } from "alto-ui/kit";
 import { clock, MediaTrack, usePlayer, useWave } from "alto-ui/kit/media-track";

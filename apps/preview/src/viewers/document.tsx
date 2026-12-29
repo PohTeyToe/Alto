@@ -1,5 +1,6 @@
 // Markdown as the document it makes: alto-ui/markdown's reading of it, in the kit's look (.prose), its fenced
 // code in color.
+import "./text.css";
 import { Code } from "alto-ui/kit/code";
 import { Markdown } from "alto-ui/markdown";
 import { isValidElement, type ComponentProps, type MouseEvent } from "react";

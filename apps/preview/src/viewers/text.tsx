@@ -1,4 +1,5 @@
 // Text and code, in color where its language is known, and Markdown as the document it makes. A long one shows its start: the rest is a download away.
+import "./text.css";
 import { BookOpen01Icon, SourceCodeIcon, TextWrapIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Segments } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";

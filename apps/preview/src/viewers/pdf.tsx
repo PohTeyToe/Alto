@@ -1,6 +1,7 @@
 // PDFs, drawn by PDF.js (Mozilla's, which the browser's own viewer can't stand in for: a sandboxed frame has none).
 // Only the parts of the file that the pages in sight need are fetched, so a long one opens at once. Its words can be
 // selected and found, and its links work.
+import "./pdf.css";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { ArrowDown01Icon, ArrowUp01Icon, FitToScreenIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";

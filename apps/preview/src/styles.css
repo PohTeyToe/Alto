@@ -1,10 +1,6 @@
 /* The look is the kit's (alto-ui/kit, .claude/skills/alto-app/design.md). Below is only Preview's own. */
 @import "alto-ui/kit.css";
 @import "./stage.css";
-@import "./viewers/pdf.css";
-@import "./viewers/media.css";
-@import "./viewers/table.css";
-@import "./viewers/text.css";
 
 /* No words show between the bar's pills. */
 .pdf-scroll,

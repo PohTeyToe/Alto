@@ -1,5 +1,6 @@
 // Tables (CSV, TSV): the first row names the columns, and a press on a name sorts by it. Only the rows in sight are
 // drawn, so a long table scrolls as a short one does. A cell that is cut short is whole at the foot once it is pressed.
+import "./table.css";
 import { ArrowDown01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/copy-button";
