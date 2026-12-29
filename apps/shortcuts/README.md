@@ -22,7 +22,8 @@ and **Result** preserves the review. If a run fails, **Previous run** keeps the 
 and its checkmarks. The next successful run resets the checkboxes. Switching shortcuts or reloading
 clears the review.
 
-**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`. It skips checked tasks
+**Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`.
+Like **Split text**, it treats Unicode line and paragraph separators as line breaks. It skips checked tasks
 and fenced code, including examples inside list items and quotes. A fence indented four or more
 columns past the text around the block stays inside it; where the opening fence is that deep itself,
 count from the opening fence.

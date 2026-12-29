@@ -73,7 +73,7 @@ function unchecked(text: string): string[] {
   let quotes = 0;
   let items: number[] = [];
   let fence: { marker: string; indent: number; from: number } | undefined;
-  for (const whole of text.split(/\r\n?|\n/)) {
+  for (const whole of text.split(/\r\n?|[\n\u2028\u2029]/)) {
     let line = whole;
     let depth = 0;
     // A ">" in an open fence is code, but for those of the quote it is in.
