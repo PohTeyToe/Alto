@@ -1,4 +1,4 @@
-// The apps a person hasn't added, as the shell lists them beside their own: the Apps panel (shell/panels/page-panels.tsx) and
+// The apps a person hasn't added, as the shell lists them beside their own: Apps (pages/apps.tsx) and
 // Search (shell/search/results.tsx).
 import { useEffect, useMemo, useState } from "react";
 import { copyOf } from "../../../app-moves";

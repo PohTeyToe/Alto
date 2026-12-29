@@ -4,7 +4,7 @@
 // (shell/search/results.tsx useFound), over what the person pinned and the files they used
 // last (files/browser/file-cards.tsx), or, with Search picked, over their apps and Alto's settings; Chat's own modes (apps/chat/src/modes.ts: Build, Edit, Plan and Ask) are said to Chat, over things to say, with what is linked in the words (new-tab-links.tsx).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
-// (start-pane.tsx). At its top right is Apps, as on Home (shell/panels/page-panels.tsx), and Customize, in More (shell/panels/more-panel.tsx), also says
+// (start-pane.tsx). Customize, in More (shell/panels/more-panel.tsx), also says
 // which of its parts the page has.
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { AtIcon, Search01Icon } from "@hugeicons/core-free-icons";
@@ -27,7 +27,8 @@ import { AppIcon } from "../../components/app-icon";
 import { AccountButton } from "../header/header-menus";
 import { Icon, IconSwap } from "../../components/icon";
 import { NavOpen } from "../sidebar/nav-sidebar";
-import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../panels/page-panels";
+import { CustomizeSlot, SwitchRow, TellPanePanels } from "../panels/page-panels";
+import { Tile, appThing, useApps, type Thing } from "../../components/app-tiles";
 import { Tooltip } from "../../components/tooltip";
 import { Wallpaper } from "../home/wallpaper";
 import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, type Where } from "../search/results";
@@ -166,14 +167,12 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const browse = (at: string) => pick(async () => { const tab = await openBrowse(at); return tab && { tab }; });
 
   const navOpen = useContext(NavOpen);
-  const pane = useRef<HTMLDivElement>(null);
-  const panels = usePagePanels("new-tab", pane);
   const customize = useContext(CustomizeSlot);
   const tell = useContext(TellPanePanels);
-  const sheet = panels.phone && !!panels.open;
+  // It has no panels: not those of the pane that was in front before it.
   useLayoutEffect(() => {
-    if (active && !side) tell({ taken: panels.covers, sheet });
-  }, [tell, active, side, panels.covers, sheet]);
+    if (active && !side) tell({ taken: 0, sheet: false });
+  }, [tell, active, side]);
 
   // The page's parts the person has on it. One with nothing to show has no switch: it would change nothing.
   const [shows, setShows] = useKept("alto:new-tab-parts", PARTS);
@@ -296,13 +295,9 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     // Home's wallpaper is behind it, the shell's own, as behind Home (layout.tsx), so it goes on under the header and the
     // panels beside the page. The pane is clear, and reaches up under the header (app-view.tsx .app-host), which what is
     // on the page scrolls under. Beside another tab it is over a wallpaper of its own.
-    <div ref={pane} className={`${appPane} page-pane [&:not(.side)]:bg-transparent ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
+    <div className={`${appPane} page-pane [&:not(.side)]:bg-transparent ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
       {side && <Wallpaper still={!active} />}
-      {/* Beside the open panel the page keeps to the room that is left, as beside the shell's own (layout.tsx .main). */}
-      <div
-        className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] [scroll-padding-block:calc(var(--header-h)_+_8px)_16px] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-        style={{ right: panels.taken }}
-      >
+      <div className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] [scroll-padding-block:calc(var(--header-h)_+_8px)_16px]">
       <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(var(--corner-room)_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
         <div className="flex flex-col items-center gap-6">
           {shows.face && <AgentDots pill size={52} label="Alto" looking={!!query} />}
@@ -542,16 +537,6 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       </div>
       {/* The person, or a guest's Sign in, where the shell's own pages have it (layout.tsx). In the page, so a phone's sheet comes over it. */}
       <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
-      <PageBar panels={panels} />
-      <PagePanels
-        panels={panels}
-        open={(what) =>
-          pick(async () => {
-            const tab = await what();
-            return tab ? { tab } : undefined;
-          })
-        }
-      />
       {active &&
         customize &&
         createPortal(

@@ -63,6 +63,7 @@ const PAGES: Readonly<Record<string, Glance>> = {
   [NEW_TAB_ID]: altoPage("New tab"),
   "page-explore": altoPage(STORE_NAME),
   "page-agents": altoPage("Agents"),
+  "page-apps": altoPage("Apps"),
 };
 
 /**

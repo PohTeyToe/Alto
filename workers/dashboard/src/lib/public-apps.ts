@@ -54,7 +54,7 @@ export const BROWSE_ENTRY = {
 
 /**
  * The apps that work with no account, on a board kept on this device, beside Browse. A signed-out Home starts with
- * nothing on it: the Apps panel and Explore have these to add. Until Dec 28, 2026 it started with their icons, whose
+ * nothing on it: Apps and Explore have these to add. Until Dec 28, 2026 it started with their icons, whose
  * places and removals are still kept by their keys (starterKey).
  */
 export const STARTERS = [CANVAS_ENTRY, STICKIES_ENTRY];

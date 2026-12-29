@@ -71,7 +71,7 @@ export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onC
           onClose();
         }}
       >
-        <PanelHead title={name} bar={0} onClose={onClose} />
+        <PanelHead title={name} onClose={onClose} />
         <div key={view} className={panelBody}>
           {view === "customize" ? (
             <Customize>

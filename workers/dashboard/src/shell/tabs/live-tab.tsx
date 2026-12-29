@@ -11,6 +11,7 @@ import { ErrorBoundary } from "../../components/error-boundary";
 import { PageSkeleton, SkeletonReveal } from "../../components/skeleton-reveal";
 import { Wallpaper } from "../home/wallpaper";
 
+const Apps = lazy(() => import("../../pages/apps").then((m) => ({ default: m.Apps })));
 const Agents = lazy(() => import("../../pages/agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../../pages/explore").then((m) => ({ default: m.Explore })));
 const Trash = lazy(() => import("../../pages/trash").then((m) => ({ default: m.Trash })));
@@ -102,6 +103,7 @@ export function DrawnPage({ at, icon, page }: { at: string; icon: ReactNode; pag
               <Routes location={at}>
                 {/* Explore itself, not its route's StoreOpen, which goes to the person's store. */}
                 <Route path="explore" element={draw(<Explore />)} />
+                <Route path="apps" element={draw(<Apps />)} />
                 <Route path="agents" element={draw(<Agents />)} />
                 <Route path="docs/:slug?" element={draw(<Explore />)} />
                 <Route path="trash" element={draw(<Trash />)} />

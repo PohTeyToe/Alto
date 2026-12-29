@@ -1,6 +1,6 @@
 // Home's wallpaper (src/lib/theme.ts): the kit's, colour that flows slowly behind Home, in the look of the shell's
 // theme. Its colours show at once, still; the shader that moves them is loaded after, over them. With Motion off
-// (Customize, on Home and a new tab: shell/panels/page-panels.tsx) it holds still.
+// (Customize, on Home and a new tab: shell/panels/more-panel.tsx) it holds still.
 import { lazy, useSyncExternalStore } from "react";
 import { LazyPart } from "../../components/error-boundary";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";

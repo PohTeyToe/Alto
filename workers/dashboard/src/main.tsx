@@ -68,6 +68,7 @@ function ChatMoved() {
   const { thread } = useParams();
   return <Navigate to={thread ? `/chat/${thread}` : "/chat"} replace />;
 }
+const Apps = lazy(() => import("./pages/apps").then((m) => ({ default: m.Apps })));
 const Agents = lazy(() => import("./pages/agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/explore").then((m) => ({ default: m.Explore })));
 const StoreOpen = lazy(() => import("./pages/store-open").then((m) => ({ default: m.StoreOpen })));
@@ -235,6 +236,8 @@ function start() {
                 <Route index element={<Dashboard />} />
                 {/* An open file, then the page its app is on (src/shell/tabs/navigation/location.ts). */}
                 {/* The App Store's tab, until Dec 24, 2026. */}
+                {/* Every app there is (src/pages/apps.tsx). */}
+                <Route path="apps" element={<Apps />} />
                 <Route path="apps/store" element={<Navigate to={STORE_PATH} replace />} />
                 <Route path="apps/:id/*" element={<AppRoute />} />
                 <Route path="a/:did/:id" element={<ShareOpen />} />

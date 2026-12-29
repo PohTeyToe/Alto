@@ -781,8 +781,7 @@ export function Dashboard() {
       ref={homeRef}
       // home-dashboard: Home itself, which pulls down to load again; Agents' pages are a .home too.
       // An icon's cell has 12px of the corner room under its name, so Home scrolls only once a row is as low as the corner buttons.
-      // The bar at its top right (shell/panels/page-panels.tsx) has the first 44px, and beside an open panel Home keeps to the room that is left.
-      className={`${homeLook} ${pageGrows} home-dashboard min-w-0 mr-(--beside) [&.home]:pt-14 [&.home]:pb-[calc(var(--corner-room)_-_12px)] motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]`}
+      className={`${homeLook} ${pageGrows} home-dashboard min-w-0 [&.home]:pt-14 [&.home]:pb-[calc(var(--corner-room)_-_12px)]`}
       data-size={view.size}
       data-deploy-check="home"
       onContextMenu={(e) => {
@@ -879,7 +878,7 @@ export function Dashboard() {
           {store && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{storePlace.name}</MenuItem>}
           {storeHidden && <MenuItem icon="home-01" onClick={() => putBack([STORE_ID])}>Show {storePlace.name} on Home</MenuItem>}
-          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (shell/panels/page-panels.tsx). */}
+          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (shell/panels/more-panel.tsx). */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}

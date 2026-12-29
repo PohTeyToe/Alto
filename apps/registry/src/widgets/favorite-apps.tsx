@@ -1,4 +1,4 @@
-// For Alto's Home and its Apps panel. The icons are Alto's own.
+// For Alto's Home and its Apps page. The icons are Alto's own.
 import { Add01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type PointerEvent } from "react";

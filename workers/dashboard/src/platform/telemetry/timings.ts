@@ -27,7 +27,7 @@ export const WHATS = ["first-byte", "first-paint", "largest-paint", "request-byt
 export type What = (typeof WHATS)[number];
 
 /** The shell's pages, by what the person sees; `link`: an address still being looked up; `app`: an app that isn't first-party. */
-export const PAGES = ["home", "new-tab", "start-page", "agents", "library", "trash", "explore", "docs", "chat", "dev", "settings", "consent", "link", "app"] as const;
+export const PAGES = ["home", "new-tab", "start-page", "agents", "library", "apps", "trash", "explore", "docs", "chat", "dev", "settings", "consent", "link", "app"] as const;
 /** The part of the shell a press, key or scroll was in; `page`: none of the others. */
 export const PARTS = ["header", "menu", "dialog", "assistant", "sidebar", "page"] as const;
 export type Part = (typeof PARTS)[number];

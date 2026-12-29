@@ -116,7 +116,7 @@ export function sidebarFloats(): boolean {
   return current.floats;
 }
 
-/** Whether the panels beside a page, Apps and More, are cards; else they are flat, along the window's end. */
+/** Whether the panels beside a page, a start page's, Explore's and More, are cards; else they are flat, along the window's end. */
 export function panelsFloat(): boolean {
   return current.panelsFloat;
 }

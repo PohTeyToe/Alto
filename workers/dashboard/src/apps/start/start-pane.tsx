@@ -5,7 +5,7 @@ import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton, ghostButton } from "../../components/button";
 import { AccountButton } from "../../shell/header/header-menus";
 import { NavOpen } from "../../shell/sidebar/nav-sidebar";
-import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";
+import { PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";
 import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
 import { HostIcon } from "../../components/glyph";
@@ -39,7 +39,6 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";
-import { useOpenApp } from "../../files/opening/use-open-app";
 import { NewFilePanel } from "./new-file-panel";
 import { servesMcp } from "../bundles/manifest";
 import { takesUpdates } from "../updates/updates";
@@ -106,9 +105,6 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
   );
 }
 
-/** The room Alto's own buttons take at the bar's end, in px: Apps, and 6 before it. */
-const BAR_ROOM = 38;
-
 /** A button with words in the page's toolbar: as tall as its icon buttons, and lit as they are. */
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
 
@@ -121,7 +117,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * A file-based app's start page: what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing. It is over Home's wallpaper, as a new tab's page
  * is, and has a bar over it: at its start the app, whose menu has what can be done with it, and at its end Pin, Download and
- * Fork, New, and Home's Apps. App info, Updates, Tools and New open in panels beside the page (shell/panels/page-panels.tsx).
+ * Fork, and New. App info, Updates, Tools and New open in panels beside the page (shell/panels/page-panels.tsx).
  * Under it is every file of the app on every host and here as a grid of cards: its home file,
  * the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. Under the pointer a card has Pin and More: Select, Share, Rename, Move to
@@ -168,7 +164,6 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const bar = useRef<HTMLDivElement>(null);
   const panels = usePagePanels(onPick ? "preview" : "start", pane);
   const infoFiles = useFiles(panels.has("info") || panels.has("tools"));
-  const { goFromHere } = useOpenApp((e) => setFailed(why(e)));
   const navOpen = useContext(NavOpen);
   // Signed out, an app that keeps its files on hosts alone has nowhere for one: the page says so, with Sign in, which comes
   // back here.
@@ -178,8 +173,8 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const tell = useContext(TellPanePanels);
   const sheet = panels.phone && !!panels.open && !framed;
   useLayoutEffect(() => {
-    if (active && !side) tell({ taken: framed ? 0 : panels.covers, sheet, frame: framed });
-  }, [tell, active, side, framed, panels.covers, sheet]);
+    if (active && !side) tell({ taken: framed ? 0 : panels.taken, sheet, frame: framed });
+  }, [tell, active, side, framed, panels.taken, sheet]);
   /** The filter is open in the toolbar. */
   const [finding, setFinding] = useState(false);
   const find = (on: boolean) => {
@@ -343,7 +338,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     become(id, file, navigate, skip);
     // Its pane is there a moment longer (app-view.tsx LINGER_MS), and is this page again when Back comes in that time.
     setBusy(false);
-    panels.only("apps");
+    panels.slide(false);
   };
 
   const run = (open: () => Promise<string | null>, skip?: boolean) => {
@@ -488,7 +483,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     </>
   );
 
-  /** The app's own panels, beside Alto's one. */
+  /** The app's own panels. */
   const appPanels: PanelItem[] = !app
     ? []
     : [
@@ -523,11 +518,11 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
       ) : (
         app && (
           <>
-          {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page; Alto's own (PageBar) stay at the end. */}
+          {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page. */}
           <div
             ref={bar}
             className="absolute top-[calc(var(--header-h)_+_7px)] left-[calc(8px_+_var(--nav-room))] h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-            style={{ right: (panels.taken || (onPick ? 0 : BAR_ROOM)) + 8 }}
+            style={{ right: panels.taken + 8 }}
           >
             <div className="float-bar relative z-1 flex-initial min-w-0 h-8 flex items-center px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]">
               <button ref={(el) => void Object.assign(panels.buttons.current, { info: el, updates: el, tools: el })} type="button" className={`${barWord} min-w-0 pl-1.5 [--icon:18px]`} aria-label={`${app.name} menu`} aria-haspopup="menu" aria-expanded={!!appMenu} onClick={(e) => setAppMenu(appMenu ? null : e.currentTarget)}>
@@ -585,7 +580,6 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
               </div>
             </div>
           </div>
-          {!onPick && <PageBar panels={panels} />}
           {appMenu && (
             <Menu label={app.name} anchor={appMenu} align="start" onClose={() => setAppMenu(null)}>
               <MenuItem icon="information-circle" onClick={() => panels.show("info")}>
@@ -765,7 +759,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
           {!onPick && (
             <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
           )}
-          {onPick ? <PanelCard panels={panels} items={appPanels} /> : <PagePanels panels={panels} own={appPanels} open={(what) => void what().then(goFromHere(), (e) => setFailed(why(e)))} />}
+          <PanelCard panels={panels} items={appPanels} />
           </>
         )
       )}

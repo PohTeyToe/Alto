@@ -573,7 +573,7 @@ const CAMPAIGN = /^(?:utm_\w+|ref|fbclid|gclid|gbraid|wbraid|dclid|msclkid|twcli
 const mayBeFirst = (request: Request, env: Env): boolean =>
   [...new URL(request.url).searchParams.keys()].every((name) => CAMPAIGN.test(name)) && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
-/** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile). */
+/** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile), and Apps' page is /apps alone. */
 const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
@@ -594,6 +594,7 @@ async function appFile(request: Request, env: Env): Promise<Response> {
       KNOWN_SPA_ROUTE.test(clean) ||
       isLandingPage(clean) ||
       STORE_PAGE.test(clean) ||
+      /^\/apps\/?$/i.test(clean) ||
       APP_TAB_SPA_ROUTE.test(clean) ||
       (isPageLoad(request) && Boolean(parseResourcePath(clean, ""))))
   ) {

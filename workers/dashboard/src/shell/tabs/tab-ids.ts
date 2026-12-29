@@ -28,6 +28,9 @@ export const isDraftId = (id: string) => id.startsWith("dev-");
 /** The new tab's page (src/shell/tabs/new-tab-pane.tsx): the tab the strip's plus opens, one at a time, until something is picked there. */
 export const NEW_TAB_ID = "new-tab";
 
+/** Every app there is (src/pages/apps.tsx). What is under it are the open tabs, each its own. */
+export const APPS_PATH = "/apps";
+
 /** Home, as one of the shell's pages. */
 export const HOME_ID = "page-home";
 /**
@@ -35,14 +38,14 @@ export const HOME_ID = "page-home";
  * are the route's, and no tabs: the strip has what is open, and the sidebar where to go. Explore and Agents were tabs until
  * Dec 29, 2026, so theirs may still be kept (tabs.ts).
  */
-export const PAGE_PATHS: Readonly<Record<string, string>> = { [HOME_ID]: "/", "page-agents": "/agents", "page-explore": STORE_PATH };
+export const PAGE_PATHS: Readonly<Record<string, string>> = { [HOME_ID]: "/", "page-agents": "/agents", "page-explore": STORE_PATH, "page-apps": APPS_PATH };
 /** Library's address, which opens the app that it is (src/pages/browse-open.tsx). */
 export const LIBRARY_PATH = "/library";
 /** Its tab, until Dec 26, 2026, so one may still be kept (tabs.ts). */
 export const LIBRARY_ID = "page-library";
 export const isPageId = (id: string) => Object.hasOwn(PAGE_PATHS, id);
-/** The page an address is of: the page's own address, or one under it. */
-export const pageIdAt = (pathname: string) => Object.keys(PAGE_PATHS).find((id) => pathname === PAGE_PATHS[id] || pathname.startsWith(`${PAGE_PATHS[id]}/`));
+/** The page an address is of: the page's own address, or one under it, but for a tab's. */
+export const pageIdAt = (pathname: string) => Object.keys(PAGE_PATHS).find((id) => pathname === PAGE_PATHS[id] || (PAGE_PATHS[id] !== APPS_PATH && pathname.startsWith(`${PAGE_PATHS[id]}/`)));
 
 /** A tab's pane that is a page of the shell's, over Home's wallpaper: a new tab's, and an app's start page. */
 export const isPagePane = (id: string) => isStartId(id) || id === NEW_TAB_ID;
