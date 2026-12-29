@@ -76,7 +76,7 @@ function DraftsLeft() {
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./files/FilePicker").then((m) => ({ default: m.FilePicker })));
-const ShareSheet = lazy(() => import("./share/ShareSheet").then((m) => ({ default: m.ShareSheet })));
+const ShareSheet = lazy(() => import("./files/sharing/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/SignInProblem").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));

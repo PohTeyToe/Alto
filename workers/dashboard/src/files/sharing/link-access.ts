@@ -1,8 +1,8 @@
-// The Share sheet's one link control (src/share/ShareSheet.tsx) over a file's links (workers/cloud/acl.ts). A file
+// The Share sheet's one link control (src/files/sharing/ShareSheet.tsx) over a file's links (workers/cloud/acl.ts). A file
 // can hold several live links at once (apps' own alto.share() keeps a standing one per role), so the sheet shows
 // the broadest live one and changes only what the choice needs: viewer links stay live under "can edit".
 
-import type { GrantRole } from "../lib/live-workers/model";
+import type { GrantRole } from "../../lib/live-workers/model";
 
 /** "none": only people added; else anyone with the link joins with that role. */
 export type LinkAccess = "none" | GrantRole;

@@ -10,30 +10,30 @@
 // host has it yet) has nobody to share it with: its sheet is the same one, with the person alone on it, nothing in it
 // to press, and what to do first, which signed out is Sign in.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
-import { typedSegments } from "../lib/address";
-import { getApp, type AppSummary } from "../lib/apps";
-import { shareCall, type FileApp } from "../lib/backend";
-import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
-import { leaveAsk } from "../lib/delete-question";
-import { fileApp } from "../lib/files";
+import { Skeleton, SkeletonWait } from "../../components/SkeletonReveal";
+import { typedSegments } from "../../lib/address";
+import { getApp, type AppSummary } from "../../lib/apps";
+import { shareCall, type FileApp } from "../../lib/backend";
+import { CloudError, personByHandle, shareLink, useAccount } from "../../lib/cloud";
+import { leaveAsk } from "../../lib/delete-question";
+import { fileApp } from "../../lib/files";
 import { handOverOf, handOvers, takeBackHandOver, wouldTakeOver, type Declined, type HandOverLook } from "./hand-over";
-import { appHash } from "../lib/hosted";
-import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
-import { fileName } from "../lib/shown-name";
-import { parseLiveWorkerId, type GrantRole, type Role } from "../lib/live-workers/model";
-import { eraseAppData } from "../sandbox/sandbox";
-import { signIn } from "../lib/sign-in";
+import { appHash } from "../../lib/hosted";
+import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../../lib/live-files";
+import { fileName } from "../../lib/shown-name";
+import { parseLiveWorkerId, type GrantRole, type Role } from "../../lib/live-workers/model";
+import { eraseAppData } from "../../sandbox/sandbox";
+import { signIn } from "../../lib/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "./link-access";
-import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
-import { Avatar } from "../components/Avatar";
-import { Dialog, dialogActions } from "../components/Dialog";
+import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
+import { Avatar } from "../../components/Avatar";
+import { Dialog, dialogActions } from "../../components/Dialog";
 import { HandOverDialog } from "./HandOver";
-import { ConfirmDialog } from "../components/HomeSheets";
-import { Icon } from "../components/Icon";
-import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
-import { pageSkeletonLines, pageSkeletonRow } from "../components/looks";
-import { useCloudSignIn } from "../lib/accounts";
+import { ConfirmDialog } from "../../components/HomeSheets";
+import { Icon } from "../../components/Icon";
+import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
+import { pageSkeletonLines, pageSkeletonRow } from "../../components/looks";
+import { useCloudSignIn } from "../../lib/accounts";
 
 const sharingStatus = "sharing-status flex-1 min-w-0 m-0 text-ui text-muted-foreground";
 

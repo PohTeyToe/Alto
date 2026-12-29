@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { useArmed } from "../components/useArmed";
-import { answerInvite, invites, type Invite } from "../lib/cloud";
-import { dropLiveWorkersCache } from "../lib/backend";
-import { ghostButton } from "../components/Button";
+import { useArmed } from "../../components/useArmed";
+import { answerInvite, invites, type Invite } from "../../lib/cloud";
+import { dropLiveWorkersCache } from "../../lib/backend";
+import { ghostButton } from "../../components/Button";
 import { TakeOverDialog, useHandOverAsks } from "./HandOver";
 import type { HandOverAsk } from "./hand-over";
 
