@@ -11,8 +11,8 @@ import {
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { showMarks } from "alto-ui/hidden-marks";
 import { changes, draftSoon, message, put, setMessage } from "./changes";
+import { slugOf } from "./clone-view";
 import { baseName, committed, head, moveTo, oidAt, parentDir } from "./committed";
-import { slugOf } from "./main";
 import { go } from "./navigation";
 import { render } from "./render";
 import { NEW_NAME, rename } from "./repo-name";

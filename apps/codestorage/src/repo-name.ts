@@ -1,6 +1,6 @@
 import { alto } from "@alto-os/sdk";
 import { putMeta } from "./store";
-import { openWeb, readOpenWeb } from "./main";
+import { openWeb, readOpenWeb } from "./clone-view";
 import { render } from "./render";
 import { server } from "./repository";
 import { meta, redraw, setMeta } from "./state";
