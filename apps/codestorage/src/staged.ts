@@ -13,7 +13,6 @@
 // what is in them. One they said isn't theirs stays as it is, whatever else they claim.
 import { inDrafts, PARTING, putParting, type Draft, type Sent } from "./store";
 import { beside, same } from "../shared/versions";
-export { same };
 
 /** Each changed path with what it is now (null: deleted). */
 export type Staged = Map<string, Uint8Array | null>;

@@ -101,7 +101,7 @@ import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
 import { together } from "./there";
 import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, since, unclaimed, write, type Kept, type Staged } from "./staged";
-import { beside, same } from "./versions";
+import { beside, same } from "../shared/versions";
 import { ago } from "alto-ui/ago";
 import { Boundary } from "alto-ui/boundary";
 import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";

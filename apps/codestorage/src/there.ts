@@ -11,7 +11,7 @@ import { CloudError } from "@alto-os/sdk";
 import type { DraftSaved, ServerRepo } from "./server";
 import { blobId, read, settle, type Kept } from "./staged";
 import { UNSURE, type Sent } from "./store";
-import { same } from "./versions";
+import { same } from "../shared/versions";
 
 /**
  * One run, for the record `at` of the person `as` (their id in the app's token). `writes`: whether they may change the
