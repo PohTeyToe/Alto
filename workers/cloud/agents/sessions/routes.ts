@@ -245,7 +245,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const deleted = new URL(request.url).searchParams.get("deleted");
     const hides = ((await jsonBody(request)) as { hide?: unknown } | null)?.hide;
     if (hides !== undefined && !isSignature(hides)) return fail("bad-request", "hide is the person's signature.", 400);
-    const purged: boolean | "later" | "not-in-trash" | "trashed-again" = await stub.purge(user, { trashed: deleted === null ? undefined : Number(deleted) }, hides);
+    const purged: boolean | "later" | "not-in-trash" | "trashed-again" = await stub.purge(user, { trashed: deleted === null ? undefined : Number(deleted) }, hides, true);
     if (purged === "not-in-trash") return fail("not-in-trash", "This session isn't in Trash, so it wasn't deleted.", 409);
     if (purged === "trashed-again") return fail("trashed-again", "This session went to Trash again since this page read it, so it wasn't deleted for good. Reload and try again.", 409);
     if (purged === "later") return fail("try-again", "Alto couldn't delete all of it just now. It keeps trying by itself, which can take some hours.", 503);

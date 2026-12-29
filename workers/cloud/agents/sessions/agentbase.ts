@@ -527,10 +527,19 @@ export class AgentbaseHost extends DurableObject<Env> {
     quiet();
     return signature === undefined || !this.#kv.get<Hello>("hello")?.hides ? "alto" : "waits";
   }
-  /** The same by its session, as that is deleted for good: nobody waits for the computer's answer. */
+  /**
+   * The same by its session, as its person deletes that for good: nobody waits for the computer's answer. Unsigned, the
+   * computer can't say that the conversation went on since, so one that another session carries, now or after this one, stays.
+   */
   hideSession(owner: string, id: string, signature?: unknown): void {
     const conversation = this.conversationOf(owner, id)?.conversation;
-    if (isConversation(conversation)) this.#leaveOut(conversation, signature);
+    if (!isConversation(conversation)) return;
+    const ended = this.#kv.get<Record<string, { conversation: string; at: number }>>("ended") ?? {};
+    // One that is still among this host's sessions has no note yet, and is the newest of them.
+    const since = ended[id]?.at ?? (this.#sessions()[id] ? Infinity : 0);
+    const after = ([other, e]: [string, { at: number }]) => e.at > since || (e.at === since && other > id);
+    const carried = Object.values(this.#sessions()).some((s) => s.id !== id && s.conversation === conversation) || Object.entries(ended).some((one) => one[0] !== id && one[1].conversation === conversation && after(one));
+    if (signature !== undefined || !carried) this.#leaveOut(conversation, signature);
   }
   /** The conversations left out. */
   hidden(owner: string): string[] {

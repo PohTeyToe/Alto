@@ -235,16 +235,19 @@ export class AgentSession extends DurableObject<Env> {
   }
   /**
    * Deletes an ended session for good, now. `seen`: since when its person saw it in Trash; one put back and ended again
-   * since stays. "later": it couldn't, and tries again by itself. `hide`: their word, signed, that its conversation leaves
-   * the list on its computer too (hidden.ts).
+   * since stays. "later": it couldn't, and tries again by itself. `pressed`: the person asks for it themselves, by a
+   * press (a start that failed and a closed account delete one too), so its conversation leaves their chat app with it;
+   * `hide`: their word, signed, that it leaves the list on its computer too (hidden.ts).
    */
-  purge(user: string, seen?: { trashed: number | undefined }, hide?: unknown): Promise<boolean | "later" | "not-in-trash" | "trashed-again"> {
+  purge(user: string, seen?: { trashed: number | undefined }, hide?: unknown, pressed?: true): Promise<boolean | "later" | "not-in-trash" | "trashed-again"> {
     return this.#inTurn(async () => {
       const s = this.#core.ended();
       if (!s) return this.#core.view(user) ? "not-in-trash" : false;
       if (s.owner !== user) return false;
       if (seen && seen.trashed !== s.trashed) return "trashed-again";
-      if (hide !== undefined) this.ctx.storage.kv.put("hide", hide);
+      // Their own press: only that takes its conversation out of Chat (#purge). Kept, as the alarm may finish what this began.
+      if (pressed) this.ctx.storage.kv.put("pressed", true);
+      if (pressed && hide !== undefined) this.ctx.storage.kv.put("hide", hide);
       return (await this.#purge()) || "later";
     });
   }
@@ -260,8 +263,8 @@ export class AgentSession extends DurableObject<Env> {
     try {
       if (!(await this.#stop())) throw new Error("Its agent isn't stopped yet.");
       step = "hide";
-      // Out of Trash by itself nobody signed: then Alto alone leaves it out of Chat.
-      const placed: { host: string } | null = await this.ctx.exports.AgentTrace.getByName(id).placement(owner);
+      // One that runs out of Trash by itself hides nothing: nobody pressed, and its conversation may have gone on since.
+      const placed: { host: string } | null = this.ctx.storage.kv.get("pressed") ? await this.ctx.exports.AgentTrace.getByName(id).placement(owner) : null;
       if (placed && HOST_ID.test(placed.host)) await this.ctx.exports.AgentbaseHost.getByName(placed.host).hideSession(owner, id, this.ctx.storage.kv.get("hide"));
       step = "trace";
       await this.ctx.exports.AgentTrace.getByName(id).forget(owner);

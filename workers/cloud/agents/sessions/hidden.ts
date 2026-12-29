@@ -5,7 +5,7 @@
 // back there. All of it goes with the computer, and after KEPT_MS, when the computer shows an ended one no more.
 export interface Hidden {
   at: number;
-  /** For the computer, until it answered. None: nobody signed (it ran out of Trash), the computer can't, or it said no. */
+  /** For the computer, until it answered. None: this browser couldn't sign, the computer can't take it, or it said no. */
   signature?: unknown;
   /** The computer was sent it. */
   sent?: true;
