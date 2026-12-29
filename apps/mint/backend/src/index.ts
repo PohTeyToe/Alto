@@ -4,6 +4,9 @@
 //
 // The page calls mint(op, input) over RPC: store, create-store, apps, app, promote, rollback, unlist, relist; the cloud refuses any other. Deploys come from the
 // mint CLI (cli/mint.ts), which sends the build to the cloud itself: a build is bigger than a request to a LiveWorker.
+// No check of how the caller came (env.alto.caller().via), on purpose: the mint CLI does these same things for its
+// person (mint promote, rollback, unlist, relist), so their command line is a way in that Mint offers; and this file
+// keeps no key to read.
 import { DurableObject } from "cloudflare:workers";
 
 type Host = { call(name: string, payload: unknown): Promise<unknown> };
