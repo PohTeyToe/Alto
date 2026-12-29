@@ -6,14 +6,14 @@ import { Glass } from "./glass";
 import { usePointer } from "./pointer";
 import "./agent-dots.css";
 
-type Looks = { label?: string; looking?: boolean; speaking?: boolean; size?: number; pill?: boolean; glass?: boolean };
+type Looks = { label?: string; looking?: boolean; speaking?: boolean; size?: number; pill?: boolean; glass?: boolean; still?: boolean };
 /**
  * An assistant as two eyes, which follow the pointer and blink under it and when pressed. `looking`: down, at what it writes under them.
- * `speaking`: they shimmer. `pill`: it floats over the page, in the ground, shadow and height of a pill;
+ * `speaking`: they shimmer. `still`: they neither follow nor blink, for eyes that are always in view, as a corner's. `pill`: it floats over the page, in the ground, shadow and height of a pill;
  * `glass`: of glass instead, for a button. With no `onClick` it is a picture;
  * with one, a button, which takes what a button does, its `children` over the eyes.
  */
-export function AgentDots({ label = "Assistant", looking, speaking, pill, glass, size = pill ? 32 : 36, className, onClick, children, ...rest }: Looks & Omit<ComponentProps<"button">, "style" | "type">) {
+export function AgentDots({ label = "Assistant", looking, speaking, pill, glass, still, size = pill ? 32 : 36, className, onClick, children, ...rest }: Looks & Omit<ComponentProps<"button">, "style" | "type">) {
   const eyes = useRef<HTMLSpanElement>(null);
   const [blinks, setBlinks] = useState(0);
   usePointer((toX, toY) => {
@@ -23,8 +23,8 @@ export function AgentDots({ label = "Assistant", looking, speaking, pill, glass,
     const far = Math.hypot(x, y) || 1;
     const reach = (Math.min(1, far / 120) * size) / 10 / far;
     self.style.translate = `${x * reach}px ${y * reach}px`;
-  }, looking);
-  const look = { className: cx("agent-dots", glass ? "is-clear" : pill && "is-pill", looking && "is-looking", speaking && "is-speaking", className), "aria-label": label, style: { "--size": `${size}px` } as CSSProperties };
+  }, looking || still);
+  const look = { className: cx("agent-dots", glass ? "is-clear" : pill && "is-pill", looking && "is-looking", speaking && "is-speaking", still && "is-still", className), "aria-label": label, style: { "--size": `${size}px` } as CSSProperties };
   const inside = (
     <span ref={eyes} className="agent-eyes" style={looking ? { translate: `0 ${size * 0.14}px` } : undefined}>
       {/* New ones for each press, so that it blinks again. */}
@@ -44,7 +44,7 @@ export function AgentDots({ label = "Assistant", looking, speaking, pill, glass,
       {...rest}
       {...look}
       onClick={(e) => {
-        setBlinks(blinks + 1);
+        if (!still) setBlinks(blinks + 1);
         onClick(e);
       }}
     >
