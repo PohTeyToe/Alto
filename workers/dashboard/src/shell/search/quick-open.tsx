@@ -8,7 +8,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { FileName } from "../../components/FileName";
 import { IconButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
-import { FoundPreview } from "./FoundPreview";
+import { FoundPreview } from "./found-preview";
 import { Icon } from "../../components/Icon";
 import { useIsMobile } from "../../components/Panels";
 import { useFiles } from "../../files/listing/use-files";

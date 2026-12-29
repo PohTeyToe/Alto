@@ -20,7 +20,7 @@ import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, useP
 import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
-import { TabMenu, showAgent } from "./shell/tabs/TabMenu";
+import { TabMenu, showAgent } from "./shell/tabs/tab-menu";
 import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/tab-parts";
 import { AllTabs, type AllTabsHandle } from "./shell/tabs/all-tabs";
 import { useLeftPages } from "./shell/tabs/live-tab";
@@ -28,7 +28,7 @@ import { PEEK_OUT_MS, TabPreview, type Peek } from "./shell/tabs/tab-preview";
 import { AgentDots as AgentMark } from "./agents/assistant/agent-dots";
 import { PinnedAgents } from "./agents/sessions/pinned-agents";
 import { useFileAgents, useTabFile } from "./agents/sessions/file-agents";
-import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/Sidebar";
+import { AssistantButton, ChatPanel, useSidebar } from "./shell/sidebar/sidebar";
 import { HistoryButtons } from "./shell/header/HistoryButtons";
 import { NavOpen, NavPanel, NavToggle, useNavSidebar } from "./shell/sidebar/nav-sidebar";
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./agents/assistant/assistant";
@@ -81,7 +81,7 @@ const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialo
 const PermissionPrompts = lazy(() => import("./runtime/permissions/permission-prompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./agents/tools/agent-bridge").then((m) => ({ default: m.AgentBridge })));
-const loadQuickOpen = () => import("./shell/search/QuickOpen");
+const loadQuickOpen = () => import("./shell/search/quick-open");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
 const loadMore = () => import("./shell/panels/MorePanel");
 const MorePanel = lazy(() => loadMore().then((m) => ({ default: m.MorePanel })));
