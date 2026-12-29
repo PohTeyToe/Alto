@@ -6,6 +6,7 @@
 // (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
 // host that may have it doesn't answer: "unreachable". Other
 // apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
+import { byName } from "alto-ui/files";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "../lib/apps";
 import { assistantNow } from "../lib/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
@@ -76,7 +77,7 @@ export function listOwn(own: readonly Own[], folder?: string): AppFile[] {
   return own
     .filter((o) => want === undefined || o.entry.folder.toLowerCase() === want)
     .map((o) => o.entry)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.host.localeCompare(b.host));
+    .sort((a, b) => byName(a.name, b.name) || a.host.localeCompare(b.host));
 }
 
 const RECENT_LIMIT = { default: 10, max: 50 };

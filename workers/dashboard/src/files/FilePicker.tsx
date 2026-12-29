@@ -1,3 +1,4 @@
+import { byName } from "alto-ui/files";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FileName } from "../components/FileName";
 import { Dialog, dialogActions } from "../components/Dialog";
@@ -44,7 +45,6 @@ const pickerRowName = "picker-row-name flex-1 min-w-0 overflow-hidden text-ellip
 
 /** The person's role in a file, in words; nothing for their own. */
 const roleWords = (role: string) => (role === "editor" ? "Can edit" : role === "viewer" ? "Can view" : "");
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 

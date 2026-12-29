@@ -1,3 +1,4 @@
+import { byName } from "alto-ui/files";
 import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
@@ -303,7 +304,6 @@ function treeOf(paths: string[]): Folder {
   return root;
 }
 
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 const inset = (depth: number) => ({ paddingInlineStart: 8 + depth * 16 });
 
 /** A path typed in place of a row: a rename, or a new file. */
