@@ -204,14 +204,23 @@ function numbers(text: string) {
   return found.concat(text.slice(start).match(phoneOrAmount) ?? []);
 }
 
-const emailLocal = String.raw`(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*`;
-const emailDomain = String.raw`(?:[\p{L}\p{N}-]+\.)+(?:\p{L}{2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
-const mentionName = String.raw`(?<![\p{L}\p{M}\p{N}_.@/])@[\p{L}\p{N}_]\p{M}*(?:[.-]*[\p{L}\p{N}_]\p{M}*)*`;
-const mentionLabel = String.raw`(?:[\p{L}\p{N}]\p{M}*|-)+`;
+/**
+ * The marks that belong to the letter or number before them ("हि" is ह with a vowel sign). U+FE0F is none of them: it
+ * makes an emoji of what it follows ("1️⃣"), as it ends one ("❤️").
+ */
+const marks = String.raw`(?:(?!\ufe0f)\p{M})*`;
+/** One letter or number, or one of `also`, with its marks: what emails, tags and mentions are made of. */
+const sign = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
+/** Not right after a sign: a tag or mention begins a word. After an emoji it does. */
+const notAfter = (also: string) => String.raw`(?<!${sign(also)})`;
+const emailLocal = String.raw`(?<!${sign("._%+-")}|${sign()}['’])(?:${sign("._%+-")})+(?:['’](?:${sign("._%+-")})+)*`;
+const emailDomain = String.raw`(?:(?:${sign("-")})+\.)+(?:(?:\p{L}${marks}){2,}|[Xx][Nn]--[A-Za-z0-9-]*[A-Za-z0-9])`;
+const mentionName = String.raw`${notAfter("_.@/")}@${sign("_")}(?:[.-]*${sign("_")})*`;
+const mentionLabel = String.raw`(?:${sign()}|-)+`;
 const patterns = {
   // A period can end a sentence, but neither .xn in .xn--p1ai nor .com in .com.123 ends the address.
   emails: new RegExp(String.raw`${emailLocal}@${emailDomain}(?!@|\.?[_-]*[\p{L}\p{M}\p{N}])`, "gu"),
-  tags: /(?<![\p{L}\p{M}\p{N}_&/#?=])#[\p{L}_]\p{M}*(?:[\p{L}\p{N}_]\p{M}*|-)*/gu,
+  tags: new RegExp(String.raw`${notAfter("_&/#?=")}#[\p{L}_]${marks}(?:${sign("_")}|-)*`, "gu"),
   mentions: new RegExp(String.raw`${mentionName}(?:@${mentionLabel}(?:\.${mentionLabel})+)?`, "gu"),
 };
 const none = {
