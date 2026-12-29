@@ -301,9 +301,8 @@ export class Workspace extends DurableObject<Env> {
   assistantMay(...[now, asked]: [Parameters<typeof decide>[1], Parameters<typeof decide>[2]]): AssistantMay {
     return decide(new AssistantFiles(this.ctx.storage.kv), now, asked);
   }
-  /** `named`: see decideDraft. A bare true is a yes from a caller of before the names: it allows nothing. */
-  assistantDraft(chat: string, named: readonly string[] | boolean | undefined, worked?: boolean): AssistantMay {
-    return decideDraft(new AssistantFiles(this.ctx.storage.kv), chat, Array.isArray(named) ? named : named ? [] : undefined, worked);
+  assistantDraft(chat: string, named: readonly string[] | undefined, worked?: boolean): AssistantMay {
+    return decideDraft(new AssistantFiles(this.ctx.storage.kv), chat, named, worked);
   }
   /** Conversation `to` has what was said in `from`, as its copy or as it was linked there: it has read what that one had. */
   assistantCopied(from: string, to: string, worked?: boolean, toWorked?: boolean): void {

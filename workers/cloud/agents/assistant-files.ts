@@ -56,7 +56,7 @@ export interface Chat {
   at: number;
 }
 /** What the shell is to ask. `always`: with "Always in <app>". `yes`: they never said it may work here. `from`: the files this conversation has read that they are to know of. `shared`: others can open the file it would begin to work in. */
-export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; /** The same files by their ids here, to send back with the answer: a yes is for these. */ named: string[]; viewer: boolean; shared: boolean; /** The way back can be allowed in the same press: every file in `from` has a name. */ both?: boolean };
+export type AssistantAsk = { yes: boolean; always: boolean; from: string[]; /** The same files as this record names them to an answer (see `shown`), to send back with it: a yes is for these. */ named: string[]; viewer: boolean; shared: boolean; /** The way back can be allowed in the same press: every file in `from` has a name. */ both?: boolean };
 export type AssistantMay = { ok: true } | { ask: AssistantAsk };
 
 /** As much of a Durable Object's storage as this uses. */
@@ -119,6 +119,14 @@ function read(talk: Chat, id: string, name: string, alone: boolean): boolean {
   talk.reads[id] = now;
   return true;
 }
+/**
+ * A file `talk` read, as a question names it to whoever answers: its id, and for the files nobody can name, how many times such
+ * were added by then. An answer that brings an older one back is for fewer files than there are now, and doesn't cover them.
+ * The one place that makes these and matches them: an answer is never compared with a plain id.
+ */
+const shown = (talk: Chat, id: string): string => (id === MORE ? `${MORE}:${talk.unnamed ?? 0}` : id);
+/** Whether an answer that names `named` is for file `id` as it is now. */
+const answered = (talk: Chat, id: string, named: readonly string[]): boolean => named.includes(shown(talk, id));
 /** Keeps at most READS_MAX of what it read by name: the first ones count as files that others can open. */
 function fold(talk: Chat) {
   for (let ids = Object.keys(talk.reads); ids.length > READS_MAX; ids = Object.keys(talk.reads)) {
@@ -219,7 +227,7 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
   }
   if (said.how) {
     // The answer is for the files its question named: one read since is asked about, in both directions.
-    const named = asked.news.filter(([id]) => said.named.includes(id)).map(([id]) => id);
+    const named = asked.news.filter(([id]) => answered(talk, id, said.named)).map(([id]) => id);
     talk.went[file] = [...new Set([...(talk.went[file] ?? []).filter((id) => before.some(([b]) => b === id)), ...named])];
     // The way back too, said in the same press: only where the question offered it.
     if (said.both && asked.both) for (const id of named) if (!talk.went[id]?.includes(file)) talk.went[id] = [...(talk.went[id] ?? []), file];
@@ -229,7 +237,7 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
   if (yes || from.length) {
     // What this answer allowed is kept before the rest is asked.
     if (how) kept.putChat(chat, talk);
-    return { ask: { yes, always, from, named: news.map(([id]) => id), viewer: now.role === "viewer", shared: yes && now.shared, both: offered } };
+    return { ask: { yes, always, from, named: news.map(([id]) => shown(talk, id)), viewer: now.role === "viewer", shared: yes && now.shared, both: offered } };
   }
   if (read(talk, file, name, now.alone) || how) {
     // Its room is for what it read last.
@@ -245,12 +253,12 @@ export function decideDraft(kept: Pick<AssistantFiles, "talk" | "putChat">, chat
   const ids = Object.keys(talk.reads);
   const news = () => ids.filter((id) => !talk.went[DRAFTS]?.includes(id));
   if (named) {
-    const allowed = news().filter((id) => named.includes(id));
+    const allowed = news().filter((id) => answered(talk, id, named));
     talk.went[DRAFTS] = [...(talk.went[DRAFTS] ?? []).filter((id) => ids.includes(id)), ...allowed];
     kept.putChat(chat, talk);
   }
   const left = news();
-  return left.length ? { ask: { yes: false, always: false, from: left.map((id) => talk.reads[id]!.name), named: left, viewer: false, shared: false } } : { ok: true };
+  return left.length ? { ask: { yes: false, always: false, from: left.map((id) => talk.reads[id]!.name), named: left.map((id) => shown(talk, id)), viewer: false, shared: false } } : { ok: true };
 }
 
 /**
