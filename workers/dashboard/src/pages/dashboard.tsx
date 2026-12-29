@@ -95,7 +95,7 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const PublishDialog = lazy(() => import("../developer/publish-dialog"));
-const AppInfo = lazy(() => import("../components/app-info").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../apps/info/app-info").then((m) => ({ default: m.AppInfo })));
 
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here

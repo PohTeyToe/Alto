@@ -66,10 +66,10 @@ import { startsAsDraft } from "../../files/drafts/drafts";
 import { cleanAppPath } from "../../shell/tabs/navigation/location";
 
 const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
-const AppInfoPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfoPanel })));
-const AppUpdatesPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppUpdatesPanel })));
-const AppPermissionsPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppPermissionsPanel })));
-const AppToolsPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppToolsPanel })));
+const AppInfoPanel = lazy(() => import("../info/app-info").then((m) => ({ default: m.AppInfoPanel })));
+const AppUpdatesPanel = lazy(() => import("../info/app-info").then((m) => ({ default: m.AppUpdatesPanel })));
+const AppPermissionsPanel = lazy(() => import("../info/app-info").then((m) => ({ default: m.AppPermissionsPanel })));
+const AppToolsPanel = lazy(() => import("../info/app-info").then((m) => ({ default: m.AppToolsPanel })));
 
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the

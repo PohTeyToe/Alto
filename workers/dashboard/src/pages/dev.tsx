@@ -28,7 +28,7 @@ import { openHomeFile } from "../files/opening/open-file";
 /** A menu under the button that opened it: Add's or an installed app's. */
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
 
-const AppInfo = lazy(() => import("../components/app-info").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../apps/info/app-info").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../apps/create-app-dialog"));
 const AppFileDialog = lazy(() => import("../components/app-file-dialog"));
 

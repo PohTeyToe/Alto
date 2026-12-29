@@ -824,7 +824,7 @@ function keepFiles(id: string, read: FilesRead) {
 /**
  * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
  * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit. Developer
- * shows it, and App info's Sandbox (app-info.tsx), whose one skeleton stands for it until `onRead` says the files are
+ * shows it, and App info's Sandbox, whose one skeleton stands for it until `onRead` says the files are
  * read (or couldn't be).
  */
 export function AppCode({ app, onRead }: { app: InstalledApp; onRead?: () => void }) {

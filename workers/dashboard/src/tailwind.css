@@ -40,7 +40,7 @@
 @import "alto-ui/kit/usage-meter.css";
 /* The backgrounds, in Customize (background-choice.tsx). */
 @import "alto-ui/kit/carousel.css";
-/* The rows in its panels (components/app-info.tsx, apps/start/new-file-panel.tsx). */
+/* The rows in its panels (App info, the new file panel). */
 @import "alto-ui/kit/settings.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";

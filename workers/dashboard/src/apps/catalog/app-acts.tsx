@@ -21,7 +21,7 @@ import { removeAppsConfirm } from "../../files/livefile/remove";
 import { removeSaid } from "../records/remove-app";
 import { ConfirmDialog } from "../../components/home-sheets";
 
-const AppInfo = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../info/app-info").then((m) => ({ default: m.AppInfo })));
 
 /** Finds or makes what to open, and answers its tab: none, and nothing opens. */
 export type Opens = () => Promise<string | OpenAt | undefined>;
