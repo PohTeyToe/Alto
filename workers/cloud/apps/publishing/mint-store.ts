@@ -251,7 +251,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #refuseDown(row?: AppRow): void {
-    if (this.#isDown(row)) throw new MintError("taken-down", `Alto took down ${row?.down ? row.name : "what you publish"}, so nothing new is published there. Write to contact@assistant-ui.com if that is a mistake.`, 403);
+    if (this.#isDown(row)) throw new MintError("taken-down", `Alto took down ${row?.down ? this.#words(row).name : "what you publish"}, so nothing new is published there. Write to contact@assistant-ui.com if that is a mistake.`, 403);
   }
 
   /** Refuses a deploy a person can't make now, whatever its build: of the app `slug`, which with `there` must be one already, or of a new one. */
@@ -419,8 +419,14 @@ export class MintStore extends DurableObject<MintEnv> {
     const current = !row.unlisted && !this.#isDown(row) ? this.#promotions(row.slug)[0] : undefined;
     const d = current && this.#deployment(current.deployment);
     if (!d) return undefined;
-    const own = this.#listing(d.id) ?? row;
-    return { slug: row.slug, did: this.#urls(row).did, name: own.name, ...(own.description ? { description: own.description } : {}), version: d.version, updated: current.at };
+    return { slug: row.slug, did: this.#urls(row).did, ...this.#words(row), version: d.version, updated: current.at };
+  }
+
+  /** What an app is called, everywhere: production's own words, offered now or not; the newest deploy's while it was never in production. */
+  #words(row: AppRow): { name: string; description?: string } {
+    const current = this.#promotions(row.slug)[0];
+    const { name, description } = (current && this.#listing(current.deployment)) ?? row;
+    return { name, ...(description ? { description } : {}) };
   }
 
   /** `app`'s file on <name>.alto.town (town.ts townFile), null for none: only under the name in its DID. */
@@ -1027,7 +1033,6 @@ export class MintStore extends DurableObject<MintEnv> {
     const record = await this.#keep(urls.did, signed, user);
     const d: Deployment = { id: newDeploymentId(), app: target.app, build, version: target.version, hash: record.bundleHash, created: Date.now(), by: user, rollbackOf: target.rollbackOf ?? target.id };
     if (target.note) d.note = target.note;
-    this.ctx.storage.sql.exec(`UPDATE apps SET name = ?, description = ? WHERE slug = ?`, stamped.name, stamped.description ?? null, target.app);
     this.#insert(d, stamped);
     return d;
   }
@@ -1128,8 +1133,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const shown = this.#shown(row);
     return {
       slug: row.slug,
-      name: row.name,
-      ...(row.description ? { description: row.description } : {}),
+      ...this.#words(row),
       did: urls.did,
       feed: urls.feed,
       created: row.created,

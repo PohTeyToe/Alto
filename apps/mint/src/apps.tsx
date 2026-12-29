@@ -62,9 +62,7 @@ const BuildsWaiting = ({ count }: { count: number }) => (
 
 /** `onChanged`: the store has changed, so its apps are read again. */
 function AppRow({ ask, app, hue, open, onOpen, onChanged, say }: { ask: Ask; app: App; hue?: number; open: boolean; onOpen: () => void; onChanged: () => Promise<void>; say: Say }) {
-  const { slug } = app;
-  // As its store shows it, while it does: a newer build may have another name.
-  const name = app.shown?.name ?? app.name;
+  const { slug, name } = app;
   const [detail, setDetail] = useState<Detail>();
   const [problem, setProblem] = useState<string>();
   const [all, setAll] = useState(false);

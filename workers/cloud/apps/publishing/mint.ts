@@ -30,7 +30,7 @@ export interface MintEnv extends SealingEnv {
   BLOBS?: R2BucketLike;
 }
 
-/** An app as Mint lists it to its owner: its name and description are the newest deploy's, live or not. */
+/** An app as Mint lists it to its owner: its name and description are production's, the newest deploy's while it was never in production. */
 export interface MintApp {
   slug: string;
   name: string;

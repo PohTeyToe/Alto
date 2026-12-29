@@ -239,7 +239,7 @@ async function main() {
       const answer = await call("apps");
       return out(answer, () => {
         if (!answer.apps.length) say("No apps yet: mint deploy <your build>.");
-        for (const a of answer.apps) say(`${a.slug}  ${a.shown?.name ?? a.name}  ${a.down ? "taken down by Alto" : a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys${a.unlisted ? "  unlisted" : ""}`);
+        for (const a of answer.apps) say(`${a.slug}  ${a.name}  ${a.down ? "taken down by Alto" : a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys${a.unlisted ? "  unlisted" : ""}`);
       });
     }
     case "deploys": {
