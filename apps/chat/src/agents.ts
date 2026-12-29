@@ -179,13 +179,18 @@ export function useAgents(host: string): Agent[] | undefined {
   return known ?? kept<Agent[]>(`agents:${host}`);
 }
 /** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
-const reading = new Map<string, { hear: Set<(now: Watched) => void>; now?: Watched; end: () => void }>();
+interface Reading {
+  hear: Set<(now: Watched) => void>;
+  now?: Watched;
+  end: () => void;
+}
+const reading = new Map<string, Reading>();
 function readThread(s: Source, host: string, id: string | undefined, hear: (now: Watched) => void): () => void {
   // A source without a list has one conversation a computer, whatever it is asked for.
   const key = `${host} ${s.threads ? (id ?? "") : ""}`;
   let all = reading.get(key);
   if (!all) {
-    const made: NonNullable<typeof all> = { hear: new Set(), end: () => {} };
+    const made: Reading = { hear: new Set(), end: () => {} };
     reading.set(key, (all = made));
     made.end = s.thread(host, (now) => ((made.now = now), made.hear.forEach((h) => h(now))), id);
   }
