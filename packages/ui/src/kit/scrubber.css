@@ -12,7 +12,8 @@
   border-radius: 999px;
   background: var(--track);
   cursor: ew-resize;
-  touch-action: pan-y;
+  /* The slider writes none on it, and a page or a panel couldn't be scrolled from here. */
+  touch-action: pan-y !important;
 }
 .scrubber-track {
   height: 100%;
@@ -111,7 +112,7 @@
   height: 160px;
   border-radius: 16px;
   cursor: ns-resize;
-  touch-action: pan-x;
+  touch-action: pan-x !important;
 }
 .scrubber.is-vertical .scrubber-track {
   height: calc(100% - 12px);

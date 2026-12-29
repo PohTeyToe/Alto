@@ -11,6 +11,8 @@ type Value = number | [number, number];
  */
 export function Scrubber<V extends Value>({ label, value, onChange, onDone, min = 0, max = 100, step = 1, format = String, ticks, bare, vertical, disabled }: { label: string; value: V; onChange: (value: V) => void; onDone?: (value: V) => void; min?: number; max?: number; step?: number; format?: (value: number) => string; ticks?: boolean; bare?: boolean; vertical?: boolean; disabled?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
+  /** The value as a finger came down on it. */
+  const before = useRef<V>(undefined);
   const range = typeof value !== "number";
   const values: number[] = typeof value === "number" ? [value] : value;
   // A handle that comes to the words gives way to them.
@@ -44,6 +46,12 @@ export function Scrubber<V extends Value>({ label, value, onChange, onDone, min 
       thumbAlignment="edge"
       disabled={disabled}
       aria-label={range ? label : undefined}
+      onPointerDownCapture={() => void (before.current = value)}
+      onPointerCancel={() => {
+        // The finger went on to scroll: what its press set goes back, once the slider has ended its drag.
+        const was = before.current;
+        if (was !== undefined) setTimeout(() => (onChange(was), onDone?.(was)));
+      }}
     >
       <SliderControl className="scrubber-control">
         <SliderTrack className="scrubber-track">
