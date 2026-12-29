@@ -1,7 +1,7 @@
 import { frameVisibility } from "./frame-visibility";
 import { drawn, drawsWith, leavesKeyboard, NOT_DRAWN, NOT_IN_PICTURE, PICTURE_ALLOW, PICTURE_FLAGS, quietAnswer } from "./picture";
 import { openSettings } from "../../shell/settings/open";
-import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
+import { getApp, noteShown, onAppsChanged, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "../../lib/backend";
@@ -81,12 +81,11 @@ import { serveAi } from "../capabilities/ai";
 import { outage } from "../../../../../packages/app-bundle/src/swbn/range";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
-import { ask as askKept, askKey, forgetKept, keep, keepKey } from "../../platform/storage/kept";
-import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "../../lib/origins";
-import { ERASE_PATH } from "../../../../sandbox/src/config";
+import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
+import { bootTarget, runsOn } from "../../lib/origins";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
@@ -100,6 +99,7 @@ import { hostSignIn } from "./sign-in-start";
 import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
 import { takeOpenStart } from "../../lib/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
+import { eraseAppData, trackFrame } from "./erase";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -681,109 +681,6 @@ async function cloudRequest(
       }
   }
   throw new CloudError("unknown", "Unknown request.");
-}
-
-/** Each app's frames launch() runs in this page, by app id. */
-const appFrames = new Map<string, Set<HTMLIFrameElement>>();
-
-/** Ends the app's running frames in this page: each goes to about:blank, so its pagehide runs and nothing writes after. */
-async function stopFrames(appId: string): Promise<void> {
-  await Promise.all(
-    [...(appFrames.get(appId) ?? [])].map(
-      (iframe) =>
-        new Promise<void>((done) => {
-          const timer = setTimeout(done, 2000);
-          iframe.addEventListener("load", () => (clearTimeout(timer), done()), { once: true });
-          iframe.src = "about:blank";
-        }),
-    ),
-  );
-}
-
-/**
- * Erases what an app's origin stores (its local data and the sandbox's copy
- * of the bundle), in a hidden boot page. For deleting an app's last local
- * live file. Its frames open in this page stop first, so a running app can't
- * write its data back after the erase. Resolves once the sandbox says it is done.
- */
-async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">, mark?: (step: EraseMark) => void): Promise<void> {
-  mark?.("stop");
-  await stopFrames(app.id);
-  // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this Alto's copy of the
-  // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
-  // answers that page, so a copy whose worker or boot page is broken still goes.
-  const { url, key } = await eraseTarget(app, ERASE_PATH);
-  await eraseAt(url, app.bundleId, key, mark);
-}
-
-/** Erases this Alto's copy of the app `id` on the erase page at `url`, with its copy key `key` when salted. */
-async function eraseAt(url: string, id: string, key: string | undefined, mark?: (step: EraseMark) => void): Promise<void> {
-  // Its companion origin may take 10 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
-  // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
-  // report, and with no answer, the step the page last said it was on ("load": it never started erasing). `begun`: it had
-  // started, so some of the data may be gone.
-  let step = "load";
-  const onOther = (data: Record<string, unknown>) => {
-    if (data.type === "alto:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
-  };
-  mark?.("load");
-  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
-    (e: unknown) => {
-      const begun = step !== "load";
-      throw Object.assign(e as Error, { begun, ...((e as { code?: unknown }).code === "no-sandbox" ? { step } : {}) });
-    },
-  );
-}
-
-/** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else (workers/sandbox/src/erase-page.ts). */
-async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string | number }): Promise<void> {
-  const { url, key } = await eraseTarget(app, ERASE_PATH);
-  await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
-}
-
-/** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's begun.ts). */
-export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
-
-/** Erases what pages of `app` kept on this device for a person alone (alto-ui's own-kept.ts), up to `before`, when they signed out. */
-export const eraseOwn = (app: Parameters<typeof eraseTarget>[0], before: number): Promise<void> => eraseSome(app, { type: "alto:erase-own", before });
-
-/** The apps with a page open in this window, by id. */
-export const openFrames = (): ReadonlyMap<string, ReadonlySet<HTMLIFrameElement>> => appFrames;
-
-/**
- * Where an erase is, for its timing (remove-app.ts): stopping the app's frames and finding its origin, the erase page
- * loading, its old and companion origins going, the origin itself, then what the shell kept for it.
- */
-export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
-
-/**
- * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
- * `mark`: called as each step starts.
- */
-export async function eraseAppData(given: Pick<InstalledApp, "id" | "name" | "install" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom" | "formerOrigins" | "moving">, mark?: (step: EraseMark) => void): Promise<void> {
-  // A move of it under way ends first, and none starts meanwhile: it would copy what is being erased.
-  const { moveLock } = await import("../../lib/did-moves");
-  if (!navigator.locks) return eraseAll(given, mark);
-  return navigator.locks.request(moveLock(given.id), { mode: "shared" }, () => eraseAll(given, mark));
-}
-
-async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step: EraseMark) => void): Promise<void> {
-  // As stored now: a relabel or a DID move in another tab may have changed where it runs since `given` was read.
-  const now = await getApp(given.id);
-  if (now && !sameInstall(now, given)) throw replaced(given.name);
-  const app = now ?? given;
-  // The copies it left behind (origins.ts formerOriginsOf: a relabel, a DID move), which kept the data they carried over:
-  // found before anything is erased.
-  const former = await formerOriginsOf(app);
-  await eraseOrigin(app, mark);
-  try {
-    await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key)));
-    mark?.("kept");
-    await forgetKept(app.id);
-    await updateApp(app.id, { sandbox: undefined });
-  } catch (e) {
-    throw Object.assign(e as Error, { begun: true });
-  }
 }
 
 /** How long a draft made without an account may not answer before anything is said. */
@@ -2505,16 +2402,14 @@ export function launch(
   if (persist) noteOpen(app.id, abort.signal);
   const unmark = markRunning(app.id);
   const offKeyboard = untouched ? leavesKeyboard(iframe) : undefined;
-  const mine = appFrames.get(app.id) ?? new Set<HTMLIFrameElement>();
-  appFrames.set(app.id, mine.add(iframe));
+  const untrack = trackFrame(app.id, iframe);
   return () => {
     disposed = true;
     visibility.dispose();
     offAccount();
     offSignIn();
     unseen(new CloudError("closed", "The app closed before it showed."));
-    mine.delete(iframe);
-    if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);
+    untrack();
     abort.abort();
     stopMove?.();
     stopChecking?.();

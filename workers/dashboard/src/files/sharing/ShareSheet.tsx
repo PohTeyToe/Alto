@@ -22,7 +22,7 @@ import { appHash } from "../../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../../lib/live-files";
 import { fileName } from "../../lib/shown-name";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../../lib/live-workers/model";
-import { eraseAppData } from "../../runtime/sandbox/sandbox";
+import { eraseAppData } from "../../runtime/sandbox/erase";
 import { signIn } from "../../account/sign-in/sign-in";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "./link-access";
 import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
@@ -50,7 +50,6 @@ const sharingSecondary = "sharing-secondary flex-none h-8.5 py-0 px-3.5 border b
 const sharingQuiet = "sharing-quiet m-0 text-ui text-muted-foreground flex-1 [.sharing-leave_&]:min-w-0";
 
 const sharingLeave = "sharing-leave flex items-center gap-2";
-
 
 interface Person {
   id: string;
@@ -775,4 +774,3 @@ function MenuButton<T extends string>({
     </>
   );
 }
-

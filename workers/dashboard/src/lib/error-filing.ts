@@ -143,7 +143,7 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "id" | "bundleId" | "k
 
 /**
  * A remove that failed, filed as the shell's "remove-failed" with why, in fixed words:
- * "timeout/<step>" (the sandbox frame didn't answer in time; the step it was on, sandbox.ts eraseOrigin: "load", "others"
+ * "timeout/<step>" (the sandbox frame didn't answer in time; the step it was on, erase.ts eraseOrigin: "load", "others"
  * or "origin"), "refused/<code>" (the sandbox answered with an error; codes are its own fixed strings), "files-changed",
  * "erase" (the erase failed in the shell, before or after the frame), or "other".
  */

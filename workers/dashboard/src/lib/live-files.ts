@@ -214,7 +214,7 @@ export async function draftsClaimed({ id: user, name, email }: { id: string; nam
 /** What pages of these files kept here of a person's that the files don't have goes: words that never got further. Where it can't be reached now, the app's next page clears it once it is a day old. */
 async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
   if (!gone.length) return;
-  const [{ eraseUnsent }, apps] = await Promise.all([import("../runtime/sandbox/sandbox"), listApps()]);
+  const [{ eraseUnsent }, apps] = await Promise.all([import("../runtime/sandbox/erase"), listApps()]);
   await Promise.all(
     gone.map(async (g) => {
       const app = apps.find((a) => a.id === g.app);
@@ -584,7 +584,7 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { 
     if (code === "replaced" && !begun) throw e;
     const name = app?.name ?? "the app";
     const why = e instanceof Error ? e.message : String(e);
-    // The error's code goes with it: a timeout or the sandbox's refusal (sandbox.ts eraseOrigin).
+    // The error's code goes with it: a timeout or the sandbox's refusal (erase.ts eraseOrigin).
     throw Object.assign(new Error(begun ? `Couldn't finish removing ${name}. Some of its data on this device may already be gone. Remove it again to finish. ${why}` : `Couldn't delete ${name}'s data on this device, so it wasn't removed: ${why}`, { cause: e }), {
       code: typeof code === "string" ? code : "erase",
       unfinished: begun,

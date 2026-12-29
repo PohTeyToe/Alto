@@ -220,7 +220,7 @@ export async function eraseTarget<T extends Placeable>(app: T, path: string): Pr
   return { origin, url: `${origin}${path}`, key: await legacyCopyKey(await getSalt(), app.bundleId) };
 }
 
-/** A copy of an app on an origin it ran on before: what its erase page needs to erase it (sandbox.ts eraseAppData). */
+/** A copy of an app on an origin it ran on before: what its erase page needs to erase it (erase.ts eraseAppData). */
 export interface OldCopy {
   runsOn: string;
   bundleId: string;
