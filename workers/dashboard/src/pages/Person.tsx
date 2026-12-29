@@ -19,7 +19,7 @@ import { CloudError, personAt, UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { openHomeFile } from "../files/opening/open-file";
 import { CLOUD } from "../lib/live-workers/model";
 import { failed, say } from "../lib/say";
-import { useOpenApp } from "../lib/use-open-app";
+import { useOpenApp } from "../files/opening/use-open-app";
 import { openSettings } from "../shell/settings/open";
 import { LIBRARY_PATH } from "../shell/tabs/tab-ids";
 import type { HomeFile } from "../files/listing/entries";

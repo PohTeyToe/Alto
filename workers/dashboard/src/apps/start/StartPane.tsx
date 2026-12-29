@@ -37,7 +37,7 @@ import { CLOUD } from "../../lib/live-workers/model";
 import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";
 import { servesMcp } from "../install/app-manifest";
 import { takesUpdates } from "../updates/updates";

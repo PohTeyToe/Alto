@@ -4,7 +4,7 @@ import { LazyPart } from "../components/ErrorBoundary";
 import { useNavigate } from "react-router";
 import type { AppSummary } from "../lib/apps";
 import { openAt } from "../lib/opening";
-import { useOpenApp } from "../lib/use-open-app";
+import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
 import { signIn } from "../account/sign-in/sign-in";

@@ -17,7 +17,7 @@ import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../shell/shell-actions";
 import { useFiles } from "../files/use-files";
 import { openBrowse } from "../files/browser/open-browse";
-import { useOpenApp } from "../lib/use-open-app";
+import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";

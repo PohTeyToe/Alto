@@ -11,7 +11,7 @@ import { failed } from "../../lib/say";
 import { useRemovals } from "../../lib/remove-app";
 import { rowsBeside } from "./store-lists";
 import type { useAdding } from "./use-adding";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 
 /**
  * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that

@@ -25,7 +25,7 @@ import { usePinned } from "../../lib/pinned";
 import { tryApp } from "../../runtime/sandbox/sandbox";
 import { say } from "../../lib/say";
 import { hostsThat, useFiles } from "../../files/use-files";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 import { startWork } from "../../lib/work";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { ConfirmDialog } from "../../components/HomeSheets";

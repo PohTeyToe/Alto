@@ -41,7 +41,7 @@ import { browseAt, openBrowse } from "../files/browser/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../apps/install/offered";
 import { useFiles } from "../files/use-files";
-import { useOpenApp } from "../lib/use-open-app";
+import { useOpenApp } from "../files/opening/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
 import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
 import { signIn, signingIn } from "../account/sign-in/sign-in";

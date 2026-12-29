@@ -8,7 +8,7 @@ import { appPin } from "../../lib/pinned";
 import { TUCKED, slotKeys } from "../../lib/public-apps";
 import { removeSaid } from "../../lib/remove-app";
 import { failed } from "../../lib/say";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 import { useAppActs } from "./AppActs";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";

@@ -3,10 +3,10 @@
 // however often it is clicked.
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { openStoreApp, type CatalogApp } from "../apps/catalog/catalog";
-import { openApp } from "../files/opening/open-app";
-import { openAt, type OpenAt, markOpenStart } from "./opening";
-import { looksUp } from "../platform/telemetry/timing-watch";
+import { openStoreApp, type CatalogApp } from "../../apps/catalog/catalog";
+import { openApp } from "./open-app";
+import { openAt, type OpenAt, markOpenStart } from "../../lib/opening";
+import { looksUp } from "../../platform/telemetry/timing-watch";
 
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
 export const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;

@@ -18,7 +18,7 @@ import { failed } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
 import { glassParts, onThemeChanged, panelsFloat } from "../../lib/theme";
 import { useKept } from "../../platform/storage/use-kept";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 import { useAdding } from "../../apps/catalog/use-adding";
 import { useOthers } from "../../apps/catalog/use-others";
 import { usePeek } from "alto-ui/kit/peek";

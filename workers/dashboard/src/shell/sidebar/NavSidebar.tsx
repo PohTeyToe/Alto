@@ -29,7 +29,7 @@ import { signIn } from "../../account/sign-in/sign-in";
 import { useFiles } from "../../files/use-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { useKept } from "../../platform/storage/use-kept";
-import { useOpenApp } from "../../lib/use-open-app";
+import { useOpenApp } from "../../files/opening/use-open-app";
 import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
