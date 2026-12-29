@@ -632,6 +632,35 @@ export function FilterItems() {
   );
 }
 
+/** What is shown and how, in one menu: the view and the order, each by the one that is on, then all there is to filter by. */
+export function ShowItems() {
+  const b = useBrowse();
+  const view = VIEWS.find((v) => v.value === b.view)!;
+  return (
+    <>
+      <Sub label={`View: ${view.label}`} width={180}>
+        <ViewItems />
+      </Sub>
+      {/* What Search found is best match first. */}
+      {b.query ? (
+        <Item disabled end={<Icon name="chevron-right" size={16} />}>
+          Sort: Best match
+        </Item>
+      ) : (
+        <Sub label={`Sort: ${b.sorts.find((s) => s.value === b.order.by)?.label ?? "Name"}`} width={180}>
+          <SortItems />
+        </Sub>
+      )}
+      {canFilter(b) && (
+        <>
+          <Line />
+          <FilterItems />
+        </>
+      )}
+    </>
+  );
+}
+
 /** What New makes. `named`: in a menu with other things in it, so each says New itself. */
 export function NewItems({ named }: { named?: boolean }) {
   const b = useBrowse();

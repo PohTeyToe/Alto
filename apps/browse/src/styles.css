@@ -41,35 +41,49 @@
 .page-head > p > button:is(:hover, :focus-visible) {
   color: var(--ink);
 }
-/* Search, an icon that opens into the field. Open, it gives way before the name does. */
-.search {
+/* Search, the Filter menu, then New: across from the name, and on a short bar a row of their own under it, where Search takes what is left. */
+.panels-main > .panels-head {
+  container: head / inline-size;
+}
+.page-tools {
   display: flex;
   align-items: center;
-  flex: 0 1 auto;
-  width: 28px;
-  overflow: hidden;
-  border-radius: 999px;
-  transition: width 200ms var(--ease);
+  gap: 6px;
+  min-width: 0;
 }
-.search.is-open {
-  width: 208px;
+.page-head > p {
+  order: 1;
 }
-.tools:has(> .is-open) {
-  flex: 0 9999 auto;
-  min-width: 180px;
+.page-head > .kind-tabs {
+  order: 2;
+}
+.search {
+  gap: 6px;
+  width: 240px;
+  min-width: 0;
+  padding-inline: 10px 3px;
+}
+.search > svg {
+  flex: none;
+  color: var(--ink-3);
 }
 .search > input {
   flex: 1;
   min-width: 0;
-  padding-left: 4px;
 }
-.search > input::placeholder,
-.search.is-open > .ib {
+.search > input::placeholder {
   color: var(--ink-3);
 }
-/* On a short bar it is all of it while it is open. */
-.search.pill {
-  flex: 1;
+@container head (width < 560px) {
+  .page-tools {
+    order: 1;
+    flex: 0 0 100%;
+    margin-top: 12px;
+  }
+  .search {
+    flex: 1;
+    width: auto;
+  }
 }
 /* An iPhone enlarges the page around a field with smaller words. */
 @media (pointer: coarse) {

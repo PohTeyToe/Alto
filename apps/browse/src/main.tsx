@@ -8,12 +8,12 @@
 // Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, FilterIcon, Search01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, FilterIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type IndexedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, escapes } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
-import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Menu, ScrollFade, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { Panels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
@@ -26,7 +26,7 @@ import { addsLocations, allAnswered, appsOf, ASKS, awaited, choicesIn, countOf, 
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
-import { BrowseContext, canFilter, filterOn, KindTabs, COLUMNS, DRAG, dragged, FilterItems, NewItems, PAGE_SIZES, Pane, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
+import { BrowseContext, filterOn, KindTabs, COLUMNS, DRAG, dragged, NewItems, PAGE_SIZES, Pane, placeIcon, ShowItems, TableFoot, useBrowse, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -135,50 +135,40 @@ type Ask = { n: number } & (
 );
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
-// --- The bar: the kit's pills, in the main panel's header, the same on every page. Left: the page's
-// name, as Explore has its own, over a line about it. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
-// selected (More, and the Info panel's toggle). What a page can't do stays in its place, off, so nothing moves.
+// --- The bar, in the main panel's header, the same on every page. Left: the page's name, as Explore has its own, over a
+// line about it. Right: Search, what is shown and how (the views, the order and the filter, in one menu), then New.
 
-/** An icon that opens into the field, in its pill; `whole`, the field alone, over a short bar. Left empty, it is the icon again. */
-function Search({ box, open, whole, setOpen }: { box: RefObject<HTMLInputElement | null>; open: boolean; whole?: boolean; setOpen: (on: boolean) => void }) {
+/** The field, always open: `/` goes to it (App). */
+function Search({ box }: { box: RefObject<HTMLInputElement | null> }) {
   const { query, find, focusSoon } = useBrowse();
-  const shown = open || !!query;
-  const leave = () => (find(""), setOpen(false));
   return (
-    <div className={cx("search", whole && "pill", shown && "is-open")}>
-      <IconButton icon={Search01Icon} label="Search" shortcut="/" aria-expanded={shown} onClick={() => (shown ? box.current?.focus() : setOpen(true))} />
-      {shown && (
-        <>
-          <input
-            ref={box}
-            role="searchbox"
-            aria-label="Search files, folders and apps by name"
-            placeholder="Search"
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            autoFocus={open}
-            value={query}
-            onChange={(e) => find(e.target.value)}
-            onFocus={() => setOpen(true)}
-            // Not as the window loses the focus: the field still has it then.
-            onBlur={(e) => !whole && document.activeElement !== e.currentTarget && setOpen(false)}
-            onKeyDown={(e) => {
-              // While an input method is choosing a word, its keys are its own.
-              if (composing(e)) return;
-              if (escapes(e)) {
-                e.preventDefault();
-                leave();
-              } else if (e.key === "ArrowDown" || e.key === "Enter") {
-                // Down to what it found.
-                e.preventDefault();
-                focusSoon();
-              }
-            }}
-          />
-          <IconButton icon="close" label="Close search" size={14} onClick={leave} />
-        </>
-      )}
+    <div className="pill search">
+      <Icon name={Search01Icon} />
+      <input
+        ref={box}
+        role="searchbox"
+        aria-label="Search files, folders and apps by name"
+        placeholder="Search"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        value={query}
+        onChange={(e) => find(e.target.value)}
+        onKeyDown={(e) => {
+          // While an input method is choosing a word, its keys are its own.
+          if (composing(e)) return;
+          if (escapes(e)) {
+            e.preventDefault();
+            if (query) find("");
+            else e.currentTarget.blur();
+          } else if (e.key === "ArrowDown" || e.key === "Enter") {
+            // Down to what it found.
+            e.preventDefault();
+            focusSoon();
+          }
+        }}
+      />
+      {query && <IconButton icon="close" label="Clear search" size={14} onClick={() => (find(""), box.current?.focus())} />}
     </div>
   );
 }
@@ -204,99 +194,35 @@ function About() {
   );
 }
 
-function Bar({ searching, setSearching, box }: { searching: boolean; setSearching: (on: boolean) => void; box: RefObject<HTMLInputElement | null> }) {
+function Bar({ box }: { box: RefObject<HTMLInputElement | null> }) {
   const b = useBrowse();
-  const { isOpen } = usePanels();
-  const narrow = useNarrow();
-  // With the Info panel open the bar may be short of room on a wide page too: what it holds goes by its own width.
-  const head = useRef<HTMLDivElement>(null);
-  /** One pill, with the order in the views' menu, and Search over the bar. */
-  const [short, setShort] = useState(narrow);
-  useLayoutEffect(() => {
-    const sizes = new ResizeObserver(([bar]) => setShort(bar!.contentRect.width < 560));
-    sizes.observe(head.current!);
-    return () => sizes.disconnect();
-  }, []);
-  const search = <Search box={box} open={searching} whole={short && (searching || !!b.query)} setOpen={setSearching} />;
   const filtered = filters(filterOn(b));
-  const add = (
-    <Menu
-      label="New"
-      align="end"
-      width={160}
-      trigger={
-        short ? (
-          <IconButton icon={Add01Icon} label="New" />
-        ) : (
-          <button type="button" className="pill is-words">
-            <Icon name={Add01Icon} />
-            <span>New</span>
-          </button>
-        )
-      }
-    >
-      <NewItems />
-    </Menu>
-  );
-  /** The views, under the icon of the one that is on. */
-  const view = (items: ReactNode) => (
-    <Menu label="View" align="end" width={180} trigger={<IconButton icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" />}>
-      {items}
-    </Menu>
-  );
-  const filter = (
-    <Menu label="Filter" align="end" width={200} disabled={!canFilter(b)} trigger={<IconButton icon={FilterIcon} label={filtered ? "Filter, on" : "Filter"} className={cx(filtered && "is-on")} />}>
-      <FilterItems />
-    </Menu>
-  );
-  // An open panel has its toggle itself. A sheet's stays here, under it, for the focus to come back to.
-  const right = (narrow || !isOpen("right")) && <PanelToggle side="right" />;
-  const tools = short ? (
-    // With little room it is one pill, and the order is with the views.
-    <div className="pill">
-      {add}
-      {view(
-        <>
-          <ViewItems />
-          <Line />
-          <div role="group" aria-label="Sort">
-            <div className="menu-label" aria-hidden>
-              Sort
-            </div>
-            <SortItems />
-          </div>
-        </>,
-      )}
-      {filter}
-      {search}
-      {right}
-    </div>
-  ) : (
-    <>
-      {add}
-      <div className="pill tools">
-        {view(<ViewItems />)}
-        <Menu label="Sort" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort" />}>
-          <SortItems />
-        </Menu>
-        {filter}
-        {search}
-      </div>
-      {right && <div className="pill">{right}</div>}
-    </>
-  );
+  // With the Info panel open the bar may be short of room on a wide page too, so where its tools go is by its own width (styles.css).
   return (
-    <div className="page-head" ref={head}>
-      {/* On a short one Search takes the whole of its row while it is open. */}
-      {short && (searching || b.query) ? (
-        search
-      ) : (
-        <>
-          <h1>{b.place.at === "library" || b.query ? "Library" : b.index ? placeName(b.index, b.place) : <Skeleton width={120} />}</h1>
-          {tools}
-        </>
-      )}
+    <div className="page-head">
+      <h1>{b.place.at === "library" || b.query ? "Library" : b.index ? placeName(b.index, b.place) : <Skeleton width={120} />}</h1>
       <About />
+      <div className="page-tools">
+        <Search box={box} />
+        <div className="pill">
+          <Menu label="Filter" align="end" width={200} trigger={<IconButton icon={FilterIcon} label={filtered ? "Filter, on" : "Filter"} className={cx(filtered && "is-on")} />}>
+            <ShowItems />
+          </Menu>
+        </div>
+        <Menu
+          label="New"
+          align="end"
+          width={160}
+          trigger={
+            <button type="button" className="solid-btn">
+              <Icon name={Add01Icon} />
+              <span>New</span>
+            </button>
+          }
+        >
+          <NewItems />
+        </Menu>
+      </div>
       <KindTabs />
     </div>
   );
@@ -499,7 +425,6 @@ function App() {
   /** Some are where a host or an app didn't answer: they are kept, unseen, for when it does. */
   const [missed, setMissed] = useState(false);
   const [query, setQuery] = useState(last.query);
-  const [searching, setSearching] = useState(false);
   const [view, setView] = useKept<View>("view:2", ["cards", "icons", "list", "table", "columns", "gallery"], "cards");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [columns, setColumns] = useState(() => kept<TableColumns>("columns") ?? COLUMNS);
@@ -661,7 +586,6 @@ function App() {
     setQuery("");
     setFilter(kind.length && (!select || (to && ofKind(kind, to))) ? { kind } : NO_FILTER);
     setLately(false);
-    setSearching(false);
   }
   /** Goes to a place: a step in the page's history. */
   function go(next: Place, select = "") {
@@ -1305,8 +1229,8 @@ function App() {
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === "/" && !mod && !e.altKey) {
         e.preventDefault();
-        setSearching(true);
-        requestAnimationFrame(() => (box.current?.focus(), box.current?.select()));
+        box.current?.focus();
+        box.current?.select();
       } else if (mod && (e.key === "[" || e.key === "]")) {
         e.preventDefault();
         history.go(e.key === "[" ? -1 : 1);
@@ -1335,7 +1259,7 @@ function App() {
   return (
     <BrowseContext value={b}>
       <Panels
-        headers={{ main: <Bar searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
+        headers={{ main: <Bar box={box} />, right: <SideTabs /> }}
         sizes={{ right: ["320px", "232px", "70%"] }}
         toggles={{ right: false }}
         keepAs="library"
