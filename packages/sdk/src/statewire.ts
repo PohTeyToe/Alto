@@ -163,6 +163,20 @@ export interface unstable_NextTool {
   args?: Record<string, string | number>;
 }
 
+/** What a host makes a command of (harness-launcher's lookCommand, which also takes some longer names): the tool's name, its arguments' names and their values. */
+const NEXT_TOOLS = new Set(["inbox", "waiting", "show", "thread", "read", "get", "list", "status"]);
+const NEXT_ARGS = new Set(["task", "key", "issue", "thread", "page", "id"]);
+const NEXT_ID = /^(?:[A-Z]{1,10}-\d{1,8}|\d{1,12}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/;
+/** Why an agent on a host may get no command for `next`; undefined: it gets one, if the tool only reads. Never an argument's value: it is the app's data. */
+function noCommand({ tool, args = {} }: unstable_NextTool): string | undefined {
+  if (typeof args !== "object" || args === null) return "its args are no object";
+  if (!NEXT_TOOLS.has(tool)) return `name the tool with one of these words alone: ${[...NEXT_TOOLS].join(", ")}`;
+  const name = Object.keys(args).find((k) => !NEXT_ARGS.has(k));
+  if (name !== undefined) return `its argument ${name} is none of ${[...NEXT_ARGS].join(", ")}`;
+  const bad = Object.keys(args).find((k) => !NEXT_ID.test(String(args[k])));
+  return bad === undefined ? undefined : `its argument ${bad} is no number, UUID or key such as AUI-7`;
+}
+
 /** The file's MCP events (fileEvents). */
 export interface FileEvents {
   /** Where the MCP server keeps them: useMcpServer's `eventStore`. */
@@ -174,9 +188,10 @@ export interface FileEvents {
    * without it), it goes straight into the file's SQLite, in order, and the server has it once it starts.
    *
    * `next` (experimental: it may change or go at any time): the tool that reads what it is about. An agent on a host isn't given the data, whose words may be anyone's:
-   * it hears the event's name, an id in it, and this tool as the command to run. For that, the tool's name ends in
-   * `inbox`, `waiting`, `show`, `thread`, `read`, `get`, `list` or `status`, and its arguments are `task`, `key`, `issue`, `thread`,
-   * `page` or `id`, each a number, a UUID or a key such as `AUI-7`.
+   * it hears the event's name, an id in it, and this tool as the command to run. For that, the tool's name is
+   * `inbox`, `waiting`, `show`, `thread`, `read`, `get`, `list` or `status` alone (a longer one, such as `guests.list`, may get
+   * no command), and its arguments are `task`, `key`, `issue`, `thread`, `page` or `id`,
+   * each a number, a UUID or a key such as `AUI-7`. One that breaks these rules is warned of in the log, once.
    */
   emit(name: string, data: Record<string, unknown>, by?: StatewireHost.Caller, next?: unstable_NextTool): void;
   /** The host's emitters by event name (useMcpEvent's `emit`), from a useEffect in the host; returns the detach. */
@@ -205,6 +220,15 @@ export function fileEvents(sql: Sql): FileEvents {
   let emitters: Readonly<Record<string, Emit>> | undefined;
   /** What was raised after the server started and before the host attached its emitters (one effect's wait). */
   const waiting: [string, Record<string, unknown>, StatewireHost.Caller | undefined, unstable_NextTool | undefined][] = [];
+  /** The warnings logged since this file started, each once. */
+  const warned = new Set<string>();
+  const check = (name: string, next: unstable_NextTool | undefined) => {
+    const why = next && noCommand(next);
+    const line = why && `@alto-os/sdk/statewire: event ${name} names the tool ${next.tool} as next, and an agent on a host may get no command for it: ${why}`;
+    if (!line || warned.has(line)) return;
+    warned.add(line);
+    console.warn(line);
+  };
   const metaOf = (next: unstable_NextTool | undefined) => next && { "alto/next": { ...next } };
   const tell = (name: string, data: Record<string, unknown>, by: StatewireHost.Caller | undefined, next: unstable_NextTool | undefined) => {
     const emit = emitters![name] as ((data: Record<string, unknown>, options?: Parameters<Emit>[1]) => void) | undefined;
@@ -236,6 +260,7 @@ export function fileEvents(sql: Sql): FileEvents {
       prune,
     },
     emit(name, data, by, next) {
+      check(name, next);
       if (emitters) return tell(name, data, by, next);
       if (started) return void waiting.push([name, data, by, next]);
       // The next seq after every one kept or pruned, as statewire numbers them when it starts.

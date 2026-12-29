@@ -13,7 +13,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   that offers nothing, the list is empty and a call rejects with `"not-offered"`. Experimental: it may change or go.
 - Experimental: `fileEvents().emit(name, data, by, next)` (`@alto-os/sdk/statewire`): `next: { tool, args }` names the file's own tool that
   reads what the event is about. An agent on a host hears an event as one line without the app's words; with `next` the
-  line comes with the command to run. An event's `_meta` now also outlasts a restart of the file.
+  line comes with the command to run, for a tool named with one word such as `show`; `emit` warns in the log when a `next`
+  may get none. An event's `_meta` now also outlasts a restart of the file.
 - Breaking, types and answers that now say what Alto does:
   - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links. An app that still passes
     one no longer compiles against this version; built with an older one, it is answered as before.
