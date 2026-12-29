@@ -15,7 +15,7 @@ struct SettingsView: View {
             if let email = person.email { Text(email).foregroundStyle(.secondary) }
           }
         }
-        Section("Your computers") {
+        Section("Hosts") {
           if model.hosts.isEmpty { Text("None").foregroundStyle(.secondary) }
           ForEach(model.hosts) { host in LabeledContent(host.name, value: host.online ? "Online" : "Offline") }
         }

@@ -80,9 +80,9 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
   // For an app that lists "agents" in alto.apis, asked at its first alto.agents call.
   agents: {
     label: "Agent sessions",
-    ask: "wants to start and manage agent sessions on your computers",
+    ask: "wants to start and manage agent sessions on your hosts",
     detail:
-      "It can start a coding agent on one of your computers with its file open, after you pick the computer and the folder each time, and end the sessions it started. It sees only sessions with its file open, never what else is on your computers.",
+      "It can start a coding agent on one of your hosts with its file open, after you pick the host and the folder each time, and end the sessions it started. It sees only sessions with its file open, never what else is on your hosts.",
   },
   // Asked at an app's first alto.files.links() that may ask.
   names: {

@@ -273,7 +273,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (rest === "/commands") {
     if (cli) return browserOnly();
     const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
-    if (!placed) return fail("no-session", "This session's agent runs on no computer of yours.", 404);
+    if (!placed) return fail("no-session", "This session's agent runs on no host of yours.", 404);
     const host = exports.AgentbaseHost.getByName(placed.host);
     if (request.method === "GET") {
       const commands: unknown[] | null = await host.commandsFor(user, id);
@@ -284,14 +284,14 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const { command, event, data, signature } = body ?? {};
     if (typeof command !== "string" || !COMMAND_ID.test(command) || typeof event !== "string" || event.length > 40 || typeof signature !== "object" || !signature || JSON.stringify(body).length > COMMAND_MAX) return fail("bad-request", "Send { command, event, data, signature }.", 400);
     const sent: boolean | "full" = await host.command(user, id, { command, event, data, signature });
-    if (sent === "full") return fail("too-many", "Too much waits for this computer already. Send it again once it is connected.", 409);
+    if (sent === "full") return fail("too-many", "Too much waits for this host already. Send it again once it is connected.", 409);
     return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
   }
   if (rest === "/approval" && request.method === "POST") {
     if (cli) return browserOnly();
     if (request.headers.get(DESKTOP_APP) !== "1") return fail("app-only", "Alto's app on the Mac approves starts.", 403);
     const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
-    if (!placed) return fail("no-session", "This session's agent runs on no computer of yours.", 404);
+    if (!placed) return fail("no-session", "This session's agent runs on no host of yours.", 404);
     const body = (await jsonBody(request)) as { answer?: unknown; writer?: unknown; signature?: unknown } | null;
     const { answer, writer, signature } = body ?? {};
     const said = answer === "start" || answer === "no" ? { answer, signature } : typeof writer === "string" && APPROVER_KEY.test(writer) ? { writer, signature } : undefined;
@@ -304,8 +304,8 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     // Unsigned words reach no agent that takes signed ones alone, and none that no computer of theirs checks.
     const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
     const view: { hello?: { signs?: true } } | null = placed && (await exports.AgentbaseHost.getByName(placed.host).view(user));
-    if (!placed) return fail("no-computer", "Alto passes messages only to an agent on a computer of yours.", 409);
-    if (view?.hello?.signs) return fail("unsigned", "This computer takes only what your browser signs. Reload Alto, then send it again.", 409);
+    if (!placed) return fail("no-computer", "Alto passes messages only to an agent on a host of yours.", 409);
+    if (view?.hello?.signs) return fail("unsigned", "This host takes only what your browser signs. Reload Alto, then send it again.", 409);
     const body = (await jsonBody(request)) as { text?: unknown } | null;
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text || text.length > MESSAGE_MAX) return fail("bad-request", `Send { text }: 1 to ${MESSAGE_MAX} characters.`, 400);
@@ -390,4 +390,4 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   return fail("not-found", "No such call.", 404);
 }
 
-const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed in a browser, in Alto's Settings, under Agents, not with a CLI's sign-in.", 403);
+const browserOnly = () => fail("browser-only", "Your hosts and their sessions are changed in a browser, in Alto's Settings, under Agents, not with a CLI's sign-in.", 403);

@@ -52,7 +52,7 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
   manifest.alto.mcp = true;
   const frontDesk = files("embed-an-app", "hello/index.html", "index.html", "main.jsx");
 
-  // Follow the same two edits as in "Suggest a title". The host is the root project and the app is in app/.
+  // Follow the same two edits as in "Suggest a title". The site is the root project and the app is in app/.
   const addition = files("ai-and-permissions", "index.html", "main.js", "public/manifest.webmanifest");
   const html = reader["index.html"].replace(/^    <\/main>/m, addition["index.html"].trimEnd().replace(/^/gm, "      ") + "\n    </main>");
   if (html === reader["index.html"]) throw new Error("docs: couldn't add the AI controls to the reading-time example");

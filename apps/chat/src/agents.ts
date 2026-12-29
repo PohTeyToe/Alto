@@ -337,11 +337,11 @@ export function failed(e: unknown, host: Host): string | undefined {
   if (code === "too-long") return "That message is too long for an agent. Send it in parts.";
   if (code === "too-many-wait") return "The agent has 100 messages waiting already. Wait until it has read some.";
   if (code === "late") return "That took too long to reach the agent, so it wasn't handed on. Send it again.";
-  if (code === "offline") return `${host.name} is offline. Open Alto on that computer, then send it again.`;
+  if (code === "offline") return `${host.name} is offline. Open Alto on that host, then send it again.`;
   if (code === "signed-out") return `That agent is signed out on ${host.name}. Sign in to it there, then send it again.`;
   if (code === "no-agent") return `That agent or model isn't on ${host.name} any more. Pick another.`;
   if (code === "ended") return "This conversation has ended, so nothing more can be sent to it.";
-  if (code === "no-access") return "Chat can't reach your computers' agents any more.";
+  if (code === "no-access") return "Chat can't reach your hosts' agents any more.";
   // Any other reason in Alto's own words, which say the way.
   return (code && (e as Error).message) || "Chat couldn't do that. Try again.";
 }

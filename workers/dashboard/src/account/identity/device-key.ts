@@ -84,7 +84,7 @@ export async function tellHosts(): Promise<void> {
   const passkey = await shellPasskey(user);
   const body = JSON.stringify({ key: await publicKeyOf(await deviceKey()), ...(passkey ? { passkey: passkey.key } : {}) });
   const res = await limited("closing", () => new Error("No answer."), () => fetch("/api/cloud/agents/devices", { method: "POST", headers: { "content-type": "application/json" }, body })).catch(() => undefined);
-  if (!res?.ok) throw new Error("Alto couldn't tell your computer of this browser. Try again.");
+  if (!res?.ok) throw new Error("Alto couldn't tell the host of this browser. Try again.");
 }
 
 /** Makes the passkey this browser confirms starts with, right at a press. Rejects when the device can't, or the person doesn't. */

@@ -47,7 +47,7 @@ For a plain HTML app, link it inside `<head>`. A link lets all the tools find th
 | `file-fetch` | A LiveWorker’s `env.alto.files.fetch()` to another file of this app |
 | `sign-in` | A file’s host-managed OAuth flow via `worker.oauth()` |
 | `install` | Offering an app with `alto.install()`. The person confirms installation. |
-| `agents` | [Agent sessions](08-agent-integration.md) on supported computers |
+| `agents` | [Agent sessions](08-agent-integration.md) on supported hosts |
 | `drafts` | `alto.drafts` for the app the person chose as their assistant |
 
 Reading the current file with `alto.liveFile()`, getting the version, setting the title and reporting an error need no entry. Calls such as listing every app’s files are reserved for a system app even if you list `files`.

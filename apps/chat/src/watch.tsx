@@ -198,7 +198,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
   });
   // Every hook is above: what follows leaves early, and may not be so on the next draw.
   if (status === "ended") return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Chat can't read the agents on ${host.name}`}>{now.message}</Notice></div></div>;
-  if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that computer to read its agents' conversations here.</Notice></div></div>;
+  if (!host.online && !data) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="warning" title={`${host.name} is offline`}>Open Alto on that host to read its agents' conversations here.</Notice></div></div>;
   if (data && data.messages.length > 0 && !data.tree) return <div className="chat-scroll"><div className="chat-messages"><Notice title={`Update Alto's program on ${host.name}`}>It is too old to show its agents' conversations here.</Notice></div></div>;
   if (undrawn) return <div className="chat-scroll"><div className="chat-messages"><Notice tone="problem" title="This conversation couldn't be shown">Reload the page to try again.</Notice></div></div>;
   return (
@@ -211,7 +211,7 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
             {data.messages.flatMap((m) => [...(data.older ?? []).filter((o) => o.before === m.id).map((o) => <Earlier key={`before ${m.id}`} older={o} root={box} />), <Said key={m.id} message={m} drawing={drawing} />])}
             {data.queued.map((w) => <li key={w.id} className="chat-asked"><p>{w.text}</p>{data.status === "running" && <small>The agent reads it after this turn</small>}</li>)}
             {data.interrupting && <li role="status"><ShimmerText>Stopping</ShimmerText></li>}
-            {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this computer, not ones started in a terminal there.</Notice></li>}
+            {!data.messages.length && <li><Notice title="No conversation to show yet">Chat shows the conversations of agents you started from Alto on this host, not ones started in a terminal there.</Notice></li>}
             {status === "offline" && <li><Notice tone="warning" title={`Not connected to ${host.name}`}>This is what Chat read last. The rest comes by itself once the connection is back.</Notice></li>}
           </ol>
           </drawing.Transcript>

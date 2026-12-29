@@ -38,7 +38,7 @@ const FOR_GOOD = new Set(["not-assistant", "not-open-yet", "unavailable", "signe
 const NOT_ASSISTANT = closed("not-assistant", "Only the app you chose as your assistant can read your agents.", true);
 /** Alto doesn't show anywhere what an app sent an agent, so only its own Chat may: another needs that first. */
 const OWN_CHAT_ONLY = closed("not-open-yet", "For now, only Alto's own Chat can start agents, write to them and stop them.", true);
-const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.");
+const NO_ANSWER = closed("try-again", "Alto can't reach this host right now.");
 
 /** What the page hears for each reason the cloud closes one with. */
 const CLOSED: Record<keyof typeof LINE_CLOSED, (host: string) => Closed> = {
@@ -166,7 +166,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if ("closed" in hosts) return end(hosts);
     const ids = await Promise.all(hosts.map(known));
     const host = hosts[ids.findIndex((h) => h.id === (asked.connect ?? asked.on))];
-    if (!host) return end(closed("no-host", "This computer isn't connected to Alto any more.", true));
+    if (!host) return end(closed("no-host", "This host isn't connected to Alto any more.", true));
     if (isCall(asked)) {
       // Taken last, so that nothing is waited for between the check and the call.
       if (over || !(await take(asked.do))) return end(closed("no-press", "Alto does this only as the person presses for it, once for each press."));

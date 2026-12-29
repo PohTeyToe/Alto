@@ -33,7 +33,7 @@ export interface SourceFile {
   highlight?: (text: string) => number[];
 }
 
-/** One package of an example: its app, or its host page. */
+/** One package of an example: its app, or its site. */
 export interface Codebase {
   /** Its folder in the example, the first part of each of its files' paths. */
   dir: "host" | "app";
@@ -53,9 +53,9 @@ export interface Example {
   /** README.md after its title. */
   body: string;
   steps: string;
-  /** The example's own host page; an app alone has none, and the gallery embeds it itself. */
+  /** The example's own site; an app alone has none, and the gallery embeds it itself. */
   host?: () => Promise<HostModule>;
-  /** The host's, if it has one, then the app's. */
+  /** The site's, if it has one, then the app's. */
   codebases: Codebase[];
   /** What the agent that built it was asked (prompt.md), when the example keeps it. */
   prompt?: () => Promise<string>;

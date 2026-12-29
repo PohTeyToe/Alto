@@ -1745,9 +1745,9 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
           </>
         }
       />
-      {host && files.length > 0 && <Notice title={`${files.length === 1 ? "The attached file stays" : `The ${files.length} attached files stay`} in this browser`}>An agent on a computer gets your words alone for now. Pick This browser to send {files.length === 1 ? "it" : "them"}.</Notice>}
+      {host && files.length > 0 && <Notice title={`${files.length === 1 ? "The attached file stays" : `The ${files.length} attached files stay`} in this browser`}>An agent on a host gets your words alone for now. Pick This browser to send {files.length === 1 ? "it" : "them"}.</Notice>}
       {host && refusedWhy !== undefined && <Notice tone="warning" title={`Chat can't start an agent on ${host.name}`}>{refusedWhy}</Notice>}
-      {host && (starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && refusedWhy === undefined && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that computer, then start here.</Notice>)}
+      {host && (starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && refusedWhy === undefined && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that host, then start here.</Notice>)}
     </>
   );
 }

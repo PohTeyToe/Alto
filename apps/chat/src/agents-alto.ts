@@ -82,7 +82,7 @@ export const fromAlto: Source = {
     return () => (clearTimeout(timer), stop());
   },
   agents: (host, tell) =>
-    ask<{ agents: Agent[]; asking?: true }>(host, "agents", (now) => tell(now.status === "ended" && now.reason === "unknown-query" ? { ...now, message: "Update Alto's program on that computer to start agents there from here." } : now)),
+    ask<{ agents: Agent[]; asking?: true }>(host, "agents", (now) => tell(now.status === "ended" && now.reason === "unknown-query" ? { ...now, message: "Update Alto's program on that host to start agents there from here." } : now)),
   thread: (host, tell) =>
     ask<Told>(host, "thread", (now) => {
       // It shows by itself once an agent there has one.

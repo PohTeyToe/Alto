@@ -82,7 +82,7 @@ export const docTerms: Record<string, string[]> = {
   "ai-and-voice#remove-a-key": ["remove api key", "delete api key", "delete key", "change api key", "revoke key", "device key"],
   "ai-and-voice#can-google-answer-instead": ["providers without a key", "answer instead", "fallback provider"],
   "ai-and-voice#use-another-provider": ["ai gateway", "change provider", "default provider", "another provider", "openai", "gpt", "gemini", "google ai", "model provider"],
-  "agents": ["codex", "claude code", "pair a phone", "pairing", "connect computer"],
+  "agents": ["codex", "claude code", "pair a phone", "pairing", "connect computer", "connect host", "your computers"],
   "agents#start-from-a-phone-or-browser": ["remote start", "remote computer"],
   "agents#stop-work": ["stop agent", "cancel agent", "end session"],
   "connect-an-agent": ["remote mcp", "connect chatgpt", "connect claude", "mcp oauth", "add mcp server"],

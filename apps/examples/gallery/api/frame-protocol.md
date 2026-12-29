@@ -104,7 +104,7 @@ The role can change while an app is open. Enforce permissions where the data is 
 
 `alto:connections` handles listing, adding, removing and using [service connections](#/connections). `alto:sign-in` requests Alto sign-in. `alto:sign-in-redirect` and `alto:sign-in-redirect:reply` support a host-managed sign-in that can navigate the top-level page.
 
-For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [host API](#/shell-loader/experimental-sign-in) is experimental.
+For a compatible host, `alto:dbat-broker` locates the file host’s broker, `alto:dbat-build` asks about the deployed build and `alto:dbat-connect` requests a connection. With no broker on the shell’s own host, `alto:dbat-broker` answers `{ signedOut }`, true when that’s because nobody is signed in. This part of the [Shell API](#/shell-loader/experimental-sign-in) is experimental.
 
 ## Agents and app drafts
 

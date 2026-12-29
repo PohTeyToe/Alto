@@ -7,7 +7,7 @@ Start with what the person wants to do. These features can be used independently
 | Ask a model to rewrite a paragraph | [LanguageModel](05-ai-and-permissions.md) |
 | Show the assistant which paragraph I mean | [Share a selection](#share-a-selection) |
 | Let an agent read or change a file | [Tools for one file](07-mcp.md) |
-| Run a task on a connected computer | [Request a session](#request-a-session) |
+| Run a task on a connected host | [Request a session](#request-a-session) |
 | Get a result back into the app | [Receive an answer](#receive-an-answer) |
 | Offer a different assistant for Alto | [System roles](#system-roles) |
 
@@ -39,7 +39,7 @@ An embedded page or the chosen assistant panel can subscribe with `const stop = 
 
 ## Request a session
 
-**Limited access.** This needs a file in Alto cloud, a supported [connected computer](../03-ai-and-agents/05-agents.md) and `"agents"` in `alto.apis`. Offer this action only if the file has something useful for an agent to do.
+**Limited access.** This needs a file in Alto cloud, a supported [connected host](../03-ai-and-agents/05-agents.md) and `"agents"` in `alto.apis`. Offer this action only if the file has something useful for an agent to do.
 
 In the [Arrivals app with tools](07-mcp.md), put this component in `main.jsx`. It uses the existing `useState` and `alto` imports. Add `<CheckCount />` below the status in `Counter`.
 
@@ -60,7 +60,7 @@ function CheckCount() {
     } catch (error) {
       setMessage(error.code === "denied"
         ? "Agent access is off for this app."
-        : "Check that this file is in Alto cloud and your computer is available.");
+        : "Check that this file is in Alto cloud and your host is available.");
     } finally {
       setBusy(false);
     }
@@ -75,7 +75,7 @@ function CheckCount() {
 }
 ```
 
-Alto asks about the app’s permission and lets the person review the start, including the computer, folder and message. The agent can use the computer. A request to leave a file unchanged is just a request. Enforce access in the tools themselves.
+Alto asks about the app’s permission and lets the person review the start, including the host, folder and message. The agent can use the host. A request to leave a file unchanged is just a request. Enforce access in the tools themselves.
 
 | `alto.agents` method | What it does |
 | --- | --- |

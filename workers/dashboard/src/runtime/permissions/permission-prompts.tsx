@@ -967,7 +967,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       <p className={noticeLine}>
-        {PROVIDER_NAMES[provider] ?? provider} starts on the computer you pick, in a session named “{prompt.name}” with {prompt.appName}’s file open. {prompt.appName} sees only that session and when the agent ends a turn, never your files or what the agent does on your computer.
+        {PROVIDER_NAMES[provider] ?? provider} starts on the host you pick, in a session named “{prompt.name}” with {prompt.appName}’s file open. {prompt.appName} sees only that session and when the agent ends a turn, never your files or what the agent does on that host.
       </p>
       {prompt.brief && (
         <>
@@ -975,8 +975,8 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
           <blockquote className={installAddress}>{prompt.brief}</blockquote>
         </>
       )}
-      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. {setUp && setUp.replace(/\.?$/, ".")}</p>}
-      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {appsOn(...hosts)} on one, then try again.</p>}
+      {hosts && !hosts.length && <p className={noticeLine}>No hosts yet. {setUp && setUp.replace(/\.?$/, ".")}</p>}
+      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your hosts is online. Open {appsOn(...hosts)} on one, then try again.</p>}
       {online.length > 0 && (
         <form
           className="agent-start mt-4 flex flex-col gap-3 [&_label]:flex [&_label]:items-center [&_label]:gap-2"
@@ -994,7 +994,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             ))}
           </fieldset>
           <fieldset className="m-0 p-0 border-0 flex flex-col gap-1.5" disabled={busy}>
-            <legend className="mb-1.5 text-muted-foreground">Computer</legend>
+            <legend className="mb-1.5 text-muted-foreground">Host</legend>
             {online.map((h) => (
               <label key={h.id}>
                 <input type="radio" name="agent-host" checked={h.id === host} onChange={() => setHost(h.id)} /> {h.name}

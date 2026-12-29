@@ -347,12 +347,12 @@ function DesktopAgents({ host }: { host: string | undefined }) {
       <Crumbs className="mx-6 mb-2" />
       <h1 className="mt-0 mx-6 mb-8 text-[length:22px] font-book">Agents</h1>
       <Tabs
-        label="Your computers"
+        label="Hosts"
         className="px-4 pb-2 border-b border-b-border"
         items={[
           { value: THIS_MAC, label: tab("This Mac", !!own?.online) },
           ...others.map((h) => ({ value: h.id, label: tab(h.name, h.online) })),
-          ...(some ? [{ value: NO_HOST, label: "On no computer" }] : []),
+          ...(some ? [{ value: NO_HOST, label: "On no host" }] : []),
         ]}
         value={at}
         onChange={(next) => {
@@ -602,7 +602,7 @@ function OwnCode({ host, lead, where, shown, children }: { host: AgentbaseHostVi
   const line = addLine(host.hello, shown);
   return (
     <>
-      <p className="m-0">{lead} {line ? "Run this in a terminal on that computer:" : (where ?? `${whereToAdd(host.hello)}, and type this code:`)}</p>
+      <p className="m-0">{lead} {line ? "Run this in a terminal on that host:" : (where ?? `${whereToAdd(host.hello)}, and type this code:`)}</p>
       <p className={`my-1 font-mono ${line ? "select-all [overflow-wrap:anywhere]" : "select-text text-[length:18px]"}`}>{line ?? shown}</p>
       <p className="m-0 text-muted-foreground">{children} {CODE_WARNING}</p>
     </>
@@ -647,8 +647,8 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
     listed: () => (
       <OwnCode
         host={host}
-        lead="This browser is on that computer's list, and each of its starts is asked about there. You can change that."
-        where="In Alto's app on that computer, open Agents from Settings. Under Devices, use the switch of the one with exactly this code:"
+        lead="This browser is on that host's list, and each of its starts is asked about there. You can change that."
+        where="In Alto's app on that host, open Agents from Settings. Under Devices, use the switch of the one with exactly this code:"
         shown={own.shown}
       />
     ),
@@ -656,7 +656,7 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
       <OwnCode host={host} lead={why} shown={own.shown}>
         {own.code
           ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
-          : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}
+          : "Without a confirmation here, that host asks you there about each start, unless you choose otherwise as you add it."}
       </OwnCode>
     ),
   };
@@ -696,8 +696,8 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
     return () => void (dead = true);
   }, []);
   if (!isStartedHere(id))
-    return <p className="mt-3 mb-0 text-ui">Another browser or phone started this. If that computer shows a code, say yes only if Alto's page there shows the same one.</p>;
-  if (code === "none") return <p className="mt-3 mb-0 text-ui">This browser's code can't be shown, so say no on that computer.</p>;
+    return <p className="mt-3 mb-0 text-ui">Another browser or phone started this. If that host shows a code, say yes only if Alto's page there shows the same one.</p>;
+  if (code === "none") return <p className="mt-3 mb-0 text-ui">This browser's code can't be shown, so say no on that host.</p>;
   if (!code || host.hello?.devices?.includes(code.kid)) return null;
   return (
     <div className="mt-3 text-ui">
@@ -758,7 +758,7 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
         void start();
       }}
     >
-      <SetUpBrowser key={anew} host={host} why="Each start from this browser is asked about on that computer." />
+      <SetUpBrowser key={anew} host={host} why="Each start from this browser is asked about on that host." />
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className={agentsNew}>
         <input aria-label="Folder" placeholder={newFolderIn(host)} value={folder} onChange={(e) => setFolder(e.target.value)} />
@@ -922,9 +922,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   /** Its agent, which its computer couldn't be told to stop: it has none of the session's files any more. */
   const unstopped =
     s.stop === "trying"
-      ? "Alto couldn't tell the computer to stop this session's agent yet, and keeps trying for some hours. The agent can't use anything of this session any more."
+      ? "Alto couldn't tell the host to stop this session's agent yet, and keeps trying for some hours. The agent can't use anything of this session any more."
       : s.stop === "failed"
-        ? "Alto couldn't tell the computer to stop this session's agent, and gave up. The agent can't use anything of this session any more, but it may still run: stop it on that computer."
+        ? "Alto couldn't tell the host to stop this session's agent, and gave up. The agent can't use anything of this session any more, but it may still run: stop it on that host."
         : undefined;
   const end = () => {
     const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
@@ -1257,7 +1257,7 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
               </MenuItem>
             ))}
             {others.length === 0 && (
-              <MenuWords>{all ? `No other sign-in on ${where}. Sign in on the agent's computer first: alto session login --host ${where}` : error ? `Alto couldn't read the sign-ins on ${where}. Open this again to retry.` : "Loading…"}</MenuWords>
+              <MenuWords>{all ? `No other sign-in on ${where}. Sign in on the agent's host first: alto session login --host ${where}` : error ? `Alto couldn't read the sign-ins on ${where}. Open this again to retry.` : "Loading…"}</MenuWords>
             )}
           </Menu>
         )}
@@ -1505,9 +1505,9 @@ function SignedComposer({ on, host, session }: { on: { id: string; host: string 
       {unlisted && !comes && (
         <div className="mb-2 text-ui" role="status">
           {host.hello?.added ? (
-            <SetUpBrowser host={host} why="This browser isn't on that computer's list yet, so it can't write to this agent." />
+            <SetUpBrowser host={host} why="This browser isn't on that host's list yet, so it can't write to this agent." />
           ) : (
-            <OwnCode host={host} lead="This browser isn't on that computer's list yet, so it can't write to this agent. You add it once." shown={code.shown} />
+            <OwnCode host={host} lead="This browser isn't on that host's list yet, so it can't write to this agent. You add it once." shown={code.shown} />
           )}
           <p className="m-0 text-muted-foreground">Not there right now? Write your message all the same: it stays here, in this browser, and you can send it once the code is typed there.</p>
         </div>
@@ -1529,7 +1529,7 @@ function SignedComposer({ on, host, session }: { on: { id: string; host: string 
       )}
       {lost && !begun && lost.answer?.state === "refused" && (
         <p className="m-0 mb-2 text-ui">
-          That computer lost its record of what you sent.{" "}
+          That host lost its record of what you sent.{" "}
           <button type="button" disabled={busy || !canSend} className={linkButton} onClick={() => void run(() => beginAgain(id, on.host, (lost.answer as { value: string }).value))}>
             Start over with it
           </button>

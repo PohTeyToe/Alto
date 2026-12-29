@@ -62,13 +62,13 @@ const wordsOf = (message: unknown): { id: string; text: string } => {
 /** The computer as it is now, to be written to from this browser. */
 async function writable(host: string): Promise<AgentbaseHostView> {
   const h = (await listHosts()).find((x) => x.id === host);
-  if (!h) throw new CallError("offline", "This computer isn't connected to Alto any more.");
+  if (!h) throw new CallError("offline", "This host isn't connected to Alto any more.");
   if (!h.online) throw new CallError("offline", `${h.name} is offline.`);
   if (!h.hello?.signs || !h.hello.ids) throw new CallError("needs-update", `${h.name} can't be written to from here yet. Update Alto's program on it.`);
   return h;
 }
 /** How a person puts this browser on a computer's list, which only they can, there: never the code itself, which Alto's Agents page alone shows. */
-export const notPaired = (computer: string) => `This browser isn't on ${computer}'s list yet: in Alto's Settings, open Agents, pick ${computer} and set up this browser there, which shows a code to enter on that computer once.`;
+export const notPaired = (computer: string) => `This browser isn't on ${computer}'s list yet: in Alto's Settings, open Agents, pick ${computer} and set up this browser there, which shows a code to enter on that host once.`;
 const NOT_PAIRED = (h: AgentbaseHostView) => new CallError("not-paired", notPaired(h.name));
 
 /** How long a start may take until its conversation is there: as long as the computer may wait for its person's yes. */
@@ -156,7 +156,7 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
     // Not among this browser's any more: somebody else is signed in.
     if (all && !own) throw NO_ACCESS();
     now = own ?? now;
-    if (all?.ended && !isOver(now)) throw new CallError("ended", "This conversation ended before the computer answered, so it may not have got this.");
+    if (all?.ended && !isOver(now)) throw new CallError("ended", "This conversation ended before the host answered, so it may not have got this.");
   }
 }
 

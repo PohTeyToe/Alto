@@ -219,7 +219,7 @@ function AgentsSection({ onClose }: { onClose: () => void }) {
         <p className={settingsLead}>Run coding agents on your Mac and follow them here.</p>
       </header>
       <div className={settingsRow}>
-        <span>Your computers and sessions</span>
+        <span>Hosts and sessions</span>
         <button
           type="button"
           onClick={() => {

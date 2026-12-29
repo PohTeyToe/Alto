@@ -1055,7 +1055,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
 async function agentbase(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (fromBrowser(request)) {
-    return Response.json({ error: "browser", message: "This route is for the computers that run agents." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "browser", message: "This route is for the hosts that run agents." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
   // The cloud checks the host's owner is still a member where its token reaches past the host's own routes.

@@ -178,7 +178,7 @@ export function Picker({ places: given, providers, value, onChange, fixed, still
           </div>
           {mode && (
             <div className="pick-foot">
-              <Tip label="Agents on your computers act without asking you first, for now" side="top"><span tabIndex={0}><Icon name={ShieldUserIcon} size={14} />{mode}</span></Tip>
+              <Tip label="Agents on your hosts act without asking you first, for now" side="top"><span tabIndex={0}><Icon name={ShieldUserIcon} size={14} />{mode}</span></Tip>
             </div>
           )}
         </div>

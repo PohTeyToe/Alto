@@ -54,11 +54,11 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
           !hosts.length &&
           (offline.length ? (
             <MenuItem disabled description={`Turn ${offline.length > 1 ? "one" : "it"} on and open ${appsOn(...offline)} there, and it works again`}>
-              {offline.length > 1 ? "None of your computers is online" : `${offline[0]!.name} is offline`}
+              {offline.length > 1 ? "None of your hosts is online" : `${offline[0]!.name} is offline`}
             </MenuItem>
           ) : (
             <MenuItem disabled description={setUp}>
-              No sessions or computers online
+              No sessions or hosts online
             </MenuItem>
           ))}
       </MenuSub>

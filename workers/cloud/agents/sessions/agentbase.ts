@@ -1171,7 +1171,7 @@ export async function registerHost(env: { ALTO_HOST_OWNERS?: string }, user: str
   const ws = exports.Workspace.getByName(user);
   try {
     // Undefined from a Workspace on the build before the refusal: noted.
-    if ((await ws.noteAgentbaseHost(id)) === false) return fail("too-many", "You have as many computers here as Alto keeps. Remove one you no longer use in Alto's Settings, under Agents, then add this one.", 409);
+    if ((await ws.noteAgentbaseHost(id)) === false) return fail("too-many", "You have as many hosts here as Alto keeps. Remove one you no longer use in Alto's Settings, under Agents, then add this one.", 409);
   } catch {
     // Its Workspace may run the build before hosts for a few minutes after a deploy.
     return fail("try-again", "Alto is updating: try again in a minute.", 503);

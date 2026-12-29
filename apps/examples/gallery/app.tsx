@@ -277,7 +277,7 @@ function StartsFrom({ base }: { base: Base }) {
   );
 }
 
-/** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AltoApp> embeds it. */
+/** The example's own site, or for an app alone the gallery's: the app's bundle, as <AltoApp> embeds it. */
 function Host({ example }: { example: Example }) {
   if (!example.host) return <AltoApp src={`/apps/${example.slug}.wbn`} style={{ flex: 1 }} />;
   return <HostPage load={example.host} />;

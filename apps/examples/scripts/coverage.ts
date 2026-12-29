@@ -1,7 +1,7 @@
 // Which public exports of Alto's two packages the examples use: @alto-os/sdk (what an app imports, and the
 // build tools that make it a bundle) and @alto-os/shell (what a site that embeds apps imports).
 //
-// The exports are the packages' own in this repo (packages/sdk, packages/host), as main has them: each
+// The exports are the packages' own in this repo (packages/sdk, packages/shell), as main has them: each
 // entry of its public-exports.json (".", "./server", …), named by its module specifier: "@alto-os/shell/react".
 // An example uses a name when a file under examples/ imports it (`import { AltoApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter

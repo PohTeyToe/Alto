@@ -102,7 +102,7 @@ export interface AgentSessionView {
 }
 
 /** Why a session ended, in words, when nobody ended it. */
-export const endedWhy = (why: EndedWhy | undefined) => (why === "restarted" ? "the computer restarted" : undefined);
+export const endedWhy = (why: EndedWhy | undefined) => (why === "restarted" ? "the host restarted" : undefined);
 
 /** One relayed call, in the session's log. */
 export interface SessionCall {
@@ -313,7 +313,7 @@ export const removeHost = async (id: string) => void (await call(undefined, `/ho
 /** Where an agent works when no folder is picked, for an empty folder field: a new folder in the host's first, by its end when it is long. */
 export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
   const dir = host?.hello?.folders?.[0]?.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
-  if (!dir) return "A new folder on the computer";
+  if (!dir) return "A new folder on the host";
   return `A new folder in ${dir.length <= 32 ? dir : `…/${dir.split("/").at(-1)!.slice(-30)}`}`;
 };
 
@@ -336,7 +336,7 @@ const signOpenedAway = async (on: { id: string; host: string }, v: AgentSessionV
   const sent = await signOpened(on, v, picked);
   void outcomeOf(on.id, on.host, sent).then((now) => {
     for (const s of refusedOpens(now ?? []))
-      window.alert(`${s.own.file.name} is open for the agent. ${nameRefused(s, "its computer")} The session's page (in Settings, under Agents) shows how to send it again.`);
+      window.alert(`${s.own.file.name} is open for the agent. ${nameRefused(s, "its host")} The session's page (in Settings, under Agents) shows how to send it again.`);
   }, () => {});
 };
 /** The computer a session's agent runs on, when what the person sends there has to be signed. */
@@ -399,7 +399,7 @@ export const addLine = (hello: AgentbaseHostView["hello"], shown: string): strin
 
 /** Where on a computer with a window the person types a browser's code, as the start of a sentence. */
 export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
-  appOn(hello) === "Alto" ? "In Alto's app on that computer, open Agents from Settings and find Devices" : "In Agentbase on that computer, open Settings, Devices";
+  appOn(hello) === "Alto" ? "In Alto's app on that host, open Agents from Settings and find Devices" : "In Agentbase on that host, open Settings, Devices";
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
@@ -425,7 +425,7 @@ export async function startOnHost({ host, name, open, known, asksThere, provider
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
       if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page (in Settings) first: ${h.hello.asksNew ? "while it waits, that page" : "it"} shows how to add this browser.`);
-      throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${whereToAdd(h.hello)}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
+      throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${whereToAdd(h.hello)}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your host. Then start it again here.`);
     }
     signed = await signStart(host, start, !asksThere && confirmsOn(h.hello, own));
   }

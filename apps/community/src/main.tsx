@@ -1029,7 +1029,7 @@ function MemberList({ members, agents, sessions, channels, nameOf, onEditAgent, 
         <span className="member-name">
           {a.name}
           <small>{`${mine ? "Your" : `${nameOf(a.by)}'s`} agent`}</small>
-          {on && <small>{session?.state === "error" ? "Stopped on its computer" : session?.state === "offline" ? "Its computer is offline" : hearsWords(a, channels)}</small>}
+          {on && <small>{session?.state === "error" ? "Stopped on its host" : session?.state === "offline" ? "Its host is offline" : hearsWords(a, channels)}</small>}
         </span>
         {on && (rank === "owner" || (mine && rank !== "guest")) && (
           <Menu label={a.name} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" size={16} />}>

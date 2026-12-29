@@ -1,6 +1,6 @@
 # Connections, agents and roles
 
-Choose the smallest integration that does the job. To read a GitHub profile, use a connection. To let an agent read a count from a file, [give that file a tool](#/mcp). Starting a separate session on someone’s computer requires more setup and approval.
+Choose the smallest integration that does the job. To read a GitHub profile, use a connection. To let an agent read a count from a file, [give that file a tool](#/mcp). Starting a separate session on someone’s host requires more setup and approval.
 
 ## Connections
 
@@ -79,7 +79,7 @@ The account belongs to the file. A [scheduled job](07-liveworker-runtime.md#sche
 
 ## Agent sessions
 
-**Limited access.** Use `alto.agents` from a file in Alto cloud, with `"agents"` in `alto.apis`. A session also needs a compatible computer. [Try requesting a session](#/agent-integration/request-a-session).
+**Limited access.** Use `alto.agents` from a file in Alto cloud, with `"agents"` in `alto.apis`. A session also needs a host that runs agents. [Try requesting a session](#/agent-integration/request-a-session).
 
 | Method | Behavior |
 | --- | --- |
@@ -93,7 +93,7 @@ The account belongs to the file. A [scheduled job](07-liveworker-runtime.md#sche
 
 All start options are optional. Keep `name` within 80 characters and `brief` within 4,000. Use `provider: "claude"` or `"codex"` where supported. `"antigravity"` appears in the type but currently returns `unsupported`. The person can change or clear a suggested `model` or `effort`. Access through the session is at most editor.
 
-`start` has no idempotency key. An `AgentSession` has `id`, `name`, `host`, `provider`, `startedHere` and `state`. Handle `starting`, `working`, `idle`, `offline`, `ended` and `error`. An offline computer can still be working. Check again before starting a replacement.
+`start` has no idempotency key. An `AgentSession` has `id`, `name`, `host`, `provider`, `startedHere` and `state`. Handle `starting`, `working`, `idle`, `offline`, `ended` and `error`. An offline host can still be working. Check again before starting a replacement.
 
 Use [LiveWorker lifecycle methods](07-liveworker-runtime.md#lifecycle-methods) to hear when a turn or session ends. [Receive a result through a tool](#/agent-results) and check which session sent it.
 

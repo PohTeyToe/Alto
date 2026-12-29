@@ -288,7 +288,7 @@
       "id": "did:web:alto-os.com:apps:inbox",
       "name": "Inbox",
       "category": "agents",
-      "description": "Threads with the agents on your computers. Start one, and an agent session answers it here.",
+      "description": "Threads with the agents on your hosts. Start one, and an agent session answers it here.",
       "needs": "sign-in",
       "icon": "inbox/icon.svg",
       "publisher": "alto-os.com",

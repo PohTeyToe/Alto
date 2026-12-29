@@ -136,7 +136,7 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
   const signature = await sign(key, { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.hello", to: { session }, data: {} });
   // one for each browser: a newer one takes its place
   await ask("closing", session, sending({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature })).catch(() => {
-    throw new Error("Alto couldn't tell that computer of this browser. Open this page again to retry.");
+    throw new Error("Alto couldn't tell that host of this browser. Open this page again to retry.");
   });
 };
 

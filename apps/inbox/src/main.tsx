@@ -400,7 +400,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
         {!thread ? (
           <div className="thread">
             <div className="alone">
-              <p>{canEdit ? "No threads yet. Start one and an agent on your computer answers it here." : "No threads yet."}</p>
+              <p>{canEdit ? "No threads yet. Start one and an agent on your host answers it here." : "No threads yet."}</p>
               {canEdit && (
                 <button type="button" className="solid-btn" onClick={() => newThread()}>
                   New thread
@@ -417,7 +417,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
       </Confirm>
       <Confirm open={!!archiving} onOpenChange={(open) => !open && setArchiving(undefined)} title={archiving?.offline ? "Stop the agent?" : "The agent is working"} action="Stop and archive" onAction={() => void archive(archiving!.thread, true)}>
         {archiving?.offline
-          ? "Its computer is offline, and the agent may still be working. Archiving ends its session now, and the agent stops once the computer is back."
+          ? "Its host is offline, and the agent may still be working. Archiving ends its session now, and the agent stops once the host is back."
           : "Archiving now stops it mid-turn and ends its session. The thread moves to Archived."}
       </Confirm>
       <Confirm open={!!ending} onOpenChange={(open) => !open && setEnding(undefined)} title="End this session?" action="End session" onAction={() => void end(ending!)}>
@@ -653,7 +653,7 @@ function ThreadView({ thread, messages, box: { text, sending }, onType, ending, 
         {!messages.length ? (
           <div className="thread-empty">
             <Orb seed={thread.session?.name ?? thread.id} size={96} radius={48} />
-            <p>{thread.session ? `Write to ${sessionWords(thread.session)}.` : "Write something, and an agent on your computer starts to answer it."}</p>
+            <p>{thread.session ? `Write to ${sessionWords(thread.session)}.` : "Write something, and an agent on your host starts to answer it."}</p>
           </div>
         ) : (
           <ol className="messages" aria-label="Messages">
@@ -669,7 +669,7 @@ function ThreadView({ thread, messages, box: { text, sending }, onType, ending, 
                 </li>
               ),
             )}
-            {state === "offline" && messages.at(-1)?.from === "person" && <li className="answer">{`${thread.session?.host || "Its computer"} is offline. The agent answers once it is back.`}</li>}
+            {state === "offline" && messages.at(-1)?.from === "person" && <li className="answer">{`${thread.session?.host || "Its host"} is offline. The agent answers once it is back.`}</li>}
             {(state === "working" || state === "starting") && (
               <li className="answer">
                 <ShimmerText>{state === "working" ? "Working…" : "Starting…"}</ShimmerText>

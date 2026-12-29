@@ -41,7 +41,7 @@ To check one file, right-click it or touch and hold, then choose **Get info**. L
 
 Apps such as Canvas, Draw, Frame and Markdown can [move local work into your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) when you reopen a file online.
 
-A host is the computer or service that keeps a file and runs its backend. A shared file stays on its host. Everyone who opens it works with the same data.
+A **host** is a computer or service connected to Alto that does work for you. It can keep files and run their backends, [run agents](../03-ai-and-agents/05-agents.md), or both. A shared file stays on the host that keeps it. Everyone who opens it works with the same data.
 
 If a location is offline or hasn’t responded, its files may be missing from the list. Check the connection before making a replacement.
 
