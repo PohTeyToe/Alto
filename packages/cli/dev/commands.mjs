@@ -371,7 +371,7 @@ async function dev(target, opts) {
     const started = Date.now();
     try {
       if (!first) console.error(`\nChange in ${relative(typedIn, dir) || "."}: rebuilding…`);
-      let { bytes: wbn, declared } = await load(dir, opts);
+      let { bytes: wbn, declared, manifest } = await load(dir, opts);
       const hash = crypto.createHash("sha256").update(wbn).digest("hex");
       if (hash === lastHash) {
         console.error("No change in the built app.");
@@ -381,7 +381,7 @@ async function dev(target, opts) {
       }
       // A dev build follows no feed, whatever its manifest names: the published app's lists builds the dev key didn't
       // sign, and an app that isn't published yet has none to read.
-      if (feedUrls(wbnManifest(wbn)?.json).length) {
+      if (feedUrls((manifest ?? wbnManifest(wbn))?.json).length) {
         const rewrite = manifestRewriter(wbn);
         if (!rewrite) die("The manifest names an update feed, which a dev build can't follow, and it can't be changed in this bundle.");
         wbn = Buffer.from(rewrite((manifest) => {
