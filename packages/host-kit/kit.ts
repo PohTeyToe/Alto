@@ -230,7 +230,7 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
 // values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
 // field for field and type for type
 // (AUI-518: nomOS read record.mcp, which the types left out; alto#211: HostSignIn.alwaysOn). A mismatch fails below.
-import type { AppRunner } from "../../workers/cloud/app-runner";
+import type { AppRunner } from "../../workers/cloud/runtime/runner/app-runner";
 import type { BoxAnswers } from "./box";
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Fields<A, B> = { [K in keyof A | keyof B]-?: K extends keyof A ? (K extends keyof B ? Same<A[K], B[K]> : false) : false };

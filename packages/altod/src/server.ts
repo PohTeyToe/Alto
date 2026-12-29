@@ -117,7 +117,7 @@ const APP_API = "/api/cloud/app/v1";
 /** The door for an agent's calls to a file, with its login's app token: the address Alto's CLI gives a file on any host. */
 const AGENT_API = "/api/cloud/cli/app";
 
-/** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding (workers/cloud/app-runner.ts isMcpPath). */
+/** Whether a path inside a file is under its MCP server's segment, /mcp, in any case or percent-encoding (workers/cloud/runtime/runner/app-runner.ts isMcpPath). */
 function isMcpPath(first: string): boolean {
   try {
     return decodeURIComponent(first).toLowerCase() === "mcp";

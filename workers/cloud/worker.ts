@@ -67,7 +67,7 @@ export { log } from "./platform/log";
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.
 export { ConnectionsAccount as GithubAccount };
-export { AppRunner } from "./app-runner";
+export { AppRunner } from "./runtime/runner/app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./identity/auth/dbat";
 export { Guest, GuestCount } from "./guest";

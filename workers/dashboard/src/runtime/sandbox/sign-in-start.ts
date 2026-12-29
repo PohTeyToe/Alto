@@ -3,7 +3,7 @@ import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 
 /**
  * A shell origin whose cloud signs apps in at another of its origins: alto-os.com's cloud is the workers.dev one's, and
- * its /dbcr/<DID>/callback is the redirect URI app owners registered with providers (workers/cloud/app-runner.ts), so a
+ * its /dbcr/<DID>/callback is the redirect URI app owners registered with providers (workers/cloud/runtime/runner/app-runner.ts), so a
  * cloud file's sign-in starts there too (its flow cookie is that host's) and comes back here.
  */
 const SIGN_IN_HOME: Record<string, string> = { "https://alto-os.com": "https://appos.assistant-ui.workers.dev" };

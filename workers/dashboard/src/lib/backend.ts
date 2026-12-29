@@ -663,7 +663,7 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
  * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), closing a file to
  * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), what a share link
  * gives and joining by it (askLink, joinByLink), or a copy to download (fileCopy). None runs app
- * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
+ * code (the cloud's runner answers them before it picks a build, workers/cloud/runtime/runner/app-runner.ts), so they need no build, no
  * bundle and no app on this device. Nor do sharing a file, copying it, and moving it to Trash and back, which take the
  * app as it is here, or its DID (FileApp). Limited, and throws, as shareCall does; the download alone has no limit.
  */
@@ -821,7 +821,7 @@ export interface TrashEntry {
   /** Who can open it again once it is put back: how many people besides its owner, and anyone with a link that still works. An older cloud doesn't say. */
   people?: number;
   link?: true;
-  /** Others may have work in it that only they can see, and it goes with it (workers/cloud/app-runner.ts #othersWork). */
+  /** Others may have work in it that only they can see, and it goes with it (workers/cloud/runtime/runner/app-runner.ts #othersWork). */
   othersWork?: true;
 }
 

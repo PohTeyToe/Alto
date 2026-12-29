@@ -113,7 +113,7 @@ export const LIMITS = {
   updateSpareBytes: 64 * 1024 * 1024,
   /** Per invocation of app code. */
   cpuMs: 5000,
-  /** Per request of an app's server. A LiveWorker's facet has FACET_BUDGET (workers/cloud/facet-budget.ts). */
+  /** Per request of an app's server. A LiveWorker's facet has FACET_BUDGET (workers/cloud/runtime/runner/facet-budget.ts). */
   subRequests: 50,
   /** Notifications per instance per hour. */
   notifyPerHour: 30,

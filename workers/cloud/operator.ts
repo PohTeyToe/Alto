@@ -37,7 +37,7 @@ import { deleteSession, removeHost } from "./agents/sessions/agentbase";
 import { SESSION_APP } from "./agents/sessions/protocol";
 import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";
-import type { Purged } from "./app-runner";
+import type { Purged } from "./runtime/runner/app-runner";
 import type { HandOverLook, No } from "./hand-over";
 import type { StoreAbout } from "./app-store";
 import type { About } from "./identity/accounts/handles";

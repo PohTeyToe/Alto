@@ -157,7 +157,7 @@ export interface ManifestInfo extends BootManifestInfo {
  *               after Alto's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
  *               files, the Files app's every-file calls), "install" (handing Alto an app to install, which asks
  *               the person itself) and "file-fetch" (env.alto.files.fetch: a LiveWorker calls another file of its
- *               app as the person whose request it serves, workers/cloud/app-runner.ts platformFileFetch), and "drafts"
+ *               app as the person whose request it serves, workers/cloud/runtime/runner/app-runner.ts platformFileFetch), and "drafts"
  *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, workers/dashboard/src/apps/drafts/app-drafts.ts).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and

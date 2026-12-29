@@ -137,7 +137,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const gone = new AbortController();
     res.on("close", () => gone.abort());
     const answer = await to.fetch(new Request(url + req.url, { method: req.method, headers, body, signal: gone.signal }));
-    // The caller's role goes along, as the cloud says it on every answer (workers/cloud/app-runner.ts withRole).
+    // The caller's role goes along, as the cloud says it on every answer (workers/cloud/runtime/runner/app-runner.ts withRole).
     const role = !webhook && ["owner", "editor", "viewer"].find((r) => caller.roles.includes(r));
     res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(role && { "x-alto-role": role }) });
     res.flushHeaders();
@@ -317,7 +317,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));
-  // With none given, as a host answers a person with nothing connected (workers/cloud/app-runner.ts): an empty list, and
+  // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
   // a fetch through GitHub or atproto "not-connected", through any other id "not-found".
   const refused = (code, words = CUSTOM_REFUSALS) => ({ refused: code, message: words[code] });
   connections =

@@ -69,7 +69,7 @@ export function filesForkConfirm(count: number, fork: Pick<AppSummary, "name">):
 /** Whether a file can be forked from here: one on the Alto cloud (other hosts have no _fork yet). */
 const forkableFile = (liveWorker: string | undefined): liveWorker is string => !!liveWorker && parseLiveWorkerId(liveWorker)?.host === CLOUD;
 
-/** A file of the person's that can be forked. `home`: the app's home file, whose copy is the fork's (workers/cloud/app-runner.ts). */
+/** A file of the person's that can be forked. `home`: the app's home file, whose copy is the fork's (workers/cloud/runtime/runner/app-runner.ts). */
 interface OwnedFile {
   id: string;
   title: string;

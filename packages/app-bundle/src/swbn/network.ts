@@ -1,6 +1,6 @@
 // alto.network across updates. An update that lists a host its installed build doesn't (or "public" where that
 // build listed hosts) widens what the app's backend may reach: it waits for the owner's OK, on a device
-// (workers/dashboard/src/apps/updates/updates.ts) and in the cloud (workers/cloud/app-runner.ts #upgradeTo). One that lists the same hosts or
+// (workers/dashboard/src/apps/updates/updates.ts) and in the cloud (workers/cloud/runtime/runner/app-runner.ts #upgradeTo). One that lists the same hosts or
 // fewer installs as any update does.
 
 type Network = "public" | string[] | undefined;
