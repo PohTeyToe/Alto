@@ -35,7 +35,7 @@ import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../pa
 import { connect, type McpFile } from "../../../packages/cli/src/mcp/app.ts";
 import pkg from "./package.json" with { type: "json" };
 import { commandOf, lookupFile } from "../../../packages/cli/src/surface.ts";
-import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/items.ts";
+import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/model.ts";
 
 /** Who calls Harvest's MCP server: this CLI, its version put in at its build (vite inlines package.json). */
 const CALLER = { name: "harvest", version: pkg.version };

@@ -43,7 +43,8 @@ import { useEffect } from "react";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { IN_PROGRESS_MS, MAX_BYTES, MAX_TEXT_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, originOf, parseFacts, parseMark, type Facts, type From, type Items, type Mark, type Source } from "./items";
+import type { Items } from "./items";
+import { IN_PROGRESS_MS, MAX_BYTES, MAX_TEXT_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, originOf, parseFacts, parseMark, type Facts, type From, type Mark, type Source } from "./model";
 
 /** The file as the MCP server reads and writes it. Harvest (index.ts) gives it. */
 export interface HarvestFile {
@@ -103,7 +104,7 @@ function untilOf(when: string): number | undefined {
 }
 
 
-/** An item as list answers it and `posted` carries it (items.ts Listed). */
+/** An item as list answers it and `posted` carries it (Listed). */
 const ITEM = {
   type: "object",
   properties: {
@@ -171,7 +172,7 @@ const HarvestHost = resource((file: HarvestFile) => {
       }
       return file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }), ...(start && { mark: start }) }, this.caller);
     },
-    /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; items.ts parseMark). */
+    /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors triage.", { code: "forbidden" });
       const mark = parseMark({ status, note, ...(links !== undefined && { links }), ...(until !== undefined && { until }) });

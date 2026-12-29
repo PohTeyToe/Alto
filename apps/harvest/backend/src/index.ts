@@ -22,12 +22,13 @@
 //     (apps/baseline, @alto-os/sdk/statewire's statewireFile).
 //   Every mark, through any door, needs a note saying why unless it is
 //   in-progress; fixed needs a link too, and snoozed its until, in ms
-//   (items.ts parseMark).
+//   (parseMark).
 //   Back to New by itself (onSchedule, on the platform's schedule): an item
 //   in-progress an hour after its last mark, a snoozed one at its until. Its
 //   status is then Harvest's own (changedBy "harvest"), and `marked` says so.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { Items, PREVIEW_CHARS, RETURNS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./items";
+import { Items } from "./items";
+import { PREVIEW_CHARS, RETURNS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./model";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
 import { harvestHost } from "./mcp";
