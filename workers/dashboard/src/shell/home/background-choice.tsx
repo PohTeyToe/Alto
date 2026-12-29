@@ -1,10 +1,10 @@
-// Home's backgrounds (src/lib/theme.ts), to pick one, in Customize (shell/panels/more-panel.tsx): one row of them in the
+// Home's backgrounds (src/shell/theme.ts), to pick one, in Customize (shell/panels/more-panel.tsx): one row of them in the
 // kit's Carousel. Each is its colours, still, in the theme's look, over its name: a radio, so the arrow keys move the
 // choice, and it shows at once.
 import { useSyncExternalStore, type KeyboardEvent } from "react";
 import { Carousel } from "alto-ui/kit/carousel";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
-import { BACKGROUNDS, background, onThemeChanged, setBackground, shellScheme } from "../../lib/theme";
+import { BACKGROUNDS, background, onThemeChanged, setBackground, shellScheme } from "../theme";
 
 /** `group`: the name its radios share, one to a group. A thin ring is around the picked one, and a fainter one around the one under the pointer. */
 function BackgroundChoice({ choice, group }: { choice: (typeof BACKGROUNDS)[number]; group: string }) {

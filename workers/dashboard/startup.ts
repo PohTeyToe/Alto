@@ -10,9 +10,9 @@ declare global {
 /** Only time the wait for session headers. An unanswered renewal is retried immediately (src/platform/cloud/request.ts signedInFetch). */
 export const SESSION_ANSWER_MS = 3_000;
 
-/** Where the shell keeps its Light / Dark choice (src/lib/theme.ts); none is System. */
+/** Where the shell keeps its Light / Dark choice (src/shell/theme.ts); none is System. */
 export const THEME_KEY = "alto:theme";
-/** Where the shell keeps Home's background (src/lib/theme.ts); none is its default. */
+/** Where the shell keeps Home's background (src/shell/theme.ts); none is its default. */
 export const BACKGROUND_KEY = "alto:background";
 
 // The build inlines this before the modules.

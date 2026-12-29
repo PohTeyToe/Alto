@@ -7,7 +7,7 @@
 //
 // What goes when: index.json in the bucket (no file's name, so the Worker never serves it) has, for each file, when it
 // was last known to be in the newest build: as that build came, and as the next one took its place. A file stays
-// KEEP_MS after that, longer than any tab runs one version (src/lib/pwa.ts updates it hourly, or as it's hidden).
+// KEEP_MS after that, longer than any tab runs one version (src/shell/pwa.ts updates it hourly, or as it's hidden).
 //
 // A security fix can take an old file away, once the version without it is live, by its exact name:
 //   nomos secret run ALTO_BUILT_FILES_R2_TOKEN:ALTO_BUILT_FILES_R2_TOKEN -- node scripts/built-files.mjs remove assets/index-DYBmNIBU.js

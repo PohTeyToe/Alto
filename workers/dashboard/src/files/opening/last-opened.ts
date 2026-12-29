@@ -4,13 +4,13 @@
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
 // Kept on this device, one person's at a time, while they are signed in (person-here.ts personStore).
-import { appWithBundleId } from "../apps/records/store";
-import { backendApp } from "../runtime/backend/app";
-import { warmBackend } from "../runtime/backend/warm-info";
-import { accountNow, loadAccount } from "../account/session";
-import { personStore } from "./person-here";
-import { listLiveFiles, type LiveFile } from "../files/livefile/records";
-import { cancelPreload, keepOpening, preload } from "./opening";
+import { appWithBundleId } from "../../apps/records/store";
+import { backendApp } from "../../runtime/backend/app";
+import { warmBackend } from "../../runtime/backend/warm-info";
+import { accountNow, loadAccount } from "../../account/session";
+import { personStore } from "../../account/person-here";
+import { listLiveFiles, type LiveFile } from "../livefile/records";
+import { cancelPreload, keepOpening, preload } from "../../shell/tabs/opening";
 
 /** A file: its LiveWorker and its app's DID. */
 interface At {

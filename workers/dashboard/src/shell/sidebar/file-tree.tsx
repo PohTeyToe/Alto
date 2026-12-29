@@ -14,8 +14,8 @@ import { canMove, changeFile, changeFolder, dropFolder } from "../../files/chang
 import type { HomeFile, HostFolder } from "../../files/listing/entries";
 import { notifyLiveFilesChanged } from "../../files/livefile/records";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { folderPin, setPinned, usePinned } from "../../lib/pinned";
-import { failed } from "../../lib/say";
+import { folderPin, setPinned, usePinned } from "./pinned";
+import { failed } from "../panels/say";
 import { More } from "./row-more";
 
 const FolderDialog = lazy(() => import("../../components/folder-dialog").then((m) => ({ default: m.FolderDialog })));

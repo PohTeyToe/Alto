@@ -11,7 +11,7 @@ import { useNavigate } from "react-router";
 import { Menu, MenuItem } from "../components/menu";
 import { devLook, panelHandle } from "../components/looks";
 import { devIcon, type DevApp } from "../developer/dev-store";
-import { say } from "../lib/say";
+import { say } from "../shell/panels/say";
 import { useKept } from "../platform/storage/use-kept";
 import { closeSide } from "../shell/windows/windows";
 import { DevLogs, DevPreview, useDevApp, useDraftMenu, useLogs } from "./dev-workspace";

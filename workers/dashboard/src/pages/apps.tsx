@@ -16,7 +16,7 @@ import { openApp } from "../files/opening/open-app";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { mine } from "../apps/records/brought";
 import { isOurPlace } from "../apps/catalog/public-apps";
-import { failed } from "../lib/say";
+import { failed } from "../shell/panels/say";
 import { useStorePlace } from "../apps/catalog/store-role";
 import { setAppsOrder } from "../shell/home/actions";
 import { useHomeDrag } from "../shell/home/use-home-drag";

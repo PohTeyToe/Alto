@@ -14,7 +14,7 @@ import { isAppItself } from "../../files/livefile/names";
 import { removeAppsConfirm } from "../../files/livefile/remove";
 import { authorLine } from "../catalog/publisher";
 import { removeApps } from "./remove-app";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { isStartId, startAppId, startId } from "../../shell/tabs/tab-ids";
 import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";

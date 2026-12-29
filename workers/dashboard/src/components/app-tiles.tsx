@@ -4,7 +4,7 @@ import { useAssistant } from "../agents/assistant/assistant";
 import type { AppSummary } from "../apps/records/model";
 import { listApps, onAppsChanged } from "../apps/records/store";
 import { openApp } from "../files/opening/open-app";
-import { appPin } from "../lib/pinned";
+import { appPin } from "../shell/sidebar/pinned";
 import { isExploreApp, isOurPlace } from "../apps/catalog/public-apps";
 import { useRemovals } from "../apps/records/remove-app";
 import { useStorePlace } from "../apps/catalog/store-role";

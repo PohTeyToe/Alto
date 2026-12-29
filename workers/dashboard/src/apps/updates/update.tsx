@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { Icon } from "../../components/icon";
 import { useAppUpdate } from "../../platform/desktop/alto-desktop";
-import { applyUpdate, dismissUpdate, usePwa } from "../../lib/pwa";
+import { applyUpdate, dismissUpdate, usePwa } from "../../shell/pwa";
 
 /** What moves Alto to the new version that waits, if one does. Alto Desktop's own goes first: it brings the page's with it. `dismissed`: its toast was put away, and it waits among the notifications (shell/notices). `seen`: they saw it there. */
 export function useUpdate(): { label: string; run: () => void | Promise<void>; desktop: boolean; dismissed: boolean; seen: boolean } | undefined {
@@ -14,7 +14,7 @@ export function useUpdate(): { label: string; run: () => void | Promise<void>; d
 
 /** Its id among the shell's toasts, whose own count from 1 (shell/panels/said.tsx). */
 const ID = 0;
-/** With nothing in use the page moves by itself, in less than this (lib/pwa.ts applyWhenQuiet): no toast flashes by before that. */
+/** With nothing in use the page moves by itself, in less than this (shell/pwa.ts applyWhenQuiet): no toast flashes by before that. */
 const BY_ITSELF_MS = 2000;
 
 /** A new version waits, as a toast that stays until it is pressed or put away. */

@@ -133,7 +133,7 @@ export async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<R
 }
 
 /**
- * What a page load looks at, asked by the page itself once it is there (src/lib/arrived.ts): its sign-in renewed, the
+ * What a page load looks at, asked by the page itself once it is there (src/account/sign-in/arrived.ts): its sign-in renewed, the
  * gates, the broker's cookie. The next page load goes by it. `refused`: this one would have been the gate's page.
  */
 export async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Response> {

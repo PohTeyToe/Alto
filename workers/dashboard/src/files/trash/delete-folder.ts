@@ -3,7 +3,7 @@
 // Put back from Trash, a file brings its folder back (workers/cloud/files/drive/tree.ts).
 import { byName } from "alto-ui/files";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { sayWhile } from "../../lib/say";
+import { sayWhile } from "../../shell/panels/say";
 import { CloudError } from "../../platform/cloud/request";
 import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";
 import { loadFileTree } from "../listing/tree";

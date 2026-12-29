@@ -6,7 +6,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { IconButton } from "./button";
-import { besideDialog } from "../lib/beside-dialog";
+import { besideDialog } from "./beside-dialog";
 import { useKept } from "../platform/storage/use-kept";
 import { IconSwap, type IconName } from "./icon";
 import { glass, panelHandle, panelTitle } from "./looks";

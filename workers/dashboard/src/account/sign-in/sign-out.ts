@@ -1,7 +1,7 @@
 import { forgetKeys } from "../../platform/storage/kept";
 import { forgetLeftDrafts } from "../../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson } from "./sign-in";
-import { forgetKept } from "../../lib/person-here";
+import { forgetKept } from "../person-here";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 import { loadAccount, onAccountChanged, accountNow, personNow, beginSignOut } from "../session";
 import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers";
@@ -127,7 +127,7 @@ const forgetLeft = async (written?: Promise<void>) => {
   // What was written to agents, once (`apps`: a pass has ended), and never that of who is here now: they may have written
   // it since. The page of the sign-out itself clears everybody's.
   const words = written ?? (left.apps ? undefined : forgetWritten(personNow() ?? undefined));
-  const [, apps] = await Promise.all([words, import("../../lib/left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
+  const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
   // Another sign-out since has a note of its own.
   if (readLeft()?.at !== left.at) return;
   // The network went meanwhile: no try either.
@@ -136,7 +136,7 @@ const forgetLeft = async (written?: Promise<void>) => {
   else localStorage.removeItem(LEFT);
 };
 /** Signs out, as the person pressed: what open apps still save goes first (left-in-apps.ts). */
-export const signOutPressed = (): void => void import("../../lib/left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
+export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
 /** This page is on its way out of a sign-in. */
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */

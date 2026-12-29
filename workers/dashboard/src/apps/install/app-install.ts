@@ -26,7 +26,7 @@ import type { Press } from "../../runtime/permissions/first-open";
 import { installBuild } from "./install-hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../files/livefile/create";
-import { failed, say } from "../../lib/say";
+import { failed, say } from "../../shell/panels/say";
 import { CloudError } from "../../platform/cloud/request";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { storeRole } from "../catalog/store-role";

@@ -8,7 +8,7 @@ import { useAssistant } from "../../agents/assistant/assistant";
 import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "./catalog";
 import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../runtime/permissions/first-open";
-import type { OpenAt } from "../../lib/opening";
+import type { OpenAt } from "../../shell/tabs/opening";
 import { addOther, openOther, otherLists, othersOf } from "./other-apps";
 import { STARTERS, isExploreApp } from "./public-apps";
 import { useStorePlace } from "./store-role";

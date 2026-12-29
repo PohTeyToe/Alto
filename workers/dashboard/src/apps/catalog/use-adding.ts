@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { failed, say } from "../../lib/say";
+import { failed, say } from "../../shell/panels/say";
 
 /** Adding apps from a list of them: each once, however often it is pressed, and said as it starts, is there or fails. */
 export function useAdding() {

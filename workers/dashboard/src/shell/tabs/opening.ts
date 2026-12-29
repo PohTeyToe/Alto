@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { isBuiltinId } from "../shell/tabs/tab-ids";
-import { appUrl } from "../shell/tabs/navigation/location";
-import { isAwake } from "../shell/tabs/tabs";
-import { asked } from "../platform/telemetry/timing-watch";
+import { isBuiltinId } from "./tab-ids";
+import { appUrl } from "./navigation/location";
+import { isAwake } from "./tabs";
+import { asked } from "../../platform/telemetry/timing-watch";
 
 let openStart: number | undefined;
 

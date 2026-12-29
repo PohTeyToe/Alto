@@ -6,7 +6,7 @@
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
 import type { IconName } from "../components/icon";
-import type { ColorScheme } from "./color-scheme";
+import type { ColorScheme } from "../lib/color-scheme";
 
 export type Theme = ColorScheme | "system";
 

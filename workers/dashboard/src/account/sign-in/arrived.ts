@@ -1,4 +1,4 @@
-import { loadAccount } from "../account/session";
+import { loadAccount } from "../session";
 
 /** This tab, when it last loaded again for a refusal: a second one so soon would go on for ever. */
 const AGAIN = "alto:arrived-again";

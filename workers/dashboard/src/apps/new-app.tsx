@@ -3,7 +3,7 @@ import { createContext, lazy, useContext, useRef, useState } from "react";
 import { LazyPart } from "../components/error-boundary";
 import { useNavigate } from "react-router";
 import type { AppSummary } from "./records/model";
-import { openAt } from "../lib/opening";
+import { openAt } from "../shell/tabs/opening";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../account/session";

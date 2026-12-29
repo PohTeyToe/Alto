@@ -6,7 +6,7 @@ import { accountNow, onAccount } from "../../account/session";
 import { appWithBundleId } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
 import { grantsOf } from "../../runtime/permissions/permissions";
-import { failed } from "../../lib/say";
+import { failed } from "../panels/say";
 import { dropNotice, noticesNow, readNotices, type CloudNotice } from "./cloud-notices";
 import { INVITE_ANSWERED } from "../../files/sharing/invitations";
 

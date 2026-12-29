@@ -16,7 +16,7 @@ import { serviceWorkers } from "../../../../sandbox/src/service-worker";
 import { accountResource, decisionPut, type Clicked } from "../../account/account-resource";
 import { loadAccount, onAccount } from "../../account/session";
 import { META, committed, req, store } from "../../platform/storage/db";
-import { isIos, isStandalone } from "../../lib/pwa";
+import { isIos, isStandalone } from "../../shell/pwa";
 import { fromBase64 } from "../../../../../packages/app-bundle/src/swbn/keys";
 import { standing } from "./ai-account";
 import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../../cloud/push";
@@ -68,7 +68,7 @@ async function writeOwner(owner: Owner | undefined) {
   else await committed(s.delete(OWNER_KEY));
 }
 
-/** Only production builds register the service worker that shows a push (src/lib/pwa.ts). */
+/** Only production builds register the service worker that shows a push (src/shell/pwa.ts). */
 const supported = () => import.meta.env.PROD && !!serviceWorkers() && "PushManager" in window && "Notification" in window;
 /**
  * This device's subscription. The browser is asked only where there can be one: notifications are allowed, or one was
@@ -102,7 +102,7 @@ async function devicePush(): Promise<DevicePush> {
   return account.status === "signed-in" && sub && owner?.user === account.user.id && owner.endpoint === sub.endpoint ? "on" : "off";
 }
 
-/** The service worker, once it runs; it registers a moment after the page loads (src/lib/pwa.ts). */
+/** The service worker, once it runs; it registers a moment after the page loads (src/shell/pwa.ts). */
 async function worker(): Promise<ServiceWorkerRegistration> {
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Alto's service worker isn't running. Reload Alto and try again.")), 10_000));
   return Promise.race([navigator.serviceWorker.ready, timeout]);

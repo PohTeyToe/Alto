@@ -8,7 +8,7 @@ import { docsLink } from "../../explore/explore";
 import { appLoading, appMessage } from "../components/looks";
 import { PageSkeleton } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";
-import { openAt } from "../lib/opening";
+import { openAt } from "../shell/tabs/opening";
 import { addRoleApp } from "../apps/catalog/catalog";
 import { EXPLORE_ENTRY, isExploreApp } from "../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../apps/catalog/store-role";

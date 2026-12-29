@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "../../apps/catalog/catalog";
 import { openApp } from "./open-app";
-import { openAt, type OpenAt, markOpenStart } from "../../lib/opening";
+import { openAt, type OpenAt, markOpenStart } from "../../shell/tabs/opening";
 import { looksUp } from "../../platform/telemetry/timing-watch";
 
 export function useOpenApp(fail: (e: unknown) => void) {

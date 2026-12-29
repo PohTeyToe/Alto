@@ -36,7 +36,7 @@ export async function claimOpen(user: AccountUser): Promise<void> {
     const ids = await openDrafts();
     if (ids.length) await claimDrafts(user, ids);
   } catch (e) {
-    if (e instanceof CloudError && e.code === "guest-claimed") (await import("../../lib/say")).say("Another account already has the drafts made in this browser.", true);
+    if (e instanceof CloudError && e.code === "guest-claimed") (await import("../../shell/panels/say")).say("Another account already has the drafts made in this browser.", true);
   }
 }
 

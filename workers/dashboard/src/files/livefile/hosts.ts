@@ -1,6 +1,6 @@
 import { LIVE_FILES, META, committed, done, req, store } from "../../platform/storage/db";
 import { parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
-import { movePin } from "../../lib/pinned";
+import { movePin } from "../../shell/sidebar/pinned";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, listLiveFiles, owned, putLiveFile, getLiveFile } from "./records";
 
 /** Keeps which of an app's files here is its home file on `host`, as the host just said (`home`: its LiveWorker; none there when undefined). */

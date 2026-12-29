@@ -34,7 +34,7 @@ import { addHomePin, hideFromHome, removeFromHome, removeHomePins, setHomeLayout
 import { getApp, listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";
 import { forkRefusal } from "../apps/fork/fork";
-import { personHere } from "../lib/person-here";
+import { personHere } from "../account/person-here";
 import { canPublish } from "../apps/catalog/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { BROWSE_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, isOurPlace, mayListFiles, slotKeys, standInKeys } from "../apps/catalog/public-apps";
@@ -61,7 +61,7 @@ import { showHome } from "../shell/home/first-picture";
 import { useHomeView } from "../shell/home/home-view";
 import { useStorePlace } from "../apps/catalog/store-role";
 import { STORE_ID, STORE_PATH } from "../shell/tabs/tab-ids";
-import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
+import { hover, press, unhover, unpress, type OpenAt } from "../shell/tabs/opening";
 import { fileShellTiming } from "../platform/telemetry/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { Tips, type TipShows } from "../shell/home/tips";
@@ -213,7 +213,7 @@ export function Dashboard() {
   }, [wantsStore]);
   const read = useAccount();
   const account = read.status;
-  // Whose Home it is, known before the sign-in is read where this browser knew it last (lib/person-here.ts).
+  // Whose Home it is, known before the sign-in is read where this browser knew it last (account/person-here.ts).
   const person = account === "signed-in" ? undefined : personHere();
   /** Back from a sign-in, and not read yet whose. */
   const signing = !person && (account === "loading" || isUnread(read)) && signingIn();

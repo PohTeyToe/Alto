@@ -2,7 +2,7 @@ import { loadAccount } from "../../account/session";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { homeIn, listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
 import { noteHostApps, rememberHome } from "../../files/livefile/hosts";
-import { withoutTryFiles } from "../../lib/try-list";
+import { withoutTryFiles } from "../../files/trying/try-list";
 import { type BackendApp, declares } from "../backend/app";
 import { cloudSide } from "../backend/cloud";
 import { cachedHostList } from "./cache";

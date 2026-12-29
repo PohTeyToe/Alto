@@ -4,7 +4,7 @@ import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "./drafts-left";
 import { listApps } from "../../apps/records/store";
 import { allLiveFiles, onLiveFilesChanged } from "../livefile/records";
 import { liveFileTitle } from "../livefile/names";
-import { failed, say } from "../../lib/say";
+import { failed, say } from "../../shell/panels/say";
 import { ghostButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
 import { sheetLook } from "../../components/looks";

@@ -27,7 +27,7 @@ export async function siteVideo(request: Request, env: Env, key: string): Promis
   return object ? new Response(object.body, { status: part ? 206 : 200, headers }) : notFound();
 }
 
-/** What's new's files (src/lib/whats-new.ts): the days, each of them, and the feed. */
+/** What's new's files (src/shell/header/whats-new.ts): the days, each of them, and the feed. */
 export const WHATS_NEW_FILE = /^\/(whats-new\/(?:(?:index|\d{4}-\d\d-\d\d)\.json|feed\.xml))$/;
 
 /** GET or HEAD of one, for anyone, other sites too. They change without a release, today's every hour, so a browser asks each time. */

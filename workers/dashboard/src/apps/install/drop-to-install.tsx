@@ -4,9 +4,9 @@ import { useLocation, useNavigate } from "react-router";
 import { installFromFile, openFile } from "./bundle-file";
 import { openApp } from "../../files/opening/open-app";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
-import { openAt, useShowing } from "../../lib/opening";
-import { consumeLaunchQueue } from "../../lib/pwa";
-import { failed, say } from "../../lib/say";
+import { openAt, useShowing } from "../../shell/tabs/opening";
+import { consumeLaunchQueue } from "../../shell/pwa";
+import { failed, say } from "../../shell/panels/say";
 
 const INSTALL_FILES = "alto:install-files";
 

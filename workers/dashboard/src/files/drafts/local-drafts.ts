@@ -1,6 +1,6 @@
 import { listApps } from "../../apps/records/store";
 import { LIVE_FILES, done, req, store } from "../../platform/storage/db";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { driveChange } from "../listing/cloud-cache";
 import { type LiveFile, notifyLiveFilesChanged, allLiveFiles } from "../livefile/records";
 

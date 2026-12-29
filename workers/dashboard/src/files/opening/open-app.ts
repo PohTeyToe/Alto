@@ -62,7 +62,7 @@ const openings = new Map<string, Promise<string | undefined>>();
 
 /**
  * Where openApp goes when that is a file there already, without making one (undefined otherwise): what a press on the
- * app starts loading before its click (src/lib/opening.ts).
+ * app starts loading before its click (src/shell/tabs/opening.ts).
  */
 export function findOpen(appId: string): Promise<string | undefined> {
   return whereAppOpens(appId, false);

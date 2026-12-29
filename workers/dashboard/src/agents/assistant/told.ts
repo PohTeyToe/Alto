@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Toast } from "alto-ui/kit/toasts";
 import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../account/session";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { TOLD } from "../../account/sign-in/sign-in";
 import type { Named } from "../../../../../apps/chat/src/linking";
 

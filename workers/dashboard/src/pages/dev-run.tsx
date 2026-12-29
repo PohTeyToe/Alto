@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Icon } from "../components/icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../developer/dev-run";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
-import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
+import { listRepoApps, runRepoApp, type RepoApp } from "../developer/repo-apps";
 import { launch } from "../runtime/sandbox/sandbox";
-import { failed, say } from "../lib/say";
+import { failed, say } from "../shell/panels/say";
 import { ghostButton } from "../components/button";
 import { appMessage, appStage, appFrame } from "../components/looks";
 import { Name } from "../components/file-name";
@@ -44,7 +44,7 @@ export function DevRun() {
   );
 }
 
-/** On the dev server, the repository's apps (lib/repo-apps.ts): a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
+/** On the dev server, the repository's apps (developer/repo-apps.ts): a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
 function Repository() {
   const [apps, setApps] = useState<RepoApp[]>([]);
   useEffect(() => void listRepoApps().then((list) => setApps(list.sort((a, b) => a.name.localeCompare(b.name))), failed), []);

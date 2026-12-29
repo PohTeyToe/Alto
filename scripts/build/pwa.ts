@@ -1,6 +1,6 @@
 // Emits the dashboard's service worker (workers/dashboard/src/sw.js) into production builds,
 // with the build's precache list and a version derived from it. Dev builds
-// get no sw.js, and workers/dashboard/src/lib/pwa.ts only registers it in production.
+// get no sw.js, and workers/dashboard/src/shell/pwa.ts only registers it in production.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";

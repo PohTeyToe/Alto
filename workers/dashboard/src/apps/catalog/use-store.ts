@@ -8,7 +8,7 @@ import { mine as added } from "../records/brought";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
 import { useAccount } from "../../account/session";
 import { addedByPerson } from "../../runtime/permissions/first-open";
-import { failed } from "../../lib/say";
+import { failed } from "../../shell/panels/say";
 import { useRemovals } from "../records/remove-app";
 import { rowsBeside } from "./store-lists";
 import type { useAdding } from "./use-adding";

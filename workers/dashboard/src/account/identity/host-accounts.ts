@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { loadHosts, onHostsChanged, type SavedHosts } from "../../runtime/live-workers/saved-hosts";
 import { CLOUD, CLOUD_NAME } from "../../../../../packages/protocol/src/live-workers";
 import { type Account, useAccount } from "../session";
-import { useAccountShown } from "../../lib/person-here";
+import { useAccountShown } from "../person-here";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */

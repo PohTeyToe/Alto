@@ -4,7 +4,7 @@
 // it shows may have changed. What of it is in the picture is kept, as elements nothing runs in, and shows till the next.
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DOCS } from "../../name";
-import { onPersonHere } from "../../lib/person-here";
+import { onPersonHere } from "../../account/person-here";
 import { NEW_TAB_ID, STORE_PATH } from "./tab-ids";
 import { DrawnPage, type DrawnAt } from "./live-tab";
 

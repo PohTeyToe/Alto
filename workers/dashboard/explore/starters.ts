@@ -1,6 +1,6 @@
 // Make the downloadable tutorials from their named code blocks. Treat a missing or renamed file as a build error.
 import { versions, type Starter } from "../../../apps/examples/gallery/published.ts";
-import { starterFiles } from "../src/lib/starter.ts";
+import { starterFiles } from "../src/developer/starter.ts";
 import type { Project } from "./projects.ts";
 
 type Files = Record<string, string>;

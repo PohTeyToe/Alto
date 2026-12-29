@@ -36,7 +36,7 @@ import { NARROW } from "../components/panels";
 import { STORE_PATH } from "../shell/tabs/tab-ids";
 import { useKept } from "../platform/storage/use-kept";
 import { shown } from "../platform/telemetry/timing-watch";
-import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
+import { onThemeChanged, setTheme, shellScheme } from "../shell/theme";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 

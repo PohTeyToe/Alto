@@ -6,8 +6,8 @@ import { useSyncExternalStore } from "react";
 import { serviceWorkers } from "../../../sandbox/src/service-worker";
 import { fileShellError } from "../platform/telemetry/error-filing";
 import { reportMessage } from "../../../../packages/protocol/src/error-reports";
-import { appsInUse } from "../shell/tabs/tabs";
-import { onActivity, workInFlight } from "./work";
+import { appsInUse } from "./tabs/tabs";
+import { onActivity, workInFlight } from "./tabs/work";
 
 interface PwaState {
   /** A new version is installed and waiting for a reload. */

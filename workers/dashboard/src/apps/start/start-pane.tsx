@@ -33,7 +33,7 @@ import { ConfirmDialog } from "../../components/home-sheets";
 import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/select-bar";
 import { useOnHome } from "../../components/home-item";
 import { PinButton } from "../../components/pin-button";
-import { appPin, setPinned, usePinned } from "../../lib/pinned";
+import { appPin, setPinned, usePinned } from "../../shell/sidebar/pinned";
 import { noteAppOpened } from "../records/opened-apps";
 import { onLiveFilesChanged, type LiveFile } from "../../files/livefile/records";
 import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
@@ -43,7 +43,7 @@ import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
-import { ready } from "../../lib/opening";
+import { ready } from "../../shell/tabs/opening";
 import { NewFilePanel } from "./new-file-panel";
 import { appManifest, servesMcp } from "../bundles/manifest";
 import { AppCover, CardPage, TemplateCards, cardButton, cardGrid, cardItem, cardMeta, cardName, cardTile } from "./cards";
@@ -171,7 +171,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [folders, setFolders] = useState<{ id: string; path: string }[]>([]);
   /** The files Delete was pressed on: the question it asks first is up. */
   const [deleting, setDeleting] = useState<Own[] | null>(null);
-  /** The pinned files (lib/pinned.ts): each stands in the sidebar's Pinned. */
+  /** The pinned files (shell/sidebar/pinned.ts): each stands in the sidebar's Pinned. */
   const pins = usePinned();
   const add = useAddMenu();
   const account = useAccount();

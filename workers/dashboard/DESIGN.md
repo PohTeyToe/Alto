@@ -23,7 +23,7 @@ Base's hard rules win over everything here.
 9. Anything that can be pressed shows the pointer. Every icon button has a tooltip.
 10. A change of state eases; a popup grows from its trigger and leaves quicker than it came; nothing bounces. Reduced
     motion turns it off.
-11. Light and dark both work. The theme follows the system until the person picks one (`src/lib/theme.ts`).
+11. Light and dark both work. The theme follows the system until the person picks one (`src/shell/theme.ts`).
 12. Copy is sentence case, with no exclamation marks and no emoji. A button's label starts with a verb.
 13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/icon.tsx`).
 14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.

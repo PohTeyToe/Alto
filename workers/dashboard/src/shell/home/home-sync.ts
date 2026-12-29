@@ -20,9 +20,9 @@ import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-vi
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type HomeApp, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "../../runtime/permissions/first-open";
 import { STARTER } from "../../apps/catalog/public-apps";
-import { say } from "../../lib/say";
+import { say } from "../panels/say";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
-import { HOME_OF, personHere } from "../../lib/person-here";
+import { HOME_OF, personHere } from "../../account/person-here";
 import type { LiveFile } from "../../files/livefile/records";
 import { ShellError } from "../../platform/telemetry/shell-error";
 

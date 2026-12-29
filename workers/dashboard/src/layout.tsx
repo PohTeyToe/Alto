@@ -43,7 +43,7 @@ import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_DRAFT, type DraftShown, OPEN_LIVE_FILE, OPEN_AGENT_SESSION, OPEN_FORK, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./shell/shell-actions";
 import { anyPrompt, onAnyPrompt, refuseAll } from "./runtime/permissions/prompt-kinds";
-import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./lib/theme";
+import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, topBarHides } from "./shell/theme";
 import { useTopBarCanHide } from "./shell/header/top-bar";
 import { whenCame } from "alto-ui/kit/came";
 import { usePeek } from "alto-ui/kit/peek";
@@ -51,7 +51,7 @@ import { onThisMac, useTitleBar, windowDrag, windowEnd } from "./platform/deskto
 import { answerPick, currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/said";
-import { useShortcut } from "./lib/use-shortcut";
+import { useShortcut } from "./shell/use-shortcut";
 import { useKept } from "./platform/storage/use-kept";
 import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./shell/panels/more";
 import { HOME_ID, LIBRARY_PATH, NEW_TAB_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageIdAt } from "./shell/tabs/tab-ids";
@@ -63,7 +63,7 @@ import { AppHost } from "./pages/app-view";
 import { markOpened } from "./files/opening/pane-record";
 import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { withParam } from "./shell/tabs/navigation/location";
-import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
+import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./shell/tabs/opening";
 import { going, pageShown } from "./platform/telemetry/timing-watch";
 import { barButton, barFocus, barInPanel, floatBar, glass, appMessage, pageWait } from "./components/looks";
 

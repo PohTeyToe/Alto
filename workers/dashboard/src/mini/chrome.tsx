@@ -19,7 +19,7 @@ import type { SettingsPane } from "../shell/settings/panes";
 import { useAccount } from "../account/session";
 import { signOutPressed } from "../account/sign-in/sign-out";
 import { DEVICE, hostLabel } from "../files/location";
-import { failed } from "../lib/say";
+import { failed } from "../shell/panels/say";
 import type { MiniApp } from "./apps";
 import { newFile, theApp } from "./find";
 import { signInHere } from "./kept-page";

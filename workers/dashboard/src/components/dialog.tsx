@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
-import { besideDialog } from "../lib/beside-dialog";
+import { besideDialog } from "./beside-dialog";
 import { focusFrame, letGo, openings } from "../runtime/sandbox/frame-focus";
 
 /**

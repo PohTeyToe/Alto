@@ -3,7 +3,7 @@
 // a sheet over the page. And the rows a panel is made of (SwitchRow, Choice), which Customize has too (more-panel.tsx).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { glassParts, onThemeChanged, panelsFloat } from "../../lib/theme";
+import { glassParts, onThemeChanged, panelsFloat } from "../theme";
 import { useKept } from "../../platform/storage/use-kept";
 import { IconButton } from "../../components/button";
 import { Icon, type IconName } from "../../components/icon";

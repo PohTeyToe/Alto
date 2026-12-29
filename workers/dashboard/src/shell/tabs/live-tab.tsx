@@ -6,7 +6,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, type ReactNode, typ
 import { Route, Routes, useParams } from "react-router";
 import { Pictured } from "../../../explore/places";
 import { HOME_ID, pageIdAt } from "./tab-ids";
-import { onPersonHere } from "../../lib/person-here";
+import { onPersonHere } from "../../account/person-here";
 import { ErrorBoundary } from "../../components/error-boundary";
 import { Wallpaper } from "../home/wallpaper";
 

@@ -7,7 +7,7 @@ import { AppIcon } from "./app-icon";
 import { Button, IconButton } from "./ds";
 import { picture } from "./picture";
 import type { Strings } from "./strings";
-import { besideDialog } from "../src/lib/beside-dialog";
+import { besideDialog } from "../src/components/beside-dialog";
 
 export type App = (typeof apps)[number];
 /** A tool an app's files serve agents. */

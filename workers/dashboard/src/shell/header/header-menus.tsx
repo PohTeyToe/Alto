@@ -5,13 +5,13 @@ import { copyText } from "alto-ui/clipboard";
 import { isUnread } from "../../account/session";
 import { signOutPressed } from "../../account/sign-in/sign-out";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { failed, say } from "../../lib/say";
-import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
+import { failed, say } from "../panels/say";
+import { THEMES, onThemeChanged, setTheme, theme } from "../theme";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
 import { SETTINGS_KEY, openSettings } from "../settings/open";
 import { openMore } from "../panels/more";
-import { dayName, listDays, WHATS_NEW_PATH, type DayListed } from "../../lib/whats-new";
+import { dayName, listDays, WHATS_NEW_PATH, type DayListed } from "./whats-new";
 import { PRODUCT_NAME, PRODUCT_VERSION, DISCORD, SOURCE, X } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
@@ -104,7 +104,7 @@ function invite() {
  * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
  * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, Manage accounts,
  * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
- * new (lib/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out; and at its foot the theme, which Customize has too. The page's corner opens it (AccountButton), and the
+ * new (shell/header/whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out; and at its foot the theme, which Customize has too. The page's corner opens it (AccountButton), and the
  * sidebar's foot (nav-sidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {

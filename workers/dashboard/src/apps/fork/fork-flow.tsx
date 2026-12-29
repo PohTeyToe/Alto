@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { getApp } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
-import { failed } from "../../lib/say";
+import { failed } from "../../shell/panels/say";
 import { LazyPart } from "../../components/error-boundary";
 import { ConfirmDialog } from "../../components/home-sheets";
 

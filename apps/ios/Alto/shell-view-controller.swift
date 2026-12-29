@@ -38,7 +38,7 @@ final class ShellViewController: UIViewController {
   }
   required init?(coder: NSCoder) { fatalError() }
 
-  /// `standalone`: signs in through the browser and offers no Add to Home Screen (workers/dashboard/src/lib/pwa.ts,
+  /// `standalone`: signs in through the browser and offers no Add to Home Screen (workers/dashboard/src/shell/pwa.ts,
   /// workers/dashboard/src/account/sign-in/sign-in.ts). `launchQueue`: how an installed web app is handed the files it is opened with, which WebKit lacks.
   private static let pageScript = """
     Object.defineProperty(navigator, "standalone", { get: () => true });

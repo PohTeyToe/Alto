@@ -28,7 +28,7 @@ import { CloudError } from "../platform/cloud/request";
 import { loadAccount } from "../account/session";
 import { getDevApp, letIntoDraft } from "../developer/dev-apps";
 import { TELLS_PRESS, type FramePresses } from "../runtime/permissions/first-open";
-import { anyEarly, earlyHere } from "./person-here";
+import { anyEarly, earlyHere } from "../account/person-here";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 
 /** The Chat app, by its DID. */

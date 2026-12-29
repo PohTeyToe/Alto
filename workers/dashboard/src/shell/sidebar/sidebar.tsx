@@ -5,7 +5,7 @@ import { AltoFace } from "../../components/alto-face";
 import { AppIcon } from "../../components/app-icon";
 import { IconButton } from "../../components/button";
 import { floatBar } from "../../components/looks";
-import { glassParts, onThemeChanged } from "../../lib/theme";
+import { glassParts, onThemeChanged } from "../theme";
 import { useKept } from "../../platform/storage/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant, type ChatTo } from "../../agents/assistant/assistant";
 

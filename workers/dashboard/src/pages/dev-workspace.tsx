@@ -22,7 +22,7 @@ import { changerNames, makerName } from "../apps/drafts/draft-changers";
 import { newPlacement } from "../runtime/sandbox/origins";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { launch } from "../runtime/sandbox/sandbox";
-import { say } from "../lib/say";
+import { say } from "../shell/panels/say";
 import { getLiveFile, type LiveFile } from "../files/livefile/records";
 import { startId } from "../shell/tabs/tab-ids";
 import { StartPane } from "../apps/start/start-pane";
@@ -686,11 +686,11 @@ function Editor({ appId, path, content, flush, discard, readOnly }: {
   const pending = useRef<string | undefined>(undefined);
   const latest = useRef(draft);
   latest.current = draft;
-  // The file's colours (src/lib/highlight.ts), once its grammar is in; plain until then, and for a kind it has none for.
+  // The file's colours (src/developer/highlight.ts), once its grammar is in; plain until then, and for a kind it has none for.
   const [paint, setPaint] = useState<(text: string) => string>();
   useEffect(() => {
     let stale = false;
-    void import("../lib/highlight")
+    void import("../developer/highlight")
       .then((m) => m.highlighterFor(path))
       .then((fn) => !stale && setPaint(() => fn), () => {});
     return () => {
@@ -748,7 +748,7 @@ function Editor({ appId, path, content, flush, discard, readOnly }: {
   // it in a textarea, and none in a <pre>, so the copy ends with one more.
   return (
     // The text beside its line numbers, in one scroller; lines don't wrap, so the two stay level. The text shows in
-    // colour (Shiki's spans, each with its own colour: src/lib/highlight.ts) under a see-through textarea that does
+    // colour (Shiki's spans, each with its own colour: src/developer/highlight.ts) under a see-through textarea that does
     // the typing. The two share every measure, or the caret drifts from the text.
     <div className="dev-edit flex-1 min-h-0 overflow-auto [scrollbar-width:thin] not-italic font-normal text-caption leading-[18px] font-mono">
       <div className="dev-edit-rows flex w-max min-w-full min-h-full">

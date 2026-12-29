@@ -14,7 +14,7 @@ import { deviceCode } from "../../account/identity/device-key";
 import { authorLine } from "../../apps/catalog/publisher";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { cantStart, ENDED_AT, isChoice, MESSAGE_MAX, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
 import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessions/agent-commands";
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";

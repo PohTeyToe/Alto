@@ -35,14 +35,14 @@ import { externalUrl, openPage } from "../capabilities/external-link";
 import { linkedPage } from "../../shell/shell-paths";
 import { firstPress, framePresses, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "../permissions/first-open";
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../permissions/press-question";
-import { say } from "../../lib/say";
-import { appVisible } from "../../lib/pwa";
+import { say } from "../../shell/panels/say";
+import { appVisible } from "../../shell/pwa";
 import { askToRaiseLimit, askToSetUpAi, refreshAccountGrants, requestPermission } from "../permissions/permissions";
 import { declares, notDeclared } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell/shell-actions";
 import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
-import { onThemeChanged, theme } from "../../lib/theme";
+import { onThemeChanged, theme } from "../../shell/theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "../../apps/install/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
@@ -53,7 +53,7 @@ import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../dbat/dbcr";
 import { hostSignIn } from "./sign-in-start";
-import { takeOpenStart } from "../../lib/opening";
+import { takeOpenStart } from "../../shell/tabs/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
@@ -216,7 +216,7 @@ export interface LaunchOptions {
   looked?: () => boolean;
   /**
    * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
-   * src/lib/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
+   * src/shell/tabs/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
    * and shell actions, shell-actions.ts: tabs, pickers, dialogs, sign-in, Alto's delete and fork questions), so pointing at an app never asks anything. Such a call waits;
    * one a grant already answers doesn't, but AI, the microphone and connections, which wait even where they are allowed. A frame stopped unseen ends the waits: each is refused ("closed"), so its
    * awake hold goes too. Default: seen.

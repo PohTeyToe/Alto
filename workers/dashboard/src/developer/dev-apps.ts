@@ -1,7 +1,7 @@
 import { committed, done, req } from "../platform/storage/db";
 import { forkedManifest, forkWbn, type ForkedFrom } from "../apps/fork/fork-bundle";
 import { normalizePath, packedFiles, packFiles } from "../../../../packages/app-bundle/src/pack";
-import { reactSource } from "../lib/react-runtime";
+import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "../apps/install/signing";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
@@ -13,7 +13,7 @@ import { platformFields } from "../../../../packages/app-bundle/src/swbn/platfor
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
 const ZIP_MAX_BYTES = 32 * 1024 * 1024;
-import { starterFiles } from "../lib/starter";
+import { starterFiles } from "./starter";
 
 export type Template = "html" | "react" | "empty";
 

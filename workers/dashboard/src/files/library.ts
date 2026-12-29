@@ -31,12 +31,12 @@ import { deleteAsk, leaveAsk, type DeletePrompt } from "./trash/delete-question"
 import { openApp } from "./opening/open-app";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker/picker";
-import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../lib/pinned";
+import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "../shell/sidebar/pinned";
 import { getLiveFile, notifyLiveFilesChanged, updateLiveFile } from "./livefile/records";
 import { removeAppConfirm, removeAppsConfirm, type Eraser } from "./livefile/remove";
 import { openWebTarget } from "./sharing/open-web-close.ts";
 import { removalOf, removeSaid } from "../apps/records/remove-app";
-import { triedInCloud } from "../lib/try-files";
+import { triedInCloud } from "./trying/try-files";
 import { isBrowseApp, mayListFiles, neverOnHome, slotKeys } from "../apps/catalog/public-apps";
 import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../runtime/permissions/permissions";
 import { loadCloudAi } from "../runtime/capabilities/ai-account";
@@ -47,7 +47,7 @@ import { loadCloudConnections } from "../account/connections/connections-account
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../apps/catalog/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { say, sayWhile } from "../lib/say";
+import { say, sayWhile } from "../shell/panels/say";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { mine } from "../apps/records/brought";
 import { channelOptions, currentChannel, feedUrl, followedAddress, takesUpdates, updateMode, updateStatus } from "../apps/updates/feed";

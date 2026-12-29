@@ -4,7 +4,7 @@ import type { AppOffer } from "../../agents/assistant/offers";
 import { useSyncExternalStore } from "react";
 import { deviceStore } from "../../platform/storage/device-store";
 import { LIBRARY_ID, STORE_ID, isBuiltinId, isPageId } from "./tab-ids";
-import { noteActivity, startWork } from "../../lib/work";
+import { noteActivity, startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because
@@ -278,7 +278,7 @@ export function syncVisibleTabs(visible: Iterable<string>, openings: Iterable<st
   trimAwake(now);
 }
 
-/** Whether an app's frame is mounted (awake) or opening: a page reload now would cut into it (src/lib/pwa.ts). */
+/** Whether an app's frame is mounted (awake) or opening: a page reload now would cut into it (src/shell/pwa.ts). */
 export function appsInUse(): boolean {
   return awake.size > 0 || openingPinned.size > 0;
 }

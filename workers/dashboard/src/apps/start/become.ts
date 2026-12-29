@@ -3,7 +3,7 @@
 import type { NavigateFunction } from "react-router";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { appUrl } from "../../shell/tabs/navigation/location";
-import { type OpenAt, markOpenStart } from "../../lib/opening";
+import { type OpenAt, markOpenStart } from "../../shell/tabs/opening";
 import { getTabs, isHeld, replaceTab } from "../../shell/tabs/tabs";
 import { renameScreen } from "../../shell/windows/windows";
 

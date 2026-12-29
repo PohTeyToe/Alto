@@ -1,6 +1,6 @@
 // The file an app by itself was last on (main.tsx), so that it opens on it at once: for one person at a time, gone with their sign-in.
 import { accountNow } from "../account/session";
-import { personStore } from "../lib/person-here";
+import { personStore } from "../account/person-here";
 import type { MiniApp } from "./apps";
 
 const last = personStore<Readonly<Record<string, string>>>("alto:mini-last", (kept) => (kept && typeof kept === "object" && !Array.isArray(kept) ? (kept as Record<string, string>) : undefined));

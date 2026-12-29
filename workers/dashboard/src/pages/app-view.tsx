@@ -16,7 +16,7 @@ import { LINGER_MS, leaveFrame } from "../runtime/sandbox/leave-frame";
 import { followEntry } from "../files/browser/drive-entry";
 import { grantsToOpen, markOpened, readPaneRecord } from "../files/opening/pane-record";
 import { signIn } from "../account/sign-in/sign-in";
-import { isIos } from "../lib/pwa";
+import { isIos } from "../shell/pwa";
 import { linkedPage } from "../shell/shell-paths";
 import { liveFileUrl } from "../files/livefile/protocol";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
@@ -61,7 +61,7 @@ import { listDevApps } from "../developer/dev-store";
 import type { BlankError } from "../../../sandbox/src/blank";
 import { isExploreApp } from "../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../apps/catalog/store-role";
-import { opened, openingPath, ready, useOpenings } from "../lib/opening";
+import { opened, openingPath, ready, useOpenings } from "../shell/tabs/opening";
 import { going, refused, shown as tellShown } from "../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../components/skeleton-reveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../files/livefile/records";
@@ -91,7 +91,7 @@ import { appLoading, appMessage, activeLook, appFrame, appPane, frameNotice } fr
 import { GuestDraft } from "../files/drafts/guest-draft";
 import { DRAFT_GONE } from "../lib/guest";
 import { newFile } from "../files/create";
-import { failed } from "../lib/say";
+import { failed } from "../shell/panels/say";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { launchLinks } from "../files/sharing/open-share";
@@ -121,7 +121,7 @@ function TabRoute({ id }: { id?: string }) {
     if (!id) return;
     stepTo(id, state);
     openTab(id);
-    // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
+    // Its pane, if it opened behind what showed (src/shell/tabs/opening.ts), is the tab's now.
     opened(id);
     markOpened(id);
     // The state of the step that came to it; what it says later is the app's pages (showInUrl).
@@ -189,7 +189,7 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   const active = activeAppId(useLocation().pathname);
   const navigate = useNavigate();
   const awakeSet = new Set(awake);
-  // Files opening or hibernated tabs waking (src/lib/opening.ts): their panes load behind what shows.
+  // Files opening or hibernated tabs waking (src/shell/tabs/opening.ts): their panes load behind what shows.
   const openings = rawOpenings.filter((id) => id !== active && id !== side && !awakeSet.has(id));
   const openingSet = new Set(openings);
 
@@ -359,7 +359,7 @@ function SideWindow({ id }: { id: string }) {
 }
 
 /** One open tab's content: an app's frame, or an app's start page.
- * `active`: shown. `side`: shown in the side window (src/shell/windows/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
+ * `active`: shown. `side`: shown in the side window (src/shell/windows/windows.ts), beside the active tab. `behind`: a file opening (src/shell/tabs/opening.ts), its
  * pane laid out and painting under what shows. `reopens`: how often it was opened again before its frame went (AppHost). */
 type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean; reopens?: number };
 
@@ -839,7 +839,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (frame.current) frame.current.inert = covered;
   }, [covered, generation, loaded]);
 
-  // Opening behind what shows (src/lib/opening.ts): the open goes on once the app has painted, or has something to say.
+  // Opening behind what shows (src/shell/tabs/opening.ts): the open goes on once the app has painted, or has something to say.
   // A frame kept (a sleeping tab's lingering one, chosen again) is ready already: its new open is told so at once.
   const settled = loaded || !!error || app === null;
   useEffect(() => {

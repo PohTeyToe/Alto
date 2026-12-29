@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { appToken, useAccount } from "../account/session";
 import { CloudError } from "../platform/cloud/request";
 import { committedMoves } from "../apps/updates/identities";
-import { noteOpened, startAsLast } from "../lib/last-opened";
+import { noteOpened, startAsLast } from "../files/opening/last-opened";
 import { signIn } from "../account/sign-in/sign-in";
 import { handleAt, isAddress } from "../shell/shell-paths";
 import { splitAddress, tabAt } from "../shell/tabs/navigation/addresses";

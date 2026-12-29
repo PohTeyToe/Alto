@@ -102,7 +102,7 @@ function Name() {
   );
 }
 
-/** Longer than Alto keeps a page it started out of sight and nobody opened (workers/dashboard/src/lib/opening.ts DROP_MS, then AppView's LINGER_MS). */
+/** Longer than Alto keeps a page it started out of sight and nobody opened (workers/dashboard/src/shell/tabs/opening.ts DROP_MS, then AppView's LINGER_MS). */
 const OPENED_MS = 3_500;
 
 /**

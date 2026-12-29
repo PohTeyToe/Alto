@@ -1,4 +1,4 @@
-// The top bar put away (lib/theme.ts topBarHides, picked in Customize): the page then has the whole window, and the bar slides
+// The top bar put away (shell/theme.ts topBarHides, picked in Customize): the page then has the whole window, and the bar slides
 // in over it while the pointer rests at the window's top (layout.tsx).
 import { useSyncExternalStore } from "react";
 import { useIsMobile } from "../../components/panels";

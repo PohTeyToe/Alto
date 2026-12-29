@@ -31,7 +31,7 @@ import { NO_NEW_LINKS, liveFileUrl } from "../../../files/livefile/protocol";
 import { updateNow } from "../../../apps/updates/now";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../upload-files";
 import { type Press, unpressed } from "../../permissions/first-open";
-import { isTryFile } from "../../../lib/try-list";
+import { isTryFile } from "../../../files/trying/try-list";
 import { grantsOf, requestPermission } from "../../permissions/permissions";
 import { outage } from "../../../../../../packages/app-bundle/src/swbn/range";
 import { sdkRequest, mustDeclare, READ_ONLY, type SdkRequestName } from "./sdk-requests";

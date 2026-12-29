@@ -13,7 +13,7 @@ import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile
 import { cloudSignIn } from "../../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { classesOf, currentPick, saveFile, classMovedTo } from "../picker/picker";
-import { failed, say } from "../../lib/say";
+import { failed, say } from "../../shell/panels/say";
 import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";
 
 /**

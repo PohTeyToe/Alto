@@ -2,7 +2,7 @@ import { forksOf, mayFork } from "../file-fork";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import type { AppSummary } from "../../apps/records/model";
 import type { FilePeople } from "./cloud-tree";
-import { personHere } from "../../lib/person-here";
+import { personHere } from "../../account/person-here";
 import type { FileIndex } from "../../../../../packages/sdk/src/index.ts";
 import { type FileHost, DEVICE, hostLabel, fileLocation } from "../location";
 import type { HomeFile, HostFolder } from "./entries";

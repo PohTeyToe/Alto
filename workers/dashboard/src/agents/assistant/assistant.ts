@@ -6,7 +6,7 @@ import { mayChange } from "../../apps/drafts/draft-changers";
 import type { EmbeddedSelection } from "../../runtime/sandbox/embeds";
 import { ROLES } from "../../../../../packages/app-bundle/src/app-roles";
 import { CHAT_ENTRY } from "../../apps/catalog/public-apps";
-import { pickedApp, roleHolder, type Holder } from "../../lib/role-holder";
+import { pickedApp, roleHolder, type Holder } from "../../account/role-holder";
 import { plainName } from "../../../../../packages/protocol/src/shown-name";
 import { HOME_ID, NEW_TAB_ID } from "../../shell/tabs/tab-ids";
 import { STORE_NAME } from "../../name";

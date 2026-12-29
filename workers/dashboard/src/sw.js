@@ -15,7 +15,7 @@
 //   what the notice opens, else Home.
 //
 // Updates: a new build installs in the background and waits until every
-// open page agrees (src/lib/pwa.ts, a shared Web Lock): at once where no app is
+// open page agrees (src/shell/pwa.ts, a shared Web Lock): at once where no app is
 // open or opening and nothing was just clicked, else once the page is hidden
 // and its work done, with its toast meanwhile. Then one posts
 // SKIP_WAITING and each reloads into it, so activate deletes caches no tab
@@ -77,7 +77,7 @@ async function fill(cache) {
   }
 }
 
-// The end of an upgrade's install is what lets each open tab move to it (src/lib/pwa.ts), so only a first install,
+// The end of an upgrade's install is what lets each open tab move to it (src/shell/pwa.ts), so only a first install,
 // which reloads nothing, gives the Store's first click its head start.
 self.addEventListener("install", (event) => {
   if (!self.registration.active) defer(2500);
@@ -109,7 +109,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
-  // A page asks whether it runs this version: every built file it has loaded is one of this build's (src/lib/pwa.ts).
+  // A page asks whether it runs this version: every built file it has loaded is one of this build's (src/shell/pwa.ts).
   if (event.data?.type === "RUNS_ON") {
     const built = new Set([...PRECACHE, ...LAZY]);
     event.ports[0]?.postMessage(Array.isArray(event.data.paths) && event.data.paths.every((p) => built.has(p)));

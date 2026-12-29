@@ -3,7 +3,7 @@
 import { anyPrompt, onAnyPrompt } from "../runtime/permissions/prompt-kinds";
 import { currentPick, onPicks } from "../files/picker/picker";
 import { currentAllow, onAllow } from "../runtime/dbat/remote";
-import { SAY, SAY_WHILE } from "../lib/say";
+import { SAY, SAY_WHILE } from "../shell/panels/say";
 import { OPEN_AGENT_SESSION, OPEN_DRAFT, OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_SHARE, type ForkAsk } from "../shell/shell-actions";
 import { OPEN_SETTINGS } from "../shell/settings/open";
 

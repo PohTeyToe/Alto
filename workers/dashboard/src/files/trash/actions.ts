@@ -10,7 +10,7 @@ import { guestOf, loadAccount } from "../../account/session";
 import { createLiveFile } from "../livefile/create";
 import { deleteLiveWorkerLiveFiles, deleteLiveFile, hideLiveWorker, type Eraser } from "../livefile/remove";
 import { notifyLiveFilesChanged } from "../livefile/records";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { type FileHost, DEVICE, hostLabel } from "../location";
 import { type HomeFile, savedName } from "../listing/entries";
 import { fileApp } from "../file-app";

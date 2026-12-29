@@ -18,7 +18,7 @@ import { removeAppWithFiles } from "../../files/livefile/remove";
 import { eraseAppData, type EraseMark } from "../../runtime/sandbox/erase";
 import { assistantRole } from "../../agents/assistant/assistant";
 import { storeRole } from "../catalog/store-role";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;

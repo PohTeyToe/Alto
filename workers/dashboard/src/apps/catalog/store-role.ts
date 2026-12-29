@@ -5,7 +5,7 @@
 // shell's own page (pages/explore.tsx), which is there at once and which a search engine can read.
 import { fileShellCount } from "../../platform/telemetry/error-filing";
 import { EXPLORE_ENTRY } from "./public-apps";
-import { roleHolder } from "../../lib/role-holder";
+import { roleHolder } from "../../account/role-holder";
 import { STORE } from "../../shell/tabs/tab-ids";
 
 export const storeRole = roleHolder("store", () => EXPLORE_ENTRY, { guests: false });

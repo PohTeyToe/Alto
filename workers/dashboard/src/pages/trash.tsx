@@ -15,7 +15,7 @@ import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { useAccount } from "../account/session";
 import { loadTrash, SESSIONS_UNREAD } from "../files/listing/tree";
 import { purgeAt } from "../../../../packages/protocol/src/live-workers";
-import { failed } from "../lib/say";
+import { failed } from "../shell/panels/say";
 import { endedWhy } from "../agents/sessions/session-client";
 import type { TrashFile } from "../files/trash/entries";
 import { onTrashChanged, purgeFiles, restoreFile } from "../files/trash/actions";

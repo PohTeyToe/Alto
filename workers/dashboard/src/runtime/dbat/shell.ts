@@ -4,7 +4,7 @@
 // is from its hello (sandbox.ts): its frame name and this origin, the only origin it accepts an answer from.
 import { useEffect, useRef, useState, createElement } from "react";
 import { guestOf, loadAccount, useAccount } from "../../account/session";
-import { wasSignedIn } from "../../lib/last-opened";
+import { wasSignedIn } from "../../files/opening/last-opened";
 
 const BROKER_NAME = "dbat";
 

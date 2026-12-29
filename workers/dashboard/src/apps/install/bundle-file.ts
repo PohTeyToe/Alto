@@ -4,7 +4,7 @@ import { liveFilesOf } from "../../files/livefile/records";
 import { appBytes } from "../bundles/bytes";
 import { offered } from "./offered";
 import { canPublish } from "../catalog/publisher";
-import { say } from "../../lib/say";
+import { say } from "../../shell/panels/say";
 import { type AppSource, type AppSummary, summarize } from "../records/model";
 import { getApp } from "../records/store";
 import { installBundle, replaceBundle, alreadyHere } from "./install-bundle";

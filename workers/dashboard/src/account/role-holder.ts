@@ -5,11 +5,11 @@ import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
 import { listApps, onAppsChanged } from "../apps/records/store";
 import type { AppSummary, InstalledApp } from "../apps/records/model";
-import { isUnread, loadAccount } from "../account/session";
+import { isUnread, loadAccount } from "./session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "../apps/catalog/public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
-import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-account";
+import { loadRoles, onRolesChanged, setRoleHolder } from "./roles-account";
 import { shownName } from "../../../../packages/protocol/src/shown-name";
 
 export interface Holder {

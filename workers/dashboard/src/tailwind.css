@@ -335,7 +335,7 @@ pre:where(:not(.explore-page *)) {
   --safe-left: env(safe-area-inset-left, 0px);
   /* The room the page's end leaves for what floats in the bottom corners, the person and the assistant (layout.tsx). */
   --corner-room: 66px;
-  /* Light unless <html data-theme="dark">: the kept choice, else the system's (src/lib/theme.ts, set before the first
+  /* Light unless <html data-theme="dark">: the kept choice, else the system's (src/shell/theme.ts, set before the first
      paint by startup.ts). */
   color-scheme: light;
 }
@@ -610,7 +610,7 @@ select:disabled {
   }
 }
 
-/* A change of theme or of Home's background (src/lib/theme.ts): the page fades from the one to the other. */
+/* A change of theme or of Home's background (src/shell/theme.ts): the page fades from the one to the other. */
 @layer base {
 ::view-transition-old(root),
 ::view-transition-new(root) {

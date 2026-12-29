@@ -62,7 +62,7 @@ export interface AppsItem {
   /** One line under the name, in the list (AppList). */
   description?: string;
   open: () => void;
-  /** A press that may become a click: starts what opening takes (src/lib/opening.ts). */
+  /** A press that may become a click: starts what opening takes (src/shell/tabs/opening.ts). */
   press?: () => void;
   /** The press ended without a click. */
   unpress?: () => void;

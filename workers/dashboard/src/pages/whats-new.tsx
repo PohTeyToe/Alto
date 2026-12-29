@@ -8,7 +8,7 @@ import { Button, ghostButton } from "../components/button";
 import { Icon } from "../components/icon";
 import { alone, errorLine, pageGrows } from "../components/looks";
 import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
-import { dayName, listDays, readDay, WHATS_NEW_PATH, type Day, type DayListed } from "../lib/whats-new";
+import { dayName, listDays, readDay, WHATS_NEW_PATH, type Day, type DayListed } from "../shell/header/whats-new";
 import { PRODUCT_NAME } from "../name";
 
 /** How many days load at a time. */

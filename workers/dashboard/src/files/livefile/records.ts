@@ -10,7 +10,7 @@
 import { loadAccount } from "../../account/session";
 import { LIVE_FILES, META, HOME_HIDDEN, committed, done, req, store } from "../../platform/storage/db";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
-import { onPersonHere, onlyPersonHere, personHere, personKnown } from "../../lib/person-here";
+import { onPersonHere, onlyPersonHere, personHere, personKnown } from "../../account/person-here";
 import { signingIn } from "../../account/sign-in/sign-in";
 import { tabMemo } from "../../shell/tabs/tab-memo";
 import { cloudTree, WHOLE } from "../listing/cloud-tree";

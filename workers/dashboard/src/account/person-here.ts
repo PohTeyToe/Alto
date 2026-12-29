@@ -1,10 +1,10 @@
 // Whose this device's memory of the Alto cloud is to show: the files a person had here (files/livefile/records.ts), their tabs and what
 // they put on Home. Who is signed in says so; before that is read, or offline, whoever it was last (kept here).
-import { accountNow, onAccountChanged, onSignIn, personNow, signOutUnderWay, useAccount, type Account, type AccountUser } from "../account/session";
+import { accountNow, onAccountChanged, onSignIn, personNow, signOutUnderWay, useAccount, type Account, type AccountUser } from "./session";
 import { committed, META, req, store } from "../platform/storage/db";
 import { deviceStore } from "../platform/storage/device-store";
-import { PERSON_KEY, signInEnded } from "../account/sign-in/sign-in";
-import { signOutNoted } from "../account/sign-in/signing-out";
+import { PERSON_KEY, signInEnded } from "./sign-in/sign-in";
+import { signOutNoted } from "./sign-in/signing-out";
 
 /** Their id; "" for nobody; undefined where this browser never knew. */
 const last = deviceStore<string | undefined>(PERSON_KEY, (kept) => (typeof kept === "string" ? kept : undefined));

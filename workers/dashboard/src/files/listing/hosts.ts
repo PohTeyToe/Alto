@@ -7,7 +7,7 @@ import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-
 import { loadAccount } from "../../account/session";
 import { claimFiles } from "../livefile/records";
 import { noteHostApps, rememberHomes } from "../livefile/hosts";
-import { withoutTryFiles } from "../../lib/try-list";
+import { withoutTryFiles } from "../trying/try-list";
 import type { FileHost } from "../location";
 import type { HostName, HostFolder } from "./entries";
 import { rememberTrash } from "../trash/entries";

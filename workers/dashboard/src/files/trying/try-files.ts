@@ -4,20 +4,20 @@
 //
 // Deleting for good can't be undone, so only what is surely nobody's goes: a file this browser made for this, still a
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.
-import type { InstalledApp } from "../apps/records/model";
-import { backendApp } from "../runtime/backend/app";
-import { newLiveWorker } from "../runtime/live-workers/files";
-import { dropCloudTreeCache } from "../files/listing/cloud-cache";
-import { cloudFile } from "../files/listing/cloud-tree";
-import { CloudError } from "../platform/cloud/request";
-import { loadAccount } from "../account/session";
-import type { LiveFile } from "../files/livefile/records";
-import { cloudSignIn } from "../runtime/live-workers/hosts";
-import { CLOUD } from "../../../../packages/protocol/src/live-workers";
-import { classesOf, sandboxed, type Tried } from "../files/picker/picker";
-import { mayListFiles } from "../apps/catalog/public-apps";
+import type { InstalledApp } from "../../apps/records/model";
+import { backendApp } from "../../runtime/backend/app";
+import { newLiveWorker } from "../../runtime/live-workers/files";
+import { dropCloudTreeCache } from "../listing/cloud-cache";
+import { cloudFile } from "../listing/cloud-tree";
+import { CloudError } from "../../platform/cloud/request";
+import { loadAccount } from "../../account/session";
+import type { LiveFile } from "../livefile/records";
+import { cloudSignIn } from "../../runtime/live-workers/hosts";
+import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
+import { classesOf, sandboxed, type Tried } from "../picker/picker";
+import { mayListFiles } from "../../apps/catalog/public-apps";
 import { dropTryFile, noteTryFile, tryFiles, type TryFile } from "./try-list";
-import { discardByDid } from "../runtime/live-workers/calls";
+import { discardByDid } from "../../runtime/live-workers/calls";
 
 const TITLE = "Sandbox";
 /** Held by the window a file is open in: a lock goes with its page, however that ends. */

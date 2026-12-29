@@ -5,7 +5,7 @@ import { copyOf } from "../../../app-moves";
 import { listApps } from "../../apps/records/store";
 import { catalogEntry, storeApp } from "../../apps/catalog/catalog";
 import { openApp } from "../opening/open-app";
-import type { OpenAt } from "../../lib/opening";
+import type { OpenAt } from "../../shell/tabs/opening";
 import { BROWSE_ENTRY } from "../../apps/catalog/public-apps";
 import { untilRemoved } from "../../apps/records/remove-app";
 import { looksUp } from "../../platform/telemetry/timing-watch";

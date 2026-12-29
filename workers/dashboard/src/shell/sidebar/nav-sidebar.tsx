@@ -5,7 +5,7 @@ import { canMove, canRename, changeFile, newFileIn } from "../../files/change-fi
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { LazyPart } from "../../components/error-boundary";
 import { folderPicture } from "alto-ui/folder";
-import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../../lib/pinned";
+import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "./pinned";
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarFold, SidebarGroup, SidebarItem, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
 import { usePeek } from "alto-ui/kit/peek";
@@ -16,7 +16,7 @@ import { mine } from "../../apps/records/brought";
 import { useAddMenu } from "../../apps/new-app";
 import { lastApps, listApps, onAppsChanged } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
-import { glassParts, onThemeChanged, sidebarFloats } from "../../lib/theme";
+import { glassParts, onThemeChanged, sidebarFloats } from "../theme";
 import { useAddedApps } from "../../apps/catalog/added-apps";
 import { useOpenedApps } from "../../apps/records/opened-apps";
 import { useRemovals } from "../../apps/records/remove-app";
@@ -30,7 +30,7 @@ import { openHomeFile } from "../../files/opening/open-file";
 import { MAC_PAGE, onMac, useMacApp } from "../../platform/desktop/mac-app";
 import { altoDesktop, useTitleBar, windowDrag } from "../../platform/desktop/alto-desktop";
 import { useHomeView } from "../home/home-view";
-import { failed } from "../../lib/say";
+import { failed } from "../panels/say";
 import { signIn } from "../../account/sign-in/sign-in";
 import { stillComing } from "../../files/listing/tree";
 import { hasKept } from "../../files/listing/kept-files";
@@ -548,7 +548,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const [menu, setMenu] = useState<{ of: "files" | "apps" | "recents"; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
-  // What the person pinned (lib/pinned.ts), the newest pin first, and not in Apps or Recents too.
+  // What the person pinned (shell/sidebar/pinned.ts), the newest pin first, and not in Apps or Recents too.
   const pins = usePinned();
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
   // Which of them are an app itself, not a file of it (files/livefile/names.ts), or its home file as its host says.

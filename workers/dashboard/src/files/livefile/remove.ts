@@ -4,7 +4,7 @@ import { replaced, sameInstall, type AppSummary } from "../../apps/records/model
 import { ROLE_WORD, assistantNow } from "../../agents/assistant/assistant";
 import { accountNow } from "../../account/session";
 import { LIVE_FILES, META, HOME_HIDDEN, committed, req, store } from "../../platform/storage/db";
-import { setPinned } from "../../lib/pinned";
+import { setPinned } from "../../shell/sidebar/pinned";
 import { CHAT_ENTRY, mayListFiles } from "../../apps/catalog/public-apps";
 import { canPublish } from "../../apps/catalog/publisher";
 import { publishing } from "../../developer/publishing";

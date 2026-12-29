@@ -6,7 +6,7 @@ import { PageSkeleton } from "../components/skeleton-reveal";
 import { ghostButton } from "../components/button";
 import { appLoading, appMessage } from "../components/looks";
 import { browseAt, openBrowse } from "../files/browser/open-browse";
-import { openAt } from "../lib/opening";
+import { openAt } from "../shell/tabs/opening";
 
 /** The page's tabs that Browse's address asks for by the same names. */
 const LISTS = ["apps", "files", "drafts"];

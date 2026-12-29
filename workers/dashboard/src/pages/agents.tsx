@@ -25,7 +25,7 @@ import type { AppSummary } from "../apps/records/model";
 import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { WHOLE } from "../files/listing/cloud-tree";
 import { isUnread, UNREAD_WORDS, useAccount } from "../account/session";
-import { withoutTryFiles } from "../lib/try-list";
+import { withoutTryFiles } from "../files/trying/try-list";
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../platform/desktop/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../platform/desktop/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../../../../packages/protocol/src/live-workers";
