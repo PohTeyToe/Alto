@@ -22,29 +22,28 @@ export function usePeek(on: boolean, inside: string): { peek: Peek; onRest: (on:
   // A press of the toggle ends a rest on it too.
   useEffect(() => () => rest.current?.(), [on]);
   const was = useRef(on);
+  /** Whether the pointer is on the panel or its toggle, and whether it has been since the panel closed under it. */
+  const near = useRef(false);
   const closed = useRef(false);
   useLayoutEffect(() => {
-    closed.current = on && !was.current;
+    if (on && !was.current) closed.current = near.current;
     was.current = on;
-    if (!closed.current) return;
-    const left = () => {
-      closed.current = false;
-      stop();
+  }, [on]);
+  useEffect(() => {
+    const at = (inIt: boolean) => {
+      near.current = inIt;
+      if (!inIt) closed.current = false;
     };
-    const moved = (e: PointerEvent) => void ((e.target instanceof Element && e.target.closest(inside)) || left());
-    // Into a frame, or out of the window: no more moves are heard here.
-    const over = (e: PointerEvent) => void (e.target instanceof HTMLIFrameElement && left());
-    const out = (e: PointerEvent) => void (e.relatedTarget || left());
-    const stop = () => {
-      document.removeEventListener("pointermove", moved);
-      document.removeEventListener("pointerover", over);
-      document.removeEventListener("pointerout", out);
+    const onOver = (e: Event) => at(e.target instanceof Element && !!e.target.closest(inside));
+    // Out of the window.
+    const onOut = (e: PointerEvent) => void (e.relatedTarget || at(false));
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerout", onOut);
+    return () => {
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerout", onOut);
     };
-    document.addEventListener("pointermove", moved);
-    document.addEventListener("pointerover", over);
-    document.addEventListener("pointerout", out);
-    return stop;
-  }, [on, inside]);
+  }, [inside]);
   if (!on && peek) setPeek(undefined);
   function onRest(to: boolean) {
     rest.current?.();
