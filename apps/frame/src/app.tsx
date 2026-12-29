@@ -17,7 +17,7 @@ import { LayersPanel } from "./ui/layers-panel";
 import { Notice } from "./ui/notice";
 import { PropertiesPanel } from "./ui/properties-panel";
 import { HistoryButtons, Toolbar, type Sheet } from "./ui/toolbar";
-import { useMediaQuery } from "./ui/useMediaQuery";
+import { useMediaQuery } from "./ui/use-media-query";
 
 /** Quiet time after the last change before saving: where only the view moved, or writing it out takes long. */
 const SAVE_DEBOUNCE_MS = 500;
