@@ -3,6 +3,7 @@ import { parseSync } from "vite";
 import { filesAt, readSources } from "./commit-files.mjs";
 
 const ref = process.argv[2] ?? "HEAD";
+const ui = "packages/ui";
 const kit = "packages/ui/src/kit";
 const protocol = "packages/protocol/src";
 const cloud = "workers/cloud";
@@ -34,6 +35,7 @@ function violation(file, spec) {
     const [, other, side] = appModule.exec(target) ?? [];
     if (other === app && side !== "shared" && side !== area) return `Move shared logic into apps/${app}/shared/ or use a type import.`;
   }
+  if (file.startsWith(ui + "/src/") && target !== ui && !target.startsWith(ui + "/")) return "Keep packages/ui self-contained for path-pinned consumers.";
   if (file.startsWith(kit + "/") && (target === kit || target === kit + "/index")) return "Import the component from its implementation.";
   if (file.startsWith(cloud + "/") && target === cloud + "/worker") return "Import the service directly instead of the Worker entry.";
   if (outsideShell.test(file) && target.startsWith(dashboard + "/") && !shellKept.test(target)) return "Put what two parts share in packages/protocol/src instead of importing the shell.";
@@ -57,7 +59,7 @@ function* dependencies(file, source, staticOnly = false) {
   }
 }
 
-const files = filesAt(ref, ["apps", protocol, kit, cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
+const files = filesAt(ref, ["apps", protocol, ui + "/src", cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"], 8 << 20);
 // Source files other repositories copy by name (the Board, a personal host): a listed one that moved fails here, so its line moves with it.
 const copied = filesAt(ref, ["packages/sdk", "packages/shell", "packages/app-bundle", "packages/protocol"], 8 << 20);
 for (const list of ["sdk", "shell", "app-bundle", "protocol"].map((name) => `packages/${name}/copied.json`)) {

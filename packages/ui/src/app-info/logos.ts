@@ -1,6 +1,6 @@
 // The logos of the packages apps are built with, from their makers' own sites and repositories, each as a small tile.
 // One with none of its own has its maker's; a maker who is one person has none.
-import altoMark from "../../../../workers/dashboard/public/icons/icon.svg";
+import altoMark from "./logos/alto.svg";
 import assistantUi from "./logos/assistant-ui.png";
 import cure53 from "./logos/cure53.png";
 import cva from "./logos/cva.png";
