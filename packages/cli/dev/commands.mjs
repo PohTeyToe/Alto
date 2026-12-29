@@ -19,14 +19,14 @@
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { manifestRewriter, packFiles } from "../../app-bundle/src/pack.ts";
+import { manifestRewriter } from "../../app-bundle/src/pack.ts";
 import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
-import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/build/pack-walk.ts";
+import { isBuildOutput } from "../../sdk/src/build/pack-walk.ts";
 import { didKeyFor, labelIn, parseDid } from "../../app-bundle/src/swbn/identity.ts";
 import { isSigned } from "../../app-bundle/src/swbn/integrity.ts";
 import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
@@ -36,6 +36,7 @@ import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn }
 import { devKey, devKeyFile, keygen, multikey, publicKeyOf, readKey, resolveDid, signBundle } from "./keys.mjs";
 import { checkBuilds, checkDidCors, checkDidFloor, declaredDid, feedUrls, isBuild, nextFromFeeds, readManifest, signFor, stamped, wbnManifest } from "./releases.mjs";
 import { feedsIn, innerHash, keepCount, label, promote, prune, pruneFeeds, readFeed, sameEntry, sortEntries, writeFeed } from "./feeds.mjs";
+import { appRoot, findBuilt, isNext, nextBuilt, pack, slotFor } from "./build-output.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
@@ -79,11 +80,6 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/. */
-function isNext(dir, pkg) {
-  return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
-}
-
 let adapterPath;
 /**
  * @alto-os/sdk's Next.js adapter for the app in `dir`: in an Alto checkout, built from its source first (once a
@@ -101,16 +97,6 @@ function nextAdapter(dir) {
     return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
   } catch {
     die(`${dir} has no @alto-os/sdk to build it for Alto with: add it (npm i -D @alto-os/sdk).`);
-  }
-}
-
-/** The app folder the last Next build for Alto in `dir` named (node_modules/.alto/next.json), if it is still there. */
-function nextBuilt(dir) {
-  try {
-    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.alto/next.json"), "utf8"));
-    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
-  } catch {
-    return undefined;
   }
 }
 
@@ -144,65 +130,6 @@ function build(dir) {
     .find(existsSync);
   const vite = resolve(repo, "node_modules/vite/bin/vite.js");
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
-}
-
-/** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
-const BUILT = ["node_modules/.alto/dist", "dist", "build", "out"];
-
-/**
- * The built app in `dir`, or undefined: for a Next app, only the folder its last build for Alto named
- * (node_modules/.alto/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
- * last build's (an app that dropped the alto() plugin, or took it up, leaves the other behind). The one place a command
- * finds a build (appRoot, secrets).
- */
-function findBuilt(dir) {
-  const pkgPath = join(dir, "package.json");
-  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : undefined;
-  if (isNext(dir, pkg)) return nextBuilt(dir);
-  const built = BUILT.map((d) => join(dir, d)).filter((d) => existsSync(join(d, "index.html")));
-  return built.map((d) => ({ d, at: lastWrite(d) })).sort((a, b) => b.at - a.at)[0]?.d;
-}
-
-/**
- * When any file in `dir` (its bundles aside) was last written: a build that rewrites only what changed may leave
- * index.html as it was.
- * ctime, not mtime: a copy that keeps its source's times (cp -p, cpSync's preserveTimestamps) is still the newest write.
- */
-function lastWrite(dir) {
-  let at = 0;
-  for (const e of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-    // A bundle packed beside the app (dist/app.wbn) is no write of the app's build.
-    if (e.isFile() && !/\.wbn$/i.test(e.name)) at = Math.max(at, statSync(join(e.parentPath, e.name)).ctimeMs);
-  }
-  return at;
-}
-
-/** Whether the page in `root` is unbuilt source: its index.html loads a script Vite would compile (/src/main.tsx). */
-function isSource(root) {
-  const html = new TextDecoder().decode(readPage(join(root, "index.html")));
-  return /<script\b[^>]*\bsrc\s*=\s*["']?[^"'\s>]+\.(?:tsx?|jsx|mts|cts)(?:[?#][^"'\s>]*)?["'\s>]/i.test(html);
-}
-
-/** The built app in `dir`: findBuilt's, else `dir` itself with an index.html. */
-function appRoot(dir) {
-  const root = findBuilt(dir) ?? (existsSync(join(dir, "index.html")) ? dir : undefined);
-  if (root && isSource(root)) die(`${join(root, "index.html")} loads unbuilt source (a .ts, .tsx or .jsx script): build the app first, or name its build's folder.`);
-  if (root) return root;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for Alto names its folder in node_modules/.alto/next.json).`);
-}
-
-function slotFor(dir, manifest) {
-  const m = manifest?.json;
-  return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
-}
-
-// --- Packing folders into .wbn
-
-/** Packs a folder into a .wbn with the app's own packer (packages/app-bundle/src/pack.ts). `built`: `root` is a build's output (appRoot). */
-function pack(root, built) {
-  const files = packedFolder(root, built);
-  console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
-  return Buffer.from(packFiles(files));
 }
 
 function appUrl(opts) {
