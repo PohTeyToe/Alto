@@ -15,7 +15,7 @@ import { PageSkeleton } from "../../components/SkeletonReveal";
 import { Tooltip } from "../../components/Tooltip";
 import { useArmed } from "../../components/useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
-import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/PlaceGone";
+import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/place-gone-notice";
 import { addRoleApp } from "../../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../../lib/public-apps";
 import { HistoryButton } from "./HistoryButton";

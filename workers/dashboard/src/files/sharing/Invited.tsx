@@ -4,7 +4,7 @@ import { useArmed } from "../../components/useArmed";
 import { answerInvite, INVITE_ANSWERED, invites, type Invite } from "./invitations";
 import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
 import { ghostButton } from "../../components/Button";
-import { TakeOverDialog, useHandOverAsks } from "./HandOver";
+import { TakeOverDialog, useHandOverAsks } from "./hand-over-dialogs";
 import type { HandOverAsk } from "./hand-over";
 
 const invitedError = "error text-danger mt-3 mx-0 mb-0 basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui";

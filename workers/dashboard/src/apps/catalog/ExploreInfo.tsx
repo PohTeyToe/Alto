@@ -31,7 +31,7 @@ import { startWork } from "../../lib/work";
 import { Dialog, dialogActions } from "../../components/Dialog";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { appFieldError, nameField, sheetLook } from "../../components/looks";
-import { usePlaceGone } from "../updates/PlaceGone";
+import { usePlaceGone } from "../updates/place-gone-notice";
 import { placeGoneText } from "../updates/place-gone";
 import { OPEN_FORK, type ForkAsk } from "../../shell/shell-actions";
 import { hostLabel } from "../../files/location";

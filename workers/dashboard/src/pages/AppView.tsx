@@ -76,7 +76,7 @@ import { ForkButton } from "../apps/fork/ForkButton";
 import { Button, ghostButton, pillButton } from "../components/Button";
 import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/Icon";
-import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/PlaceGone";
+import { PlaceGoneNotice, usePlaceGone } from "../apps/updates/place-gone-notice";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../apps/catalog/OpenedBar";
 import { SaveBar } from "../files/drafts/SaveBar";

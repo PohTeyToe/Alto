@@ -32,7 +32,7 @@ import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type S
 import { AGENT_VIA, type AgentVia } from "../../lib/agent-scopes";
 import { Avatar } from "../../components/Avatar";
 import { Dialog, dialogActions } from "../../components/Dialog";
-import { HandOverDialog } from "./HandOver";
+import { HandOverDialog } from "./hand-over-dialogs";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";

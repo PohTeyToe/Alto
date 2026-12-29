@@ -25,7 +25,7 @@ import { Button, IconButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem } from "../../components/Menu";
-import { SharedFilesOwned } from "../../files/sharing/HandOver";
+import { SharedFilesOwned } from "../../files/sharing/hand-over-dialogs";
 import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";
 import { allowedShells, endFileAgent, fileAgents, removeShell } from "./access";
