@@ -59,7 +59,8 @@ const listen = (handler) =>
 export async function checkAppLoad(dist, { timeoutMs }) {
   dist = resolve(dist);
   const manifest = JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8"));
-  const backend = existsSync(join(dist, "backend.js"));
+  const backendFile = join(dist, "backend.js");
+  const backend = existsSync(backendFile);
   const hello = {
     did: manifest.alto?.did ?? "did:web:example.com:apps:check",
     name: manifest.short_name ?? manifest.name,
@@ -75,7 +76,7 @@ export async function checkAppLoad(dist, { timeoutMs }) {
   });
   const app = `http://localhost:${page.address().port}`;
   const top = await listen((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(shell(app, hello)));
-  const problems = backend ? await checkAppBackend(dist, { timeoutMs }) : [];
+  const problems = backend ? await checkAppBackend(backendFile, { alto: manifest.alto, timeoutMs }) : [];
   const browser = await chromium.launch();
   const load = async () => {
     const tab = await browser.newPage();
