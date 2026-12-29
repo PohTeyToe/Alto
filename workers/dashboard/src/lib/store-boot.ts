@@ -1,6 +1,6 @@
 // A first Store install knows the DID before it knows the build or live file. Boot can start the publisher
 // lookup (never the worker: this frame may still be dropped). It receives neither app bytes nor a connection to the shell until launch() takes it.
-import type { InstalledApp } from "./apps";
+import type { InstalledApp } from "../apps/records/model";
 import { BOOT_PATH } from "../../../sandbox/src/config";
 import { getSalt, runsOn } from "./origins";
 import { frameAllowFor } from "../runtime/permissions/permissions";

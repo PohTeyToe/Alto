@@ -1,7 +1,7 @@
 // The files, folders and apps the person pinned: they stand in the sidebar's Pinned, over Recents (shell/sidebar/NavSidebar.tsx),
 // on a new tab and in Library, and a start page's card says a file is (apps/start/StartPane.tsx). Kept on this device, as how Recents shows is: each file
 // by its key (files/listing/entries.ts HomeFile.key), each app by appPin, each folder by folderPin, the newest pin last.
-import type { AppSummary } from "./apps";
+import type { AppSummary } from "../apps/records/model";
 import { deviceStore } from "../platform/storage/device-store";
 import type { HomeFile, HostFolder } from "../files/listing/entries";
 

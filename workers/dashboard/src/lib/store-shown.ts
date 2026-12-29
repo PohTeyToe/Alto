@@ -3,7 +3,7 @@
 // person's too, which Explore isn't told of.
 import { isExploreApp } from "./public-apps";
 import { CloudError } from "../platform/cloud/request";
-import type { InstalledApp } from "./apps";
+import type { InstalledApp } from "../apps/records/model";
 import { storeRole } from "./store-role";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { sideNow } from "../shell/windows/windows";

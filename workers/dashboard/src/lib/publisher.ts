@@ -1,7 +1,7 @@
 // Who an app is by, as Alto checked it: never a name the app gives itself. App info, Home and the tab say it; so do
 // Alto's dialogs that ask the person something for an app (PermissionPrompts), under the app's name.
 
-import type { AppSummary, InstalledApp } from "./apps";
+import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { canOpenCached, isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { hostedBy } from "./remote.ts";
 import { readMintDid } from "../../../cloud/apps/publishing/mint-did.ts";

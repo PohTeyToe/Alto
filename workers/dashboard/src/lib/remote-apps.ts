@@ -7,7 +7,8 @@
 // (packages/app-bundle/src/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
-import { addApp, getApp, notifyAppsChanged, type InstalledApp } from "./apps";
+import { addApp, getApp, notifyAppsChanged } from "../apps/records/store";
+import type { InstalledApp } from "../apps/records/model";
 import { committed, store } from "./db";
 import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";

@@ -4,7 +4,7 @@
 //
 // Deleting for good can't be undone, so only what is surely nobody's goes: a file this browser made for this, still a
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.
-import type { InstalledApp } from "./apps";
+import type { InstalledApp } from "../apps/records/model";
 import { backendApp } from "../runtime/backend/app";
 import { newLiveWorker } from "../runtime/live-workers/files";
 import { dropCloudTreeCache } from "../files/listing/cloud-cache";

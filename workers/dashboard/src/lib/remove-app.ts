@@ -9,7 +9,8 @@
 // app, its installs over it wait (removalOf), and a removal cut short, by a reload or by its tab closing, goes on in the
 // next tab there is. It goes on only on the install it was asked for, unused since: for any other it stops, and says so.
 import { useSyncExternalStore } from "react";
-import { appWithBundleId, getApp, replaced, sameInstall, updateApp } from "./apps";
+import { appWithBundleId, getApp, updateApp } from "../apps/records/store";
+import { replaced, sameInstall } from "../apps/records/model";
 import { firstPartyDids } from "../../app-moves";
 import { fileRemoveFailed, fileShellTiming } from "./error-filing";
 import { liveFilesOf, removeAppWithFiles } from "./live-files";

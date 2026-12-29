@@ -3,7 +3,8 @@
 // the store (store-role.ts) are each one of these.
 import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
-import { listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
+import { listApps, onAppsChanged } from "../apps/records/store";
+import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { isUnread, loadAccount } from "../account/session";
 import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "./public-apps";
