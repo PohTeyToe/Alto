@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "../..");
 const shared = readFileSync(join(root, "packages/ui/src/kit/shared.css"), "utf8");
 const shell = readFileSync(join(root, "workers/dashboard/src/tailwind.css"), "utf8");
 const tokens = new Map();

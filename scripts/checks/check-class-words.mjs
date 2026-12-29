@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "../..");
 const css = join(root, "workers/dashboard/src/tailwind.css");
 const twDir = dirname(createRequire(css).resolve("tailwindcss/package.json"));
 // A package's stylesheet, from the file that imports it: a package of styles alone names it under "style", which require doesn't read.

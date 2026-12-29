@@ -100,7 +100,7 @@ token covers is written with its name, never a palette value or a number.
 - A class the code adds itself (`classList.add("shaking")`, NavLink's `active`) is styled where its element's class
   list is written, with a variant that names it.
 - A utility is never written against a template's `${…}` or after its `}`: Tailwind reads words, and
-  `flex${x}` is none. `scripts/check-class-words.mjs` (pre-push) fails on one.
+  `flex${x}` is none. `scripts/checks/check-class-words.mjs` (pre-push) fails on one.
 - No global preflight. The shell leans on the browser's defaults where it sets nothing: a `<dialog>` centred by its auto
   margin, a link's underline, a control's own look. Tailwind's reset applies only inside `.tw` (trajectory-ui's
   transcript, which expects it), with Tailwind's own step and corners there.

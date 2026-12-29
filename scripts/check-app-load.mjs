@@ -21,7 +21,7 @@ import http from "node:http";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { checkAppBackend, within } from "./check-app-backend.mjs";
+import { checkAppBackend, within } from "./checks/check-app-backend.mjs";
 
 const FILE = "Check-load";
 const TYPES = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png" };

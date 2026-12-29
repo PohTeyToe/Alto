@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { build } from "esbuild-wasm";
 
-const repo = resolve(import.meta.dirname, "..");
+const repo = resolve(import.meta.dirname, "../..");
 const OWNER = "user_check";
 
 /** The runtime as this repository has it: its modules are strings in a TypeScript file. */
