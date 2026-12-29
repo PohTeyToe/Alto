@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../../account/session";
 import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "./drafts-left";
-import { listApps } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
 import { allLiveFiles, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
 import { failed, say } from "../../lib/say";
 import { ghostButton } from "../../components/Button";

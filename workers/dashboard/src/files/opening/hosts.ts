@@ -1,7 +1,7 @@
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { liveWorkersByHost, type HostList } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";

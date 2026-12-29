@@ -3,7 +3,7 @@ import { guestOf, useAccount } from "../../account/session";
 import { KEEP } from "./drafts";
 import { DRAFT_GONE, DRAFT_LASTS, GUEST_REFUSED, type Refused } from "../../lib/guest";
 import { liveFileTitle, type LiveFile } from "../../lib/live-files";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../../apps/records/model";
 import { draftGone, signInFrom } from "./guest-files";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { Icon } from "../../components/Icon";

@@ -2,7 +2,8 @@
 // for every app: ⌘S or Ctrl+S (in an app that does nothing with the key, sandbox.ts alto:save-key, or in the shell), the
 // Save over a draft's page (files/drafts/SaveBar.tsx), Share, and Move in Files.
 import { useEffect, useState } from "react";
-import { getApp, type InstalledApp } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { isBlank } from "../../runtime/live-workers/files";
 import { accountNow, guestOf, loadAccount } from "../../account/session";

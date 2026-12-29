@@ -2,7 +2,7 @@
 // file in the sidebar is, the drafts, and an old link to Library (pages/BrowseOpen.tsx). For a person who removed Browse,
 // opening one adds it again. Trash has a page of the shell's own too (pages/Trash.tsx).
 import { copyOf } from "../../../app-moves";
-import { listApps } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
 import { catalogEntry, storeApp } from "../../apps/catalog/catalog";
 import { openApp } from "../opening/open-app";
 import type { OpenAt } from "../../lib/opening";

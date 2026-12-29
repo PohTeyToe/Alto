@@ -1,6 +1,7 @@
 import { CLOUD } from "../../lib/live-workers/model";
 import { liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, type HostFile } from "../../runtime/live-workers/hosts";
-import { getApp, type AppSummary } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
+import type { AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";

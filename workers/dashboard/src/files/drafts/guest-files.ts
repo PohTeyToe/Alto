@@ -1,5 +1,6 @@
 import { signIn } from "../../account/sign-in/sign-in";
-import { listApps, type InstalledApp } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { guestDraftsOn, isGuestApp } from "../../lib/guest";
 import { accountNow, guestOf, loadAccount, makeGuestDraft } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";

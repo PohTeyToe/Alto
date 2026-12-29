@@ -1,6 +1,7 @@
 import { noteAppOpened } from "../../lib/opened-apps";
 import { askHostsAgain } from "../../runtime/live-workers/hosts";
-import { getApp, type InstalledApp } from "../../lib/apps";
+import { getApp } from "../../apps/records/store";
+import type { InstalledApp } from "../../apps/records/model";
 import { pressedInAlto } from "../../lib/first-open";
 import { backendApp } from "../../runtime/backend/app";
 import { newLiveWorker } from "../../runtime/live-workers/files";

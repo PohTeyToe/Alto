@@ -1,7 +1,8 @@
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { signedOutOf } from "../../runtime/live-workers/saved-hosts";
 import { liveWorkerHosts, type LiveWorkerHost } from "../../runtime/live-workers/hosts";
-import { listApps, type AppSummary } from "../../lib/apps";
+import { listApps } from "../../apps/records/store";
+import type { AppSummary } from "../../apps/records/model";
 import { dropCloudTreeCache } from "./cloud-cache";
 import { getLiveFile, hiddenLiveWorkers, listLiveFiles, wentFromHere } from "../../lib/live-files";
 import { SO_FAR_MS } from "./partial-results";

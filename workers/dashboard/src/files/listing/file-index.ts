@@ -1,6 +1,6 @@
 import { forksOf, mayFork } from "../file-fork";
 import { CLOUD } from "../../lib/live-workers/model";
-import type { AppSummary } from "../../lib/apps";
+import type { AppSummary } from "../../apps/records/model";
 import type { FilePeople } from "./cloud-tree";
 import { personHere } from "../../lib/person-here";
 import type { FileIndex } from "../../../../../packages/sdk/src/index.ts";
