@@ -4,6 +4,7 @@ import { ConversationSearch, type SearchHit } from "alto-ui/kit";
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "../shared/doc";
 import { usePlaced } from "./placed";
+import { rangeOf, wordsOf } from "./words";
 import "./find.css";
 
 /** Where one is: a stretch of the page's text, or the field that has it, which can't be marked in part. */
@@ -28,8 +29,6 @@ function sourceOffsets(text: string) {
 
 /** The words in a block, wherever they are in it, however they are marked, in small letters or capitals. */
 function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place; before: string; match: string; after: string }[] {
-  const parts: { node: Node; from: number }[] = [];
-  let text = "";
   const found: ReturnType<typeof inBlock> = [];
   const look = (text: string, place: (from: number, to: number) => Place) => {
     const nfc = text.normalize();
@@ -43,29 +42,15 @@ function inBlock(row: HTMLElement, words: RegExp, fields = row): { place: Place;
       found.push({ place: place(from, to), before: text.slice(Math.max(0, from - AROUND), from), match: text.slice(from, to), after: text.slice(to, to + AROUND) });
     }
   };
-  const rangeAt = (from: number, to: number) => {
-    const range = document.createRange();
-    const start = parts.findLast((p) => p.from <= from)!;
-    const end = parts.findLast((p) => p.from < to)!;
-    range.setStart(start.node, from - start.from);
-    range.setEnd(end.node, to - end.from);
-    return range;
-  };
-  const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    if (node.nodeType !== Node.TEXT_NODE && node.nodeName !== "BR") continue;
-    // A button's words are the app's, not the page's.
-    if (node.parentElement?.closest("button, textarea, [aria-hidden='true']")) continue;
-    if (node.nodeName === "BR") {
-      look(text, rangeAt);
-      text = "";
-      parts.length = 0;
-    } else {
-      parts.push({ node, from: text.length });
-      text += node.textContent;
-    }
+  // A button's words are the app's, not the page's.
+  const { text, parts } = wordsOf(row, (node) => !!node.parentElement?.closest("button, textarea, [aria-hidden='true']"));
+  // Line by line: nothing is found across a hard line break.
+  let begins = 0;
+  for (const ends of [...parts.filter((p) => p.node.nodeName === "BR").map((p) => p.from), text.length]) {
+    const line = begins;
+    look(text.slice(line, ends), (from, to) => rangeOf(parts, line + from, line + to));
+    begins = ends + 1;
   }
-  look(text, rangeAt);
   for (const field of fields.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type]), input[type='text'], textarea")) look(field.value, () => field);
   return found;
 }

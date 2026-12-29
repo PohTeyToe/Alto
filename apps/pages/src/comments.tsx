@@ -10,6 +10,7 @@ import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, I
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COMMENTS, type Comment } from "../shared/doc";
 import { usePlaced } from "./placed";
+import { offsetOf, rangeOf, wordsOf } from "./words";
 import "./comments.css";
 
 /** Who wrote a comment, as the page knows them: their id, their name and picture where Alto gives them, and whether they are this page's own person. */
@@ -54,32 +55,23 @@ export const Thread = ({ first, answers, who, me, canEdit, onReply, onResolve, o
   </div>
 );
 
-/** Where some words are in a block's element, as a range over its text: the place they are found nearest to `from`. */
+/**
+ * Where some words are in a block's element, as a range over its text: the place they are found nearest to `from`. A
+ * quote has one space wherever the words had any white space, a line break too.
+ */
 function rangeIn(row: HTMLElement, quote: string, from = 0): Range | undefined {
-  const text = row.textContent ?? "";
-  let start = -1;
-  for (let i = text.indexOf(quote); i >= 0; i = text.indexOf(quote, i + 1)) if (start < 0 || Math.abs(i - from) < Math.abs(start - from)) start = i;
-  if (start < 0) return undefined;
-  const range = document.createRange();
-  const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-  let seen = 0;
-  let begun = false;
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    const long = node.textContent!.length;
-    if (!begun && start < seen + long) (range.setStart(node, start - seen), (begun = true));
-    if (begun && start + quote.length <= seen + long) return range.setEnd(node, start + quote.length - seen), range;
-    seen += long;
-  }
-  return undefined;
+  const { text, parts } = wordsOf(row);
+  const words = quote.trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!words.length) return undefined;
+  let found: { index: number; long: number } | undefined;
+  for (const { 0: match, index } of text.matchAll(new RegExp(words.join("\\s+"), "g"))) if (!found || Math.abs(index - from) < Math.abs(found.index - from)) found = { index, long: match.length };
+  return found && rangeOf(parts, found.index, found.index + found.long);
 }
 /** How far into a block's words the selection begins. */
 export function offsetIn(row: HTMLElement, selection: Selection): number {
   if (!selection.rangeCount) return 0;
-  const before = document.createRange();
-  before.selectNodeContents(row);
   const picked = selection.getRangeAt(0);
-  before.setEnd(picked.startContainer, picked.startOffset);
-  return before.toString().length;
+  return offsetOf(row, picked.startContainer, picked.startOffset);
 }
 
 /** Where a thread's words are on the page, from the layer's own corner: their first line. `found`: the words themselves, not only their block. */
