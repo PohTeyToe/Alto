@@ -12,7 +12,6 @@ body, .design-workspace { overflow: clip; }
 }
 .design-canvas[data-pan], .design-canvas[data-pan] * { cursor: grab; }
 .design-canvas[data-pan]:active, .design-canvas[data-pan]:active * { cursor: grabbing; }
-.pill > img { width: 18px; height: 18px; }
 .design-start, .design-unsaved {
   position: absolute;
   width: min(404px, calc(100% - 32px));

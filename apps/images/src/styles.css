@@ -1,10 +1,6 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Images' own. */
 @import "alto-ui/kit.css";
 
-.pill > img {
-  width: 18px;
-  height: 18px;
-}
 /* One button that is all of its pill. */
 .pill.is-round {
   justify-content: center;

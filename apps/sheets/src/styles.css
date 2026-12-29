@@ -1,10 +1,5 @@
 @import "alto-ui/kit.css";
 
-.pill > img {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
 .sheet-page {
   display: flex;
   flex-direction: column;

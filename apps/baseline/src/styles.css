@@ -1,11 +1,6 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Baseline's own. */
 @import "alto-ui/kit.css";
 
-.pill > img {
-  width: 18px;
-  height: 18px;
-}
-
 /* The notes on the ground, clear of the bar and of what adds one; what scrolls fades out under both. */
 .page {
   position: relative;
