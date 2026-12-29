@@ -9,17 +9,16 @@ import { APPS_PATH, NEW_TAB_ID, STORE_PATH } from "./tab-ids";
 import { DrawnPage, leftPage, onLeft } from "./live-tab";
 
 type View = { width: number; height: number };
-type Picture = { page: HTMLElement; view: View; at: number };
+/** `left`: the page it was made of, where that is one the person left. */
+type Picture = { page: HTMLElement; view: View; left?: HTMLElement };
 
 /** The rows' pages, drawn first. */
 const FIRST = [`/apps/${NEW_TAB_ID}`, STORE_PATH, APPS_PATH, DOCS, "/trash"];
 /** Alto has started by then. */
 const START_MS = 4_000;
-/** A page is in once nothing in it changed for this long, or after the most. */
+/** A page is in once it has loaded what it shows and nothing in it changed for this long. One that still loads after the most has no picture. */
 const QUIET_MS = 500;
 const MOST_MS = 5_000;
-/** One older than this is drawn again, after it was shown. */
-const OLD_MS = 5 * 60_000;
 
 const pictures = new Map<string, Picture>();
 /** What is to be drawn, the next first. */
@@ -66,6 +65,13 @@ const idle = (fn: () => void) => {
   };
 };
 
+const busy = (page: Element) => !!page.querySelector("[aria-busy=true]");
+/** The page at `at` as it was left; none that was left while it still loaded, which it would then do for good. */
+const leftWhole = (at: string) => {
+  const page = leftPage(at);
+  return page && !busy(page) ? page : undefined;
+};
+
 const viewNow = (): View => {
   const main = document.querySelector<HTMLElement>(".shell > main")!;
   return { width: main.clientWidth, height: main.clientHeight - parseFloat(getComputedStyle(main).paddingTop) };
@@ -109,22 +115,28 @@ export function PagePictures() {
     if (!drawing || !it) return;
     let quiet: ReturnType<typeof setTimeout>;
     let off = () => {};
+    const left = leftWhole(drawing);
+    /** The page, once its code is here and it says of nothing in it that it is still loading (SkeletonReveal's aria-busy). */
+    const loaded = () => {
+      const page = it.querySelector<HTMLElement>("[data-page]");
+      return page && !busy(page) ? page : undefined;
+    };
     const take = () => {
       stop();
       off = idle(() => {
-        const page = it.querySelector<HTMLElement>("[data-page]");
-        if (page) pictures.set(drawing, { page: still(page, page.getBoundingClientRect().top, view.height), view, at: Date.now() });
+        const page = loaded();
+        if (page) pictures.set(drawing, { page: still(page, page.getBoundingClientRect().top, view.height), view, left });
         wanted = wanted.filter((w) => w !== drawing);
         setDrawing(undefined);
         tell();
       });
     };
     const view = viewNow();
-    const wait = () => (clearTimeout(quiet), (quiet = setTimeout(take, QUIET_MS)));
+    const wait = () => (clearTimeout(quiet), (quiet = setTimeout(() => loaded() && take(), QUIET_MS)));
     const watch = new MutationObserver(wait);
     const most = setTimeout(take, MOST_MS);
     const stop = () => (watch.disconnect(), clearTimeout(quiet), clearTimeout(most));
-    watch.observe(it, { childList: true, subtree: true });
+    watch.observe(it, { childList: true, subtree: true, attributeFilter: ["aria-busy"] });
     wait();
     return () => (stop(), off());
   }, [drawing]);
@@ -133,7 +145,7 @@ export function PagePictures() {
   return (
     // Clear as well as hidden: a page that isn't in front has parts that make themselves visible for a picture.
     <div ref={place} inert aria-hidden data-drawing="" className="fixed top-0 left-0 opacity-0 invisible pointer-events-none [contain:strict]" style={{ width, height }}>
-      <DrawnPage key={drawing} at={drawing} icon={null} page={leftPage(drawing)} />
+      <DrawnPage key={drawing} at={drawing} icon={null} page={leftWhole(drawing)} />
     </div>
   );
 }
@@ -141,11 +153,13 @@ export function PagePictures() {
 /** The picture of the page at `at`, filling what it is in; `icon` until there is one. `front`: the page's own element, where it is the one in front, to show as it is now. */
 export function PageStill({ at, icon, front }: { at: string; icon: ReactNode; front?: HTMLElement }) {
   const kept = useSyncExternalStore(subscribe, () => pictures.get(at));
-  const [now] = useState((): Picture | undefined => (front ? { page: still(front, front.getBoundingClientRect().top, viewNow().height), view: viewNow(), at: Date.now() } : undefined));
+  const [now] = useState((): Picture | undefined => (front ? { page: still(front, front.getBoundingClientRect().top, viewNow().height), view: viewNow() } : undefined));
   const picture = now ?? kept;
+  // What is kept shows at once, and is drawn anew for each look: what the page shows may have changed since. As it was left, it hasn't.
   useEffect(() => {
-    if (!front && (!picture || Date.now() - picture.at > OLD_MS)) want(at, true);
-  }, [at, front, picture]);
+    const had = pictures.get(at);
+    if (!front && (!had?.left || had.left !== leftWhole(at))) want(at, true);
+  }, [at, front]);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!picture) return;
