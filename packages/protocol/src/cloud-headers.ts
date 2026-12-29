@@ -26,7 +26,7 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
 export const SERVER_REDIRECT_HEADER = "x-alto-server-redirect";
 
 /**
- * On the shell's own calls to a LiveWorker (src/lib/backend.ts actorCall), never on an app frame's, whose x-alto-*
+ * On the shell's own calls to a LiveWorker (src/runtime/live-workers/calls.ts actorCall), never on an app frame's, whose x-alto-*
  * headers the shell drops: the cloud changes who a file is shared with, or joins a link, only on these (Call.shell).
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";

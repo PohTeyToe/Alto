@@ -20,7 +20,7 @@ export class Chat extends DurableObject<Env> {
     return { ...this.#store.messages(String(chat), Number(after) || 0), head: this.#store.heads(String(chat))[0] };
   }
 
-  /** Every conversation by name, the last added to first, for Alto (its lib/backend.ts chatNames). The file is one person's: only they read it. */
+  /** Every conversation by name, the last added to first, for Alto (its runtime/live-workers/files.ts chatNames). The file is one person's: only they read it. */
   titles(): { id: string; title: string }[] {
     return this.#store.heads().map(({ id, title }) => ({ id, title }));
   }

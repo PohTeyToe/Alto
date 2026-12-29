@@ -161,7 +161,7 @@ const COUNT_SILENT_MS = 30_000;
 /** What the shell names its browser (DEVICE_HEADER). */
 const DEVICE = /^[0-9a-f-]{36}$/;
 
-/** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-alto-client-* headers. */
+/** The shell's own query parameters on an app's WebSocket dial (src/runtime/backend/socket.ts), as the x-alto-client-* headers. */
 const CLIENT_PARAMS = new Set(["alto_v", "alto_b", "alto_h", ROLE_CAP_PARAM]);
 
 /** What a create may send as ?once=. */

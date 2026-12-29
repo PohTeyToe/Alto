@@ -4893,7 +4893,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _storage { bytes }: Alto's prompt gave this file room for that many bytes of blobs, or App info took
    * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
-   * a frame (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly). More room needs a build that declares
+   * a frame (the shell's relay refuses it, workers/dashboard/src/runtime/backend/requests.ts shellOnlyCall). More room needs a build that declares
    * alto.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
    */
   async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
@@ -5627,7 +5627,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _openweb { open }: Alto's prompt opened this file to the web, or App info or Files closed it. Only its
    * owner, and never with a CLI's token (an agent on the person's account doesn't open their file to the internet).
-   * App frames never reach it: the shell's relay refuses it, as it does Delete (workers/dashboard/src/lib/backend.ts, shellOnly).
+   * App frames never reach it: the shell's relay refuses it, as it does Delete (workers/dashboard/src/runtime/backend/requests.ts, shellOnlyCall).
    * Closing ends the webhook URL and every URL the file signed for good (opening again makes a new grant and a new
    * webhook URL), and the event streams the open web and signed URLs have open.
    */
@@ -5784,7 +5784,7 @@ export class AppRunner extends DurableObject<Env> {
    * The Share sheet's agents: GET lists the grants that can still be used, all of them for the owner
    * and a member's own for a member; DELETE { id } revokes one (the owner any, a member their own), which refuses its
    * tokens and closes what it has open. Only Alto's own sheet: never a CLI's or an agent's token, and never a frame
-   * (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly).
+   * (the shell's relay refuses it, workers/dashboard/src/runtime/backend/requests.ts shellOnlyCall).
    */
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
     if (call.via || call.agent) return fail("forbidden", "Agents are managed in Alto's Share sheet.", 403);

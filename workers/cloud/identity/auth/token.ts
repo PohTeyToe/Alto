@@ -3,7 +3,7 @@
 // The dashboard (shell) asks the cloud for one with the person's
 // assistant-ui access token, and the cloud signs it with its platform key.
 // The shell keeps it and adds it itself to each request the app's frame sends
-// through it (workers/dashboard/src/lib/backend.ts): the frame never sees it,
+// through it (workers/dashboard/src/runtime/backend/cloud.ts): the frame never sees it,
 // nor the assistant-ui token or any key. A CLI signed in by device login gets
 // its own (via: "cli").
 //

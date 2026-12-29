@@ -28,7 +28,7 @@ export interface Call {
   /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). */
   via?: "cli";
   /**
-   * The shell's own call (SHELL_CALL_HEADER, workers/dashboard/src/lib/backend.ts actorCall), never an app frame's,
+   * The shell's own call (SHELL_CALL_HEADER, workers/dashboard/src/runtime/live-workers/calls.ts actorCall), never an app frame's,
    * which the shell strips of x-alto-* headers: only these change who a file is shared with or join a link.
    */
   shell?: true;
