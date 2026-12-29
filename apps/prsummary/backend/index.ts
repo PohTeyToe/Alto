@@ -11,7 +11,7 @@ import { tool } from "statewire/mcp";
 import { mcpTools } from "../../shared/mcp.ts";
 import { Vault } from "../../shared/google/vault.ts";
 import { parsePrRef } from "../vendor/src/github.ts";
-import { sameRef, type Saved } from "../src/saved.ts";
+import { sameRef, type Saved } from "../shared/saved.ts";
 
 const MAX = 100;
 const ORDER = "order";

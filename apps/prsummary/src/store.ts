@@ -6,7 +6,7 @@
 // kept in plain storage.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
-import { sameRef, type Saved } from "./saved";
+import { sameRef, type Saved } from "../shared/saved";
 
 export { sameRef, type Saved };
 
