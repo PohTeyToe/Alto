@@ -2,7 +2,7 @@
 
 Alto is a desktop in your browser, for web apps that are files. An app is one file, a web bundle (`.wbn`), with its page and its backend inside. Send it to somebody and it opens in a sandbox, with nothing to install. What you make in an app is a file as well, with its own data, its own small server and its own list of people who can use it.
 
-**[Open Alto](https://alto-os.com)** and choose **Continue as guest**. You don’t need an account to try it.
+**[Open Alto](https://alto-os.com)**. If you’re asked, choose **Continue as guest**. You don’t need an account to try it.
 
 Alto is a [developer preview](https://alto-os.com/docs/developer-preview): things will break and change, so start with a small project. An account is free for now, and signing in includes joining Alto’s Discord.
 
@@ -11,7 +11,7 @@ Alto is a [developer preview](https://alto-os.com/docs/developer-preview): thing
 - **Embed an app.** [Put a counter on a website](https://alto-os.com/docs/embed-an-app) using React or plain JavaScript.
 - **Read more.** [User guides](https://alto-os.com/docs) · [How apps and files fit together](https://alto-os.com/docs/web-apps-as-files) · [API reference](https://alto-os.com/docs/app-sdk)
 
-**Your own server.** Files are kept in Alto’s cloud, or on a server you run with [altod](packages/altod/README.md). altod is for one person for now, [without sharing, live sockets or notifications](packages/altod/README.md#what-it-doesnt-do-yet).
+**Your own server.** Signed out, your files stay in your browser. Signed in, they’re kept in Alto’s cloud, or on a server you run with [altod](packages/altod/README.md). altod is for one person for now, [without sharing, live sockets or notifications](packages/altod/README.md#what-it-doesnt-do-yet).
 
 **AI** is optional. It runs on [your own key from an AI provider](https://alto-os.com/docs/ai-and-voice#add-your-first-key), who bills you for it.
 
