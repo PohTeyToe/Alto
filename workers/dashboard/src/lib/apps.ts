@@ -258,7 +258,7 @@ interface SandboxState {
  * Where the app came from and how it behaves under updates (src/lib/app-source.ts): "did", its DID for an app
  * got from a URL, the store or an upload with a feed to follow; a dropped or picked file with none (browsers expose
  * only its name), an `alto push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here
- * (src/fork/fork.ts); or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
+ * (src/apps/fork/fork.ts); or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
  * URL or file name: read as its DID (stored()).
  */
 export interface AppSource {
@@ -266,7 +266,7 @@ export interface AppSource {
   value: string;
   /**
    * A fork made here: the DID of the app it was forked from, as the shell wrote it down when it made the fork
-   * (src/fork/fork.ts). This record, never the bundle's own alto.heritage, says whose fork an app is (file-fork.ts).
+   * (src/apps/fork/fork.ts). This record, never the bundle's own alto.heritage, says whose fork an app is (file-fork.ts).
    */
   of?: string;
 }

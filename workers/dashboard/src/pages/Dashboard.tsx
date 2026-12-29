@@ -33,7 +33,7 @@ import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "..
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, firstHome, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { prioritizeApp } from "../lib/pwa";
 import { startStoreBoot } from "../lib/store-boot";
-import { forkRefusal } from "../fork/fork";
+import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../lib/catalog";

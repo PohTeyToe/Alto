@@ -1,5 +1,5 @@
 // What the app on this page is called: its manifest's name. A fork is the same code under a manifest of its own ("My
-// Canvas", workers/dashboard/src/fork/fork-bundle.ts), so no app writes its own name in its page.
+// Canvas", workers/dashboard/src/apps/fork/fork-bundle.ts), so no app writes its own name in its page.
 import { useSyncExternalStore } from "react";
 
 let name: string | undefined;

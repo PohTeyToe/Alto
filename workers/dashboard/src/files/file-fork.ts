@@ -2,7 +2,7 @@
 // A duplicate stays with the file's app. A copy into another app goes only to a fork of the file's app that the person
 // made on this device, and only once Alto itself asked the file's owner, naming that app: the Files app only asks.
 //
-// Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/fork/fork.ts), and
+// Whose fork an app is comes from what this shell wrote down as it made the fork (AppSource.of, src/apps/fork/fork.ts), and
 // the fork's key being one this device holds. A bundle's alto.heritage is credit anyone can write: an app that only
 // says it was forked from Mail is never offered Mail's files.
 import { movedFromOf, type InstalledApp } from "../lib/apps";

@@ -82,7 +82,7 @@ import { StartPane } from "../apps/start/StartPane";
 import { NewTabPane } from "../shell/tabs/NewTabPane";
 import { stepTo } from "../apps/start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { ForkButton } from "../fork/ForkButton";
+import { ForkButton } from "../apps/fork/ForkButton";
 import { Button, ghostButton, pillButton } from "../components/Button";
 import { accountNeeded } from "../files/picker/picker";
 import { Icon } from "../components/Icon";
