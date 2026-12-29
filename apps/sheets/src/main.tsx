@@ -153,9 +153,7 @@ type Editing = {
   text: string;
   arrows: boolean;
   from: "cell" | "bar";
-  /** It began by typing over the cell: it is the person's own also when it comes to what the cell showed. */
-  over?: boolean;
-  /** Its text was changed since it was opened, if only back to what it was. */
+  /** What the cell showed was typed over, if only with the same: that counts in a cell whose number is being tried (writes). */
   typed?: boolean;
   pointing?: { at: number; length: number; anchor: Pos; g: Range };
 };
@@ -271,7 +269,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const editingRef = useRef<Editing>(undefined);
   const setEditing = (next: Editing | undefined) => {
     const was = editingRef.current;
-    const e = next && was && next.text !== was.text ? { ...next, typed: true } : next;
+    const e = next && was && !next.text.includes(next.initial) ? { ...next, typed: true } : next;
     editingRef.current = e;
     // The field is emptied, which ends a composition in it, in Chromium without a word.
     if (!e) composition.current = undefined;
@@ -342,14 +340,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [refusedSteps] = useState(() => new Set<Step>());
   const waiting = useRef(0);
 
-  useEffect(
-    () =>
-      alto.onRestart(() => {
-        const edit = editingRef.current;
-        if (outbox.entries.length || trial.changed || (edit && edit.text !== edit.initial)) return false;
-      }),
-    [outbox, trial.changed],
-  );
+  /** Whether a restart now would lose something. */
+  const unsaved = useRef<() => boolean>(undefined);
+  unsaved.current = () => outbox.entries.length > 0 || trial.changed || (!!editingRef.current && writes(editingRef.current));
+  useEffect(() => alto.onRestart(() => (unsaved.current!() ? false : undefined)), []);
 
   async function run(work: () => Promise<unknown>) {
     try {
@@ -590,7 +584,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
     // Textareas use LF for both the value and caret offsets. An unchanged edit must leave the stored line endings alone.
     const initial = (trial.cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
-    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from, over: text !== undefined };
+    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from, typed: text !== undefined };
   }
 
   function startEdit(text?: string, arrows = false) {
@@ -645,17 +639,25 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     input.focus({ preventScroll: true });
   }
 
-  /** Ends the edit, saving its text if it changed the cell. */
+  /**
+   * Whether an edit has something to write: its text isn't what the cell showed. A cell whose number is being tried
+   * showed that number, which the sheet doesn't have: there what was typed over it counts also when it is the same.
+   */
+  function writes(e: Editing): boolean {
+    if (e.text !== e.initial) return true;
+    const since = e.typed && movesSince(moves, e.seen);
+    const key = since && addrAfter(e.key, since);
+    return !!key && key in trial.changes;
+  }
+
+  /** Ends the edit, saving its text if it has something to write. */
   function commit() {
     const e = editingRef.current;
     if (!e) return true;
     // Rows that moved while the edit was open took its cell with them.
     const since = movesSince(moves, e.seen);
     const key = since && addrAfter(e.key, since);
-    // Text that comes to what the cell showed can still be news to the sheet: it showed a number being tried, or
-    // somebody changed it since. Then it counts if the person typed it; an edit opened and left alone changes nothing.
-    const again = key && (e.over || (e.typed && key in trial.changes)) && e.text !== (cells[key]?.input ?? "").replace(/\r\n?/g, "\n");
-    if (e.text !== e.initial || again) {
+    if (writes(e)) {
       if (!key) {
         setProblem("The row you were typing in was deleted or sorted meanwhile, so this wasn't saved. Copy your text, then press Escape.");
         return false;
