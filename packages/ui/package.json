@@ -24,7 +24,7 @@
     "./ask-alto": "./src/ask-alto.tsx",
     "./assistant": "./src/assistant.ts",
     "./assistant-look": "./src/assistant-look.ts",
-    "./claude-models": "./src/claude-models.ts",
+    "./models": "./src/models.ts",
     "./attach": "./src/attach.ts",
     "./begun": "./src/storage/begun.ts",
     "./saves": "./src/storage/saves.ts",

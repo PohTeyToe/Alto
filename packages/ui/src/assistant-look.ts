@@ -1,14 +1,14 @@
 // How Ask Alto is set in an app on this device, whichever file it is open on: the model that answers and how long it
 // thinks, whether it may change what it is about, and where its card is and how large.
 import { useSyncExternalStore } from "react";
-import { CLAUDE, CLAUDE_REPLACED, type ClaudeModel } from "./claude-models";
 import type { LogoMark } from "./kit/icons";
 import { ClaudeIconLogo, GeminiLogo, OpenaiLogo } from "./kit/logos";
+import { CLAUDE, GPT, modelNow, type SharedModel } from "./models";
 import { keep, kept } from "./storage/kept";
 
-const ABLE: Record<ClaudeModel, number> = { "claude-opus-5-6": 10, "claude-sonnet-5-6": 8, "claude-haiku-5-5": 5 };
+const ABLE: Record<SharedModel, number> = { "claude-opus-5-6": 10, "claude-sonnet-5-6": 8, "claude-haiku-5-5": 5, "openai/gpt-6.2-sol": 10, "openai/gpt-6-luna": 6 };
 /**
- * The models it offers, by who makes them. Claude is Alto's own to call (claude-models.ts).
+ * The models it offers, by who makes them. Claude is Alto's own to call (models.ts).
  * The others are the AI Gateway app's (apps/aigateway), with the person's own key: Alto tells no app but Chat whether the
  * person has it, so they are always offered, and without it Alto asks whether Claude may answer (workers/dashboard/src/lib/ai-instead.ts).
  * `able`: how capable each is, of 10, as its maker places it among its own.
@@ -23,10 +23,7 @@ export const MAKERS = [
   {
     name: "ChatGPT",
     icon: OpenaiLogo,
-    models: [
-      { id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol", able: 10 },
-      { id: "openai/gpt-6-luna", name: "GPT-6 Luna", able: 6 },
-    ],
+    models: GPT.map((m) => ({ ...m, able: ABLE[m.id] })),
   },
   { name: "Gemini", icon: GeminiLogo, color: "#d6409f", models: [{ id: "google/gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", able: 4 }] },
 ] satisfies { name: string; icon: LogoMark; color?: string; models: { id: string; name: string; able: number }[] }[];
@@ -55,7 +52,7 @@ export type AssistantLook = {
 };
 const KEY = "ask-alto";
 const was = kept<Partial<AssistantLook>>(KEY);
-let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === (CLAUDE_REPLACED[was?.model ?? ""] ?? was?.model))?.id ?? "claude-sonnet-5-6" };
+let look: AssistantLook = { ...was, model: MODELS.find((m) => m.id === modelNow(was?.model ?? ""))?.id ?? "claude-sonnet-5-6" };
 const hear = new Set<() => void>();
 
 export const assistantLook = (): AssistantLook => look;
