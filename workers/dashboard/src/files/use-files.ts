@@ -1,6 +1,7 @@
 // The person's files as a page shows them while their hosts answer: Search, App info, the assistant's files menu.
 import { useEffect, useState } from "react";
-import { followFiles, keepingFiles, type FileTree, type ListingState } from "../lib/files";
+import { watchListing } from "./partial-results";
+import { filesSoFar, keepingFiles, type FileTree, type ListingState } from "../lib/files";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { askHostsAgain } from "../lib/live-workers/hosts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -13,20 +14,16 @@ export function useFiles(on = true): FileTree | Error | undefined {
   const [tree, setTree] = useState<FileTree | Error>();
   useEffect(() => {
     if (!on) return;
-    let run = 0;
-    const read = () => {
-      const mine = ++run;
-      followFiles((t) => {
-        if (mine === run) setTree((was) => keepingFiles(t, was instanceof Error ? undefined : was));
-        return mine === run;
-      }).catch((e: unknown) => mine === run && setTree(e instanceof Error ? e : new Error(String(e))));
-    };
     askHostsAgain();
-    read();
-    const offFiles = onLiveFilesChanged(read);
-    const offHosts = onHostsChanged(read);
+    const { refresh, stop } = watchListing(
+      filesSoFar,
+      (t) => setTree((was) => keepingFiles(t, was instanceof Error ? undefined : was)),
+      (e) => setTree(e instanceof Error ? e : new Error(String(e))),
+    );
+    const offFiles = onLiveFilesChanged(refresh);
+    const offHosts = onHostsChanged(refresh);
     return () => {
-      run++;
+      stop();
       offFiles();
       offHosts();
       setTree(undefined);

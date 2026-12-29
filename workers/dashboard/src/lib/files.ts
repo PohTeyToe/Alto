@@ -1298,7 +1298,7 @@ export async function loadFileTree(hosts = liveWorkerHosts(), keys?: readonly st
 }
 
 /** What the hosts have said within a moment, `wait`. `parts`: with the files of the cloud's apps that are in, while others are asked. */
-async function listedSoFar(parts: boolean, wait = SO_FAR_MS): Promise<{ listed: ReturnType<typeof together> } & Missing> {
+export async function listedSoFar(parts = true, wait = SO_FAR_MS): Promise<{ listed: ReturnType<typeof together> } & Missing> {
   const apps = await listApps();
   const { cloud, hosts, ...asked } = currentRound(apps);
   const all = [cloud, ...hosts];
@@ -1312,26 +1312,6 @@ export async function filesSoFar(parts = true, wait?: number): Promise<FileTree>
   const { listed, ...missing } = await listedSoFar(parts, wait);
   return treeOf(listed, missing);
 }
-
-/** A store of the cloud's that didn't answer is asked again after this long, then after twice that, and so on, this often. */
-const AGAIN_MS = 5_000;
-const AGAIN_TIMES = 5;
-
-/** What `read` says as the hosts answer: `got` hears it at once and again until each has answered or been given up on, or until it says false. */
-async function follow<T extends Missing>(read: () => Promise<T>, got: (now: T) => boolean): Promise<void> {
-  for (let tries = 0; ; ) {
-    const now = await read();
-    const loading = [...now.states.values()].includes("loading");
-    // While a store is asked again, what was said stays.
-    if (!(loading && tries) && !got(now)) return;
-    if (loading) continue;
-    if (!now.silent?.size || tries === AGAIN_TIMES) return;
-    await new Promise((done) => setTimeout(done, AGAIN_MS * 2 ** tries++));
-  }
-}
-export const followFiles = (got: (tree: FileTree) => boolean): Promise<void> => follow(filesSoFar, got);
-/** The same, for Home: each app's LiveWorkers and Trash by app id, and the files of apps not on this device (together). */
-export const followListed = (got: (now: Awaited<ReturnType<typeof listedSoFar>>) => boolean): Promise<void> => follow(() => listedSoFar(true), got);
 
 /** Whether an app's files on a host are still being asked for. */
 export const stillComing = (tree: Missing, host: FileHost, did: string): boolean => tree.states.get(host) === "loading" && (host !== CLOUD || !tree.late || tree.late.has(did));

@@ -1,3 +1,4 @@
+import { watchListing } from "../files/partial-results";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shownExtension } from "alto-ui/file-kinds";
 import { extOf } from "../components/FileName";
@@ -57,7 +58,7 @@ import {
   fileLocation,
   homeFiles,
   hostLabel,
-  followListed,
+  listedSoFar,
   fileShown, findFile,
   newFile,
   findOpen,
@@ -343,30 +344,23 @@ export function Dashboard() {
   // and again when apps, hosts or the sign-in change.
   useEffect(() => {
     if (!idleReady) return;
-    let run = 0;
-    const refresh = () => {
-      const mine = ++run;
-      void followListed(({ listed: m, states }) => {
-        if (mine !== run) return false;
-        const whole = ![...states.values()].includes("loading");
-        // What is known at first, as it comes; after that a list replaces another once it is whole, so nothing goes and comes back.
-        if (!whole && listedFor.current === account) return true;
-        if (whole) listedFor.current = account;
-        setLiveWorkers(m.actors);
-        setTrash(m.trash);
-        setTrashElsewhere(m.trashElsewhere);
-        setOthers(m.others);
-        setNamed(m.named);
-        setFolders(m.folders);
-        setUnlistedHosts(states);
-        return true;
-      }).catch(() => {});
-    };
-    refresh();
+    const { refresh, stop } = watchListing(listedSoFar, ({ listed: m, states }) => {
+      const whole = ![...states.values()].includes("loading");
+      // What is known at first, as it comes; after that a list replaces another once it is whole, so nothing goes and comes back.
+      if (!whole && listedFor.current === account) return;
+      if (whole) listedFor.current = account;
+      setLiveWorkers(m.actors);
+      setTrash(m.trash);
+      setTrashElsewhere(m.trashElsewhere);
+      setOthers(m.others);
+      setNamed(m.named);
+      setFolders(m.folders);
+      setUnlistedHosts(states);
+    });
     const offApps = onAppsChanged(refresh);
     const offHosts = onHostsChanged(refresh);
     return () => {
-      run++;
+      stop();
       offApps();
       offHosts();
     };
