@@ -25,60 +25,33 @@ export type Step =
 
 type Send = Statewire.CommandsProxy<Commands>;
 
-/**
- * A replay to send: `run` sends its one command and answers the step for the other list (none: a sort undone), and
- * `select` is what it changes, to show. `cells`: of a step of cells, what each had and has then; one that is `left` to
- * an edit made since isn't written.
- */
-export type Replay = { run: (commands: Send) => Promise<Step | undefined>; select?: Range; cells?: Map<string, { was: Cell | null; now: Cell | null; left: boolean }> };
-
-type CellsStep = Extract<Step, { kind: "cells" }>;
-
-/** A step of cells at the addresses they have now, their formulas reading the cells they read; undefined when the rows moved too often since. */
-export function rebased(step: CellsStep, moves: Moves): CellsStep | undefined {
-  if (step.n === moves.n) return step;
-  const since = movesSince(moves, step.n);
-  if (!since) return undefined;
-  const follow = (cell: Cell | null | undefined) => (cell ? { ...cell, input: inputAfter(cell.input, since) } : null);
-  const now: CellsStep = { kind: "cells", before: {}, after: {}, n: moves.n };
-  for (const key of Object.keys(step.before)) {
-    const at = addrAfter(key, since);
-    if (!at) continue;
-    now.before[at] = follow(step.before[key]);
-    now.after[at] = follow(step.after[key]);
-  }
-  return now;
-}
+/** A replay to send: `run` sends its one command and answers the step for the other list (none: a sort undone), and `select` is what it changes, to show. */
+export type Replay = { run: (commands: Send) => Promise<Step | undefined>; select?: Range };
 
 /**
  * How to take `step` back (`back`) or make it again, on the sheet as the page has it; or the sentence why there is
- * nothing to do. The file can still refuse the command: the step then stays where it is. `isOver`: whether an edit made
- * since, and on its way to the file already, stands in a cell.
+ * nothing to do. The file can still refuse the command: the step then stays where it is.
  */
-export function replaying(step: Step, back: boolean, sheet: { cells: Cells; moves: Moves }, isOver: (at: string) => boolean = () => false): Replay | { problem: string } {
+export function replaying(step: Step, back: boolean, sheet: { cells: Cells; moves: Moves }): Replay | { problem: string } {
   const seen = sheet.moves.n;
   if (step.kind === "cells") {
-    const now = rebased(step, sheet.moves);
-    if (!now) return { problem: "Rows have moved too many times since that change for its cells to be found again." };
-    // Only the cells still as the step left them.
+    const since = movesSince(sheet.moves, step.n);
+    if (!since) return { problem: "Rows have moved too many times since that change for its cells to be found again." };
+    // Each cell where it is now, its formula reading the cells it read; only the ones still as the step left them.
+    const follow = (cell: Cell | null | undefined) => (cell ? { ...cell, input: inputAfter(cell.input, since) } : null);
     const changes: Changes = {};
-    const applied: CellsStep = { kind: "cells", before: {}, after: {}, n: seen };
-    const cells: NonNullable<Replay["cells"]> = new Map();
-    for (const at of Object.keys(now.before)) {
-      const [before, after] = [now.before[at] ?? null, now.after[at] ?? null];
-      const [was, to] = back ? [after, before] : [before, after];
-      const left = isOver(at);
-      if (!left && !sameCell(sheet.cells[at], was)) continue;
-      if (!left) changes[at] = asChange(to);
-      cells.set(at, { was, now: to, left });
+    const applied = { kind: "cells" as const, before: {} as Snapshot, after: {} as Snapshot, n: seen };
+    for (const key of Object.keys(step.before)) {
+      const at = addrAfter(key, since);
+      if (!at) continue;
+      const [before, after] = [follow(step.before[key]), follow(step.after[key])];
+      if (!sameCell(sheet.cells[at], back ? after : before)) continue;
+      changes[at] = asChange(back ? before : after);
       applied.before[at] = before;
       applied.after[at] = after;
     }
-    if (!cells.size) return { problem: `Those cells were changed since, or their rows deleted or sorted, so there's nothing of yours to ${back ? "undo" : "redo"} there.` };
-    const written = Object.keys(changes);
-    if (!written.length) return { run: async () => applied, cells };
-    const expected = Object.fromEntries(written.map((at) => [at, cells.get(at)!.was]));
-    return { run: (commands) => commands.write(changes, expected, seen).then(() => applied), select: bounds(written), cells };
+    if (!Object.keys(changes).length) return { problem: `Those cells were changed since, or their rows deleted or sorted, so there's nothing of yours to ${back ? "undo" : "redo"} there.` };
+    return { run: (commands) => commands.write(changes, back ? applied.after : applied.before, seen).then(() => applied), select: bounds(Object.keys(changes)) };
   }
   if (step.kind === "sort") {
     return { run: (commands) => commands.unsort(step.range, step.before, step.rows, step.n).then(() => undefined), select: parseRange(step.range) };
