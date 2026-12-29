@@ -43,7 +43,7 @@ import { Button, IconButton } from "../../components/Button";
 import { AltoMenu, GuestFigure } from "../header/HeaderMenus";
 import { usePages } from "../header/HeaderNav";
 import { Notices } from "../notices/Notices";
-import { Usage } from "../../account/usage/Usage";
+import { Usage } from "../../account/usage/usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/AppActs";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/Menu";

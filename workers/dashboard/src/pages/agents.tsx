@@ -10,8 +10,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useCopy } from "alto-ui/use-copy";
 import { AppIcon } from "../components/AppIcon";
-import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/BesideFiles";
-import { SignInAgain } from "../account/sign-in/SignInAgain";
+import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
+import { SignInAgain } from "../account/sign-in/sign-in-again";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";
@@ -138,7 +138,7 @@ const linkButton = "inline p-0 border-0 [background:none] text-inherit [font:inh
 const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const ROLE: Record<string, string> = { owner: "Can edit", editor: "Can edit", viewer: "Can view" };
 
-const AgentTranscript = lazy(() => import("../agents/sessions/AgentTranscript"));
+const AgentTranscript = lazy(() => import("../agents/sessions/agent-transcript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };

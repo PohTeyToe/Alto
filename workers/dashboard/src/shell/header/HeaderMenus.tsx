@@ -19,7 +19,7 @@ import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../componen
 import { useHelp, type HelpRow } from "../../components/Help";
 import { Icon } from "../../components/Icon";
 import { Notices } from "../notices/Notices";
-import { Usage } from "../../account/usage/Usage";
+import { Usage } from "../../account/usage/usage";
 import { myHandle } from "../../account/identity/profile";
 
 /** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out (alto-ui/kit/sidebar.css). */

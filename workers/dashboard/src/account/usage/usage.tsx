@@ -5,7 +5,7 @@ import { LazyPart } from "../../components/ErrorBoundary";
 import { Tooltip } from "../../components/Tooltip";
 import { useUsage } from "./use-usage";
 
-const loadPanel = () => import("./UsagePanel");
+const loadPanel = () => import("./usage-panel");
 const UsagePanel = lazy(() => loadPanel().then((m) => ({ default: m.UsagePanel })));
 
 /**
