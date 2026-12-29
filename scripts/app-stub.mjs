@@ -59,8 +59,6 @@ import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { attach as attachStatewireNode } from "statewire/node";
-import { unclaimedResponse } from "statewire/host-internal";
 import { readMcpListing } from "./app-stub/read-mcp-listing.mjs";
 import { stubShell } from "./app-stub/shell.mjs";
 import { stubServer } from "./app-stub/vite.ts";
@@ -274,6 +272,8 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     },
   };
 
+  const attachStatewireNode = className && (await import("statewire/node")).attach;
+  const unclaimedResponse = className && (await import("statewire/host-internal")).unclaimedResponse;
   const { server, loadBackend } = await stubServer(app, { className, startPage: manifest.alto.startPage === true }, shellDoor, doors);
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/integrations/connections/connections.ts"));
   // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
