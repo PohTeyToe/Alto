@@ -3,7 +3,7 @@
 // shell. The kit carries the cloud's broker, sign-in and record (dbatRoute, DbatRecord, mintFor); this is altod's
 // side of them: its one owner, its key, its sign-in sessions, and the shells it lets in.
 import { checkedGet, type Lookup } from "./egress.ts";
-import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, readBytes } from "./http.ts";
+import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, clientLoopback, readBytes } from "./http.ts";
 import {
   APP_SANDBOXES,
   DbatRecord,
@@ -31,8 +31,6 @@ const DEV_SANDBOX = "http://{key}.localhost:10032";
 
 /** The most a broker's request may carry: the kit reads it whole, and its fields are an origin, an id and a short chain. */
 const MAX_BODY = 16 * 1024;
-
-const loopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 
 /** Shells approved over alto-host/v1 need no second consent (the spec: a connected shell counts as approved). */
 class HostRecord extends DbatRecord {
@@ -77,7 +75,7 @@ export async function createAppTokens(o: { store: Store; origin: string; session
   const checked = checkingSessions(record, async (sid) => o.sessions.live(sid));
   const owner = () => o.store.owner()!.id;
   const storeOf = (sub: string) => (sub === owner() ? checked : NOBODY);
-  const devHost = loopback(new URL(o.origin).hostname);
+  const devHost = clientLoopback(new URL(o.origin).hostname);
   const sandboxes = [...APP_SANDBOXES, ...(devHost ? [DEV_SANDBOX] : [])];
 
   const cloud: DbatCloud = {
@@ -107,7 +105,7 @@ export async function createAppTokens(o: { store: Store; origin: string; session
     fetching += 1;
     try {
       const url = new URL(input instanceof Request ? input.url : input);
-      const local = url.protocol === "http:" && loopback(url.hostname) && devHost;
+      const local = url.protocol === "http:" && clientLoopback(url.hostname) && devHost;
       const res = local ? await fetch(url, init) : await checkedGet(url, o.lookup, { signal: init?.signal ?? null, headers: init?.headers ?? {} });
       if (res.status !== 200) {
         await res.body?.cancel();

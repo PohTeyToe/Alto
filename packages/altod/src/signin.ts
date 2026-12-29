@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { validateHeaderValue } from "node:http";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, clocksDiffer, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
-import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, cors, readCapped, seeOther } from "./http.ts";
+import { CLIENT_DOC_BYTES, MAX_CLIENT_FETCHES, clientLoopback, cors, readCapped, seeOther } from "./http.ts";
 import { HOST_API, SIGN_IN_ENDED, cookieOf } from "./kit.ts";
 import { AUTHORIZE_PATH, approvePage, errorPage, loginPage, page } from "./pages.ts";
 import { checkPassword, lockout } from "./password.ts";
@@ -73,14 +73,12 @@ interface Code {
 export type Authorized = { hash: string; row: TokenRow };
 export type SignIn = ReturnType<typeof createSignIn>;
 
-const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-
 export function createSignIn(options: SignInOptions) {
   const { store, origin, replay } = options;
   const now = options.now ?? Date.now;
   const lookup = options.lookup ?? systemLookup;
   // A shell served from this machine (Alto's dashboard in dev) is a client only while the host is too.
-  const devHost = isLoopback(new URL(origin).hostname);
+  const devHost = clientLoopback(new URL(origin).hostname);
   const clients = new Map<string, { client: Client; at: number }>();
   let fetching = 0;
   const codes = new Map<string, Code>();
@@ -137,7 +135,7 @@ export function createSignIn(options: SignInOptions) {
       throw new Error("client_id isn't a URL.");
     }
     if (url.hash || url.username || url.password) throw new Error("client_id has a fragment or credentials.");
-    const local = url.protocol === "http:" && isLoopback(url.hostname);
+    const local = url.protocol === "http:" && clientLoopback(url.hostname);
     if (url.protocol !== "https:" && !(local && devHost))
       throw new Error("client_id is an https URL (http only for a shell on this machine, while this host is on it too).");
     if (fetching >= MAX_CLIENT_FETCHES) throw new Error("too many sign-ins are starting at once. Try again in a moment.");
