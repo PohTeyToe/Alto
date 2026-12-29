@@ -7,6 +7,7 @@ import { getApp } from "../records/store";
 import type { AppSummary, InstalledApp } from "../records/model";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { failed } from "../../lib/say";
+import { LazyPart } from "../../components/error-boundary";
 import { ConfirmDialog } from "../../components/home-sheets";
 
 type Ask = { title: string; text: string; action: string; decline?: string; run: () => Promise<void>; n: number; cancel?: () => void };
@@ -59,29 +60,33 @@ export function useForkFlow({ onError }: { onError: (e: unknown) => void }) {
       });
     });
   };
+  const closeAsk = () => {
+    const mine = ask;
+    mine?.cancel?.();
+    setAsk((a) => (a === mine ? undefined : a));
+  };
   const dialog = ask && (
-    <ConfirmDialog
-      // Each confirm is its own dialog: a closing one's late close event never closes the next.
-      key={ask.n}
-      title={ask.title}
-      text={ask.text}
-      action={ask.action}
-      harmless
-      decline={ask.decline}
-      onClose={() => {
-        const mine = ask;
-        mine.cancel?.();
-        setAsk((a) => (a === mine ? undefined : a));
-      }}
-      onConfirm={() => {
-        const mine = ask;
-        const done = () => setAsk((a) => (a === mine ? undefined : a));
-        return mine.run().then(done, (e: unknown) => {
-          done();
-          onError(e);
-        });
-      }}
-    />
+    // Each confirm is its own dialog: a closing one's late close event never closes the next. One that fails is a no.
+    <LazyPart key={ask.n} name="fork" title="The question" onFail={closeAsk}>
+      <ConfirmDialog
+        title={ask.title}
+        text={ask.text}
+        action={ask.action}
+        harmless
+        decline={ask.decline}
+        onClose={closeAsk}
+        onConfirm={() => {
+          const mine = ask;
+          // From here on it answers by itself: a dialog that fails meanwhile says no to nothing.
+          mine.cancel = undefined;
+          const done = () => setAsk((a) => (a === mine ? undefined : a));
+          return mine.run().then(done, (e: unknown) => {
+            done();
+            onError(e);
+          });
+        }}
+      />
+    </LazyPart>
   );
   return { start, dialog };
 }

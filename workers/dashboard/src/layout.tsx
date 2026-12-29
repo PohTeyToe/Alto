@@ -47,7 +47,7 @@ import { glassParts, onThemeChanged, panelsFloat, sidebarFloats, toggleTheme, to
 import { useTopBarCanHide } from "./shell/header/top-bar";
 import { usePeek } from "alto-ui/kit/peek";
 import { onThisMac, useTitleBar, windowDrag, windowEnd } from "./lib/alto-desktop";
-import { currentPick, onPicks } from "./files/picker/picker";
+import { answerPick, currentPick, onPicks } from "./files/picker/picker";
 import { saveTab } from "./files/drafts/drafts";
 import { Said } from "./shell/panels/said";
 import { useShortcut } from "./lib/use-shortcut";
@@ -337,7 +337,7 @@ export function Layout() {
   };
   // A host's Allow sheet (back from Add account's connect) needs its tap: Settings steps aside, and comes back after.
   const allowWanted = useAllowWanted();
-  const picking = Boolean(useSyncExternalStore(onPicks, currentPick, currentPick));
+  const picking = useSyncExternalStore(onPicks, currentPick, currentPick)?.id;
   const prompting = useSyncExternalStore(onAnyPrompt, anyPrompt, anyPrompt);
   const [voiceShown, setVoiceShown] = useState(false);
   const [bridgeReady, setBridgeReady] = useState(false);
@@ -697,7 +697,8 @@ export function Layout() {
         </LazyPart>
       )}
       {picking && (
-        <LazyPart>
+        // Each one it shows is its own part: one that fails is a cancel, and the next one shows.
+        <LazyPart key={picking} name="picker" title="The file dialog" onFail={() => answerPick(picking, null)}>
           <FilePicker />
         </LazyPart>
       )}

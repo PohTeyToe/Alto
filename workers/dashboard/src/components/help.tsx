@@ -36,7 +36,7 @@ export function useHelp({ tips = true }: { tips?: boolean } = {}) {
     { icon: PlayCircleIcon, label: "Video", onClick: () => setVideo(true) },
     ...(view.tips || !tips ? [] : [{ icon: BulbIcon, label: "Tips", onClick: () => setHomeView({ tips: true }) }]),
   ];
-  return { actions, video: video && <LazyPart onFail={close}><VideoDialog onClose={close} /></LazyPart> };
+  return { actions, video: video && <LazyPart name="help-video" title="The video" onFail={close}><VideoDialog onClose={close} /></LazyPart> };
 }
 
 /**

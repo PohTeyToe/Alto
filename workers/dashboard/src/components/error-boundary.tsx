@@ -72,47 +72,22 @@ export const GONE = (
 /** An error as plain text, whatever was thrown. */
 export const errorText = (error: unknown) => (isStaleChunk(error) ? CHUNK_FAILED : error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error");
 
-function OfferReload({ error, onFail }: { error: unknown; onFail?: () => void }) {
-  useEffect(() => {
-    void offerCurrent(error);
-    onFail?.();
-  }, []);
-  return null;
-}
-
-/**
- * A part of the shell whose code comes when it is first shown: nothing until then, or `loading`. When that code doesn't load, the
- * rest of the shell runs on, and the person, who asked for the part, is offered a reload; not for one in the
- * `background`, which nobody asked for. `onFail` then puts away what opened it. Any other failure is the boundary's above,
- * unless the part has a `name`: then it goes alone, whatever failed.
- */
-export function LazyPart({ background, loading = null, onFail, children, ...alone }: { background?: boolean; loading?: ReactNode; onFail?: () => void; children: ReactNode } & (Alone | { name?: undefined })) {
-  const part = (
-    <Suspense fallback={loading}>
-      {children}
-      {alone.name && alone.again && <Back name={alone.name} shows={alone.shows ?? true} />}
-    </Suspense>
-  );
-  if (alone.name) return <PartAlone {...alone} onFail={onFail}>{part}</PartAlone>;
-  return (
-    <ErrorBoundary
-      fallback={(error) => {
-        if (!isStaleChunk(error)) throw error;
-        return background ? null : <OfferReload error={error} onFail={onFail} />;
-      }}
-    >
-      {part}
-    </ErrorBoundary>
-  );
-}
-
-/** What a part that goes alone is filed as ("part/<name>") and called to the person (without a `title` it goes without a word: nobody asked for it), and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it; the notice goes once the part shows again (`shows`, for one that is mounted while closed). */
-interface Alone {
+interface PartProps {
+  /** What it is filed as when it fails: "part/<name>". */
   name: PartName;
+  /** What it is called to the person as it goes. Without one it goes without a word: nobody asked for it. */
   title?: string;
+  /** Has it drawn again as this changes, where it is always mounted. */
   resetOn?: unknown;
+  /** What the notice's button does, where the shell can open it again. The notice goes once the part shows again. */
   again?: { label: string; run: () => void };
+  /** Whether it shows now, for one that is mounted while closed. */
   shows?: boolean;
+  /** Shown until its code is here. */
+  loading?: ReactNode;
+  /** Puts away what opened it, and is where a question gets its no. */
+  onFail?: () => void;
+  children: ReactNode;
 }
 /** What the notice of each part that can be opened again said. */
 const said = new Map<PartName, string>();
@@ -124,11 +99,12 @@ function Back({ name, shows }: { name: PartName; shows: boolean }) {
   return null;
 }
 /**
- * A failure takes this part away and nothing else: the open apps stay as they are, a notice says that `title` closed, and `onFail`
- * is where a question gets its no. It isn't drawn again by itself, so it can't fail in a loop: only as it is mounted anew, or
- * `resetOn` changes. What the person typed in it isn't the app's under it, so the keyboard goes to nobody.
+ * A part of the shell that goes alone: a panel, a menu, a dialog, a notice, whose code may come when it is first shown. One that
+ * fails is taken away and nothing else: the open apps stay as they are, and a notice says that `title` closed. It isn't drawn again
+ * by itself, so it can't fail in a loop: only as it is mounted anew, or `resetOn` changes. What the person typed in it isn't the
+ * app's under it, so the keyboard goes to nobody. One whose code didn't load offers a reload (stale-chunks.ts).
  */
-function PartAlone({ name, title, resetOn, again, shows, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
+export function LazyPart({ name, title, resetOn, again, shows, loading = null, onFail, children }: PartProps) {
   const failed = (error: unknown) => {
     keepsFocus();
     onFail?.();
@@ -143,7 +119,10 @@ function PartAlone({ name, title, resetOn, again, shows, onFail, children }: Alo
   };
   return (
     <ErrorBoundary resetOn={resetOn} fallback={() => null} onError={failed}>
-      {children}
+      <Suspense fallback={loading}>
+        {children}
+        {again && <Back name={name} shows={shows ?? true} />}
+      </Suspense>
     </ErrorBoundary>
   );
 }
