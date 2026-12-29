@@ -3,8 +3,7 @@
 // design goes to the file and then leaves here.
 import { markOf } from "alto-ui/as-seen";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
-import { localMatrix, parseDoc, transformPoint } from "./model";
-import type { Op, SceneNode, Vec, Viewport } from "./model/types";
+import { localMatrix, parseDoc, transformPoint, type Op, type SceneNode, type Vec, type Viewport } from "./model";
 
 const utf8 = new TextEncoder();
 /** The most ops, and about the most bytes, one batch sends: the file takes at most 2000 ops and 1 MB in a request. */

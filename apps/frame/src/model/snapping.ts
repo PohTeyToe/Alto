@@ -1,6 +1,6 @@
-import { worldBounds } from "./geometry";
-import { childrenOf } from "./tree";
-import type { Doc, Rect } from "./types";
+import { worldBounds } from "../../shared/model/geometry";
+import { childrenOf } from "../../shared/model/tree";
+import type { Doc, Rect } from "../../shared/model/types";
 
 /** Screen pixels within which an edge or center snaps. */
 export const SNAP_THRESHOLD_PX = 6;

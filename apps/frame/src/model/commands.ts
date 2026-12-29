@@ -16,12 +16,12 @@ import {
   worldBounds,
   worldMatrix,
   type Matrix,
-} from "./geometry";
-import { apply, sawIn } from "./apply";
-import { newId } from "./id";
-import { makeNode, nextName } from "./nodes";
-import { childrenOf, isAncestor, isContainer, keysAbove, keysAt, subtree, topLevelIds, untieOps } from "./tree";
-import type { Doc, Op, Rect, SceneNode, Vec } from "./types";
+} from "../../shared/model/geometry";
+import { apply, sawIn } from "../../shared/model/apply";
+import { newId } from "../../shared/model/id";
+import { makeNode, nextName } from "../../shared/model/nodes";
+import { childrenOf, isAncestor, isContainer, keysAbove, keysAt, subtree, topLevelIds, untieOps } from "../../shared/model/tree";
+import type { ClipboardData, Doc, Op, Rect, SceneNode, Vec } from "../../shared/model/types";
 
 /** Ids sorted in document order: depth first, bottom to top within each parent. */
 function sortByOrder(doc: Doc, ids: readonly string[]): string[] {
@@ -338,15 +338,7 @@ export function duplicateOps(doc: Doc, ids: readonly string[], dx = 0, dy = 0): 
   return { ops, newIds };
 }
 
-export interface ClipboardData {
-  kind: "frame/nodes";
-  version: 1;
-  /** Top-level copied node ids, bottom to top. Their x/y/rotation are in world coordinates. */
-  roots: string[];
-  /** Where each root came from, to paste back into the same parent when it still exists. */
-  sourceParents: Record<string, string | null>;
-  nodes: SceneNode[];
-}
+export type { ClipboardData };
 
 export function copyNodes(doc: Doc, ids: readonly string[]): ClipboardData | undefined {
   const roots = sortByOrder(doc, topLevelIds(doc, ids));

@@ -9,13 +9,13 @@
 //                                               (nothing changed) only says they are still there
 //   Tools     below: each says itself what it does and takes
 //
-// The document model is the page's own (apps/frame/src/model, imported as "frame/model"): apply() runs a batch through
+// The document model is shared with the page (apps/frame/shared/model): apply() runs a batch through
 // the same transact() as the page's commit, so the group fits and auto layout it derives match what the sender drew,
 // and checks it with the same schema and tree rules a saved file gets. A batch that fails any check is refused whole,
 // with nothing written.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { apply, emptyDoc, parseNode, parseOps, transact, treeError, type Op, type SceneNode, type Vec } from "frame/model";
+import { apply, emptyDoc, parseNode, parseOps, transact, treeError, type Op, type SceneNode, type Vec } from "../../shared/model";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
 import { notDone } from "alto-ui/as-seen";

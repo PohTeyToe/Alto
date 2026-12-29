@@ -1,7 +1,6 @@
 import { generateKeyBetween } from "fractional-indexing";
 import { z } from "zod";
-import type { ClipboardData } from "./commands";
-import type { Doc, Op, SceneNode, Viewport } from "./types";
+import type { ClipboardData, Doc, Op, SceneNode, Viewport } from "./types";
 
 const finite = z.number();
 const size = z.number().min(0);

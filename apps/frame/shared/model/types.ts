@@ -108,6 +108,16 @@ export interface Doc {
   viewport: Viewport;
 }
 
+export interface ClipboardData {
+  kind: "frame/nodes";
+  version: 1;
+  /** Top-level copied node ids, bottom to top. Their x/y/rotation are in world coordinates. */
+  roots: string[];
+  /** Where each root came from, to paste back into the same parent when it still exists. */
+  sourceParents: Record<string, string | null>;
+  nodes: SceneNode[];
+}
+
 export type Op =
   /**
    * `was`: it brings back a layer that was deleted. One that is there still stays as it is (what someone else did to it
