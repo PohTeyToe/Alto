@@ -6,7 +6,8 @@ import { pathToFileURL } from "node:url";
 import type { FilesOptions } from "./files.ts";
 import { Blobs, Schedules, fileBlobObjects, releaseLess, releaseOf, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import { isDisplayVersion, parseBuild, releaseLabel } from "../../app-bundle/src/swbn/release.ts";
-import { SQLITE_BUSY, transaction, type FileRow, type Store } from "./store.ts";
+import { SQLITE_BUSY, transaction } from "./sqlite.ts";
+import type { FileRow, Store } from "./store.ts";
 import { checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
 
 /** How long a write there waits while something else, such as a backup tool, reads it. */

@@ -31,7 +31,8 @@ import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, FILE_STORAGE_BYTES, NoMethodError, NotReached, boxModules, boxPlatform, boxedLiveWorker, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime, type Schedules } from "./kit.ts";
 import { FileError, fileBlobs, makeUpdateRoom, noteData, noted, openHostDb, schedulesIn, setDeleteJournal, settleBuild } from "./file-database.ts";
-import { noRoomToOpen, type FileRow, type Store } from "./store.ts";
+import { noRoomToOpen } from "./sqlite.ts";
+import type { FileRow, Store } from "./store.ts";
 import {
   LinkedBoxDatabase,
   MIN_PAGE_BYTES,
