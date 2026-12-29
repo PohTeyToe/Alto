@@ -43,6 +43,7 @@ import {
   checkPages,
   headerOf,
   isRetryableScheduleReadError,
+  isWalDatabase,
   noRoomToOpen,
   rollsBack,
   shortPageError,
@@ -118,6 +119,7 @@ const SQLITE_BUSY = 5;
 const SQLITE_READONLY = 8;
 const SQLITE_CANTOPEN = 14;
 const SQLITE_READONLY_ROLLBACK = 776;
+const SQLITE_READONLY_DIRECTORY = 1544;
 const SQLITE_IOERR_DELETE = 2570;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
@@ -269,13 +271,30 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
+/** SQLite can read existing WAL files read-only. It needs to write the directory to create a missing one. */
+function checkWalAccess(path: string, code: number) {
+  const wal = lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  const shm = lstatSync(`${path}-shm`, { throwIfNoEntry: false });
+  if ((wal && !wal.isFile()) || (shm && !shm.isFile())) return;
+  if (code === SQLITE_CANTOPEN && wal) {
+    accessSync(`${path}-wal`, constants.R_OK);
+    if (shm) accessSync(`${path}-shm`, constants.R_OK);
+    else accessSync(dirname(path), constants.W_OK);
+  } else if (code === SQLITE_READONLY_DIRECTORY && !wal) {
+    accessSync(dirname(path), constants.W_OK);
+  }
+}
+
 /** SQLite gets the first read even with an empty journal. Only a denied operation merits a permission retry. */
 function scheduleOpenError(path: string, error: unknown) {
   const code = (error as { errcode?: number })?.errcode;
-  if (code !== SQLITE_CANTOPEN && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE)
-    return error;
+  const mayBeWal = code === SQLITE_CANTOPEN || code === SQLITE_READONLY_DIRECTORY;
+  if (!mayBeWal && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE) return error;
   try {
-    if (!rollsBack(path)) return error;
+    if (!rollsBack(path)) {
+      if (mayBeWal && isWalDatabase(path)) checkWalAccess(path, code);
+      return error;
+    }
     const journal = `${path}-journal`;
     const log = lstatSync(journal);
     const db = lstatSync(path);
@@ -284,7 +303,7 @@ function scheduleOpenError(path: string, error: unknown) {
       accessSync(path, constants.R_OK);
       accessSync(journal, constants.R_OK | constants.W_OK);
     } else if (code === SQLITE_READONLY_ROLLBACK) accessSync(path, constants.W_OK);
-    else accessSync(dirname(path), constants.W_OK);
+    else if (code === SQLITE_IOERR_DELETE) accessSync(dirname(path), constants.W_OK);
   } catch (e) {
     const { code, syscall } = e as NodeJS.ErrnoException;
     if (syscall === "access" && (code === "EACCES" || code === "EPERM")) return e;

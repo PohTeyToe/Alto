@@ -225,6 +225,12 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
 const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
+/** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
+export function isWalDatabase(path: string): boolean {
+  const db = mainPages(path, false);
+  return !!db && hasSqliteHeader(db.header) && db.header[18] === 2 && db.header[19] === 2;
+}
+
 /** Before taking a slot, leave any possible rollback or WAL recovery to the normal open checks. */
 export function shortWithoutRecovery(path: string): boolean {
   const db = mainPages(path, false);
