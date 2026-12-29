@@ -144,7 +144,7 @@ const BoardHost = resource((store: Strokes) => {
       if (did === "done") store.add(done);
     },
     /**
-     * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host
+     * The owner's only: strokes of the board Draw kept for this file before Alto moved the file to a host.
      * Those the board doesn't have go in, as the owner's, up to what a board holds.
      */
     takeIn(sent: Stroke[]) {
