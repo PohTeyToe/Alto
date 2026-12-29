@@ -28,7 +28,7 @@ import {
 import type { Sessions } from "./session.ts";
 import { errorPage, escape, page, readCapped, sealer, seeOther, shell, type SignIn } from "./signin.ts";
 import type { Store } from "./store.ts";
-import { cleanText, shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { cleanText, shownName } from "../../protocol/src/shown-name.ts";
 
 const DEVICE_PATH = "/device";
 const MAX_BODY = 16 * 1024;

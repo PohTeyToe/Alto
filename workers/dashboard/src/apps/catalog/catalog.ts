@@ -32,7 +32,7 @@ import { DEV_ORIGINS } from "../updates/dev-origins";
 import { untilRemoved } from "../../lib/remove-app";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import type { McpTool } from "../../../../../packages/app-bundle/src/swbn/mcp-listing";
-import { BUNDLES_ORIGIN, bundleUrl } from "../../lib/bundle-url";
+import { BUNDLES_ORIGIN, bundleUrl } from "../../../../../packages/protocol/src/bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates";
 import { STORE_NAME } from "../../name";
 import { startStoreBoot } from "../../lib/store-boot";

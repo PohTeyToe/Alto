@@ -21,7 +21,7 @@
 // The cloud checks that lbl is the label of the app the token names (aud),
 // that a bound token comes with its key's proof, and that a browser's request
 // comes from a shell origin, a CLI's from no browser at all (routing.ts checkShell).
-import { cleanText } from "../../../dashboard/src/lib/shown-name.ts";
+import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 import { OAUTH } from "../oauth/oauth.ts";
 

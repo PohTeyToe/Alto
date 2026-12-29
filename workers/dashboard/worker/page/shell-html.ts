@@ -1,4 +1,4 @@
-import { cachedResponse, type CachedAsset } from "../../src/lib/cached-asset";
+import { cachedResponse, type CachedAsset } from "../../../../packages/protocol/src/cached-asset";
 import type { Env } from "../env";
 
 interface CachedShellHtml extends CachedAsset {

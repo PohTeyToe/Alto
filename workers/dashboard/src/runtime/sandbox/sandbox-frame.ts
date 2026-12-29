@@ -7,7 +7,7 @@ import { watchColorScheme, type ColorSchemePreference } from "../../lib/color-sc
 import { openExternal } from "../../lib/external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { emptyReason, type EmptyReason } from "../../lib/empty-reason.ts";
+import { emptyReason, type EmptyReason } from "../../../../../packages/protocol/src/empty-reason.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../../../../packages/app-bundle/src/swbn/range.ts";
 import { hex } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../../../../packages/app-bundle/src/swbn/identity.ts";

@@ -6,7 +6,7 @@
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
-import { cleanText } from "../../../dashboard/src/lib/shown-name.ts";
+import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
 import { randomId } from "../../b64.ts";
 import { cleanHandle } from "../../../dashboard/src/lib/handles.ts";
 import { isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";

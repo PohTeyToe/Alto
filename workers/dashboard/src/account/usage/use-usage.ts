@@ -6,7 +6,7 @@ import { loadCloudAi, onCloudAiChanged } from "../../lib/ai-account";
 import { limitMicros } from "../../../../../packages/ai/src/limits";
 import { listApps } from "../../apps/records/store";
 import { personNow, useAccount } from "../session";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { myStorage } from "../identity/profile";
 
 export interface Usage {

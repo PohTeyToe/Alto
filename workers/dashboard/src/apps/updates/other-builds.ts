@@ -1,7 +1,7 @@
 import { getApp } from "../records/store";
 import { sandboxTrust, type InstalledApp } from "../records/model";
 import { runningApps } from "../../lib/logs";
-import { bundleUrl } from "../../lib/bundle-url";
+import { bundleUrl } from "../../../../../packages/protocol/src/bundle-url";
 import { saveHosted } from "../install/install-hosted";
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";

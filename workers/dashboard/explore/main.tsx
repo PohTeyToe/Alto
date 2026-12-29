@@ -14,7 +14,7 @@ import { resumeHandoff } from "../src/account/sign-in/sign-in";
 import { ENTRY_TRIES } from "../entry-retry";
 import { onChunkFailed } from "../src/platform/browser/chunk-retry";
 import { chunkGone } from "../src/platform/browser/stale-chunks";
-import { GUEST_REPORTS, SHELL_APP } from "../src/platform/telemetry/error-reports";
+import { GUEST_REPORTS, SHELL_APP } from "../../../packages/protocol/src/error-reports";
 import { watchTranslation } from "../src/platform/browser/translated";
 
 setTheme(theme(), false);

@@ -20,7 +20,7 @@ import { RESTORING } from "./identity/recovery/restore";
 import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";
 import { leaving, readJson, readRequestCapped } from "./platform/bodies";
 import { modelCall } from "./ai/gateway";
-import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
+import { MAX_AI_REQUEST } from "../../packages/protocol/src/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai/account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
 import { endLines } from "./agents/sessions/assistant-line";
@@ -41,9 +41,9 @@ import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/platform/telemetry/error-reports";
+import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../../packages/protocol/src/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
-import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/platform/telemetry/perf-reports";
+import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../packages/protocol/src/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import { DECIDED_AGE_MAX_MS, type By } from "./decided";
@@ -984,7 +984,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/platform/telemetry/error-reports.ts): { app, reports }, `app` a
+   * Errors in the signed-in person's shell and its apps' pages (packages/protocol/src/error-reports.ts): { app, reports }, `app` a
    * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
    * sent it isn't logged.
    */
@@ -996,7 +996,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Slow spots in the signed-in person's shell and its apps' pages (workers/dashboard/src/platform/telemetry/perf-reports.ts): { app,
+   * Slow spots in the signed-in person's shell and its apps' pages (packages/protocol/src/perf-reports.ts): { app,
    * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
    * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
    */

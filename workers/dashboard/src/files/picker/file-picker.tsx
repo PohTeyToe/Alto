@@ -32,7 +32,7 @@ import {
   type PickRequest,
   type Place,
 } from "./picker";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import { ghostButton } from "../../components/button";
 import { FolderDialog } from "../../components/folder-dialog";
 import { changeFolder } from "../change-file";

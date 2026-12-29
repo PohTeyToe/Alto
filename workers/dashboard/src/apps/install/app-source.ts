@@ -20,7 +20,7 @@
 import type { AppSource } from "../records/model";
 import type { SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
 import { parseKey } from "../../../../../packages/app-bundle/src/swbn/keys.ts";
-import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "../../lib/bundle-url.ts";
+import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "../../../../../packages/protocol/src/bundle-url.ts";
 import { browserDidFetch } from "../../../../../packages/app-bundle/src/swbn/did-fetch.ts";
 import { didKeyFor, parseDid, updateFeedsFromDidDocument } from "../../../../../packages/app-bundle/src/swbn/identity.ts";
 import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate, type UpdateEntry } from "../../../../../packages/app-bundle/src/swbn/updates.ts";

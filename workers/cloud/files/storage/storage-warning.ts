@@ -1,6 +1,6 @@
 // A live file filling up is told before it refuses writes (app-runner.ts #storageWarning). The team board reached its
 // quota on Nov 24 2026 with nothing said until every write failed.
-import { fileName } from "../../../dashboard/src/lib/shown-name";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 import type { Notice } from "../sharing/inbox";
 import { amount, ownerFull } from "./person-storage";
 

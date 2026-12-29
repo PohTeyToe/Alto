@@ -28,7 +28,7 @@ import { offered } from "./offered";
 import { findOrCreateLiveFile } from "../../files/livefile/create";
 import { failed, say } from "../../lib/say";
 import { CloudError } from "../../platform/cloud/request";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { storeRole } from "../../lib/store-role";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";

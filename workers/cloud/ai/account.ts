@@ -11,7 +11,7 @@ import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "../alarm-error";
 import { keyHint, openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally, type SealingEnv } from "../ai-keys";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "../decided";
-import { keyId } from "../../dashboard/src/lib/key-id";
+import { keyId } from "../../../packages/protocol/src/ai-key-id";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../../../packages/ai/src/limits";
 import type { InsteadAnswers } from "../../../packages/ai/src/providers";
 

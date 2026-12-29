@@ -19,7 +19,7 @@ import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./livefile/record
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { mayListFiles } from "../lib/public-apps";
-import { shownName } from "../lib/shown-name";
+import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { asTheyCome } from "./listing/partial-results";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";

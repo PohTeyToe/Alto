@@ -7,7 +7,7 @@ import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
 import type { AppStore } from "../../apps/store/app-store";
 import { ROOT, type DriveFile } from "./tree";
 import { addressPath } from "../../../dashboard/src/lib/address";
-import { bundleUrl } from "../../../dashboard/src/lib/bundle-url";
+import { bundleUrl } from "../../../../packages/protocol/src/bundle-url";
 import type { Drive } from "./owner";
 import { log } from "../../platform/log";
 import type { Workspace } from "../../identity/accounts/workspace";

@@ -83,7 +83,7 @@ import { fail, json } from "../../answers";
 import { wakeBy } from "../../decided";
 import { readRequestCapped } from "../../platform/bodies";
 import { sha256B64 } from "../../identity/oauth/oauth";
-import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { log } from "../../platform/log";
 import { platformKeys } from "../../identity/keys";
 import type { Env } from "../../platform/config";

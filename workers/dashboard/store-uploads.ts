@@ -7,7 +7,7 @@ import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
 import { UNLISTED } from "./unlisted-apps";
-import { bundleUrl } from "./src/lib/bundle-url";
+import { bundleUrl } from "../../packages/protocol/src/bundle-url";
 import { KEYED, keyedDid, MOVE_PROOFS, movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */

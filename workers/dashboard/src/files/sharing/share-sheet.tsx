@@ -24,7 +24,7 @@ import { appHash } from "../../apps/bundles/bytes";
 import { deleteLiveWorkerLiveFiles } from "../livefile/remove";
 import { liveFilesOf } from "../livefile/records";
 import { liveFileTitle } from "../livefile/names";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../../lib/live-workers/model";
 import { eraseAppData } from "../../runtime/sandbox/erase";
 import { signIn } from "../../account/sign-in/sign-in";

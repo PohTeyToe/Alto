@@ -6,7 +6,7 @@
 
 import { DBCR_CALLBACK } from "../../client-metadata";
 import { promptQueue } from "./prompt-queue";
-import { plainName, shownName } from "./shown-name";
+import { plainName, shownName } from "../../../../packages/protocol/src/shown-name";
 
 const KEY = "alto:dbcr:";
 /** As long as the host keeps a sign-in in progress. */

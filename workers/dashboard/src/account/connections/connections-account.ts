@@ -9,7 +9,7 @@
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "../../lib/publisher";
-import { fileName as shownFile, shownName } from "../../lib/shown-name";
+import { fileName as shownFile, shownName } from "../../../../../packages/protocol/src/shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "../account-resource";
 import { limited } from "../../platform/cloud/answer-limit";
 import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "../../platform/cloud/refusal";

@@ -65,7 +65,7 @@ import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { fileShellTiming } from "../platform/telemetry/error-filing";
 import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { Tips, type TipShows } from "../shell/home/tips";
-import { fileName } from "../lib/shown-name";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";
 import { downloadApp } from "../apps/install/bundle-file";
 import { fileLocation, hostLabel } from "../files/location";

@@ -31,7 +31,7 @@ import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, inn
 import { resignedLayout } from "../../../../packages/app-bundle/src/swbn/sections";
 import { bootManifestInfo } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
 import { HEAD_READ, MAX_HEAD } from "../../../../packages/app-bundle/src/swbn/range";
-import { bundleObject, bundleUrl } from "../../../dashboard/src/lib/bundle-url";
+import { bundleObject, bundleUrl } from "../../../../packages/protocol/src/bundle-url";
 import {
   catalogUrl,
   checkSlug,
@@ -76,7 +76,7 @@ import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefu
 interface MintEnv extends SealingEnv {
   /** Alto's shell origins (platform/config.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
   ALTO_SHELL_ORIGINS: string;
-  /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
+  /** The bucket the cloud's builds are served from (packages/protocol/src/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
   /** Where a build Mint signs in parts waits while it is checked and signed (mintSignParts), then is deleted. */
   BLOBS?: R2BucketLike;

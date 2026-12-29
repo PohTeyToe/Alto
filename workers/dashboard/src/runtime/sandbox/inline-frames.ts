@@ -2,7 +2,7 @@ import { drawn, NOT_DRAWN, PICTURE_ALLOW } from "./picture";
 import { getApp, noteShown } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
 import { CloudError } from "../../platform/cloud/request";
-import { cleanText } from "../../lib/shown-name";
+import { cleanText } from "../../../../../packages/protocol/src/shown-name";
 import { getLiveFile, liveFilesOf, type LiveFile } from "../../files/livefile/records";
 import { liveFileTitle } from "../../files/livefile/names";
 import { openApp } from "../../files/opening/open-app";

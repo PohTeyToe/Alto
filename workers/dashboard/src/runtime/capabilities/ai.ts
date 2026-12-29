@@ -19,7 +19,7 @@ import { claudeModel, DEFAULT_MODEL, onlyClaude, otherThanClaude } from "../../.
 import { fitOutput } from "../../../../../packages/ai/src/output";
 import { holdSpend, limitMicros, overLimitMessage } from "../../../../../packages/ai/src/limits";
 // The same option rules as every page that runs apps with @alto-os/shell.
-import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../lib/ai-call";
+import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../../../../packages/protocol/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {

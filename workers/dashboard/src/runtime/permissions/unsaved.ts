@@ -4,7 +4,7 @@ import { listApps } from "../../apps/records/store";
 import { onUnsaved, takesAway, type Decision } from "../../lib/decisions";
 import { CAPABILITIES } from "./permissions";
 import { openSettings } from "../../shell/settings/open";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { notice } from "../../platform/browser/stale-chunks";
 
 export function tellUnsaved(): void {

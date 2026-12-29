@@ -2,7 +2,7 @@ import { Component, Suspense, useEffect, useState, type ReactNode } from "react"
 import { isStaleChunk } from "../platform/browser/chunk-retry";
 import { fileShellError } from "../platform/telemetry/error-filing";
 import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, noticeAway, offerCurrent, openCurrent } from "../platform/browser/stale-chunks";
-import { reportMessage, type PartName } from "../platform/telemetry/error-reports";
+import { reportMessage, type PartName } from "../../../../packages/protocol/src/error-reports";
 import { keepsFocus } from "../runtime/sandbox/frame-focus";
 
 /**

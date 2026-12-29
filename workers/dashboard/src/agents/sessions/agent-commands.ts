@@ -6,7 +6,7 @@
 // The number, the hash and the signed command are kept on this device in one step, under a lock all tabs share, before
 // anything is sent. A reload or another tab sends the same signed command again; no number is ever signed twice. What the
 // computer answered comes back through Alto, which could say so of a command it kept: the page words it that way.
-import { cleanText } from "../../lib/shown-name";
+import { cleanText } from "../../../../../packages/protocol/src/shown-name";
 import { sign } from "@statewire/signature";
 import { randomId } from "../../../../cloud/b64";
 import type { CommandAnswer } from "../../../../cloud/agents/sessions/agentbase";

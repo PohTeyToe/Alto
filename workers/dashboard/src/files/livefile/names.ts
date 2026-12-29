@@ -1,5 +1,5 @@
 import type { AppSummary } from "../../apps/records/model";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import type { LiveFile } from "./records";
 
 /** The title to show: the live file's own (fileName), else the app's name. */

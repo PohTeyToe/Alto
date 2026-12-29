@@ -1,6 +1,6 @@
 import type { Invite } from "../../../../cloud/files/sharing/inbox";
 import { noAnswer } from "../../platform/cloud/refusal";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import { CloudError, cloudJson } from "../../platform/cloud/request";
 import { dropCloudTreeCache } from "../listing/cloud-cache";
 

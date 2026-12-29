@@ -9,7 +9,7 @@ import { HOST_API, SIGN_IN_ENDED, cookieOf } from "./kit.ts";
 import { checkPassword, lockout } from "./password.ts";
 import type { Sessions } from "./session.ts";
 import type { Store, TokenRow } from "./store.ts";
-import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { cleanText } from "../../protocol/src/shown-name.ts";
 
 const AUTHORIZE_PATH = "/authorize";
 /** Marks a browser the owner signed in on before: its wrong passwords are counted apart from everyone else's. */

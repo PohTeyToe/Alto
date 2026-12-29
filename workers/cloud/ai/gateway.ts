@@ -14,7 +14,7 @@
 //   errors: { error: { message, type } }, type as the gateway names them
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../dashboard/src/lib/ai-call";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../packages/protocol/src/ai-call";
 import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../../../packages/protocol/src/ai-gateway";
 import { callMeter } from "../../../packages/ai/src/meter";
 import { claudeModel } from "../../../packages/ai/src/providers";

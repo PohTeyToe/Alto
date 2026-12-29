@@ -13,7 +13,7 @@ import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes, type BoxLimits } from "./files.ts";
 import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
 import { checkPlace, databaseExists, openStore, storePath, waitForCreation } from "./store.ts";
-import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { cleanText } from "../../protocol/src/shown-name.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 const LISTEN_USAGE = "--listen cannot be blank. Omit it to use the default (127.0.0.1).";

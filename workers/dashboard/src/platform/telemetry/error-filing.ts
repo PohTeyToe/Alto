@@ -1,4 +1,4 @@
-// The shell's side of error reports (src/platform/telemetry/error-reports.ts): an app page's go to the host of the file the app has
+// The shell's side of error reports (packages/protocol/src/error-reports.ts): an app page's go to the host of the file the app has
 // open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
@@ -8,14 +8,14 @@ import { accountNow, loadAccount } from "../../account/session";
 import { isDevRun, type InstalledApp } from "../../apps/records/model";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { liveWorkerHosts } from "../../runtime/live-workers/hosts";
-import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
-import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
+import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "../../../../../packages/protocol/src/error-reports";
+import { perfFiler, type PerfDest, type PerfReport } from "../../../../../packages/protocol/src/perf-reports";
 import { GUEST_TIMINGS, type Timing, type Timings } from "./timings";
 import { netNow, watchTimings } from "./timing-watch";
 import { watchSlowSpots } from "../../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../../sandbox/src/page-reports";
 import { watchCommits } from "./react-commits";
-import { withKeepalive } from "../../lib/keepalive";
+import { withKeepalive } from "../../../../../packages/protocol/src/keepalive";
 import { isStaleChunk } from "../browser/chunk-retry";
 import { StorageBlocked } from "../storage/db";
 import { watchStaleChunks } from "../browser/stale-chunks";

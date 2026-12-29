@@ -29,7 +29,7 @@ export {
 } from "./embed.ts";
 export { aiGateway, type AiGatewayOptions, type AiRequest, type AiService, type AiStreamPart, type SpendStore } from "./ai.ts";
 export type { SpendLimit } from "../../ai/src/limits.ts";
-export { AiError, type AiErrorCode, type AiErrorData } from "../../../workers/dashboard/src/lib/ai-call.ts";
+export { AiError, type AiErrorCode, type AiErrorData } from "../../protocol/src/ai-call.ts";
 export type { ColorScheme, ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 // Experimental: the person's Alto host's DBAT broker on this page, for apps' own tokens (embedApp's unstable_dbat).
 export { unstable_dbatBroker, type DbatBroker, type DbatBrokerOptions } from "./dbat.ts";

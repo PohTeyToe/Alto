@@ -29,7 +29,7 @@ import { loadAccount } from "../account/session";
 import { getDevApp, letIntoDraft } from "../developer/dev-apps";
 import { TELLS_PRESS, type FramePresses } from "./first-open";
 import { anyEarly, earlyHere } from "./person-here";
-import { fileName } from "./shown-name";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 
 /** The Chat app, by its DID. */
 const CHAT = "did:web:alto-os.com:apps:chat";

@@ -26,7 +26,7 @@ import { startNow, writing } from "./draft-writes";
 import { getLogs, runningApps } from "../../lib/logs";
 import { OPEN_DRAFT, type DraftShown } from "../../shell/shell-actions";
 import { normalizePath } from "../../../../../packages/app-bundle/src/pack";
-import { cleanText, shownName } from "../../lib/shown-name";
+import { cleanText, shownName } from "../../../../../packages/protocol/src/shown-name";
 
 /** The most drafts one app may have here at once. */
 const MAX_DRAFTS = 50;

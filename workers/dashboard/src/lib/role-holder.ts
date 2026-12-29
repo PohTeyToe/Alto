@@ -10,7 +10,7 @@ import { appNamed, committedMoves } from "../apps/updates/identities";
 import type { BROWSE_ENTRY } from "./public-apps";
 import { canHoldRole, type RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../account/roles-account";
-import { shownName } from "./shown-name";
+import { shownName } from "../../../../packages/protocol/src/shown-name";
 
 export interface Holder {
   /** Its app's DID, and the app itself: none for Alto's own where it isn't here yet. */

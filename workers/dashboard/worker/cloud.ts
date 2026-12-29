@@ -1,6 +1,6 @@
 import { isStoreMember } from "../store";
 import { membersOnly, refusal } from "../members-only";
-import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "../src/lib/bundle-url";
+import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "../../../packages/protocol/src/bundle-url";
 import { DESKTOP_APP, PERSON_HEADER, GUEST_HEADER, UNSHARED_APPS } from "../../../packages/protocol/src/cloud-headers";
 import { cutAnswer, isRestart } from "../../cloud/runtime/runner/runner-reset";
 import { batchFiles, HttpRangeSource, readHead } from "../../../packages/app-bundle/src/swbn/range";

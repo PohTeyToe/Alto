@@ -4,7 +4,7 @@ import type { LiveWorkerEntry, AppRef, HostFile } from "../../runtime/live-worke
 import type { AppSummary } from "../../apps/records/model";
 import type { CloudFolder } from "./cloud-tree";
 import type { LiveFile } from "../livefile/records";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import { type FileHost, DEVICE } from "../location";
 
 export interface HomeFile {

@@ -9,7 +9,7 @@ import { liveFileTitle } from "../../files/livefile/names";
 import { plainly } from "../../lib/plainly";
 import { promptQueue } from "../../lib/prompt-queue";
 import { authorLine } from "../../lib/publisher";
-import { plainName, shownName } from "../../lib/shown-name";
+import { plainName, shownName } from "../../../../../packages/protocol/src/shown-name";
 import type { AppOffer, Said, Turn } from "./offers";
 
 const kept = accountResource<AssistantGrants>("assistant-files");

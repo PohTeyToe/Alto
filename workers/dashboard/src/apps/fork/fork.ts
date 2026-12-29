@@ -15,7 +15,7 @@ import { appBytes } from "../bundles/bytes";
 import { fileApp } from "../../files/file-app";
 import { notifyLiveFilesChanged } from "../../files/livefile/records";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { innerBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { installBundle } from "../install/install-bundle";
 import { filesUnread } from "../../files/listing/unread";

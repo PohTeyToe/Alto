@@ -13,7 +13,7 @@ import type { InstalledApp } from "../../apps/records/model";
 import { deviceCode } from "../../account/identity/device-key";
 import { authorLine } from "../../lib/publisher";
 import { promptQueue } from "../../lib/prompt-queue";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { say } from "../../lib/say";
 import { cantStart, ENDED_AT, isChoice, MESSAGE_MAX, WORDS_ID } from "../../../../cloud/agents/sessions/protocol";
 import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessions/agent-commands";

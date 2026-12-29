@@ -5,7 +5,7 @@
 // downloads and the rest get a 404 (src/downloads.ts).
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
-import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
+import { cachedResponse, type CachedAsset } from "../../packages/protocol/src/cached-asset";
 import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin } from "./src/config";
 
 interface Env {

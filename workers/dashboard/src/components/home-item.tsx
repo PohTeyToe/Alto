@@ -5,7 +5,7 @@ import { appOnHome } from "../shell/home/actions";
 import { getHomeLayout } from "../shell/home/layout";
 import { neverOnHome, slotKeys } from "../lib/public-apps";
 import { failed, say } from "../lib/say";
-import { shownName } from "../lib/shown-name";
+import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { MenuItem } from "./menu";
 
 /**

@@ -41,7 +41,7 @@ import { errorText } from "./components/error-boundary";
 import { onAnyPrompt, refuseAll } from "./lib/prompt-kinds";
 import { LINGER_MS, goWithoutFrames, leaveFrame } from "./runtime/sandbox/leave-frame";
 import { quietApps } from "./runtime/sandbox/sandbox";
-import { reportMessage } from "./platform/telemetry/error-reports";
+import { reportMessage } from "../../../packages/protocol/src/error-reports";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";

@@ -15,7 +15,7 @@
 // and open to others.
 import { fail, json } from "../answers";
 import { appRunner, appStore, storageDid } from "../identity/did/did-alias";
-import { cleanText } from "../../dashboard/src/lib/shown-name";
+import { cleanText } from "../../../packages/protocol/src/shown-name";
 import { parseLiveWorkerId, type Role } from "../../dashboard/src/lib/live-workers/model";
 import { parseDid } from "../../../packages/app-bundle/src/swbn/identity";
 import { isAltoApp } from "../../../packages/app-bundle/src/app-roles";

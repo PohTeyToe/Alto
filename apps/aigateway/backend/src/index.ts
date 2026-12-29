@@ -21,7 +21,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 // The same option rules as Alto's own gateway (no imports there; it bundles as is).
-import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../packages/protocol/src/ai-call";
 import { callMeter } from "../../../../packages/ai/src/meter";
 import { answerTokens } from "../../../../packages/ai/src/output";
 import type { OtherProvider } from "../../../../packages/ai/src/providers";

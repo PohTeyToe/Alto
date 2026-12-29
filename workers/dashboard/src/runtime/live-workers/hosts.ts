@@ -10,7 +10,7 @@
 // (host-client.ts); they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../../apps/install/cloud-bundles";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId, type LiveWorkerRef, type Role } from "../../lib/live-workers/model.ts";
-import type { ErrorReport } from "../../platform/telemetry/error-reports";
+import type { ErrorReport } from "../../../../../packages/protocol/src/error-reports";
 
 export interface LiveWorkerEntry {
   id: string;
@@ -132,7 +132,7 @@ export interface LiveWorkerHost {
    * lacks it, so it goes up first.
    */
   holdBuild?(app: HostedApp, again: boolean): Promise<string>;
-  /** Files errors in the app's pages (POST /error-reports, src/platform/telemetry/error-reports.ts), as a keepalive request within the page's budget. */
+  /** Files errors in the app's pages (POST /error-reports, packages/protocol/src/error-reports.ts), as a keepalive request within the page's budget. */
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   /** Readies what the next `batches` errorReports need ahead (a signed proof each), so a page that's closing can send them all at once. */
   prepareErrorReports?(batches?: number): void;

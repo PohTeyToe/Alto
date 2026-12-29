@@ -1,5 +1,5 @@
 /**
- * A page's slow spots, each group handed to `emit` (workers/dashboard/src/platform/telemetry/perf-reports.ts PerfReport): long
+ * A page's slow spots, each group handed to `emit` (packages/protocol/src/perf-reports.ts PerfReport): long
  * animation frames (Chromium; else long tasks) of 50 ms or more, with the scripts that ran in them and what the
  * person was doing (tap, typing, scroll; `load` in the first 5 s, else `idle`), and the web vitals past good (LCP 2.5
  * s, INP 200 ms, CLS 0.1 in thousandths) once, as the page hides, each report under the path it began on (pathAt).

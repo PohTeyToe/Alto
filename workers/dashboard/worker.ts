@@ -32,7 +32,7 @@ import { withoutCookies } from "../cloud/identity/auth/cookies";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { sessionOfPath } from "../cloud/agents/sessions/protocol";
-import { GUEST_REPORTS } from "./src/platform/telemetry/error-reports";
+import { GUEST_REPORTS } from "../../packages/protocol/src/error-reports";
 import { GUEST_TIMINGS } from "./src/platform/telemetry/timings";
 import { atprotoClientMetadata } from "../cloud/integrations/connections/atproto-client";
 import { clientMetadata } from "./client-metadata";

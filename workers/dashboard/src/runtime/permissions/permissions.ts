@@ -19,7 +19,7 @@
 // those on Alto's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
 import { authorLine, type PublisherOf } from "../../lib/publisher";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { META, committed, done, req, store } from "../../platform/storage/db";
 import { UNREACHABLE, allLimits, clearLimit, LIMITS, onBudgetChanged, keepDeviceLimit, limitChanged } from "../../lib/ai-budget";
 import { decide, onDecided, onDone, setKeeper, takesAway, waiting } from "../../lib/decisions";

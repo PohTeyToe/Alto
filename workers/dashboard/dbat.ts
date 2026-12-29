@@ -21,7 +21,7 @@
 // (the same page asks), temporarily_unavailable.
 import { cookieOf } from "../cloud/identity/auth/cookies";
 import { fetchCimd } from "./cimd";
-import { cleanText, shownName } from "./src/lib/shown-name";
+import { cleanText, shownName } from "../../packages/protocol/src/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/platform/browser/click-arming";
 import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";
 import { isGuestApp } from "./src/lib/guest";

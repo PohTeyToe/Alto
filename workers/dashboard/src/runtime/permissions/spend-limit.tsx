@@ -1,7 +1,7 @@
 // AI spend limits in the shell's UI: the picker (the permission prompt, App
 // info, Settings, the "reached its limit" notice) and today's spend.
 import { radioKeys } from "alto-ui/keys";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "../../components/app-icon";

@@ -41,7 +41,7 @@ import { CHAT_ENTRY, EXPLORE_ENTRY } from "../../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../../../../../packages/app-bundle/src/app-roles";
 import { forgetFileGrant, loadFileGrants, onFileGrantsChanged } from "../../agents/assistant/file-access";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../../account/roles-account";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { NoticesHere } from "../notices/notices";
 import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { seekIn } from "./seek";

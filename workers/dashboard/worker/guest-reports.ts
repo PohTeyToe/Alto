@@ -1,6 +1,6 @@
 import { readRequestCapped } from "../../cloud/platform/bodies";
 import { ipKey } from "../../cloud/ip-key";
-import { MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "../src/platform/telemetry/error-reports";
+import { MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "../../../packages/protocol/src/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../src/platform/telemetry/timings";
 import type { Env } from "./env";
 

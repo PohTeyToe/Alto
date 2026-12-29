@@ -3,7 +3,7 @@ import { uploadParts } from "../../../../../packages/app-bundle/src/swbn/parts";
 import { startWork } from "../../lib/work";
 import { HttpRangeSource } from "../../../../../packages/app-bundle/src/swbn/range";
 import { BUNDLE_MAX_BYTES } from "../../../../../packages/app-bundle/src/swbn/updates";
-import { bundleUrl } from "../../lib/bundle-url";
+import { bundleUrl } from "../../../../../packages/protocol/src/bundle-url";
 import { CloudError, cloudJson, cloudAnswer } from "../../platform/cloud/request";
 import { deviceStore } from "../../platform/storage/device-store";
 

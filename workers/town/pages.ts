@@ -1,6 +1,6 @@
 // alto.town's pages: HTML drawn here and nowhere else, with no script, image or font. What a person wrote (an app's
 // name, description and version) goes in as text, on one line, through `html`, which escapes every value.
-import { cleanText } from "../dashboard/src/lib/shown-name";
+import { cleanText } from "../../packages/protocol/src/shown-name";
 import { TOWN, townPage } from "../cloud/town-did";
 import type { ShownApp } from "../cloud/apps/publishing/mint";
 

@@ -48,7 +48,7 @@ import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOn
 import { publisherLabel } from "../lib/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { say, sayWhile } from "../lib/say";
-import { fileName } from "../lib/shown-name";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { mine } from "../lib/brought";
 import { channelOptions, currentChannel, feedUrl, followedAddress, takesUpdates, updateMode, updateStatus } from "../apps/updates/feed";
 import { checkForUpdate, setChannel, setUpdateMode } from "../apps/updates/check";

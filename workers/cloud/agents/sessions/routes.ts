@@ -73,7 +73,7 @@ import { jsonBody } from "../../runtime/requests";
 import { log } from "../../platform/log";
 import { formatSecret } from "../../identity/oauth/oauth";
 import { DESKTOP_APP } from "../../../../packages/protocol/src/cloud-headers";
-import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./protocol";
 import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";

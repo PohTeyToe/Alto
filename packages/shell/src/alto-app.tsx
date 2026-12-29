@@ -8,7 +8,7 @@ import {
   type EmbeddedApp,
   type PermissionRequest,
 } from "./embed.ts";
-import { shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { shownName } from "../../protocol/src/shown-name.ts";
 
 export interface AltoAppProps extends Omit<EmbedOptions, "src"> {
   /** The bundle: a signed .wbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */

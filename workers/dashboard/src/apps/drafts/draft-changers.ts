@@ -5,7 +5,7 @@ import { listApps } from "../records/store";
 import type { InstalledApp } from "../records/model";
 import type { DevApp } from "../../developer/dev-store";
 import { appNamed } from "../updates/identities";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 
 type Changed = Pick<DevApp, "madeBy" | "letIn">;
 type App = Pick<InstalledApp, "bundleId" | "movedFrom" | "formerOrigins">;

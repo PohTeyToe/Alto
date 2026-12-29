@@ -11,7 +11,7 @@ import { moveSignedOutGrants } from "../runtime/permissions/permissions";
 import { flush } from "../runtime/permissions/grant-outbox";
 import { CapabilityError, OtherProviderError } from "../runtime/capabilities/errors";
 import { forgetAnthropicKey, loadAiSettings } from "../runtime/capabilities/settings";
-import { keyId } from "./key-id";
+import { keyId } from "../../../../packages/protocol/src/ai-key-id";
 import type { ShellModel } from "../runtime/capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "../../../../packages/ai/src/limits";

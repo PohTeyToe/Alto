@@ -1,5 +1,5 @@
 // Words somebody is asked about, shown so that none of them hide (agents/assistant/start-sheet.tsx).
-import { undrawn } from "./shown-name.ts";
+import { undrawn } from "../../../../packages/protocol/src/shown-name.ts";
 
 const numberOf = (c: string) => [...c].map((one) => `[U+${one.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`).join("");
 /** The forms of a Han letter: 240 of them after any letter, so words could hide in them. */

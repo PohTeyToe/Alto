@@ -19,7 +19,7 @@ import { checkUpdateUrl } from "../../../../packages/app-bundle/src/swbn/updates
 import { labelForUrl, labelIn } from "../../../../packages/app-bundle/src/swbn/identity";
 import { saveHosted } from "../apps/install/install-hosted";
 import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
-import { cleanText } from "./shown-name";
+import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { DEV_ORIGINS } from "../apps/updates/dev-origins";
 import { appToInstallOver } from "../apps/install/install-bundle";

@@ -13,7 +13,7 @@ import { grantsOf, insteadNotNow } from "../runtime/permissions/permissions";
 import { promptQueue } from "./prompt-queue";
 import { authorLine } from "./publisher";
 import { loadRoles } from "../account/roles-account";
-import { shownName } from "./shown-name";
+import { shownName } from "../../../../packages/protocol/src/shown-name";
 import { notice } from "../platform/browser/stale-chunks";
 
 export interface InsteadPrompt {

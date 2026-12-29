@@ -36,7 +36,7 @@ import { liveFileTitle } from "../../files/livefile/names";
 import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "../../lib/prompt-queue";
 import { firstPartyDids } from "../../../app-moves";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import type { Asker } from "../../files/trash/delete-question";
 import { isChoice, PROVIDER_NAMES, sessionIdIn } from "../../../../cloud/agents/sessions/protocol";
 import { OPEN_AGENT_SESSION, type SheetGate } from "../../shell/shell-actions";

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { isStorePath } from "../../../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
-import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../../../dashboard/src/lib/bundle-url";
+import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../../../../packages/protocol/src/bundle-url";
 import { ownTownFile } from "../../town";
 import { log } from "../../platform/log";
 import { type Env, shellOrigins } from "../../platform/config";

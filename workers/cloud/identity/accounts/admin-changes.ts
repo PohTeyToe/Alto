@@ -28,7 +28,7 @@ import type { Notice } from "../../files/sharing/inbox";
 import { randomId } from "../../b64";
 import { addressPath } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
-import { fileName } from "../../../dashboard/src/lib/shown-name";
+import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../../../dashboard/src/lib/live-workers/model";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";

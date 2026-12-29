@@ -5,7 +5,7 @@
 
 import { deleteKind } from "./actions";
 import { promptQueue } from "../../lib/prompt-queue";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { DEVICE } from "../location";
 import type { HomeFile } from "../listing/entries";
 

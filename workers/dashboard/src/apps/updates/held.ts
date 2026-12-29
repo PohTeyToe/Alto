@@ -2,7 +2,7 @@ import { authorLine } from "../../lib/publisher";
 import { getApp, updateApp } from "../records/store";
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../../lib/network-question";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { heldFor, releaseOf, type CheckResult, type Held } from "./feed";
 import { apply } from "./apply";

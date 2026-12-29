@@ -1,4 +1,4 @@
-import { cleanText } from "./shown-name.ts";
+import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
 import { findManifestAt } from "../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText, type WbnResponse } from "../../../../packages/app-bundle/src/swbn/wbn.ts";
 

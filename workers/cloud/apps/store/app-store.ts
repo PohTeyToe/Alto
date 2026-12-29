@@ -18,7 +18,7 @@ import {
   storedDeployed,
   type DeployResult,
 } from "../deployment/deploy";
-import { bundleObject } from "../../../dashboard/src/lib/bundle-url";
+import { bundleObject } from "../../../../packages/protocol/src/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../../../../packages/app-bundle/src/swbn/parts";
 import { MAX_HEAD, parseHead } from "../../../../packages/app-bundle/src/swbn/range";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";

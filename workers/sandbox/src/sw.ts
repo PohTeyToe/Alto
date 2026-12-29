@@ -37,7 +37,7 @@ import { compile } from "../../../packages/sdk/src/next/routes";
 import { appPath } from "./app-path";
 import { dispositionName, type SavedFile } from "./downloads";
 import { keepFloor } from "./floor";
-import type { EmptyMessage, EmptyReason } from "../../dashboard/src/lib/empty-reason";
+import type { EmptyMessage, EmptyReason } from "../../../packages/protocol/src/empty-reason";
 import { AI_GATEWAY_HOST } from "../../../packages/protocol/src/ai-gateway";
 
 declare const self: ServiceWorkerGlobalScope;

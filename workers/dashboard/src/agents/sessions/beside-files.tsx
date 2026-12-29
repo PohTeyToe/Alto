@@ -8,7 +8,7 @@ import { liveWorkerHosts, type HostFile } from "../../runtime/live-workers/hosts
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
 import { filesOnHost } from "../../runtime/live-workers/saved-hosts";
 import { openedInCloud, otherPlaces, inPlace, placeOf } from "./session-pair";
-import { fileName } from "../../lib/shown-name";
+import { fileName } from "../../../../../packages/protocol/src/shown-name";
 import { ghostButton } from "../../components/button";
 import { agentsHint } from "../../components/looks";
 import { ownCloudTree } from "../../files/listing/own-cloud";

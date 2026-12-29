@@ -16,7 +16,7 @@ import { devBackend, devBackendProxy } from "../../scripts/dev/dev-backend.ts";
 import { STARTUP } from "./startup.ts";
 import { fileRetry } from "../../scripts/build/file-retry.ts";
 import { clientMetadata } from "./client-metadata.ts";
-import { BUNDLES_ORIGIN } from "./src/lib/bundle-url.ts";
+import { BUNDLES_ORIGIN } from "../../packages/protocol/src/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
 import { docs } from "./explore/guides.ts";
 import { legal } from "./explore/legal.ts";

@@ -17,7 +17,7 @@ import {
   verifyStoredBundle,
 } from "./kit.ts";
 import type { BuildRow, Store } from "./store.ts";
-import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
+import { cleanText } from "../../protocol/src/shown-name.ts";
 
 export const bundlePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.wbn`);
 export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.js`);

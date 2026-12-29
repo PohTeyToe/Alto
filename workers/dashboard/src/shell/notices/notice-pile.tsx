@@ -7,7 +7,7 @@ import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
 import { answerInvite } from "../../files/sharing/invitations";
 import { dismissNotice, loadNotices, type Note } from "./use-notices";
 import { failed } from "../../lib/say";
-import { shownName } from "../../lib/shown-name";
+import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { waited } from "../../platform/browser/stale-chunks";
 import { requestPermission } from "../../runtime/permissions/permissions";
 import type { useUpdate } from "../../apps/updates/update";

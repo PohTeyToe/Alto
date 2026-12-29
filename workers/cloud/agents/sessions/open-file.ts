@@ -1,5 +1,5 @@
 import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";
-import { cleanText } from "../../../dashboard/src/lib/shown-name";
+import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { aliasFrom } from "./protocol";
 import { appStore, storageDid } from "../../identity/did/did-alias";
 import { capRole } from "../../identity/oauth/oauth";

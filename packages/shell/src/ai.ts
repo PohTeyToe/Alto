@@ -1,6 +1,6 @@
 // The "ai" service a host gives an embedded app. The app calls alto.LanguageModel exactly as inside Alto; each call
 // reaches the host as one AiService invocation.
-import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../../workers/dashboard/src/lib/ai-call.ts";
+import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../protocol/src/ai-call.ts";
 import { callMeter, withCost } from "../../ai/src/meter.ts";
 import { DEFAULT_LIMIT, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, utcDay, type CallCost, type SpendLimit } from "../../ai/src/limits.ts";
 import { fitOutput } from "../../ai/src/output.ts";
