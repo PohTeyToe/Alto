@@ -4,7 +4,7 @@ import type { AppSummary } from "../records/model";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
 import { accountApps } from "../../shell/home/home-sync";
 import { saveHosted } from "../install/install-hosted";
-import { liveFilesOf } from "../../lib/live-files";
+import { liveFilesOf } from "../../files/livefile/records";
 import { FOR_EVERYONE } from "../../lib/public-apps";
 import { storeChecked } from "./updates";
 import { readBuild } from "../bundles/hosted";

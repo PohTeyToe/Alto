@@ -25,7 +25,7 @@ import { openApp } from "../../files/opening/open-app";
 import { addedByPerson, type Press } from "../../lib/first-open";
 import { installBuild } from "./install-hosted";
 import { offered } from "./offered";
-import { findOrCreateLiveFile } from "../../lib/live-files";
+import { findOrCreateLiveFile } from "../../files/livefile/create";
 import { failed, say } from "../../lib/say";
 import { CloudError } from "../../platform/cloud/request";
 import { shownName } from "../../lib/shown-name";

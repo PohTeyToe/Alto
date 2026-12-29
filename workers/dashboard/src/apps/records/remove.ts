@@ -1,6 +1,6 @@
 import { APPS, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, transaction } from "../../lib/db";
 import { listDevApps } from "../../developer/dev-store";
-import type { LiveFile } from "../../lib/live-files";
+import type { LiveFile } from "../../files/livefile/records";
 import { type InstalledApp, movedFromOf, sameInstall, replaced } from "./model";
 import { readApps, notifyAppsChanged } from "./store";
 import { homeIn, standInsOf, putHidden } from "../../shell/home/layout";

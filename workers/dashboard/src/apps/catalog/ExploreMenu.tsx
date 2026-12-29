@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { appOnHome, isOnHome } from "../../files/library";
 import type { AppSummary } from "../records/model";
-import { removeAppsConfirm } from "../../lib/live-files";
+import { removeAppsConfirm } from "../../files/livefile/remove";
 import { appPin } from "../../lib/pinned";
 import { TUCKED, slotKeys } from "../../lib/public-apps";
 import { removeSaid } from "../../lib/remove-app";

@@ -29,7 +29,7 @@ import { SelectBar, selectAct, selectCount, selectLine } from "../../shell/home/
 import { PinButton } from "../../components/PinButton";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { noteAppOpened } from "../../lib/opened-apps";
-import { onLiveFilesChanged } from "../../lib/live-files";
+import { onLiveFilesChanged, type LiveFile } from "../../files/livefile/records";
 import { onHostsChanged } from "../../runtime/live-workers/saved-hosts";
 import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker/picker";
 import { signIn } from "../../account/sign-in/sign-in";
@@ -48,7 +48,6 @@ import { useAddMenu } from "../NewApp";
 import { closeTab, setTabInfo } from "../../shell/tabs/tabs";
 import { startAppId } from "../../shell/tabs/tab-ids";
 import { become, pickedHere } from "./become";
-import type { LiveFile } from "../../lib/live-files";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../../components/looks";
 import { downloadApp } from "../install/bundle-file";
 import { DEVICE, hostInSentence } from "../../files/location";
