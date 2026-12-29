@@ -54,7 +54,13 @@ export function useSidebar() {
     setPopup(false);
     set(true);
   };
-  return { open, panel, setPanel: set, popup, phone, byPress, width, setWidth, close, dock, toggle };
+  /** As it was before it failed, docked or not, and never closed by it. */
+  const openAgain = (docked: boolean) => {
+    byPress.current = true;
+    if (docked) set(true);
+    else setPopup(true);
+  };
+  return { open, openAgain, panel, setPanel: set, popup, phone, byPress, width, setWidth, close, dock, toggle };
 }
 
 /**
@@ -83,9 +89,9 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
 export function ChatPanel(props: Parameters<typeof ChatPane>[0]) {
-  const { open, close } = props.sidebar;
+  const { open, openAgain, panel, close } = props.sidebar;
   return (
-    <LazyPart name="assistant" title="The assistant" again={{ label: "Open again", run: toggleChat }} resetOn={open} onFail={close}>
+    <LazyPart name="assistant" title="The assistant" again={{ label: "Open again", run: () => openAgain(panel) }} resetOn={open} shows={open} onFail={close}>
       <ChatPane {...props} />
     </LazyPart>
   );

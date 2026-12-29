@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
 import { isStaleChunk } from "../lib/chunk-retry";
 import { fileShellError } from "../lib/error-filing";
-import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, offerCurrent, openCurrent } from "../lib/stale-chunks";
+import { CHUNK_FAILED, CHUNK_GONE, OPEN_CURRENT, chunkGone, notice, noticeAway, offerCurrent, openCurrent } from "../lib/stale-chunks";
 import { reportMessage, type PartName } from "../platform/telemetry/error-reports";
 import { keepsFocus } from "../runtime/sandbox/frame-focus";
 
@@ -87,7 +87,12 @@ function OfferReload({ error, onFail }: { error: unknown; onFail?: () => void })
  * unless the part has a `name`: then it goes alone, whatever failed.
  */
 export function LazyPart({ background, loading = null, onFail, children, ...alone }: { background?: boolean; loading?: ReactNode; onFail?: () => void; children: ReactNode } & (Alone | { name?: undefined })) {
-  const part = <Suspense fallback={loading}>{children}</Suspense>;
+  const part = (
+    <Suspense fallback={loading}>
+      {children}
+      {alone.name && alone.again && <Back name={alone.name} shows={alone.shows ?? true} />}
+    </Suspense>
+  );
   if (alone.name) return <PartAlone {...alone} onFail={onFail}>{part}</PartAlone>;
   return (
     <ErrorBoundary
@@ -101,25 +106,40 @@ export function LazyPart({ background, loading = null, onFail, children, ...alon
   );
 }
 
-/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it. */
+/** What a part that goes alone is filed as ("part/<name>") and called to the person, and what brings it back (`resetOn`, as the boundary's) where it is always mounted. `again`: what the notice's button does, where the shell can open it; the notice goes once the part shows again (`shows`, for one that is mounted while closed). */
 interface Alone {
   name: PartName;
   title: string;
   resetOn?: unknown;
   again?: { label: string; run: () => void };
+  shows?: boolean;
+}
+/** What the notice of each part that can be opened again said. */
+const said = new Map<PartName, string>();
+/** In such a part: it is drawn, so it is back. */
+function Back({ name, shows }: { name: PartName; shows: boolean }) {
+  useEffect(() => {
+    if (shows) noticeAway(said.get(name) ?? "");
+  }, [name, shows]);
+  return null;
 }
 /**
  * A failure takes this part away and nothing else: the open apps stay as they are, a notice says that `title` closed, and `onFail`
  * is where a question gets its no. It isn't drawn again by itself, so it can't fail in a loop: only as it is mounted anew, or
  * `resetOn` changes. What the person typed in it isn't the app's under it, so the keyboard goes to nobody.
  */
-function PartAlone({ name, title, resetOn, again = { label: "OK", run: () => {} }, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
+function PartAlone({ name, title, resetOn, again, shows, onFail, children }: Alone & { onFail?: () => void; children: ReactNode }) {
   const failed = (error: unknown) => {
     keepsFocus();
     onFail?.();
-    if (isStaleChunk(error)) return void offerCurrent(error);
-    fileShellError(`part/${name}`, reportMessage(error));
-    notice(`${title} closed because something went wrong.`, again);
+    const stale = isStaleChunk(error);
+    if (!stale) fileShellError(`part/${name}`, reportMessage(error));
+    // Closed, as one is drawn right after it failed, nobody saw it go: the notice there is, with how it was, stays.
+    if (shows === false) return;
+    if (stale) return void offerCurrent(error);
+    const words = `${title} closed because something went wrong.`;
+    if (again) said.set(name, words);
+    notice(words, again ?? { label: "OK", run: () => {} }, !!again);
   };
   return (
     <ErrorBoundary resetOn={resetOn} fallback={() => null} onError={failed}>

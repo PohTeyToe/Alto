@@ -600,7 +600,7 @@ export function Layout() {
         {/* More, between the page's own panels and the docked chat. */}
         {moreEver && (
           <div inert={nav.sheet} className="absolute inset-y-0 z-8 overflow-hidden pointer-events-none [&>:not([inert])]:pointer-events-auto motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]" style={{ left: 0, right: besideChat }}>
-            <LazyPart name="more" title={MORE_VIEWS.find((v) => v.id === more.view)?.label ?? "The panel"} again={{ label: "Open again", run: () => showMore(true) }} resetOn={moreOpen} onFail={() => showMore(false)}>
+            <LazyPart name="more" title={MORE_VIEWS.find((v) => v.id === more.view)?.label ?? "The panel"} again={{ label: "Open again", run: () => showMore(true) }} resetOn={moreOpen} shows={moreOpen} onFail={() => showMore(false)}>
               <MorePanel
                 open={moreOpen}
                 view={more.view}
@@ -633,7 +633,8 @@ export function Layout() {
           name="sidebar"
           title="The sidebar"
           again={{ label: "Open again", run: () => (nav.phone ? nav.setSheet(true) : nav.setOpen(true)) }}
-          resetOn={nav.open || nav.peek || nav.sheet}
+          resetOn={`${nav.open} ${nav.peek} ${nav.sheet}`}
+          shows={nav.open || nav.peek || nav.sheet}
           onFail={() => (nav.setOpen(false), nav.setSheet(false))}
         >
           <NavPanel nav={nav} search={searchButton} onHome={onHome} onNew={newTab} onPage={goPage} />

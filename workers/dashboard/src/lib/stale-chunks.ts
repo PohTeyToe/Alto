@@ -16,17 +16,19 @@ export const OPEN_CURRENT = "Open the current version";
 export const openCurrent = () => void window.open(location.href, "_blank", "noopener");
 
 /** What is shown now, by its words: each notice once, however often it is asked for, with the button it was asked for with last. */
-const shown = new Map<string, (action: { label: string; run: () => void }) => void>();
+const shown = new Map<string, { acts: (action: { label: string; run: () => void }) => void; away: () => void }>();
+/** Takes the notice with these words away, if it is there: what it says is no longer so. */
+export const noticeAway = (words: string): void => shown.get(words)?.away();
 let stack: HTMLElement | undefined;
 
 /**
  * A notice of the shell's own at the bottom of the page: `words` and a button (Reload, unless `action` says another),
- * until it is pressed. Several stand above each other. Styled only here, inline: it also shows when the stylesheet
+ * until it is pressed; or, where it can be `dismissed`, Dismiss, which does nothing else. Several stand above each other. Styled only here, inline: it also shows when the stylesheet
  * didn't load (shell-styles.ts). It looks like the shell's other notices.
  */
-export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }) {
+export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: () => location.reload() }, dismissed = false) {
   const there = shown.get(words);
-  if (there) return there(action);
+  if (there) return there.acts(action);
   if (!stack?.isConnected) {
     stack = document.createElement("div");
     stack.style.cssText =
@@ -44,17 +46,26 @@ export function notice(words = CHUNK_FAILED, action = { label: "Reload", run: ()
   text.textContent = words;
   const button = document.createElement("button");
   button.type = "button";
+  const away = () => {
+    box.remove();
+    shown.delete(words);
+  };
   const acts = ({ label, run }: typeof action) => {
     button.textContent = label;
-    button.onclick = () => {
-      box.remove();
-      shown.delete(words);
-      run();
-    };
+    button.onclick = () => (away(), run());
   };
   acts(action);
-  shown.set(words, acts);
-  box.append(text, button);
+  shown.set(words, { acts, away });
+  box.append(text);
+  if (dismissed) {
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.className = "ghost";
+    dismiss.textContent = "Dismiss";
+    dismiss.onclick = away;
+    box.append(dismiss);
+  }
+  box.append(button);
   stack.append(box);
 }
 
