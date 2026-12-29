@@ -26,7 +26,7 @@ import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../files/sharing/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/files/storage/blobs";
-import { launch, sandboxOrigin } from "../runtime/sandbox/sandbox";
+import { launch } from "../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../runtime/permissions/permissions";
 import { sandboxed, sandboxFile } from "../files/picker/picker";
 import { appManifest, builtListing, servesMcp } from "../lib/hosted";
@@ -54,6 +54,7 @@ import {
   updateStatus,
 } from "../apps/updates/updates";
 import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, previewPanel } from "./looks";
+import { sandboxOrigin } from "../runtime/sandbox/origin";
 
 /** The page of what is known of an app: each part under its heading. */
 const aboutPage = "about grid grid-cols-[minmax(0,1fr)] gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&>section]:grid-cols-[minmax(0,1fr)] [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]";
@@ -71,13 +72,9 @@ const aboutFacts = "about-facts grid grid-cols-[148px_minmax(0,1fr)] items-cente
 
 const aboutSandbox = "about-sandbox h-98 mt-2.5 overflow-hidden rounded-[12px] bg-background [box-shadow:0_0_0_1px_var(--start-tile-2)] [&[hidden]]:hidden [&>.reveal]:h-full [&_.reveal>*]:min-h-0 [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-none [&_iframe]:bg-transparent [&_iframe]:[color-scheme:light_dark] [&+small]:mt-2.5";
 
-
-
 const aboutRow = "about-row flex items-center justify-between gap-4 pt-2.5 text-muted-foreground @max-[560px]:flex-wrap @max-[560px]:gap-2";
 
 const aboutProblem = "about-problem mt-0 mx-1 mb-4 py-2.5 px-3 rounded-[12px] bg-danger-soft text-danger text-[length:13px] leading-[18px] [.about_&]:mt-2.5 [.about_&]:mx-0 [.about_&]:mb-0";
-
-
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

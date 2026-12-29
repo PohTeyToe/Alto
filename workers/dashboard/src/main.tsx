@@ -10,7 +10,7 @@ import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./platform/browser/viewport";
 import { watchInputMode } from "./platform/browser/input-mode";
 import { startHosts } from "./runtime/live-workers/saved-hosts";
-import { warmSandbox } from "./runtime/sandbox/sandbox";
+import { warmSandbox } from "./runtime/sandbox/origin";
 import { tryFiles } from "./lib/try-list";
 import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";

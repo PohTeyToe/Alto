@@ -4,7 +4,7 @@ import type { InstalledApp } from "./apps";
 import { BOOT_PATH } from "../../../sandbox/src/config";
 import { getSalt, runsOn } from "./origins";
 import { frameAllowFor } from "../runtime/permissions/permissions";
-import { sandboxOrigin } from "../runtime/sandbox/sandbox";
+import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "../runtime/sandbox/sandbox-frame";
 import { chainOf, copyKey, labelInChain } from "../../../../packages/app-bundle/src/swbn/identity";
 

@@ -18,7 +18,7 @@ import {
   type InstalledApp,
   type VerifiedSummary,
 } from "../lib/apps";
-import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
+import { launch, launchLinks, type AccessProblem, type OpenTiming } from "../runtime/sandbox/sandbox";
 import { openSettings } from "../shell/settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../runtime/sandbox/frame-focus";
@@ -96,6 +96,7 @@ import { DRAFT_GONE } from "../lib/guest";
 import { newFile } from "../lib/files";
 import { failed } from "../lib/say";
 import { useCloudSignIn } from "../account/identity/host-accounts";
+import { sandboxOrigin } from "../runtime/sandbox/origin";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
