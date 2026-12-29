@@ -24,7 +24,7 @@ import { Tooltip } from "./components/tooltip";
 import { TabMenu, showAgent } from "./shell/tabs/tab-menu";
 import { TabIcon, tabHref, useCloseTab } from "./shell/tabs/tab-parts";
 import { AllTabs, type AllTabsHandle } from "./shell/tabs/all-tabs";
-import { useLeftPages } from "./shell/tabs/live-tab";
+import { useLeftHome } from "./shell/tabs/live-tab";
 import { PEEK_OUT_MS, TabPreview, type Peek } from "./shell/tabs/tab-preview";
 import { AgentDots as AgentMark } from "./agents/sessions/agent-dots";
 import { PinnedAgents } from "./agents/sessions/pinned-agents";
@@ -365,7 +365,7 @@ export function Layout() {
   const zoom = useRef<AllTabsHandle>(null);
   const staying = useRef(false);
   const main = useRef<HTMLElement>(null);
-  useLeftPages(main);
+  useLeftHome(main);
   const front = active ?? page ?? location.pathname;
   // Going to what is in front already counts too (a pick in Search); the URL put right in its place doesn't.
   const went = useRef(location.key);

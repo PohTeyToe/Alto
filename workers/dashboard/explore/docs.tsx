@@ -408,7 +408,8 @@ function Waiting() {
     const timer = setTimeout(() => setLong(true), 1500);
     return () => clearTimeout(timer);
   }, []);
-  return <div className="ex-doc-wait" role="status">{long && "Still loading this article…"}</div>;
+  // The article that loads is beside the words, not around them: a screen reader holds back what is in a busy element.
+  return <div className="ex-doc-wait" role="status">{long && "Still loading this article…"}<span aria-busy="true" /></div>;
 }
 
 type Reading = { doc: Doc; chapter: ReturnType<typeof readChapter>; retry: () => void };

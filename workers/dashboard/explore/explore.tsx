@@ -38,7 +38,8 @@ function Reader({ label, doc, missing, go, focusOnOpen }: { label: string; doc?:
     chapter: readChapter(chapterOf(doc)),
     retry: () => setTries(tries + 1),
   }, [doc, tries]);
-  if (!Docs) return <div className="ex-explore" role="status">{label}</div>;
+  // What loads is beside the words, not around them: a screen reader holds back what is in a busy element.
+  if (!Docs) return <div className="ex-explore" role="status">{label}<span aria-busy="true" /></div>;
   return <Docs article={article} missing={missing} go={go} focusOnOpen={focusOnOpen} />;
 }
 
