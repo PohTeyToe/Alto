@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { commitFirst, composing, escapes } from 'alto-ui/keys';
-import { Button } from './Button';
-import { DropdownCheckItem, DropdownItem, DropdownMenu, DropdownSub } from './DropdownMenu';
-import { Icon, type IconName } from './Icon';
-import { IconButton } from './IconButton';
-import { MenuLabel, MenuSeparator } from './Menu';
+import { Button } from './button';
+import { DropdownCheckItem, DropdownItem, DropdownMenu, DropdownSub } from './dropdown-menu';
+import { Icon, type IconName } from './icon';
+import { IconButton } from './icon-button';
+import { MenuLabel, MenuSeparator } from './menu';
 import { cx } from './shared/cx';
-import { DOC_UNTITLED, DocGlyph, type DocPageIcon } from './shared/docChrome';
+import { DOC_UNTITLED, DocGlyph, type DocPageIcon } from './shared/doc-chrome';
 
 /** A kind of block the bar can insert. */
 export type DocInsertType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'check' | 'bullet' | 'numbered' | 'quote' | 'table' | 'divider';

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { commitFirst, composing, escapes } from 'alto-ui/keys';
-import { DocBlockHandle } from './DocBlockHandle';
-import { DocSelectionToolbar, type DocTextFormat } from './DocSelectionToolbar';
-import { DOC_BLOCK_LABELS, DOC_SLASH_BLOCKS, DOC_TEXT_BLOCKS, DocSlashMenu, filterSlashItems, type DocBlockType, type DocSlashItem } from './DocSlashMenu';
-import { DocTable } from './DocTable';
-import { Icon } from './Icon';
+import { DocBlockHandle } from './doc-block-handle';
+import { DocSelectionToolbar, type DocTextFormat } from './doc-selection-toolbar';
+import { DOC_BLOCK_LABELS, DOC_SLASH_BLOCKS, DOC_TEXT_BLOCKS, DocSlashMenu, filterSlashItems, type DocBlockType, type DocSlashItem } from './doc-slash-menu';
+import { DocTable } from './doc-table';
+import { Icon } from './icon';
 import { cx } from './shared/cx';
-import { caretIn, DocEditable, placeCaret } from './shared/docEditable';
-import { useControlled } from './shared/useControlled';
+import { caretIn, DocEditable, placeCaret } from './shared/doc-editable';
+import { useControlled } from './shared/use-controlled';
 
 export interface DocBlock {
   /** Identifies the block; stable across edits. */

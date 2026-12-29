@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Icon, type IconName } from './Icon';
+import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
 
 export interface MenuProps {

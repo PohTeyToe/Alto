@@ -12,7 +12,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from '@ui-sdk/react/menu';
-import { Icon, type IconName } from './Icon';
+import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
 
 export interface DropdownMenuProps {

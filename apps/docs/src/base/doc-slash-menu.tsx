@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import { Icon, type IconName } from './Icon';
+import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
-import { useControlled } from './shared/useControlled';
+import { useControlled } from './shared/use-controlled';
 
 /** The kinds of block a document page holds. */
 export type DocBlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'check' | 'bullet' | 'numbered' | 'quote' | 'callout' | 'code' | 'divider' | 'table';

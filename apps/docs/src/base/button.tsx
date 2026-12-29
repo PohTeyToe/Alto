@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { Icon, type IconName } from './Icon';
+import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

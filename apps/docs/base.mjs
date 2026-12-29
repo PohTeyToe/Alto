@@ -13,6 +13,7 @@
 // goes in ALTO, or in Base.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { copiedSources } from "../../scripts/build/copied-sources.mjs";
 
 const PARTS = ["DocEditor.tsx", "DocTopBar.tsx", "DocOutline.tsx"];
 
@@ -303,8 +304,9 @@ const kept = rules.join("\n");
 const moves = keyframes.filter(([prelude]) => new RegExp(`\\b${prelude.split(/\s+/)[1]}\\b`).test(kept)).map(([prelude, body]) => `${prelude} { ${body.replace(/\s+/g, " ")} }`);
 const tokens = readFileSync(join(base, "src/styles/tokens.css"), "utf8").split("\n").filter((line) => /^\s*--(os|font-os)-/.test(line));
 
+const copies = copiedSources(files);
 rmSync(to, { recursive: true, force: true });
-for (const [file, source] of files) {
+for (const [file, source] of copies) {
   mkdirSync(dirname(join(to, file)), { recursive: true });
   writeFileSync(join(to, file), source);
 }

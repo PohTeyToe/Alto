@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '../Icon';
+import { Icon, type IconName } from '../icon';
 import { cx } from './cx';
 
 /** A page's icon: a glyph, and the colour it wears if it is not the ink. */

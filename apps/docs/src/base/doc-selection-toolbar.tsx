@@ -1,7 +1,7 @@
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { DropdownMenu, DropdownRadioGroup, DropdownRadioItem } from './DropdownMenu';
-import { DOC_BLOCK_ICONS, DOC_BLOCK_LABELS, DOC_TEXT_BLOCKS, type DocBlockType } from './DocSlashMenu';
-import { Icon, type IconName } from './Icon';
+import { DropdownMenu, DropdownRadioGroup, DropdownRadioItem } from './dropdown-menu';
+import { DOC_BLOCK_ICONS, DOC_BLOCK_LABELS, DOC_TEXT_BLOCKS, type DocBlockType } from './doc-slash-menu';
+import { Icon, type IconName } from './icon';
 import { cx } from './shared/cx';
 
 /** The inline marks the toolbar can set. */

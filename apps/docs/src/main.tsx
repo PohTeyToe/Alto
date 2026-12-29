@@ -14,9 +14,9 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../shared/doc";
 import type { Commands, State } from "../backend/src/host";
-import { DocEditor } from "./base/DocEditor";
-import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
-import { DocTopBar } from "./base/DocTopBar";
+import { DocEditor } from "./base/doc-editor";
+import { DocOutline, type DocOutlineHeading } from "./base/doc-outline";
+import { DocTopBar } from "./base/doc-top-bar";
 import { pasteList } from "./paste-list";
 
 

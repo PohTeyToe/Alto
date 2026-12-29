@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { DropdownItem, DropdownMenu, DropdownRadioGroup, DropdownRadioItem, DropdownSub } from './DropdownMenu';
-import { DOC_BLOCK_ICONS, DOC_BLOCK_LABELS, DOC_TEXT_BLOCKS, type DocBlockType } from './DocSlashMenu';
-import { Icon } from './Icon';
-import { MenuSeparator } from './Menu';
+import { DropdownItem, DropdownMenu, DropdownRadioGroup, DropdownRadioItem, DropdownSub } from './dropdown-menu';
+import { DOC_BLOCK_ICONS, DOC_BLOCK_LABELS, DOC_TEXT_BLOCKS, type DocBlockType } from './doc-slash-menu';
+import { Icon } from './icon';
+import { MenuSeparator } from './menu';
 import { cx } from './shared/cx';
-import { useControlled } from './shared/useControlled';
+import { useControlled } from './shared/use-controlled';
 
 /* How long "Link copied" shows in the menu. */
 const COPIED_SHOWN = 1200;

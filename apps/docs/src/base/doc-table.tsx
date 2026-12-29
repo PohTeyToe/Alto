@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { carried } from 'alto-ui/lay';
 import { movedCell } from 'alto-ui/lay-blocks';
-import { DropdownItem, DropdownMenu } from './DropdownMenu';
-import { Icon, type IconName } from './Icon';
-import { MenuSeparator } from './Menu';
+import { DropdownItem, DropdownMenu } from './dropdown-menu';
+import { Icon, type IconName } from './icon';
+import { MenuSeparator } from './menu';
 import { cx } from './shared/cx';
-import { DocEditable } from './shared/docEditable';
-import { useControlled } from './shared/useControlled';
+import { DocEditable } from './shared/doc-editable';
+import { useControlled } from './shared/use-controlled';
 
 /** What a row or column menu can do. */
 export type DocTableAction = 'row-above' | 'row-below' | 'row-up' | 'row-down' | 'row-delete' | 'column-left' | 'column-right' | 'column-move-left' | 'column-move-right' | 'column-delete';
