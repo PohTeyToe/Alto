@@ -2,10 +2,10 @@
 // `preview`): a page of the shell's as it is, small; a file itself, live and only to see; an app as the page it opens on;
 // and of a draft or a folder its icon, on the icon's own colors. A page, a file and an app are drawn once their row is pointed at, over their icon,
 // and stay while an edge of them shows. A tab's card has its pages and icons from here too (shell/tabs/tab-preview.tsx).
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { fileShown } from "../../files/opening/open-file";
 import { HOME_ID, isStartId, pageIdAt, startId } from "../tabs/tab-ids";
-import { WIDGET_SCALE, useLiveFile, type FileWidget } from "../../files/browser/file-widgets";
+import { LivePage, WIDGET_SCALE } from "../../files/browser/file-widgets";
 import { AppIcon } from "../../components/app-icon";
 import { DrawnPage, TabPage } from "../tabs/live-tab";
 import type { AppSummary } from "../../apps/records/model";
@@ -63,7 +63,7 @@ export function AppPicture({ app, file, on }: { app: AppSummary; file?: HomeFile
   return (
     <Edged>
       <IconPicture colors={app.icon}>{icon}</IconPicture>
-      {been && shows && <LivePage {...shows} scale={WIDGET_SCALE.small} />}
+      {been && shows && <LivePage {...shows} scale={WIDGET_SCALE.small} className={rowPage} />}
     </Edged>
   );
 }
@@ -80,18 +80,8 @@ export function FilePicture({ file, on }: { file: HomeFile; on: boolean }) {
   );
 }
 
-/** The file in its own app, live and only to see, over its icon once it is drawn, at `scale` of its own size. One that can't be shown leaves the icon. */
-export const LiveFile = ({ file, scale }: { file: HomeFile; scale: number }) => <LivePage of={file.key} show={() => fileShown(file)} scale={scale} />;
+/** Where a live page is on a row's card: over all of it. */
+const rowPage = "absolute inset-0 [transition:opacity_300ms_ease]";
 
-/** What `show` names, running in its app as LiveFile says. `of`: its key. */
-function LivePage({ of, show, scale }: { of: string; show: FileWidget["show"]; scale: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const shown = useLiveFile(box, of, show) === "shown";
-  return (
-    <div
-      ref={box}
-      className={`absolute inset-0 bg-popover [transition:opacity_300ms_ease] [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] ${shown ? "" : "opacity-0"}`}
-      style={{ "--k": scale } as CSSProperties}
-    />
-  );
-}
+/** The file in its own app, live and only to see, over its icon once it is drawn, at `scale` of its own size. One that can't be shown leaves the icon. */
+export const LiveFile = ({ file, scale }: { file: HomeFile; scale: number }) => <LivePage of={file.key} show={() => fileShown(file)} scale={scale} className={rowPage} />;

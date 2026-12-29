@@ -36,7 +36,7 @@ export const WIDGET_SIZES = [
 ] as const;
 
 /** Runs the file `show` names in `box`, itself, read-only, for as long as it is on the page. `key`: another one starts anew. Answers whether it is drawn, or can't be. */
-export function useLiveFile(box: RefObject<HTMLElement | null>, key: string, show: FileWidget["show"], onState?: (state: WidgetState | undefined) => void): WidgetState | undefined {
+function useLiveFile(box: RefObject<HTMLElement | null>, key: string, show: FileWidget["show"], onState?: (state: WidgetState | undefined) => void): WidgetState | undefined {
   const [state, setState] = useState<WidgetState>();
   /** Counts up as its frame starts anew. */
   const [tries, setTries] = useState(0);
@@ -84,6 +84,16 @@ export function useLiveFile(box: RefObject<HTMLElement | null>, key: string, sho
   return state;
 }
 
+/** The box a live page is in: seen once it is drawn, and larger inside by as much as it is scaled down (`--k`). */
+const liveBox = "bg-popover opacity-0 data-shown:opacity-100 [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0]";
+
+/** What `show` names, running in its app, live and only to see, at `scale` of its own size. `of`: its key. `className`: where it is, and how it comes in. One that can't be shown leaves what is under it. */
+export function LivePage({ of, show, scale, className, onState }: { of: string; show: FileWidget["show"]; scale: number; className: string; onState?: (state: WidgetState | undefined) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useLiveFile(box, of, show, onState) === "shown";
+  return <div ref={box} aria-hidden className={`${liveBox} ${className}`} style={{ "--k": scale } as CSSProperties} data-shown={shown || undefined} />;
+}
+
 function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useLiveFile(box, widget.key, widget.show, (state) => onState(widget.key, state)) === "shown";
@@ -109,7 +119,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     return () => sizes.disconnect();
   });
 
-  return /* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */ <div ref={box} className="widget-frame overflow-hidden rounded-widget bg-popover absolute opacity-0 [transition:opacity_400ms_ease] data-shown:opacity-100 [&_iframe]:block [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:border-0 [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] [&_iframe]:pointer-events-none" style={{ "--k": WIDGET_SCALE[widget.size] } as CSSProperties} data-shown={shown || undefined} />;
+  return /* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */ <div ref={box} className={`${liveBox} widget-frame overflow-hidden rounded-widget absolute [transition:opacity_400ms_ease] [&_iframe]:pointer-events-none`} style={{ "--k": WIDGET_SCALE[widget.size] } as CSSProperties} data-shown={shown || undefined} />;
 }
 
 /** `paused`: icons are in hand, so no frame shows till they settle. `onState`: what each widget's card should say under its frame. */

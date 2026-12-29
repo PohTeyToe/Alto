@@ -1,9 +1,9 @@
 // A card on an app's start page (start-pane.tsx): a tile with a page on it, over a name and a line about it. The app's
 // files are these, and what a new file can start from (the manifest's alto.templates).
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "../../components/app-icon";
 import { Skeleton } from "../../components/skeleton-reveal";
-import { useLiveFile, WIDGET_SCALE, type WidgetState } from "../../files/browser/file-widgets";
+import { LivePage, WIDGET_SCALE, type WidgetState } from "../../files/browser/file-widgets";
 import type { InstalledApp } from "../records/model";
 import { cleanAppPath } from "../../shell/tabs/navigation/location";
 import type { AppTemplate } from "../../../../../packages/app-bundle/src/swbn/manifest";
@@ -27,15 +27,8 @@ export function CardPage({ app, children }: { app: InstalledApp; children: React
   );
 }
 
-/** How a live page is laid over a tile: small, as a file's own is (files/browser/file-widgets.tsx). */
-const livePage = "absolute z-1 top-0 inset-x-0 aspect-[7/5] overflow-hidden rounded-widget bg-popover pointer-events-none opacity-0 [transition:opacity_400ms_ease] data-shown:opacity-100 motion-reduce:[transition:none]! [&_iframe]:block [&_iframe]:border-0 [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0]";
-
-/** A template as its app draws it, over its card's tile from when the card is first in sight. `onState`: as FileWidgets tells of a file. */
-function TemplatePage({ app, template, onState }: { app: InstalledApp; template: AppTemplate; onState: (state: WidgetState | undefined) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const shown = useLiveFile(box, `${app.bundleHash} ${template.path}`, async () => ({ appId: app.id, path: cleanAppPath(template.path) }), onState) === "shown";
-  return <div ref={box} aria-hidden className={livePage} style={{ "--k": WIDGET_SCALE.small } as CSSProperties} data-shown={shown || undefined} />;
-}
+/** Where a template's live page is: over its card's tile. */
+const tilePage = "absolute z-1 top-0 inset-x-0 aspect-[7/5] overflow-hidden rounded-widget pointer-events-none [transition:opacity_400ms_ease] motion-reduce:[transition:none]!";
 
 /** `live`: the page is there to be seen, so its card shows the template itself. */
 function TemplateCard({ app, template, live, disabled, onStart }: { app: InstalledApp; template: AppTemplate; live: boolean; disabled: boolean; onStart: () => void }) {
@@ -59,7 +52,7 @@ function TemplateCard({ app, template, live, disabled, onStart }: { app: Install
           )}
         </span>
       </button>
-      {live && seen && <TemplatePage app={app} template={template} onState={setState} />}
+      {live && seen && <LivePage of={`${app.bundleHash} ${template.path}`} show={async () => ({ appId: app.id, path: cleanAppPath(template.path) })} scale={WIDGET_SCALE.small} className={tilePage} onState={setState} />}
       <span className={cardName}>{template.name}</span>
       <span className={cardMeta}>Template</span>
     </li>
