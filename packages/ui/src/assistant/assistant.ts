@@ -142,9 +142,9 @@ export abstract class Assistant {
     this.set({ files });
   }
 
-  /** Sends what is written with what is attached, or only these words. One message is answered at a time. */
-  send(words?: string) {
-    const files = words === undefined ? this.#state.files : [];
+  /** Sends what is written with what is attached, or only these words, with what is `given` with them. One message is answered at a time. */
+  send(words?: string, given: Given[] = []) {
+    const files = words === undefined ? this.#state.files : given;
     const said = (words ?? this.#state.words).trim();
     if ((!said && !files.length) || this.busy) return;
     const turn: Turn = { id: crypto.randomUUID(), words: said, ...(files.length && { files }), parts: [], state: "working" };

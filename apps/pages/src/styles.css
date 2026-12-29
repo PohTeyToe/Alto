@@ -9,7 +9,7 @@
   --glass: color-mix(in srgb, var(--surface) 62%, transparent);
   --glass-blur: blur(24px) saturate(1.6);
 }
-[data-glass] :is(.pill, .agent-dots.is-pill, .panel, .dialog, .confirm, .pop, .toast:not(.is-problem)) {
+[data-glass] :is(.pill, .ask-field, .agent-dots.is-pill, .panel, .dialog, .confirm, .pop, .toast:not(.is-problem)) {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -1978,12 +1978,36 @@ code.blk {
   left: clamp(8px + var(--w, 0px) / 2, var(--x), 100vw - 8px - var(--w, 0px) / 2);
   translate: -50% 0;
 }
+/* In a narrow window the marks go on past its edge, and are swiped to. */
+.marks {
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.marks > * {
+  flex: none;
+}
 .linked > .tb {
   max-width: 260px;
 }
 .linked > .tb > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The line that asks about what is selected, centred on it as the marks' pill is, and those words while it is open. */
+.ask-field {
+  --w: min(360px, 100vw - 16px);
+  left: clamp(8px + var(--w) / 2, var(--x), 100vw - 8px - var(--w) / 2);
+  width: var(--w);
+  padding: 0 2px 0 12px;
+  box-shadow: var(--shadow-pill);
+  translate: -50% 0;
+}
+.ask-field > .is-hearing {
+  color: var(--danger-ink);
+}
+::highlight(pages-asked) {
+  background-color: var(--select);
 }
 .link-field {
   width: min(300px, 100vw - 28px);
