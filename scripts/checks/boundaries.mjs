@@ -76,6 +76,7 @@ for (const [file, source] of readSources(files, modules, 64 << 20)) {
     imports.set(file, new Set(dependencies(file, source, true)));
     continue;
   }
+  if (file.startsWith(ui + "/src/")) imports.set(file, new Set(dependencies(file, source, true)));
   for (const spec of new Set(dependencies(file, source))) {
     const reason = violation(file, spec);
     if (reason) {
@@ -102,7 +103,7 @@ const visited = new Set();
 function visit(file) {
   if (stack.has(file)) {
     const path = [...stack];
-    console.error("Dashboard import cycle: " + [...path.slice(path.indexOf(file)), file].join(" -> "));
+    console.error(`${file.startsWith(ui + "/") ? "UI" : "Dashboard"} import cycle: ` + [...path.slice(path.indexOf(file)), file].join(" -> "));
     process.exit(1);
   }
   if (visited.has(file)) return;
