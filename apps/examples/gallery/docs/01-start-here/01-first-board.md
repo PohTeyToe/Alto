@@ -4,7 +4,7 @@ Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For
 
 ## Start a blank board
 
-[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. Home starts empty, so add Canvas first.
+[Open Alto](https://alto-os.com/). If you’re asked, choose **Continue as guest**. Home starts empty, so add Canvas first.
 
 1. Choose **Explore** in the sidebar. On a phone, open the top-left menu and tap **Explore**.
 2. Under **Write**, choose **+** beside **Canvas**. Alto takes you back to Home, where Canvas now has an icon.

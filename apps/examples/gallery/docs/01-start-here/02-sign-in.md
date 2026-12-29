@@ -6,7 +6,7 @@ Sign in to use more apps, keep files in your account and invite people. Your **a
 
 ## Join Alto
 
-1. In the browser where you started, open [Home](https://alto-os.com/). On your first visit, choose **Sign in with Alto Cloud**. Otherwise, choose **Sign in** at the bottom of the sidebar, then **Sign in** in the menu. On a phone, open the top-left menu and tap **Sign in**.
+1. In the browser where you started, open [Home](https://alto-os.com/). If **Welcome to Alto** opens, choose **Sign in with Alto Cloud**. Otherwise, choose **Sign in** at the bottom of the sidebar, then **Sign in** in the menu. On a phone, open the top-left menu and tap **Sign in**.
 2. Choose **Continue**.
    - **New account.** Choose **Create an account**. Use Google, Apple or your name, email and a password. Open the confirmation email if asked.
    - **Existing account.** Choose the same sign-in method as before. You can also use a passkey you’ve set up or choose **Email me a link instead**.
