@@ -1,7 +1,7 @@
 // Blob storage for LiveWorkers: env.alto.blobs, the same on every host.
 //
 // For what doesn't belong in a LiveWorker's SQLite: files people attach. One implementation of the rules, used by the
-// cloud's supervisor (worker.ts) and, through the host kit, by any other host. A host gives it two things:
+// cloud's supervisor (runtime/runner/app-runner.ts) and, through the host kit, by any other host. A host gives it two things:
 //   - a SQLite to keep its index in (`exec`: the supervisor's own, never the app's);
 //   - an object store for the bytes (`objects`): R2 in the cloud, plain files on a Mac.
 //

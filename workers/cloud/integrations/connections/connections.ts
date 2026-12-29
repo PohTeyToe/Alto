@@ -111,7 +111,7 @@ export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
 
 /**
  * The words a provider's refusals go out with: what the person or the app can do about it. The cloud's provider calls
- * (workers/cloud/integrations/connections/github.ts, atproto.ts) and the shell's own refusals (workers/dashboard/src/runtime/sandbox/sandbox.ts) send them.
+ * (workers/cloud/integrations/connections/github.ts, atproto.ts) and the shell's own refusals (workers/dashboard/src/runtime/sandbox/messages/capabilities.ts) send them.
  */
 export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode, string>> = {
   github: {

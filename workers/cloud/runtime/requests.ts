@@ -70,7 +70,7 @@ export interface Call {
    */
   session?: { id: string; role: Role; grant?: string; client?: string; name?: string };
   /**
-   * The shell's reading of the files this one lists as belonging with it (agent-sessions.ts filesBeside), before its
+   * The shell's reading of the files this one lists as belonging with it (sessions/protocol.ts filesBeside), before its
    * person opens it in an agent session: to /mcp alone, as an agent's call is, so the app's code reaches no other file,
    * connection or service through it. The file isn't told of any session. Never from a client.
    */

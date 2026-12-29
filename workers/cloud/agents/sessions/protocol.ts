@@ -15,7 +15,7 @@ export const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 
 /**
  * What a host gets of a start: the folder without blanks around it, and neither it nor the first message when blank. The
- * page signs this (dashboard lib/agent-sessions.ts) and the cloud passes on this (agentbase.ts hostStartOf): a host
+ * page signs this (dashboard sessions/session-client.ts) and the cloud passes on this (agentbase.ts hostStartOf): a host
  * refuses a start that isn't what was signed.
  */
 export const startAsSent = ({ provider, folder, prompt, model, effort }: HostStart): HostStart => ({

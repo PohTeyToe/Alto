@@ -67,7 +67,7 @@ export const DISCORD_REQUIRED = "Alto is a developer preview, and joining its Di
 export type DiscordEnv = { ALTO_DISCORD_CLIENT_ID?: string; ALTO_DISCORD_CLIENT_SECRET?: string; ALTO_DISCORD_BOT_TOKEN?: string };
 type Log = (event: string, fields: Record<string, unknown>) => void;
 
-/** The Directory's part of it (workers/cloud/worker.ts Directory): links, their last check, and flows under way. */
+/** The Directory's part of it (workers/cloud/identity/accounts/directory.ts): links, their last check, and flows under way. */
 export class DiscordLinks {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS discord_links (user TEXT PRIMARY KEY, discord TEXT NOT NULL UNIQUE, member INTEGER NOT NULL, checked INTEGER NOT NULL, linked INTEGER NOT NULL)`);
@@ -132,7 +132,7 @@ export class DiscordLinks {
   }
 }
 
-/** The Directory's methods this file calls (workers/cloud/worker.ts Directory). */
+/** The Directory's methods this file calls (workers/cloud/identity/accounts/directory.ts). */
 export interface DiscordStore {
   discordLinkOf(user: string): Promise<{ discord: string; member: boolean; checked: number } | null>;
   discordLink(user: string, discord: string, member: boolean): Promise<boolean | "used">;

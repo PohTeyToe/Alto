@@ -154,7 +154,7 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
     if (op === "save") return { op, app, id, name: body!.name, folder: str(body!.folder) ?? ROOT };
     return { op, app, id, folder: str(body!.folder) ?? ROOT, ...(from !== undefined ? { from } : {}) };
   }
-  // A folder's look goes along as it came: drive.ts says what one is.
+  // A folder's look goes along as it came: drive/tree.ts says what one is.
   const look = { ...(body?.color !== undefined ? { color: body.color } : {}), ...(body?.icon !== undefined ? { icon: body.icon } : {}) };
   if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT, ...look };
   if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}), ...look };
@@ -564,7 +564,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   return fail("not-found", "Not found", 404);
 }
 
-/** The DBAT key (KeyStore "dbat"): kept once read, as keyCache is (workers/cloud/worker.ts platformKeys). */
+/** The DBAT key (KeyStore "dbat"): kept once read, as keyCache is (workers/cloud/identity/keys.ts platformKeys). */
 let dbatKeyCache: { signing: SigningKey; jwk: JsonWebKey } | undefined;
 
 /** What an access token says of itself. Only of one that #person has just verified. */
@@ -644,7 +644,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/identity/auth/dbat.ts mintFor), each
+   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/identity/auth/dbat-record.ts mintFor), each
    * checking the sign-in it came from (cloudDbatStore): `current` is the sign-in the request carried in this host's own
    * shell (null: none), undefined in another site's.
    */
@@ -833,7 +833,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (p && by !== null && by !== p.id) throw new OtherPerson();
     // Before anything of theirs is written.
     if (p && (await this.#closing(p.id))) throw new AccountClosing();
-    // Kept for agents' refreshes (oauth-routes.ts memberNow), from every verified sign-in, a refused one too (first, so
+    // Kept for agents' refreshes (oauth/routes.ts memberNow), from every verified sign-in, a refused one too (first, so
     // a sign-in that no longer passes replaces a record that did); written when it changed, once per person per isolate.
     const membership = p && membershipOf(p);
     if (p && membership) {
@@ -936,7 +936,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth-signin.ts), from the person's
+   * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth/sign-in.ts), from the person's
    * browser: the dashboard forwards the session (as for /api/cloud) and the flow cookie (DBCR_FLOW_HEADER).
    */
   async #dbcr(request: Request, app: string, route: "start" | "callback"): Promise<Response> {
@@ -1360,7 +1360,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. Making one does (below).
     const file = await liveFileRoute(request, path, this.ctx.exports);
     if (file) return file;
-    // Host-owned sign-in (oauth-signin.ts): the provider sends the person's browser back here with the code for an app's
+    // Host-owned sign-in (oauth/sign-in.ts): the provider sends the person's browser back here with the code for an app's
     // file; it goes to that file's backend, which redeems it, only for the file's owner signed in here.
     const dbcr = request.method === "GET" ? dbcrRoute(path) : undefined;
     if (dbcr) return this.#dbcr(request, dbcr.app, dbcr.route);
@@ -1493,7 +1493,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/actors" && request.method === "GET") {
       // The user's LiveWorkers of every app and their Trash, with their folders and their agent sessions in Trash
-      // (files/list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
+      // (drive/list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
       const listed = await listFiles(this.ctx.exports, user, person!.handle);
       this.ctx.waitUntil(listed.logged);
       if (new URL(request.url).searchParams.has("parts")) return filesAsTheyCome(listed);
@@ -1503,7 +1503,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (all.some((p) => "silent" in p)) return fail("unavailable", "The Alto cloud didn't answer. Try again.", 503);
       return json({ ...head, files: all.flatMap((p) => ("files" in p ? p.files : [])), trash: all.flatMap((p) => ("files" in p ? p.trash : [])) });
     }
-    // Who is in each of the user's shared files, by the file's id: Browse alone asks (files/people.ts).
+    // Who is in each of the user's shared files, by the file's id: Browse alone asks (drive/people.ts).
     if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user) });
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");

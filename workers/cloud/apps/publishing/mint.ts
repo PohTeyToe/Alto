@@ -21,7 +21,7 @@
 // whoever holds it, so Mint signs that app's .wbn as it is, with no restamp (mintSign). One object per DID ("k:<did>"),
 // the key sealed with the cloud's at-rest secret (ai-keys.ts); only its owner and the accounts they share it with sign.
 //
-// Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
+// Reached from three doors, all in workers/cloud/shell-entry.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
 // LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
 import { appStore, movedTo, storageDid } from "../../identity/did/did-alias";
@@ -73,7 +73,7 @@ import { readPayload, SecretsError } from "../deployment/secrets";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "../../identity/accounts/admin-changes";
 
 interface MintEnv extends SealingEnv {
-  /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
+  /** Alto's shell origins (platform/config.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
   ALTO_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
@@ -81,7 +81,7 @@ interface MintEnv extends SealingEnv {
   BLOBS?: R2BucketLike;
 }
 
-/** The AppStore's side, as Mint uses it (workers/cloud/worker.ts). */
+/** The AppStore's side, as Mint uses it (workers/cloud/apps/store/app-store.ts). */
 interface AppStoreStub {
   put(bytes: Uint8Array, did: string, options?: { frontendOnly?: boolean; by?: string }): Promise<{ bundleHash: string; version: string; build?: number }>;
 }

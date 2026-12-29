@@ -17,7 +17,7 @@
 // the owner agreed to it: anyone else its data names is unknown to the new app for good, what they wrote there too, and
 // has the one id that app gives them when they come to it.
 //
-// An agent session with files of several apps open goes by another id in each, too (agent-sessions.ts sessionIdIn).
+// An agent session with files of several apps open goes by another id in each, too (sessions/protocol.ts sessionIdIn).
 //
 // Their name, picture and handle (which their files' addresses start with) reach the app only after their yes for it
 // (`agreed`): they joined one of its files by a link or took an invite to one, shared one of theirs or opened it to

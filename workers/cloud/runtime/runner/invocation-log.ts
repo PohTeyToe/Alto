@@ -1,4 +1,4 @@
-// What the cloud's Tail (worker.ts) logs about one invocation of app code, beside its console output: an
+// What the cloud's Tail (entrypoints.ts) logs about one invocation of app code, beside its console output: an
 // `app-invocation` line for one that ran out of CPU or memory, threw (except an event stream whose reader went away,
 // readerGone), or used half its CPU limit or more, so a CPU problem is one query by app and route.
 // A schedule's delivery gets an `app-schedule` line from much less on (scheduleLine).

@@ -1,6 +1,6 @@
 // A person's custom connections (workers/cloud/integrations/connections/connections.ts): servers they chose, each with a key they typed or a
 // sign-in Alto ran there itself (MCP's OAuth: a public PKCE client registered for that one connection), and the
-// requests made through them. Alto Cloud keeps them in the person's ConnectionsAccount (connections-account.ts); a
+// requests made through them. Alto Cloud keeps them in the person's ConnectionsAccount (connections/account.ts); a
 // host keeps them from the host kit on its own database. What differs is the CustomPlace: the rows, how a credential is
 // sealed, and where a connection's traffic may go. No Workers imports.
 //

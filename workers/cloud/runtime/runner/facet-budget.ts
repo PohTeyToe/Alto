@@ -1,4 +1,4 @@
-// A LiveWorker facet's subrequest budget, kept by its supervisor (worker.ts, AppRunner).
+// A LiveWorker facet's subrequest budget, kept by its supervisor (app-runner.ts).
 //
 // A Durable Object serves all its concurrent requests from one I/O context, and the runtime charges a
 // subrequest to a request of the facet that is still open. A live client's stream (an SSE response that stays

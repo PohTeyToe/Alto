@@ -7,7 +7,7 @@
 //   and each app's decision { allowed, scopes }.
 // - Custom connections: a server the person chose, with a key they typed or a sign-in Alto ran there (MCP's OAuth),
 //   each added for one app, and for one of its files when a LiveWorker is to use it. Their rules and sign-in are
-//   custom-connections.ts (which a host runs from the host kit too), over this object's rows, seal and egress.
+//   connections/custom.ts (which a host runs from the host kit too), over this object's rows, seal and egress.
 //
 // Credentials are AES-GCM encrypted with ALTO_AI_KEYS_SECRET (the cloud secret that seals AI keys), bound to the
 // connection and the user's id ("github:<user>", "custom:<id>:<user>"), so a ciphertext opens only as that
@@ -78,7 +78,7 @@ export type { CustomInput } from "./custom";
 type Refused = { refused: RefusalCode; message: string };
 
 export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
-  /** The person's custom connections (custom-connections.ts), over this account's rows, its seal and #egress. */
+  /** The person's custom connections (connections/custom.ts), over this account's rows, its seal and #egress. */
   #customs = new CustomConnections({
     kv: this.ctx.storage.kv,
     seal: (bound, plain) => this.#seal(bound, plain),
@@ -361,7 +361,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return { ok: await answerOf(req.method, res, p.answerHeader, () => refuse("too-large")) };
   }
 
-  // --- Custom connections (custom-connections.ts)
+  // --- Custom connections (connections/custom.ts)
 
   /**
    * fetch for a custom connection's own traffic (its server, and its authorization server while signing in): the

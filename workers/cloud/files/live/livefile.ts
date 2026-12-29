@@ -5,7 +5,7 @@
 // relays every write to everyone else who has the file open, over hibernatable
 // WebSockets.
 //
-// ShellEntry (worker.ts) reaches it, through the dashboard worker:
+// ShellEntry (shell-entry.ts) reaches it, through the dashboard worker:
 //   POST /api/cloud/files               create { app, data, hash? } → { id, key }; signed in only, and rate-limited
 //                                       per client IP (FileQuota). Links from before December 27, 2026 were made
 //                                       by anyone, and work as they did

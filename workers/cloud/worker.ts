@@ -15,21 +15,21 @@
 //   AppStore        one per app DID: verified bundles by hash, LiveWorker quotas
 //   KeyStore        one: the platform key that signs app tokens
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
-//   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
+//   Drive           one per user: their folders, and the name and folder of each file they own (drive/tree.ts)
 //   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
 //                   included, for members-only checks (handles.ts); the Discord gate's links (discord.ts); what admins
 //                   changed for others (admin-changes.ts)
 //   Workspace       one per user: their webhook relays' count, which files they let an agent into, their agent
 //                   sessions and Agentbase hosts, and which app holds each of their OS roles (roles.ts)
-//   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
-//   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
+//   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai/account.ts)
+//   GithubAccount   one per user: their connections (ConnectionsAccount, connections/account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
 //   FileQuota       one per client IP and kind: how many live files, or drafts without an account, it made lately (livefile.ts)
 //   Guest           one per browser with drafts and no account: which they are, and their end (guest.ts)
 //   GuestCount      one: how many of those drafts there are (guest.ts)
 //   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
 //   SignInRenewals  one: sign-in renewals in flight, and installed apps' sign-in hand-offs (renewals.ts)
-//   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
+//   OAuthClients    one: registered OAuth clients and their rate limits (oauth/clients.ts)
 //   MintStore       one per Mint store (mint.ts)
 //   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)
 //   AgentbaseHost   one per Agentbase host, a person's machine that runs agents for them: its socket and its
@@ -51,18 +51,11 @@ import type { Env } from "./platform/config";
 
 export { Tail, InstanceApi, FacetAttach } from "./runtime/runner/entrypoints";
 export { Gateway } from "./runtime/network/gateway";
-export { aiGrant, aiBudget } from "./ai/budget";
 export { Workspace } from "./identity/accounts/workspace";
 export { Directory } from "./identity/accounts/directory";
-export { Drive, type DriveOp } from "./files/drive/owner";
-export { KeyStore, urlKey, platformKeys } from "./identity/keys";
-export { didFetcher } from "./identity/did/documents";
-export { bundleKey, BUNDLE_HTTP, TooBig, getPublic, getPublicWith, type FeedRead, readFeeds, feedFailure, logFeedFailure, listedKey } from "./apps/store/bundles";
-export { signedOut, jsonBody, type Call, isAgentCall, safeDecode, appHeaders, withoutPlatformHeaders, withoutParams } from "./runtime/requests";
-export { type Notice, inviteNoticeKey, type Invite, Inbox, type Profile } from "./files/sharing/inbox";
-export { overBuilds, overFiles } from "./platform/quota";
-export { type Env, type R2BucketLike, shellOrigins, LIMITS } from "./platform/config";
-export { log } from "./platform/log";
+export { Drive } from "./files/drive/owner";
+export { KeyStore } from "./identity/keys";
+export { Inbox } from "./files/sharing/inbox";
 
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.

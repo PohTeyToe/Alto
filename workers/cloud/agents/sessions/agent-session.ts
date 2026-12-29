@@ -1,14 +1,14 @@
 // AgentSession: one agent session in Alto Cloud, one Durable Object per session id. The session itself is SessionCore
 // (session-core.ts), which a host runs from the host kit too; this object is Cloud's place for it (SessionPlace):
 //   - storage: the object's own KV and SQLite, and its alarm;
-//   - connections: the person's custom connections bound to their account for sessions (connections-account.ts, app
+//   - connections: the person's custom connections bound to their account for sessions (connections/account.ts, app
 //     SESSION_APP), through that account's egress (public https hosts only);
 //   - files: the person's Alto files, reached through their app runners as the owner's own call (Call.session), and
 //     their Drive for files.list's available files;
 //   - the Cloud log.
 // An ended session is in its person's Trash (their Workspace lists it) for as long as a file is, and then this object
 // deletes it: its agent's log first, itself last, so whatever fails is tried again.
-// Its agents' sign-ins and refreshes are the token endpoint's (oauth-routes.ts runnerOf names this object for a
+// Its agents' sign-ins and refreshes are the token endpoint's (oauth/routes.ts runnerOf names this object for a
 // session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-alto-session-call).
 import { appRunner, keptDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
@@ -30,7 +30,7 @@ import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type Ses
 
 export type { CallRow, OpenFile } from "./session-core";
 
-/** What a custom connection a session uses is bound to (connections-account.ts): the person's account, for their sessions. */
+/** What a custom connection a session uses is bound to (connections/account.ts): the person's account, for their sessions. */
 const SESSION_CALLER = { app: SESSION_APP, declared: { custom: true as const } };
 
 /** How soon a session that couldn't be deleted is tried again. */
@@ -287,7 +287,7 @@ export class AgentSession extends DurableObject<Env> {
     return this.#core.hostGrant(owner, name);
   }
 
-  // --- OAuth, as a file's runner answers it (oauth-routes.ts runnerOf names this object for a session's grants)
+  // --- OAuth, as a file's runner answers it (oauth/routes.ts runnerOf names this object for a session's grants)
 
   platformAgentConsent(
     input: { user: string; client: string; name: string; kind: ClientKind; via: Via; resource: string; device?: string } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } }),

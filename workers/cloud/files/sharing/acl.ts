@@ -1,6 +1,6 @@
 // Who may open a cloud LiveWorker and how they got in: share links, the link each
 // grant came by, and the access events the app hears. Pure functions over
-// plain records; the AppRunner (worker.ts) keeps them in the LiveWorker's own kv.
+// plain records; the AppRunner (runtime/runner/app-runner.ts) keeps them in the LiveWorker's own kv.
 //
 // A link is a key that grants one role. The LiveWorker keeps only the key's hash
 // (to check a join) and derives the key itself from a secret of its own and

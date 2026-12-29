@@ -17,7 +17,7 @@
 //   DELETE /api/cloud/oauth/agents { app, lw, id }      ends one of their own
 //
 // A resource is a file's address, or a URL under it: its grants live on the file's runner. Or an agent session's MCP
-// server (/agents/<id>/mcp, agent-sessions.ts): its grants live on the session (AgentSession), which answers the same calls.
+// server (/agents/<id>/mcp, sessions/protocol.ts): its grants live on the session (AgentSession), which answers the same calls.
 import { ipKey } from "../../ip-key";
 import { appRunner, appStore, keptDid, storageDid } from "../did/did-alias";
 import { parseLiveWorkerId, type Role } from "../../../dashboard/src/lib/live-workers/model";

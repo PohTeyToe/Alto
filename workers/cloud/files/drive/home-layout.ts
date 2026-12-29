@@ -9,7 +9,7 @@ import { goneMark, onOwnHost } from "../../../dashboard/src/shell/home/home-icon
 // What is kept (home-icons.ts): nothing of a file or a folder on another host, whatever a device sends. And an
 // icon that was removed leaves its mark alone, "s|#…", with the time and no device: old devices are told by it, or one would bring it back.
 //
-// Pure over a Durable Object's SQL: it is in the person's Drive (worker.ts).
+// Pure over a Durable Object's SQL: it is in the person's Drive (owner.ts).
 
 export const HOME_LIMITS = {
   /** Records one Home holds, three for each icon on it. Removed ones count for nothing. */

@@ -705,7 +705,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const secrets: { rev: number; values: Record<string, string> } = await store.secrets();
     // One Worker per user too: its AI gateway serves that user's calls with their key.
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
-    // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
+    // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user, the role cap) is in the id.
     const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "alto-server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
     const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}${cap ? `:${cap}` : ""}`, async () => ({
       ...config,

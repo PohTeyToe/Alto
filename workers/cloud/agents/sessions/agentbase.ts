@@ -27,7 +27,7 @@
 //                                                           each session on this host (and any of the person's files,
 //                                                           in a session where the person turned on agents opening
 //                                                           files): it is a credential of the person's.
-// The Agents page's own (agent-sessions-routes.ts), on the person's browser session only: /agents/hosts, POST /agents
+// The Agents page's own (sessions/routes.ts), on the person's browser session only: /agents/hosts, POST /agents
 // { host, … }, /agents/<id>/trace.
 //
 // A host's session ends in Alto when the host says its agent ended.
@@ -57,7 +57,7 @@
 // session.take-back { id, writer, signature }; from it, session.question { id, question? }, approver.check { check? } and
 // session.answered { id, what, counted }.
 //
-// The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, agent-sessions-routes.ts): a socket tagged
+// The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, sessions/routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
@@ -79,7 +79,7 @@ import { UNCONFIRMED_OWNER } from "../../identity/auth/auth";
 import type { MembershipNow } from "../../identity/oauth/routes";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
-/** A page's watch of a host: the tag of its socket, the URL only agent-sessions-routes.ts asks for, and the header naming its owner. */
+/** A page's watch of a host: the tag of its socket, the URL only sessions/routes.ts asks for, and the header naming its owner. */
 const WATCH = "watch";
 export const WATCH_URL = "https://agentbase.internal/watch";
 export const WATCH_OWNER = "x-alto-watch-owner";
@@ -484,7 +484,7 @@ export class AgentbaseHost extends DurableObject<Env> {
 
   /**
    * The daemon's socket: its token, checked here. A newer socket replaces the one before. Or the owner's page's watch
-   * (WATCH_URL, which only agent-sessions-routes.ts makes, naming the signed-in person; the daemon's route passes its
+   * (WATCH_URL, which only sessions/routes.ts makes, naming the signed-in person; the daemon's route passes its
    * own request on, at its own path).
    */
   async fetch(request: Request): Promise<Response> {

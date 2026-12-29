@@ -1,4 +1,4 @@
-// What app code may fetch: the Gateway (workers/cloud/worker.ts) asks `checkEgress` before every request a
+// What app code may fetch: the Gateway (gateway.ts) asks `checkEgress` before every request a
 // LiveWorker or an app server sends, and sends it only when the answer is ok.
 //
 // - https on 443 only, to a hostname (never an IP literal), never Alto's own hosts or a private or special-use name;

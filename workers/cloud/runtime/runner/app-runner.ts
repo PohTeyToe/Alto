@@ -1123,7 +1123,7 @@ export class AppRunner extends DurableObject<Env> {
     return res;
   }
 
-  /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (alto drive rm, restore). Only the owner; shared people remove it from their Home instead. */
+  /** The shell's Delete, Restore and Delete forever, and a CLI's Delete and Restore (alto drive rm, restore). Only the owner; shared people remove it from their Home instead. */
   async #trashCall(request: Request, meta: Meta, call: string, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner can delete it.", 403);
@@ -1597,7 +1597,7 @@ export class AppRunner extends DurableObject<Env> {
     return { most: this.#kv.get<number>("guest-most") ?? GUEST.bytes, may: 0, need: 1, nth: Math.max(Date.now(), (this.#guestAccount()?.facet?.nth ?? 0) + 1) };
   }
 
-  /** Its owner's file tree (drive.ts), which names and places it. */
+  /** Its owner's file tree (drive/tree.ts), which names and places it. */
   #drive(meta: Meta) {
     return this.ctx.exports.Drive.getByName(meta.owner);
   }
@@ -3071,7 +3071,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The facet's own ask (worker.ts FacetAttach): a WebSocket event reached it with nothing attached, as one the runtime
+   * The facet's own ask (entrypoints.ts FacetAttach): a WebSocket event reached it with nothing attached, as one the runtime
    * started again on its own is, or a minute after it last asked. It is attached if it wasn't. False: the app may not
    * run (#facet), its facet is ended, and the event doesn't reach it.
    */
@@ -4893,7 +4893,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _storage { bytes }: Alto's prompt gave this file room for that many bytes of blobs, or App info took
    * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
-   * a frame (the shell's relay refuses it, workers/dashboard/src/runtime/backend/requests.ts shellOnlyCall). More room needs a build that declares
+   * a frame (the shell's relay refuses it, packages/protocol/src/shell-calls.ts shellOnlyCall). More room needs a build that declares
    * alto.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
    */
   async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
@@ -5337,7 +5337,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Host-owned sign-in (oauth-signin.ts): POST { op, client, input? } from the app's own origin with its DBAT token,
+   * Host-owned sign-in (oauth/sign-in.ts): POST { op, client, input? } from the app's own origin with its DBAT token,
    * never through the shell. The state is for anyone who may call the file; the rest is the owner's, in person (not a
    * CLI or an agent). A client the owner gives is kept by AppStore, sealed, and never handed back, its id included.
    */
@@ -5627,7 +5627,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _openweb { open }: Alto's prompt opened this file to the web, or App info or Files closed it. Only its
    * owner, and never with a CLI's token (an agent on the person's account doesn't open their file to the internet).
-   * App frames never reach it: the shell's relay refuses it, as it does Delete (workers/dashboard/src/runtime/backend/requests.ts, shellOnlyCall).
+   * App frames never reach it: the shell's relay refuses it, as it does Delete (packages/protocol/src/shell-calls.ts, shellOnlyCall).
    * Closing ends the webhook URL and every URL the file signed for good (opening again makes a new grant and a new
    * webhook URL), and the event streams the open web and signed URLs have open.
    */
@@ -5784,7 +5784,7 @@ export class AppRunner extends DurableObject<Env> {
    * The Share sheet's agents: GET lists the grants that can still be used, all of them for the owner
    * and a member's own for a member; DELETE { id } revokes one (the owner any, a member their own), which refuses its
    * tokens and closes what it has open. Only Alto's own sheet: never a CLI's or an agent's token, and never a frame
-   * (the shell's relay refuses it, workers/dashboard/src/runtime/backend/requests.ts shellOnlyCall).
+   * (the shell's relay refuses it, packages/protocol/src/shell-calls.ts shellOnlyCall).
    */
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
     if (call.via || call.agent) return fail("forbidden", "Agents are managed in Alto's Share sheet.", 403);

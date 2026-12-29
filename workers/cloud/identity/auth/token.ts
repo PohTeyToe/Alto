@@ -11,7 +11,7 @@
 //   payload { iss: "alto-cloud", sub: <user id>, aud: <app DID>,
 //             lbl: <origin label of the app DID>, iat, exp (iat + 1 h),
 //             name?, img? (the person's profile, for env.alto.profiles()),
-//             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts),
+//             via? ("cli": minted for a CLI's device login, workers/cloud/shell-entry.ts),
 //             cnf? ({ jkt }: the shell's key it is bound to, RFC 9449) }
 //
 // The shell's token is bound to a key its page made, whose private half can't

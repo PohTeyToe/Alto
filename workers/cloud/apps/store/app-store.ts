@@ -479,7 +479,7 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET open_web = ? WHERE class = ? AND name = ?`, open ? 1 : null, className, name);
   }
 
-  /** Whether anybody besides its owner is on a LiveWorker: who may open it by an address it had before (drive.ts MOVED). */
+  /** Whether anybody besides its owner is on a LiveWorker: who may open it by an address it had before (drive/tree.ts MOVED). */
   hasPeople(id: string): boolean {
     const ref = parseLiveWorkerId(id);
     return !!ref && this.ctx.storage.sql.exec(`SELECT 1 FROM grants WHERE class = ? AND name = ? LIMIT 1`, ref.name, ref.key).toArray().length > 0;
@@ -847,7 +847,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * The OAuth client `owner` gave this app on this host for host-owned sign-in (oauth-signin.ts), under the config name
+   * The OAuth client `owner` gave this app on this host for host-owned sign-in (oauth/sign-in.ts), under the config name
    * its definition gives the client id (`name`, "GOOGLE_CLIENT_ID"): { id, secret? }, sealed as the secrets are, bound to
    * this store, the person and the name, with the token URL and authorize origin it was given for. Undefined when none
    * was given.

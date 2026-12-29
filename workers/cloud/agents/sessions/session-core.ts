@@ -1,8 +1,8 @@
-// SessionCore: one agent session (agent-sessions.ts), wherever it runs. Alto Cloud runs it in a Durable Object per
+// SessionCore: one agent session (sessions/protocol.ts), wherever it runs. Alto Cloud runs it in a Durable Object per
 // session id (agent-session.ts AgentSession); a host runs it from the host kit on its own database. It keeps:
 //   - meta: its owner, name, URL, and when it ended;
-//   - its agents' OAuth grants (agents.ts AgentGrants), as a file keeps them: the token endpoint and revocation reach
-//     them by the session's id (in Cloud, oauth-routes.ts runnerOf);
+//   - its agents' OAuth grants (sharing/agent-grants.ts AgentGrants), as a file keeps them: the token endpoint and revocation reach
+//     them by the session's id (in Cloud, oauth/routes.ts runnerOf);
 //   - the files and connections open in it, each with its alias, role and the tools and events its MCP server listed;
 //   - its lane (SQLite): one sequence of events, so one cursor orders every open file's events. The files' events and
 //     the calls are kept to 1000 rows and 16 MB, the session's own (the person's messages) to 200 of theirs beside them.
@@ -259,7 +259,7 @@ interface UpEvent {
 
 /**
  * A file open in the session, or (kind "connection") one of the person's custom connections: its server's MCP, reached
- * through Alto's connection egress (connections-account.ts), which adds the key or sign-in.
+ * through Alto's connection egress (connections/account.ts), which adds the key or sign-in.
  */
 export interface OpenFile {
   kind?: "connection";
@@ -280,7 +280,7 @@ export interface OpenFile {
    * the app does with the role it is told. A file the person themself only views has no such cut: what a viewer may do there is the app's.
    */
   viewing?: true;
-  /** Its app knows the session by an id of its own (agent-sessions.ts sessionIdIn). None: opened before there were any, by the session's. */
+  /** Its app knows the session by an id of its own (sessions/protocol.ts sessionIdIn). None: opened before there were any, by the session's. */
   own?: true;
   /** The agent that opened it (files.open), by its name; none: the person did. */
   by?: string;
@@ -509,7 +509,7 @@ export class SessionCore {
 
   /**
    * Opens one of the person's custom connections for their sessions (SessionPlace connections; in Cloud,
-   * connections-account.ts, app SESSION_APP): its server's MCP, its tools as <alias>.<tool>, through the place's egress.
+   * connections/account.ts, app SESSION_APP): its server's MCP, its tools as <alias>.<tool>, through the place's egress.
    */
   async openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     const m = this.#live();
@@ -908,7 +908,7 @@ export class SessionCore {
     return { grant: made.grant, refresh: r.refresh };
   }
 
-  // --- OAuth, as a file's runner answers it (oauth-routes.ts runnerOf names this object for a session's grants)
+  // --- OAuth, as a file's runner answers it (oauth/routes.ts runnerOf names this object for a session's grants)
 
   async platformAgentConsent(input: {
     user: string;

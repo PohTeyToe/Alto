@@ -1,4 +1,4 @@
-// Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (worker.ts) sends each notice of
+// Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (files/sharing/inbox.ts) sends each notice of
 // an app the person allowed to every device they turned notifications on for (workers/dashboard/src/lib/push.ts), and
 // the shell's service worker shows it (workers/dashboard/src/sw.js). The payload is encrypted to its device (RFC 8291,
 // in RFC 8188's aes128gcm), so a push service carries only ciphertext, and Alto signs for it with its VAPID key

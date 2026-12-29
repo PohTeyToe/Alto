@@ -1,7 +1,7 @@
 // Handles: each person's unique, URL-safe name on this host, the one other people
 // invite them by and the first segment of their files' paths. The id stays what the platform keys
 // everything by; a handle only points at it, and can change, once every RENAME_MS. A handle is never someone else's
-// after: files' addresses, git remotes and apps' DIDs still name it, and go on (worker.ts Directory userOf).
+// after: files' addresses, git remotes and apps' DIDs still name it, and go on (directory.ts userOf).
 //
 // A person's first sign-in claims one from their email's local part ("simon@…" → "simon", then "simon-2", …), which the
 // auth adapter derives (handleFrom).
@@ -9,7 +9,7 @@
 // The Directory also keeps each person's latest sign-in membership (noteMembership): staff, email, whether it's
 // verified, and their orgs. The email is kept because, while Alto is for members only, an agent's refresh has no
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
-// from a handle. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
+// from a handle. Pure over a Durable Object's SQL (one Directory for the host, directory.ts).
 import type { Sql } from "../../files/drive/tree";
 import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../../../dashboard/src/lib/handles";
 import { isKeptBack, namesOf, plainName } from "./public-names";
@@ -45,7 +45,7 @@ export interface About {
 export class Directory {
   readonly #team: Set<string>;
 
-  /** `team`: names only Alto's team may take (worker.ts Env ALTO_TEAM_NAMES). `secret`: the cloud's first (ai-keys.ts firstSecret), so nobody finds a deleted account's handle by hashing names (#hashOf). */
+  /** `team`: names only Alto's team may take (platform/config.ts Env ALTO_TEAM_NAMES). `secret`: the cloud's first (ai-keys.ts firstSecret), so nobody finds a deleted account's handle by hashing names (#hashOf). */
   constructor(private readonly sql: Sql, team = "", private readonly secret: () => string | undefined) {
     this.#team = namesOf(team);
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
@@ -104,7 +104,7 @@ export class Directory {
 
   /**
    * Whether the person is a member now, by their latest sign-in (or accounts' latest answer) and today's extra members: what an agent's refresh asks
-   * (oauth-routes.ts membershipNow). Undefined for someone with nothing kept yet: unknown, and when accounts can't answer either,
+   * (oauth/routes.ts membershipNow). Undefined for someone with nothing kept yet: unknown, and when accounts can't answer either,
    * the refresh is refused for now (a retryable 503) and the grant is kept.
    */
   memberNow(user: string, extraMembers: string): boolean | undefined {

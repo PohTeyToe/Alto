@@ -44,7 +44,7 @@ export const RESERVED_METHODS = [
 const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
 /**
- * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (worker.ts FacetAttach):
+ * The key, in an attach-first facet's Worker Loader env, of its link to its supervisor's attach (entrypoints.ts FacetAttach):
  * attach() makes the supervisor attach it if nothing is, or answer false: its app may not run (app-runner.ts platformAttach). Not a
  * secret's name (those are upper case), and kept out of the env the app's class gets.
  */

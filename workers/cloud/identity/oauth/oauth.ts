@@ -157,7 +157,7 @@ export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefine
 /**
  * How the client `clientId` reaches the resource with these path segments, as the app sees it: what one of Alto's own
  * clients says, else a git resource (…/<name>.git or under it) as git and anything else as mcp. The one rule, for the
- * consent routes (viaFor) and for a stored grant as it is read (agents.ts).
+ * consent routes (viaFor) and for a stored grant as it is read (sharing/agent-grants.ts).
  */
 export function grantVia(clientId: string, segments: readonly string[]): Via {
   const own = clientVia({ client_id: clientId });
@@ -314,7 +314,7 @@ export const isLoopback = (u: URL) => u.protocol === "http:" && LOOPBACK.has(u.h
 
 /**
  * A redirect URI a client may register: https, or http on a loopback host; no fragment, no credentials. Only Alto's
- * own clients return to Alto's own hosts (oauth-routes.ts authorizeRequest).
+ * own clients return to Alto's own hosts (oauth/routes.ts authorizeRequest).
  */
 function checkRedirectUri(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.length > 2048) return undefined;

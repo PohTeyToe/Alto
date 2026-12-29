@@ -4,6 +4,7 @@ import { DriveError, ROOT, Tree, type Departure, type DriveFile, type Folder } f
 import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import type { Env } from "../../platform/config";
 
+// Drive: one person's file tree here (tree.ts). The AppStores stay the truth for which files exist. And their Home
 // (home-layout.ts), with a socket for each of their browsers that hears when it changed.
 
 const HOME = "home";
@@ -64,7 +65,7 @@ export class Drive extends DurableObject<Env> {
       return d ? { ...d, ...(path ? { path } : {}) } : null;
     });
   }
-  /** The file a URL path reaches and the path inside it (drive.ts locate): a resource an agent names (workers/cloud/identity/oauth/oauth.ts). */
+  /** The file a URL path reaches and the path inside it (drive/tree.ts locate): a resource an agent names (workers/cloud/identity/oauth/oauth.ts). */
   locate(segments: string[]) {
     return this.#tree.locate(segments) ?? null;
   }
@@ -84,7 +85,7 @@ export class Drive extends DurableObject<Env> {
   handOver(app: string, id: string) {
     this.#tree.handOver(app, id);
   }
-  /** The files that had this address before (drive.ts movedFrom). */
+  /** The files that had this address before (drive/tree.ts movedFrom). */
   movedFrom(segments: string[]) {
     return this.#tree.movedFrom(segments);
   }

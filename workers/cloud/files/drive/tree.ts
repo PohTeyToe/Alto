@@ -5,7 +5,7 @@ import { fileName } from "../../../dashboard/src/lib/shown-name";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../../../dashboard/src/lib/live-workers/model";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
-// role in them and what is in Trash; this only places and names them. One Drive per person (worker.ts).
+// role in them and what is in Trash; this only places and names them. One Drive per person (owner.ts).
 //
 // Names work like a filesystem's: unique within a folder by name alone (no extension, no type; case doesn't
 // count), and files and folders share that namespace, since a path names either. Making a file never fails on
@@ -25,7 +25,7 @@ export const ROOT = "";
 const DRIVE_LIMITS = {
   folders: 1000,
   name: 120,
-  /** Folders deep: what a file's address and the shell's folder paths read (shell-entry.ts, app-files.ts). */
+  /** Folders deep: what a file's address and the shell's folder paths read (shell-entry.ts, files/app-scope.ts). */
   depth: 64,
 };
 

@@ -2,7 +2,7 @@
 // the calling user's own AI key (workers/cloud/ai/account.ts) and budgets. An app's server code keeps the AI
 // SDK's stock gateway provider (`streamText({ model: "openai/gpt-5" })`, as
 // on Vercel); its runtime sets AI_GATEWAY_API_KEY to ALTO_GATEWAY_KEY, and
-// the app's outbound gateway (worker.ts, Gateway) answers requests to the
+// the app's outbound gateway (runtime/network/gateway.ts) answers requests to the
 // Vercel gateway host that carry it here.
 //
 // What @ai-sdk/gateway (4.x) sends, and what this answers:

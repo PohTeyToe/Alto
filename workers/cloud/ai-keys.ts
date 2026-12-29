@@ -41,7 +41,7 @@ export interface SealingEnv {
 /** The secret that seals. */
 export const aiKeysSecret = (env: SealingEnv): string | undefined => env.ALTO_AI_KEYS_SECRET || env.APPOS_AI_KEYS_SECRET;
 
-/** worker.ts log's shape: this file imports nothing of the Worker's. */
+/** platform/log.ts log's shape: this file imports nothing of the Worker's. */
 const note = (event: string, fields: Record<string, unknown>) => console.log(JSON.stringify({ src: "alto-cloud", event, ...fields }));
 
 interface SealingKey {
@@ -49,7 +49,7 @@ interface SealingKey {
   key: CryptoKey;
 }
 
-// Kept as the keys once imported, never as a promise another request awaits (workers/cloud/worker.ts platformKeys, AUI-706).
+// Kept as the keys once imported, never as a promise another request awaits (workers/cloud/identity/keys.ts platformKeys, AUI-706).
 const imported = new Map<string, SealingKey>();
 
 /** Names a secret without telling anything of it: the first 8 hex digits of a hash over its 32 random bytes. */

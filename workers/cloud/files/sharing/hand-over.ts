@@ -14,7 +14,7 @@
 // as its owner (env.alto.oauth), and one whose app fills an OS role for its owner (roles.ts), like the AI gateway's, whose
 // keys lie in it readable. What the owner added for it goes: their connections, and what the app sealed no longer opens
 // (seal-key.ts). Agents come off: each knows the file by its address, which starts with its owner's handle; that address
-// stays the file's (drive.ts MOVED). It is closed to the web unless the new owner says it stays open. What an app itself
+// stays the file's (drive/tree.ts MOVED). It is closed to the web unless the new owner says it stays open. What an app itself
 // kept of its owner's in the file goes with it: Alto can't see that, and says so before.
 import { appRunner, didBatch, storageDid } from "../../identity/did/did-alias";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";

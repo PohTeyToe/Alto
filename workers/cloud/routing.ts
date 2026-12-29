@@ -16,7 +16,7 @@
 //   /v1/actor/cloud-<Class>-<key>/<rest>  one LiveWorker
 //   /v1/server/<rest>                  the app's alto.server module (its server Worker), as /<rest>
 // <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _join, _invitation (what a link gives, before a join), _rpc,
-// _info, _upgrade, _oauth (the app's own sign-in, oauth-signin.ts); the shell's _delete, _restore, _purge, _openweb, _agents, _storage,
+// _info, _upgrade, _oauth (the app's own sign-in, oauth/sign-in.ts); the shell's _delete, _restore, _purge, _openweb, _agents, _storage,
 // _fork (a copy of the file, fork.ts), _export (a copy to download, export.ts), _blank (whether New may hand this draft out again); a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
 //                                      its owner opened it (workers/dashboard/src/lib/address.ts)
