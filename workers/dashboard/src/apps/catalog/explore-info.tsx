@@ -9,7 +9,7 @@ import "alto-ui/app-info.css?scoped=app-info";
 import { ago } from "alto-ui/ago";
 import { AppInfo, AppInfoSkeleton, AppPicture, Fact, sentence, type Thing } from "alto-ui/app-info";
 import { answerWith, askFor, canSay, customLimitText, onSaid, readTools, type ListedApp } from "alto-ui/app-info/says";
-import { shownExtension } from "alto-ui/file-kinds";
+import { extOf } from "../../components/file-name";
 import { formatSize } from "alto-ui/files";
 import { SkeletonReveal } from "alto-ui/kit";
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
@@ -111,7 +111,7 @@ function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (
       return {
         id: f.key,
         name: f.title,
-        ext: shownExtension({ ext: f.app.extension }, f.title),
+        ext: extOf(f),
         picture: <AppPicture app={f.app} size={18} />,
         end: known ? sentence(known) : f.draft ? "Draft" : hostLabel(f.host),
         onPress: () => open(f),

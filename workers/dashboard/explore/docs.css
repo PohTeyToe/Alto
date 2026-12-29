@@ -799,6 +799,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 14px;
+    /* After the shell's first buttons, where they lie over the page (layout.tsx --nav-room). */
+    padding-left: max(0px, calc(var(--nav-room, 0px) - 14px));
   }
   .ex-chapters .ex-docs-back {
     align-self: center;
@@ -836,7 +838,7 @@
     gap: 8px;
     min-height: 44px;
     box-sizing: border-box;
-    padding-inline: 22px 12px;
+    padding-inline: max(22px, calc(var(--nav-room, 0px) + 8px)) 12px;
     background: var(--ground);
     border-bottom: 1px solid var(--line-strong);
     font: var(--text-body-strong);

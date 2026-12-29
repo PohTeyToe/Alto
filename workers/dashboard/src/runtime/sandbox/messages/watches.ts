@@ -18,6 +18,8 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
   let unwatchAgents: (() => void) | undefined;
   const agentsWatch: AgentsWatch = {
     watch: (file, first) => {
+      // The sessions were read first, and the frame may have closed meanwhile: nothing would stop it.
+      if (signal.aborted) return;
       unwatchAgents?.();
       unwatchAgents = watchAgents(file, first, (sessions) => post({ type: "alto:agents", sessions }));
     },

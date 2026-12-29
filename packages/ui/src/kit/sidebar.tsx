@@ -85,7 +85,7 @@ export function Sidebar({ label, name, end, nav, last, foot, children }: { label
   };
   return (
     <PreviewsHere value={previews}>
-      <nav ref={root} className="sidebar" aria-label={label} onPointerDown={previews.hide} onScrollCapture={scrolled}>
+      <nav ref={root} className="sidebar" aria-label={label} onPointerDown={previews.hide} onClick={previews.hide} onKeyDown={(e) => e.key === "Escape" && previews.hide()} onScrollCapture={scrolled}>
         {(name || end) && (
           <div className="sidebar-name">
             <span>{name}</span>

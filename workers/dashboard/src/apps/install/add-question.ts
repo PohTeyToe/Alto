@@ -136,7 +136,7 @@ export async function addFromLink(url: string): Promise<AppSummary | undefined |
  */
 export async function addAsked(found: Found, add: () => Promise<AppSummary>): Promise<AppSummary> {
   const { here } = await haveOf(found);
-  if (!here || isNewer(found, here)) return add();
-  await addedByPerson(here.id);
-  return here;
+  const app = !here || isNewer(found, here) ? await add() : here;
+  await addedByPerson(app.id);
+  return app;
 }

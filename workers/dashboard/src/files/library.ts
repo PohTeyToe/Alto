@@ -37,7 +37,7 @@ import { removeAppConfirm, removeAppsConfirm, type Eraser } from "./livefile/rem
 import { openWebTarget } from "./sharing/open-web-close.ts";
 import { removalOf, removeSaid } from "../lib/remove-app";
 import { triedInCloud } from "../lib/try-files";
-import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "../lib/public-apps";
+import { isBrowseApp, mayListFiles, neverOnHome, slotKeys } from "../lib/public-apps";
 import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../runtime/permissions/permissions";
 import { loadCloudAi } from "../lib/ai-account";
 import { limitOf, localSpent, setLimit } from "../lib/ai-budget";
@@ -109,7 +109,7 @@ interface ListedApp {
   added: number;
   /** It is on Home. A file or a folder that is says so too. */
   onHome?: true;
-  /** Home has no icon for it, and none can be put there (public-apps.ts TUCKED). */
+  /** Home has no icon for it, and none can be put there (public-apps.ts neverOnHome). */
   tucked?: true;
   /** What takes it away: `REMOVE`. A file says so too where that isn't Delete: "leave" is `LEAVE`, "remove" its delete from this device alone. */
   drop: "remove";
@@ -148,8 +148,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
   const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
   const off = new Set(home.hidden);
   const slots = slotKeys(apps);
-  const tucked = (a: AppSummary) => TUCKED.has(slots.get(a.id) ?? "");
-  const on = (a: AppSummary) => !tucked(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
+  const on = (a: AppSummary) => !neverOnHome(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
     const listed = listedAs(read, a);
     const from = listed?.from ?? (made.has(a.id) ? "draft" : listed && a.source && FROM[a.source.kind]);
@@ -171,7 +170,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
     added: a.addedAt,
     // A file-based one opens on its start page, any other on its file or itself (files/opening/open-app.ts whereAppOpens).
     startPage: !!a.extension,
-    ...(on(a) ? { onHome: true as const } : tucked(a) ? { tucked: true as const } : {}),
+    ...(on(a) ? { onHome: true as const } : neverOnHome(a) ? { tucked: true as const } : {}),
     drop: "remove" as const,
     ...(forkRefusal(a) ? {} : { forkable: true as const }),
     ...(worksOutside(a) ? { noExport: true as const } : {}),

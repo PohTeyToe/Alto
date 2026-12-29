@@ -149,5 +149,5 @@ export interface HostFolder extends CloudFolder {
 
 /** A folder's names from its host's top (["Work", "Plans"]): none at the top or for a folder it doesn't know. */
 export function folderNames(folders: readonly HostFolder[], id: string | undefined, host: FileHost = CLOUD): string[] {
-  return id ? pathTo({ folders }, host, id).slice(-64).map((f) => f.name) : [];
+  return id ? pathTo({ folders }, host, id).map((f) => f.name) : [];
 }

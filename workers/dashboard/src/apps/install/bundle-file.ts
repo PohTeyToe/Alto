@@ -48,14 +48,17 @@ export async function installFromFile(file: File): Promise<{ app: AppSummary; ad
   const here = await alreadyHere(bytes);
   const input = new Uint8Array(bytes);
   const moved = here && isSigned(input) && parseSignedBundle(input).did !== here.bundleId;
+  // Brought by a link before, it is one they added now.
+  const theirs = async (id: string) => (await import("../../lib/first-open")).addedByPerson(id);
   if (here && (moved || !here.problem)) {
-    // Brought by a link before, it is one they added now.
-    await (await import("../../lib/first-open")).addedByPerson(here.id);
+    await theirs(here.id);
     return { app: summarize(here), added: false };
   }
   // A file is as good as a link to it: one of an app offered to the team alone is refused the same.
   if (!here && isSigned(input)) await offered(parseSignedBundle(input).did);
-  return { app: here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source), added: true };
+  const app = here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source);
+  await theirs(app.id);
+  return { app, added: true };
 }
 
 /**

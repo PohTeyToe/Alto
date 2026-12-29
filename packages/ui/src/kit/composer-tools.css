@@ -49,6 +49,11 @@
     inset: -8px -6px;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .composer-tools > span {
+    animation: none;
+  }
+}
 @keyframes composer-in {
   from {
     opacity: 0;

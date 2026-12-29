@@ -230,7 +230,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     new IntersectionObserver((told) => {
       const now = told.at(-1)!;
       // Or its first screen is, where the page scrolls past that itself.
-      inSight = now.isIntersecting || now.boundingClientRect.bottom <= 0;
+      inSight = now.isIntersecting || (scrollY > 0 && now.boundingClientRect.bottom <= 0);
       if (inSight) return back();
       firstHidden = Math.min(firstHidden, now.time);
       leave();

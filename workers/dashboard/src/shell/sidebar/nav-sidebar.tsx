@@ -253,7 +253,7 @@ function NavMenu({ onClose, onNew, onPage }: { onClose: () => void; onNew: () =>
             </span>
           </a>
         ))}
-        {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one. */}
+        {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one, nor is Show more, which keeps its press to itself. */}
         <div
           className={`${navLook} text-[length:16px]! leading-[22px]! [&_.sidebar-item>:is(a,button)]:h-10! [&_.sidebar-item>:is(a,button)]:rounded-[10px]! [--sidebar-pad:16px] [&_.sidebar-item>button]:border-0 [&_.sidebar-item>button]:bg-transparent [&_.sidebar-item>button]:[font:inherit] [&_.sidebar-item>.sidebar-end]:top-1.5! [&_.sidebar-end]:opacity-100!`}
           onClick={(e) => (e.target as Element).closest(".sidebar-item > :is(a, button):not([aria-expanded])") && onClose()}
@@ -509,7 +509,7 @@ const dayOf = (at: number, now: number) => {
 
 /**
  * The sidebar's sections, each folded by its name and kept so, Pinned, Files and Apps only while there is something for them. Pinned: what the person pinned. Files: their folders
- * and files as a tree (file-tree.tsx), what is pinned too, as that is where it is. Apps: the ones on their Home, in its order, each, while Files is off,
+ * and files as a tree (file-tree.tsx), what is pinned too, as that is where it is. Apps: the ones they added, in Home's order and also while hidden from it, each, while Files is off,
  * with its files folded under it. Recents, off until it is picked, as its files are in Files: the files and the apps being made (drafts) they had open or worked on last, the last changed
  * first, each with its app's icon, as in Library, and an app only opened, not added (lib/brought.ts). Opening one doesn't move it: only a change to it does. The assistant keeps its conversations itself.
  * Under the pointer all but Pinned have Filter and sort, which also says which sections show, and each row More. `Section`: what a section is drawn as, the sidebar's or a fold of the phone's menu.
@@ -899,7 +899,7 @@ function Sections({ Section = SidebarSection }: { Section?: (props: { label: str
           {ready && own.length === 0 && <p className={hint}>Nothing matches.</p>}
           {ownShown.map(appRows)}
           {!appsView.all && own.length > APPS && (
-            <SidebarItem media={<Icon name="more-horizontal" />} onClick={() => setAppsView({ ...appsView, all: true })}>
+            <SidebarItem media={<Icon name="more-horizontal" />} onClick={(e) => (e.stopPropagation(), setAppsView({ ...appsView, all: true }))}>
               Show {own.length - APPS} more
             </SidebarItem>
           )}

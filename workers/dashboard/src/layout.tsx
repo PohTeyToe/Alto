@@ -410,6 +410,8 @@ export function Layout() {
   // Beside an open panel the page keeps to the room that is left: up to a flat sidebar's line, and 8px from a card.
   const besideNav = nav.open ? nav.width + (sidebarFloating ? 16 : 0) : 0;
   const besideChat = sidebar.panel ? sidebar.width + 16 : 0;
+  // The sidebar's outer side is past the window's safe area, which the page adds itself: what is beside it in the shell adds it here.
+  const afterNav = nav.open ? (sidebarFloating ? `calc(${nav.width + 8}px + max(8px, var(--safe-left)))` : `calc(${nav.width}px + var(--safe-left))`) : 0;
   const moreFits = useWindowOf(besideNav + besideChat + moreWidth + 16 + PAGE_LEAST);
   const panelsAreCards = useSyncExternalStore(onThemeChanged, panelsFloat);
   const moreTakes = more.open && !sidebar.phone && moreFits ? roomOf(moreWidth, panelsAreCards) : 0;
@@ -483,7 +485,7 @@ export function Layout() {
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: first in it is a menu button (nav-sidebar.tsx NavMenu), which has the pages too, then Home, Search is at its end, and what is in the row is 36px. */}
         {/* What the pointer rests on: under the bar once that is in, so the pointer never leaves both on the way. */}
-        {barHides && <div className="top-edge absolute top-0 right-0 z-10 h-1.5" style={{ left: besideNav }} onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
+        {barHides && <div className="top-edge absolute top-0 right-0 z-10 h-1.5" style={{ left: afterNav }} onPointerEnter={(e) => e.pointerType === "mouse" && onTop(true)} onPointerLeave={() => onTop(false)} aria-hidden />}
         {/* The window's first buttons while the sidebar is shut, before the tabs: its toggle, Back and Forward (history-buttons.tsx) and Home, with its name, lit while that is where the person is; and Search (quick-open.tsx) while the header, which has it at its end, is one that is put away. The sidebar has them itself (nav-sidebar.tsx), open or peeking in, and these are out of sight then; but till the pointer has left the toggle a press is still the toggle's, not one of what came in over it. A phone has its own, in the header. */}
         {!NATIVE_BAR && !sidebar.phone && (
           <div
@@ -502,7 +504,7 @@ export function Layout() {
           </div>
         )}
         {!NATIVE_BAR && (
-          <header style={{ left: besideNav }} className={`header absolute top-0 right-0 z-10 h-[var(--bar-h)] motion-safe:[transition:left_300ms_var(--kit-ease),translate_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
+          <header style={{ left: afterNav }} className={`header absolute top-0 right-0 z-10 h-[var(--bar-h)] motion-safe:[transition:left_300ms_var(--kit-ease),translate_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
             <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] ${sidebar.phone ? "pl-[max(8px,env(titlebar-area-x,0px),var(--safe-left))]" : "pl-2 motion-safe:[transition:margin_300ms_var(--kit-ease)]"} ${titleBar ? `${windowDrag} ${windowEnd}` : ""}`} style={{ marginLeft: sidebar.phone || nav.open ? 0 : `calc(max(8px, env(titlebar-area-x, 0px), var(--safe-left)) + ${navRoom - 10}px)` }}>
               {sidebar.phone && (

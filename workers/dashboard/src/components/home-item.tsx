@@ -3,7 +3,7 @@ import { onAppsChanged } from "../apps/records/store";
 import type { AppSummary } from "../apps/records/model";
 import { appOnHome } from "../shell/home/actions";
 import { getHomeLayout } from "../shell/home/layout";
-import { TUCKED, slotKeys } from "../lib/public-apps";
+import { neverOnHome, slotKeys } from "../lib/public-apps";
 import { failed, say } from "../lib/say";
 import { shownName } from "../lib/shown-name";
 import { MenuItem } from "./menu";
@@ -26,7 +26,7 @@ export function useHomeItem(): (app: AppSummary) => ReactNode {
   }, []);
   return (app) => {
     const slot = slotKeys([app]).get(app.id);
-    if (!hidden || app.brought || (slot && TUCKED.has(slot))) return null;
+    if (!hidden || app.brought || neverOnHome(app)) return null;
     const on = !hidden.some((key) => key === app.id || key === slot);
     const name = shownName(app.name, app.bundleId);
     return (

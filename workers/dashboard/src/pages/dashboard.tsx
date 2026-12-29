@@ -630,7 +630,10 @@ export function Dashboard() {
   // (apps/apps/src/select.ts everyApp): an app, one that isn't here until its first open, one of the shell's own. None
   // can before it is known whose Home it is (asGuest).
   pickable.current = asGuest ? [] : layout.filter((id) => icons.has(id));
-  const selected = pickable.current.filter((id) => picked.includes(id));
+  // By their keys now: an app that finished installing has its own.
+  const pickedNow = picked.map((id) => names.get(id) ?? id);
+  const togglePick = (key: string) => setPicked(pickedNow.includes(key) ? pickedNow.filter((id) => id !== key) : [...pickedNow, key]);
+  const selected = pickable.current.filter((id) => pickedNow.includes(id));
   /** Whether Remove is for all the picked ones: any app, here or not. A file or a folder (HomePin) has its own. */
   const removable = selected.every((id) => appOf(id) || standsIn(id));
 
@@ -668,7 +671,7 @@ export function Dashboard() {
   const iconsAt = (keys: string[]) =>
     keys.flatMap((k) => {
       if (!icons.has(k)) return [];
-      const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
+      const choose = pickable.current.includes(k) ? () => togglePick(k) : undefined;
       return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
   /** What the tips' top tip has Home put up (shell/home/tips.tsx `shows`): its drop prompt, for Drop an app file. */
@@ -932,7 +935,7 @@ export function Dashboard() {
             <MenuItem icon="view-off" onClick={() => hideIcons([menuKey])}>Hide from Home</MenuItem>
           )}
           {pickable.current.includes(menuKey) && (
-            <MenuItem icon={selected.includes(menuKey) ? "cancel-01" : "cursor-02"} onClick={() => setPicked((was) => (was.includes(menuKey) ? was.filter((id) => id !== menuKey) : [...was, menuKey]))}>
+            <MenuItem icon={selected.includes(menuKey) ? "cancel-01" : "cursor-02"} onClick={() => togglePick(menuKey)}>
               {selected.includes(menuKey) ? "Deselect" : "Select"}
             </MenuItem>
           )}

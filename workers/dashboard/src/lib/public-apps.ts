@@ -98,6 +98,8 @@ export const slotKeys = (apps: readonly { id: string; bundleId?: string }[]): Ma
       return here ? [[here.id, key] as const] : [];
     }),
   );
+/** Whether Home never has an icon for this app here: Chat and Explore are Alto's own places, and those of TUCKED are in Browse alone. */
+export const neverOnHome = (app: { id: string; bundleId?: string }): boolean => app.bundleId === CHAT_ENTRY.id || isExploreApp(app.bundleId) || TUCKED.has(slotKeys([app]).get(app.id) ?? "");
 /** What the key of the icon of an app a signed-out Home started with (STARTERS) begins with, before the app's DID. */
 export const STARTER = "starter:";
 /** That key for the app `did`: by the oldest DID it had, so where it was put, and that it was taken off, outlast its move. */

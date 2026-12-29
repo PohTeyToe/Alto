@@ -46,7 +46,7 @@ export function HistoryButton({ history, onPick, onLeave }: { history: History; 
               <MenuSeparator />
               <MenuItem
                 icon="history"
-                description="Only in this browser. Opens in a tab."
+                description="In this browser. Opens in a tab."
                 onClick={() => {
                   onLeave();
                   navigate("/chat");
