@@ -1,6 +1,6 @@
 // New, in a panel beside an app's start page (StartPane.tsx): the file's name, and where it is kept, where there is a
 // choice of it: the hosts there are, and in the cloud a folder. With no name and no folder it is what New makes
-// anywhere (lib/files.ts newOf), a draft for an app whose files start as one.
+// anywhere (files/create.ts newOf), a draft for an app whose files start as one.
 import { useId, useState } from "react";
 import { Button } from "../../components/Button";
 import { HostIcon } from "../../components/Glyph";

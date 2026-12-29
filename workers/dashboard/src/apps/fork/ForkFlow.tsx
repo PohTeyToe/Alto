@@ -13,7 +13,7 @@ type Ask = { title: string; text: string; action: string; decline?: string; run:
 /**
  * `start(app, open)`: asks, then forks; it answers whether it was forked (false: the person cancelled), and rejects when
  * that fails. The fork then goes to `open`, by the tab id to go to: at once, with the files offer over it, but an app
- * whose first open makes a file (files.ts openMakesFile) only after the offer is answered, so it opens on the copies of
+ * whose first open makes a file (files/opening/open-app.ts openMakesFile) only after the offer is answered, so it opens on the copies of
  * the person's own and not on an empty one beside them. `onError`: the files couldn't be copied, or the fork couldn't open.
  * Render `dialog`.
  */

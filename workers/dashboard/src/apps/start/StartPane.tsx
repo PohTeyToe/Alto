@@ -324,7 +324,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
     if (!active || onPick || !app || !own || waiting.length || busy || autoOpened.current) return;
     if (needsAccount) return setStays(true);
     autoOpened.current = true;
-    // One that isn't file-based is here only for want of an account (files.ts newFile): with one, it opens as Home opens it.
+    // One that isn't file-based is here only for want of an account (files/create.ts newFile): with one, it opens as Home opens it.
     if (!app.extension) return run(async () => (await openApp(app.id)) ?? null, true);
     // Back came to the page: it is what they want to see. `listError`: a host didn't answer, and may have some.
     if (!pickedHere(state) && !own.length && !listError && openMakesFile(app) && (where === CLOUD || where === DEVICE)) run(() => newOf(app), true);

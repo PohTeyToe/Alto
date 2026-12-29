@@ -93,7 +93,7 @@ function fileName(source: AppSource) {
 /**
  * Brings an app's code in. A signed bundle whose id is already here updates
  * that app instead, so its origin and data stay.
- * It makes no file: opening the app does (src/lib/files.ts).
+ * It makes no file: opening the app does (src/files/opening/open-app.ts).
  */
 export async function installBundle(bytes: ArrayBuffer, source: AppSource, { opened }: { opened?: Opened } = {}): Promise<AppSummary> {
   const input = new Uint8Array(bytes);

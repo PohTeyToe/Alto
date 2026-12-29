@@ -170,7 +170,7 @@ export interface LaunchHandlers {
 
 /**
  * sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in.
- * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (files.ts keepsFilesOnHosts).
+ * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (files/create.ts keepsFilesOnHosts).
  * needs-start: a link brought the app, and it asked for a file before the person's first press (first-open.ts).
  * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
  */

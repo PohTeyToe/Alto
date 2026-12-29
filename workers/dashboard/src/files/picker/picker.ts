@@ -290,7 +290,7 @@ export async function createAnyFile(at: { host: string; folder: string }): Promi
 /** The name typed in New as the file's title on this device, so the app sees it (alto.liveFile()); none when it is the app's own. */
 const titled = (app: Pick<InstalledApp, "name">, name?: string): { title?: string } => (name && name !== app.name ? { title: name } : {});
 
-/** What an app that keeps its files on hosts alone (files.ts keepsFilesOnHosts) says to someone signed out, beside Sign in. */
+/** What an app that keeps its files on hosts alone (files/create.ts keepsFilesOnHosts) says to someone signed out, beside Sign in. */
 export const accountNeeded = (app: Pick<InstalledApp, "name">) =>
   liveWorkerHosts().length ? `${app.name} needs an ${CLOUD_NAME} account for this.` : `${app.name} keeps its files in your account. Sign in or create one.`;
 

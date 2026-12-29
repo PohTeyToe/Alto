@@ -113,7 +113,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
   const latest = own[0];
   const update = app.updates?.available;
   const icon = <AppIcon name={app.name} icon={app.icon} appKey={app.key} />;
-  /** Whether the person keeps files in it (alto.extension, as src/lib/files.ts opens it): the others are only opened. */
+  /** Whether the person keeps files in it (alto.extension, as src/files/opening/open-app.ts opens it): the others are only opened. */
   const keeps = !!app.extension;
   /**
    * Everything that can be done with this app, the likeliest first, each in the app's own terms: what starts it (a new

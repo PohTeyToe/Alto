@@ -159,12 +159,12 @@ export async function cloudRequest(
   }
   switch (msg.type) {
     case "alto:new-grain": {
-      // alto.newLiveFile(): New, as the app's start page has it (files.ts newOf). Opens in its own tab.
+      // alto.newLiveFile(): New, as the app's start page has it (files/create.ts newOf). Opens in its own tab.
       const at = window.location.pathname;
       const id = await newOf(current);
       if (!id) throw new CloudError("cancelled", "No file was made.");
       const made = await getLiveFile(id);
-      // Signed out, an app that keeps its files on hosts alone (files.ts newFile).
+      // Signed out, an app that keeps its files on hosts alone (files/create.ts newFile).
       if (!made) throw new CloudError("signed-out", accountNeeded(current));
       // Not over another tab the person went to while it was made: the app gets the file either way.
       if (window.location.pathname === at) open(made.id);

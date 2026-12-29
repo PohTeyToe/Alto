@@ -126,7 +126,7 @@ export function useLongPress() {
 
 /**
  * Home's apps. Opening an app goes into it, or to its start page for a file-based
- * app (src/lib/files.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
+ * app (src/files/opening/open-app.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
  * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
  * `skeleton`: the same grid as its skeleton, each icon, widget card and name a placeholder where it is, while the page
  * loads again (pages/Dashboard.tsx): nothing in it can be pressed.

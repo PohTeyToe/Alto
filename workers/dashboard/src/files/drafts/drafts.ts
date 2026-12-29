@@ -22,7 +22,7 @@ import { onTabsClosed, openAnywhere } from "../../shell/tabs/tabs";
 export const startsAsDraft = (app: InstalledApp): boolean => !!app.extension && !app.home && app.placement !== "server" && !app.remote && classesOf(app).length > 0;
 
 /**
- * The tabs whose files were drafts when last read, or were just made as one (files.ts newOf), kept on this device: such
+ * The tabs whose files were drafts when last read, or were just made as one (files/create.ts newOf), kept on this device: such
  * a page has its Save from its first paint, before its file or the cloud is read. The newest MOST of them. Every window
  * of Alto writes it, so it is read afresh each time, and a change in one is heard in the others (`storage`).
  */
