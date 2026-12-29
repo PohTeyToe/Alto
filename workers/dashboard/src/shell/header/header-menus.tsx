@@ -67,10 +67,9 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
   );
 }
 
-/** Where Alto is besides here, under Help. */
+/** Where Alto is besides here, under Help. GitHub is a row of the menu itself. */
 const SOCIALS = [
   ["Discord", DiscordLogo, DISCORD],
-  ["GitHub", GithubLogo, SOURCE],
   ["X", XLogo, X],
 ] as const;
 
@@ -89,7 +88,7 @@ function invite() {
  * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, which leads
  * to their page (/<handle>, pages/person.tsx), or Sign in to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
  * which opens them in a dialog (account/identity/accounts.tsx), and Settings; then Help, a menu beside this one with what is
- * new (whats-new.ts), `help`'s rows and where else Alto is, and Sign out. The page's corner opens it (AccountButton), and the
+ * new (whats-new.ts), `help`'s rows and where else Alto is, GitHub, and Sign out. The page's corner opens it (AccountButton), and the
  * sidebar's foot (nav-sidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
@@ -166,6 +165,9 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           Terms
         </MenuItem>
       </MenuSub>
+      <MenuItem icon={GithubLogo} end={web} onClick={leave(SOURCE)}>
+        GitHub
+      </MenuItem>
       {inCloud && (
         <MenuItem icon={Logout03Icon} onClick={signOutPressed}>
           Sign out
