@@ -1,5 +1,6 @@
 import type { Access } from "../../backend/access";
-import { accountNow, onAccount } from "../../../account/session";
+import { accountNow, isUnread, onAccount } from "../../../account/session";
+import { personHere } from "../../../account/person-here";
 import type { Role } from "../../../../../../packages/protocol/src/live-workers";
 import type { LiveFile } from "../../../files/livefile/records";
 import { tellRefused } from "../../../lib/guest";
@@ -24,21 +25,30 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
 }) {
   // What the backend calls last found about the person's access (onAccess).
   let problem: AccessProblem | null = null;
-  // Whether the frame's file has answered it, and the account it answered: refused as not on it since, that same account
-  // was taken off it (lost), where another account never was on it.
+  // Whether the frame's file has answered it, and whom: refused as not on it since, that same person was taken off it
+  // (lost), where another account never was on it. The sign-in's cookie says whom a file answers, and the file of somebody
+  // who was here before may answer while this page still reads who is signed in (account/early.ts). So the person is who is
+  // here (personHere: signed in, or here last until that is read), and whoever the sign-in then turns out to be (early).
+  // With the sign-in never read, here last stands at both ends: the same browser was let in, and then wasn't.
   let read = false;
-  let readAs: string | undefined;
-  const me = () => { const account = accountNow(); return account.status === "signed-in" ? account.user.id : undefined; };
+  let readAs: string | null | undefined;
+  let early = false;
+  /** Whether it isn't read yet (or couldn't be) who is signed in. */
+  const signInUnread = () => accountNow().status === "loading" || isUnread(accountNow());
   const unread = () => !read && !!liveFile?.actor && SHUT.has(problem);
   const found = (next: AccessProblem | null) => {
     if (next === problem) return;
     problem = next;
-    onAccess?.(next, unread(), startNow, next === "not-member" && readAs !== undefined && readAs === me());
+    onAccess?.(next, unread(), startNow, next === "not-member" && read && readAs === personHere());
   };
 
   // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
   let signedIn = accountNow().status === "signed-in";
   const offAccount = onAccount(() => {
+    if (early && !signInUnread()) {
+      early = false;
+      readAs = personHere();
+    }
     const was = signedIn;
     signedIn = accountNow().status === "signed-in";
     if (!signedIn || was) return;
@@ -87,7 +97,8 @@ export function frameAccess({ liveFile, embed, onAccess, onRestart, startNow, po
     }
     if (own && access.state === "ok") {
       read = true;
-      readAs = me();
+      readAs = personHere();
+      early = signInUnread();
     }
     // The cloud may not know for a moment what a draft may do: its page asks again (alto-ui's begun.ts openFile), and
     // nothing is said until that lasts.
