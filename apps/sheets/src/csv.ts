@@ -15,10 +15,16 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
   for (; i < text.length; i++) {
     const ch = text[i]!;
     if (quoted) {
-      if (ch !== '"') field += ch;
-      else if (text[i + 1] === '"') {
+      if (ch !== '"') {
+        field += ch;
+        continue;
+      }
+      const next = text[i + 1];
+      if (next === '"') {
         field += '"';
         i++;
+      } else if (separator === "," && next !== undefined && next !== "," && next !== "\r" && next !== "\n") {
+        throw new Error(`CSV row ${quoted} has text after a closing quote. Add a comma or line break, or end the file at the quote.`);
       } else quoted = undefined;
       continue;
     }
