@@ -46,7 +46,7 @@ export function start(given: Record<string, object>) {
   const load = (from: string, id: string): unknown => {
     if (/\.css$/.test(id)) return {};
     if (!/^(\.|\/|@\/)/.test(id)) {
-      const found = packages[id];
+      const found = Object.hasOwn(packages, id) ? packages[id] : undefined;
       if (found) return found;
       throw new Error(`${from} imports ${id}, which a sandbox doesn't have. It has react, react-dom, @ui-sdk/react and @hugeicons.`);
     }

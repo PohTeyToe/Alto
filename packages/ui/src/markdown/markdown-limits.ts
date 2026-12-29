@@ -82,7 +82,7 @@ export function counting(): (tag: string, spans?: number, floats?: boolean) => v
   let slow = 0;
   let places = 0;
   return (tag, spans = 1, floats = false) => {
-    slow += (SLOW[tag] ?? 0) + (floats ? FLOATS : 0);
+    slow += (Object.hasOwn(SLOW, tag) ? SLOW[tag]! : 0) + (floats ? FLOATS : 0);
     if (spans > 1) places += spans;
     if (++elements > ELEMENTS_MAX || slow > SLOW_MAX || places > SPANS_MAX) throw new Error(TOO_MUCH);
   };

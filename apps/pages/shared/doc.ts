@@ -201,6 +201,8 @@ const list = (value: unknown, what: string): unknown[] => {
 };
 const id = (value: unknown): string => {
   if (typeof value !== "string" || !ID.test(value)) throw new Error("A block's id is 1 to 64 letters, digits, - or _.");
+  // Blocks are looked up by it, and every object has these.
+  if (value in Object.prototype) throw new Error(`A block's id can't be ${value}. Make up another one.`);
   return value;
 };
 
@@ -542,6 +544,7 @@ export function readEdit(input: unknown, page: Page): Edit {
     for (const [path, text] of Object.entries(e.files as Record<string, unknown>)) {
       const problem = pathProblem(path);
       if (problem) throw new Error(problem);
+      if (path in Object.prototype) throw new Error(`A file can't be called ${path}. Give it another name.`);
       if (text !== null && (typeof text !== "string" || text.length > MAX.text)) throw new Error(`A file holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
       files[path] = text;
     }

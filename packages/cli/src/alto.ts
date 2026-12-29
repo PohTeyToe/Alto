@@ -200,14 +200,14 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
       const attached = await attachFile(rest, io);
       if (attached !== undefined) return await afterAttach(attached, io);
     }
-    if (command === "detach" && rest[0] && files()[rest[0]]) {
+    if (command === "detach" && rest[0] && Object.hasOwn(files(), rest[0])) {
       const all = files();
       delete all[rest[0]];
       saveFiles(all);
       io.out(`Detached ${rest[0]}.`);
       return 0;
     }
-    const file = files()[command];
+    const file = Object.hasOwn(files(), command) ? files()[command] : undefined;
     if (file) {
       if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "alto-cli", version: CLI_VERSION });
       io.err(`alto: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
@@ -275,7 +275,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(command)) throw new Usage(`${JSON.stringify(command).slice(0, 40)} isn't a name: up to 32 lowercase letters, digits and dashes, starting with a letter.`);
   const all = files();
   if (TAKEN.has(command)) throw new Usage(`${command} is one of alto's own commands: attach it with --as <name>.`);
-  if (all[command] && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
+  if (Object.hasOwn(all, command) && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
   const entry: FileEntry = {
     url: found.url,
     app: found.app,

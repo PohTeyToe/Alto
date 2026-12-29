@@ -50,6 +50,8 @@ const list = (value: unknown, what: string): unknown[] => {
 };
 const id = (value: unknown): string => {
   if (typeof value !== "string" || !ID.test(value)) throw new Error("A block's id is 1 to 64 letters, digits, - or _.");
+  // Blocks are looked up by it, and every object has these.
+  if (value in Object.prototype) throw new Error(`A block's id can't be ${value}. Make up another one.`);
   return value;
 };
 

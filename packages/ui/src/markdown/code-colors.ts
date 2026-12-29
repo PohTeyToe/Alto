@@ -43,7 +43,8 @@ const EXTENSIONS: Record<string, Language> = {
   yml: "yaml", yaml: "yaml",
 };
 /** By its name, else by how it starts; undefined for words such as a license's. */
-export const languageOf = (path: string, text: string): Language | undefined => EXTENSIONS[path.split(".").at(-1)!.toLowerCase()] ?? (/^\s*[[{]\s*["{[\]}]/.test(text) ? "json" : /^\s*<[!?a-z]/i.test(text) ? "html" : undefined);
+const byExtension = (ext: string): Language | undefined => (Object.hasOwn(EXTENSIONS, ext) ? EXTENSIONS[ext] : undefined);
+export const languageOf = (path: string, text: string): Language | undefined => byExtension(path.split(".").at(-1)!.toLowerCase()) ?? (/^\s*[[{]\s*["{[\]}]/.test(text) ? "json" : /^\s*<[!?a-z]/i.test(text) ? "html" : undefined);
 
 let shiki: Promise<HighlighterCore> | undefined;
 

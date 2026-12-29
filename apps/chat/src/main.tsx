@@ -1405,7 +1405,7 @@ const tool = (name: string): (typeof TOOLS)[string] => {
   if (there) return [File01Icon, `In the file: ${there}`, `In the file: ${there}`, `Didn't work in the file: ${there}`];
   return OWN_TOOLS(name);
 };
-const OWN_TOOLS = (name: string) => TOOLS[name] ?? [AiMagicIcon, "Working", "Did a step", "Couldn't do a step"];
+const OWN_TOOLS = (name: string) => (Object.hasOwn(TOOLS, name) && TOOLS[name]) || [AiMagicIcon, "Working", "Did a step", "Couldn't do a step"];
 const what = ({ name, input }: Step) => {
   if (name === "create_dev_app") return String(input.name ?? "the app");
   if (name === "plan" && Array.isArray(input.steps)) return `${input.steps.length} ${input.steps.length === 1 ? "step" : "steps"}`;

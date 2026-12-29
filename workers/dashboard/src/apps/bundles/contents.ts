@@ -57,8 +57,9 @@ export async function builtFiles(app: Parameters<typeof appBytes>[0]): Promise<B
   return packedFiles(readWbn(innerBundle(new Uint8Array(await appBytes(app))))).map(({ path: at, body: bytes }) => {
     const path = at.slice(1);
     const ext = path.split(".").at(-1)!.toLowerCase();
-    const type = PICTURES[ext] ?? FONTS[ext];
-    if (type) return { path, size: bytes.length, ...(bytes.length <= SHOWN_BYTES ? { [PICTURES[ext] ? "image" : "font"]: `data:${type};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""))}` } : {}) };
+    const isPicture = Object.hasOwn(PICTURES, ext);
+    const type = isPicture ? PICTURES[ext] : Object.hasOwn(FONTS, ext) ? FONTS[ext] : undefined;
+    if (type) return { path, size: bytes.length, ...(bytes.length <= SHOWN_BYTES ? { [isPicture ? "image" : "font"]: `data:${type};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""))}` } : {}) };
     try {
       return { path, size: bytes.length, text: utf8.decode(bytes) };
     } catch {

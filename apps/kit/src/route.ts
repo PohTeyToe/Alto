@@ -6,7 +6,7 @@ export type Page = keyof typeof PAGES;
 
 const now = (): Page => {
   const page = location.hash.slice(1);
-  return page in PAGES ? (page as Page) : "components";
+  return Object.hasOwn(PAGES, page) ? (page as Page) : "components";
 };
 export const go = (page: Page) => void (location.hash = page);
 export const usePage = () =>

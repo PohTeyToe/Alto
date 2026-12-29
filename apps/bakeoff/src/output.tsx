@@ -36,7 +36,7 @@ function argumentsOf(name: string, text: string, title: string | undefined): Rec
       // Cut short (an entry keeps 8000 characters): the text as the argument below.
     }
   }
-  return { [KEPT[name] ?? (text.startsWith("/") ? "path" : "input")]: text, ...(title && { description: title }) };
+  return { [(Object.hasOwn(KEPT, name) && KEPT[name]) || (text.startsWith("/") ? "path" : "input")]: text, ...(title && { description: title }) };
 }
 
 const iso = (at: number) => new Date(at).toISOString();

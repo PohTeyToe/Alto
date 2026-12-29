@@ -270,7 +270,8 @@ const KINDS: Record<string, [IconName, string]> = {
 };
 
 function FileIcon({ path, size }: { path: string; size?: number }) {
-  const [name, color] = KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? ["file-01", "gray"];
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  const [name, color] = (Object.hasOwn(KINDS, ext) && KINDS[ext]) || ["file-01", "gray"];
   return <Icon name={name} size={size} color={`var(--file-${color})`} />;
 }
 

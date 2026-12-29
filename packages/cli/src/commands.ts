@@ -59,7 +59,7 @@ async function headersCommand(argv: string[], io: Out): Promise<number> {
   // Every word but the name, flags before it too (--board AUI board): the name is the first word no flag takes as its value.
   const at = argv.findIndex((word, i) => word === name && !(i > 0 && argv[i - 1] === "--board"));
   if (APPS.has(name)) return board(["mcp-headers", ...argv.filter((_, i) => i !== at)], io);
-  const file = files()[name];
+  const file = Object.hasOwn(files(), name) ? files()[name] : undefined;
   if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
   const entry: BoardEntry = { url: file.url, name };
   // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.
