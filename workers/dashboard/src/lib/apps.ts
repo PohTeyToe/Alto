@@ -10,20 +10,18 @@ import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInf
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { bundleHash, verifyBundle, type VerifiedBundle } from "../../../../packages/app-bundle/src/swbn/verify";
 import type { UpdateEntry, UpdateMode } from "../../../../packages/app-bundle/src/swbn/updates";
-import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
+import type { LiveFile } from "./live-files";
 import { tabMemo } from "../shell/tabs/tab-memo";
 import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
-import { appBytes, installFrom } from "./hosted";
+import { installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "../apps/install/app-source";
 import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
 import { offered } from "../apps/install/offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "../shell/home/home-records";
-import { canPublish } from "./publisher";
 import { removalLock, removalOf } from "./remove-app";
-import { say } from "./say";
 import { STORE_ID } from "../shell/tabs/tab-ids";
 import { appManifest } from "../apps/install/app-manifest";
 
@@ -330,27 +328,6 @@ export function appFileName(app: Pick<AppSummary, "name" | "version" | "build">)
   return `${[slug, app.version, app.build && `build-${app.build}`].filter(Boolean).join("-")}.wbn`;
 }
 
-/**
- * Saves the app's stored bundle, unchanged: the bundle its origin verified.
- * A did:key app keeps its DID and origin wherever it is installed next. Its author, about to hand it out, hears that only
- * the key here can sign an update of it.
- */
-export async function downloadApp(id: string): Promise<void> {
-  const app = await getApp(id);
-  if (!app) throw new Error(`No installed app with id ${id}`);
-  // An app its host serves: its bundle from there, checked.
-  const bytes = await appBytes(app);
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = appFileName(app);
-  document.body.append(a);
-  a.click();
-  a.remove();
-  if (app.signedHere && canPublish(app)) say("Updates for this app can only come from this browser.");
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 function readMetaOrThrow(bundle: Uint8Array) {
   try {
     return readBundleMeta(bundle);
@@ -430,7 +407,7 @@ export function asQueued<T extends Pick<InstalledApp, "name" | "icon" | "updates
   return pending?.name ? { ...app, name: pending.name, icon: pending.icon } : app;
 }
 
-function summarize(app: InstalledApp): AppSummary {
+export function summarize(app: InstalledApp): AppSummary {
   const { bundle: _, pendingBundle: __, ...summary } = asQueued(app);
   const description = appManifest(app).description;
   return description ? { ...summary, description } : summary;
@@ -677,33 +654,11 @@ export async function installFromUrl(url: string): Promise<AppSummary> {
 }
 
 /**
- * Brings in a .wbn file, however it came (dropped, picked, opened with installed Alto): a new app, or a newer build of
- * one here (`added`). A file that brings nothing new (the build that is here, an older one, or one of the DID the app moved
- * from) leaves the app as it is. An app with a problem takes its own file again, which may mend it: replaceBundle still asks its copy.
- */
-export async function installFromFile(file: File): Promise<{ app: AppSummary; added: boolean }> {
-  if (!/\.wbn$/i.test(file.name)) throw new Error("Only app bundles (.wbn) can be opened.");
-  const bytes = await file.arrayBuffer();
-  const source: AppSource = { kind: "file", value: file.name };
-  const here = await alreadyHere(bytes);
-  const input = new Uint8Array(bytes);
-  const moved = here && isSigned(input) && parseSignedBundle(input).did !== here.bundleId;
-  if (here && (moved || !here.problem)) {
-    // Brought by a link before, it is one they added now.
-    await (await import("./first-open")).addedByPerson(here.id);
-    return { app: summarize(here), added: false };
-  }
-  // A file is as good as a link to it: one of an app offered to the team alone is refused the same.
-  if (!here && isSigned(input)) await offered(parseSignedBundle(input).did);
-  return { app: here ? await replaceBundle(here.id, bytes, source, { installing: true }) : await installBundle(bytes, source), added: true };
-}
-
-/**
  * The app here that this file is of, when it has this build or a newer one, a problem, or moved from the file's DID. An older build is checked as an install checks it, so a broken
  * file still says why. An unsigned file names no app: only the very file this device signed before is that app, never
  * another one, whatever its name says.
  */
-async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | undefined> {
+export async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | undefined> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const signed = parseSignedBundle(input);
@@ -732,17 +687,6 @@ async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | undefined
     if (here) return here;
   }
   return undefined;
-}
-
-/**
- * Opens an app file (a .wbn opened with Alto): no install step.
- * Its code is brought in as a drop's is, and the app's most recent live file opens, or a new one
- * in Recent. Returns the live file's id.
- */
-export async function openFile(file: File): Promise<string> {
-  const { app } = await installFromFile(file);
-  const liveFile = (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "file" }));
-  return liveFile.id;
 }
 
 /**

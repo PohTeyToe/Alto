@@ -1,7 +1,7 @@
 // What an app's menu has, wherever Alto lists apps outside Home: in the sidebar (NavSidebar.tsx), in a page's Apps
 // (PagePanels.tsx), and in Explore (ExploreMenu.tsx). Open, Pin, App info, and Download and Fork for an app with a build to save. App info opens over the page.
 import { lazy, useState, type ReactNode } from "react";
-import { downloadApp, getApp, type AppSummary } from "../../lib/apps";
+import { getApp, type AppSummary } from "../../lib/apps";
 import { newOf, openHomeFile } from "../../lib/files";
 import { forkRefusal } from "../fork/fork";
 import type { OpenAt } from "../../lib/opening";
@@ -12,6 +12,7 @@ import { LazyPart } from "../../components/ErrorBoundary";
 import { MenuItem, MenuSeparator } from "../../components/Menu";
 import { useAddMenu } from "../NewApp";
 import { PinItem } from "../../components/PinButton";
+import { downloadApp } from "../install/bundle-file";
 
 const AppInfo = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 

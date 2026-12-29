@@ -29,7 +29,7 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../shell/tabs/tabs";
-import { PIN, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, unwelcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, addHomePin, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, unwelcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../apps/fork/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
@@ -77,8 +77,7 @@ import { releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { Tips, type TipShows } from "../shell/home/Tips";
 import { fileName } from "../lib/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";
-
-
+import { downloadApp } from "../apps/install/bundle-file";
 
 const emptyButton = "min-h-9 text-inherit!";
 

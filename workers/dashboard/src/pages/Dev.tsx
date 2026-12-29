@@ -7,7 +7,7 @@ import { GooeyPlus, type GooeyAction } from "../shell/header/GooeyPlus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
-import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
+import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
 import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../apps/catalog/catalog";
 import { setTabInfo } from "../shell/tabs/tabs";
 import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
@@ -21,6 +21,7 @@ import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
+import { downloadApp } from "../apps/install/bundle-file";
 
 /** A menu under the button that opened it: Add's or an installed app's. */
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
@@ -300,4 +301,3 @@ function DevGoo({ onOpen, onAdd }: { onOpen: () => void; onAdd: (anchor: HTMLEle
   ];
   return /* In the app's panel, beside the assistant's face or icon while its panel is closed. */ <GooeyPlus className="dev-goo [&.dev-goo]:absolute right-16 bottom-[calc(30px_+_var(--safe-bottom))] z-30" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
-
