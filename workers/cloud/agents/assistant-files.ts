@@ -124,7 +124,8 @@ function read(talk: Chat, id: string, name: string, alone: boolean): boolean {
  * were added by then. An answer that brings an older one back is for fewer files than there are now, and doesn't cover them.
  * The one place that makes these and matches them: an answer is never compared with a plain id.
  */
-const shown = (talk: Chat, id: string): string => (id === MORE ? `${MORE}:${talk.unnamed ?? 0}` : id);
+// A record that was lost and isn't written again yet has no count that lasts from the question to its answer: it has one name until it is written.
+const shown = (talk: Chat, id: string): string => (id === MORE ? `${MORE}:${talk.at ? (talk.unnamed ?? 0) : "new"}` : id);
 /** Whether an answer that names `named` is for file `id` as it is now. */
 const answered = (talk: Chat, id: string, named: readonly string[]): boolean => named.includes(shown(talk, id));
 /** Keeps at most READS_MAX of what it read by name: the first ones count as files that others can open. */
