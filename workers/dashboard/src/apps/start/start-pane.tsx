@@ -39,7 +39,7 @@ import { launch } from "../../runtime/sandbox/sandbox";
 import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../lib/opening";
 import { useOpenApp } from "../../files/opening/use-open-app";
-import { NewFilePanel } from "./NewFilePanel";
+import { NewFilePanel } from "./new-file-panel";
 import { servesMcp } from "../bundles/manifest";
 import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../../files/listing/use-files";

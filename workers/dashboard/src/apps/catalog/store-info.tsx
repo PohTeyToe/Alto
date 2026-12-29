@@ -7,7 +7,7 @@ import { onStoreShown, showInStore, storeShown } from "../../lib/store-shown";
 import { useAdding } from "./use-adding";
 import { useStore } from "./use-store";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
-import { ExploreInfo } from "./ExploreInfo";
+import { ExploreInfo } from "./explore-info";
 import { BesidePage } from "../../shell/panels/PagePanels";
 
 export function StoreInfo({ tab }: { tab: string }) {

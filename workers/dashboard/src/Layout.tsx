@@ -8,7 +8,7 @@ import { Icon } from "./components/Icon";
 import { IconButton } from "./components/Button";
 import { ErrorBoundary, GONE, IfGone, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./apps/install/drop-to-install";
-import { InstallLink } from "./apps/install/InstallLink";
+import { InstallLink } from "./apps/install/install-link";
 import { AllowSheet, useAllowWanted } from "./runtime/dbat/allow";
 import { DbatBroker } from "./runtime/dbat/shell";
 import { serviceWorkers } from "../../sandbox/src/service-worker";
@@ -74,7 +74,7 @@ function DraftsLeft() {
   return account.status === "signed-in" && account.guest ? <GuestDrafts /> : null;
 }
 const DraftBeside = lazy(() => import("./pages/draft-beside").then((m) => ({ default: m.DraftBeside })));
-const StoreInfo = lazy(() => import("./apps/catalog/StoreInfo").then((m) => ({ default: m.StoreInfo })));
+const StoreInfo = lazy(() => import("./apps/catalog/store-info").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./files/picker/file-picker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./files/sharing/share-sheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./account/sign-in/sign-in-problem-dialog").then((m) => ({ default: m.SignInProblem })));

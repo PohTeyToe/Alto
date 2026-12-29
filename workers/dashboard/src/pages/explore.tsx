@@ -26,7 +26,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { catalogEntry, storeApp } from "../apps/catalog/catalog";
 import { useAdding } from "../apps/catalog/use-adding";
 import { useStore } from "../apps/catalog/use-store";
-import type { Shown } from "../apps/catalog/ExploreInfo";
+import type { Shown } from "../apps/catalog/explore-info";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExploreMenu } from "../apps/catalog/explore-menu";
 import { ConfirmDialog } from "../components/HomeSheets";
@@ -38,7 +38,7 @@ import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../lib/live-workers/model";
 
-const loadInfo = () => import("../apps/catalog/ExploreInfo");
+const loadInfo = () => import("../apps/catalog/explore-info");
 const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));
 
 export function Explore() {

@@ -13,7 +13,7 @@ import type { IconName } from "../components/Icon";
 import { useForkFlow } from "./fork/ForkFlow";
 
 const CreateAppDialog = lazy(() => import("./create-app-dialog"));
-const StartDialog = lazy(() => import("./start/StartDialog"));
+const StartDialog = lazy(() => import("./start/start-dialog"));
 const AddAppSheet = lazy(() => import("../components/HomeSheets").then((m) => ({ default: m.AddAppSheet })));
 
 /**
