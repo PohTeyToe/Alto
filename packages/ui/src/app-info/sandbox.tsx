@@ -32,8 +32,6 @@ interface Left extends FilesAt {
   closed: string[];
 }
 
-export { SandboxGround as Ground };
-
 /** Whether `node` has been in sight: an app that runs out of sight would run for nothing. */
 export function useSeen(node: RefObject<HTMLElement | null>) {
   const [seen, setSeen] = useState(false);

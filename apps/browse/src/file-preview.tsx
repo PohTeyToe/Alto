@@ -2,8 +2,9 @@
 // colors of its app's icon, as an app's sandbox is (alto-ui/app-info/sandbox).
 import { ReloadIcon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
 import { AppPicture } from "alto-ui/app-info";
-import { Ground, useSeen } from "alto-ui/app-info/sandbox";
+import { useSeen } from "alto-ui/app-info/sandbox";
 import { IconButton } from "alto-ui/kit";
+import { SandboxGround } from "alto-ui/kit/sandbox";
 import { useRef, useState } from "react";
 import { roleOf } from "./facets";
 import { opensHere, type FileEntry } from "./files";
@@ -20,7 +21,7 @@ export function FilePreview({ entry, address }: { entry: FileEntry; address: str
   const seen = useSeen(box);
   return (
     <section className="sandbox" aria-label="Preview">
-      <Ground icon={app.icon} />
+      <SandboxGround icon={app.icon} />
       <div className="sandbox-bar">
         <div className="sandbox-pill sandbox-app">
           <AppPicture app={app} size={18} />
