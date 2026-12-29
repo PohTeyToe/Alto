@@ -18,14 +18,14 @@ const styleNames = new Set([
   "display flex flexDirection flexWrap flexGrow flexShrink flexBasis alignSelf alignItems alignContent justifyContent gap rowGap columnGap",
   "padding paddingTop paddingRight paddingBottom paddingLeft paddingInline paddingBlock margin marginTop marginBottom marginLeft marginRight marginInline marginBlock",
   "width height minWidth minHeight maxWidth maxHeight position top right bottom left inset zIndex rotate boxSizing",
-  "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
+  "background backgroundColor backgroundImage backgroundPosition backgroundSize backgroundRepeat backdropFilter filter color borderRadius border borderWidth borderStyle borderColor opacity boxShadow",
   "outline outlineColor outlineWidth outlineStyle outlineOffset fontFeatureSettings fontVariantNumeric",
   ...["Top", "Right", "Bottom", "Left"].map((edge) => ["", "Width", "Style", "Color"].map((prop) => "border" + edge + prop).join(" ")),
   "borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius",
   "fontSize fontFamily fontWeight fontStyle fontSynthesis WebkitFontSmoothing MozOsxFontSmoothing textAlign textTransform textDecoration lineHeight letterSpacing whiteSpace objectFit aspectRatio overflow overflowWrap wordBreak",
 ].flatMap((line) => line.split(" ")));
 const cssFunctions = new Set([
-  "calc", "calc-size", "round", "min", "max", "clamp", "fit-content", "blur",
+  "calc", "calc-size", "round", "min", "max", "clamp", "fit-content", "blur", "saturate",
   "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix", "light-dark",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
 ]);
@@ -242,6 +242,14 @@ export function resolveValue(tokens: Style, value: string | number) {
   return value.startsWith("$") ? lookup(value.slice(1)) : value.replace(variable, (_, k: string) => String(lookup(k)));
 }
 
+export function filters(value: string | number = "none") {
+  if (value === "none") return { blur: 0, saturation: 100 };
+  const match = /^(?:blur\((\d{1,2})px\)(?: +saturate\((\d{1,3})%\))?|saturate\((\d{1,3})%\))$/.exec(String(value));
+  const blur = Number(match?.[1] ?? 0), saturation = Number(match?.[2] ?? match?.[3] ?? 100);
+  if (!match || blur > 20 || saturation > 200) throw new Error("Use blur of 0 to 20px and saturation of 0 to 200%.");
+  return { blur, saturation };
+}
+
 export function readDesign(input: unknown): Design {
   const doc = design.parse(input);
   const list = layers(doc.boards);
@@ -277,7 +285,7 @@ export function readDesign(input: unknown): Design {
       const resolved = resolveValue(doc.tokens, v);
       if (prop === "backgroundImage" && resolved !== "none" && !/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(String(resolved))) throw new Error("Choose an image fill or a gradient.");
       if (prop === "position" && resolved !== "relative" && resolved !== "absolute" && resolved !== "static") throw new Error("Position must be relative, absolute or static.");
-      if (prop === "backdropFilter" && resolved !== "none" && !/^blur\((?:[0-9]|1[0-9]|20)px\)$/.test(String(resolved))) throw new Error("Use a backdrop blur of 0 to 20px.");
+      if (prop === "backdropFilter" || prop === "filter") filters(resolved);
     }
     if (n.source) {
       const source = byId.get(n.source);

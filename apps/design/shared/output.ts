@@ -29,11 +29,11 @@ export function resolveBoards(doc: Design, preview?: Extract<Op, { type: "style"
 
 export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: "style" }>, all = index(doc)): View {
   let vectorId = 0;
-  function visit(layer: Layer): View {
+  function visit(layer: Layer, whiteSpace?: Style[string]): View {
     const n = layer.source ? all.get(layer.source)! : layer;
     const style: Style = { boxSizing: "border-box", minWidth: 0, overflowWrap: "anywhere" };
     if (n.frame) Object.assign(style, { position: "relative", fontFamily: "system-ui, sans-serif", fontSize: 16, lineHeight: 1.4 });
-    if (n.kind === "text") Object.assign(style, { whiteSpace: "pre-wrap" });
+    if (n.kind === "text") style.whiteSpace = whiteSpace ?? "pre-wrap";
     if (n.kind === "image") Object.assign(style, { maxWidth: "100%", objectFit: "cover" });
     if (n.kind === "button" || n.kind === "input") {
       Object.assign(style, { fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit", lineHeight: "inherit" });
@@ -58,7 +58,7 @@ export function resolve(doc: Design, root: Layer, preview?: Extract<Op, { type: 
     }
     if ((style.width || style.display === "flex") && style.position !== "absolute") style.maxWidth ??= "100%";
     if (n.kind === "button") style.whiteSpace ??= "normal";
-    const children = n.children.map(visit);
+    const children = n.children.map((child) => visit(child, style.whiteSpace ?? whiteSpace));
     if (children.some((c) => c.style.position === "absolute")) style.position ??= "relative";
     const row = style.display === "flex" && !String(style.flexDirection).startsWith("column");
     const flow = children.filter((c) => c.style.position !== "absolute");

@@ -5,7 +5,7 @@ const tags: Record<Kind, string> = {
   box: "div", text: "span", board: "Artboard", button: "button", input: "input", image: "img",
   calendar: "Calendar", date: "DatePicker", popover: "Popover", instance: "Instance", vector: "svg",
 };
-export const syntax = 'Paste expanded Paper JSX with layer-name and inline styles. Send Paper variables as tokens. Use div, inline spans, svg with paths and shapes, button, input, img (inline PNG, JPEG, GIF or WebP), Calendar, DatePicker, Popover and Instance. Attributes are quoted strings: id, name, src, alt, placeholder, type, to (target artboard ID), bind (data key), source (component ID), component="true". Use style={{display: "flex", gap: 12, color: "$accent"}} with literal strings or numbers. No scripts, spreads, event handlers or arbitrary expressions.';
+export const syntax = 'Paste expanded Paper JSX with layer-name and inline styles. Send Paper variables as tokens. Use div, pre, inline spans, svg with paths and shapes, button, input, img (inline PNG, JPEG, GIF or WebP), Calendar, DatePicker, Popover and Instance. Attributes are quoted strings: id, name, src, alt, placeholder, type, to (target artboard ID), bind (data key), source (component ID), component="true". Use style={{display: "flex", gap: 12, color: "$accent"}} with literal strings or numbers. No scripts, spreads, event handlers or arbitrary expressions.';
 
 export function editable(n: Layer, assets: Design["assets"] = {}, doc?: Design): string {
   const refs = new Set<string>();
@@ -136,9 +136,13 @@ export function parseJsx(input: string, resources: Resources = {}): Layer[] {
     if (depth > limits.depth) fail();
     expect("<");
     const tag = match(/[a-zA-Z]+/y);
-    let kind = (Object.keys(tags) as Kind[]).find((k) => tags[k] === tag);
+    let kind = tag === "pre" ? "box" : (Object.keys(tags) as Kind[]).find((k) => tags[k] === tag);
     if (!kind) fail();
     const { attrs, style } = opening(kind === "vector", !depth);
+    if (tag === "pre") {
+      style.whiteSpace ??= "pre";
+      style.fontFamily ??= "monospace";
+    }
     let svg: Shape | undefined;
     if (kind === "vector") {
       const rest = { ...attrs };
@@ -251,6 +255,7 @@ function alignText(row: Layer, children: Layer[]) {
   if (style.flexWrap === "wrap") {
     for (const child of children) {
       const item = child.style;
+      if (item.flexDirection === "column" && child.children.some((c) => px(c.style.width))) continue;
       // Paper fits whole pixel advances. Fractional flex bases can pull another word onto the line.
       if (!item.width && !item.minWidth && !item.flex && !item.flexBasis && !item.flexGrow && !item.margin && !item.marginInline && !item.marginRight) {
         item.width = roundedWidth;
@@ -314,7 +319,16 @@ function adaptLayout(root: Layer) {
       s.flexWrap = "wrap";
       for (const item of flow) item.style.width ??= Math.max(...item.children.map((v) => px(v.style.width))) + "px";
     }
-    if (!h && flow.some((c) => c.children.some((v) => v.style.whiteSpace === "pre" && px(v.style.width)))) s.flexWrap = "wrap";
+    if (!h && flow.some((c) => c.children.some((v) => v.style.whiteSpace === "pre" && px(v.style.width)))) {
+      s.flexWrap = "wrap";
+      const flexible = flow.filter((c) => !c.style.width && c.style.flexShrink !== 0);
+      const gap = s.columnGap ?? s.gap;
+      if (!w || flexible.length !== 1 || gap && !px(gap) || Object.keys(s).some((key) => /^(padding|border)/.test(key))) continue;
+      const note = flexible[0]!;
+      if (note.style.flex || flow.some((c) => c !== note && !px(c.style.width) || Object.keys(c.style).some((key) => key.startsWith("margin")))) continue;
+      const room = w - flow.reduce((total, c) => total + px(c.style.width), 0) - (flow.length - 1) * px(gap);
+      if (room > 0 && note.children.some((c) => px(c.style.width) > room)) note.style.flexBasis ??= room + "px";
+    }
   }
 }
 
