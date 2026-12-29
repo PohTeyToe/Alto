@@ -12,7 +12,7 @@ import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp, chatNames, liveWorkersByHost } from "../lib/backend";
 import { filesOfApp, filesUnread, ownCloudFolders, liveWorkerLink, ownCloudTree } from "../lib/cloud";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
-import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "../lib/files";
+import { fileUrl, folderNames, homeFiles, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "../lib/files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "../lib/live-files";
 import type { LiveWorkerEntry } from "../runtime/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
@@ -21,7 +21,7 @@ import { shownName } from "../lib/shown-name";
 import { asTheyCome } from "./partial-results";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
-
+import { hostLabel } from "./location";
 
 /** An app file and the Home file it is, which never leaves the shell. */
 export interface Own {
@@ -107,7 +107,6 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
   };
   return { recent: homeFirst(recentOwn(own, START_RECENT)), all: homeFirst(listOwn(own)) };
 }
-
 
 /**
  * alto.files.links(): what the person can go to outside the app, by name: the other apps' files, the last opened here

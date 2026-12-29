@@ -41,10 +41,7 @@ import { looksUp } from "../platform/telemetry/timing-watch";
 import { withoutTryFiles } from "./try-list";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
 import type { FileIndex } from "../../../../packages/sdk/src/index.ts";
-
-/** Where a file lives, for Home: "device", "cloud" or a host's name. */
-type FileHost = string;
-export const DEVICE = "device";
+import { type FileHost, DEVICE, hostLabel, hostInSentence, fileLocation } from "../files/location";
 
 export interface HomeFile {
   /** Its LiveWorker's id, or its live file's id for a file on this device. */
@@ -93,19 +90,6 @@ export const savedName = (f: Pick<HomeFile, "title" | "saved">) => f.saved ?? f.
 
 /** What a host says of a file besides its entry: its name there, its folder, its address, whether it is a draft, and whether a link to it works. */
 export type HostName = Pick<HostFile, "title" | "folder" | "path" | "draft" | "link">;
-
-export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "Alto cloud" : host);
-/** The same inside a sentence: "on this device", "on the Alto cloud". */
-export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this device" : host === CLOUD ? "the Alto cloud" : host);
-
-/** Where a file is stored, in words: its host, and how it is shared. */
-export function fileLocation(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace" | "draft">): string {
-  if (f.workspace) return `Workspace on ${hostLabel(DEVICE).toLowerCase()} · ${f.workspace.length} files`;
-  if (f.liveFile?.live) return `${hostLabel(CLOUD)} · shared by link`;
-  if (f.draft) return `${hostLabel(f.host)} · draft`;
-  if (f.role && f.role !== "owner") return `${hostLabel(f.host)} · shared with you`;
-  return hostLabel(f.host);
-}
 
 /**
  * Home's list: each app's LiveWorkers (by app id) and this device's live files, one

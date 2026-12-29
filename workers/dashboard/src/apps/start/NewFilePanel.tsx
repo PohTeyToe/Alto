@@ -8,10 +8,11 @@ import { Icon } from "../../components/Icon";
 import { Menu, MenuItem } from "../../components/Menu";
 import type { InstalledApp } from "../../lib/apps";
 import { startsAsDraft } from "../../files/drafts/drafts";
-import { DEVICE, hostInSentence, hostLabel, type NewFileAt } from "../../lib/files";
+import type { NewFileAt } from "../../lib/files";
 import { isServerHost } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
 import { lastPlace } from "../../files/picker/picker";
+import { DEVICE, hostInSentence, hostLabel } from "../../files/location";
 
 const label = "text-ui leading-ui text-kit-ink-2";
 /** The kit's field (packages/ui/src/kit/kit.css .field). Larger words for a finger, or an iPhone enlarges the page around it. */

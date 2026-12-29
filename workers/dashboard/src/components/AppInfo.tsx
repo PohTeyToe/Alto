@@ -20,7 +20,7 @@ import { bundleless, setPinned, sourceLabel, type AppSummary } from "../lib/apps
 import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../apps/install/app-source";
 import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { fileLocation, hostInSentence, stillComing, unlisted, type FileTree, type HomeFile } from "../lib/files";
+import { stillComing, unlisted, type FileTree, type HomeFile } from "../lib/files";
 import { hostsThat } from "../files/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../files/sharing/open-web";
@@ -58,6 +58,7 @@ import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { appManifest, servesMcp } from "../apps/install/app-manifest";
 import { moveStatus, type DidMove } from "../apps/updates/identities";
 import { downloadApp } from "../apps/install/bundle-file";
+import { fileLocation, hostInSentence } from "../files/location";
 
 /** The page of what is known of an app: each part under its heading. */
 const aboutPage = "about grid grid-cols-[minmax(0,1fr)] gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&>section]:grid-cols-[minmax(0,1fr)] [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]";

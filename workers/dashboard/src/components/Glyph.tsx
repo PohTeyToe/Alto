@@ -2,7 +2,7 @@
 import { CloudIcon, LaptopIcon, ServerStack01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CLOUD } from "../lib/live-workers/model";
-import { DEVICE } from "../lib/files";
+import { DEVICE } from "../files/location";
 
 const touch = typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
