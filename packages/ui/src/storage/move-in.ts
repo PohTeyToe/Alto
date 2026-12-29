@@ -434,7 +434,13 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
         const mark = why && markOf([await m.read(), why.detail]);
         if (!why || localStorage.getItem(hushKey(m.key)) === mark || after) continue;
         after = { id: ids--, ...why };
-        hush.current = () => localStorage.setItem(hushKey(m.key), mark!);
+        hush.current = () => {
+          try {
+            localStorage.setItem(hushKey(m.key), mark!);
+          } catch {
+            // No room: it is said again next time.
+          }
+        };
       } catch (e) {
         left += mine;
         hush.current = undefined;
