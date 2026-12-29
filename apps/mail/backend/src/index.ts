@@ -20,6 +20,7 @@ import { GoogleAccount, type OAuthHost } from "../../../shared/google/account";
 import { Vault } from "../../../shared/google/vault";
 import { GMAIL, GoogleSource } from "./google";
 import { MailError, type MailFolder, type MailList, type MailMessage, type MailSource } from "./types";
+import { ownerInApp, type Caller } from "../../../shared/owner-in-app";
 
 export type { MailFolder, MailList, MailMessage, MailSummary } from "./types";
 
@@ -32,7 +33,6 @@ export interface Status {
 /** An answer with when it was read; `stale` (why the source couldn't answer) when it is this file's kept copy. */
 export type Kept<T> = T & { at: number; stale?: string };
 
-type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
 type AltoHost = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
 
 const MAX_LIMIT = 50;
@@ -53,8 +53,7 @@ export class Mail extends DurableObject {
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#alto?.caller();
-    if (c?.role !== "owner" || c.via || c.web || c.signed) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
+    if (!ownerInApp(this.#alto?.caller())) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
   }
 
   #openVault = Vault.kept(() => {

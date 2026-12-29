@@ -28,6 +28,7 @@ import type { OtherProvider } from "../../../../packages/ai/src/providers";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
+import { ownerInApp } from "../../../shared/owner-in-app.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
 import { googlePicture, makesPictures, openaiPictures } from "./pictures";
 import { PROVIDERS, standIn, type Provider } from "../../shared/providers";
@@ -63,7 +64,7 @@ export interface Usage {
   outputTokens: number;
 }
 
-type Caller = { user?: string; role?: string; serving?: { role: string; app: string } };
+type Caller = { user?: string; role?: string; via?: string; web?: boolean; signed?: boolean; serving?: { role: string; app: string } };
 type AltoHost = { caller(): Caller | undefined };
 
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -126,14 +127,19 @@ export class Gateway extends DurableObject {
   }
 
   #owner() {
-    if (this.#caller()?.role !== "owner") throw new Error("Only this file's owner manages its keys.");
+    if (this.#caller()?.role !== "owner") throw new Error("Only this file's owner sees its use.");
+  }
+
+  /** The keys are the page's alone: no agent, command line or other file handles one. */
+  #ownerInApp() {
+    if (!ownerInApp(this.#caller())) throw new Error("Only this file's owner manages its keys, in the AI Gateway app.");
   }
 
   // --- The page (RPC)
 
   /** Each provider's keys, in the order they were added. */
   keys(): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     const now = Date.now();
     return this.#sql
       .exec(`SELECT id, provider, hint, added, rest, rest_until FROM provider_keys ORDER BY id`)
@@ -150,7 +156,7 @@ export class Gateway extends DurableObject {
 
   /** Adds a key, which calls move to when the ones before it rest. Saving one it has again takes it out of its rest, for every model. */
   setKey(provider: unknown, key: unknown): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     if (!isProvider(provider)) throw new Error("Pick Anthropic, OpenAI or Google.");
     const k = typeof key === "string" ? key.trim() : "";
     const { name, placeholder, shape } = PROVIDERS[provider];
@@ -169,7 +175,7 @@ export class Gateway extends DurableObject {
   }
 
   removeKey(id: unknown): SavedKey[] {
-    this.#owner();
+    this.#ownerInApp();
     this.#sql.exec(`DELETE FROM provider_keys WHERE id = ?`, Number(id));
     return this.keys();
   }

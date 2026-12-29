@@ -1,6 +1,6 @@
 // PR Summaries' LiveWorker (alto.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
 // key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while Alto has no
-// GitHub), sealed with the file's vault: never readable at rest, and only its owner reads it.
+// GitHub), sealed with the file's vault: never readable at rest, and only its owner reads it, in the app's own page.
 // The page writes each summary (it reads the PR and runs Claude); agents read them at the file's address + /mcp, which
 // the manifest declares (alto.mcp) and the platform hands to onMcp():
 //
@@ -9,6 +9,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { tool } from "statewire/mcp";
 import { mcpTools } from "../../shared/mcp.ts";
+import { ownerInApp, type Caller } from "../../shared/owner-in-app.ts";
 import { Vault } from "../../shared/google/vault.ts";
 import { parsePrRef } from "../vendor/src/github.ts";
 import { MAX, newer, sameRef, type Saved } from "../shared/saved.ts";
@@ -20,6 +21,7 @@ const at = (key: string) => `summary:${key}`;
 type Env = {
   alto: {
     identity: { roles: readonly string[] };
+    caller?: () => Caller | undefined;
     instance: { name: string };
     sealKey?: () => Promise<string | undefined>;
   };
@@ -77,7 +79,7 @@ export class Summaries extends DurableObject<Env> {
   }
 
   #owner() {
-    if (!this.env.alto.identity.roles.includes("owner")) throw new Error("Only the file's owner has its GitHub token.");
+    if (!ownerInApp(this.env.alto.caller?.())) throw new Error("Only the file's owner has its GitHub token, in the PR Summaries app.");
   }
 
   /** The owner's pasted GitHub token, "" when none. */

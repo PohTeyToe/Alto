@@ -12,10 +12,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { GoogleAccount, GoogleError, type OAuthHost } from "../../../shared/google/account";
 import { GOOGLE_CALENDAR, getEvent, listEvents, type CalendarEvent } from "./google";
+import { ownerInApp, type Caller } from "../../../shared/owner-in-app";
 
 export type { CalendarEvent } from "./google";
 
-type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
 type AltoHost = OAuthHost & { caller(): Caller | undefined };
 
 export class Calendar extends DurableObject {
@@ -25,8 +25,7 @@ export class Calendar extends DurableObject {
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#alto?.caller();
-    if (c?.role !== "owner" || c.via || c.web || c.signed) throw new GoogleError("forbidden", "Only this file's owner reads its calendar, in the Calendar app.");
+    if (!ownerInApp(this.#alto?.caller())) throw new GoogleError("forbidden", "Only this file's owner reads its calendar, in the Calendar app.");
   }
 
   #google() {
