@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { firstPartyDids, newApp } from "../../app-moves";
 import { iconTile, monogramTile } from "./looks";
-
 
 /** Hues that read well as tiles in both themes (no olive or mustard). */
 const MONOGRAM_HUES = [255, 285, 320, 25, 50, 165, 145, 220];
@@ -12,15 +12,22 @@ function keyHue(key: string): number {
   return MONOGRAM_HUES[h % MONOGRAM_HUES.length];
 }
 
+/** The icon of one of Alto's own apps, by its DID, where the app isn't on this device: a file of one names no icon. */
+const ownIcon = (did: string) => {
+  const app = newApp(firstPartyDids(did)[0]!);
+  return app && `/apps/${app}/icon.svg`;
+};
+
 export function AppIcon({
   name,
-  icon,
+  icon: given,
   appKey,
 }: {
   name: string;
   icon?: string;
   appKey: string;
 }) {
+  const icon = given ?? ownIcon(appKey);
   const [small, setSmall] = useState(false);
   const [broken, setBroken] = useState(false);
 
