@@ -9,7 +9,7 @@
 //                               there from the start, or back by itself    it doesn't ask, but for the next row
 //   either                      its newer page is there, and the one       it gets it, for up to 3 s: with a caret in a field by
 //                               before went with the person's caret or     then it keeps it, else it lets go and a notice says why
-//                               an open menu in it (PlaceGone.tsx)
+//                               an open menu in it (place-gone-notice.tsx)
 //   either                      while a dialog is open                     it waits for the last one to close
 //                               the person went on to a field or another   nothing: it is theirs
 //                               page they see
@@ -19,7 +19,7 @@
 //   a dialog that closes        nothing was opened from it                 what had it before has it again
 //                               something was                              that gets it, as above
 
-/** How often something was opened: a dialog that closes compares it (components/Dialog.tsx). */
+/** How often something was opened: a dialog that closes compares it (components/dialog.tsx). */
 let opened = 0;
 export const openings = () => opened;
 

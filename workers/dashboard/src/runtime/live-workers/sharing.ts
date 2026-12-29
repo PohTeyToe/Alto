@@ -38,7 +38,7 @@ export async function joinedByShell(current: () => Promise<BackendApp>, path: st
 }
 
 /**
- * What a share link gives, before the person joins (pages/ShareOpen.tsx): the role, the file's name and who owns it; or
+ * What a share link gives, before the person joins (pages/share-open.tsx): the role, the file's name and who owns it; or
  * that they are on it already. It joins no one. The key goes in the body, never in an address.
  */
 export type LinkGives = { member: true } | { member?: undefined; role: "editor" | "viewer"; name?: string; owner: { handle?: string; image?: string } };

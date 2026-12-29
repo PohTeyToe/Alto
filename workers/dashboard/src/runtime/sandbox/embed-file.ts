@@ -1,6 +1,6 @@
 // The file an app shows inside its own (alto.embedFile, embeds.ts), and the app that opens it. The shell, never the
 // app that shows it, reads the address and asks the cloud for the file as the person here: only its owner and the
-// people it is shared with get an answer, as when they open the address itself (src/pages/PathOpen.tsx). The cloud's
+// people it is shared with get an answer, as when they open the address itself (src/pages/path-open.tsx). The cloud's
 // answer names the app that opens the file. That app's frame runs it only when the app lets its files be shown inside
 // other apps (its manifest's alto.embeddableFiles: true), and read-only: a viewer's role, whatever the person's, so
 // another app can't lay a file's editor under the person's pointer and have a click change it. The app that shows it

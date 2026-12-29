@@ -430,7 +430,7 @@ export async function cloudRequest(
       // alto.share(id): the shell's one Share sheet for the file, the same for every app.
       const named = typeof msg.actor === "string" ? msg.actor : "";
       // With no file named, the one this frame runs. One still on this device has nobody to share it with yet: the
-      // sheet opens all the same, says so, and offers to sign in (files/sharing/ShareSheet.tsx).
+      // sheet opens all the same, says so, and offers to sign in (files/sharing/share-sheet.tsx).
       const liveWorker = named || (liveFile?.actor ?? "");
       if (!liveWorker) {
         window.dispatchEvent(new CustomEvent<ShareAsk>(OPEN_SHARE, { detail: { app, liveWorker: "", title: liveFile ? liveFileTitle(liveFile, app) : app.name } }));

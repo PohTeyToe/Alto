@@ -98,7 +98,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
     };
   }
 
-  /** The assistant's panel (agents/assistant/AssistantPanel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
+  /** The assistant's panel (agents/assistant/assistant-panel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
   async function showAssistant(box: HTMLElement, appId: string, front: Front, on: InBox & { file(id: string): void; key(): void }): Promise<() => void> {
     const id = await openApp(appId);
     if (!id) throw new CloudError("cancelled", "Nothing was opened.");
@@ -106,7 +106,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
     return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
   }
 
-  /** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (apps/catalog/ExploreInfo.tsx). Answers what takes it away. */
+  /** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (apps/catalog/explore-info.tsx). Answers what takes it away. */
   async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
     const tried = key.startsWith(OTHER) ? await openedOther(key) : await listedApp(key);
     if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
@@ -389,7 +389,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
   }
 
   /**
-   * A file on Home, itself (a file shown as a widget, files/browser/FileWidgets.tsx), or in Browse to see: the file in its own app, in a frame of
+   * A file on Home, itself (a file shown as a widget, files/browser/file-widgets.tsx), or in Browse to see: the file in its own app, in a frame of
    * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
    * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
    * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame

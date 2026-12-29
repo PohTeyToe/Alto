@@ -1,5 +1,5 @@
 // The accounts this shell holds on hosts other than the Alto cloud (Manage
-// accounts, src/account/identity/Accounts.tsx): one per host, each with its URL, host
+// accounts, src/account/identity/accounts.tsx): one per host, each with its URL, host
 // token, DPoP key and who signed in, and the default host, kept in the shell's
 // IndexedDB on the dashboard origin. App frames run on their own origins and
 // never read them; requests to a host go from this page (host-client.ts).
@@ -177,7 +177,7 @@ async function hostsRead(): Promise<void> {
  * Starts adding an account on a host, from what the user typed (an address,
  * or you@host): reads the host's sign-in metadata, then off to its
  * authorization endpoint. Throws with a message for the accounts page. `then`: the page to go back to once it's added
- * (a file's link on that host, src/pages/LiveWorkerOpen.tsx).
+ * (a file's link on that host, src/pages/live-worker-open.tsx).
  */
 export async function addHost(raw: string, then?: string): Promise<void> {
   const typed = parseHostInput(raw);
