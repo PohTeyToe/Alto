@@ -189,9 +189,7 @@ function File({ worker }: { worker: LiveWorker }) {
       !state && connection.degraded ? <Waiting worker={worker} connection={connection} what="design" /> :
       <SkeletonReveal loading={!state} skeleton={<div className="alone"><Skeleton width={240} height={160} /></div>}>
         {state && <main className="design-editor"><Editor key={state.page} {...{ views, pageScroll, layersOpen, showLayers, choose, manage, importPages, backup, worker, state, canEdit, me, selectedIds, select, people, edit, run }}>
-          <AskAlto assistant={assistant} about={canEdit ? "Describe a screen or change the selected layer." : "Ask about this design."}
-            placeholder={canEdit ? "What would you like to design?" : "Ask about this design"}
-            starts={canEdit ? ["Design a sign in screen", "Create a podcast player for iPhone", "Make three variations on the right"] : ["Explain this layout", "Review the typography"]} />
+          <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this design" : "Ask about this design"} />
         </Editor></main>}
       </SkeletonReveal>}
     {unsaved && <div className="design-unsaved">

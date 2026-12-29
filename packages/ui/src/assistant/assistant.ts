@@ -37,6 +37,8 @@ type State = {
   files: Given[];
   /** The chat is open: closed, it is the bubble in the corner. */
   open: boolean;
+  /** Open, it is folded to the line it is written in: what was said waits behind it, until the person goes to write. */
+  slim: boolean;
   /** Something was answered while the chat was closed. */
   news: boolean;
 };
@@ -98,21 +100,21 @@ export abstract class Assistant {
     this.#talks = `chats.${file}`;
     const left = () => {
       this.clear();
-      this.set({ past: [], words: "", files: [], open: false });
+      this.set({ past: [], words: "", files: [], open: false, slim: false });
     };
     // What they said before comes first, then what they said here since the page opened.
     const known: Follow["known"] = (before) => {
       const was = before<Partial<State>>(this.#key);
-      const { turns, past, words, files, open } = this.#state;
+      const { turns, past, words, files, open, slim } = this.#state;
       const talks = (before<Talk[]>(this.#talks) ?? []).filter((talk) => !past.some((one) => one.id === talk.id));
       if (talks.length) this.set({ past: newestTalks([...past, ...talks]) });
       this.cameBack = !open && was?.open === true;
-      if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true });
+      if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true, slim: open ? slim : was.slim === true });
     };
     this.#own = ownKept({ left, known });
     const was = this.#own.kept<Partial<State>>(this.#key);
     // What was being answered when the page closed was stopped by that.
-    this.#state = { turns: (was?.turns ?? []).map(halted), past: this.#own.kept<Talk[]>(this.#talks) ?? [], words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, news: false };
+    this.#state = { turns: (was?.turns ?? []).map(halted), past: this.#own.kept<Talk[]>(this.#talks) ?? [], words: was?.words ?? "", files: was?.files ?? [], open: was?.open === true, slim: was?.slim === true, news: false };
   }
   /** Its tools say what each did with `did`. */
   protected abstract job(turn: Turn, did: (part: Part) => void): Job | Promise<Job>;
@@ -130,8 +132,8 @@ export abstract class Assistant {
     if (Object.entries(patch).every(([k, v]) => Object.is(this.#state[k as keyof State], v))) return;
     this.#state = { ...this.#state, ...patch };
     if (patch.past) this.#own.keep(this.#talks, patch.past.length ? patch.past : undefined);
-    const { turns, words, files, open } = this.#state;
-    this.#own.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open } : undefined);
+    const { turns, words, files, open, slim } = this.#state;
+    this.#own.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open, slim } : undefined);
     for (const fn of [...this.#hear]) fn();
   }
 
@@ -148,7 +150,7 @@ export abstract class Assistant {
     const said = (words ?? this.#state.words).trim();
     if ((!said && !files.length) || this.busy) return;
     const turn: Turn = { id: crypto.randomUUID(), words: said, ...(files.length && { files }), parts: [], state: "working" };
-    this.set({ turns: [...this.#state.turns, turn], ...(words === undefined && { words: "", files: [] }) });
+    this.set({ turns: [...this.#state.turns, turn], slim: false, ...(words === undefined && { words: "", files: [] }) });
     void this.#work(turn.id);
   }
   /** Asks a message again that came to nothing: what it had answered goes. */

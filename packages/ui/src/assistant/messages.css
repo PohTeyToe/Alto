@@ -1,12 +1,12 @@
-/* What is said, going away under the head and the field. */
+/* What is said, between the head and the field, fading at both. */
 .chat-scroll {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 104px 12px calc(var(--chat-foot) + 26px);
+  padding: 8px 12px 16px;
   scrollbar-width: none;
-  mask-image: linear-gradient(transparent 76px, #000 104px, #000 calc(100% - 44px), transparent calc(100% - 16px));
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);
 }
 .chat-messages > .bubbles > li {
   max-width: 86%;
@@ -14,32 +14,13 @@
 .chat-messages > .bubbles > .is-plain {
   max-width: 100%;
 }
+/* What the person said is in ink, as the button that sends it. */
+.chat-messages > .bubbles > .is-mine:not(.is-plain) {
+  background: var(--solid);
+  color: var(--on-solid);
+}
 .chat-said {
   white-space: pre-wrap;
-}
-/* With nothing said yet: what it is for, and a few things to ask, which go into the field. The card is only as high as
-   that, until there is something to read. */
-.chat:not(.is-tall):has(.chat-starts) {
-  height: auto;
-  max-height: calc(100% - 16px);
-}
-.chat-starts {
-  display: flex;
-  margin-top: 10px;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chat-start {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 18px;
-}
-.chat-start:is(:hover, :focus-visible) {
-  background: var(--hover);
 }
 .chat .trace-step {
   font-size: 13px;

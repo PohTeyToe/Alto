@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 import { assistantLook, setAssistantLook, type AssistantLook } from "./assistant-look";
 
 /** The least there is between the card and the page's edge, and the least it can be made. */
@@ -9,7 +9,7 @@ export const EDGES = ["n", "e", "s", "w", "ne", "se", "sw", "nw"] as const;
 
 /**
  * The card is dragged by its head, and by an edge to another size, inside the page and beside its panel either way. Two presses on the head put
- * it back in the corner, on an edge back to its usual size. The arrow keys move it from its grip.
+ * it back in the corner, on an edge back to its usual size.
  */
 export function useDrag(card: { current: HTMLElement | null }) {
   /** Where the pointer took it, and the card and the page as they were then, each side as it is in the window. `aside`: what a panel takes of the page at its right. */
@@ -44,23 +44,10 @@ export function useDrag(card: { current: HTMLElement | null }) {
   const ends = { onPointerUp: end, onPointerCancel: end };
   return {
     head: {
-      onPointerDown: (e: PointerEvent<HTMLElement>) => void ((e.target as Element).closest("button:not(.chat-grip)") || start(e)),
+      onPointerDown: start,
       onPointerMove: (e: PointerEvent<HTMLElement>) => void (held.current && show(by(e.clientX - held.current.x, e.clientY - held.current.y, held.current))),
-      onDoubleClick: (e: { target: EventTarget }) => !(e.target as Element).closest("button:not(.chat-grip)") && setAssistantLook({ at: undefined }),
+      onDoubleClick: () => setAssistantLook({ at: undefined }),
       ...ends,
-    },
-    step: (e: KeyboardEvent) => {
-      const way = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
-      if (!way) return;
-      e.preventDefault();
-      // There at once, as the next press goes on from where it is drawn.
-      const self = card.current!;
-      self.dataset.held = "";
-      show(by(way[0]!, way[1]!));
-      setAssistantLook(to.current!);
-      to.current = undefined;
-      self.getBoundingClientRect();
-      delete self.dataset.held;
     },
     edge: (edge: (typeof EDGES)[number]) => ({
       onPointerDown: start,

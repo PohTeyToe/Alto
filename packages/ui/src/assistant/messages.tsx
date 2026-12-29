@@ -2,12 +2,12 @@ import { alto } from "@alto-os/sdk";
 import { Image01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { lazy, memo, Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useFoot } from "../input/use-foot";
-import { Bubbles, ComposerFiles, keep, Notice, Trace, TraceStep, type ComposerFile } from "../kit";
+import { Bubbles, ComposerFiles, Notice, Trace, TraceStep, type ComposerFile } from "../kit";
 import { linkIcon } from "../kit/sign-menu";
 import { isBusy, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
 
-/** The messages, at the newest words for as long as the person doesn't scroll away from them, going under the head and the field. With none yet, what to ask first. */
-export function Messages({ assistant, about, starts }: { assistant: Assistant; about: string; starts: string[] }) {
+/** The messages, at the newest words for as long as the person doesn't scroll away from them, fading at the head and the field. */
+export function Messages({ assistant }: { assistant: Assistant }) {
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
   // A long answer is drawn a moment after its words came.
@@ -17,16 +17,7 @@ export function Messages({ assistant, about, starts }: { assistant: Assistant; a
   return (
     <div ref={box} className="chat-scroll" {...foot.handlers}>
       <div className="chat-messages" aria-busy={turns.some(isBusy)}>
-        <Bubbles label="Messages" messages={turns.length ? turns.flatMap((t) => saidIn(assistant, t, t === turns.at(-1))) : [{ id: "about", text: about }]} typing={writing} />
-        {!turns.length && (
-          <div className="chat-starts" role="group" aria-label="Things to ask">
-            {starts.map((words) => (
-              <button key={words} type="button" className="chat-start" onMouseDown={keep} onClick={() => assistant.set({ words })}>
-                {words}
-              </button>
-            ))}
-          </div>
-        )}
+        <Bubbles label="Messages" messages={turns.flatMap((t) => saidIn(assistant, t, t === turns.at(-1)))} typing={writing} />
       </div>
     </div>
   );

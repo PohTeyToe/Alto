@@ -164,12 +164,6 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   }
 }
 
-/** What to ask Alto first, for a page with nothing on it, one with writing, and one that is only read. */
-const STARTS = {
-  blank: ["Draft a project plan", "Write meeting notes to fill in", "Make a packing list for a week away", "Outline a blog post"],
-  written: ["Summarize this page", "Fix the spelling and grammar", "Make it shorter", "Suggest a title and an icon"],
-  read: ["Summarize this page", "What are the main points?", "Explain this simply"],
-};
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
 const GROUPS = ["Alto", "Pages", "Media", "Components", "Basic", "Advanced", "Mention"] as const;
 type Group = (typeof GROUPS)[number];
@@ -1582,6 +1576,8 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     const cut = quote.length > QUOTED ? `${quote.slice(0, QUOTED)}…` : quote;
     const line = quote.replace(/\s+/g, " ");
     assistant.send(words, [{ type: "text", name: line.length > 60 ? `${line.slice(0, 60).trimEnd()}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: cut }]);
+    // Closed, it opens as its card, as from its button.
+    if (!assistant.state.open) setAssistantLook({ panel: false });
     assistant.set({ open: true, news: false });
     setAsking(undefined);
   };
@@ -2373,9 +2369,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       )}
       <AskAlto
         assistant={assistant}
-        about={writes ? "Ask about this page, or say what to write or change." : "Ask about this page."}
-        starts={STARTS[!writes ? "read" : blank ? "blank" : "written"]}
-        placeholder={writes ? "Ask, or say what to write" : "Ask about this page"}
+        placeholder={writes ? "Work with this page" : "Ask about this page"}
         useOffers={offers}
         more={more}
       />

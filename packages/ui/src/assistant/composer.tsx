@@ -1,9 +1,9 @@
-import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, CpuIcon, Mic01Icon, PreferenceHorizontalIcon, StopIcon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowUp02Icon, BrainIcon, CpuIcon, FilterHorizontalIcon, Mic01Icon, StopIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAppName } from "../files/app-name";
 import { errorText } from "../text/error-text";
 import { commitFirst, composing } from "../input/keys";
-import { ComposerFiles, Glass, Icon, IconButton, Item, keep, Line, Menu, StripeMeter, Sub, Tip } from "../kit";
+import { ComposerFiles, Icon, IconButton, Item, keep, Menu, StripeMeter, Sub, Tip } from "../kit";
 import { Float, menuKey, useAt, type SignRow } from "../kit/sign-menu";
 import type { Offers } from "./ask-alto";
 import { isBusy, useAssistant, type Assistant, type Given } from "./assistant";
@@ -25,11 +25,12 @@ export const useNothing: UseOffers = () => NOTHING;
 export type More = { panel?: { width: number; most: number }; menu?: ReactNode };
 
 /** How it answers: its model, how long it thinks, and what the app adds. */
-function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
+function Options({ menu }: { menu?: ReactNode }) {
   const look = useAssistantLook();
+  const color = MAKERS.find((by) => by.models.some((m) => m.id === look.model))?.color;
   return (
-    <Menu label="Options" side="top" align="end" width={224} trigger={<IconButton icon={PreferenceHorizontalIcon} label="Options" side="top" />}>
-      <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={320} className="chat-models">
+    <Menu label="Options" side="top" align="end" width={264} trigger={<IconButton icon={FilterHorizontalIcon} label="Options" side="top" />}>
+      <Sub icon={CpuIcon} label="Models" end={MODELS.find((m) => m.id === look.model)!.name} up width={240}>
         {MAKERS.map((by, i) => (
           <Fragment key={by.name}>
             {i < 2 && (
@@ -38,35 +39,27 @@ function Options({ menu, moved }: { menu?: ReactNode; moved: boolean }) {
               </p>
             )}
             {by.models.map((m) => (
-              <Item key={m.id} media={<Icon name={by.icon} size={18} />} checked={m.id === look.model} end={<StripeMeter label="Capability" value={m.able} color={by.color} />} onSelect={() => setAssistantLook({ model: m.id })}>
+              <Item key={m.id} media={<Icon name={by.icon} size={18} />} checked={m.id === look.model} onSelect={() => setAssistantLook({ model: m.id })}>
                 {m.name}
               </Item>
             ))}
           </Fragment>
         ))}
       </Sub>
-      <Sub icon={BrainIcon} label="Thinking" end={THINKING.find((t) => t.value === look.thinking)!.name} up width={172}>
+      <Sub icon={BrainIcon} label="Thinking" end={THINKING.find((t) => t.value === look.thinking)!.name} up width={240} className="chat-thinking">
         {THINKING.map((t) => (
-          <Item key={t.name} checked={t.value === look.thinking} onSelect={() => setAssistantLook({ thinking: t.value })}>
+          <Item key={t.name} checked={t.value === look.thinking} end={t.much && <StripeMeter label="Thinking" value={t.much} color={color} />} onSelect={() => setAssistantLook({ thinking: t.value })}>
             {t.name}
           </Item>
         ))}
       </Sub>
       {menu}
-      {moved && (
-        <>
-          <Line />
-          <Item icon={ArrowDownRight01Icon} onSelect={() => setAssistantLook({ at: undefined })}>
-            Back to the corner
-          </Item>
-        </>
-      )}
     </Menu>
   );
 }
 
 /** What is attached, over the field, as tall as its words up to a few lines, between the plus and what dictates and sends, or stops what is being answered. */
-export function Composer({ assistant, placeholder, useOffers, more, moved }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More; moved: boolean }) {
+export function Composer({ assistant, placeholder, useOffers, more }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More }) {
   const app = useAppName();
   const words = useAssistant(assistant, (a) => a.words);
   const files = useAssistant(assistant, (a) => a.files);
@@ -76,9 +69,9 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
   const [reading, setReading] = useState<{ id: string; name: string }[]>([]);
   const waits = useRef(new Set<string>());
   const [problem, setProblem] = useState<string>();
-  // With a finger, a field that has the focus brings up the keyboard, over what there is to read.
+  // With a finger, a field that has the focus brings up the keyboard, over what there is to read. One that came back folded stays so.
   useLayoutEffect(() => {
-    if (matchMedia("(pointer: fine)").matches && !(assistant.cameBack && document.activeElement !== document.body)) field.current!.focus({ preventScroll: true });
+    if (matchMedia("(pointer: fine)").matches && !assistant.state.slim && !(assistant.cameBack && document.activeElement !== document.body)) field.current!.focus({ preventScroll: true });
     assistant.cameBack = false;
   }, []);
   useLayoutEffect(() => {
@@ -116,15 +109,6 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
   // The "@" menu, over the field.
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  // What is said ends over it, however high it is.
-  useLayoutEffect(() => {
-    const self = box.current!;
-    const measure = () => self.parentElement!.style.setProperty("--chat-foot", `${self.offsetHeight}px`);
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(self);
-    return () => sizes.disconnect();
-  }, []);
   const sign = useAt(field, words, (words) => assistant.set({ words }));
   const { query, put, close } = sign;
   const [row, setRow] = useState(0);
@@ -184,7 +168,6 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
           return offers.menu({ at, onAt: setRow, onPick: pick, style: { left: left + 6, bottom: innerHeight - top + 6, width: width - 12, maxHeight: Math.min(400, top - 14) } });
         }}
       </Float>
-      <Glass live frosted className="chat-glass">
         {problem && (
           <p className="chat-problem" role="alert">
             {problem}
@@ -206,6 +189,7 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
             placeholder={hearing ? "Listening" : placeholder}
             enterKeyHint="send"
             value={words}
+            onFocus={() => assistant.set({ slim: false })}
             onChange={(e) => sign.typed(e.target)}
             onSelect={(e) => sign.selected(e.currentTarget)}
             onPaste={(e) => {
@@ -220,7 +204,7 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
               send();
             }}
           />
-          {more && <Options menu={more.menu} moved={moved} />}
+          {more && <Options menu={more.menu} />}
           {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
           <Tip label={busy ? "Stop" : "Send"} side="top">
             <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>
@@ -228,7 +212,6 @@ export function Composer({ assistant, placeholder, useOffers, more, moved }: { a
             </button>
           </Tip>
         </div>
-      </Glass>
     </div>
   );
 }

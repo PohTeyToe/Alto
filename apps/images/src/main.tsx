@@ -39,8 +39,6 @@ import { editsOf, optimistic, shownOf } from "./wire";
 alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
 
 const NOTHING = { strokes: [] as Stroke[], marks: [] as Mark[], threads: [] as Thread[] };
-const WRITES = { about: "Ask about the picture, or say what to change.", placeholder: "Ask, or say what to change", starts: ["Remove the background", "Make it warmer and brighter", "What could be better about it?"] };
-const READS = { about: "Ask about this picture.", placeholder: "Ask about this picture", starts: ["What is in this picture?", "Which colors does it have?"] };
 
 function Images({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -296,7 +294,7 @@ function Images({ worker }: { worker: LiveWorker }) {
         run={run}
         say={say}
       />
-      {state && picture && !cropping && <AskAlto assistant={assistant} {...(canEdit ? WRITES : READS)} />}
+      {state && picture && !cropping && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this picture" : "Ask about this picture"} />}
       <input
         ref={picker}
         type="file"

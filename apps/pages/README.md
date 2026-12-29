@@ -75,7 +75,7 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   can go with a message (`src/tagging.tsx`); of other apps' files, apps and chats
   only the name and address do (`alto.files.links()`). What is said can be
   dictated.
-  The chats about a page are in its title's menu, only on the device they were
+  The chats about a page are in its card's menu, only on the device they were
   had on for now, and Safari drops them when it quits. Its options pick the
   model, how long it thinks, and whether it may change the page. Its card is
   dragged anywhere, by its edges to another size, or is a panel at the right.

@@ -25,10 +25,6 @@ import { useMoves } from "./moves";
 import { offerNotes, type Desk } from "./offer";
 import { filesOf, NoteCard, PictureButton, small, type Note, type Pick } from "./note";
 
-/** What Ask Alto says it is for, over a few things to ask first: for who can write here, and for who only reads. */
-const WRITES = { about: "Ask about your notes, or say what to write.", placeholder: "Ask, or say what to write", starts: ["What should I do first?", "Sum up my notes", "Write a packing list for a weekend"] };
-const READS = { about: "Ask about these notes.", placeholder: "Ask about these notes", starts: ["What should happen first?", "Sum up these notes"] };
-
 /** A moved note is where it was let go at once, before the file answers, and a changed one says what was typed. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "move") draft.notes = place(draft.notes, ...command.params);
@@ -178,7 +174,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
         </SkeletonReveal>
       )}
       <Bar open={state && { file: worker.id, text: () => [...state.notes].reverse().map((note) => note.text).join("\n\n"), canEdit, people, run, onCopied: () => setToasts([{ id: Date.now(), text: "Copied", good: true }]) }} />
-      {state && <AskAlto assistant={assistant} {...(canEdit ? WRITES : READS)} />}
+      {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} />}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>
