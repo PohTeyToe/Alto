@@ -92,7 +92,7 @@ import { useCloudSignIn } from "../account/identity/host-accounts";
 import { sandboxOrigin } from "../runtime/sandbox/origin";
 import { launchLinks } from "../files/sharing/open-share";
 import { type Account, loadAccount, useAccount } from "../account/session";
-import { Name } from "../components/file-name";
+import { AppName, TabName } from "../components/file-name";
 
 const LiveWorkerOpen = lazy(() => import("./live-worker-open").then((m) => ({ default: m.LiveWorkerOpen })));
 
@@ -342,7 +342,7 @@ function SideWindow({ id }: { id: string }) {
         <button className={ghostButton} aria-label="Forward" title="Forward" disabled={!steps.forward} onClick={sideForward}>
           →
         </button>
-        <span className="side-bar-name flex-1 min-w-0 py-0 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-ui text-muted-foreground"><Name>{info?.name ?? "…"}</Name></span>
+        <span className="side-bar-name flex-1 min-w-0 py-0 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-ui text-muted-foreground"><TabName info={info} /></span>
         <button className={ghostButton} title="Open in the main window" onClick={() => navigate(`/apps/${id}`)}>
           Open here
         </button>
@@ -968,13 +968,13 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       ) : access === "needs-account" && app ? (
         // Its start page after, which stays for a file-based app; any other goes on to its own file.
         <div className={appMessage} role="status">
-          <h2 translate="no">{app.name}</h2>
+          <h2><AppName name={app.name} did={app.bundleId} /></h2>
           <p>{accountNeeded(app)}</p>
           <Button onClick={() => signIn(`/apps/${startId(app.id)}`)}>{signInLabel}</Button>
         </div>
       ) : access === "needs-start" && app ? (
         <div className={appMessage} role="status">
-          <h2 translate="no">{app.name}</h2>
+          <h2><AppName name={app.name} did={app.bundleId} /></h2>
           <p>It came from a link. Open it to pick its file or make one.</p>
           <Button onClick={() => void startApp.current?.()}>Open</Button>
         </div>
@@ -982,7 +982,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
       ) : loaded && blank && !access ? (
         <div className={appMessage} role="status">
-          <h2><Name>{app?.name}</Name></h2>
+          <h2>{app && <AppName name={app.name} did={app.bundleId} />}</h2>
           <p>This app ran into an error and didn't show anything.</p>
           {blank.error && (
             <p className="font-mono text-xs">

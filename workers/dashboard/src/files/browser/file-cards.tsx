@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { HomeFile } from "../listing/entries";
 import { AppIcon } from "../../components/app-icon";
-import { FileName, extOf } from "../../components/file-name";
+import { FileName, extOf, oursOf } from "../../components/file-name";
 import { LiveFile } from "../../shell/sidebar/row-picture";
 
 /** How long the cards are there before a file runs: a page that is only passed through runs none. */
@@ -68,7 +68,7 @@ function FileCard({ file, used, live, onOpen }: { file: HomeFile; used: number; 
         onClick={onOpen}
       >
         <span className="flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-          <FileName name={file.title} ext={extOf(file)} />
+          <FileName name={file.title} ext={extOf(file)} ours={oursOf(file)} />
         </span>
         {used > 0 && <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{dayOf(used)}</span>}
       </button>

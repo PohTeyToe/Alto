@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useNavigate } from "react-router";
-import { extOf } from "../../components/file-name";
+import { extOf, oursOf } from "../../components/file-name";
 import { folderPicture } from "alto-ui/folder";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "../../components/app-icon";
@@ -131,6 +131,7 @@ export function useFound(query: string | undefined, tree: ReturnType<typeof useF
     key: `file:${f.key}`,
     group: "Files",
     name: f.title,
+    ours: oursOf(f),
     ext: extOf(f),
     get meta() { return `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f.host, f.folder)}.`; },
     does: `Open in ${f.app.name}`,

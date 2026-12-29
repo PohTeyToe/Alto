@@ -19,7 +19,7 @@ import { TagField, type TagBox } from "alto-ui/kit/tag-field";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
 import { LazyPart } from "../../components/error-boundary";
-import { FileName, extOf } from "../../components/file-name";
+import { FileName, extOf, oursOf } from "../../components/file-name";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { FileCards } from "../../files/browser/file-cards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
@@ -93,7 +93,7 @@ const Section = ({ name, more, children }: { name: string; more?: { label: strin
   </section>
 );
 
-const tileOf = (h: Hit): Thing => ({ key: h.key, name: h.name, picture: <HitIcon icon={h.icon} />, open: h.open });
+const tileOf = (h: Hit): Thing => ({ key: h.key, name: h.name, ours: isOurs(h), picture: <HitIcon icon={h.icon} />, open: h.open });
 
 const Tiles = ({ things, onPick }: { things: Thing[]; onPick: (open: Thing["open"]) => void }) => (
   <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1 [--icon:56px]">
@@ -129,7 +129,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         return tab ? { tab } : undefined;
       },
     });
-    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
+    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, ours: oursOf(file), ext: extOf(file), picture: <AppIcon name={file.app.name} icon={file.app.icon} appKey={file.app.key} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
     // The files used last, the latest first, as the sidebar's Recents has them (shell/sidebar/nav-sidebar.tsx): not one that is
     // an app itself, not a file of it (files/livefile/names.ts), or its home file, nor one that is pinned, over them.

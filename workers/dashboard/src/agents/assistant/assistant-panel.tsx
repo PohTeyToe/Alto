@@ -30,7 +30,7 @@ import { showAssistant } from "../../runtime/sandbox/sandbox";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
-import { Name } from "../../components/file-name";
+import { AppName, Name } from "../../components/file-name";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */
 function follow(slot: HTMLElement, layer: HTMLElement): () => void {
@@ -80,7 +80,7 @@ function Sees({ glance: { context, selection }, inside }: { glance: Glance; insi
       <span className="flex-none">{inside ? "In" : "Sees"}</span>
       {context ? (
         <>
-          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink">{seesAltoPage(context) ? context.app.name : <Name>{context.file?.name ?? context.app.name}</Name>}</bdi>
+          <bdi className="min-w-0 overflow-hidden text-ellipsis text-ink">{seesAltoPage(context) ? context.app.name : context.file ? <Name>{context.file.name}</Name> : <AppName name={context.app.name} did={context.app.did} />}</bdi>
           {/* What the app in front calls it: its words, so they end before Alto's do. */}
           {selection && (
             <>

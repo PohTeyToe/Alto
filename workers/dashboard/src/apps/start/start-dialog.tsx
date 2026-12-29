@@ -3,7 +3,7 @@
 // has (a fork, apps/fork/fork.ts). The other ways in, a URL, an app file and agents, are a row under them.
 import { useEffect, useState } from "react";
 import { listApps } from "../records/store";
-import { Name } from "../../components/file-name";
+import { AppName } from "../../components/file-name";
 import type { AppSummary } from "../records/model";
 import { mine } from "../../lib/brought";
 import { forkRefusal } from "../fork/fork";
@@ -92,7 +92,7 @@ export default function StartDialog({ onClose, onScratch, onAssistant, onCopy, m
                     <span className={newAppCard} aria-hidden>
                       <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                     </span>
-                    <Name>{app.name}</Name>
+                    <AppName name={app.name} did={app.bundleId} />
                   </button>
                 </li>
               ))}

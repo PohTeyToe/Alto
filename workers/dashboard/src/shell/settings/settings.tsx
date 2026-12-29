@@ -55,7 +55,7 @@ import { SESSION_APP } from "../../agents/sessions/session-client";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { findTokens, panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
-import { Name } from "../../components/file-name";
+import { AppName, Name } from "../../components/file-name";
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
 
@@ -962,7 +962,7 @@ function AppPermissions() {
       ) : (
         asked.map((a) => (
           <div key={a.id} className="settings-app [.settings-pane_.settings-app+&]:mt-6 [.settings-pane_&_h3]:mt-0 [.settings-pane_&_h3]:mx-0 [.settings-pane_&_h3]:mb-1 [.settings-pane_&_h3]:font-book [.settings-pane_&_h3]:wrap-anywhere">
-            <h3 translate="no">{a.name}</h3>
+            <h3>{a.id === EARLIER_CHAT ? a.name : <AppName name={a.name} did={a.bundleId} />}</h3>
             {"away" in a && <p className={settingsHint}>Not on this device.</p>}
             <GrantList did={a.bundleId} appName={a.name} grants={grants[a.bundleId]!} away={"away" in a} />
           </div>

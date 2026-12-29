@@ -1,6 +1,6 @@
 import { ArrowUpDownIcon, FilterIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { createContext, lazy, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
-import { FileName, Name, extOf } from "../../components/file-name";
+import { AppName, FileName, Name, extOf, oursOf } from "../../components/file-name";
 import { canMove, canRename, changeFile, newFileIn } from "../../files/change-file";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { LazyPart } from "../../components/error-boundary";
@@ -707,7 +707,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   });
   const appRow = (app: AppSummary) => (
     <SidebarItem key={app.id} {...appParts(app)}>
-      <Name>{app.name}</Name>
+      <AppName name={app.name} did={app.bundleId} />
     </SidebarItem>
   );
   /** The tabs that are an app itself, by the app's id. */
@@ -744,7 +744,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
         </More>
       }
     >
-      <FileName name={file.title} ext={extOf(file)} />
+      <FileName name={file.title} ext={extOf(file)} ours={oursOf(file)} />
     </SidebarItem>
   );
   const row = (r: Recent) =>

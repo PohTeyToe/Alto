@@ -15,6 +15,7 @@ import { Skeleton, SkeletonReveal } from "../components/skeleton-reveal";
 import { openApp } from "../files/opening/open-app";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { mine } from "../lib/brought";
+import { isOurPlace } from "../lib/public-apps";
 import { failed } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { setAppsOrder } from "../shell/home/actions";
@@ -86,7 +87,7 @@ export function Apps() {
               <ul className={grid}>
                 {others.map((o) => (
                   <li key={o.did} className="min-w-0">
-                    <Tile thing={{ name: o.name, picture: <AppIcon name={o.name} icon={o.icon} appKey={o.did} /> }} onPick={() => open(o.open)} onContextMenu={at(o.did)} />
+                    <Tile thing={{ name: o.name, ours: isOurPlace(o.did), picture: <AppIcon name={o.name} icon={o.icon} appKey={o.did} /> }} onPick={() => open(o.open)} onContextMenu={at(o.did)} />
                   </li>
                 ))}
               </ul>
