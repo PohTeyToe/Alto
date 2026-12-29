@@ -1,12 +1,12 @@
-// The @alto-os/sdk of a page that scripts/app-stub.mjs serves: the real one, with what would go through an Alto shell
+// The @alto-os/sdk of a page that startStub serves: the real one, with what would go through an Alto shell
 // stood in for, since no shell is around the page. The backend is the stub server's /__alto, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (alto.embed) or a file
 // (alto.embedFile), what the page says is selected (alto.setSelection) and each backend call, by the way it would go
 // (`calls`: "shell" for Alto's controls, "direct" for the app's own data: controlCall), are kept on window.altoStub,
 // for a check to read, with `alto` itself for a check to call. A sign-in (liveWorker.oauth) takes
 // the tab to the stub's own /dbcr/<DID>/start, as outside Alto. Alto's connections (alto.connections.fetch and list,
-// alto.github) are the stub's platform.connections (app-stub.mjs), the LiveWorker's too: with none given, none is
-// connected. What the shell gives the Files app (alto.files.all() and the rest) is files.ts's small index.
+// alto.github) are the stub's platform.connections, the LiveWorker's too: with none given, none is
+// connected. What the shell gives the Files app (alto.files.all() and the rest) is a small local index.
 // Anything else that asks the shell fails as it does outside Alto.
 import { alto, backend, CloudError, LiveWorker, type Connection, type Selection } from "../../packages/sdk/src/index.ts";
 import { controlCall } from "../../packages/sdk/src/page/dbat.ts";
@@ -24,7 +24,7 @@ const stub = {
   selection: null as Selection | null,
   calls: [] as { via: "shell" | "direct"; method: string; path: string; body?: string }[],
   alto,
-  /** What the page asks the shell, offered here first (vite.ts has @alto-os/sdk's ask() do so): an answer, or undefined to ask the shell. */
+  /** The SDK's ask() tries the stub first. Return undefined to ask the shell. */
   ask: (type: string, data: Record<string, unknown>): Promise<unknown> | undefined =>
     type === "alto:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
 };

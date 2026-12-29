@@ -8,7 +8,7 @@ const repo = resolve(import.meta.dirname, "../..");
 export type StubPage = { className?: string; startPage: boolean };
 
 export async function stubServer(app: string, page: StubPage, shellDoor: Plugin, doors: Plugin) {
-  // The platform's module (alto.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
+  // The platform's module (alto.js) around the app's (app.js), as backendModules() makes them.
   let modules: ReturnType<typeof backendModules>;
   const facetModules: Plugin = {
     name: "app-stub-facet",

@@ -6,17 +6,17 @@
 //               file whose `sessionId` names the session (nomOS Server's nom-session.json: nom's own, which sub-agents'
 //               and other sessions in the same folder can't take over).
 //   /<id>/…     a session on this machine by its id: Claude Code's, Antigravity's conversation or Codex's thread
-//               (logs.ts finds it, only in those agents' own folders). Started on the first request and stopped once
+//               (findSession looks for it, only in those agents' own folders). Started on the first request and stopped once
 //               no page has had it open for IDLE_MS. At most MAX_ON_DEMAND at once (a big log's trace holds about 1.5x
 //               its size).
 //
-// Under each, a trace host's own routes (host.ts): the viewer at `/`, the Statewire attach over HTTP (`stream`,
+// Under each, a trace host's own routes (traceHandler): the viewer at `/`, the Statewire attach over HTTP (`stream`,
 // `frames`: the viewer uses the HTTP transport so a proxy passes plain requests), `blobs/<digest>`, `assets/…`. Its
 // fonts beyond Latin are its one root-absolute URL (alto-ui's fonts.css: /__alto/fonts/<file>), answered at the root
 // here; a server passing it on answers them at its own root (nomOS serves the same files there). The
 // tailer's ingest (`files/…`) is not served: the tailer here reaches its trace's handler in-process.
 //
-// It listens on 127.0.0.1 only and takes requests that name it as 127.0.0.1 or localhost (host.ts localOnly). With
+// It listens on 127.0.0.1 only and takes requests that name it as 127.0.0.1 or localhost (localOnly). With
 // `token` (TRAJECTORY_TAIL_TOKEN), every request must carry it as `Authorization: Bearer <token>`: then only the server that
 // holds it reads (nomOS Server makes one per run), not every process or page on the machine.
 import { timingSafeEqual } from "node:crypto";
@@ -35,7 +35,7 @@ const NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
 export interface ServeOptions {
   port: number;
-  /** The agents' stores (logs.ts). */
+  /** The agents' stores. */
   stores: Stores;
   viewer: string;
   fonts: string;
