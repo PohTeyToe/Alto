@@ -634,15 +634,16 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // whose box it is: only then is it kept.
   useEffect(
     () =>
-      onSaid(({ id, text, mode }) => {
+      onSaid(({ id, text, mode, links = [] }) => {
         const who = mine.who();
         if (!who || who === "nobody") return false;
         const had = mine.kept<string[]>("said") ?? [];
         if (!had.includes(id)) {
-          const all = [mine.kept<string>("text:new"), text].filter(Boolean).join("\n\n");
-          mine.keep("text:new", all, "now");
+          const all = joined({ text: mine.kept<string>("text:new") ?? "", links: mine.kept<Named[]>("links:new") ?? [] }, { text, links });
+          if (all.links.length) mine.keep("links:new", all.links, "now");
+          mine.keep("text:new", all.text, "now");
           // The browser's storage is full, or off.
-          if (mine.kept("text:new") !== all) return false;
+          if (mine.kept("text:new") !== all.text) return false;
           mine.keep("said", [...had, id].slice(-20), "now");
         }
         const picked = MODES.find((m) => m.id === mode)?.id;
@@ -818,7 +819,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
+            <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
                   <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>
@@ -1133,7 +1134,7 @@ function Bar({ head, waiting, canEdit, does, running }: { head?: Head; /** There
   );
 }
 
-/** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, unless this one is about the `draft` in front. */
+/** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, where what is written goes along, unless this one is about the `draft` in front. */
 function Hello({ composer, writing, canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { composer: ReactNode; writing: boolean; canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
   const ideas = useMemo(() => someIdeas(mode, 4), [mode]);
   const apps = mode === "edit" && !draft ? [...new Map(made.filter((c) => c.made).map((c) => [c.made!.id, { label: c.made!.name, go: () => onOpen(c.id) }])).values()].slice(0, 4) : undefined;
@@ -1442,11 +1443,11 @@ function putBack(chat: string, text: string, files: Attached[], links = files.fl
   if (own.length) attached.set(chat, [...own, ...(attached.get(chat) ?? [])]);
 }
 
-/** The conversation `chat` is gone, deleted somewhere else: what was written in its box goes to a new one's. False when there was nothing. */
-function boxGoes(chat: string): boolean {
+/** What was written in the box of `chat` goes to that of `to`: a new one's, where the conversation was deleted somewhere else. False when there was nothing. */
+function boxGoes(chat: string, to = "new"): boolean {
   const [text, files, links] = [mine.kept<string>(`text:${chat}`) ?? "", attached.get(chat) ?? [], mine.kept<Named[]>(`links:${chat}`) ?? []];
   if (!text && !files.length) return false;
-  putBack("new", text, files, links);
+  putBack(to, text, files, links);
   putIn(chat, "", []);
   attached.delete(chat);
   return true;
@@ -1558,7 +1559,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   const form = useRef<HTMLFormElement>(null);
   const sign = useAt(box, text, type);
   const { query } = sign;
-  const links = useLinks(query?.trim().toLowerCase(), chats.filter((c) => c.id !== chat && c.title));
+  const links = useLinks(query?.trim().toLowerCase(), (ask) => alto.files.links({ ask }), chats.filter((c) => c.id !== chat && c.title));
   const [row, setRow] = useState(0);
   const at = Math.min(row, links.rows.length - 1);
   useEffect(() => setRow(0), [query, links.tab]);

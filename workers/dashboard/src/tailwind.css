@@ -30,6 +30,10 @@
 @import "../explore/film.css";
 @import "alto-ui/kit/list-row.css";
 @import "alto-ui/kit/composer-tools.css";
+/* What is linked in a new tab's field (shell/tabs/new-tab-links.tsx). */
+@import "alto-ui/kit/tag-field.css";
+@import "alto-ui/kit/app-name.css";
+@import "alto-ui/kit/sign-menu.css";
 @import "alto-ui/kit/suggestions.css";
 @import "alto-ui/kit/usage-ring.css";
 @import "alto-ui/kit/usage-meter.css";

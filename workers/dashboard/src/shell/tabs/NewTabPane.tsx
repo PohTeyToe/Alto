@@ -1,29 +1,31 @@
 // A new tab's page (shell/tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens, over Home's wallpaper: as a browser's new
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
-// behind its plus (USES), and that says what is beside it and what the page has: Search finds a name here, in the page, as Search does
-// (shell/search/results.tsx useFound), kept to a kind by its buttons, over what the person pinned and the files they used
-// last (files/browser/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Create and Ask are said to Chat, over things to say, with what else there is to do.
+// behind its plus (USES), and that says what the page has: Search finds a name here, in the page, as Search does
+// (shell/search/results.tsx useFound), over what the person pinned and the files they used
+// last (files/browser/FileCards.tsx), or, with Search picked, over their apps and Alto's settings; Chat's own modes (apps/chat/src/modes.ts: Build, Edit, Plan and Ask) are said to Chat, over things to say, with what is linked in the words (new-tab-links.tsx).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right is Apps, as on Home (shell/panels/PagePanels.tsx), and Customize, in More (shell/panels/MorePanel.tsx), also says
 // which of its parts the page has.
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Message01Icon, Search01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { AtIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { ComposerTools } from "alto-ui/kit/composer-tools";
 import type { AnyIcon } from "alto-ui/kit/icons";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { canDictate, listen } from "alto-ui/listen";
+import { TagField, type TagBox } from "alto-ui/kit/tag-field";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Glass } from "alto-ui/kit/glass";
 import { FileName, extOf } from "../../components/FileName";
-import { Menu, MenuItem } from "../../components/Menu";
+import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { FileCards } from "../../files/browser/FileCards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
-import { useAddMenu } from "../../apps/NewApp";
+import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
 import { AppIcon } from "../../components/AppIcon";
 import { AccountButton } from "../header/HeaderMenus";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon, IconSwap } from "../../components/Icon";
 import { NavOpen } from "../sidebar/NavSidebar";
 import { CustomizeSlot, PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../panels/PagePanels";
 import { Tooltip } from "../../components/Tooltip";
@@ -32,15 +34,15 @@ import { HitIcon, NothingFound, SHOWN, goTo, useFound, useSelection, type Hit, t
 import { alone, appPane } from "../../components/looks";
 import type { AppSummary } from "../../lib/apps";
 import { pickedApp, useAssistant } from "../../agents/assistant/assistant";
-import { tellAssistant, type Told } from "../../agents/assistant/told";
+import { tellAssistant } from "../../agents/assistant/told";
 import { openMore } from "../panels/more";
 import { openHomeFile } from "../../files/opening/open-file";
 import { isAppItself } from "../../lib/live-files";
 import { browseAt, openBrowse } from "../../files/browser/open-browse";
 import { folderPin, pinnedThings, usePinned } from "../../lib/pinned";
-import { failed } from "../../lib/say";
+import { failed, say } from "../../lib/say";
 import { useStorePlace } from "../../lib/store-role";
-import { DOCS, DOCS_NAME } from "../../name";
+import { useNewTabLinks } from "./new-tab-links";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "./tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "./tabs";
 import { useFiles } from "../../files/listing/use-files";
@@ -57,24 +59,29 @@ const IDEAS = 6;
 /** Which parts of the page are there. */
 const PARTS = { face: true, pinned: true, recents: true };
 
-/** What a search can be kept to, each a button beside the field while it searches: the kinds of what is found (results.tsx useFound) that are of it. */
-const KINDS: { name: string; icon: IconName; groups: string[] }[] = [
-  { name: "Apps", icon: "grid-view", groups: ["Apps", "Not added yet", "App drafts"] },
-  { name: "Files", icon: "file-01", groups: ["Files", "Folders"] },
-  { name: "Settings", icon: "settings-01", groups: ["Settings"] },
-];
-
-/** What the field does with what is written, picked behind the plus. `hint`: in the empty field. `go`: its button's name. `mark`: its icon, as the kit takes one. `chat`: it is said to Chat, in this mode of it. */
-type Use = { name: string; icon: IconName; mark: AnyIcon; color: string; hint: string; go: string; chat?: Told["mode"] };
-const SEARCH: Use = { name: "Search", icon: "search-01", mark: Search01Icon, color: "#2f6fe0", hint: "Search", go: "Open" };
+/** What the field does with what is written, picked behind the plus. `about`: beside its name there. `hint`: in the empty field. `go`: its button's name. `chat`: it is said to Chat, in this mode of it. */
+type Use = { name: string; icon: Exclude<AnyIcon, string>; color: string; about: string; hint: string; go: string; chat?: Mode };
+const SEARCH: Use = { name: "Search", icon: Search01Icon, color: "#2f6fe0", about: "Find or open", hint: "Search", go: "Open" };
+/** `ideas`: the name of the things to say that the page has for it. */
+const CHAT: Record<Mode, { color: string; ideas: string }> = {
+  build: { color: "#7c4dcf", ideas: "Ideas for an app" },
+  edit: { color: "#1a8a5a", ideas: "Changes to start with" },
+  plan: { color: "#c93a7e", ideas: "Plans to start with" },
+  ask: { color: "#d9730d", ideas: "Questions to start with" },
+};
 const USES: Use[] = [
   SEARCH,
-  { name: "Create", icon: "sparkles", mark: SparklesIcon, color: "#7c4dcf", hint: "Describe an app", go: "Create", chat: "build" },
-  { name: "Ask", icon: "message-01", mark: Message01Icon, color: "#d9730d", hint: "Ask a question", go: "Ask", chat: "ask" },
+  ...MODES.map(({ id, label, icon, about, hint }): Use => ({ name: label, icon, color: CHAT[id].color, about, hint, go: label, chat: id })),
 ];
 
 /** A search is one line, whatever was pasted. */
 const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ");
+
+/** A round button in the field. */
+const inField = "grid place-items-center flex-none size-8 p-0 border-0 rounded-full outline-none";
+const quiet = `${inField} bg-transparent text-kit-ink [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded=true])]:bg-kit-hover active:bg-kit-press`;
+/** What is written, in either field. */
+const writing = "block flex-1 min-w-0 min-h-8 m-0 py-1 px-1.5 border-0 rounded-none bg-transparent text-ink text-[length:15px] leading-6 [@media(pointer:coarse)]:text-[length:16px] [font-family:inherit] outline-none";
 
 /** A card that is one button: something to say, or a place to go. */
 const card =
@@ -183,9 +190,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   ];
 
   // A name typed: what it finds, the best match of each kind first, and the row the keys are on.
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLTextAreaElement | TagBox>(null);
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<(typeof KINDS)[number]>();
   // What was picked behind the plus: none is Search too, without its badge.
   const [use, setUse] = useState<Use>();
   const plus = useRef<HTMLButtonElement>(null);
@@ -197,31 +203,68 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   // Only Chat takes what is said here (pages/ChatOpen.tsx).
   const other = pickedApp(useAssistant());
   const search = useFound(!chat && query.trim() ? query : undefined, tree);
-  const { typed, missing } = search;
-  const found = kind ? search.found.filter((h) => kind.groups.includes(h.group)) : search.found;
-  // A kind that is picked is listed before a name is typed too, but for files, which the page has on it.
-  const lists = !chat && (!!typed || (!!kind && kind.name !== "Files"));
+  const { typed, missing, found } = search;
+  const lists = !chat && !!typed;
   const { shown: hits, pick: on, setPicked, opening, open, move } = useSelection(lists ? found : [], "new-tab-found", go, failed);
   // Search picked behind the plus has what there is to go to on the page, where the page itself has what was pinned and used.
-  const goes = !!use && !chat && !kind;
-  const of = (group: Hit["group"]) => (goes ? search.found.filter((h) => h.group === group) : []);
+  const goes = !!use && !chat;
+  const of = (group: Hit["group"]) => (goes ? found.filter((h) => h.group === group) : []);
   const openable = of("Apps");
   // Chat is among the apps already.
   const places = of("Settings").filter((h) => h.key !== "place:chat");
-  const drafts = chat === "build" ? search.found.filter((h) => h.group === "App drafts").reverse().slice(0, DRAFTS) : [];
+  // An app to change opens with Chat beside it. Words written here don't go there: Chat asks which app those are for.
+  const drafts = chat === "edit" && !query.trim() ? found.filter((h) => h.group === "App drafts").reverse().slice(0, DRAFTS) : [];
   // A few things to say, others each time they are asked for.
   const [turn, setTurn] = useState(0);
   const ideas = useMemo(() => (chat ? someIdeas(chat, IDEAS) : []), [chat, turn]);
   const ready = chat ? !!query.trim() : !!hits[on] && !opening;
   const send = () => {
     if (!ready) return;
+    hearing?.drop();
     if (!chat) return void open(hits[on]!);
-    tellAssistant({ text: query.trim(), mode: chat });
+    const used = links.used();
+    tellAssistant({ text: query.trim(), mode: chat, ...(used.length && { links: used }) });
     go({ path: "/chat" });
   };
   /** Not on a touch screen, where that brings the keyboard up. */
   const write = () => matchMedia("(hover: none)").matches || field.current?.focus({ preventScroll: true });
+  const links = useNewTabLinks(field as RefObject<TagBox | null>, query, setQuery, !!chat);
+  // What is said to Chat has a field of its own, for what is linked in it: it takes the place of the other, with the caret where the words end.
+  const was = useRef(chat);
+  const [linking, setLinking] = useState(false);
+  useEffect(() => {
+    if (!was.current === !chat) return;
+    was.current = chat;
+    write();
+    field.current!.setSelectionRange(query.length, query.length);
+  }, [chat]);
+  useEffect(() => {
+    if (!linking || !chat) return;
+    setLinking(false);
+    links.toggle();
+  }, [linking, chat]);
+  /** Links are Chat's: without a mode of it, its first. */
+  const link = () => {
+    if (!chat) pickUse(USES.find((u) => u.chat));
+    setLinking(true);
+  };
+  // Dictation: what is said goes after what is in the field, until the person types.
+  const [hearing, setHearing] = useState<ReturnType<typeof listen>>();
+  useEffect(() => () => hearing?.stop(), [hearing]);
+  const speak = () =>
+    setHearing(
+      listen({
+        into: field.current!,
+        write: (text) => (setQuery(chat ? text : oneLine(text)), setPicked(undefined)),
+        ended: (problem) => {
+          setHearing(undefined);
+          if (problem) say(problem, true);
+        },
+        refused: async () => "The browser blocked the microphone for Alto. Allow it in the site settings.",
+      }),
+    );
   const pickUse = (next?: Use) => {
+    hearing?.stop();
     setUse(next);
     // What the person wrote goes along; an idea is only for what it was offered for.
     if (isIdea(query.trim())) setQuery("");
@@ -229,47 +272,26 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     setPicked(undefined);
     write();
   };
-  const add = useAddMenu();
-  // The buttons beside the field: what a search is kept to, one of which can be on, or what else there is to do.
-  const sides: { name: string; icon: IconName; on?: boolean; onClick: () => void }[] =
-    chat === "build"
-      ? [
-          { name: "Start from scratch", icon: "pencil-edit-02", onClick: add.create },
-          { name: "Open by URL", icon: "link-01", onClick: add.fromUrl },
-          { name: "Open an app file", icon: "file-01", onClick: add.fromFile },
-        ]
-      : chat === "ask"
-        ? [
-            { name: "Your chats", icon: "history", onClick: () => go({ path: "/chat" }) },
-            { name: DOCS_NAME, icon: "book-open-01", onClick: () => go({ path: DOCS }) },
-            { name: "Troubleshooting", icon: "help-circle", onClick: () => go({ path: `${DOCS}/troubleshooting` }) },
-          ]
-        : KINDS.map((k) => ({
-            name: k.name,
-            icon: k.icon,
-            on: k === kind,
-            onClick: () => {
-              setKind(k === kind ? undefined : k);
-              setPicked(undefined);
-              write();
-            },
-          }));
-  // As tall as what is written, up to eight lines; a search stays one.
-  useLayoutEffect(() => {
-    const el = field.current!;
-    let width = 0;
-    // Again as its width changes: it widens over the buttons beside it, and in a narrow one the hint takes more lines.
-    const fit = () => {
-      if (el.offsetWidth === width) return;
-      width = el.offsetWidth;
-      el.style.height = "auto";
-      el.style.height = `${Math.min(el.scrollHeight, 204)}px`;
-    };
-    fit();
-    const sizes = new ResizeObserver(fit);
-    sizes.observe(el);
-    return () => sizes.disconnect();
-  }, [query, chat, use]);
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (links.key(e)) return e.preventDefault();
+    // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
+    if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
+    if (!chat && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      move(e.key);
+    } else if (e.key === "Enter" && !(chat && e.shiftKey)) {
+      e.preventDefault();
+      send();
+    } else if (e.key === "Backspace" && !query && use) {
+      e.preventDefault();
+      pickUse();
+    } else if (escapes(e) && query) {
+      e.preventDefault();
+      setPicked(undefined);
+      setQuery("");
+    }
+  };
+  const hint = hearing ? "Listening" : does.hint;
   // The field has the keys as the tab comes to the front, as a browser's new tab does; not on a touch screen, where that brings the keyboard up.
   useEffect(() => {
     if (active) write();
@@ -289,14 +311,14 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(var(--corner-room)_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
         <div className="flex flex-col items-center gap-6">
           {shows.face && <AgentDots pill size={52} label="Alto" looking={!!query} />}
-          <div className="w-full flex items-end">
-            {/* Frosted, as it is written on, and its size changes; as clear as the buttons beside it. */}
-            <Glass frosted className="flex-1 min-w-0 rounded-[22px]! [&>.glass-pane]:bg-[color-mix(in_srgb,var(--kit-surface)_62%,transparent)]!">
+          <div className="relative w-full [--ink-2:var(--kit-ink-2)] [--ink-3:var(--kit-ink-2)] [--blue:var(--kit-blue)]">
+            {/* Frosted, as it is written on, and its size changes. */}
+            <Glass frosted className="rounded-[22px]! [&>.glass-pane]:bg-[color-mix(in_srgb,var(--kit-surface)_62%,transparent)]!">
               {/* On a phone, words said to Chat have the whole width, over the plus and the badge, as in the kit's Composer. */}
               <div
-                className={`flex items-end gap-1 p-1.5 cursor-text ${chat && query ? "max-sm:flex-wrap max-sm:[&>textarea]:order-first max-sm:[&>textarea]:basis-full" : ""}`}
+                className={`flex items-end gap-1 p-1.5 cursor-text ${chat && query ? "max-sm:flex-wrap max-sm:[&>.tag-field]:order-first max-sm:[&>.tag-field]:basis-full" : ""}`}
                 onMouseDown={(e) => {
-                  if ((e.target as Element).closest("button, textarea")) return;
+                  if ((e.target as Element).closest("button, textarea, [role=textbox]")) return;
                   e.preventDefault();
                   field.current!.focus();
                 }}
@@ -310,7 +332,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                       aria-label="What to do"
                       aria-haspopup="menu"
                       aria-expanded={picking}
-                      className="grid place-items-center flex-none size-8 p-0 border-0 rounded-full bg-transparent text-kit-ink outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded=true])]:bg-kit-hover active:bg-kit-press aria-expanded:pointer-events-auto [&>svg]:[transition:rotate_250ms_var(--kit-ease)] aria-expanded:[&>svg]:rotate-45 motion-reduce:[&>svg]:[transition:none]"
+                      className={`${quiet} aria-expanded:pointer-events-auto [&>svg]:[transition:rotate_250ms_var(--kit-ease)] aria-expanded:[&>svg]:rotate-45 motion-reduce:[&>svg]:[transition:none]`}
                       onPointerDown={() => (wasPicking.current = picking)}
                       onClick={(e) => setPicking(!(e.detail ? wasPicking.current : picking))}
                     >
@@ -318,71 +340,90 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                     </button>
                   }
                 >
-                  Search, create or ask
+                  Search, build, edit, plan or ask
                 </Tooltip>
                 {picking && (
-                  <Menu label="What to do" anchor={plus.current} sideOffset={6} onClose={() => setPicking(false)}>
+                  <Menu label="What to do" width={260} anchor={plus.current} sideOffset={6} onClose={() => setPicking(false)}>
                     {USES.map((u) => (
-                      <MenuItem key={u.name} icon={u.icon} checked={u === use} disabled={!!u.chat && !!other} description={u.chat && other ? "Needs Chat as your assistant" : undefined} onClick={() => pickUse(u)}>
-                        {u.name}
-                      </MenuItem>
+                      <Fragment key={u.name}>
+                        <MenuItem icon={u.icon} checked={u === use} disabled={!!u.chat && !!other} description={u.chat && other ? "Needs Chat as your assistant" : undefined} end={u.chat && other ? undefined : u.about} onClick={() => pickUse(u)}>
+                          {u.name}
+                        </MenuItem>
+                        {u === SEARCH && <MenuSeparator />}
+                      </Fragment>
                     ))}
+                    <MenuSeparator />
+                    <MenuItem icon={AtIcon} end="@" disabled={!!other} description={other ? "Needs Chat as your assistant" : undefined} onClick={link}>
+                      Link a file, app or chat
+                    </MenuItem>
                   </Menu>
                 )}
                 {use && (
                   // The field takes the room that is left.
                   <div className="flex-none flex my-0.5">
-                    <ComposerTools key={use.name} tools={[{ id: use.name, label: use.name, icon: use.mark, color: use.color }]} onRemove={() => pickUse()} />
+                    <ComposerTools key={use.name} tools={[{ id: use.name, label: use.name, icon: use.icon, color: use.color }]} onRemove={() => pickUse()} />
                   </div>
                 )}
-                <textarea
-                  ref={field}
-                  rows={1}
-                  role={chat ? undefined : "combobox"}
-                  wrap={chat && query ? "soft" : "off"}
-                  className="max-sm:data-badge:placeholder:text-transparent block flex-1 min-w-0 min-h-8 m-0 py-1 px-1.5 resize-none [scrollbar-width:none] border-0 rounded-none bg-transparent text-ink text-[length:15px] leading-6 [@media(pointer:coarse)]:text-[length:16px] [font-family:inherit] outline-none placeholder:text-(color:--kit-ink-2)"
-                  aria-label={does.name}
-                  {...(!chat && { "aria-autocomplete": "list", "aria-controls": "new-tab-found", "aria-expanded": hits.length > 0 })}
-                  aria-activedescendant={hits[on] ? `new-tab-found-${on}` : undefined}
-                  data-badge={use && ""}
-                  placeholder={kind && !chat ? `Search ${kind.name.toLowerCase()}` : does.hint}
-                  autoComplete="off"
-                  autoCapitalize={chat ? "sentences" : "off"}
-                  spellCheck={!!chat}
-                  enterKeyHint={chat ? "send" : "go"}
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(chat ? e.target.value : oneLine(e.target.value));
-                    setPicked(undefined);
-                  }}
-                  onKeyDown={(e) => {
-                    // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
-                    if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
-                    if (!chat && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-                      e.preventDefault();
-                      move(e.key);
-                    } else if (e.key === "Enter" && !(chat && e.shiftKey)) {
-                      e.preventDefault();
-                      send();
-                    } else if (e.key === "Backspace" && !query && use) {
-                      e.preventDefault();
-                      pickUse();
-                    } else if (escapes(e) && query) {
-                      e.preventDefault();
+                {chat ? (
+                  <TagField
+                    box={field as RefObject<TagBox | null>}
+                    label={does.name}
+                    placeholder={hint}
+                    value={query}
+                    tags={links.tags}
+                    className={`${writing} max-h-51 [scrollbar-width:none] before:whitespace-nowrap max-sm:data-badge:before:text-transparent!`}
+                    data-badge=""
+                    enterKeyHint="send"
+                    onChange={links.typed}
+                    onSelect={links.selected}
+                    onKeyDown={onKeyDown}
+                  />
+                ) : (
+                  <textarea
+                    ref={field as RefObject<HTMLTextAreaElement | null>}
+                    rows={1}
+                    role="combobox"
+                    wrap="off"
+                    className={`${writing} h-8 resize-none [scrollbar-width:none] placeholder:text-(color:--kit-ink-2) max-sm:data-badge:placeholder:text-transparent`}
+                    aria-label={does.name}
+                    aria-autocomplete="list"
+                    aria-controls="new-tab-found"
+                    aria-expanded={hits.length > 0}
+                    aria-activedescendant={hits[on] ? `new-tab-found-${on}` : undefined}
+                    data-badge={use && ""}
+                    placeholder={hint}
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(oneLine(e.target.value));
                       setPicked(undefined);
-                      setQuery("");
-                    }
-                  }}
-                />
-                {/* There once there is something to do. */}
-                {query.trim() && (
+                    }}
+                    onSelect={(e) => links.selected(e.currentTarget)}
+                    onKeyDown={onKeyDown}
+                  />
+                )}
+                <div className="flex flex-none gap-1 ml-auto">
+                  {canDictate && (
+                    <Tooltip
+                      trigger={
+                        <button type="button" aria-label={hearing ? "Stop dictation" : "Dictate"} className={`${quiet} ${hearing ? "text-(color:--kit-danger-ink)! [&_path]:fill-current" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={hearing ? () => hearing.stop() : speak}>
+                          <IconSwap name={hearing ? "stop" : "mic-01"} />
+                        </button>
+                      }
+                    >
+                      {hearing ? "Stop dictation" : "Dictate"}
+                    </Tooltip>
+                  )}
                   <Tooltip
                     trigger={
                       <button
                         type="button"
                         aria-label={does.go}
                         aria-disabled={!ready || undefined}
-                        className="ml-auto grid place-items-center flex-none size-8 p-0 border-0 rounded-full bg-solid text-background outline-none [transition:background-color_150ms_ease-in-out] motion-safe:[animation:badge-in_200ms_ease-out] [&:is(:hover,:focus-visible)]:bg-foreground aria-disabled:bg-[light-dark(#a3a3a3,#5a5a5a)]! aria-disabled:text-[light-dark(#ffffff,#b5b5b5)]! aria-disabled:cursor-default"
+                        className={`${inField} bg-solid text-background [transition:background-color_150ms_ease-in-out] [&:is(:hover,:focus-visible)]:bg-foreground aria-disabled:bg-[light-dark(#a3a3a3,#5a5a5a)]! aria-disabled:text-[light-dark(#ffffff,#b5b5b5)]! aria-disabled:cursor-default`}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={send}
                       >
@@ -392,48 +433,14 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   >
                     {does.go}
                   </Tooltip>
-                )}
+                </div>
               </div>
             </Glass>
-            {/* On a phone they give their room to what is written, once the badge takes some of it. */}
-            <div
-              className={`flex-none flex justify-end gap-2 w-(--wide) ml-2 motion-safe:[transition:width_250ms_var(--kit-ease),margin_250ms_var(--kit-ease),opacity_150ms_ease-out,visibility_150ms] ${use && query ? "max-sm:w-0 max-sm:ml-0 max-sm:opacity-0 max-sm:invisible" : ""}`}
-              style={{ "--wide": `${sides.length * 52 - 8}px` } as CSSProperties}
-              role="group"
-              aria-label={chat ? `More ways to ${does.name.toLowerCase()}` : "Search only"}
-            >
-              {/* The one that is on is solid, without the glass's light, which would gray it. */}
-              {sides.map((side, i) => (
-                <Glass
-                  key={side.name}
-                  live
-                  className={`flex-none size-11 motion-safe:[animation:badge-in_250ms_var(--kit-ease)_backwards] ${side.on ? "text-background [&>.glass-pane]:bg-solid! [&>.glass-pane]:shadow-kit-pill! [&>.glass-pane]:after:hidden!" : "text-kit-ink"} [&>.glass-pane]:[transition:background-color_150ms_ease-out]`}
-                  style={{ animationDelay: `${i * 40}ms` }}
-                >
-                  <Tooltip
-                    trigger={
-                      <button
-                        type="button"
-                        aria-label={side.name}
-                        aria-pressed={side.on}
-                        className="grid place-items-center size-full p-0 border-0 rounded-full bg-transparent text-inherit outline-none"
-                        // A press keeps the caret in the field, so typing goes on.
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={side.onClick}
-                      >
-                        <Icon name={side.icon} size={20} />
-                      </button>
-                    }
-                  >
-                    {side.on ? `Only ${side.name.toLowerCase()}` : side.name}
-                  </Tooltip>
-                </Glass>
-              ))}
-            </div>
+            {links.menu}
           </div>
         </div>
         {lists ? (
-          // What the name finds, or all of the kind that is picked, in the page's place: a row each, its kind at its end; the keys' row is lit.
+          // What the name finds, in the page's place: a row each, its kind at its end; the keys' row is lit.
           hits.length ? (
             <ul id="new-tab-found" className="list-none m-0 p-0 flex flex-col gap-0.5" role="listbox" aria-label="Found">
               {hits.map((h, i) => (
@@ -456,11 +463,11 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                       <FileName name={h.name} ext={h.ext} />
                       {h.within && <span className="text-(color:--kit-ink-3)"> in {h.within}</span>}
                     </span>
-                    {(typed || h.group !== kind?.name) && <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{h.group}</span>}
+                    <span className="flex-none text-caption leading-caption text-(color:--kit-ink-3)">{h.group}</span>
                   </button>
                 </li>
               ))}
-              {typed && (found.length > SHOWN || missing.length > 0) && (
+              {(found.length > SHOWN || missing.length > 0) && (
                 <li role="presentation" className="px-3 pt-2 text-(color:--kit-ink-2) text-ui leading-ui">
                   {found.length > SHOWN && <p className="m-0">{found.length - SHOWN} more. Type more of the name to find them.</p>}
                   {missing.map((text) => <p key={text} className="m-0" role="alert">{text}</p>)}
@@ -469,7 +476,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             </ul>
           ) : (
             <div className={alone}>
-              {kind && search.found.length && !search.waiting ? <p>Nothing in {kind.name.toLowerCase()} is called “{typed}”.</p> : <NothingFound search={search} />}
+              <NothingFound search={search} />
               {missing.map((text) => <p key={text} role="alert">{text}</p>)}
             </div>
           )
@@ -494,14 +501,9 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                 </ul>
               </Section>
             )}
-            {drafts.length > 0 && (
-              <Section name="Your drafts" more={{ label: "View all", onClick: () => browse("/?drafts") }}>
-                <Tiles things={drafts.map(tileOf)} onPick={pick} />
-              </Section>
-            )}
             {/* Out of the way of the person's own words. */}
             {chat && (!query.trim() || isIdea(query.trim())) && (
-              <Section key={chat} name={chat === "build" ? "Ideas for an app" : "Questions to start with"} more={{ label: "Show others", onClick: () => setTurn(turn + 1) }}>
+              <Section key={chat} name={CHAT[chat].ideas} more={{ label: "Show others", onClick: () => setTurn(turn + 1) }}>
                 <ul className="list-none m-0 p-0 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-3">
                   {ideas.map((idea) => (
                     <li key={idea.label} className="min-w-0 grid">
@@ -523,12 +525,18 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                 </ul>
               </Section>
             )}
-            {!chat && !kind && !goes && shows.pinned && pinned.length > 0 && (
+            {/* Under the ideas, which stay where they are as one is picked. */}
+            {drafts.length > 0 && (
+              <Section name="Your drafts" more={{ label: "View all", onClick: () => browse("/?drafts") }}>
+                <Tiles things={drafts.map(tileOf)} onPick={pick} />
+              </Section>
+            )}
+            {!chat && !goes && shows.pinned && pinned.length > 0 && (
               <Section name="Pinned">
                 <Tiles things={pinned} onPick={pick} />
               </Section>
             )}
-            {!chat && !goes && (kind || shows.recents) && recents.length > 0 && (
+            {!chat && !goes && shows.recents && recents.length > 0 && (
               <Section name="Recents" more={{ label: "View all", onClick: () => browse("/?recents") }}>
                 <FileCards files={recents} live={active} onOpen={(file) => pick(async () => ({ tab: await openHomeFile(file) }))} />
               </Section>

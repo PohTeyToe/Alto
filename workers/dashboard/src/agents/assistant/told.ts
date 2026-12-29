@@ -6,12 +6,15 @@ import type { Toast } from "alto-ui/kit/toasts";
 import { onAccount, onAccountChanged, onSignIn, personNow, useAccount } from "../../account/session";
 import { say } from "../../lib/say";
 import { TOLD } from "../../account/sign-in/sign-in";
+import type { Named } from "../../../../../apps/chat/src/linking";
+import type { Mode } from "../../../../../apps/chat/src/modes";
 
-/** `mode`: one of Chat's (apps/chat/src/modes.ts). `id`: Chat takes each once. */
+/** `mode`: one of Chat's (apps/chat/src/modes.ts). `links`: what is linked in the words (linking.tsx there). `id`: Chat takes each once. */
 export interface Told {
   id: string;
   text: string;
-  mode: "build" | "ask";
+  mode: Mode;
+  links?: Named[];
 }
 /** `of`: whose it is; nobody's until somebody is signed in, who has just come from that sign-in. `to`: the file it is for, their Chat, once that is known. */
 type Kept = Told & { of: string | null; to?: string };
@@ -65,10 +68,10 @@ export function giveTold(file: string | undefined, post: (said: Partial<Told>) =
   const given = new Set<string>();
   const give = () => {
     if (!file || !personNow()) return;
-    for (const { id, text, mode, of, to } of kept) {
+    for (const { id, text, mode, links, of, to } of kept) {
       if (to !== file || of !== personNow() || given.has(id)) continue;
       given.add(id);
-      post({ id, text, mode });
+      post({ id, text, mode, links });
     }
   };
   post({});

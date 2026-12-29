@@ -43,18 +43,3 @@
 .prompt-foot > span:empty {
   flex: 1;
 }
-.app-tag {
-  color: color-mix(in oklab, var(--color, var(--ink-2)) 80%, var(--ink));
-  white-space: nowrap;
-}
-.app-tag > :is(svg, img) {
-  display: inline-block;
-  margin: 0 4px 0 1px;
-  color: var(--color, var(--ink));
-  vertical-align: -2.5px;
-}
-.app-tag > img {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-}

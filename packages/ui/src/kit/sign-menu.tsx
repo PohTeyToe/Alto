@@ -147,8 +147,11 @@ export function useAt(field: RefObject<Field | null>, words: string, onWords: (w
     close,
     toggle: () => {
       if (sign) return close();
-      const from = Math.min(caret, words.length);
-      onWords(`${words.slice(0, from)}@${words.slice(from)}`);
+      const to = Math.min(caret, words.length);
+      // Apart from the word before it: what is named within a word is no tag.
+      const gap = to && !/\s/.test(words[to - 1]!) ? " " : "";
+      const from = to + gap.length;
+      onWords(`${words.slice(0, to)}${gap}@${words.slice(to)}`);
       setSign({ from, put: true });
       move(from + 1);
       // With a finger the keyboard stays away: the menu is there to be pressed.

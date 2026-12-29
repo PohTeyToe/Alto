@@ -2,7 +2,7 @@
 // app in a PromptBox. What it holds is still plain text, with the names in it.
 import { useImperativeHandle, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { cx } from "./cx";
-import { AppName } from "./prompt-box";
+import { AppName } from "./app-name";
 import "./tag-field.css";
 
 /** `icon`: a drawing of it, or its own picture in an `img`. `color`: its own, where it has one. */

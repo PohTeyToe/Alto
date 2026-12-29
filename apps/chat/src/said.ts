@@ -5,12 +5,14 @@
 //
 //   Chat → Alto  alto:said {}              this page takes what is said
 //   Alto → Chat  alto:said {}              it is an Alto that says it so
-//   Alto → Chat  alto:said { id, text, mode }
+//   Alto → Chat  alto:said { id, text, mode, links }  `links`: what is linked in the words, by its name there
 //   Chat → Alto  alto:said { took: id }    it is in the box, and kept
 //
 // Only Alto's own page is heard. An Alto from before Dec 29, 2026, still open in a tab, puts the words in this page's
 // address (/#say=…), as any link could: that counts only where Alto doesn't answer. It can go once none is left.
-export type Said = { id: string; text: string; mode?: string };
+import type { Named } from "./linking";
+
+export type Said = { id: string; text: string; mode?: string; links?: Named[] };
 
 /** How long an Alto that knows the message may take to say so. */
 const ANSWER_MS = 2_000;
@@ -42,18 +44,20 @@ function takeAddressed() {
   addressed = [];
 }
 
+const isNamed = (n: Partial<Named> | null): n is Named => typeof n?.name === "string" && typeof n.link?.to === "string" && ["file", "app", "chat"].includes(n.link.kind);
+
 function add(said: Said) {
   if (!waiting.some((w) => w.id === said.id)) waiting.push(said);
   changed();
 }
 
 if (window.parent !== window) {
-  addEventListener("message", (e: MessageEvent<{ type?: unknown; id?: unknown; text?: unknown; mode?: unknown } | null>) => {
+  addEventListener("message", (e: MessageEvent<{ type?: unknown; id?: unknown; text?: unknown; mode?: unknown; links?: unknown } | null>) => {
     if (e.source !== window.parent || e.data?.type !== "alto:said") return;
     hands = true;
     addressed = [];
-    const { id, text, mode } = e.data;
-    if (typeof id === "string" && typeof text === "string" && text) add({ id, text, ...(typeof mode === "string" && { mode }) });
+    const { id, text, mode, links } = e.data;
+    if (typeof id === "string" && typeof text === "string" && text) add({ id, text, ...(typeof mode === "string" && { mode }), ...(Array.isArray(links) && { links: links.filter(isNamed) }) });
   });
   window.parent.postMessage({ type: "alto:said" }, "*");
   setTimeout(() => {
