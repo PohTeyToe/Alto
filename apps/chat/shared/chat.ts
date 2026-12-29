@@ -49,7 +49,7 @@ export type Linked = { kind: "file" | "app" | "chat"; to: string; app?: { did: s
 /** A picture (a data: address) or a text file, as it was attached, or something linked, with what the assistant may know of it as its text. */
 export type Attached = { name: string; type: "image" | "text"; data: string; link?: Linked };
 /** What an answer is made of, in order: words, and what the assistant did. Long input and output are cut (MAX_KEPT). */
-export type Part = { type: "text"; text: string } | { type: "step"; name: string; input: Record<string, unknown>; output?: unknown; error?: string };
+export type Part = { type: "text"; text: string } | { type: "step"; name: string; input: Record<string, unknown>; output?: unknown; error?: string; /** For a step in a file (its app's tool): the file, by its app's name and its own as JSON, as they were then. Steps kept before Dec 29, 2026 have none. */ of?: string };
 /** Why an answer ended before its end: a code ("stopped" by the person, else the error's) and the words for it. */
 export type Stop = { code: string; message: string };
 export type Message =
