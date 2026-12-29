@@ -175,10 +175,10 @@ const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?[–-](?:${groups
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
-const sign = String.raw`(?:(?<![\p{L}\p{N}_])[+−-])?`;
+const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[+−-])?`;
 // A trailing currency makes “+1 234 567 €” a price. Otherwise keep “+44 20 7946 0958” together.
-const price = String.raw`${sign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
-const amount = String.raw`(?:${internationalPhone}${numberEnd}|${sign}(?:${prefixed}|${plain}))(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
+const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
+const amount = String.raw`(?:${internationalPhone}${numberEnd}|${amountSign}(?:${prefixed}|${plain}))(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
 const phoneOrAmount = new RegExp(
   String.raw`${localPhone}|(?:${price}|${amount})(?![\ufe0f\u20e3])`,
   "gu",

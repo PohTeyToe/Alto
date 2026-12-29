@@ -51,8 +51,9 @@ as the same letter, even after **Replace text** or **Format each item**. Both ke
 they receive. **Count repeats** ignores case. In **Remove duplicates**, choose **Match case** to keep
 `É` and `é` separate.
 
-In **Extract details**, **Email addresses** keeps `person@example.xn--p1ai` whole and leaves out
-a sentence’s final period. It skips addresses with unsupported endings, such as `person@example.com7`.
+In **Extract details**, **Email addresses** keeps addresses such as `नमस्ते@उदाहरण.भारत` and
+`person@example.xn--p1ai` whole. It leaves out a sentence’s final period and skips addresses with
+unsupported endings, such as `person@example.com7`.
 
 **#Tags** and **@Mentions** keep names with combining marks intact, including `#हिन्दी`,
 `@মিতা` and `@ana@भारत.भारत`.
