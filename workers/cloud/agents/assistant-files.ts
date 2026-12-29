@@ -108,6 +108,17 @@ function more(talk: Chat) {
   talk.unnamed = (talk.unnamed ?? 0) + 1;
   for (const [to, from] of Object.entries(talk.went)) talk.went[to] = from.filter((id) => id !== MORE);
 }
+/**
+ * `talk` has read file `id`. The one place that says whether a file it read is the person's alone: it is only while every read of it
+ * found it so. Once others could open it, what it holds may be theirs, whatever becomes of the file. Returns whether that changed anything.
+ */
+function read(talk: Chat, id: string, name: string, alone: boolean): boolean {
+  const was = talk.reads[id];
+  const now = { name: was?.name ?? name, alone: alone && (was?.alone ?? true) };
+  if (was && was.name === now.name && was.alone === now.alone) return false;
+  talk.reads[id] = now;
+  return true;
+}
 /** Keeps at most READS_MAX of what it read by name: the first ones count as files that others can open. */
 function fold(talk: Chat) {
   for (let ids = Object.keys(talk.reads); ids.length > READS_MAX; ids = Object.keys(talk.reads)) {
@@ -120,31 +131,32 @@ const NO_RECORD = -1;
 const TOLD_MAX = 200;
 /**
  * `talk` has read what conversation `of` had, whose record is `from`: as its copy, or as that one was linked in it. A file counts
- * as the person's alone only if both say so; and what `from` can't name any more is news to `talk`, whatever it was allowed
+ * as the person's alone only if both say so (read); and what `from` can't name any more is news to `talk`, whatever it was allowed
  * with its own before. Told the same again, nothing changes: `talk` keeps how far it was told of each.
  */
-export function merge(talk: Chat, of: string, from: Chat) {
+export function merge(talk: Chat, of: string, from: Chat): boolean {
   const told = (talk.told ??= {});
   // One without a record is its own state: a count that begins again after a record was lost never passes for an old one.
   const unnamed = from.at ? (from.unnamed ?? 0) : NO_RECORD;
   const was = told[of];
-  // Told the same again: nothing changes, also where names of its files were folded away here since.
   const rev = from.rev ?? 0;
-  if (typeof was === "object" && was.at === from.at && was.rev === rev && was.unnamed === unnamed) return;
-  for (const [id, read] of Object.entries(from.reads)) if (id !== MORE) talk.reads[id] = { name: talk.reads[id]?.name ?? read.name, alone: read.alone && (talk.reads[id]?.alone ?? true) };
+  // Told the same again: nothing changes, also where names of its files were folded away here since.
+  if (typeof was === "object" && was.at === from.at && was.rev === rev && was.unnamed === unnamed) return false;
+  for (const [id, { name, alone }] of Object.entries(from.reads)) if (id !== MORE) read(talk, id, name, alone);
   if (from.reads[MORE] && (typeof was === "object" ? was.unnamed : was) !== unnamed) more(talk);
   delete told[of];
   told[of] = { at: from.at, rev, unnamed };
   for (const old of Object.keys(told).slice(0, -TOLD_MAX)) delete told[old];
   fold(talk);
+  return true;
 }
 /** Conversation `to` has what was said in `from`. `worked`, `toWorked`: the assistant's word that each has worked in files. */
 export function copied(kept: Pick<AssistantFiles, "talk" | "putChat">, from: string, to: string, worked: boolean, toWorked: boolean): void {
   const was = kept.talk(from, worked);
   if (!Object.keys(was.reads).length) return;
   const now = kept.talk(to, toWorked);
-  merge(now, from, was);
-  kept.putChat(to, now);
+  // Written only where something changed: whoever was told of `to` hears of a write as news.
+  if (merge(now, from, was)) kept.putChat(to, now);
 }
 
 /** The file as it is now, to its person. `alone`: it is theirs, in an app of Alto's, and nobody else can open it. */
@@ -193,9 +205,7 @@ export function decide(kept: Pick<AssistantFiles, "grants" | "put" | "talk" | "p
   if (how) talk.went[file] = before.map(([id]) => id);
   const from = before.filter(([id]) => !talk.went[file]?.includes(id)).map(([, r]) => r.name);
   if (yes || from.length) return { ask: { yes, always: yes && mayAlways, from, viewer: now.role === "viewer", shared: yes && now.shared } };
-  const was = talk.reads[file];
-  if (how || !was || (was.alone && !now.alone)) {
-    talk.reads[file] = { name, alone: now.alone };
+  if (read(talk, file, name, now.alone) || how) {
     // Its room is for what it read last.
     fold(talk);
     kept.putChat(chat, talk);
