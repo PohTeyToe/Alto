@@ -1,8 +1,8 @@
 /**
- * How a release of the CLI goes into an npm prefix, for the two that do it: the CLI updating itself (self-update.ts) and
- * npm's @alto-os/cli on its first run (packages/cli-npm). npm installs the package into a folder of its own among the
+ * How a release of the CLI goes into an npm prefix, for the two that do it: the CLI updating itself and
+ * npm's @alto-os/cli on its first run. npm installs the package into a folder of its own among the
  * prefix's releases, it is run once, and only then do the install's link and its `alto` command lead to it.
- * What it is given is verified already. It imports only edition.ts, since packages/cli-npm bundles it.
+ * What it is given is verified already. It imports only the edition module, since npm's @alto-os/cli bundles it.
  */
 import { execFile, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ export const LOADED_MS = 5_000;
 
 /** Where an install under `prefix` keeps its releases, a folder each, and its update lock. */
 export const releasesDir = (prefix: string) => join(prefix, "lib", RELEASES);
-/** The CLI's folder in a release's: where npm puts it, bin/alto.js looks for it and installedDir (edition.ts) reads it from. */
+/** The CLI's folder in a release's: where npm puts it, bin/alto.js looks for it and installedDir reads it from. */
 export const cliIn = (release: string, name: string) => join(release, "lib/node_modules", name);
 
 /** A CLI as a line says it: `0.1.1 (built Nov 27, 2:05 PM)`, the time its code last changed, in this machine's time zone. */

@@ -37,7 +37,7 @@ type Result = { content?: Content[]; structuredContent?: unknown; isError?: bool
 
 /**
  * A file's MCP server as this CLI reaches it: its CLI URL (which its app token covers), its command, and its endpoint.
- * `dev`: a file on this machine (a dev server), signed in as that member (auth.ts bearer).
+ * `dev`: a file on this machine (a dev server), signed in as that member (bearer).
  */
 export type McpFile = Pick<FileEntry, "url" | "command" | "endpoint"> & { dev?: string };
 
@@ -61,9 +61,9 @@ async function connectOnce(file: McpFile, caller: McpCaller, headers: Record<str
 const tokenRefused = (error: unknown) => /\b(401|403)\b|unauthori[sz]ed|forbidden/i.test(error instanceof Error ? `${error.message} ${String((error as { code?: unknown }).code ?? "")}` : String(error));
 
 /**
- * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (Alto apps/harvest/cli).
+ * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too.
  * A token the server refused (expired, revoked): once more with a new one. Any other failure (offline, the server
- * down) keeps the token and fails at once. Signed out: SignedOut, as auth.ts says it. `headers`: who calls, beside the
+ * down) keeps the token and fails at once. Signed out: SignedOut, as the CLI's sign-in says it. `headers`: who calls, beside the
  * sign-in (an agent and its session).
  */
 export async function connect(file: McpFile, caller: McpCaller, headers: Record<string, string> = {}): Promise<Client> {

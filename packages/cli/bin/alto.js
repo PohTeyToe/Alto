@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Starts the CLI. When its code doesn't load, and this is a release the CLI updated itself to (src/self-update.ts), the
+// Starts the CLI. When its code doesn't load, and this is a release the CLI updated itself to, the
 // newest release before it that starts runs the command instead, and updates from it. All of that is in this one file:
 // it can count on nothing beside it.
 import { spawn, spawnSync } from "node:child_process";
@@ -31,7 +31,7 @@ function before() {
   }
 }
 
-/** Commands whose stderr a program reads or a harness shows, as src/alto.ts besideCommand has them: nothing is said there. */
+/** Commands whose stderr a program reads or a harness shows, as besideCommand has them: nothing is said there. */
 const QUIET = /^(hook|stream|monitor|events|mcp|channel|headers|git-credential|session headers)( |$)/;
 
 let start;

@@ -9,7 +9,7 @@
  *
  * Getting it: the Alto site serves the program as one file with every package inside (`/alto-agent-host.tgz`) and which
  * release it is (`/alto-agent-host.json`). It is taken only when a release key this CLI pins signed these exact bytes
- * in a domain of its own (release.ts AGENT_HOST_DOMAIN), so neither the site nor its host can put a program of its own here, nor
+ * in a domain of its own (AGENT_HOST_DOMAIN), so neither the site nor its host can put a program of its own here, nor
  * pass a CLI release off as it. Its own installer (install.sh inside the file) then puts it in place: with sudo in
  * /opt/alto-agent-host, by the system's own tools, which check the file's SHA-256 once more as root.
  */

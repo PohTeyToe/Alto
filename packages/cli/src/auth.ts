@@ -9,7 +9,7 @@
  * Logins are kept in `~/.config/aui/credentials/` (0600), per issuer and host, and on a personal host per app (`auth`).
  * A login with accounts is bound to a key made at login (DPoP, RFC 9449; its private half in `~/.config/aui/keys/`):
  * each request carries a proof signed for it (`deviceHeaders`), and the cloud refuses that token without one, so a
- * copied token alone is no sign-in. A personal host binds them the same way (its own provider: workers/cloud/identity/auth/auth.ts
+ * copied token alone is no sign-in. A personal host binds them the same way (its own provider:
  * singleUserAuth, from host kit 28). A login kept from before keys stays unbound until the next `login`.
  * app tokens last an hour, so one is cached per board and replaced five minutes before it expires. The device access
  * token lasts ten minutes and is renewed with the refresh token, which rotates on every use; `guardRefresh` keeps a
@@ -17,9 +17,9 @@
  *
  * A local development board (`board dev-server`) takes no sign-in: the entry names the member to act as.
  *
- * One module for every CLI that signs in with an Alto host: this one, the harvest CLI (apps/harvest/cli) and the Board
- * CLI (assistant-ui/board packages/cli, whose copy its `pnpm sync:alto` makes from here). Change it here. It needs
- * nothing of its CLI but config.ts's folder, its JSON files and a board's entry (`configDir`, `readJson`, `writeJson`,
+ * One module for every CLI that signs in with an Alto host: this one, the harvest CLI and the Board
+ * CLI (assistant-ui/board, whose copy its `pnpm sync:alto` makes from here). Change it here. It needs
+ * nothing of its CLI but the config's folder, its JSON files and a board's entry (`configDir`, `readJson`, `writeJson`,
  * `BoardEntry`).
  */
 import { existsSync, readdirSync } from "node:fs";
@@ -219,7 +219,7 @@ export function guardSignIn(host: string, fetcher: typeof fetch = fetch, sleep: 
 }
 
 /**
- * The fetch every `aui-auth/cli` sign-in of this CLI goes through (`auth`, and host.ts's host sign-in): its renewals
+ * The fetch every `aui-auth/cli` sign-in of this CLI goes through (`auth`, and the host sign-in): its renewals
  * guarded (`guardRefresh`) and its wait for an approval kept going through lost connections (`guardSignIn`). A new
  * `cli()` takes it too.
  */
@@ -267,7 +267,7 @@ export const userName = (user: unknown) => {
  * Signs in with the host of a URL, for the app it names (`auth`): the host's issuer is looked up again, then the device
  * grant runs on the host's origin, and `say` gets the link and the code to approve, a line for each poll that got no
  * answer (`guardSignIn`: the same code is polled again until it expires), then who signed in. The board
- * command's `board login` and the harvest CLI's `harvest login` (Alto apps/harvest/cli) both run this.
+ * command's `board login` and the harvest CLI's `harvest login` (Alto's) both run this.
  */
 export async function signIn(url: string, say: (line: string) => void): Promise<void> {
   const host = hostOf(url);
@@ -290,7 +290,7 @@ export function signInAt(url: string): string {
 
 /**
  * Every sign-in kept on this machine, as `signInAt` names it: each host this CLI has looked up (hosts.json) whose login
- * is on disk, and on a personal host each app's (`auth`). A host sign-in for host actions (host.ts) is none of these.
+ * is on disk, and on a personal host each app's (`auth`). A host sign-in for host actions is none of these.
  */
 export function signIns(): string[] {
   const found = new Set<string>();

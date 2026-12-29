@@ -1,14 +1,14 @@
 /**
  * A board's or a workspace's events lane over its MCP server, for the Board module's stream (`alto stream`, the plugin's
- * monitor, `alto channel`, the Codex and Antigravity wakes: stream.ts follows each lane through client.ts `follow`,
- * which asks this first, registered in alto.ts). It hands the stream what GET events would, so every line an agent reads
+ * monitor, `alto channel`, the Codex and Antigravity wakes: the stream follows each lane through the client's `follow`,
+ * which asks this first, registered by the front door). It hands the stream what GET events would, so every line an agent reads
  * is the same as before: the lane's own rows, in their order, from the position the stream keeps (positions/, a seq of
  * the lane), with what already waits on the agent first (`open`).
  *
  * One connection, as `follow` makes one:
  *   1. It subscribes to the lane's MCP event `lane` (events/stream: every row, of every type, in the lane's order), from
  *      now. A server from before it has one event per type instead: it subscribes to each (`owner.words` aside: the
- *      stream checks the signed words on the rows themselves, trust.ts). Each one open is the agent hearing the lane, as
+ *      stream checks the signed words on the rows themselves). Each one open is the agent hearing the lane, as
  *      its GET events stream was (the Board's presence and the workspace's listeners count them).
  *   2. Once every one is active, it reads the lane from the position with the server's `events` tool (with `open` when
  *      the stream asks for what waits): the start, then those rows, as GET events' start and replay (at most REPLAY_MAX).
@@ -17,10 +17,10 @@
  *      comes later than that still goes out, after the later rows. None is dropped, and none goes out twice.
  * Any subscription ending ends the connection (the server restarted, a redaction): the stream reads on from its last seq
  * on a new one, as when GET events ends. A server without them answers "unserved" first, and the connection reads GET
- * events (client.ts); it is asked again after UNSERVED_MS. `lane` is asked for with `every: true` (the server sends a
+ * events; it is asked again after UNSERVED_MS. `lane` is asked for with `every: true` (the server sends a
  * subscription without it no rows, so a stream of every event gets each row once).
  *
- * Besides the stream, client.ts callToolsWith takes from here the writes the servers' tools send (callTool, after their
+ * Besides the stream, callToolsWith takes from here the writes the servers' tools send (callTool, after their
  * listing), the calls made at once with no listing first (callDirect: a hook's board calls, the agent's own, the agent
  * inbox), and the one read of the lane with nothing to wait for (readLane: what a restarted stream missed, where a first
  * registration starts), each going the REST way where the server doesn't serve it.
@@ -51,7 +51,7 @@ const TYPES_KEPT_MS = 10 * 60_000;
 type Message = { id?: unknown; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { code?: number; message?: string } };
 type LaneRead = { seq: number; head: number; events: BoardEvent[]; open?: BoardEvent[]; more?: number };
 
-/** Why a lane read over MCP failed: said as the stream says a lane's failure (stream.ts failureText). */
+/** Why a lane read over MCP failed: said as the stream says a lane's failure (failureText). */
 class LaneError extends Error {}
 /** A subscription the server refused (an MCP error, or an HTTP one but 5xx and 429): not a failure of the network. */
 class SubscriptionRefused extends LaneError {}
@@ -162,13 +162,13 @@ async function servedBy(client: BoardClient, signal: AbortSignal): Promise<{ too
 /** The lane's events this server streams (`lane` alone, else each type's), or undefined when it can't serve this stream (no events, no `events` tool with `open`). */
 const typesOf = async (client: BoardClient, signal: AbortSignal) => (await servedBy(client, signal))?.types;
 
-/** A tool's `attach` caps as its server lists them (client.ts callToolsWith), or none: then no file goes as its argument. */
+/** A tool's `attach` caps as its server lists them (callToolsWith), or none: then no file goes as its argument. */
 export async function toolCaps(client: BoardClient, name: string): Promise<Caps | undefined> {
   return (await servedBy(client, new AbortController().signal))?.tools.get(name);
 }
 
 /**
- * One write as the server's MCP tool (client.ts callToolsWith): its result (its structured content, else its text read
+ * One write as the server's MCP tool (callToolsWith): its result (its structured content, else its text read
  * as JSON), any answer refusing it thrown as the board's Refused (the server did nothing), or "unserved" where the
  * server has no such tool or won't take the call this large.
  */
@@ -194,11 +194,11 @@ export async function callTool(client: BoardClient, name: string, args: Record<s
 }
 
 /**
- * One call of a tool, without listing the server's tools first (client.ts callToolsWith `direct`: a hook's process makes
+ * One call of a tool, without listing the server's tools first (callToolsWith `direct`: a hook's process makes
  * one or two calls and lists nothing). "unserved" where the server is known not to serve it (no such tool, a build from
  * before; no such method; 404, 405, 501): the tool never ran, and the call goes the REST way. "unanswered" where the
  * outcome is unknown (no answer, the board restarting: 5xx, 429): it may have run, so a write is sent to the tool again
- * with its same `once` key (client.ts BoardClient.hook), never the REST way. A refusal is thrown as the board's Refused.
+ * with its same `once` key (BoardClient.hook), never the REST way. A refusal is thrown as the board's Refused.
  */
 export async function callDirect(client: BoardClient, name: string, args: Record<string, unknown>): Promise<unknown> {
   const body = request("tools/call", { name, arguments: args });
@@ -241,7 +241,7 @@ export async function callDirect(client: BoardClient, name: string, args: Record
 }
 
 /**
- * One read of the lane from `from` with nothing to wait for (client.ts callToolsWith `read`: what a restarted stream
+ * One read of the lane from `from` with nothing to wait for (callToolsWith `read`: what a restarted stream
  * missed, where a first registration starts): the `events` tool, page after page, as many rows as GET events' start
  * replays (REPLAY_MAX). "unserved" where the server has no `events` tool or no MCP: the read goes to GET events.
  */
@@ -295,7 +295,7 @@ async function read(client: BoardClient, from: number | "now", open: boolean, si
 }
 
 /**
- * Follows the lane over MCP for one connection, until `signal` ends it or a subscription ends (client.ts LaneFollower).
+ * Follows the lane over MCP for one connection, until `signal` ends it or a subscription ends (LaneFollower).
  * "unserved": the server has no lane over MCP, and nothing was handed over.
  */
 export async function followOverMcp(client: BoardClient, from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean): Promise<void | "unserved"> {

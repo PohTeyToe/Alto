@@ -1,7 +1,7 @@
 /**
  * Signed CLI releases. The Alto site serves the CLI (`/alto-cli.tgz`, and `/appos-cli.tgz` for CLIs from before the
- * Alto rename) and which release it is (`/alto-cli.json`, `/appos-cli.json`), and an installed CLI updates itself from there (self-update.ts). The site
- * can serve the CLI but not change it: a release is signed where it is built, by the deploy (scripts/deploy.mjs's
+ * Alto rename) and which release it is (`/alto-cli.json`, `/appos-cli.json`), and an installed CLI updates itself from there. The site
+ * can serve the CLI but not change it: a release is signed where it is built, by the deploy (its
  * sign step, with the ALTO_CLI_RELEASE_KEY secret), and a CLI installs only a package one of the
  * keys below signed.
  *   - What is signed: one line of JSON, `["appos-cli-release/1", name, version, stamp, build, sha256]`: the package's
@@ -59,7 +59,7 @@ function releaseMessage(tgz: Uint8Array, release: Release, domain = RELEASE_DOMA
   return Buffer.from(JSON.stringify([domain, release.name, release.version, release.stamp ?? null, release.build, sha256Of(tgz)]));
 }
 
-/** The domain of Alto Agent Host's release signature (agent-host.ts): the same keys, and never a CLI release's line. */
+/** The domain of Alto Agent Host's release signature: the same keys, and never a CLI release's line. */
 export const AGENT_HOST_DOMAIN = "alto-agent-host-release/1";
 
 /** The release signature of a package (base64), with the release key's private half. */
