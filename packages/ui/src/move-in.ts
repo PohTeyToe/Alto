@@ -120,6 +120,8 @@ type Move = {
   own?: string;
   yes?: Audience;
 };
+/** How often in a row it is read again as something else is kept by the time it is to go (MoveIn.drop), each time after twice the pause. */
+const DROPS = 5;
 const recordKey = (key: string) => `moving:${key}`;
 /**
  * Whether what this browser kept under `key` is on its way into a file, or gone there. For a page that still has it open:
@@ -229,6 +231,7 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
     record ??= { to: m.to, sent: {} };
     if (yes) record.yes = yes;
     let went = 0;
+    let drops = 0;
     // A step whose answer never came: what the file has of it says how far it got, and what is missing before that was
     // deleted there since.
     const last = record.asked && record.step === markOf(record.asked) ? record.asked.map((id) => m.there(id) !== undefined).lastIndexOf(true) : -1;
@@ -241,7 +244,12 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
       const own = now?.own === undefined ? undefined : markOf(now.own);
       const owes = own !== record.own && !!m.addOwn;
       if (!now || (!parts.length && !owes)) {
-        if (now && (await m.drop()) === false) continue;
+        if (now && (await m.drop()) === false) {
+          // Whatever keeps it from going, it stays here then, and the person can try again.
+          if (++drops > DROPS) throw new Error("It is still being changed in this browser.");
+          await new Promise((r) => setTimeout(r, 125 * 2 ** drops));
+          continue;
+        }
         const asked = remembered<Audience>(askedKey(m.key));
         for (const name of [recordKey(m.key), hushKey(m.key), askedKey(m.key)]) localStorage.removeItem(name);
         return now && went && !asked ? { went, into: who } : undefined;
