@@ -233,15 +233,14 @@ function mediaLine(line: string): string | undefined {
 }
 
 /** Escape the marker in "1. FC Köln", or a literal backslash already before it. Inline Markdown handles stars and backticks. */
-function paragraph(text: string, direction: "read" | "write"): string {
-  const line = text.split("\n", 1)[0]!;
+function paragraph(line: string, direction: "read" | "write"): string {
   const words = line.replace(/^(\s*\d*)\\(?=[.)#>+_!$-])/, "$1");
-  if (direction === "read" && words === line) return text;
+  if (direction === "read" && words === line) return line;
   const row = ROW.exec(words);
   const marker = row ? !dated(row) : HEAD.test(words) || words.startsWith(">") || DIVIDER.test(words) ||
     FENCE.test(words) || MATH_FENCE.test(words) || EQUATION.test(words) || MEDIA_LINE.test(words);
-  if (!marker) return text;
-  return direction === "read" ? words : text.replace(/^(\s*\d*)/, "$1\\");
+  if (!marker) return line;
+  return direction === "read" ? words : line.replace(/^(\s*\d*)/, "$1\\");
 }
 
 /** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
@@ -381,7 +380,7 @@ export function toText(blocks: Loose[]): string {
               )
             : b.text;
       if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
-      if (b.kind === "text") text = paragraph(text, "write");
+      if (b.kind === "text") text = text.replace(/[^\r\n]+/g, (line) => paragraph(line, "write"));
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
       const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;

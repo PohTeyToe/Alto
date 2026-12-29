@@ -11,9 +11,10 @@ both changed the same words both versions stand, one below the other
 (`alto-ui/lay-blocks`). An agent's edit replaces the block. The editor is Lexical (`src/editor.ts`); a
 block's words are inline Markdown (`shared/doc.ts` says how).
 
-- **Markdown paragraphs.** When a paragraph starts like another block, Pages
-  escapes the marker on copy or download. For example, `1. FC Köln` becomes
-  `1\. FC Köln`. Import and paste remove the escape and keep the paragraph.
+- **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
+  markers at the start of any line in a paragraph. For example, `1. FC Köln`
+  becomes `1\. FC Köln` even after a line break. Import and plain-text paste
+  remove the escape and keep each nonblank line as a separate paragraph.
 - **Markdown lists and quotes.** When you copy or download Markdown, Pages
   indents each extra line of a list's item to stand under its text: two spaces
   after `- `, three after `1. `. Import and paste keep those lines in the same
