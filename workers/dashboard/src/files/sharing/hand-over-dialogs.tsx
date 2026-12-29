@@ -11,7 +11,7 @@ import { shownName } from "../../lib/shown-name";
 import { Avatar } from "../../components/Avatar";
 import { Button, ghostButton } from "../../components/button";
 import { Dialog } from "../../components/dialog";
-import { useArmed } from "../../components/useArmed";
+import { useArmed } from "../../components/use-armed";
 import { errorLine } from "../../components/looks";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));

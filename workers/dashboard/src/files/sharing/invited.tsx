@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { useArmed } from "../../components/useArmed";
+import { useArmed } from "../../components/use-armed";
 import { answerInvite, INVITE_ANSWERED, invites, type Invite } from "./invitations";
 import { dropLiveWorkersCache } from "../../runtime/live-workers/cache";
 import { ghostButton } from "../../components/button";

@@ -13,7 +13,7 @@ import { Button, ghostButton, IconButton } from "../../components/button";
 import { Menu, MenuItem } from "../../components/menu";
 import { PageSkeleton } from "../../components/skeleton-reveal";
 import { Tooltip } from "../../components/tooltip";
-import { useArmed } from "../../components/useArmed";
+import { useArmed } from "../../components/use-armed";
 import { alone, appLoading, appMessage, panelTitle } from "../../components/looks";
 import { PlaceGoneNotice, usePlaceGone } from "../../apps/updates/place-gone-notice";
 import { addRoleApp } from "../../apps/catalog/catalog";

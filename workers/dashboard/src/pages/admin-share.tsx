@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
-import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentWarning } from "../components/ConsentCard";
-import { useArmed } from "../components/useArmed";
+import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentWarning } from "../components/consent-card";
+import { useArmed } from "../components/use-armed";
 import { loadCatalog } from "../apps/catalog/catalog";
 import { UNREAD_WORDS, useAccount } from "../account/session";
 import { maySetUp, newPasskey, passkeySign } from "../account/identity/passkey";

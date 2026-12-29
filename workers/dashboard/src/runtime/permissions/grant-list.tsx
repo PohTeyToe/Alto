@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { AiSpendRow } from "./spend-limit";
-import { useAiGateway } from "../../components/useAiGateway";
-import { useArmed } from "../../components/useArmed";
+import { useAiGateway } from "../../components/use-ai-gateway";
+import { useArmed } from "../../components/use-armed";
 import { ghostButton } from "../../components/button";
 import { settingsAside, settingsHint, settingsSaved } from "../../components/looks";
 import { stopVoice } from "../capabilities/voice";

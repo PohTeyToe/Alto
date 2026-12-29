@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useArmed } from "../components/useArmed";
+import { useArmed } from "../components/use-armed";
 import { useAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
 import { listApps } from "../apps/records/store";
 import { fileName, shownName } from "../lib/shown-name";
-import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentSecondary, consentWarning } from "../components/ConsentCard";
+import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentSecondary, consentWarning } from "../components/consent-card";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 
 // Alto's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the

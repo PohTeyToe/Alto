@@ -30,7 +30,7 @@ import { gb } from "../../../../cloud/files/storage/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { loadRoles } from "../../account/roles-account";
 import { LimitNoticeBar, LimitPicker } from "./spend-limit";
-import { useArmed } from "../../components/useArmed";
+import { useArmed } from "../../components/use-armed";
 import { answerLeavePrompt, type LeavePrompt } from "../../lib/dbcr";
 import { answerConnectPrompt, type ConnectPrompt } from "../dbat/prompts";
 import type { DevicePush } from "../../lib/push";
