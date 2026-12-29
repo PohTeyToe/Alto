@@ -21,7 +21,7 @@ import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type Verifie
  */
 const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-popups-to-escape-sandbox allow-storage-access-by-user-activation";
 
-type FramePost = (msg: unknown, transfer?: Transferable[]) => void;
+export type FramePost = (msg: unknown, transfer?: Transferable[]) => void;
 
 export interface BootLoadedData {
   hash?: string;

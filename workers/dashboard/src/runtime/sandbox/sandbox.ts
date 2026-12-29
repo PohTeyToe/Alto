@@ -11,11 +11,10 @@ import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/s
 import { accountNow, CloudError, loadAccount, onAccount, onSignIn, signInPage } from "../../lib/cloud";
 import { fileHost } from "../../../../../packages/sdk/src/dbat.ts";
 import { CLOUD, parseLiveWorkerId, type Role } from "../../lib/live-workers/model";
-import { cloudWord, liveWorkerHost } from "../live-workers/hosts";
+import { liveWorkerHost } from "../live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "../../lib/error-filing";
 import { getLiveFile, type LiveFile } from "../../lib/live-files";
 import { beginsInPage, DEVICE, hostLabel, keepsFilesOnHosts, makeBegun, moveToHost } from "../../lib/files";
-import { findOwnFile } from "../../files/app-scope";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
 import { PERMISSIONS } from "../../files/library";
@@ -29,7 +28,6 @@ import { tellRefused } from "../../lib/guest";
 import { DAY_OVER } from "../../../../../packages/protocol/src/guest-calls";
 import { assistantNow, closeChat, toggleChat, type Front } from "../../agents/assistant/assistant";
 import { appDids, watchAgents, type AgentsWatch } from "../../agents/sessions/agent-start";
-import { modelAnswers } from "../../apps/drafts/draft-writes";
 import { liveFileUrl } from "../../files/livefile/protocol";
 import { serveLiveFile } from "../../files/livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "../../lib/logs";
@@ -41,35 +39,29 @@ import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedI
 import { askDropChats, askLink, askMineChats, askReadChats, askStart } from "../../lib/press-question";
 import { say } from "../../lib/say";
 import { appVisible } from "../../lib/pwa";
-import { PROVIDER_REFUSALS } from "../../../../cloud/integrations/connections/connections";
-import { UNREACHABLE } from "../../lib/ai-budget";
-import { whose } from "../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "../permissions/permissions";
-import { declares, notDeclared, type Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
-import { CapabilityError } from "../capabilities/errors";
-import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "../../shell/shell-actions";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../account/connections/connections-account";
+import { askToRaiseLimit, askToSetUpAi, refreshAccountGrants, requestPermission } from "../permissions/permissions";
+import { declares, notDeclared } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { mayAct, RATE_LIMITED, isShellAction } from "../../shell/shell-actions";
 import { askInstead } from "../../lib/ai-instead";
-import { serveAi } from "../capabilities/ai";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../lib/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "../../lib/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
 import { bootTarget, runsOn } from "../../lib/origins";
-import { SDK_REQUESTS, mustDeclare, READ_ONLY } from "./sdk-requests";
+import { SDK_REQUESTS, READ_ONLY } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf } from "./embeds";
 import { addShellPart, askToLeave } from "../../lib/dbcr";
 import { hostSignIn } from "./sign-in-start";
-import { CHUNK_FAILED, waited } from "../../lib/stale-chunks";
 import { takeOpenStart } from "../../lib/opening";
 import { sandboxOrigin, NO_APP_HOST } from "./origin";
 import { trackFrame } from "./erase";
 import { openShare } from "../../files/sharing/open-share";
 import { ownFile, told, cloudRequest } from "./sdk-handler";
 import { inlineFrames } from "./inline-frames";
+import { frameCapabilities } from "./frame-capabilities";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to Alto, "" on a shell with no one
@@ -331,7 +323,7 @@ export function launch(
   };
   if (waiting && local) {
     void pressed.then(() => {
-      if (!disposed) stopMove = whenQuiet({ frames: () => [iframe], working: () => capPorts.size > 0 || looked(), looked, move: () => void moveIn().catch(() => {}) });
+      if (!disposed) stopMove = whenQuiet({ frames: () => [iframe], working: () => capabilities.busy() || looked(), looked, move: () => void moveIn().catch(() => {}) });
     }, () => {});
   }
   /**
@@ -349,11 +341,6 @@ export function launch(
     !pressed ? { error: "needs-user-gesture", message: needs } : !mayAct(app.id) ? { error: "rate-limited", message: RATE_LIMITED } : undefined;
   /** Whether the person sees the frame, once they do; false when it stopped before. */
   const shownYet = () => seen.then(() => true, () => false);
-  // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
-  const ask = async (a: InstalledApp, cap: Capability) => {
-    if (!(await grantsOf(a.bundleId))[cap] && !(await shownYet())) return false;
-    return requestPermission(a, cap);
-  };
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
     reportOpenRefusal(app, code, message, liveFile?.actor);
@@ -404,17 +391,6 @@ export function launch(
   // Data ports (`alto:backend`, `alto:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
   // capability ports (`alto:ai`, `alto:voice`) stop immediately.
   const dataPorts: (() => void)[] = [];
-  // A call leaves the set when it ends (`ended`), so a tab kept open doesn't keep every past call.
-  const capPorts = new Set<() => void>();
-  const capPort = (serve: (ended: () => void) => () => void) => {
-    const stop = serve(() => capPorts.delete(stop));
-    capPorts.add(stop);
-  };
-  const stopCapPorts = () => {
-    const all = [...capPorts];
-    capPorts.clear();
-    for (const close of all) close();
-  };
   // What the backend calls last found about the person's access (onAccess).
   let problem: AccessProblem | null = null;
   // Whether the frame's file has answered it.
@@ -459,6 +435,7 @@ export function launch(
   };
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
+  const capabilities = frameCapabilities({ appId: app.id, liveFile, started, currentApp, seen, shownYet, showing, hold, canRestart: !!onRestart, signal: abort.signal });
   const offApps = onAppsChanged(() => (latest = undefined));
   /** Keeps what this frame's open found of its app, and reads the app again: Alto's questions say who it is by (publisher.ts), as checked now. */
   const saveApp = async (...write: Parameters<typeof updateApp>) => {
@@ -578,7 +555,7 @@ export function launch(
       trust = next;
       if (!revoked) return;
       frame.clear("about:blank");
-      stopCapPorts();
+      capabilities.stop();
       for (const close of dataPorts.splice(0)) close();
       boot(true);
     });
@@ -652,7 +629,7 @@ export function launch(
   const refuseBuild = () => {
     clearBadge();
     frame.clear("about:blank");
-    stopCapPorts();
+    capabilities.stop();
     for (const close of dataPorts.splice(0)) close();
     const problem = `${app.name} opened a different build from the one installed. Open it again to reinstall it.`;
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
@@ -728,7 +705,7 @@ export function launch(
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   /** What may be signed of their words in it (sign-words.ts). */
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
-  const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
+  const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost): Promise<void> => {
     if (picture && !drawsWith(type, data, event.ports, post)) return;
     presses.hear(event);
     post = visibility.track(data.id, post);
@@ -1093,189 +1070,14 @@ export function launch(
         reply({ url: liveFileUrl(location.origin, g.live.id, readOnly ? undefined : g.live.key) });
         break;
       }
-      case "alto:ai": {
-        // A shell capability (src/lib/capabilities): a port per call. The
-        // permission check, and its prompt, run on the first request.
-        const port = event.ports[0];
-        if (!port) break;
-        await started();
-        const a = await currentApp();
-        if (disposed) {
-          port.close();
-          break;
-        }
-        capPort((ended) => {
-          const answered = modelAnswers(a.bundleId);
-          const stop = serveAi(port, a.bundleId, {
-            allowed: async () => {
-              mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
-              // Out of sight, as a hover on its tab starts it, it waits also where it is allowed.
-              return (await shownYet()) && ask(a, "ai");
-            },
-            onNotConfigured: () => askToSetUpAi(a),
-            onOtherProvider: async () => (await shownYet()) && askInstead(a),
-            onOverLimit: () => askToRaiseLimit(a),
-            hold,
-            ended: () => {
-              answered();
-              ended();
-            },
-          });
-          return () => {
-            answered();
-            stop();
-          };
-        });
-        break;
-      }
-      case "alto:voice": {
-        const port = event.ports[0];
-        if (!port) break;
-        await started();
-        const [a, voice] = await Promise.all([currentApp(), waited(import("../capabilities/voice")).catch(() => undefined)]);
-        if (!voice) {
-          port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
-          port.postMessage({ event: "end" });
-        }
-        if (disposed || !voice) {
-          port.close();
-          break;
-        }
-        capPort((ended) =>
-          voice.serveVoice(
-            port,
-            a.bundleId,
-            async () => {
-              mustDeclare(a, "microphone", (m) => new CapabilityError("not-declared", m));
-              return (await shownYet()) && ask(a, "microphone");
-            },
-            hold,
-            ended,
-          ),
-        );
-        break;
-      }
-      case "alto:connections": {
-        // Connections (apps/examples/gallery/api/frame-protocol.md, "Connections, sign-in & DBAT"): the cloud makes each call with the person's token or key, under
-        // what the app's signed manifest declares; the frame never sees one. { op, ... } in, the answer or
-        // { error } out:
-        //   fetch { id, request }   the connection's { answer }. For a provider ("github", "atproto") the permission
-        //                           prompt runs on the first call, and Connect when there is none.
-        //   list                    { connections }: what fetch takes now
-        //   add { url, label?, liveWorker? }   Alto's own dialog; { connection: { id } }, or "denied"
-        //   remove { id }           one this app added; { removed }
-        const msg = event.data as { id?: unknown; op?: unknown; connection?: unknown; request?: unknown; url?: unknown; label?: unknown; liveWorker?: unknown };
-        const reply = (body: Record<string, unknown>) => post({ type: `${data.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        await started();
-        const a = await currentApp();
-        const declared = a.remote ? undefined : a.connections;
-        const { op, connection: id } = msg;
-        const provider = op === "fetch" && isProvider(id) ? id : undefined;
-        const words = provider && PROVIDERS[provider];
-        const releaseHold = hold?.();
-        try {
-          if (provider ? !declared?.[provider] : !declared) {
-            throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
-          }
-          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to ${cloudWord()} and connect ${words.name} in Settings.` : `Sign in to ${cloudWord()} first.`);
-          if (op !== "list") await seen;
-          if (op === "list") {
-            reply({ connections: await connectionList(a.bundleId, declared) });
-          } else if (op === "add") {
-            if (!declared!.custom) throw new ConnectionError("not-declared", "This app doesn't declare alto.connections.custom in its manifest.");
-            // A dialog, and before it the cloud's probe of the address the app chose: counted as a shell action.
-            await showing(() => {}).catch((e: unknown) => {
-              throw e instanceof CloudError ? new ConnectionError("rate-limited", e.message) : e;
-            });
-            if (!mayAdd(app.id)) throw new ConnectionError("rate-limited", ADD_PAUSED);
-            if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
-            // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
-            const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
-            const file = liveWorker ? await findOwnFile(a, (o) => o.file.liveWorker === liveWorker) : undefined;
-            if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
-            const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.title || a.name, () => mayAdd(app.id));
-            if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);
-            if (!added) {
-              addCancelled(app.id);
-              throw new ConnectionError("denied", "The connection wasn't added.");
-            }
-            reply({ connection: added });
-          } else if (op === "remove") {
-            reply({ removed: typeof msg.connection === "string" && (await removeConnection(msg.connection, a.bundleId)) });
-          } else if (op === "fetch" && typeof id === "string") {
-            if (provider && words) {
-              // Nothing to allow until it is connected: Connect first, the app's prompt after.
-              let p = await loadCloudProvider(provider);
-              if (!p?.connected) p = await loadCloudProvider(provider, true);
-              if (!p && (await whose())) throw new ConnectionError("unavailable", UNREACHABLE);
-              if (p && !p.configured) throw new ConnectionError("not-configured", PROVIDER_REFUSALS[provider]["not-configured"]);
-              if (!p?.connected) throw new ConnectionError("not-connected", PROVIDER_REFUSALS[provider]["not-connected"]);
-              const denied = new ConnectionError("denied", PROVIDER_REFUSALS[provider].denied);
-              // A yes is for the scopes its prompt named (GitHub's write, the Atmosphere's kinds of records): an app
-              // that now declares more is asked again, with the prompt that names them.
-              // The answer is grantsOf's, which has a no that still waits to reach the account.
-              const grant = (await grantsOf(a.bundleId))[provider];
-              if (grant === "denied") throw denied;
-              if (grant === "unread") throw new ConnectionError("unavailable", UNREACHABLE);
-              if (!(await requestPermission(a, provider))) throw denied;
-            }
-            reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) });
-          } else {
-            throw new ConnectionError("bad-request", "Unknown connections request.");
-          }
-        } catch (e) {
-          const said = told(e);
-          const err = e instanceof ConnectionError ? e : new ConnectionError(said.error === "unreachable" ? said.error : "unavailable", said.message);
-          if (provider && (err.code === "not-connected" || err.code === "reconnect")) {
-            const signedOut = (await loadAccount()).status !== "signed-in";
-            void seen.then(() => askToConnect(a, provider, signedOut), () => {});
-          }
-          reply({ error: err.code, message: err.message });
-        } finally {
-          releaseHold?.();
-        }
-        break;
-      }
-      case "alto:permission": {
-        // { cap, request }: the grant now, or (request) after asking.
-        const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
-        const reply = (body: Record<string, unknown>) =>
-          post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
-        // Notifications are Alto's to ask about (as the app opens, or from its notice in Notifications), and agent
-        // sessions alto.agents' to, and names alto.files.links()'s (cloudRequest): the frame can neither ask for them here nor read them.
-        if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents" || msg.cap === "names") {
-          reply({ error: "bad-request", message: "Unknown capability." });
-          break;
-        }
-        if (msg.request) await started();
-        const a = await currentApp();
-        // "ai" and "microphone" only for an app that lists them in alto.apis (or has none): a call to one it doesn't
-        // list fails, as the API itself does.
-        if (!mayAsk(a.apis, msg.cap)) {
-          reply({ error: "not-declared", message: notDeclared(msg.cap as Api) });
-          break;
-        }
-        // A provider only for an app whose signed manifest declares it, signed in to Alto.
-        const noProvider = isProvider(msg.cap) && (!a.connections?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
-        // The clipboard only for an app whose manifest declares it, in a frame Alto can relaunch for it.
-        const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
-        // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
-        const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !onRestart);
-        const releaseHold = msg.request ? hold?.() : undefined;
-        try {
-          const state = noProvider || noClipboard || noNetwork
-            ? "denied"
-            : msg.request
-              ? (await ask(a, msg.cap)) ? "granted" : "denied"
-              : (await grantsOf(a.bundleId))[msg.cap];
-          // An app hears one of three states (alto.permissions.query): an answer that couldn't be read is "prompt" to it,
-          // and its request then answers without a question (requestPermission).
-          reply({ state: state === undefined || state === "unread" ? "prompt" : state });
-        } finally {
-          releaseHold?.();
-        }
-        break;
-      }
+      case "alto:ai":
+        return capabilities.ai(event.ports[0]);
+      case "alto:voice":
+        return capabilities.voice(event.ports[0]);
+      case "alto:connections":
+        return capabilities.connections(data, event, post);
+      case "alto:permission":
+        return capabilities.permission(event, post);
       case "alto:restart":
         // No reply: the frame goes. Where nothing relaunches it (a page another app shows), the app hears so.
         if (onRestart) onRestart();
@@ -1575,7 +1377,7 @@ export function launch(
     presses.stop();
     clearInterval(unsure);
     clearTimeout(badgeTimer);
-    stopCapPorts();
+    capabilities.stop();
     offTheme();
     offShown?.();
     frame.dispose();
