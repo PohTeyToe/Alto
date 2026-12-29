@@ -8,7 +8,7 @@
 // The Alto cloud is one host (Durable Objects, workers/cloud/worker.ts, reached
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
-import type { LazyBundle } from "../../lib/cloud";
+import type { LazyBundle } from "../../apps/install/cloud-bundles";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId, type LiveWorkerRef, type Role } from "../../lib/live-workers/model.ts";
 import type { ErrorReport } from "../../platform/telemetry/error-reports";
 

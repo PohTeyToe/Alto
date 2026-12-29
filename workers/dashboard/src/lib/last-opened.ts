@@ -5,11 +5,12 @@
 //
 // Kept on this device, one person's at a time, until they sign out (cloud.ts signOut).
 import { appWithBundleId } from "./apps";
-import { accountNow, appToken, cloudHolds, loadAccount } from "./cloud";
+import { accountNow, appToken, loadAccount } from "./cloud";
 import { deviceStore } from "../platform/storage/device-store";
 import { appHash } from "./hosted";
 import { listLiveFiles, type LiveFile } from "./live-files";
 import { cancelPreload, keepOpening, preload } from "./opening";
+import { cloudHolds } from "../apps/install/cloud-bundles";
 
 /** A file: its LiveWorker and its app's DID. */
 interface At {
