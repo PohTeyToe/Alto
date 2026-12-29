@@ -17,7 +17,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../dashboard/src/lib/ai-call";
 import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../../../packages/protocol/src/ai-gateway";
 import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, fitOutput, MAX_OUTPUT_TOKENS, type CallCost } from "../../dashboard/src/lib/ai-spend";
-import { readRequestCapped } from "../bodies";
+import { readRequestCapped } from "../platform/bodies";
 
 export { ALTO_GATEWAY_KEY };
 

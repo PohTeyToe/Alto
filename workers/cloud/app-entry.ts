@@ -20,7 +20,7 @@ import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib
 import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./identity/oauth/oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
 import { isOldObject, toRunner } from "./runtime/runner/runner-reset";
-import { leaving, readRequestCapped } from "./bodies";
+import { leaving, readRequestCapped } from "./platform/bodies";
 import { ALTO_GATEWAY_KEY } from "./ai/gateway";
 import { ROOT, baseName, fileAt } from "./files/drive/tree";
 import { parseGitAddress } from "../dashboard/src/lib/address";
@@ -60,7 +60,7 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
   return new Response(body, { status: 401, headers });
 }
 
-/** Requests at an address whose body AppEntry streamed on to a runner, which reads it (workers/cloud/bodies.ts). */
+/** Requests at an address whose body AppEntry streamed on to a runner, which reads it (workers/cloud/platform/bodies.ts). */
 const streamedOn = new WeakSet<Request>();
 
 /** x-alto-client-version: the display version, percent-encoded by the shell (dot-numbers pass unchanged). */

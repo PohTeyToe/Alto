@@ -49,7 +49,7 @@ import {
   type ClientKind,
   type Via,
 } from "./oauth";
-import { readJson, readRequestCapped } from "../../bodies";
+import { readJson, readRequestCapped } from "../../platform/bodies";
 import { fileAt } from "../../files/drive/tree";
 import { CLIENT_IP_HEADER } from "../../../../packages/protocol/src/cloud-headers";
 import {

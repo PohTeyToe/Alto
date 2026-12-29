@@ -31,7 +31,7 @@ import { type InstanceTarget } from "../../routing";
 import { liveWorkerId, parseLiveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../../../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "../../alarm-error";
 import { openKey, sealKey, tallySealed, type Sealed, type SealedPlace, type SealedTally } from "../../ai-keys";
-import { readRequestCapped } from "../../bodies";
+import { readRequestCapped } from "../../platform/bodies";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { fail, json } from "../../answers";
 import { mintBundlesInUse } from "../publishing/mint";

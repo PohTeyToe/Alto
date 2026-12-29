@@ -18,7 +18,7 @@
 // Alto's built-in AI, which only has Claude, asks the same way before it answers for another provider (builtInRefuses).
 import { appRunner, appStore, storageDid } from "./identity/did/did-alias";
 import { fail } from "./answers";
-import { readRequestCapped } from "./bodies";
+import { readRequestCapped } from "./platform/bodies";
 import { isPlatformHeader } from "../../packages/protocol/src/cloud-headers";
 import type { Call } from "./runtime/requests";
 import { log } from "./platform/log";

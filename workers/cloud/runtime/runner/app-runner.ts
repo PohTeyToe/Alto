@@ -34,7 +34,7 @@ import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefu
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../bodies";
+import { cappedStream, leaving, readRequestCapped, readTextStart } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../dashboard/src/lib/ai-call";
 import { OWNER_FULL, amount, fileKey, ownerFull, refusedText, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "../../files/storage/blobs";
@@ -47,14 +47,14 @@ import { addressPath } from "../../../dashboard/src/lib/address";
 import { appSealKey } from "../../apps/deployment/seal-key";
 import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, flowHost, isSignInPage, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "../../identity/oauth/sign-in";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../identity/auth/signed-url";
-import { drop, endable, isLongLived } from "../../streams";
+import { drop, endable, isLongLived } from "../../platform/streams";
 import { cleanImage, cleanName } from "../../identity/auth/token";
 import { NO_STORE, fail, json } from "../../answers";
 import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "../../identity/accounts/export";
-import { streamOf, zip, type ZipEntry } from "../../zip";
+import { streamOf, zip, type ZipEntry } from "../../platform/zip";
 import { COPIER, COPIER_CLASS, copyDatabase, namesPrivate, type CopierStub, type CopySink } from "../../apps/store/fork-copy";
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "../../identity/recovery/restore";
 import type { KeysRefusal } from "../../apps/store/app-store";
@@ -131,7 +131,7 @@ function agentRefused(): Response {
 
 /**
  * A request's body as bytes for app code, capped at LIMITS.requestBytes (undefined above it, once the rest is read:
- * workers/cloud/bodies.ts; null without a body). Never forward the stream itself: a Worker can't read its request once it has
+ * workers/cloud/platform/bodies.ts; null without a body). Never forward the stream itself: a Worker can't read its request once it has
  * answered, so a body the app leaves unread (Statewire's 423 to a stale /frames lease) fails the runtime's pump after
  * the response ("Can't read from request stream after response has been sent."). Read in full first, nothing is left
  * to pump.
@@ -677,7 +677,7 @@ export class AppRunner extends DurableObject<Env> {
     return instanceName(m.app, { className: m.className, name: m.name });
   }
 
-  /** A webhook or a call: whatever of its body nothing read is read before the answer leaves (workers/cloud/bodies.ts). */
+  /** A webhook or a call: whatever of its body nothing read is read before the answer leaves (workers/cloud/platform/bodies.ts). */
   fetch(request: Request): Promise<Response> {
     return leaving(request, () => this.#answer(request));
   }
@@ -1087,7 +1087,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * A body to stream into the facet, cut at `limit` (workers/cloud/bodies.ts), for #fetchIn; "over" when its
+   * A body to stream into the facet, cut at `limit` (workers/cloud/platform/bodies.ts), for #fetchIn; "over" when its
    * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's retries never
    * need it again.
    */
@@ -4630,7 +4630,7 @@ export class AppRunner extends DurableObject<Env> {
    * through didn't. A stream is
    * tracked under `keys` (its person; an agent's also under grant:<id>; the open web's and a signed URL's under web,
    * which closing the file cuts) so it can be ended, and ended at `until` (epoch ms: an agent's token's or a signed
-   * URL's expiry) when given (workers/cloud/streams.ts).
+   * URL's expiry) when given (workers/cloud/platform/streams.ts).
    */
   #track(keys: string[], res: Response, access: { holds: () => boolean; refused: () => Response }, until?: number): Response {
     if (isLongLived(res) && !access.holds()) {

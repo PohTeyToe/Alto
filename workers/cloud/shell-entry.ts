@@ -18,7 +18,7 @@ import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./files/live/liv
 import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./identity/recovery/restore";
 import { cutAnswer, isRestart, toRunner } from "./runtime/runner/runner-reset";
-import { leaving, readJson, readRequestCapped } from "./bodies";
+import { leaving, readJson, readRequestCapped } from "./platform/bodies";
 import { modelCall } from "./ai/gateway";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai/account";

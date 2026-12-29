@@ -13,7 +13,7 @@ import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVer
 import { DEVICE_GRANT, newUserCode, sha256B64 } from "../oauth/oauth";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { handleFrom } from "../../../dashboard/src/lib/handles";
-import { readRequestCapped } from "../../bodies";
+import { readRequestCapped } from "../../platform/bodies";
 import { isConfirmed, isMember } from "../../../dashboard/store";
 import { AGENT_SCOPES, agentScopes, type AgentScope } from "../../../dashboard/src/lib/agent-scopes";
 import { json } from "../../answers";

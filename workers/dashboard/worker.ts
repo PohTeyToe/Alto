@@ -36,7 +36,7 @@ import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { DESKTOP_APP, END_SIGN_IN, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, GUEST_HEADER, isPlatformHeader, isProxyHeader } from "../../packages/protocol/src/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/files/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
-import { leaving, readRequestCapped } from "../cloud/bodies";
+import { leaving, readRequestCapped } from "../cloud/platform/bodies";
 import { withoutCookies } from "../cloud/identity/auth/cookies";
 import { cutAnswer, isRestart } from "../cloud/runtime/runner/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
@@ -1396,7 +1396,7 @@ async function guestRefused(request: Request, env: Env, kind = ""): Promise<Resp
 }
 
 export default {
-  /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/bodies.ts). */
+  /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/platform/bodies.ts). */
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 

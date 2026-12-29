@@ -63,7 +63,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { randomId } from "../../b64";
 import { fail, json } from "../../answers";
-import { readRequestCapped } from "../../bodies";
+import { readRequestCapped } from "../../platform/bodies";
 import { sha256B64 } from "../../identity/oauth/oauth";
 import { cleanText } from "../../../dashboard/src/lib/shown-name";
 import { log } from "../../platform/log";

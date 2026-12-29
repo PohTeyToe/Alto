@@ -445,7 +445,7 @@ async function saveCopy(did: string, id: string, title: string, stop: AbortContr
     const copy = await fileCopy(did, id, stop.signal);
     const zip = await copy.blob().catch(() => undefined);
     // One cut off by a restart of the file's host ends like a whole one: only a whole .zip ends in its closing record
-    // (workers/cloud/zip.ts).
+    // (workers/cloud/platform/zip.ts).
     const end = zip && new DataView(await zip.slice(-22).arrayBuffer());
     if (stop.signal.aborted) return;
     if (!zip || !end || end.byteLength < 22 || end.getUint32(0) !== 0x504b0506) return say(`The export of ${title} was cut off. Try again.`, true);
