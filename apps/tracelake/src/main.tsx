@@ -11,11 +11,12 @@ import { alto, CloudError, type LiveWorker, type LiveWorkerInfo } from "@alto-os
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { CommandLine, cn } from "alto-ui";
 import { ChevronLeft, Terminal } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { useCliLogin } from "../../shared/cli-login";
 import { openAppFile } from "../../shared/open-file";
+import { goTo, usePlace as usePlaceAt } from "../../shared/place";
 import manifest from "../manifest.json";
 import type { Commands, State } from "../backend/src/host";
 import type { Session } from "../backend/src/store";
@@ -99,25 +100,7 @@ const placeOf = (path: string): Place => {
   return m ? { machine: decodeURIComponent(m[1]!), agent: decodeURIComponent(m[2]!), session: decodeURIComponent(m[3]!) } : undefined;
 };
 const pathOf = (s: Pick<Session, "machine" | "agent" | "session">) => `/s/${encodeURIComponent(s.machine)}/${encodeURIComponent(s.agent)}/${encodeURIComponent(s.session)}`;
-const goTo = (path: string) => {
-  if (path === location.pathname) return;
-  history.pushState(null, "", path);
-  dispatchEvent(new PopStateEvent("popstate"));
-};
-// A click on one of the page's own links moves it in place; a new tab or window (a modifier, a middle click) as usual.
-window.addEventListener("click", (e) => {
-  const a = e.target instanceof Element ? e.target.closest("a") : null;
-  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin) return;
-  e.preventDefault();
-  goTo(a.pathname);
-});
-function usePlace(): Place {
-  const path = useSyncExternalStore(
-    (listen) => (addEventListener("popstate", listen), () => removeEventListener("popstate", listen)),
-    () => location.pathname,
-  );
-  return placeOf(path);
-}
+const usePlace = (): Place => usePlaceAt(placeOf);
 
 
 function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
