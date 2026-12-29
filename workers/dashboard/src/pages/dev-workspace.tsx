@@ -3,7 +3,7 @@ import { nameMatch } from "alto-ui/find";
 import { waited } from "../platform/browser/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { own } from "alto-ui/own";
+import { fromTable } from "alto-ui/from-table";
 import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/app-icon";
 import { Button, IconButton } from "../components/button";
@@ -271,7 +271,7 @@ const KINDS: Record<string, [IconName, string]> = {
 };
 
 function FileIcon({ path, size }: { path: string; size?: number }) {
-  const [name, color] = own(KINDS, path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ?? ["file-01", "gray"];
+  const [name, color] = fromTable(KINDS, path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ?? ["file-01", "gray"];
   return <Icon name={name} size={size} color={`var(--file-${color})`} />;
 }
 

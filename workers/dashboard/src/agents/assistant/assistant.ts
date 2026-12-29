@@ -13,6 +13,7 @@ import { STORE_NAME } from "../../name";
 import { useTabInfo, useTabOffer, useTabSelection } from "../../shell/tabs/tabs";
 import { history, type History } from "./history";
 import type { AppOffer } from "./offers";
+import { fromTable } from "alto-ui/from-table";
 
 /** What the role is called inside a sentence ("your assistant"). */
 export const ROLE_WORD = ROLES.assistant.title.toLowerCase();
@@ -86,7 +87,7 @@ export function useGlance(id: string | undefined, assistant: Pick<Assistant, "di
   const { did, name } = tab?.app ?? {};
   const file = tab?.fileTitle;
   const draft = tab?.draft && assistant.app && mayChange(assistant.app, tab.draft) ? tab.draft.id : undefined;
-  const page = Object.hasOwn(PAGES, id ?? "") ? PAGES[id!] : undefined;
+  const page = fromTable(PAGES, id ?? "");
   return useMemo(() => {
     if (page) return page;
     if (!did || name === undefined) return NOTHING;

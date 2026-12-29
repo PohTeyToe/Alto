@@ -2,6 +2,8 @@
 // (the one that checks links to the pages) reads them as the page does.
 
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
+import { fromTable } from "alto-ui/from-table";
+
 export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
 
 export function docTitle(source: string, file: string): string {
@@ -23,7 +25,7 @@ const RENAMED: Readonly<Record<string, string>> = {
   "host-services": "shell-services",
   "host-options": "embed-options",
 };
-export const slugNow = (slug: string): string => (Object.hasOwn(RENAMED, slug) ? RENAMED[slug]! : slug);
+export const slugNow = (slug: string): string => fromTable(RENAMED, slug) ?? slug;
 
 export const REFERENCE_SLUG = "spec";
 

@@ -11,6 +11,7 @@ import { editable } from "../../shared/jsx-serialize";
 import { importedBoard } from "../../shared/paper-layout";
 import { exportJsx } from "../../shared/output";
 import { Store, sheet, type Atomic, type Change, type PageEdit, type Receipt } from "./store";
+import { fromTable } from "alto-ui/from-table";
 
 type Presence = { selected: string | null; page: string; at: number };
 export type Wire = ReturnType<Store["current"]> & {
@@ -81,7 +82,8 @@ const host = resource((store: Store) => {
     const deadline = Date.now() + 45000;
     return prepare(doc(page), nodes, tokens as Style, async (url, id) => {
       if (revision !== state.revision) throw reject("The design changed. Read it again.");
-      if (Object.hasOwn(pictures, id)) return pictures[id]!;
+      const known = fromTable(pictures, id);
+      if (known) return known;
       if (Date.now() >= deadline) throw reject("Image import timed out. Supply the pictures with the JSX or import fewer at once.");
       return picture(caller.auth!, id, revision, sheet(state, page).id, url);
     });

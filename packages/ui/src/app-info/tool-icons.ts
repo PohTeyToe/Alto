@@ -52,7 +52,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { AppTool } from "./says";
-import { own } from "../text/own";
+import { fromTable } from "../text/from-table";
 
 /** What a tool does, by the word it starts with. */
 const DOES: Readonly<Record<string, IconSvgElement>> = {
@@ -146,10 +146,10 @@ const wordsOf = (name: string) =>
     .filter(Boolean);
 export function toolIcon({ name, does }: AppTool): IconSvgElement {
   const words = wordsOf(name);
-  const about = words.map((w) => own(ABOUT, w) ?? own(ABOUT, w.replace(/ies$/, "y").replace(/s$/, ""))).find(Boolean);
-  return own(DOES, words[0] ?? "") ?? about ?? own(ELSE, words[0] ?? "") ?? (does === "destroys" ? Delete02Icon : does === "reads" ? ViewIcon : Wrench01Icon);
+  const about = words.map((w) => fromTable(ABOUT, w) ?? fromTable(ABOUT, w.replace(/ies$/, "y").replace(/s$/, ""))).find(Boolean);
+  return fromTable(DOES, words[0] ?? "") ?? about ?? fromTable(ELSE, words[0] ?? "") ?? (does === "destroys" ? Delete02Icon : does === "reads" ? ViewIcon : Wrench01Icon);
 }
 export const eventIcon = ({ name }: { name: string }): IconSvgElement =>
   wordsOf(name)
-    .map((w) => own(HAPPENED, w))
+    .map((w) => fromTable(HAPPENED, w))
     .find(Boolean) ?? Notification03Icon;

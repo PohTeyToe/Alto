@@ -8,7 +8,7 @@ import { frameFiles, runs } from "../shared/batch";
 import { MovedError, type Author, type Changes, type Entry } from "../shared/git";
 import type { Activity, Commit, CommitInfo, FileChange, LanguageBytes } from "../shared/history";
 import { PromiseMemo } from "../shared/memo";
-import { own } from "alto-ui/own";
+import { fromTable } from "alto-ui/from-table";
 
 const PART = 900 * 1024;
 /** Upload requests in flight at once. */
@@ -157,7 +157,7 @@ export class ServerRepo {
     return (await this.refs()).head;
   }
   async head(branch: string): Promise<string | undefined> {
-    return own((await this.refs()).branches, branch);
+    return fromTable((await this.refs()).branches, branch);
   }
   async setDefaultBranch(branch: string) {
     await this.post("/default", { branch });

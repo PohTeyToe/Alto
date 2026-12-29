@@ -20,7 +20,7 @@ import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessio
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
 import { endedOn, endSession, getSession, hideConversation, listHosts, onSessionsChanged, resumeOnHost, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
 import type { Asker } from "../../files/trash/delete-question";
-import { own } from "alto-ui/own";
+import { fromTable } from "alto-ui/from-table";
 
 export class CallError extends Error {
   constructor(
@@ -149,7 +149,7 @@ async function askInSheet(app: InstalledApp, h: AgentbaseHostView, shown: Pick<S
 
 async function start(app: InstalledApp, host: string, { harness, model, effort, message }: Extract<Call, { do: "start" }>["how"], over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
   const { id: promptId, text } = wordsOf(message);
-  const provider = typeof harness === "string" && Object.hasOwn(PROVIDERS, harness) ? PROVIDERS[harness]! : undefined;
+  const provider = typeof harness === "string" ? fromTable(PROVIDERS, harness) : undefined;
   const choice = choiceOf(model, effort);
   const h = await writable(host);
   const why = provider ? cantStart(h, { provider, ...choice }) : "This agent can't be started from Alto yet.";
@@ -215,7 +215,7 @@ async function command(host: string, thread: unknown, what: Own, over: AbortSign
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
   if (code === "begin-again") throw new CallError(code, `${h.name} lost its record of what you sent, so it takes nothing more until you start over with it: in Alto's Settings, open Agents, then this conversation, and press "Start over with it".`);
-  throw new CallError(own(REFUSED, code) ?? code, `${h.name} didn't take it: ${text}.`);
+  throw new CallError(fromTable(REFUSED, code) ?? code, `${h.name} didn't take it: ${text}.`);
 }
 
 /** Takes conversation `thread`, whose agent has ended, out of what the app is given. It stays on the computer. */

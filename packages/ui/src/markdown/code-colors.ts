@@ -1,7 +1,7 @@
 // Code in GitHub's colors, for Library and Pages' sandbox. Shiki reads it with GitHub's grammars and themes; each grammar
 // is a chunk of the bundle, loaded the first time a file needs it, as Shiki itself is.
 import type { GrammarState, HighlighterCore, LanguageInput } from "shiki/core";
-import { own } from "../text/own";
+import { fromTable } from "../text/from-table";
 
 const GRAMMARS = {
   bash: () => import("shiki/langs/bash.mjs"),
@@ -44,7 +44,7 @@ const EXTENSIONS: Record<string, Language> = {
   yml: "yaml", yaml: "yaml",
 };
 /** By its name, else by how it starts; undefined for words such as a license's. */
-export const languageOf = (path: string, text: string): Language | undefined => own(EXTENSIONS, path.split(".").at(-1)!.toLowerCase()) ?? (/^\s*[[{]\s*["{[\]}]/.test(text) ? "json" : /^\s*<[!?a-z]/i.test(text) ? "html" : undefined);
+export const languageOf = (path: string, text: string): Language | undefined => fromTable(EXTENSIONS, path.split(".").at(-1)!.toLowerCase()) ?? (/^\s*[[{]\s*["{[\]}]/.test(text) ? "json" : /^\s*<[!?a-z]/i.test(text) ? "html" : undefined);
 
 let shiki: Promise<HighlighterCore> | undefined;
 

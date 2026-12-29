@@ -1,6 +1,7 @@
 // What an agent names a layer by, so that it only replaces or deletes one as it read it (alto-ui/as-seen): its rev, which
 // read answers, and which its ops carry.
 import { markOf, type Unread } from "alto-ui/as-seen";
+import { fromTable } from "alto-ui/from-table";
 import type { NodeProps, Op, SceneNode } from "../../shared/model/types";
 
 type Nodes = Readonly<Record<string, SceneNode>>;
@@ -38,7 +39,7 @@ export function unreadLayers(nodes: Nodes, ops: readonly (Op & { rev?: unknown }
   const kept = new Set<string>();
   for (const op of ops) {
     const id = op.type === "create" ? op.node.id : op.id;
-    const node = Object.hasOwn(nodes, id) ? nodes[id] : undefined;
+    const node = fromTable(nodes, id);
     (op.type === "delete" ? going : kept).add(id);
     if (unread.has(id)) continue;
     // A create with a rev is of a layer that was there: it would bring back what somebody has deleted.
@@ -62,7 +63,7 @@ export function revsAfter(before: Nodes, now: Nodes, ops: readonly (Op & { rev?:
   const read = new Set<string>();
   for (const op of ops) {
     const id = op.type === "create" ? op.node.id : op.id;
-    const was = Object.hasOwn(before, id) ? before[id] : undefined;
+    const was = fromTable(before, id);
     if (op.type === "create" ? !was || revOf(op.node) === revOf(was) || op.rev === revOf(was) : !!was && op.rev === revOf(was)) read.add(id);
   }
   return Object.fromEntries([...read].filter((id) => Object.hasOwn(now, id)).slice(0, MOST).map((id) => [id, revOf(now[id]!)]));

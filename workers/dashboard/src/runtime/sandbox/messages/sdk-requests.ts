@@ -1,6 +1,7 @@
 import type { InstalledApp } from "../../../apps/records/model";
 import type { ShellRequestName } from "../../../../../../packages/protocol/src/shell-requests";
 import { declares, notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
+import { fromTable } from "alto-ui/from-table";
 
 interface SdkRequest {
   /** The manifest API it needs. */
@@ -87,7 +88,7 @@ export const SDK_REQUESTS = {
 } as const satisfies Record<ShellRequestName, SdkRequest | OwnRules>;
 export type SdkRequestName = { [K in ShellRequestName]: (typeof SDK_REQUESTS)[K] extends SdkRequest ? K : never }[ShellRequestName];
 
-const row = (type: string): SdkRequest | OwnRules | undefined => (Object.hasOwn(SDK_REQUESTS, type) ? SDK_REQUESTS[type as ShellRequestName] : undefined);
+const row = (type: string): SdkRequest | OwnRules | undefined => fromTable<SdkRequest | OwnRules>(SDK_REQUESTS, type);
 export const sdkRequest = (type: string): SdkRequest | undefined => {
   const found = row(type);
   return found && "api" in found ? found : undefined;

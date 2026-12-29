@@ -1,5 +1,5 @@
 // How much Markdown a page draws of one text. Past it the text is shown as it was written.
-import { own } from "../text/own";
+import { fromTable } from "../text/from-table";
 
 /**
  * More than Markdown's documents have (900 KB; Preview reads files up to 300 KB as Markdown): most of a long one may be a
@@ -83,7 +83,7 @@ export function counting(): (tag: string, spans?: number, floats?: boolean) => v
   let slow = 0;
   let places = 0;
   return (tag, spans = 1, floats = false) => {
-    slow += (own(SLOW, tag) ?? 0) + (floats ? FLOATS : 0);
+    slow += (fromTable(SLOW, tag) ?? 0) + (floats ? FLOATS : 0);
     if (spans > 1) places += spans;
     if (++elements > ELEMENTS_MAX || slow > SLOW_MAX || places > SPANS_MAX) throw new Error(TOO_MUCH);
   };

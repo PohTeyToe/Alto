@@ -3,7 +3,7 @@
 // as the page's Content-Security-Policy (csp.ts) runs no WebAssembly.
 import { createHighlighterCore, type HighlighterCore, type LanguageInput } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import { own } from "alto-ui/own";
+import { fromTable } from "alto-ui/from-table";
 
 const GRAMMARS: Record<string, LanguageInput> = {
   bash: () => import("shiki/langs/bash.mjs"),
@@ -76,7 +76,7 @@ const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "mak
 function languageOf(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
   const dot = name.lastIndexOf(".");
-  return own(NAMES, name) ?? (dot > 0 ? own(EXTENSIONS, name.slice(dot + 1)) : undefined);
+  return fromTable(NAMES, name) ?? (dot > 0 ? fromTable(EXTENSIONS, name.slice(dot + 1)) : undefined);
 }
 
 let shiki: Promise<HighlighterCore> | undefined;
