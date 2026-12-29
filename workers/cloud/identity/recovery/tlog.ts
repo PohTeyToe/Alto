@@ -138,7 +138,7 @@ export async function signCheckpoint(origin: string, size: number, root: Hash, p
 }
 
 /** The text of a signed note that `vkey` signed; undefined for anything else. */
-export async function openNote(note: string, vkey: string): Promise<string | undefined> {
+async function openNote(note: string, vkey: string): Promise<string | undefined> {
   // The key's own base64 may hold a "+": only the first two part it.
   const [, name, id, encoded] = /^([^+\s]+)\+([0-9a-f]{8})\+(\S+)$/.exec(vkey) ?? [];
   const key = encoded && unb64(encoded);
@@ -160,7 +160,7 @@ export async function openNote(note: string, vkey: string): Promise<string | und
   return signed ? text : undefined;
 }
 
-export interface TreeHead {
+interface TreeHead {
   size: number;
   root: Hash;
 }
