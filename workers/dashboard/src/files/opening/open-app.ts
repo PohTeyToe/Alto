@@ -10,7 +10,6 @@ import { findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, type LiveFile }
 import { newLiveFile } from "../livefile/create";
 import { rememberHome } from "../livefile/hosts";
 import { firstClass } from "../picker/picker";
-import { startsAsDraft } from "../drafts/drafts";
 import { getTabs } from "../../shell/tabs/tabs";
 import { startId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../platform/telemetry/timing-watch";
@@ -69,11 +68,8 @@ export function findOpen(appId: string): Promise<string | undefined> {
   return whereAppOpens(appId, false);
 }
 
-/**
- * Whether opening the app makes a file when it has none: here (whereAppOpens), for any app but a file-based one, or on
- * the start page a file-based one opens on, which goes straight to a new draft (apps/start/start-pane.tsx).
- */
-export const openMakesFile = (app: InstalledApp): boolean => !app.extension || (!app.startPage && startsAsDraft(app));
+/** Whether opening the app makes a file when it has none (whereAppOpens): any app but a file-based one, which opens on its start page. */
+export const openMakesFile = (app: InstalledApp): boolean => !app.extension;
 
 async function whereAppOpens(appId: string, make: boolean): Promise<string | undefined> {
   const app = await getApp(appId);

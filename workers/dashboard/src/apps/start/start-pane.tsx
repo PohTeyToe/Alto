@@ -1,5 +1,5 @@
 import { lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { FileName, extOf } from "../../components/file-name";
 import { AppIcon } from "../../components/app-icon";
 import { Button, IconButton, ghostButton } from "../../components/button";
@@ -20,7 +20,7 @@ import { getApp, onAppsChanged } from "../records/store";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
 import { useAccount } from "../../account/session";
-import { openApp, openMakesFile } from "../../files/opening/open-app";
+import { openApp } from "../../files/opening/open-app";
 import { appOnHome, isOnHome, removeListed } from "../../files/library";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
@@ -47,13 +47,13 @@ import { LazyPart } from "../../components/error-boundary";
 import { useAddMenu } from "../new-app";
 import { closeTab, setTabInfo } from "../../shell/tabs/tabs";
 import { startAppId } from "../../shell/tabs/tab-ids";
-import { become, pickedHere } from "./become";
+import { become } from "./become";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../../components/looks";
 import { downloadApp } from "../install/bundle-file";
 import { DEVICE, hostInSentence } from "../../files/location";
 import { savedName } from "../../files/listing/entries";
 import { liveFileForLiveWorker, openHomeFile } from "../../files/opening/open-file";
-import { keepsFilesOnHosts, makeFile, newOf, newPlace } from "../../files/create";
+import { keepsFilesOnHosts, makeFile, newPlace } from "../../files/create";
 import { filesUnread } from "../../files/listing/unread";
 
 const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
@@ -140,7 +140,7 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const [waiting, setWaiting] = useState<string[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** It didn't go straight to a new file (below), or that came to nothing: the page is what there is to see. */
+  /** It didn't go on to the app's own file (below), or that came to nothing: the page is what there is to see. */
   const [stays, setStays] = useState(false);
   const [where, setWhere] = useState<string | undefined>(undefined);
   const [filter, setFilter] = useState("");
@@ -161,7 +161,6 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
   const add = useAddMenu();
   const account = useAccount();
   const navigate = useNavigate();
-  const { state } = useLocation();
   const pane = useRef<HTMLDivElement>(null);
   /** What scrolls: the page, under the bar. */
   const scroller = useRef<HTMLDivElement>(null);
@@ -320,17 +319,14 @@ export function StartPane({ id, active, side, drawn, onPick }: { id: string; act
     (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  // Opened with no files yet, on any host, an app whose files start as drafts (drafts.ts) goes straight to a new one.
-  // Only for the first list this page gets: deleting the last file here leaves the page as it is.
+  // The page is what there is to see, also with no files yet: only New makes one.
   useEffect(() => {
     if (!active || onPick || !app || !own || waiting.length || busy || autoOpened.current) return;
     if (needsAccount) return setStays(true);
     autoOpened.current = true;
     // One that isn't file-based is here only for want of an account (files/create.ts newFile): with one, it opens as Home opens it.
     if (!app.extension) return run(async () => (await openApp(app.id)) ?? null, true);
-    // Back came to the page: it is what they want to see. `listError`: a host didn't answer, and may have some.
-    if (!pickedHere(state) && !own.length && !listError && openMakesFile(app) && (where === CLOUD || where === DEVICE)) run(() => newOf(app), true);
-    else setStays(true);
+    setStays(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, onPick, app, own, waiting, busy, needsAccount]);
 

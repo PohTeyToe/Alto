@@ -10,9 +10,6 @@ import { renameScreen } from "../../shell/windows/windows";
 /** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). They name tabs, not steps: every new tab has the one id. */
 type Step = { became?: string; own?: boolean; was?: string } | null;
 
-/** Whether something was picked already on the page this step of the history is, so Back came to it. */
-export const pickedHere = (state: unknown): boolean => !!(state as Step)?.became;
-
 /**
  * Tab `from` becomes tab `at`: its place in the strip, the side window, the URL. `skip`: the page opened it by itself,
  * the person saw nothing of it, so Back goes past it, to the page that became it, if one did. `at` may name a page of its app, as openAt has it.
