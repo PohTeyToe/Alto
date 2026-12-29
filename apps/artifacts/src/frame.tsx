@@ -41,27 +41,35 @@ function showsAnything(page: Document): boolean {
   return false;
 }
 
+/** A picture's HTML without what no policy stops: Safari's connection for a <link>, also in a frame's srcdoc, and Chrome's look-ups of the names in links. */
+const unconnected = (html: string) =>
+  html
+    .replace(/<link(?=[\s/>])/gi, "<meta")
+    .replace(/srcdoc(?=\s*=)/gi, "data-srcdoc")
+    .replace(/^(\s*<!doctype[^>]*>)?/i, '$1<meta http-equiv="x-dns-prefetch-control" content="off">');
+
 /**
  * An artifact, running. It is code this app doesn't trust, so it runs in the sandboxed frame inside /frame.html
  * (public/frame.html says why there are two), and this page only writes it in there. A frame has an origin of its own but
  * not a thread: a script that never ends holds this page up too. So scripts run only in the artifact a person opened.
- * `still`: a picture of it, with no script, which takes no press and no key, and loads once it is near the screen:
+ * `still`: a picture of it, with no script and nothing from elsewhere (public/still.html), which takes no press and no key, and loads once it is near the screen:
  * `onNear` says that it is, and `onBlank` that nothing shows without its scripts. `onStart`, `onLoaded`: it is about to
  * run, and it has loaded.
  */
 function Frame({ html, title, still, onNear, onBlank, onStart, onLoaded }: { html: string | undefined; title: string; still?: boolean; onNear?: () => void; onBlank?: () => void; onStart?: () => void; onLoaded?: () => void }) {
   const outer = useRef<HTMLIFrameElement>(null);
-  const [loaded, setLoaded] = useState(false);
+  // Counted: a frame moved to another place on the page loads again, empty.
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
-    const inner = loaded && html !== undefined ? outer.current?.contentDocument?.querySelector("iframe") : undefined;
+    const inner = loads && html !== undefined ? outer.current?.contentDocument?.querySelector("iframe") : undefined;
     if (!inner) return;
     // A picture is on this page's origin, so that it can be looked at. Never with allow-scripts: together they are no sandbox.
     inner.setAttribute("sandbox", still ? "allow-same-origin" : "allow-scripts allow-forms");
     inner.onload = still ? () => inner.contentDocument && !showsAnything(inner.contentDocument) && onBlank?.() : () => onLoaded?.();
     onStart?.();
-    inner.srcdoc = html!;
-  }, [loaded, html]);
-  return <iframe ref={outer} className="frame" title={title} src="/frame.html" {...(still && { loading: "lazy", tabIndex: -1 })} onLoad={() => (setLoaded(true), onNear?.())} />;
+    inner.srcdoc = still ? unconnected(html!) : html!;
+  }, [loads, html]);
+  return <iframe ref={outer} className="frame" title={title} src={still ? "/still.html" : "/frame.html"} {...(still && { loading: "lazy", tabIndex: -1 })} onLoad={() => (setLoads((n) => n + 1), onNear?.())} />;
 }
 
 /** Which text of an artifact (its version) was started in this window and hasn't let the page go on yet: known after a reload of it, and to no other window, which starts it too. */
