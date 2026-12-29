@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { claimDrafts, deleteDrafts, guestDrafts, useAccount } from "../../lib/cloud";
+import { useAccount } from "../../lib/cloud";
 import { leaveDrafts, leftDrafts, LEFT_DRAFTS } from "./drafts-left";
 import { listApps } from "../../lib/apps";
 import { allLiveFiles, liveFileTitle, onLiveFilesChanged } from "../../lib/live-files";
@@ -7,6 +7,7 @@ import { failed, say } from "../../lib/say";
 import { ghostButton } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { sheetLook } from "../../components/looks";
+import { claimDrafts, deleteDrafts, guestDrafts } from "./cloud-drafts";
 
 /** After the drafts open in the tab of the sign-in have gone to the account (lib/cloud.ts claimOpen). */
 const SETTLED_MS = 2_500;

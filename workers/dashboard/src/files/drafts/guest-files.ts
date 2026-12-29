@@ -1,10 +1,11 @@
 import { signIn } from "../../account/sign-in/sign-in";
 import { listApps, type InstalledApp } from "../../lib/apps";
 import { guestDraftsOn, isGuestApp } from "../../lib/guest";
-import { accountNow, CloudError, guestOf, guestDrafts, loadAccount, makeGuestDraft } from "../../lib/cloud";
+import { accountNow, CloudError, guestOf, loadAccount, makeGuestDraft } from "../../lib/cloud";
 import { allLiveFiles, beginAgain, createLiveFile, findLiveWorkerLiveFile, getLiveFile, keepGuestDrafts } from "../../lib/live-files";
 import { firstClass } from "../picker/picker";
 import { getTabs } from "../../shell/tabs/tabs";
+import { guestDrafts } from "./cloud-drafts";
 
 /**
  * Whether a new file of this app that no host has begins in its page, and is made at the first change to it (makeBegun):

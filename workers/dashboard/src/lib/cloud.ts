@@ -24,14 +24,15 @@ import { forgetKeys } from "../platform/storage/kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
 import { GUEST_ID_HEADER } from "../../../../packages/protocol/src/cloud-headers";
-import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake, GuestRefusal } from "../../../../packages/protocol/src/guest-calls";
+import type { GuestMade, GuestMake, GuestRefusal } from "../../../../packages/protocol/src/guest-calls";
 import { fileName } from "./shown-name";
 import { forgetLeftDrafts } from "../files/drafts/drafts-left";
 import { RETURN_ELSEWHERE, RETURN_HASH, PRESSED, TOLD, forgetPerson, pressedHere } from "../account/sign-in/sign-in";
 import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "../account/sign-in/signing-out";
 import { signedInFetch, CloudError, cloudJson, readSoon, cloudAnswer } from "../platform/cloud/request";
+import { claimOpen } from "../files/drafts/cloud-drafts";
 
-interface AccountUser {
+export interface AccountUser {
   id: string;
   email: string | null;
   name: string | null;
@@ -177,44 +178,6 @@ async function readAccount(): Promise<Account> {
     return { status: "signed-in", user: body.user, ...(guest && { guest }) };
   } catch {
     return { status: "unavailable", unreachable: true };
-  }
-}
-
-/** How long a sign-in waits for the drafts open as it was made. */
-const CLAIM_MS = 6_000;
-/**
- * Gives the signed-in person these drafts, made in this browser without an account (LiveWorker ids): the ones that are theirs
- * now. Safe to ask again. Throws the cloud's refusal: guest-claimed, another account has them.
- */
-export async function claimDrafts(user: AccountUser, ids: readonly string[]): Promise<number> {
-  const post = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids], tz: Intl.DateTimeFormat().resolvedOptions().timeZone } satisfies GuestClaim), signal: AbortSignal.timeout(CLAIM_MS) };
-  const lists = await import("./live-files");
-  try {
-    let { moved, left } = await cloudJson<GuestClaimed>("/guest/claim", post);
-    // Cut off midway: asked again, it goes on. What is left then is asked about, or done by the cloud itself.
-    if (left) ({ moved, left } = await cloudJson<GuestClaimed>("/guest/claim", post).catch(() => ({ moved, left })));
-    await lists.draftsClaimed(user, moved);
-    return moved.length;
-  } catch (e) {
-    if (e instanceof CloudError && e.code === "guest-claimed") await lists.draftsLeft(ids);
-    throw e;
-  }
-}
-
-/** Deletes these drafts for good, signed in or not. */
-export async function deleteDrafts(ids: readonly string[]): Promise<void> {
-  await cloudJson("/guest/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [...ids] } satisfies GuestDelete) });
-  await (await import("./live-files")).draftsLeft(ids);
-}
-
-/** The drafts open in this page go to the person who just signed in. One that gets no answer, or that the Discord gate refused, is asked about later with the others. */
-async function claimOpen(user: AccountUser): Promise<void> {
-  try {
-    const { openDrafts } = await import("./live-files");
-    const ids = await openDrafts();
-    if (ids.length) await claimDrafts(user, ids);
-  } catch (e) {
-    if (e instanceof CloudError && e.code === "guest-claimed") (await import("./say")).say("Another account already has the drafts made in this browser.", true);
   }
 }
 
@@ -627,9 +590,6 @@ export async function makeGuestDraft(did: string, name: string, hash: string, on
   return id;
 }
 const DRAFT_MS = 15_000;
-
-/** The guest's drafts, as the cloud has them. */
-export const guestDrafts = async (): Promise<NonNullable<GuestDrafts>["drafts"]> => (await readSoon<GuestDrafts>("/guest"))?.drafts ?? [];
 
 /** An app token for `did`, minted by the cloud for the signed-in person, or for a guest with a draft of it. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
