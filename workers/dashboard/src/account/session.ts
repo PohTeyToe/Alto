@@ -105,13 +105,13 @@ if (accountChannel) {
 
 function set(next: Account) {
   const was = userOf(account);
+  const here = personNow();
   account = next;
   const now = userOf(next);
-  // Someone else (or no one) is signed in now: app tokens minted before were another person's.
-  if (now !== undefined && was !== now) {
-    if (was !== undefined) forgetTokens();
-    accountChannel?.postMessage({ user: now });
-  }
+  // Someone else (or no one) is here now: app tokens minted before, and the files listed, were another person's. Also when
+  // the sign-in couldn't be read in between: by who was here last, as personNow has it.
+  if (here !== undefined && personNow() !== here) forgetTokens();
+  if (now !== undefined && was !== now) accountChannel?.postMessage({ user: now });
   tell(listeners);
   if (now) firstHere ??= now;
   // Until a sign-out is over, a read may still find the sign-in that ends. For another person this page starts again

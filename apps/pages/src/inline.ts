@@ -70,7 +70,8 @@ export const personOf = (href: string | undefined): string | undefined => (href 
 const DATE = /^date:(\d{4}-\d\d-\d\d)$/;
 export const dateOf = (href: string | undefined): string | undefined => {
   const day = DATE.exec(href ?? "")?.[1];
-  return day && !Number.isNaN(Date.parse(day)) ? day : undefined;
+  // Date can roll February 29 into March. Its ISO date must match the day as written.
+  return day && new Date(day).toJSON()?.startsWith(day) ? day : undefined;
 };
 /** Whether a link is a person or a day tagged in the words, which goes nowhere. */
 export const isTag = (href: string | undefined): boolean => !!(personOf(href) || dateOf(href));

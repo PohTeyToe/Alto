@@ -36,6 +36,8 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   the person about the first time they open one of those tabs). A person tagged is a link too
   (`person:<their id in this app>`). Nobody is told that they were tagged. So is a
   day (`date:2026-12-26`): a press on it opens a calendar to change it.
+  If the day doesn't exist, Pages leaves the Markdown as plain text, as in
+  `[Due](date:2026-02-29)`.
 - **Pictures, videos, sounds and files** are media blocks (`src/media.tsx`), put
   there from the "/" menu, pasted, or let go over the page. The block says what
   its file is; the bytes are the page's own (`backend/src/media.ts`), at most

@@ -71,6 +71,7 @@ import {
   pointAfter,
   rangeAfter,
   rangeText,
+  references,
   rowAfter,
   rowsMoved,
   sameCell,
@@ -87,6 +88,7 @@ import {
   type Format,
   type Moves,
   type Range,
+  type RowMove,
   type Snapshot,
   type Values,
 } from "../shared/sheet";
@@ -116,10 +118,9 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 type Pos = { r: number; c: number };
 /**
  * One change of this person's, to undo. Cells: each cell it changed, as it was and as it left it (null: empty); undo
- * skips a cell someone changed since. Each step records the move count (`n`) for its addresses.
- * A sort or a row move isn't undone cell by cell, which would leave rows half
- * moved. Undo a sort only while its rows (`region`) are as it left them and no rows moved since.
- * Undo an insert or delete by the opposite move, with the deleted rows' cells
+ * skips a cell someone changed since. A sort or a row move isn't undone cell by cell, which would leave rows half
+ * moved: a sort only while its rows (`region`: every cell in the rows of `g` after it, whatever the column) are as it left them and no rows moved since
+ * (`n`: the sheet's move count after it); rows inserted or deleted, by the opposite move, with the deleted rows' cells
  * (`gone`) and the formulas that read them (`mend`: by address, as the opposite move leaves each and as it was).
  */
 type Step =
@@ -149,6 +150,17 @@ const COPY_ID = "application/x-alto-sheets-copy";
 
 function* each(g: Range): Generator<Pos> {
   for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) yield { r, c };
+}
+
+/** A saved formula's references follow row changes too. A sort doesn't tell us where the rows it sorted went. */
+function cellAfter(cell: Cell | null, since: RowMove[]) {
+  if (!since.length || !cell || !isFormula(cell.input)) return cell;
+  let input = cell.input;
+  for (const move of since) {
+    if ("count" in move) input = rowsMoved(input, move.at, move.count);
+    else if (references(input).some((g) => g.r1 <= move.to && g.r2 >= move.at)) return undefined;
+  }
+  return { ...cell, input };
 }
 
 /**
@@ -358,12 +370,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     followed.current = moves.n;
     if (!since?.length) return;
     const e = editingRef.current;
-    if (e) {
-      // An edit whose row was deleted stays detached, even if another move follows.
-      const fromEdit = movesSince(moves, e.seen);
-      const key = fromEdit && addrAfter(e.key, fromEdit);
-      if (key) setEditing({ ...e, key, seen: moves.n });
-    }
+    const key = e && editKey(e);
+    if (e && key !== undefined) setEditing({ ...e, key, seen: moves.n });
     if (ownMove.current === moves.n) return;
     setActive((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
     setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
@@ -511,28 +519,21 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (!step) return;
     if (step.kind !== "cells") return replayWhole(step, back, to);
     const since = movesSince(moves, step.n);
-    if (!since) return setProblem("Those rows can no longer be traced. Check the sheet and make the change by hand.");
-    // Both snapshots refer to the rows as they were when this step was recorded.
-    const followCell = (cell: Cell | null) => {
-      if (!since.length || !cell || !isFormula(cell.input)) return cell;
-      let input = cell.input;
-      for (const move of since) if ("count" in move) input = rowsMoved(input, move.at, move.count);
-      return { ...cell, input };
-    };
+    if (!since) return setProblem("The sheet no longer has the row moves needed to find those cells.");
     const changes: Changes = {};
     const applied: Extract<Step, { kind: "cells" }> = { kind: "cells", before: {}, after: {}, n: moves.n };
-    for (const original of Object.keys(step.before)) {
-      const key = addrAfter(original, since);
-      if (!key) continue;
-      const before = followCell(step.before[original]);
-      const after = followCell(step.after[original]);
-      if (!sameCell(cells[key], back ? after : before)) continue;
-      changes[key] = asChange(back ? before : after);
-      applied.before[key] = before;
-      applied.after[key] = after;
+    for (const key of Object.keys(step.before)) {
+      const at = addrAfter(key, since);
+      if (!at) continue;
+      const before = cellAfter(step.before[key], since);
+      const after = cellAfter(step.after[key], since);
+      if (before === undefined || after === undefined || !sameCell(cells[at], back ? after : before)) continue;
+      changes[at] = asChange(back ? before : after);
+      applied.before[at] = before;
+      applied.after[at] = after;
     }
     if (!Object.keys(changes).length) {
-      setProblem(`Those cells changed or can no longer be located. There's nothing to ${back ? "undo" : "redo"} there.`);
+      setProblem(`Those cells changed or can no longer be found, so there's nothing of yours to ${back ? "undo" : "redo"} there.`);
       return;
     }
     to.current.push(applied);
@@ -555,6 +556,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
   }
 
+  // The selection can keep moving after a delete or sort leaves the edit without a row.
+  function editKey(e: Editing) {
+    const since = movesSince(moves, e.seen);
+    return since && addrAfter(e.key, since);
+  }
+
   function startEdit(text?: string, arrows = false) {
     if (editingRef.current) return;
     if (!canEdit) return setProblem("You can view this sheet. Its owner and editors change it.");
@@ -567,9 +574,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const e = editingRef.current;
     if (!e) return true;
     if (e.text !== e.initial) {
-      // Rows that moved while the edit was open took its cell with them.
-      const since = movesSince(moves, e.seen);
-      const key = since && addrAfter(e.key, since);
+      const key = editKey(e);
       if (!key) {
         setProblem("The row you were typing in was deleted or sorted meanwhile, so this wasn't saved. Copy your text, then press Escape.");
         return false;

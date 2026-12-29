@@ -2,12 +2,14 @@
 // not the steps, so a step goes back by a command like any other, and leaves alone what somebody else has changed since.
 import { useMemo, useRef, useState } from "react";
 
-/** `back` and `again` answer false where somebody else has changed the same thing since. */
-export type Step = { back: () => Promise<unknown> | false; again: () => Promise<unknown> | false };
+/** What one step changed: `now` reads it and `to` sets it. It goes back, or is done again, only while it is as the step left it. */
+export type Did<T> = { now: () => T; before: T; after: T; to: (is: T) => Promise<unknown> };
+type Step = { back: () => Promise<unknown> | false; again: () => Promise<unknown> | false };
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const MOST = 200;
 
-export type History = { did: (step: Step) => void; undo?: () => void; redo?: () => void; clear: () => void };
+export type History = { did: <T>(step: Did<T>) => void; undo?: () => void; redo?: () => void; clear: () => void };
 
 /** `run` sends a command and says why where it couldn't. `stays`: says that a step was left as it is. */
 export function useHistory(run: (work: () => Promise<unknown>) => Promise<boolean>, stays: () => void): History {
@@ -29,7 +31,8 @@ export function useHistory(run: (work: () => Promise<unknown>) => Promise<boolea
       drawn((n) => n + 1);
     };
     return {
-      did: (step: Step) => {
+      did: <T>({ now, before, after, to }: Did<T>) => {
+        const step: Step = { back: () => same(now(), after) && to(before), again: () => same(now(), before) && to(after) };
         steps.past = [...steps.past, step].slice(-MOST);
         steps.next = [];
         drawn((n) => n + 1);

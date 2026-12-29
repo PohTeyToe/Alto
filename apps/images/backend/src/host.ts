@@ -23,7 +23,7 @@ import { Here, type OpenIn } from "alto-ui/here-host";
 import type { Original } from "alto-ui/original";
 import { begin, type Store } from "alto-ui/original-host";
 import { DRAW, drawnAs, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../../shared/agent";
-import { PLAIN, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../../shared/picture";
+import { KEPT, PLAIN, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../../shared/picture";
 import { idOf, idsOf, lookOf, markOf, placeOf, reject, sizeOf, strokeOf, wordsOf } from "./check";
 import { MOST, type Edits } from "./edits";
 
@@ -115,7 +115,7 @@ const ImagesHost = resource((file: ImagesFile) => {
   const commands = useStatewireCommands({
     async begin(id: string, name: string, type: string, size: number) {
       mayWrite(this, "put a picture here");
-      if (typeof type !== "string" || !/^image\/(png|jpeg|webp|gif|avif)$/.test(type)) reject("This isn't a picture Images can keep.", "not-a-picture");
+      if (typeof type !== "string" || !KEPT.includes(type)) reject("This isn't a picture Images can keep.", "not-a-picture");
       return begin(store, id, name, type, size);
     },
     finish(id: string, full: Size, saw?: string) {

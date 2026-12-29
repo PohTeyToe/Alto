@@ -101,10 +101,8 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
   const signedOut = account.status === "signed-out" || (account.status === "unavailable" && !account.unreachable);
   return (
     <div className="mini">
-      <header className="mini-bar">
-        <Name title={title} />
-      </header>
       <main className="mini-page">
+        <Mark />
         {signedOut ? (
           <Says title={app.name} text={`Sign in to use ${app.name}. It keeps your files in your account.`} act="Sign in" onAct={signInHere} />
         ) : view && "problem" in view ? (
@@ -121,16 +119,18 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
   );
 }
 
-/** The app's name, or its file's: the one button there is, which opens the menu. */
-function Name({ title }: { title?: string }) {
+/** How much of the start of the app's top row the mark is over: its 32px and the 6px between a bar's pills (alto.markSpace()). */
+const MARK_SPACE = 38;
+
+/**
+ * The one thing of Alto's on the page: the app's mark, over the start of the app's own top row, which keeps clear of it
+ * (LaunchOptions.markSpace). It opens the menu. The kit's own mark of an app (controls.css .pill-app).
+ */
+function Mark() {
   const wanted = useSyncExternalStore(onChromeWanted, chromeWanted);
   return (
-    <button type="button" id="mini-name" className="mini-name" aria-haspopup="menu" aria-expanded={wanted.menu} onClick={() => wantMenu(true)}>
-      <img src={`/icons/app-${app.path}-192.png`} alt="" />
-      <span>{title ?? app.name}</span>
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M2 3.5 5 6.5 8 3.5" />
-      </svg>
+    <button type="button" id="mini-name" className="pill pill-app mini-mark" aria-label={`${app.name}'s menu`} aria-haspopup="menu" aria-expanded={wanted.menu} data-open={wanted.menu || undefined} onClick={() => wantMenu(true)}>
+      <img src={`/icons/app-${app.path}.svg`} alt="" />
     </button>
   );
 }
@@ -147,11 +147,11 @@ function Says({ title, text, act, onAct, other, onOther }: { title: string; text
     <div className="mini-says" role="status">
       <h1>{title}</h1>
       <p>{text}</p>
-      <button type="button" onClick={onAct}>
+      <button type="button" className="solid-btn" onClick={onAct}>
         {act}
       </button>
       {other && (
-        <button type="button" onClick={onOther}>
+        <button type="button" className="muted-btn" onClick={onOther}>
           {other}
         </button>
       )}
@@ -254,7 +254,7 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
           onRestart: again,
           onOpenFile: (id) => void import("./find").then((m) => m.openFile(app, id)),
         },
-        { startPath: page.current, liveFile, paints: true, covers: true, hold: startWork, known },
+        { startPath: page.current, liveFile, paints: true, covers: true, hold: startWork, known, markSpace: MARK_SPACE },
       );
       // Not them after all: the frame goes, with nothing said to it, and this page starts as it would for anybody.
       void known?.then((theirs) => !theirs && !over && onOther());

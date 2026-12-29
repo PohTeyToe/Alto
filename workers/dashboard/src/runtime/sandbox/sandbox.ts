@@ -232,6 +232,8 @@ export interface LaunchOptions {
    * False: it never does, and whoever launched it takes the frame away.
    */
   known?: Promise<boolean>;
+  /** CSS px of the start of the app's top row that whoever shows the frame draws over (an app by itself: its mark, src/mini/main.tsx). The app hears it in its hello (alto.markSpace()). */
+  markSpace?: number;
 }
 
 /** What a frame may say before it is `known` whose it is: that it painted, which gives it nothing. */
@@ -265,7 +267,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
-  { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known }: LaunchOptions = {},
+  { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known, markSpace }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
   let unseen = (_: Error) => {};
@@ -765,7 +767,10 @@ export function launch(
       // what sharing takes. A link of its own (alto:share-file) isn't made any more.
       const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
       const actor = shares ? await moveIn() : undefined;
-      if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
+      if (!actor) {
+        const said = await cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, watches.agents, looked, press, picture);
+        return markSpace && msg.type === "alto:hello" ? { ...said, markSpace } : said;
+      }
       await openShare(app, actor, liveFile && (liveFile.title || app.name));
       if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
       return {};

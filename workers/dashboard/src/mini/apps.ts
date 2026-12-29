@@ -4,7 +4,7 @@
 import { firstPartyDids } from "../../app-moves.ts";
 
 export interface MiniApp {
-  /** Its segment in the address, and its icons' names in public/icons/. */
+  /** Its segment in the address, its icons' names in public/icons/, and its folder in apps/, where its mark is (scripts/build/mini.ts). */
   path: string;
   /** Its DID, as the catalog lists it. */
   did: string;

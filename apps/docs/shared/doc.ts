@@ -91,7 +91,7 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   const remove = list(e.remove, "remove").map(id);
   const made = new Set(put.filter((b) => !doc.blocks[b.id]).map((b) => b.id));
   // One that adds none is let through: two versions kept can bring a document past MAX.blocks.
-  const more = made.size - remove.filter((r) => doc.blocks[r]).length;
+  const more = made.size - new Set(remove.filter((r) => doc.blocks[r])).size;
   if (more > 0 && doc.order.length + more > MAX.blocks) throw new Error(`A document holds at most ${MAX.blocks} blocks.`);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;

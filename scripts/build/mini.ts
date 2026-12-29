@@ -2,6 +2,7 @@
 // each app at /app/<name>/, with its name and icons and a manifest of its own, so that a browser installs it as an app
 // apart from Alto. And the budget: how much script such a page may start with. It is all about being quick, so a build
 // that makes it load more fails, and says what is in it.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin, Rolldown } from "vite";
 import { afterBuild } from "./after-build.ts";
@@ -11,6 +12,10 @@ import { MINI_APPS, miniAt, miniRoot, type MiniApp } from "../../workers/dashboa
 const PAGE = "app/index.html";
 /** What the page starts with, scripts and styles as they are sent (Brotli), in bytes. Lower it as the page gets lighter. */
 const BUDGET = 260_000;
+
+/** The app's own mark, as its page has it (apps/<name>/public/icon.svg): the page draws it at /icons/app-<name>.svg, over the start of the app's top row. */
+const markOf = (app: MiniApp) => readFileSync(join(import.meta.dirname, "../../apps", app.path, "public/icon.svg"));
+const MARK = /^\/icons\/app-([a-z-]+)\.svg$/;
 
 const named = (html: string, app: MiniApp) => html.replaceAll("__MINI_NAME__", app.name).replaceAll("__MINI_PATH__", app.path).replaceAll("__MINI_DESCRIPTION__", app.description);
 
@@ -50,6 +55,11 @@ export function mini(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");
+        const mark = MINI_APPS.find((a) => a.path === MARK.exec(url.pathname)?.[1]);
+        if (mark) {
+          res.setHeader("content-type", "image/svg+xml");
+          return void res.end(markOf(mark));
+        }
         const app = miniAt(url.pathname);
         if (!app) return next();
         if (url.pathname === `${miniRoot(app)}manifest.webmanifest`) {
@@ -81,6 +91,7 @@ export function mini(): Plugin {
         for (const app of MINI_APPS) {
           this.emitFile({ type: "asset", fileName: `app/${app.path}/index.html`, source: named(html, app) });
           this.emitFile({ type: "asset", fileName: `app/${app.path}/manifest.webmanifest`, source: JSON.stringify(manifest(app)) });
+          this.emitFile({ type: "asset", fileName: `icons/app-${app.path}.svg`, source: markOf(app) });
         }
       },
     },

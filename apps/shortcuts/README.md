@@ -23,7 +23,8 @@ and its checkmarks. The next successful run resets the checkboxes. Switching sho
 clears the review.
 
 **Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes`. It skips checked tasks
-and fenced code, including examples inside list items and quotes.
+and fenced code, including examples inside list items and quotes. At the top level, a fence indented
+by four or more columns stays inside the code block.
 
 **Save links** finds HTTP(S) links even when only a comma or semicolon separates them.
 For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
