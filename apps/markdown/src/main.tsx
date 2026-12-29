@@ -17,6 +17,7 @@ import { withoutPictures } from "alto-ui/markdown-pictures";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { holds, kept, rebase } from "alto-ui/rebase";
+import { SentSaves } from "alto-ui/saves";
 import { Unsaved } from "alto-ui/unsaved";
 import { type Job, useWithin } from "alto-ui/use-within";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -59,9 +60,13 @@ let refusal = "";
 let retrying = false;
 /** False for a viewer of a file on a host (Page says, following role changes): the text is theirs to read only. */
 let writable = true;
-/** The LiveWorker's revision of the text this page last read or wrote, and that text: what the typing here is over. */
+/** The LiveWorker's revision of the text this page last read or wrote, and that text: what the typing here is over. While `held`, the text before theirs. */
 let rev = 0;
 let saved = "";
+/** The saves on their way to the LiveWorker, and those nobody answered. */
+const saves = new SentSaves();
+/** What the LiveWorker says it has: `text` with `rev`, and the last save of this page it took (none said: one from before it counted them). */
+type Doc = { text: string; rev: number; took?: number };
 /** Someone else changed the lines the typing here changed too: nothing saves over theirs until Save (⌘S). */
 let held = false;
 /** Looks again for what this device keeps for the file (Markdown). */
@@ -163,11 +168,20 @@ async function flush(now = false): Promise<boolean> {
 }
 
 /** Writes `sent` into the file over revision `over`: its bytes as the body, so what a document may hold always fits the request. */
-async function put(to: LiveWorker, sent: string, over: number): Promise<{ rev: number; text?: string }> {
-  const res = await to.fetch(`/text?rev=${over}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
-  if (res.ok) return res.json();
+async function put(to: LiveWorker, sent: string, over: number): Promise<Partial<Doc> & { rev: number }> {
+  const n = saves.send(sent);
+  const res = await to.fetch(`/text?rev=${over}&page=${saves.page}&n=${n}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
+  if (res.ok) {
+    const answer = (await res.json()) as Partial<Doc> & { rev: number };
+    // With a text it wasn't taken: that is what the file has instead. Unless it came there twice, and was the first time.
+    if (answer.text === undefined) saves.landed(n);
+    else if (answer.took !== n) saves.refused(n);
+    return answer;
+  }
   const said = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  throw new CloudError(said.error ?? "error", said.message ?? `The file answered ${res.status}.`, res.status);
+  const failed = new CloudError(said.error ?? "error", said.message ?? `The file answered ${res.status}.`, res.status);
+  if (!isRetryable(failed)) saves.refused(n);
+  throw failed;
 }
 
 /** One save of the text as it is now (flush). */
@@ -178,16 +192,17 @@ async function write(): Promise<boolean> {
   let refused: string | undefined;
   if (worker) {
     const sent = text;
-    const r = await put(worker, sent, rev).catch((e: unknown) => {
+    const over = rev;
+    const r = await put(worker, sent, over).catch((e: unknown) => {
       stored = false;
       if (isRetryable(e)) return;
       refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : e instanceof Error ? e.message : String(e);
     });
     // Someone else saved since this page read the text: the typing goes over theirs, and saves again.
-    if (r?.text !== undefined) return hear({ text: r.text, rev: r.rev });
+    if (r?.text !== undefined) return hear({ ...r, text: r.text }, over);
     if (r) {
-      rev = r.rev;
-      saved = sent;
+      // Unless a newer text came first, which has this one.
+      if (r.rev > rev) ((rev = r.rev), (saved = sent));
       channel.postMessage({ type: "saved", id });
     }
   } else await saveDoc(id, text).catch(() => (stored = false));
@@ -205,14 +220,29 @@ async function write(): Promise<boolean> {
   return false;
 }
 
+/** When saves went out right after an answer, lately. */
+let again: number[] = [];
+/** Saves over what the file just answered: at once, but for a few in a second. Then the next waits, as each may be refused in turn. */
+async function saveAgain(): Promise<boolean> {
+  const now = Date.now();
+  again = again.filter((at) => at > now - 1000);
+  if (again.length < 3) return again.push(now), flush(true);
+  retryTimer ??= setTimeout(() => void flush(), 1000);
+  return false;
+}
+
 /**
  * The file's text on its host, someone else's newer than `saved`: the typing not saved yet laid over it (rebase), and
- * saved, or held when it changed the same lines theirs did. True once the text here is the file's.
+ * saved, or held when it changed the same lines theirs did. True once the text here is the file's. `over`: the revision
+ * here when it was asked for. One before that is no late answer: the file was taken back to an earlier moment.
  */
-async function hear(doc: { text: string; rev: number }): Promise<boolean> {
-  const merged = rebase(saved, text, doc.text);
+async function hear(doc: Doc, over: number): Promise<boolean> {
+  // What came since is as new, or newer.
+  if (doc.rev <= rev && doc.rev >= over) return text === saved || saveAgain();
+  const base = saves.heard(saved, doc.text, doc.took);
+  const merged = rebase(base, text, doc.text);
   rev = doc.rev;
-  saved = doc.text;
+  saved = merged.lost ? base : doc.text;
   held = !!merged.lost;
   if (!merged.lost && merged.text !== text) {
     text = merged.text;
@@ -221,7 +251,7 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
     redraw();
   }
   if (held) return say(HELD, 0), false;
-  if (text !== saved) return flush(true);
+  if (text !== saved) return saveAgain();
   // The file has it: a save whose answer was lost went through after all.
   if (unstored) say("Saved");
   unstored = false;
@@ -456,9 +486,10 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
 /** The text on the file's host, when it changed there since this page read it (another window, another device). */
 async function refresh() {
   if (!worker || waits()) return;
-  const doc = await worker.call<{ text: string; rev: number }>("read").catch(() => undefined);
+  const over = rev;
+  const doc = await worker.call<Doc>("read", saves.page).catch(() => undefined);
   if (!doc || doc.rev === rev || waits()) return;
-  hear(doc);
+  void hear(doc, over);
 }
 
 /**
@@ -476,12 +507,13 @@ const moveOf = (to: LiveWorker): MoveIn => {
       if (saved.includes(kept)) return;
       const next = saved.trim() ? `${saved.trimEnd()}\n\n${kept}` : kept;
       const was = saved;
-      const r = await put(to, next, rev);
+      const over = rev;
+      const r = await put(to, next, over);
       if (r.text !== undefined) {
-        await hear({ text: r.text, rev: r.rev });
+        await hear({ ...r, text: r.text }, over);
         continue;
       }
-      await hear({ text: next, rev: r.rev });
+      await hear({ text: next, rev: r.rev, took: 0 }, over);
       if (!was.trim()) setEditing(false);
       return;
     }
@@ -514,7 +546,7 @@ const MOVE_WORDS: MoveWords = {
 /** A file on a host: its text is the LiveWorker's. */
 async function startOnHost(actor: string) {
   worker = await alto.liveWorkers.open(actor);
-  const doc = await worker.call<{ text: string; rev: number }>("read");
+  const doc = await worker.call<Doc>("read");
   rev = doc.rev;
   text = saved = doc.text;
   // Changed on another device while this one looked away.
