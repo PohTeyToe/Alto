@@ -16,8 +16,11 @@ export function scheduleReadFailure(error: unknown): ReadFailure {
   if (code === "EACCES" || code === "EPERM") return { kind: "call", retry: { why, busy: false, retryOnCall: true } };
   // The low byte of an extended SQLite result is its primary code.
   const primary = (errcode ?? 0) & 0xff;
-  if (primary === SQLITE_BUSY || primary === SQLITE_LOCKED || (error != null && diskFull(error)))
+  if (primary === SQLITE_BUSY || primary === SQLITE_LOCKED)
     return { kind: "timer", retry: { why, busy: false } };
+  // File startup only queues "timer" failures. A call may find free space before the timer fires.
+  if (error != null && diskFull(error))
+    return { kind: "timer", retry: { why, busy: false, retryOnCall: true } };
   return { kind: "restore", why };
 }
 
