@@ -313,7 +313,7 @@ export async function publishing(exports: any, user: string): Promise<Publishing
 /**
  * Publishes an app from its person's device: signs `bytes` as the published app's next build and puts it in
  * production at once. `app`: the published app it is the next build of, else it is a new one, which the answer names
- * (`published`, its DID). Which app on the device is which published one only the device keeps (PublishDialog.tsx).
+ * (`published`, its DID). Which app on the device is which published one only the device keeps (publish-dialog.tsx).
  * `once`: a random number of the device's for this first publish, the same each time it is sent again. `name`: the name
  * they picked, the first time.
  */
@@ -327,7 +327,7 @@ export async function publishApp(exports: any, user: string, input: { bytes: Uin
   }
   const title = str(manifest?.name)?.trim();
   if (!title) throw new MintError("no-name", "The app's manifest needs a name.");
-  // The shell takes it out first (PublishDialog.tsx): which app on the device it is, the cloud isn't told.
+  // The shell takes it out first (publish-dialog.tsx): which app on the device it is, the cloud isn't told.
   if (platformFields(manifest)?.did !== undefined) throw new MintError("names-itself", "Reload Alto, then publish again.");
   const mine = personStore(exports, user);
   // Refused before a new name is taken: a handle changes only once in 30 days.

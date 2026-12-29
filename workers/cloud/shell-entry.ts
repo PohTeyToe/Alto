@@ -1422,7 +1422,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
-      // (workers/dashboard/src/pages/Person.tsx): one they had before too, answered with the one they have, if they made
+      // (workers/dashboard/src/pages/person.tsx): one they had before too, answered with the one they have, if they made
       // that one public (handles.ts confirm) or ask themselves. To anyone else it is one nobody has.
       let handle: string;
       try {

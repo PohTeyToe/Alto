@@ -17,7 +17,7 @@ Base's hard rules win over everything here.
 5. Depth comes from tone. Only what floats (a menu, a dialog, a popover) takes a shadow.
 6. One primary button on a view: the ink pill. Everything else is quiet.
 7. A popup menu holds its rows close: 6px of padding, 4px in a submenu beside it (`panel` and `subPanel` in
-   MenuParts.tsx), and a row's corner is the panel's less that padding, so
+   menu-parts.tsx), and a row's corner is the panel's less that padding, so
    the two stay concentric.
 8. An error is dark red text on a light red ground. A stop button is red.
 9. Anything that can be pressed shows the pointer. Every icon button has a tooltip.
@@ -25,9 +25,9 @@ Base's hard rules win over everything here.
     motion turns it off.
 11. Light and dark both work. The theme follows the system until the person picks one (`src/lib/theme.ts`).
 12. Copy is sentence case, with no exclamation marks and no emoji. A button's label starts with a verb.
-13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/Icon.tsx`).
+13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/icon.tsx`).
 14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.
-15. Dialogs and sheets are native `<dialog>` elements (`components/Dialog.tsx`) with no role attribute: a selector for
+15. Dialogs and sheets are native `<dialog>` elements (`components/dialog.tsx`) with no role attribute: a selector for
     "inside a dialog" matches `dialog`, not `[role=dialog]`.
 16. A control that would do nothing visible doesn't look like it works: one whose page isn't there yet shows
     `aria-disabled`, faint, and says "coming soon".
@@ -91,7 +91,7 @@ layouts change: `max-desk:` is a phone or a narrow window (760px and under), `de
 token covers is written with its name, never a palette value or a number.
 
 - A look used in more than one place is one constant: beside its component when only that file uses it
-  (`row` in MenuParts.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
+  (`row` in menu-parts.tsx), in `src/components/looks.ts` when several do (`errorLine`, `settingsHint`, `floatBar`).
   `looks.ts` imports nothing, so sharing a look never ties one module to another's imports. A component's variants are
   its props (`<Button ghost>`, IconButton's `size`), not classes a caller adds.
 - A state names itself in a variant: `[&.active]:bg-selected`, `aria-expanded:`, `data-[phase=fade]:`, so it wins

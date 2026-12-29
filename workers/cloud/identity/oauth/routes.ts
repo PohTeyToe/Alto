@@ -7,7 +7,7 @@
 //                                                                             the device grant (RFC 8628)
 //   POST /oauth/device_authorization                  → /oauth/device_authorization  RFC 8628: a CLI asks for one file
 //   POST /oauth/revoke                                → /oauth/revoke         RFC 7009
-// and the consent page (/oauth/authorize and /oauth/device, the SPA's workers/dashboard/src/pages/Authorize.tsx) calls, as the
+// and the consent page (/oauth/authorize and /oauth/device, the SPA's workers/dashboard/src/pages/authorize.tsx) calls, as the
 // signed-in person:
 //   POST /api/cloud/oauth/request { query }            checks the authorization request; what the page shows
 //   POST /api/cloud/oauth/device { user_code }         the same for a device authorization's code

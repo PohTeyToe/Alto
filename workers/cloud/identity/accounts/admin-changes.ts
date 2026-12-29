@@ -1,5 +1,5 @@
 // What an admin of Alto may change for someone else: who a file is shared with, and who may sign with a key Mint holds
-// (scripts/admin-share.mjs, src/pages/AdminShare.tsx in the dashboard). Nothing else: no reading, no deleting, no new owner.
+// (scripts/admin-share.mjs, src/pages/admin-share.tsx in the dashboard). Nothing else: no reading, no deleting, no new owner.
 //
 // Who is an admin is the deployment's own config (ALTO_ADMINS), by account id. Nobody gets it through Alto.
 //
@@ -270,7 +270,7 @@ const looked = (exports: any, c: Pick<AdminChange, "app" | "file" | "person" | "
       return { refused: NO_ANSWER };
     });
 
-/** `unchanged`: said before anything could be written, so the page knows it wasn't (AdminShare.tsx). */
+/** `unchanged`: said before anything could be written, so the page knows it wasn't (admin-share.tsx). */
 const refuse = (r: AdminRefusal) => fail(r.code, r.message, r.status, { unchanged: true });
 const directory = (exports: any) => exports.Directory.getByName("all");
 

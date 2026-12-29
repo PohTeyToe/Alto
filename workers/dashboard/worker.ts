@@ -699,13 +699,13 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore, the docs, Alto for Mac, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/Explore.tsx) for
+  // /explore, the docs, Alto for Mac, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/explore.tsx) for
   // whoever has it, a member or a guest; anyone else gets the landing page's own, which draws the same (explore/), and
   // /explore/ is where its files are. The texts are for whatever asks: a program that reads them says nothing of itself.
   const landing = pageAt(pathname);
   const words = wordsAt(pathname);
   const atLanding = landing !== undefined && read && (isPageLoad(request) || words !== undefined);
-  // An address nothing can be at: the shell says so (src/pages/PathOpen.tsx), to a guest too.
+  // An address nothing can be at: the shell says so (src/pages/path-open.tsx), to a guest too.
   const nowhere = read && isPageLoad(request) && isNowhere(pathname);
   // With both gates off anyone may have the shell, but a page load still says so to whoever signed in under an address that
   // isn't confirmed (discordRefusal).
@@ -1139,7 +1139,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
 /**
  * A browser loading a page: a navigation (Sec-Fetch-Mode, which every current browser sends), or, from one that
  * sends no fetch metadata, a GET for HTML without credentials. A file's address is then the shell's page
- * (src/pages/PathOpen.tsx); anything else at it is for the file (address()).
+ * (src/pages/path-open.tsx); anything else at it is for the file (address()).
  */
 function isPageLoad(request: Request): boolean {
   const h = request.headers;

@@ -78,7 +78,7 @@ export function mintUrls(origin: string, store: string, app: string) {
 export const catalogUrl = (origin: string, store: string) => `${origin}/mint/${store}/catalog.json`;
 
 
-/** The link that opens a build in Alto: an install link (workers/dashboard/src/pages/Dashboard.tsx, ?install=). */
+/** The link that opens a build in Alto: an install link (workers/dashboard/src/pages/dashboard.tsx, ?install=). */
 export const openLink = (page: string, bundle: string) => `${page}/?install=${encodeURIComponent(bundle)}`;
 
 /** A Mint path on its origin: /mint/<store>/<app>/did.json and the rest. */
