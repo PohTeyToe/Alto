@@ -1,6 +1,6 @@
 import type { HostFile } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../lib/live-workers/model";
-import { type CloudFolder, type CloudTrashed, currentTree, type Enough, FOLDERS, waitForTree, cloudFile, cloudTree } from "./cloud-tree";
+import { type CloudFolder, type CloudTrashed, type Enough, cloudFile, cloudFolders, cloudTree } from "./cloud-tree";
 import { loadAccount } from "../../account/session";
 
 async function ownListing<T>(load: (user: string) => Promise<T>) {
@@ -18,11 +18,11 @@ export async function ownCloudFile(id: string) {
   return { file, unread };
 }
 
-const hostFolders = (folders: CloudFolder[]): (CloudFolder & { host: typeof CLOUD })[] => folders.map((f) => ({ ...f, host: CLOUD }));
+const hostFolders = (folders: readonly CloudFolder[]): (CloudFolder & { host: typeof CLOUD })[] => folders.map((f) => ({ ...f, host: CLOUD }));
 
 export async function ownCloudFolders() {
-  const { value, unread } = await ownListing((user) => waitForTree(currentTree(user), FOLDERS));
-  return { hostFolders: hostFolders(value?.folders ?? []), unread };
+  const { value, unread } = await ownListing(cloudFolders);
+  return { hostFolders: hostFolders(value ?? []), unread };
 }
 
 /**

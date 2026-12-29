@@ -133,7 +133,7 @@ async function readTree(got: (tree: CloudTreeSoFar) => void): Promise<void> {
 }
 
 /** The reading of the person's tree going on now, or a whole one from the last few seconds; else a new one. */
-export function currentTree(user: string): TreeRead {
+function currentTree(user: string): TreeRead {
   const had = treeRead?.user === user ? treeRead : undefined;
   if (had && (had.at === undefined || Date.now() - had.at < CLOUD_TREE_TTL_MS)) return had;
   const heard = new Set<() => void>();
@@ -174,7 +174,7 @@ export function cloudTreeSoFar(user: string, got?: () => void): { now(): CloudTr
 
 /** What of the tree a caller needs, so that it doesn't wait for the other apps' stores. */
 export type Enough = (tree: CloudTreeSoFar) => boolean;
-export const FOLDERS: Enough = () => true;
+const FOLDERS: Enough = () => true;
 /** Every app's: for a caller that shows them all. */
 export const WHOLE: Enough = () => false;
 /** The DID the tree has an app by, whichever of its own this device runs it as: null when the person has no files of it, undefined where the cloud didn't say. */
@@ -185,7 +185,7 @@ export const filesOfApp = (did: string): Enough => (t) => {
   return app === null || (app !== undefined && !t.waiting.has(app) && !t.silent.has(app));
 };
 
-export function waitForTree(read: TreeRead, enough: Enough): Promise<CloudTree> {
+function waitForTree(read: TreeRead, enough: Enough): Promise<CloudTree> {
   if (read.at !== undefined || enough === WHOLE) return read.whole;
   if (read.now && enough(read.now)) return Promise.resolve(read.now);
   return new Promise<CloudTree>((resolve, reject) => {
@@ -197,6 +197,10 @@ export function waitForTree(read: TreeRead, enough: Enough): Promise<CloudTree> 
     read.heard.add(look);
     read.whole.then(resolve, reject);
   });
+}
+
+export async function cloudFolders(user: string): Promise<readonly CloudFolder[]> {
+  return (await waitForTree(currentTree(user), FOLDERS)).folders;
 }
 
 /** A hit can return before other stores answer. A miss needs the whole tree. */
