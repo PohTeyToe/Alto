@@ -90,4 +90,4 @@ for (const [file, source] of readSources(files, readers, maxBuffer)) {
     }
   }
 }
-if (process.exitCode) console.error("old-names: correct these comments (of a file that was split, look up each thing a comment names), or if one means another file, add it to ALLOWED in scripts/checks/old-names.mjs.");
+if (process.exitCode) console.error("old-names: correct these comments (of a file that was split, look up each thing a comment names; where a name goes, reread its paragraph for a \"that file\" or \"there\" that pointed at it), or if one means another file, add it to ALLOWED in scripts/checks/old-names.mjs.");

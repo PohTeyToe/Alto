@@ -33,4 +33,4 @@ apps/ios/run.sh http://localhost:10031   # the same on a local Alto (pnpm dev, p
 - No notifications: a web view has no web push, so they need Apple's.
 - Sign-in without pasting a code, and https://alto-os.com links that open in the app. alto-os.com
   already names this app (the dashboard Worker's hand-off NATIVE_APPS), as it does the chat app, which signs in this way
-  (`apps/ios-chat`). Links also need `applinks` in that file.
+  (`apps/ios-chat`). Links also need `applinks` in the hand-off's APP_SITE_ASSOCIATION.
