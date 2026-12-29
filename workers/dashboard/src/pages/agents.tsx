@@ -1659,7 +1659,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session, other, shut }: { w
         <option value="viewer">Can view</option>
       </select>
       {choice}
-      {session.toolAccess && role === "viewer" && chosen && chosen.role !== "viewer" && access !== "readOnly" && <span className="basis-full text-ui text-muted-foreground">{name} opens to view, so it gets only its read-only tools.</span>}
+      {session.toolAccess && role === "viewer" && chosen && chosen.role !== "viewer" && <span className="basis-full text-ui text-muted-foreground">{name} opens to view: only its read-only tools are available.</span>}
       {alias && taken.includes(alias) && <span className={agentsError}>Taken</span>}
       <Button type="submit" disabled={!chosen || !beside || ready !== pick || ticks.tooMany}>
         {ticks.chosen.length ? `Open ${ticks.chosen.length + 1} files` : "Open"}
