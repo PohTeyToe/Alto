@@ -140,22 +140,28 @@ export class Store {
         return page.id;
       }
       const base = this.page(page);
-      const additions: Op[] = [];
+      let additions = false;
       for (const [key, value] of Object.entries(doc.tokens)) {
-        if (!Object.hasOwn(base.tokens, key)) additions.push({ type: "token", key, value });
+        if (!Object.hasOwn(base.tokens, key)) additions = true;
         else if (base.tokens[key] !== value) throw new Error("A different value already exists for token " + key + ".");
       }
       for (const [family, weights] of Object.entries(doc.fonts)) for (const [weight, ref] of Object.entries(weights)) {
         const existing = base.fonts[family]?.[weight];
         const value = doc.assets[ref]!;
-        if (!existing) additions.push({ type: "font", family, weight, value });
+        if (!existing) additions = true;
         else if (base.assets[existing] !== value) throw new Error("A different font already exists for " + family + " " + weight + ".");
       }
-      if (additions.length) for (const other of pages) other.slot = this.write(apply(this.page(other), additions));
-      const shared = this.page(page);
-      const fonts = Object.fromEntries(Object.entries(shared.fonts).map(([family, weights]) => [family,
-        Object.fromEntries(Object.entries(weights).map(([weight, ref]) => [weight, doc.fonts[family]?.[weight] ?? shared.assets[ref]]))]));
-      const slot = this.write(readDesign({ ...doc, tokens: shared.tokens, fonts }));
+      const tokens = { ...base.tokens, ...doc.tokens };
+      function combine(target: Design, source: Design) {
+        for (const [family, weights] of Object.entries(source.fonts)) {
+          if (!Object.hasOwn(target.fonts, family)) target.fonts[family] = {};
+          const faces = target.fonts[family]!;
+          for (const [weight, ref] of Object.entries(weights)) faces[weight] ??= source.assets[ref]!;
+        }
+        return readDesign({ ...target, tokens });
+      }
+      if (additions) for (const other of pages) other.slot = this.write(combine(this.page(other), doc));
+      const slot = this.write(combine(doc, base));
       const next = { id: uid(), name: name.parse(changes.name), slot };
       pages.splice(index + 1, 0, next);
       return next.id;
