@@ -241,7 +241,7 @@ If you restore a file's folders after an interrupted update, the next call retri
 version. It uses the build that started the update, or the file's own if that is newer. If the host doesn't have the build
 that started it, the call answers `build-gone` (409) until the owner's Alto sends that build or a newer one: an older one never
 runs, as the interrupted update may have changed some of the data. An altod from before December 29, 2026 noted that build
-without its version. Nothing tells which builds are newer then, so the file opens only with that same build.
+without its version. Nothing tells which builds are newer then, so the file opens only once the host has that same build.
 
 ### Attachment storage and backups
 
@@ -312,11 +312,11 @@ damage it.
 A file's two folders say which build of the app its data is from. With folders from before an update, the next call runs
 that update's `onUpgrade` on them again. With folders from a newer build than the file is on, altod moves the file to that
 build, or, where it doesn't have it, answers `build-gone` (409) until an Alto that runs that build sends it: an older build
-never runs on them. Folders that name their build without a version (an older altod wrote them so) open only with that
-same build: where this host doesn't have it, the answer is `build-gone` until it is sent, and a newer build doesn't open
-the file. Folders copied from another altod work the same way. Take both folders from the same copy. After
-running an older altod on this data folder, start the new one once before you copy a file's folders: the older one doesn't
-note its updates in them.
+never runs on them. Folders that name their build without a version (an older altod wrote them so) open only once this
+host has that same build: until it is sent, the answer is `build-gone`, even to a newer build. After that, a newer build
+opens and updates the file as usual. Folders copied from another altod work the same way. Take both folders from the
+same copy. After running an older altod on this data folder, start the new one once before you copy a file's folders:
+the older one doesn't note its updates in them.
 
 A copy made by an altod from before December 25, 2026 doesn't say which build it is from. After you update such an
 altod, start the new one once, with the files' data in place, before you put folders from an older copy back. Until
