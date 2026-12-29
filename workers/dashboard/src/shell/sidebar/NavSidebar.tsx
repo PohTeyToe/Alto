@@ -34,11 +34,12 @@ import { useStorePlace } from "../../lib/store-role";
 import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../../name";
 import { activeAppId } from "../tabs/navigation/addresses";
 import { AppIcon } from "../../components/AppIcon";
-import { Avatar } from "../../components/Avatar";
+import { Avatar, initials } from "../../components/Avatar";
 import { Button, IconButton } from "../../components/Button";
 import { AltoMenu, GuestFigure } from "../header/HeaderMenus";
 import { usePages } from "../header/HeaderNav";
 import { Notices } from "../notices/Notices";
+import { Usage } from "../../account/usage/Usage";
 import { ConfirmDialog } from "../../components/HomeSheets";
 import { useAppActs } from "../../apps/catalog/AppActs";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/Menu";
@@ -330,9 +331,10 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
         </>
       }
       foot={
-        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them their notifications, and on a Mac Alto for Mac, except in it.
+        // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them what is left of their usage, their notifications, and on a Mac Alto for Mac, except in it.
         <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0 [&>.sidebar-account:has(.guest-figure)>svg]:hidden">
           <Person onHome={onHome} />
+          <Usage />
           <Notices />
           <GetMac />
         </div>
@@ -363,7 +365,7 @@ function Person({ onHome }: { onHome: boolean }) {
         ref={button}
         name={guest ? "Sign in" : who}
         detail={unread && !first ? "Can't check sign-in" : undefined}
-        media={guest ? <GuestFigure /> : <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
+        media={guest ? <GuestFigure /> : <Avatar label={who} image={first?.image} text={initials(who)} />}
         aria-label={guest ? `Sign in: ${PRODUCT_NAME} menu` : `${PRODUCT_NAME} menu: ${unread && !first ? "can't check your sign-in" : who}`}
         aria-haspopup="menu"
         aria-expanded={open}

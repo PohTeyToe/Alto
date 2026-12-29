@@ -18,13 +18,15 @@ import {
   DropdownMenuSubTrigger,
 } from "alto-ui/dropdown-menu";
 import { cn } from "alto-ui/cn";
+import { Icon as KitIcon, type AnyIcon } from "alto-ui/kit/icons";
+import { formatShortcut } from "@ui-sdk/core";
 import { tabAt } from "../shell/tabs/navigation/addresses";
 import { Icon, type IconName } from "./Icon";
 
 /** The kit's glass, corners and type (--kit-*), at least as wide as its button. */
 const panel = "z-30 w-max min-w-[min(max(180px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)] max-w-[calc(100vw_-_16px)] max-h-[min(var(--radix-dropdown-menu-content-available-height),calc(100dvh_-_16px_-_var(--safe-top)))] p-1.5 rounded-[var(--kit-menu-radius)] bg-(color:--kit-glass) [-webkit-backdrop-filter:var(--kit-menu-blur)] [backdrop-filter:var(--kit-menu-blur)] text-ink text-[length:var(--text-ui)] leading-(--leading-ui) shadow-kit-menu ring-0 outline-none [scrollbar-width:none] motion-reduce:[--tw-animation-duration:0s]";
-/** Beside the menu, over it; on a phone its rows are in the menu itself, under their row. */
-const subPanel = "z-31 min-w-35 max-w-[min(300px,100vw_-_16px)] max-h-[calc(100dvh_-_16px)] overflow-y-auto rounded-lg text-ink ring-0 outline-none not-data-inline:shadow-menu motion-reduce:[--tw-animation-duration:0s] data-inline:border-line";
+/** Beside the menu, over it, and as it is; on a phone its rows are in the menu itself, under their row. */
+const subPanel = "z-31 min-w-35 max-w-[min(300px,100vw_-_16px)] max-h-[calc(100dvh_-_16px)] overflow-y-auto text-ink ring-0 outline-none not-data-inline:p-1.5 not-data-inline:rounded-[var(--kit-menu-radius)] not-data-inline:bg-(color:--kit-glass) not-data-inline:[-webkit-backdrop-filter:var(--kit-menu-blur)] not-data-inline:[backdrop-filter:var(--kit-menu-blur)] not-data-inline:shadow-kit-menu [scrollbar-width:none] motion-reduce:[--tw-animation-duration:0s] data-inline:border-line";
 /** A row: an icon or a picture, each at its own size, its words, and what it does under them. */
 const row = "cursor-pointer [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>svg:last-child:not(:first-child)]:size-3.5! [&>[data-slot$=indicator]_svg]:size-3.5! gap-1.5 min-h-[28.57px] py-0 pl-2 pr-2 rounded-[12px] text-[length:var(--text-ui)] leading-(--leading-ui) focus:bg-hover data-open:bg-hover data-[variant=destructive]:text-danger data-[variant=destructive]:*:[svg]:text-danger data-[variant=destructive]:focus:bg-danger-soft data-[variant=destructive]:focus:text-danger data-disabled:opacity-100 data-disabled:text-ink-subtle has-[.menu-description]:min-h-11.5";
 const media = "menu-media inline-flex flex-none text-ink-secondary [&_.icon-tile]:[--icon:20px] [&_.icon-tile]:rounded-xs [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&_.avatar]:text-[length:10px]";
@@ -138,15 +140,21 @@ const Words = ({ children, description, whole }: { children: ReactNode; descript
 );
 
 interface RowProps {
-  icon?: IconName;
+  /** The shell's by its name, or one of Hugeicons' or a brand's mark, as the kit takes them. */
+  icon?: IconName | Exclude<AnyIcon, string>;
   media?: ReactNode;
   description?: ReactNode;
 }
-const Mark = ({ icon, media: picture }: RowProps) => (picture != null ? <span className={media}>{picture}</span> : icon && <Icon name={icon} />);
+const Mark = ({ icon, media: picture }: RowProps) => (picture != null ? <span className={media}>{picture}</span> : icon && (typeof icon === "string" ? <Icon name={icon} /> : <KitIcon name={icon} size={16} />));
+/** What a row has at its end, in quiet ink: a shortcut, a day, or an icon that says where it goes. */
+const End = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn("flex-none text-(color:--kit-ink-3)", className)}>{children}</span>;
 
 /** One disabled with nothing to do is a notice, there to be read: it shows whole. */
-export function MenuItem({ children, icon, media, description, disabled, danger, checked, keepOpen, onClick }: RowProps & {
+export function MenuItem({ children, icon, media, description, end, shortcut, disabled, danger, checked, keepOpen, onClick }: RowProps & {
   children: ReactNode;
+  end?: ReactNode;
+  /** In UI SDK's form ("mod+,"): shown in the platform's keys, not bound. */
+  shortcut?: string;
   disabled?: boolean;
   danger?: boolean;
   checked?: boolean;
@@ -167,6 +175,7 @@ export function MenuItem({ children, icon, media, description, disabled, danger,
     <>
       <Mark icon={icon} media={media} />
       <Words description={description} whole={disabled && !onClick}>{children}</Words>
+      {end != null ? <End>{end}</End> : shortcut && <End className="pointer-coarse:hidden">{formatShortcut(shortcut)}</End>}
     </>
   );
   if (checked === undefined)
@@ -244,21 +253,41 @@ export function MenuWords({ href, className, onClick, children }: { href?: strin
 }
 
 /** A row that opens a menu of its own beside the menu it is in, or on a phone under the row. `value`: what is chosen in it now, in quiet words at the row's end. */
-export function MenuSub({ label, icon, media, description, value, children }: RowProps & { label: string; value?: string; children: ReactNode }) {
+export function MenuSub({ label, icon, media, description, value, width, children }: RowProps & { label: string; value?: string; width?: number; children: ReactNode }) {
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger className={row}>
+      <DropdownMenuSubTrigger className={cn(row, "[&>svg:last-child]:text-ink-subtle!")}>
         <Mark icon={icon} media={media} />
         <Words description={description}>{label}</Words>
         {value != null && <span className="flex-none text-muted-foreground">{value}</span>}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className={subPanel} onPointerDown={keepIn} onContextMenu={keepContextIn}>
+      <DropdownMenuSubContent className={subPanel} style={{ width }} sideOffset={11} collisionPadding={8} onPointerDown={keepIn} onContextMenu={keepContextIn}>
         {children}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
 }
 
-export const MenuSeparator = () => <DropdownMenuSeparator className="flex-none mx-2 my-1 bg-line" />;
+export const MenuSeparator = () => <DropdownMenuSeparator className="flex-none mx-2 my-1 bg-(color:--kit-line)" />;
+
+/** What is new, newest first, as the kit's MenuNews (alto-ui/kit/account): a ring for each, a line down to the next, and its day at the end. `end`: beside `label`. */
+export const MenuNews = ({ label: name, end, items }: { label: string; end?: ReactNode; items: { label: string; end: ReactNode; onClick: () => void }[] }) => (
+  <div role="group" aria-label={name}>
+    <div className={cn(label, "flex justify-between gap-2")} aria-hidden>
+      <span>{name}</span>
+      {end}
+    </div>
+    {items.map((n, i) => (
+      <MenuItem
+        key={n.label}
+        end={n.end}
+        media={<span className={cn("relative size-4 before:absolute before:inset-[4.5px] before:border before:border-(color:--kit-ink-3) before:rounded-full", i < items.length - 1 && "after:absolute after:top-[15px] after:left-[7.5px] after:w-px after:h-[11px] after:bg-[color-mix(in_srgb,var(--kit-ink)_10%,transparent)]")} />}
+        onClick={n.onClick}
+      >
+        {n.label}
+      </MenuItem>
+    ))}
+  </div>
+);
 
 export const MenuLabel = ({ children }: { children: ReactNode }) => <DropdownMenuLabel className={label}>{children}</DropdownMenuLabel>;

@@ -38,7 +38,7 @@ import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./apps/NewApp";
 import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./runtime/sandbox/sandbox";
 import { NoticesCorner } from "./shell/notices/Notices";
-import { OPEN_SETTINGS } from "./shell/settings/open";
+import { OPEN_SETTINGS, SETTINGS_KEY, openSettings } from "./shell/settings/open";
 import type { SettingsPane } from "./shell/settings/panes";
 import { OPEN_AGENT_SESSION } from "./agents/sessions/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./shell/shell-actions";
@@ -493,6 +493,7 @@ export function Layout() {
   const toggleAllTabs = () => (allTabs ? zoom.current?.leave() : setAllTabs(true));
   useShortcut(NEW_TAB_KEY, newTab);
   useShortcut(ALL_TABS_KEY, toggleAllTabs);
+  useShortcut(SETTINGS_KEY, openSettings);
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>

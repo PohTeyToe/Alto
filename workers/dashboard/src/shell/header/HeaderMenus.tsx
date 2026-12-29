@@ -1,19 +1,23 @@
-import { useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { File01Icon, LifebuoyIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, PaintBoardIcon, SentIcon, Settings01Icon, SquareLock02Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
+import { useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
-import { isUnread } from "../../lib/cloud";
+import { copyText } from "alto-ui/clipboard";
+import { isUnread, signOutPressed } from "../../lib/cloud";
+import { failed, say } from "../../lib/say";
 import { signIn } from "../../account/sign-in/sign-in";
 import { useAccounts, useCloudSignIn } from "../../account/identity/host-accounts";
-import { openSettings } from "../settings/open";
-import { THEMES, onThemeChanged, setTheme, theme } from "../../lib/theme";
+import { SETTINGS_KEY, openSettings } from "../settings/open";
+import { openMore } from "../panels/more";
+import { WHATS_NEW } from "./whats-new";
 import { PRODUCT_NAME, PRODUCT_VERSION, DISCORD, SOURCE, X } from "../../name";
 import { Icon as KitIcon } from "alto-ui/kit/icons";
 import { DiscordLogo, GithubLogo, XLogo } from "alto-ui/kit/logos";
-import { Avatar } from "../../components/Avatar";
-import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../components/Menu";
-import type { GooeyAction } from "./GooeyPlus";
-import { useHelp } from "../../components/Help";
+import { Avatar, initials } from "../../components/Avatar";
+import { Menu, MenuItem, MenuNews, MenuSeparator, MenuSub } from "../../components/Menu";
+import { useHelp, type HelpRow } from "../../components/Help";
 import { Icon } from "../../components/Icon";
 import { Notices } from "../notices/Notices";
+import { Usage } from "../../account/usage/Usage";
 
 /** A guest's picture, beside the words Sign in: a figure in the ink. An avatar to the sidebar's foot, which lays one out (alto-ui/kit/sidebar.css). */
 export const GuestFigure = ({ size = 20 }: { size?: number }) => (
@@ -26,7 +30,7 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
  * The person, in the bottom left corner of the shell's own pages (Layout.tsx), across from the assistant's face and as
  * high; a new tab's page has it itself (shell/tabs/NewTabPane.tsx). The first signed-in account's face or
  * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
- * which for a guest begins with Sign in. Their notifications are beside it (Notices.tsx). `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
+ * which for a guest begins with Sign in. What is left of their usage (account/usage/Usage.tsx) and their notifications (Notices.tsx) are beside it. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
  */
 export function AccountButton({ away, onHome, className }: { away: boolean; onHome: boolean; className: string }) {
   const { accounts, cloud } = useAccounts();
@@ -51,9 +55,10 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {guest ? <GuestFigure size={22} /> : <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
+        {guest ? <GuestFigure size={22} /> : <Avatar label={who} image={first?.image} text={initials(who)} />}
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{guest ? "Sign in" : who}</span>
       </button>
+      {!away && <Usage />}
       {!away && <Notices />}
       {open && !away && <AltoMenu anchor={button.current} side="top" align="start" onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
@@ -63,72 +68,97 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
 
 /** Where Alto is besides here, under Help. */
 const SOCIALS = [
+  ["Discord", DiscordLogo, DISCORD],
   ["GitHub", GithubLogo, SOURCE],
-  // In the ink, as the two beside it are.
-  ["Discord", { ...DiscordLogo, body: DiscordLogo.body.replace("#5865f2", "currentColor") }, DISCORD],
   ["X", XLogo, X],
 ] as const;
 
+/** At the end of a row that leaves Alto. */
+const web = <KitIcon name={LinkSquare02Icon} size={16} />;
+const leave = (href: string) => () => void window.open(href, "_blank", "noopener,noreferrer");
+
+/** Hands on Alto's address: a phone's own share sheet, or copied. */
+function invite() {
+  const url = location.origin;
+  if (matchMedia("(pointer: coarse)").matches && navigator.share) return void navigator.share({ title: PRODUCT_NAME, url }).catch(() => {});
+  copyText(url).then(() => say(`Link to ${PRODUCT_NAME} copied`), failed);
+}
+
 /**
- * Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): Sign in to the Alto Cloud while signed out of it,
- * Manage accounts, which opens them in a dialog (account/identity/Accounts.tsx), Settings, and Help, a menu beside this
- * one with `help`'s rows, then GitHub, Discord and X, then the privacy policy and the terms; and, beside the version, the
- * theme. The page's corner opens it (AccountButton), and the sidebar's foot (NavSidebar.tsx).
+ * Alto's menu, the kit's account menu (apps/kit/src/examples/account-menu.tsx) with what Alto has: who is signed in, or Sign in
+ * to the Alto Cloud while signed out of it; a link to Alto for a friend, Customize, which has the theme, Manage accounts,
+ * which opens them in a dialog (account/identity/Accounts.tsx), and Settings; then Help, a menu beside this one with what is
+ * new (whats-new.ts), `help`'s rows and where else Alto is, and Sign out. The page's corner opens it (AccountButton), and the
+ * sidebar's foot (NavSidebar.tsx).
  */
-export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: GooeyAction[] }) {
-  const { cloud } = useAccounts();
+export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: HelpRow[] }) {
+  const { accounts, cloud } = useAccounts();
+  const first = accounts[0];
   const { signInLabel } = useCloudSignIn();
   const navigate = useNavigate();
-  const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
-    <Menu label={PRODUCT_NAME} anchor={anchor} side={side} sideOffset={sideOffset} align={align} className="min-w-[min(max(220px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)]" onClose={onClose}>
+    <Menu label={PRODUCT_NAME} anchor={anchor} side={side} sideOffset={sideOffset ?? 7} align={align} className="min-w-[min(max(248px,var(--radix-dropdown-menu-trigger-width)),100vw_-_16px)]" onClose={onClose}>
+      {first && (
+        <div className="flex items-center gap-2 py-1.5 px-2 [&>.avatar]:size-6 [&>.avatar]:border-none [&>.avatar]:bg-foreground [&>.avatar]:text-background [&>.avatar]:text-[length:10px]">
+          <Avatar label={first.label} image={first.image} text={initials(first.label)} />
+          <span className="grid min-w-0 [&>*]:overflow-hidden [&>*]:text-ellipsis [&>*]:whitespace-nowrap">
+            <span>{first.label}</span>
+            <span className="text-caption leading-caption text-(color:--kit-ink-3)">{first.email ?? first.hostLabel}</span>
+          </span>
+        </div>
+      )}
       {cloud.status === "signed-out" && (
-        <MenuItem icon="login-01" onClick={() => void signIn()}>
+        <MenuItem icon={Login03Icon} onClick={() => void signIn()}>
           {signInLabel}
         </MenuItem>
       )}
-      <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>
+      {(first || cloud.status === "signed-out") && <MenuSeparator />}
+      <MenuItem icon={SentIcon} onClick={invite}>
+        Invite a friend
+      </MenuItem>
+      <MenuItem icon={PaintBoardIcon} onClick={() => openMore("customize")}>
+        Customize
+      </MenuItem>
+      <MenuItem icon={UserCircleIcon} onClick={() => openSettings("accounts")}>
         Manage accounts
       </MenuItem>
-      <MenuItem icon="settings-01" onClick={() => openSettings()}>
+      <MenuItem icon={Settings01Icon} shortcut={SETTINGS_KEY} onClick={() => openSettings()}>
         Settings
       </MenuItem>
-      <MenuSub label="Help" icon="help-circle">
+      <MenuSeparator />
+      <MenuSub label="Help" icon={LifebuoyIcon} width={256}>
+        <MenuNews
+          label="What's new"
+          end={`${PRODUCT_NAME} ${PRODUCT_VERSION}`}
+          items={[
+            ...WHATS_NEW.map((n) => ({ label: n.label, end: n.day, onClick: () => void navigate(n.href) })),
+            { label: "Everything that changed", end: web, onClick: leave(`${SOURCE}/commits/main`) },
+          ]}
+        />
+        <MenuSeparator />
         {help.map((a) => (
-          <MenuItem key={a.label} icon={a.icon} onClick={() => a.onClick(null)}>
+          <MenuItem key={a.label} icon={a.icon} onClick={a.onClick}>
             {a.label}
           </MenuItem>
         ))}
-        {help.length > 0 && <MenuSeparator />}
+        <MenuSeparator />
         {SOCIALS.map(([name, logo, href]) => (
-          <MenuItem key={name} media={<KitIcon name={logo} size={16} />} onClick={() => void window.open(href, "_blank", "noopener,noreferrer")}>
+          <MenuItem key={name} icon={logo} end={web} onClick={leave(href)}>
             {name}
           </MenuItem>
         ))}
-        <MenuSeparator />
-        <MenuItem icon="square-lock-02" onClick={() => navigate("/privacy")}>
+        <MenuItem icon={SquareLock02Icon} onClick={() => navigate("/privacy")}>
           Privacy policy
         </MenuItem>
-        <MenuItem icon="file-01" onClick={() => navigate("/terms")}>
+        <MenuItem icon={File01Icon} onClick={() => navigate("/terms")}>
           Terms
         </MenuItem>
       </MenuSub>
-      <MenuSeparator />
-      {/* The version, and the theme beside it. */}
-      <div className="menu-foot flex items-center justify-between gap-2 pr-1">
-        <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
-        {/* Menu items to the arrow keys, but a choice here keeps the menu open, so the change shows under it. */}
-        <MenuChoices
-          keepOpen
-          label="Theme"
-          value={shown}
-          options={THEMES}
-          size={14}
-          className="theme-toggle relative isolate flex gap-0.5 p-0.5 rounded-full bg-muted [view-transition-name:account-theme] before:absolute before:-z-1 before:pointer-events-none before:inset-y-0.5 before:left-0.5 before:w-7 before:rounded-full before:bg-popover before:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] has-[>:nth-child(2)[aria-checked=true]]:before:translate-x-7.5 has-[>:nth-child(3)[aria-checked=true]]:before:translate-x-15 motion-safe:not-has-focus-visible:before:[transition:translate_240ms_var(--kit-ease)]"
-          choice="w-7 h-6 rounded-full text-ink-subtle focus:bg-transparent focus:text-ink focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-1 aria-checked:text-ink"
-          onChange={setTheme}
-        />
-      </div>
+      {cloud.status === "signed-in" && (
+        <MenuItem icon={Logout03Icon} onClick={signOutPressed}>
+          Sign out
+        </MenuItem>
+      )}
     </Menu>
   );
 }

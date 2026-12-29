@@ -10,7 +10,7 @@ import type { ColorScheme } from "./color-scheme";
 
 export type Theme = ColorScheme | "system";
 
-/** The themes, as the avatar menu and a new tab's Customize offer them. System follows the device. */
+/** The themes, as Customize offers them. System follows the device. */
 export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
   { value: "light", label: "Light", icon: "sun-03" },
   { value: "dark", label: "Dark", icon: "moon-02" },

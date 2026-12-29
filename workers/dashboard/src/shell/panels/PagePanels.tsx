@@ -403,7 +403,7 @@ export function SwitchRow({ label, on, onChange }: { label: string; on: boolean;
 
 export const sectionName = "m-0 text-ui leading-ui font-normal text-kit-ink-2";
 
-/** One of a few, in a row, as the account menu's theme toggle is (HeaderMenus.tsx), with each choice's name; in a narrow panel the names alone. Radios, so the arrow keys move the choice, and it shows at once. */
+/** One of a few, in a row, with each choice's name; in a narrow panel the names alone. Radios, so the arrow keys move the choice, and it shows at once. */
 export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string; icon?: IconName }[]; onChange: (to: T) => void }) {
   const group = useId();
   return (

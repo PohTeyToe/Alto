@@ -11,7 +11,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 /* The kit's tokens the header's bars and menus share with apps (--kit-*, packages/ui/src/kit/shared.css), and the
-   kit's toasts, which Home shows (Dashboard.tsx), its ScrollFade and Strip, which its WebPreview's tabs are in, its Sidebar (NavSidebar.tsx) and the card its rows' and the tabs' pictures are on (TabPreview.tsx), its WebPreview and a Sandbox's code with the controls in them (DraftBeside.tsx), its LikeButton, which is Pin (PinButton.tsx), and its ShimmerText, the chat's step that is running (Trace.tsx). The kit
+   kit's toasts, which Home shows (Dashboard.tsx), its ScrollFade and Strip, which its WebPreview's tabs are in, its Sidebar (NavSidebar.tsx) and the card its rows' and the tabs' pictures are on (TabPreview.tsx), its WebPreview and a Sandbox's code with the controls in them (DraftBeside.tsx), its LikeButton, which is Pin (PinButton.tsx), its ShimmerText, the chat's step that is running (Trace.tsx), and its usage ring and bars, beside the person (account/usage). The kit
    is apps' CSS (their own builds don't make utilities), so these stay its stylesheets. */
 @import "alto-ui/kit/shared.css";
 @import "alto-ui/kit/toasts.css";
@@ -28,6 +28,8 @@
 @import "alto-ui/kit/agent-dots.css";
 @import "alto-ui/kit/composer-tools.css";
 @import "alto-ui/kit/suggestions.css";
+@import "alto-ui/kit/usage-ring.css";
+@import "alto-ui/kit/usage-meter.css";
 /* The kit's dropdown menu and its hover preview, on Radix (alto-ui/dropdown-menu, alto-ui/hover-preview): their utilities are made here, on the shell's tokens. */
 @import "alto-ui/radix.css";
 @source "../../../packages/ui/src/dropdown-menu.tsx";
@@ -602,21 +604,6 @@ select:disabled {
 ::view-transition-new(root) {
   animation-duration: 300ms;
   animation-timing-function: ease-in-out;
-}
-
-/* Keep the picker live over the page fade, with its own ground and no old pill left behind. */
-:root:has(.theme-toggle)::view-transition {
-  pointer-events: none;
-}
-::view-transition-group(account-theme) {
-  background: var(--kit-surface);
-  border-radius: var(--radius-full);
-}
-::view-transition-old(account-theme) {
-  display: none;
-}
-::view-transition-new(account-theme) {
-  animation: none;
 }
 }
 @keyframes badge-in {

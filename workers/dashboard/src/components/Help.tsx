@@ -1,24 +1,35 @@
+import { BookOpen01Icon, BulbIcon, PlayCircleIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { setHomeView, useHomeView } from "../shell/home/home-view";
 import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
-import type { GooeyAction } from "../shell/header/GooeyPlus";
 import { useTipsLeft } from "../shell/home/Tips";
 import { headerBar } from "./looks";
 
+/** A row under Help. */
+export interface HelpRow {
+  icon: IconSvgElement;
+  label: string;
+  onClick: () => void;
+}
+
 /**
- * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Tips turns Home's tour on (shell/home/Tips.tsx), and is
- * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar). Docs opens Alto's docs (/docs, readable signed out) in a
- * tab of its own; Video plays Alto's video in a dialog, `video`, to be rendered.
+ * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Docs is Alto's docs (/docs, readable signed out),
+ * and Set up your phone its page on that; Video plays Alto's video in a dialog, `video`, to be rendered. Tips turns Home's tour on (shell/home/Tips.tsx), and is
+ * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar).
  */
 export function useHelp({ tips = true }: { tips?: boolean } = {}) {
   const view = useHomeView();
+  const navigate = useNavigate();
   const [video, setVideo] = useState(false);
-  const actions: GooeyAction[] = [
-    ...(view.tips || !tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
-    { icon: "book-open-01", label: "Docs", onClick: () => void window.open(DOCS, "_blank", "noopener,noreferrer") },
-    { icon: "play-circle", label: "Video", onClick: () => setVideo(true) },
+  const actions: HelpRow[] = [
+    { icon: SmartPhone01Icon, label: "Set up your phone", onClick: () => void navigate(`${DOCS}/devices`) },
+    { icon: BookOpen01Icon, label: "Docs", onClick: () => void navigate(DOCS) },
+    { icon: PlayCircleIcon, label: "Video", onClick: () => setVideo(true) },
+    ...(view.tips || !tips ? [] : [{ icon: BulbIcon, label: "Tips", onClick: () => setHomeView({ tips: true }) }]),
   ];
   return { actions, video: video && <VideoDialog onClose={() => setVideo(false)} /> };
 }

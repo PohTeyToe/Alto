@@ -35,5 +35,6 @@ export const MenuItem = (props: ComponentProps<Parts["MenuItem"]>) => createElem
 export const MenuSub = (props: ComponentProps<Parts["MenuSub"]>) => createElement(parts!.MenuSub, props);
 export const MenuWords = (props: ComponentProps<Parts["MenuWords"]>) => createElement(parts!.MenuWords, props);
 export const MenuSeparator = () => createElement(parts!.MenuSeparator);
+export const MenuNews = (props: ComponentProps<Parts["MenuNews"]>) => createElement(parts!.MenuNews, props);
 export const MenuLabel = (props: ComponentProps<Parts["MenuLabel"]>) => createElement(parts!.MenuLabel, props);
 export const MenuChoices = <T extends string>(props: ComponentProps<typeof import("./MenuParts").MenuChoices<T>>) => createElement(parts!.MenuChoices<T>, props);

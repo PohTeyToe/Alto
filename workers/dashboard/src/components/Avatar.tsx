@@ -1,5 +1,11 @@
 import { useState } from "react";
 
+/** A person's two letters: their first and last names', or the first two of the one they have, as the kit's Avatar has them. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return words.length > 1 ? [...words[0]!][0]! + [...words.at(-1)!][0]! : [...(words[0] ?? "?")].slice(0, 2).join("");
+}
+
 /** A person's picture, or their initial (or `text`, such as two initials) when there is none or it fails to load. */
 export function Avatar({ label, image, small = false, text }: { label: string; image?: string | null; small?: boolean; text?: string }) {
   const [failed, setFailed] = useState<string | null>(null);

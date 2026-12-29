@@ -1,7 +1,6 @@
 import "alto-ui/kit/badge.css?scoped=accounts-dialog";
 import "alto-ui/kit/list-row.css?scoped=accounts-dialog";
 import "alto-ui/kit/settings.css?scoped=accounts-dialog";
-import "alto-ui/kit/usage-meter.css?scoped=accounts-dialog";
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { Badge } from "alto-ui/kit/badge";

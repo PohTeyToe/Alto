@@ -49,4 +49,7 @@ function PopoverContent({
   )
 }
 
-export { Popover, PopoverContent, PopoverTrigger }
+/** What it hangs from, where something else opens it: `virtualRef`, an element there already. */
+const PopoverAnchor = PopoverPrimitive.Anchor
+
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger }
