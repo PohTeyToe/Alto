@@ -1,5 +1,7 @@
 // Words for times, sizes, counts, token counts and sessions, as the page writes them.
 
+import { own } from "alto-ui/own";
+
 export const size = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB` : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
@@ -13,4 +15,4 @@ export const when = (at: string) => new Date(at).toLocaleString("en", { month: "
 /** The folder a session ran in, as its project: the last part of its path. */
 export const projectOf = (s: { cwd?: string }) => (s.cwd ? s.cwd.split("/").filter(Boolean).pop() : undefined);
 const AGENT: Record<string, string> = { "claude-code": "Claude Code", "antigravity-cli": "Antigravity" };
-export const agentName = (agent: string) => (Object.hasOwn(AGENT, agent) ? AGENT[agent]! : agent);
+export const agentName = (agent: string) => own(AGENT, agent) ?? agent;

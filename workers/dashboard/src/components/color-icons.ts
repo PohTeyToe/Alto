@@ -4,6 +4,7 @@
 // page, not these.
 import type { LogoMark } from "alto-ui/kit/icons";
 import { extensionOf, plainKind, type Kind } from "alto-ui/file-kinds";
+import { own } from "alto-ui/own";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { firstPartyDids, newDid } from "../../app-moves";
 import { STORE_ID } from "../shell/tabs/tab-ids";
@@ -188,8 +189,6 @@ const FILES: Record<string, string> = {
 const ALSO: Record<string, string> = { browse: "library", codestorage: "forge", examples: "altoexamples", prsummary: "prsummaries" };
 /** Draw's and Board's DIDs, which aren't under Alto's name. */
 const ELSEWHERE: Record<string, string> = { draw: "did:web:simonfarshid.com:apps:draw", board: "did:web:assistant-ui.com:apps:board" };
-/** What a table has under a name that a file or an app brings, never what every object has ("constructor"). */
-const own = (table: Record<string, string>, name: string): string | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
 const ofApp = (folder: string): string | undefined => own(APPS, own(ALSO, folder) ?? folder);
 /** Extensions drawn as another's. */
 const LIKE: Record<string, string> = { oga: "ogg", weba: "opus" };

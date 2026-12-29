@@ -11,6 +11,7 @@ import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 import { ShellError } from "../../platform/telemetry/shell-error";
 import { installFromUrl } from "../../apps/install/install-hosted";
 import { appStillHere, installBundle, replaceBundle } from "../../apps/install/install-bundle";
+import { own } from "alto-ui/own";
 
 const devApps = () => import("../../developer/dev-apps");
 
@@ -182,7 +183,7 @@ export async function callTool(
   name: string,
   args: unknown,
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
-  const impl = Object.hasOwn(impls, name) ? impls[name] : undefined;
+  const impl = own(impls, name);
   if (!impl) return { ok: false, error: `Unknown tool ${name}` };
   try {
     const input = args && typeof args === "object" ? (args as ToolArgs) : {};

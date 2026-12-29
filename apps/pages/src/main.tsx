@@ -1125,8 +1125,8 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
             <ul>
               {info.apis.map((api) => (
                 <li key={api}>
-                  <span>{(Object.hasOwn(APIS, api) && APIS[api]?.[0]) || api}</span>
-                  <small>{(Object.hasOwn(APIS, api) && APIS[api]?.[1]) || "Declared in the app's manifest."}</small>
+                  <span>{APIS[api]?.[0] ?? api}</span>
+                  <small>{APIS[api]?.[1] ?? "Declared in the app's manifest."}</small>
                 </li>
               ))}
               {info.backend && (

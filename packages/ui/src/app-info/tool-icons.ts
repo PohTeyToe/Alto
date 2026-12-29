@@ -52,6 +52,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { AppTool } from "./says";
+import { own } from "../text/own";
 
 /** What a tool does, by the word it starts with. */
 const DOES: Readonly<Record<string, IconSvgElement>> = {
@@ -137,7 +138,6 @@ const HAPPENED: Readonly<Record<string, IconSvgElement>> = {
   replaced: ArrowReloadHorizontalIcon,
 };
 
-const of = (icons: Readonly<Record<string, IconSvgElement>>, word: string) => (Object.hasOwn(icons, word) ? icons[word] : undefined);
 const wordsOf = (name: string) =>
   name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -146,10 +146,10 @@ const wordsOf = (name: string) =>
     .filter(Boolean);
 export function toolIcon({ name, does }: AppTool): IconSvgElement {
   const words = wordsOf(name);
-  const about = words.map((w) => of(ABOUT, w) ?? of(ABOUT, w.replace(/ies$/, "y").replace(/s$/, ""))).find(Boolean);
-  return of(DOES, words[0] ?? "") ?? about ?? of(ELSE, words[0] ?? "") ?? (does === "destroys" ? Delete02Icon : does === "reads" ? ViewIcon : Wrench01Icon);
+  const about = words.map((w) => own(ABOUT, w) ?? own(ABOUT, w.replace(/ies$/, "y").replace(/s$/, ""))).find(Boolean);
+  return own(DOES, words[0] ?? "") ?? about ?? own(ELSE, words[0] ?? "") ?? (does === "destroys" ? Delete02Icon : does === "reads" ? ViewIcon : Wrench01Icon);
 }
 export const eventIcon = ({ name }: { name: string }): IconSvgElement =>
   wordsOf(name)
-    .map((w) => of(HAPPENED, w))
+    .map((w) => own(HAPPENED, w))
     .find(Boolean) ?? Notification03Icon;

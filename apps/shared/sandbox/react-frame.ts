@@ -4,6 +4,7 @@
 // on the page, as nobody has the frame's console open.
 import { createElement, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
+import { own } from "alto-ui/own";
 
 type Exports = Record<string, unknown>;
 type Made = { exports: Exports };
@@ -46,7 +47,7 @@ export function start(given: Record<string, object>) {
   const load = (from: string, id: string): unknown => {
     if (/\.css$/.test(id)) return {};
     if (!/^(\.|\/|@\/)/.test(id)) {
-      const found = Object.hasOwn(packages, id) ? packages[id] : undefined;
+      const found = own(packages, id);
       if (found) return found;
       throw new Error(`${from} imports ${id}, which a sandbox doesn't have. It has react, react-dom, @ui-sdk/react and @hugeicons.`);
     }
