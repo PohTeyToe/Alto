@@ -1,4 +1,4 @@
-import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
+import { appStillHere, installBundle, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
 import { askToInstallFrom } from "../../apps/install/install-question";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
 import type { Template } from "../../developer/dev-apps";
@@ -7,6 +7,7 @@ import { getLogs } from "../../lib/logs";
 import { isDraftId } from "../../shell/tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 import { ShellError } from "../../lib/shell-error";
+import { installFromUrl } from "../../lib/hosted";
 
 const devApps = () => import("../../developer/dev-apps");
 
@@ -35,7 +36,6 @@ function optNum(args: ToolArgs, key: string): number | undefined {
   if (typeof v !== "number" || !Number.isFinite(v)) throw new ToolError(`"${key}" must be a number`);
   return v;
 }
-
 
 export function createTools(host: ToolHost): Record<string, ToolImpl> {
   return {

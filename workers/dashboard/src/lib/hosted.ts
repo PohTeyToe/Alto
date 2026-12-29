@@ -27,6 +27,7 @@ import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-host
 import { didSource, hostedOverPin, keepPin } from "../apps/install/app-source";
 import type { movedApp } from "./did-moves";
 import { appManifest } from "../apps/install/app-manifest";
+import { offered } from "../apps/install/offered";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -349,3 +350,12 @@ export function takeRead(hash: string | undefined): KeptPart[] | undefined {
 
 /** Adds the build a feed names (installFrom). Every feed's goes through here: its hash comes along, so none can leave it out. */
 export const installBuild = (build: Named, options: Omit<Parameters<typeof installFrom>[1], "hash" | "did"> & { did: string }): Promise<AppSummary> => installFrom(build.src, { ...options, hash: build.hash });
+
+/**
+ * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
+ * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed whole only from a URL its sandbox can't read
+ * (servedFrom).
+ */
+export async function installFromUrl(url: string): Promise<AppSummary> {
+  return installFrom(new URL(url, location.href).href, { allowed: offered });
+}

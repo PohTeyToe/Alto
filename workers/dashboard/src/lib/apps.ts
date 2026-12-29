@@ -14,11 +14,9 @@ import type { LiveFile } from "./live-files";
 import { tabMemo } from "../shell/tabs/tab-memo";
 import { limited } from "./answer-limit";
 import { hostSilent } from "./read-hosted";
-import { installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "../apps/install/app-source";
 import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
 import type { FolderLook } from "alto-ui/folder";
-import { offered } from "../apps/install/offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "../shell/home/home-records";
 import { removalLock, removalOf } from "./remove-app";
@@ -642,15 +640,6 @@ export async function installOrUpdate(
   const here = match && (await appStillHere(match.id));
   if (here) return { app: await replaceBundle(here.id, bundle, source), updated: true };
   return { app: await installBundle(bundle, source), updated: false };
-}
-
-/**
- * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
- * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed whole only from a URL its sandbox can't read
- * (servedFrom).
- */
-export async function installFromUrl(url: string): Promise<AppSummary> {
-  return installFrom(new URL(url, location.href).href, { allowed: offered });
 }
 
 /**

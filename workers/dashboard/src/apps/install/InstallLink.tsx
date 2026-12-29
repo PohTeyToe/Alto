@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { installFromUrl } from "../../lib/apps";
+import { installFromUrl } from "../../lib/hosted";
 import { openApp } from "../../lib/files";
 import { openAt } from "../../lib/opening";
 import { addFromLink } from "./add-question";
