@@ -30,6 +30,7 @@ import { liveWorkerLink } from "./sharing/links";
 import { filesUnread } from "./listing/unread";
 import { ownCloudFolders, ownCloudTree } from "./listing/own-cloud";
 import { liveWorkersByHost } from "../runtime/live-workers/listing";
+import { nameKey } from "../../../../packages/protocol/src/file-names";
 
 /** An app file and the Home file it is, which never leaves the shell. */
 export interface Own {
@@ -78,14 +79,14 @@ async function ownFiles(did: string, known: boolean, files: readonly HomeFile[],
   );
 }
 
-/** A folder path as the app may write it ("/Work/Plans/"): its names, "/" between; case doesn't count. */
-const cleanFolder = (p: string) => p.split("/").map((s) => s.trim()).filter(Boolean).join("/").toLowerCase();
+/** A folder path as the app may write it ("/Work/Plans/"): its names, "/" between, as a folder tells them apart (nameKey). */
+const cleanFolder = (p: string) => nameKey(p.split("/").map((s) => s.trim()).filter(Boolean).join("/"));
 
 /** alto.files.list(): every one, or those in `folder` ("" the top), by name. */
 export function listOwn(own: readonly Own[], folder?: string): AppFile[] {
   const want = folder === undefined ? undefined : cleanFolder(folder);
   return own
-    .filter((o) => want === undefined || o.entry.folder.toLowerCase() === want)
+    .filter((o) => want === undefined || nameKey(o.entry.folder) === want)
     .map((o) => o.entry)
     .sort((a, b) => byName(a.name, b.name) || a.host.localeCompare(b.host));
 }
@@ -161,14 +162,14 @@ function appHomeFiles(
 
 /**
  * The cloud folder at `path` ("Work/Plans", "" the top), for an app that moves one of its own files: its id, or
- * undefined when the person has no such folder. Case doesn't count. Throws filesUnread while the cloud can't be read.
+ * undefined when the person has no such folder. Names as a folder tells them apart (nameKey). Throws filesUnread while the cloud can't be read.
  */
 export async function ownFolderId(path: string): Promise<string | undefined> {
   const want = cleanFolder(path);
   if (!want) return "";
   const { hostFolders, unread } = await ownCloudFolders();
   if (unread) throw filesUnread();
-  return hostFolders.find((f) => f.host === CLOUD && folderPath(hostFolders, f.id).toLowerCase() === want)?.id;
+  return hostFolders.find((f) => f.host === CLOUD && nameKey(folderPath(hostFolders, f.id)) === want)?.id;
 }
 
 /** The person's cloud folders, for a start page's Move to folder: each one's id and its path from the top, by path. */

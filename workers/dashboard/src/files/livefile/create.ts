@@ -3,6 +3,7 @@ import { loadAccount } from "../../account/session";
 import { LIVE_FILES, committed, req, store } from "../../platform/storage/db";
 import { personHere, personKnown } from "../../account/person-here";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, inCloud, unowned, whose, owned, sortRecent, unhide } from "./records";
+import { nameKey } from "../../../../../packages/protocol/src/file-names";
 
 type NewLiveFile = {
   kind?: "local" | "cloud";
@@ -75,9 +76,9 @@ export async function findOrCreateLiveFile(
 
 /** New's name for an app's next file: "<app> <n>", the first n from its count up that none of its files has. */
 function nextName(name: string, files: LiveFile[]): string {
-  const taken = new Set(files.map((g) => (g.title || name).toLowerCase()));
+  const taken = new Set(files.map((g) => nameKey(g.title || name)));
   let n = files.length + 1;
-  while (taken.has(`${name} ${n}`.toLowerCase())) n++;
+  while (taken.has(nameKey(`${name} ${n}`))) n++;
   return `${name} ${n}`;
 }
 

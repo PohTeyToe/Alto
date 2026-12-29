@@ -3,12 +3,14 @@ import { typedSegments } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../../../../packages/protocol/src/live-workers";
+import { keptForm, nameKey } from "../../../../packages/protocol/src/file-names";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
 // role in them and what is in Trash; this only places and names them. One Drive per person (owner.ts).
 //
 // Names work like a filesystem's: unique within a folder by name alone (no extension, no type; case doesn't
-// count), and files and folders share that namespace, since a path names either. Making a file never fails on
+// count, and neither does the Unicode form a name is written in: `key`), and files and folders share that namespace,
+// since a path names either. A name is kept composed (NFC), whatever form it came in. Making a file never fails on
 // its name: it takes the first free one of "Draw", "Draw (2)", "Draw (3)", … Renaming or moving onto a taken
 // name is refused (409 name-taken). A file in Trash holds no name; restoring it takes its name back, or the
 // next free one, in its folder. A deleted folder is remembered while a file in Trash was in it or below it (gone_folders),
@@ -93,9 +95,9 @@ export class DriveError extends Error {
 /** A name in a refusal's words, as Alto shows it. */
 const shown = (name: string) => fileName(name) ?? "Untitled";
 
-/** A name as a person may give it: one line, no "/", at most 120 characters. Throws DriveError bad-name. */
+/** A name as a person may give it: one line, no "/", at most 120 characters, in the form names are kept in. Throws DriveError bad-name. */
 function cleanName(raw: unknown): string {
-  const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  const name = typeof raw === "string" ? keptForm(raw).replace(/\s+/g, " ").trim() : "";
   if (!name) throw new DriveError("Give it a name.", "bad-name");
   if (name.length > DRIVE_LIMITS.name) throw new DriveError(`Names are at most ${DRIVE_LIMITS.name} characters.`, "bad-name");
   // eslint-disable-next-line no-control-regex
@@ -114,18 +116,27 @@ function cleanLook(raw: unknown): string | null {
 /** A name to start from that may not be clean (an app's name, a title): cleaned, or the fallback. */
 export function baseName(raw: unknown, fallback = "Untitled"): string {
   try {
-    return cleanName(typeof raw === "string" ? raw.replace(/[/\\]/g, "-").slice(0, DRIVE_LIMITS.name) : raw);
+    return cleanName(typeof raw === "string" ? keptForm(raw).replace(/[/\\]/g, "-").slice(0, DRIVE_LIMITS.name) : raw);
   } catch {
     return fallback;
   }
 }
 
-const key = (name: string) => name.toLowerCase();
+/**
+ * What a name is unique by in its folder, and read by in an address. A name kept before Dec 29, 2026 may be decomposed
+ * (a file from a Mac): it stays as it is until it is renamed, and is the same name as its composed form from then on.
+ */
+const key = nameKey;
+/**
+ * How a name in an address is looked for: as it was written first, then by `key`. So an address leads where it led
+ * before the two forms were one name, also where a folder got two names from then that differ in their form alone.
+ */
+const READ_BY = [(name: string) => name.toLowerCase(), key];
 
 /** A name without its ending, if it has one ("plan" of "plan.md"). The "(2)" of a next free name is none: "plan.md (2)" is a name of its own. */
 const bare = (name: string) => /^(.+)\.[^.\s]+$/.exec(name)?.[1];
 
-/** The first of "base", "base (2)", "base (3)", … that `taken` (lowercased names) doesn't hold. "Plan (2)" counts on from "Plan". */
+/** The first of "base", "base (2)", "base (3)", … that `taken` (names by `key`) doesn't hold. "Plan (2)" counts on from "Plan". */
 function freeName(base: string, taken: { has(name: string): boolean }): string {
   if (!taken.has(key(base))) return base;
   const stem = base.replace(/ \(\d+\)$/, "") || base;
@@ -167,6 +178,14 @@ export class Tree {
       sql.exec(`DROP TABLE IF EXISTS moved_folders`);
     }
     for (const col of ["color", "icon"]) if (!looks.has(col)) sql.exec(`ALTER TABLE folders ADD COLUMN ${col} TEXT`);
+    // An address is remembered as its names were written, lowercased (`path`), and found by its `key` (`path_key`) beside it.
+    for (const table of ["was_file", "was_folder"]) {
+      if (!sql.exec(`SELECT 1 FROM pragma_table_info(?) WHERE name = 'path_key'`, table).toArray().length) sql.exec(`ALTER TABLE ${table} ADD COLUMN path_key TEXT`);
+      sql.exec(`CREATE INDEX IF NOT EXISTS ${table}_path_key ON ${table} (path_key)`);
+      for (const { path } of sql.exec(`SELECT DISTINCT path FROM ${table} WHERE path_key IS NULL`).toArray() as { path: string }[]) {
+        sql.exec(`UPDATE ${table} SET path_key = ? WHERE path = ? AND path_key IS NULL`, key(path), path);
+      }
+    }
     sql.exec(`CREATE TABLE IF NOT EXISTS gone_folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, color TEXT, icon TEXT, went INTEGER NOT NULL)`);
   }
 
@@ -213,9 +232,9 @@ export class Tree {
     return { id: r.id as string, name: r.name as string, parent: r.parent as string, ...(r.color ? { color: r.color as string } : {}), ...(r.icon ? { icon: r.icon as string } : {}) };
   }
 
-  /** Whether this path (lowercased) is the address of a file they handed over: as it is, or but for an ending more. */
+  /** Whether this path (by `key`) is the address of a file they handed over: as it is, or but for an ending more. */
   #kept(path: string): "exact" | "ending" | undefined {
-    const is = (p: string) => this.sql.exec(`SELECT 1 FROM was_file WHERE kept = 1 AND path = ? LIMIT 1`, p).toArray().length > 0;
+    const is = (p: string) => this.sql.exec(`SELECT 1 FROM was_file WHERE kept = 1 AND path_key = ? LIMIT 1`, p).toArray().length > 0;
     if (is(path)) return "exact";
     const at = path.lastIndexOf("/") + 1;
     const name = bare(path.slice(at));
@@ -224,7 +243,7 @@ export class Tree {
 
   /** What is where a file they handed over was: its path, the file it is (none: a folder), and both in one (`place`). */
   #onKept(): { place: string; path: string[]; exact: boolean; file?: { app: string; id: string } }[] {
-    return this.sql.exec(`SELECT DISTINCT path FROM was_file WHERE kept = 1`).toArray().flatMap((r) => {
+    return this.sql.exec(`SELECT DISTINCT path_key AS path FROM was_file WHERE kept = 1`).toArray().flatMap((r) => {
       const names = (r.path as string).split("/");
       const last = names.pop()!;
       let folder: string | undefined = ROOT;
@@ -253,7 +272,7 @@ export class Tree {
     return out;
   }
 
-  /** The names `who` (a file's app and id, or a folder's id) can't have in a folder, lowercased: those in it (#inFolder), and those whose address is kept (#kept). */
+  /** The names `who` (a file's app and id, or a folder's id) can't have in a folder, by `key`: those in it (#inFolder), and those whose address is kept (#kept). */
   #taken(folder: string, who: { app?: string; id: string }): { has(name: string): boolean } {
     const here = this.#inFolder(folder, who);
     const at = this.#folderPath(folder).map(key);
@@ -271,7 +290,7 @@ export class Tree {
     return new DriveError(kept ? `A file you handed over had the address "${shown(name)}" ${where}, and keeps it. Pick another name.` : `There's already "${shown(name)}" ${where}.`, "name-taken", 409);
   }
 
-  /** The names in a folder, lowercased: its folders and the saved files in it that aren't in Trash, but `except` (app, id or folder id). */
+  /** The names in a folder, by `key`: its folders and the saved files in it that aren't in Trash, but `except` (app, id or folder id). */
   #inFolder(folder: string, except?: { app?: string; id: string }): Set<string> {
     const out = new Set<string>();
     for (const r of this.sql.exec(`SELECT id, name FROM folders WHERE parent = ?`, folder).toArray()) {
@@ -372,6 +391,11 @@ export class Tree {
     const name = auto ? freeName(wanted, taken) : wanted;
     // "Plan" again for "Plan (2)": it stays where it is, since then.
     if (name === f.name) return f;
+    // Written another way only (its case, or the form of its letters): its address is the same, so it has left none.
+    if (key(name) === key(f.name)) {
+      this.sql.exec(`UPDATE files SET name = ?, named = ? WHERE app = ? AND id = ?`, name, auto ? null : 1, app, id);
+      return this.get(app, id)!;
+    }
     if (!auto) this.#leaves(app, id);
     else {
       const left = this.#departure(app, id);
@@ -465,19 +489,19 @@ export class Tree {
   /** The address a file is about to leave. A draft has none. */
   #departure(app: string, id: string): Departure | undefined {
     const path = this.pathOf(app, id);
-    return path && { path: key(path.join("/")), since: JSON.stringify(this.#fileSince(app, id)), at: this.#step(), app, id };
+    return path && { path: path.join("/").toLowerCase(), since: JSON.stringify(this.#fileSince(app, id)), at: this.#step(), app, id };
   }
   /** Remembers the address a file is about to leave (MOVED). */
   #leaves(app: string, id: string, kept = false) {
     const left = this.#departure(app, id);
     if (!left) return;
-    this.sql.exec(`INSERT INTO was_file (path, since, at, app, id, kept) VALUES (?, ?, ?, ?, ?, ?)`, left.path, left.since, left.at, app, id, kept ? 1 : null);
+    this.sql.exec(`INSERT INTO was_file (path, path_key, since, at, app, id, kept) VALUES (?, ?, ?, ?, ?, ?, ?)`, left.path, key(left.path), left.since, left.at, app, id, kept ? 1 : null);
     this.#keepLast("kept IS NULL AND auto IS NULL", app, id, MOVED);
   }
   /** Remembers an address the app's own naming left (MOVED), while the file is here. */
   leftByApp({ path, since, at, app, id }: Departure) {
     if (!this.get(app, id)) return;
-    this.sql.exec(`INSERT INTO was_file (path, since, at, app, id, auto) VALUES (?, ?, ?, ?, ?, 1)`, path, since, at, app, id);
+    this.sql.exec(`INSERT INTO was_file (path, path_key, since, at, app, id, auto) VALUES (?, ?, ?, ?, ?, ?, 1)`, path, key(path), since, at, app, id);
     this.#keepLast("auto = 1", app, id, MOVED.byApp);
   }
   /** Of the departures `which` names, a file's last ones and the last of all stay. */
@@ -488,11 +512,11 @@ export class Tree {
 
   /** Remembers that a folder's path became another (MOVED), which it is by now. `since`: as it was before. */
   #folderLeft(id: string, was: string[], since: number[]) {
-    const [path, became] = [was, this.#folderPath(id)].map((names) => key(names.join("/"))) as [string, string];
-    if (path === became) return;
+    const [path, became] = [was, this.#folderPath(id)].map((names) => names.join("/").toLowerCase()) as [string, string];
+    if (key(path) === key(became)) return;
     const at = this.#step();
     this.sql.exec(`UPDATE folders SET since = ? WHERE id = ?`, at, id);
-    this.sql.exec(`INSERT INTO was_folder (path, since, at, became) VALUES (?, ?, ?, ?)`, path, JSON.stringify(since), at, became);
+    this.sql.exec(`INSERT INTO was_folder (path, path_key, since, at, became) VALUES (?, ?, ?, ?, ?)`, path, key(path), JSON.stringify(since), at, became);
     this.sql.exec(`DELETE FROM was_folder WHERE rowid NOT IN (SELECT rowid FROM was_folder ORDER BY at DESC LIMIT ?)`, MOVED.folders);
   }
 
@@ -521,9 +545,9 @@ export class Tree {
       if (out.size >= MOVED.perPath || steps-- <= 0) return;
       const there = (since: number[] | undefined, n = names.length) => (since ? since.length === n && since.every((s, i) => s < before[i]!) : before.every((b) => b === Infinity));
       const rows = (table: "was_file" | "was_folder", path: string[]) =>
-        this.sql.exec(`SELECT * FROM ${table} WHERE path = ? AND at > ?`, path.join("/"), after).toArray().map((r) => ({ ...r, at: r.at as number, since: r.since ? (JSON.parse(r.since as string) as number[]) : undefined }) as { at: number; since?: number[]; app: string; id: string; became: string; auto?: number | null });
+        this.sql.exec(`SELECT * FROM ${table} WHERE path_key = ? AND at > ?`, path.join("/"), after).toArray().map((r) => ({ ...r, at: r.at as number, since: r.since ? (JSON.parse(r.since as string) as number[]) : undefined }) as { at: number; since?: number[]; app: string; id: string; became: string; auto?: number | null });
       const files = rows("was_file", names).filter((r) => !!r.auto === auto && there(r.since));
-      const folders = names.slice(1).flatMap((_, i) => rows("was_folder", names.slice(0, i + 1)).filter((r) => there(r.since, i + 1)).map((r) => ({ at: r.at, under: i + 1, became: r.became.split("/") })));
+      const folders = names.slice(1).flatMap((_, i) => rows("was_folder", names.slice(0, i + 1)).filter((r) => there(r.since, i + 1)).map((r) => ({ at: r.at, under: i + 1, became: key(r.became).split("/") })));
       for (const r of [...files, ...folders].sort((a, b) => b.at - a.at)) {
         if ("under" in r) walk([...r.became, ...names.slice(r.under)], r.at, [...r.became.map(() => r.at + 1), ...before.slice(r.under).map((b) => Math.min(b, r.at))]);
         else out.set(`${r.app} ${r.id}`, { app: r.app, id: r.id });
@@ -674,19 +698,23 @@ export class Tree {
   }
   #find(segments: string[]): { app: string; id: string; name: string; at: number; rest: string[] } | undefined {
     let folder = ROOT;
-    for (let i = 0; i < segments.length; i++) {
+    next: for (let i = 0; i < segments.length; i++) {
       const seg = segments[i]!;
-      const sub = this.sql.exec(`SELECT id, name FROM folders WHERE parent = ?`, folder).toArray().find((x) => key(x.name as string) === key(seg));
-      if (sub) {
-        folder = sub.id as string;
-        continue;
-      }
-      const here = this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, folder).toArray();
-      const find = (name: string) => here.find((x) => key(x.name as string) === key(name));
       const dot = seg.lastIndexOf(".");
-      const r = find(seg) ?? (dot > 0 ? find(seg.slice(0, dot)) : undefined);
-      if (!r) return undefined;
-      return { app: r.app as string, id: r.id as string, name: r.name as string, at: i, rest: segments.slice(i + 1) };
+      const folders = this.sql.exec(`SELECT id, name FROM folders WHERE parent = ?`, folder).toArray();
+      let here: Record<string, unknown>[] | undefined;
+      for (const by of READ_BY) {
+        const find = (rows: Record<string, unknown>[], name: string) => rows.find((x) => by(x.name as string) === by(name));
+        const sub = find(folders, seg);
+        if (sub) {
+          folder = sub.id as string;
+          continue next;
+        }
+        here ??= this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL AND draft IS NULL`, folder).toArray();
+        const r = find(here, seg) ?? (dot > 0 ? find(here, seg.slice(0, dot)) : undefined);
+        if (r) return { app: r.app as string, id: r.id as string, name: r.name as string, at: i, rest: segments.slice(i + 1) };
+      }
+      return undefined;
     }
     return undefined;
   }

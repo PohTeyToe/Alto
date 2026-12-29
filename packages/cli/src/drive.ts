@@ -66,15 +66,19 @@ function folderPath(drive: Drive, id: string): string {
   return names.join("/");
 }
 
+/** What the cloud tells two names apart by: case doesn't count, nor the Unicode form a name is written in (a Mac's is decomposed). This package is packed alone, so the rule is written out here. */
+const nameKey = (name: string) => name.normalize("NFC").toLowerCase().normalize("NFC");
+
 const filePath = (drive: Drive, file: DriveFile) => [folderPath(drive, file.folder), file.name].filter(Boolean).join("/");
 
 const key = (path: string) =>
-  path
-    .split("/")
-    .map((s) => s.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join("/")
-    .toLowerCase();
+  nameKey(
+    path
+      .split("/")
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join("/"),
+  );
 
 /**
  * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path, else its name
@@ -86,7 +90,7 @@ function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
   if (byId) return byId;
   const byPath = live.filter((f) => key(filePath(drive, f)) === key(which));
   if (byPath.length === 1) return byPath[0]!;
-  const byName = live.filter((f) => f.name.toLowerCase() === which.trim().toLowerCase());
+  const byName = live.filter((f) => nameKey(f.name) === nameKey(which.trim()));
   if (byName.length === 1) return byName[0]!;
   if (byName.length > 1) throw new Usage(`${byName.length} of your files are called ${JSON.stringify(which)}: name one by its path or id (${byName.map((f) => f.id).join(", ")}).`);
   throw new Usage(

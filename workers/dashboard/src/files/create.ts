@@ -14,6 +14,7 @@ import { looksUp } from "../platform/telemetry/timing-watch";
 import { type FileHost, DEVICE } from "./location";
 import { liveFileForLiveWorker } from "./opening/open-file";
 import { beginsInPage } from "./drafts/guest-files";
+import { nameKey } from "../../../../packages/protocol/src/file-names";
 
 /**
  * Whether the app has nowhere to keep a file without an account: its files are LiveWorkers, and it moves none in that
@@ -101,7 +102,7 @@ export interface NewFileAt {
 export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt, { exact = false } = {}): Promise<string | null> {
   const found = looksUp();
   if (host === DEVICE) {
-    const same = (g: LiveFile) => !g.actor && !g.actors && liveFileTitle(g, app).toLowerCase() === name.toLowerCase();
+    const same = (g: LiveFile) => !g.actor && !g.actors && nameKey(liveFileTitle(g, app)) === nameKey(name);
     if (exact && name && (await liveFilesOf(app.id)).some(same)) throw new CloudError("name-taken", `There's already "${name}" here.`);
     const id = await newFile(app);
     if (name && id !== startId(app.id)) await updateLiveFile(id, { title: name });
