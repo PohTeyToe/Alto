@@ -1,8 +1,8 @@
 // Explore, the docs, the privacy policy and the terms as pages of the shell, under its bars and beside its sidebar: the landing
-// page's own code draws them (workers/dashboard/explore/explore.tsx), in the landing page's own styles. Those are its
-// files as they are, each kept inside this page's element (explore/scoped-css.ts), so they look here as they do there
+// page's own code draws them, in the landing page's own styles. Those are its
+// files as they are, each kept inside this page's element, so they look here as they do there
 // and restyle nothing else of the shell. The design system's dialogs over the page (search, cookies) go in this element
-// too (data-ds-root, explore/ds/index.ts).
+// too (data-ds-root).
 import "../../explore/in-shell.css";
 import "../../explore/ds/tokens.css?scoped";
 import "../../explore/ds/bundle.css?scoped";
@@ -81,7 +81,7 @@ export function Explore() {
   const close = () => (setOpen(false), setKept(null));
   const opened = open && info?.path === path;
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
-  // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture (shell/tabs/live-tab.tsx) it is in no page.
+  // Each of them starts at its top, but at a heading its link names, or on the way back where it was left: the shell's page is what scrolls. Drawn for its tab's picture it is in no page.
   const root = useRef<HTMLDivElement>(null);
   const places = useRef<Places>(null);
   useLayoutEffect(() => {

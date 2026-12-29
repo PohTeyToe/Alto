@@ -1,4 +1,4 @@
-// /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode (src/developer/dev-run.ts). The link it
+// /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode. The link it
 // prints is the only way in, but for the repository's own apps, which the dev server runs from here. It connects as it opens; where the browser blocks that, its fallback asks for a click.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/icon";
@@ -44,7 +44,7 @@ export function DevRun() {
   );
 }
 
-/** On the dev server, the repository's apps (developer/repo-apps.ts): a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
+/** On the dev server, the repository's apps: a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
 function Repository() {
   const [apps, setApps] = useState<RepoApp[]>([]);
   useEffect(() => void listRepoApps().then((list) => setApps(list.sort((a, b) => a.name.localeCompare(b.name))), failed), []);

@@ -13,8 +13,8 @@ import { Name } from "../components/file-name";
 import { ShellError } from "../platform/telemetry/shell-error";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
-// shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page
-// says all of it. /admin/passkey makes that passkey. The rules: workers/cloud/identity/accounts/admin-changes.ts.
+// shared with. An agent of theirs may have prepared it and handed them this link (the admin-share script), so the page
+// says all of it. /admin/passkey makes that passkey. The rules: the cloud's admin changes.
 
 type State = { step: "loading" } | { step: "ask" | "confirming"; view: AdminChangeView; failed?: string } | { step: "done" | "unsure"; view: AdminChangeView } | { step: "error"; message: string };
 

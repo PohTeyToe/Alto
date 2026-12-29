@@ -1,7 +1,7 @@
-// A person's page (/<handle>, path-open.tsx): their picture, their name and handle, and their files in the Alto cloud that
+// A person's page (/<handle>): their picture, their name and handle, and their files in the Alto cloud that
 // whoever looks may open, the last changed first. To the person that is all of them; to anyone else the ones shared with
 // them, which their own listing has already: the page asks for nothing more of anybody. The top of Alto's menu leads
-// here (shell/header/header-menus.tsx). A handle is told only to who is signed in, as an invite by handle is.
+// here. A handle is told only to who is signed in, as an invite by handle is.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { copyText } from "alto-ui/clipboard";
@@ -114,7 +114,7 @@ function Files({ handle, mine, known }: { handle: string; mine: boolean; known: 
   const [most, setMost] = useState(FILES);
   const files = useMemo(() => {
     if (!tree || tree instanceof Error) return [];
-    // A file's address starts with its owner's handle (lib/address.ts).
+    // A file's address starts with its owner's handle.
     const theirs = tree.files.filter((f) => f.host === CLOUD && !f.home && f.path?.startsWith(`/${handle}/`));
     return theirs.map((file) => ({ file, used: Math.max(file.at ?? 0, file.updated ?? 0) })).sort((a, b) => b.used - a.used);
   }, [tree, handle]);

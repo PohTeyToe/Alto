@@ -99,17 +99,17 @@ const AppInfo = lazy(() => import("../apps/info/app-info").then((m) => ({ defaul
 
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
- * (apps/catalog/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
- * offline), so a drag meanwhile doesn't drop it (saveLayout). shell/home/layout.ts LAST only says where some of them start. It is no
+ * (SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
+ * offline), so a drag meanwhile doesn't drop it (saveLayout). The layout's LAST only says where some of them start. It is no
  * list of what can be removed: every app can (removeIcons).
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
 /** How long Home waits, the first time in a browser, to know whose it is, and for someone who signs in, what they have on it. Its icons show then all the same. */
 const [WHOSE_MS, THEIRS_MS] = [1_500, 3_000];
-/** The build draws Home into the page for a first visit (src/first-home.tsx), as it is while nobody knows yet whose it is. */
+/** The build draws Home into the page for a first visit, as it is while nobody knows yet whose it is. */
 const FIRST_PICTURE = !!import.meta.env.ALTO_FIRST_HOME;
 
-/** Whether the person is on touch now (platform/browser/input-mode.ts): which gesture a toast names. */
+/** Whether the person is on touch now: which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
 
 /**
@@ -131,7 +131,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
  * Home: the person's apps, an icon and a name each. On a desktop the icons are a grid in rows from the top left; on a
  * phone it is a phone's home screen: the icons four to a row. Trash is Browse's.
  * The Files app (TUCKED), Agents, Developer and Settings have no icon here. Every app can be removed,
- * for good. A drag moves any icon among the others, and the layout is kept (shell/home/actions.ts setHomeLayout). A right-click or
+ * for good. A drag moves any icon among the others, and the layout is kept (setHomeLayout). A right-click or
  * a long press on the ground opens
  * Add's menu; on an icon, the icon's, or with several picked and it one of them, theirs.
  */
@@ -149,14 +149,14 @@ export function Dashboard() {
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
-  /** The files and folders on Home (shell/home/layout.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
+  /** The files and folders on Home (HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
-  /** What each file shown as a widget has to say under its frame (files/browser/file-widgets.tsx): shown, or can't be. */
+  /** What each file shown as a widget has to say under its frame: shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  /** Apps being removed (apps/records/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
+  /** Apps being removed: gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
   /** A pull down from the top, on a phone, is loading Home again: its skeleton stands for it meanwhile. */
@@ -202,7 +202,7 @@ export function Dashboard() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  // Who has the store's icon here: whoever the catalog loads for (workers/dashboard/store.ts).
+  // Who has the store's icon here: whoever the catalog loads for.
   const store = useStoreAccess();
   const storePlace = useStorePlace();
   // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
@@ -213,7 +213,7 @@ export function Dashboard() {
   }, [wantsStore]);
   const read = useAccount();
   const account = read.status;
-  // Whose Home it is, known before the sign-in is read where this browser knew it last (account/person-here.ts).
+  // Whose Home it is, known before the sign-in is read where this browser knew it last.
   const person = account === "signed-in" ? undefined : personHere();
   /** Back from a sign-in, and not read yet whose. */
   const signing = !person && (account === "loading" || isUnread(read)) && signingIn();
@@ -269,7 +269,7 @@ export function Dashboard() {
         (e: Error) => {
           if (stale) return;
           if (!(e instanceof StorageBlocked)) return setError({ title: e.message });
-          // Nothing is kept here (main.tsx says so): Home as it is with nothing on it yet.
+          // Nothing is kept here (the page says so as it starts): Home as it is with nothing on it yet.
           setApps((had) => had ?? new Map());
         },
       );
@@ -358,7 +358,7 @@ export function Dashboard() {
     takeRemoveFailure();
   }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
-  // Home became the person's from their other devices (shell/home/home-sync.ts): said once, with the way to the earlier one, in Customize.
+  // Home became the person's from their other devices: said once, with the way to the earlier one, in Customize.
   useEffect(() => {
     void earlierHome().then((e) => {
       if (!e?.untold) return;
@@ -368,7 +368,7 @@ export function Dashboard() {
     void tellFull().then((full) => full && setAlert({ id: Date.now(), text: "Home is full", detail: "What you added last is on this device alone. Take something off Home to make room" }), () => {});
   }, [kept]);
 
-  /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is (pages/share-open.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
+  /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is, its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
   const openerOfAccepted = () => {
     const open = goFromHere();
     return async (i: Invite, last: () => boolean) => {
@@ -449,7 +449,7 @@ export function Dashboard() {
     if (!entry) throw new Error("That app isn't here.");
     return storeApp(entry);
   }
-  /** Takes icons off Home, by their keys: hidden, or removed (shell/home/layout.ts says what each is). */
+  /** Takes icons off Home, by their keys: hidden, or removed (Home's layout says what each is). */
   function takeOff(ids: string[], off: typeof hideFromHome | typeof removeFromHome) {
     setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...ids] }));
     void off(ids).catch(fail);
@@ -497,7 +497,7 @@ export function Dashboard() {
     description: a.description,
   });
 
-  // The apps Home shows: every one the person has here (not one only opened, apps/records/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
+  // The apps Home shows: every one the person has here (not one only opened) but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
   // Chat is Alto's own, in the corner and the top bar, whether it is here yet or not; the app that is the store has the store's icon.
   const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY.id && !isExploreApp(a.bundleId) && !(store && a.bundleId === storePlace.did));
@@ -505,7 +505,7 @@ export function Dashboard() {
   const inSlot = slotKeys(homeApps);
   const names = iconNames(homeApps);
   const saved = renamed(kept, names);
-  /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps/records/remove.ts removeApp). */
+  /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (removeApp). */
   const leaving = (did: string) => !!copyOf([...(apps?.values() ?? [])].filter((a) => removing.has(a.id)), did);
   // The store's catalog, for the icons of its apps that aren't here (SLOTS).
   useEffect(() => {
@@ -524,9 +524,9 @@ export function Dashboard() {
     const id = icons.get(key)?.appId;
     return id ? apps?.get(id) : undefined;
   };
-  // Files and folders on Home (Browse's Add to Home; shell/home/layout.ts HomePin), each an icon as an app's: a file's is that
+  // Files and folders on Home (Browse's Add to Home; HomePin), each an icon as an app's: a file's is that
   // of its kind, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
-  // file is and when it was opened, or what a folder holds (home-sheets.tsx AppGrid).
+  // file is and when it was opened, or what a folder holds (AppGrid).
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
   /** A pin's name as it shows: a file's may be someone else's words. */
   const pinName = (pin: Pick<HomePin, "name">) => fileName(pin.name) ?? "File";
@@ -545,7 +545,7 @@ export function Dashboard() {
     if (!f) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
     return f;
   }
-  /** What a file runs as when Home shows it itself, as a widget (files/browser/file-widgets.tsx; files/opening/open-file.ts fileShown). */
+  /** What a file runs as when Home shows it itself, as a widget (fileShown). */
   async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
@@ -596,7 +596,7 @@ export function Dashboard() {
     });
   }
   // One of SLOTS that isn't here is the store's, for its members, until the first click adds it. Browse's entry is
-  // for everyone signed in (apps/catalog/public-apps.ts): signed out, Home starts with nothing on it.
+  // for everyone signed in: signed out, Home starts with nothing on it.
   for (const [key, did] of apps ? Object.entries(SLOTS) : []) {
     if (icons.has(key) || leaving(did)) continue;
     const entry = (store ? catalog?.find((c) => standInKeys(c.id).includes(key)) : undefined) ?? (key === "browse" && !guest && !asGuest ? catalogEntry(BROWSE_ENTRY) : undefined);
@@ -604,7 +604,7 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: entry.name, ours: isOurPlace(entry.id), icon: entry.icon, appKey: entry.id, description: entry.description, open: () => openFromStore(entry) });
   }
-  // The apps on the person's Home that only their other devices have (shell/home/home-sync.ts): each is added by its first open.
+  // The apps on the person's Home that only their other devices have: each is added by its first open.
   const away = new Map((saved.away ?? []).filter(({ app }) => !copyOf(homeApps, app.did) && !leaving(app.did)).map((a) => [a.key, a]));
   for (const [key, { app }] of away) {
     // One of SLOTS has its icon already, once the store's list is in.
@@ -627,8 +627,8 @@ export function Dashboard() {
   const byName = (keys: string[]) => [...keys].sort((a, b) => icons.get(a)!.name.localeCompare(icons.get(b)!.name));
   const layout = dragged ?? (view.sort === "name" ? byName(own) : own);
   // The icons that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
-  // and a drag on one of them moves. Every icon Home shows can be, as aiellie.apps' Apps has it
-  // (apps/apps/src/select.ts everyApp): an app, one that isn't here until its first open, one of the shell's own. None
+  // and a drag on one of them moves. Every icon Home shows can be, as aiellie.apps' Apps has it:
+  // an app, one that isn't here until its first open, one of the shell's own. None
   // can before it is known whose Home it is (asGuest).
   pickable.current = asGuest ? [] : layout.filter((id) => icons.has(id));
   // By their keys now: an app that finished installing has its own.
@@ -646,14 +646,14 @@ export function Dashboard() {
     void setHomeLayout(home).catch(fail);
   };
   // A file or a folder put on a guest's Home has its place from when it shows: an app that comes later goes after it.
-  // Signed in, home-sync.ts gives it one.
+  // Signed in, Home's sync gives it one.
   const unplaced = guest && begun && !dragged ? own.find((k) => pinOf(k) && !saved.order.includes(k)) : undefined;
   useEffect(() => {
     if (unplaced) saveLayout(own.filter((k) => !SHELL_KEYS.has(k) || saved.order.includes(k)));
   }, [unplaced]);
   /**
-   * Takes icons (the picked ones, or one's menu's) off Home, as aiellie.apps' Apps does (apps/apps/src/chosen.tsx
-   * every.hide): Browse has them and puts them back, and so does the toast.
+   * Takes icons (the picked ones, or one's menu's) off Home, as aiellie.apps' Apps does:
+   * Browse has them and puts them back, and so does the toast.
    */
   const hideIcons = (ids: string[]) => {
     const what = ids.some((id) => pinOf(id)) ? "item" : "app";
@@ -675,7 +675,7 @@ export function Dashboard() {
       const choose = pickable.current.includes(k) ? () => togglePick(k) : undefined;
       return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
-  /** What the tips' top tip has Home put up (shell/home/tips.tsx `shows`): its drop prompt, for Drop an app file. */
+  /** What the tips' top tip has Home put up (a tip's `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
   /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || !begun || reloading) && !error;
@@ -725,13 +725,13 @@ export function Dashboard() {
   });
 
   // The icon whose menu is open: the app it is when it is one here, and whether the menu is for all the picked ones
-  // (it is one of several), as aiellie.apps' Apps has it (apps/apps/src/menu.tsx).
+  // (it is one of several), as aiellie.apps' Apps has it.
   const menuKey = menu?.kind === "icon" ? (names.get(menu.key) ?? menu.key) : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
   const menuApp = menuKey ? appOf(menuKey) : undefined;
   /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the store) is not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
-  /** The file or folder it is, when it is one put on Home (shell/home/layout.ts HomePin). */
+  /** The file or folder it is, when it is one put on Home (HomePin). */
   const menuPin = menuKey ? pinOf(menuKey) : undefined;
   const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
@@ -811,9 +811,9 @@ export function Dashboard() {
       >
         {!apps || waiting ? null : view.show === "list" ? (
           // The same apps as rows in a card, each with what it does.
-          // Home's apps as a list (Customize), as aiellie.apps' Apps has it (apps/apps/src/app.css
-          // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
-          // over what it is in one muted line, and at its end the button that opens its menu (home-sheets.tsx AppList),
+          // Home's apps as a list (Customize), as aiellie.apps' Apps has it:
+          // in a column down the middle, as rows in one card. A row is the app's icon, its name
+          // over what it is in one muted line, and at its end the button that opens its menu (AppList),
           // there under the pointer or the keyboard, and always where there is no pointer to hover with.
           <div className="home-column [--row:36px] w-full max-w-160 my-0 mx-auto">
             <AppList items={iconsAt(layout)} />
@@ -823,9 +823,9 @@ export function Dashboard() {
           <AppGrid items={iconsAt(layout)} className={`${homeGrid} ${homeSwap}`} drag={asGuest ? undefined : drag} listRef={drag.grid} />
         )}
       </SkeletonReveal>
-      {/* The files shown as widgets, themselves: each frame over its widget's card (files/browser/file-widgets.tsx). */}
+      {/* The files shown as widgets, themselves: each frame over its widget's card. */}
       <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
-      {/* Only with no icon on the page, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets
+      {/* Only with no icon on the page, as aiellie.apps' Apps says it: how one gets
           here, what makes one, and Browse, which has what was taken off Home. It says an app file
           can be dropped here: the tips' Drop an app file points at it, so it is there for that tip too. */}
       {apps && !waiting && (onPage === 0 || tipShows === "drop") && (
@@ -835,7 +835,7 @@ export function Dashboard() {
         <div className="home-empty absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center pointer-events-none [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] [&_p]:m-0 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-center [&>div]:gap-2 [&>div]:pointer-events-auto motion-reduce:[animation:none]!">
           <p>Drop an app file here</p>
           <div>
-            {/* As high as the kit's outline button (packages/ui/src/kit/kit.css .outline-btn). */}
+            {/* As high as the kit's outline button (.outline-btn). */}
             <Button outlined className={emptyButton} onClick={add.start}>
               Create
             </Button>
@@ -849,7 +849,7 @@ export function Dashboard() {
 
       {marquee.rect && <div className={marqueeBand} style={marquee.rect} aria-hidden />}
       {/* Once the band or the drag lets go, so it isn't in their way: how many are picked, what is done with them, and
-          what lets them go, as aiellie.apps' Apps has it (apps/apps/src/chosen.tsx): Home in words, the
+          what lets them go, as aiellie.apps' Apps has it: Home in words, the
           rest as icons. */}
       {selected.length > 0 && !marquee.rect && !dragging && (
         <SelectBar ids={selected}>
@@ -881,7 +881,7 @@ export function Dashboard() {
           {store && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}><FileName name={storePlace.name} ours={storePlace.ours} /></MenuItem>}
           {storeHidden && <MenuItem icon="home-01" onClick={() => putBack([STORE_ID])}>Show {storePlace.name} on Home</MenuItem>}
-          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (shell/panels/more-panel.tsx). */}
+          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (Customize). */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}

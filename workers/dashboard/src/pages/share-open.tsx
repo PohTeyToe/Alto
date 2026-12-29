@@ -44,7 +44,7 @@ import { appHash } from "../apps/bundles/bytes";
 // someone signed in who holds a link that works hears it; signed out, the page names the app alone.
 // Joining is the person's yes, asked here and joined by the shell (never by the app, which the cloud refuses): then
 // the app opens on it, and its own join with the link's key (liveWorkers.launched()) is answered as done
-// (runtime/live-workers/sharing.ts noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
+// (noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
 // in Recent, or the one this device already has, and opens in a tab. No
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the
@@ -61,8 +61,8 @@ type Allowed = (did: string) => Promise<void>;
 const JUST_NOW_MS = 60_000;
 
 /**
- * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next
- * feed's when one's can't be got, read by range from its URL where it can be (src/apps/install/install-hosted.ts), else downloaded
+ * The app by its DID (fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next
+ * feed's when one's can't be got, read by range from its URL where it can be, else downloaded
  * straight from its host (which must send CORS).
  */
 function fromFeed(did: string, link: string, allowed: Allowed): Promise<AppSummary | undefined> {
@@ -101,18 +101,18 @@ async function linkedApp(did: string, build: { src: string; hash?: string }, lin
 /**
  * The app a link names, ready to run: the copy on this device (updated first
  * when the cloud holds a newer build), else a verified bundle from the cloud
- * or the publisher's feed, cached out of sight (its file goes to Recent). `allowed`: whether the link may bring it
- * (offered.ts): `offered` for one that names the app alone or a file nobody owns, `offeredWith` its file, `alreadyOffered`
+ * or the publisher's feed, cached out of sight (its file goes to Recent). `allowed`: whether the link may bring it:
+ * `offered` for one that names the app alone or a file nobody owns, `offeredWith` its file, `alreadyOffered`
  * once a host said the file is this person's. `newest`: the hint is no link's word but the cloud's of just now
  * (resolvePath), so it is the newest build it holds, and isn't asked for again.
  */
 export async function appForLink(linked: string, linkedHint: string | undefined, link: string, allowed: (did: string) => Promise<void>, newest = false): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
-  // A link to an app's old DID (from before a move: did-moves.ts) opens the app as it moved; its hint names an old build.
+  // A link to an app's old DID (from before a move) opens the app as it moved; its hint names an old build.
   const did = (await movedApp(linked)).did;
   const hint = did === linked ? linkedHint : undefined;
   let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
   // The newest build the cloud holds beats an older hint (links outlive builds). One signed as the DID this copy is still
-  // to move to isn't its to run: the move brings it (did-moves.ts).
+  // to move to isn't its to run: the move brings it.
   const ask = async () => {
     const held = await latestCloudBundle(did);
     return held?.did && held.did !== did ? undefined : held;
@@ -177,7 +177,7 @@ export function ShareOpen() {
     const page = cleanAppPath(`/${window.location.hash}`);
     return page ? { address: true as const, page } : null;
   });
-  // Back from sign-in, main.tsx has already put back the #k the redirect dropped.
+  // Back from sign-in, the page's start has already put back the #k the redirect dropped.
   const [{ key, link }] = useState(() => {
     return {
       key: /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1],

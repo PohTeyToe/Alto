@@ -1,6 +1,6 @@
 // Trash (/trash): the files the person deleted, and their agent sessions that ended, each with its days left, a page of the shell's own as well
 // as a place in Browse. A row has Put back and Delete forever; Empty Trash deletes them all. Only the Alto cloud keeps a
-// Trash, for 30 days (packages/protocol/src/live-workers.ts). "trash" is a reserved handle.
+// Trash, for 30 days. "trash" is a reserved handle.
 import { daysLeft, goesForGood, sharesAgain, TRASH_ABOUT } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";

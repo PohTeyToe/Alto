@@ -33,11 +33,11 @@ const CreateAppDialog = lazy(() => import("../apps/create-app-dialog"));
 const AppFileDialog = lazy(() => import("../components/app-file-dialog"));
 
 /**
- * An app being made, in panels (components/panels.tsx). /dev/<id> is one app open to work on, running (dev-workspace.tsx),
+ * An app being made, in panels. /dev/<id> is one app open to work on, running,
  * with its code in the right panel and its logs in the bottom one: a draft, or an installed app to look at, itself running
  * beside the files of its build, read-only. An app's menu and its dialogs are here. There is no sidebar of its own: Alto's
- * has Chat, and the drafts in its Recents (nav-sidebar.tsx); the drafts are in Browse too, and the repository's apps on
- * /dev/run (dev-run.tsx). One Chat makes opens beside its conversation instead (draft-beside.tsx). A gooey plus beside the assistant has Add and Quick open.
+ * has Chat, and the drafts in its Recents; the drafts are in Browse too, and the repository's apps on
+ * /dev/run. One Chat makes opens beside its conversation instead. A gooey plus beside the assistant has Add and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();
@@ -173,7 +173,7 @@ export function Dev() {
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
   const homeMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "home", id: appId });
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
-  // What is in front, for the assistant beside it (agents/assistant/assistant.ts).
+  // What is in front, for the assistant beside it.
   const by = JSON.stringify([app?.madeBy, app?.letIn]);
   useEffect(() => {
     if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, madeBy: app.madeBy, letIn: app.letIn } });

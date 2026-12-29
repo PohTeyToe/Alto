@@ -1,4 +1,4 @@
-// The app Chat is making, beside the conversation it is made in (layout.tsx draftBeside): the app running in the kit's
+// The app Chat is making, beside the conversation it is made in (draftBeside): the app running in the kit's
 // WebPreview, whose plus opens its code or its logs in a tab beside it. On a wide screen it has the right half at first, and
 // a drag of its edge sizes it, as the arrow keys do. A narrower one has room for one of them: the conversation, until its
 // card there is pressed. The app runs on either way, since the assistant reads what it logs.
@@ -53,7 +53,7 @@ export function DraftBeside({ id, tab, wide, open, onHide }: { id: string; tab: 
       inert={hidden}
     >
       {wide && <style>{`.app-host .app-pane[data-app-id="${CSS.escape(tab)}"]{right:${width}}`}</style>}
-      {/* `panel-edge`: while it is dragged no app's frame takes the pointer (layout.tsx). */}
+      {/* `panel-edge`: while it is dragged no app's frame takes the pointer (the shell's layout). */}
       {wide && (
         <div
           className={`panel-edge ${panelHandle} [&.panel-handle]:absolute hover:before:opacity-100 inset-y-0 left-0 cursor-col-resize touch-none`}
@@ -100,7 +100,7 @@ const MORE = { code: { label: "Code", icon: SourceCodeIcon }, logs: { label: "Lo
 type More = keyof typeof MORE;
 type Tab = More | "app";
 
-/** The app in the kit's small browser. Where it was is kept here: its frame's own history is the shell's (sandbox.ts onLocation). */
+/** The app in the kit's small browser. Where it was is kept here: its frame's own history is the shell's (onLocation). */
 function Browser({ app, end }: { app: DevApp; end: ReactNode }) {
   /** The tabs beside it, as they were left on this device, for the draft that was looked at last. */
   const [kept, setKept] = useKept("alto:draft-tabs", { id: "", open: [] as More[], tab: "app" as Tab });

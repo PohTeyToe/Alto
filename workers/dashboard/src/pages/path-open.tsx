@@ -32,14 +32,14 @@ function decodedOnce(path: string): string | undefined {
 // answer; anyone else gets the same "nothing here" as for a path that names nothing. The file then opens like
 // a share link without a key (/a/<DID>/<id>?h=<build>): ShareOpen gets the app if this device lacks it, makes
 // the live file and opens it in a tab. The path is only an address: rename or move the file and it changes.
-// A handle alone is the person's page (person.tsx).
+// A handle alone is the person's page.
 export function PathOpen() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const account = useAccount();
   const { named, signInLabel } = useCloudSignIn();
   const [error, setError] = useState<string | null>(null);
-  // An open cloud file's own address (src/shell/tabs/navigation/addresses.ts): its tab.
+  // An open cloud file's own address: its tab.
   const tab = tabAt(pathname)?.id;
   const address = !tab && isAddress(pathname);
 

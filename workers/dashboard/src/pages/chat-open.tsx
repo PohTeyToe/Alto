@@ -20,7 +20,7 @@ import { toldAssistant, toldTo } from "../agents/assistant/told";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
 
-/** Where the last opening is kept (last-opened.ts). */
+/** Where the last opening is kept (noteOpened). */
 const CHAT = "/chat";
 
 export function ChatOpen() {
@@ -51,7 +51,7 @@ export function ChatOpen() {
       again.current?.opens(actor);
       noteOpened(CHAT, actor && assistant!.own ? { did: app.bundleId, actor } : undefined);
       if (!id) return;
-      // Chat's page there asks for it (told.ts).
+      // Chat's page there asks for it.
       if (assistant!.own && !thread) toldTo(id);
       openAt({ id, path: thread && assistant!.own ? `/c/${thread}` : "/" }, (to) => navigate(to, { replace: true }));
     })().catch((e: unknown) => !gone && (again.current?.stop(), setProblem(e instanceof Error ? e.message : String(e))));

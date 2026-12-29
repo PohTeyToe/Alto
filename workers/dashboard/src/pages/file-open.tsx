@@ -11,7 +11,7 @@ import { FILE_ID_RE, FILE_KEY_RE, GC_DAYS } from "../files/livefile/protocol";
 import { appForLink } from "./share-open";
 import { pageWait, shareOpen } from "../components/looks";
 
-// A live file link: /f/<id>#k=<key> (src/files/livefile/protocol.ts).
+// A live file link: /f/<id>#k=<key>.
 //
 // No sign-in and no owner: the key in the #fragment is the capability. The
 // file names its app; this device gets the app like any link (ShareOpen's
@@ -22,7 +22,7 @@ export function FileOpen() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  // Back from a sign-in, main.tsx has already put back the #k the redirect dropped.
+  // Back from a sign-in, the page's start has already put back the #k the redirect dropped.
   const [key] = useState(() => /^#k=([A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1]);
 
   useEffect(() => {

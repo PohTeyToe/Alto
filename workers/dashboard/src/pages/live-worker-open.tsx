@@ -14,7 +14,7 @@ import { hostInSentence } from "../files/location";
 import { installRef } from "../files/file-app";
 
 // A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `alto host new` prints it and as an
-// agent or another device knows a file. /apps/ otherwise names this device's live file (src/shell/tabs/navigation/location.ts), which a
+// agent or another device knows a file. /apps/ otherwise names this device's live file, which a
 // LiveWorker id never is, so the link opens here as Home and the Files app open a host's file: this device's live file
 // for it (made the first time, its app got from what the host names when it isn't here), then its tab, on the link's
 // page. A host this shell isn't signed in to is offered to add (back here after); the cloud, to sign in.
