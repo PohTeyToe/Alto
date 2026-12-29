@@ -49,24 +49,22 @@ export function createAppLog(log: (line: string) => void) {
 export function printableError(e: unknown): string {
   const seen = new Set<Error>();
   let result = "";
-  while (e instanceof Error) {
-    if (seen.has(e)) return result + "[circular cause]";
-    if (seen.size >= LOG_ERRORS) return result + "[further causes omitted]";
-    seen.add(e);
-    const { message, stack = "", cause } = e;
-    const text = stack.includes(message)
-      ? stack.replace(message, () => printable(message))
-      : printable(`${String(e)} ${stack}`);
-    result += text.split("\n").map(printable).join("\n");
-    if (cause === undefined) return result;
-    result += "\ncaused by ";
-    e = cause;
-  }
-  let value: string;
   try {
-    value = String(e);
+    while (e instanceof Error) {
+      if (seen.has(e)) return result + "[circular cause]";
+      if (seen.size >= LOG_ERRORS) return result + "[further causes omitted]";
+      seen.add(e);
+      const { message, stack = "", cause } = e;
+      const text = stack.includes(message)
+        ? stack.replace(message, () => printable(message))
+        : printable(`${String(e)} ${stack}`);
+      result += text.split("\n").map(printable).join("\n");
+      if (cause === undefined) return result;
+      result += "\ncaused by ";
+      e = cause;
+    }
+    return result + printable(String(e));
   } catch {
     return result + "[unprintable value]";
   }
-  return result + printable(value);
 }
