@@ -21,7 +21,6 @@ import crypto from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter } from "../../app-bundle/src/pack.ts";
 import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
@@ -34,7 +33,7 @@ import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn, 
 import { devKey, devKeyFile, keygen, multikey, publicKeyOf, readKey, resolveDid, signBundle } from "./keys.mjs";
 import { checkBuilds, checkDidCors, checkDidFloor, declaredDid, feedUrls, isBuild, nextFromFeeds, readManifest, signFor, stamped, wbnManifest } from "./releases.mjs";
 import { feedsIn, innerHash, keepCount, label, promote, prune, pruneFeeds, readFeed, sameEntry, sortEntries, writeFeed } from "./feeds.mjs";
-import { appRoot, isNext, nextBuilt, pack, slotFor } from "./build-output.mjs";
+import { appRoot, build, pack, slotFor } from "./build-output.mjs";
 import { secrets } from "./server-env.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
@@ -67,63 +66,6 @@ function findToken(flag) {
   die("No token. Pass --token, set ALTO_TOKEN, or put it in .alto-token in this folder (Alto's dev server writes one at its repo's root).");
 }
 
-function run(cmd, args, cwd, env) {
-  console.error(`$ ${[cmd, ...args].join(" ")}`);
-  execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
-}
-
-let adapterPath;
-/**
- * @alto-os/sdk's Next.js adapter for the app in `dir`: in an Alto checkout, built from its source first (once a
- * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
- */
-function nextAdapter(dir) {
-  if (existsSync(resolve(repo, "packages/sdk/src/next/adapter.ts"))) {
-    if (!adapterPath) {
-      run("pnpm", ["client:build"], repo);
-      adapterPath = resolve(repo, "packages/sdk/dist/next.js");
-    }
-    return adapterPath;
-  }
-  try {
-    return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
-  } catch {
-    die(`${dir} has no @alto-os/sdk to build it for Alto with: add it (npm i -D @alto-os/sdk).`);
-  }
-}
-
-/** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
-function build(dir) {
-  const pkgPath = join(dir, "package.json");
-  if (existsSync(pkgPath)) {
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-    if (isNext(dir, pkg)) {
-      const bin = join(dir, "node_modules/.bin/next");
-      const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
-      // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), ALTO_OUT: join(dir, "node_modules/.alto/next.wbn") });
-      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.alto/next.json).`);
-    }
-    if (pkg.scripts?.build) {
-      const pm = existsSync(join(dir, "pnpm-lock.yaml"))
-        ? "pnpm"
-        : existsSync(join(dir, "yarn.lock"))
-          ? "yarn"
-          : existsSync(join(dir, "bun.lockb")) || existsSync(join(dir, "bun.lock"))
-            ? "bun"
-            : "npm";
-      run(pm, ["run", "build"], dir);
-      return;
-    }
-  }
-  // Example apps in the Alto repo have a vite.config.ts and use the repo's Vite.
-  const config = ["vite.config.ts", "vite.config.js", "vite.config.mjs"]
-    .map((f) => join(dir, f))
-    .find(existsSync);
-  const vite = resolve(repo, "node_modules/vite/bin/vite.js");
-  if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
-}
-
 function appUrl(opts) {
   return (opts.url ?? process.env.ALTO_URL ?? "http://localhost:10031").replace(/\/+$/, "");
 }
@@ -139,7 +81,7 @@ async function load(target, opts) {
     const manifest = isSigned(bytes) ? undefined : wbnManifest(bytes);
     return { path, bytes, slot: basename(path).replace(/\.wbn$/i, ""), declared: declaredDid(manifest), manifest };
   }
-  const root = (opts.build && build(path)) || appRoot(path);
+  const root = (opts.build && build(path, repo)) || appRoot(path);
   const bytes = pack(root, isBuildOutput(root, path));
   // Here and not in pack: `alto secrets` packs a build only to read its DID.
   const reader = readWbn(bytes);

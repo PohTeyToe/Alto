@@ -1,22 +1,81 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { createRequire } from "node:module";
+import { basename, join, relative, resolve } from "node:path";
 import { packFiles } from "../../app-bundle/src/pack.ts";
 import { packedFolder, readPage } from "../../app-bundle/src/pack-walk.ts";
 import { die, typedIn } from "./arguments.mjs";
 
 /** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/. */
-export function isNext(dir, pkg) {
+function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
 
 /** The app folder the last Next build for Alto in `dir` named (node_modules/.alto/next.json), if it is still there. */
-export function nextBuilt(dir) {
+function nextBuilt(dir) {
   try {
     const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.alto/next.json"), "utf8"));
     return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
   } catch {
     return undefined;
   }
+}
+
+function run(cmd, args, cwd, env) {
+  console.error(`$ ${[cmd, ...args].join(" ")}`);
+  execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
+}
+
+let adapterPath;
+/**
+ * @alto-os/sdk's Next.js adapter for the app in `dir`: in an Alto checkout, built from its source first (once a
+ * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
+ */
+function nextAdapter(dir, repo) {
+  if (existsSync(resolve(repo, "packages/sdk/src/next/adapter.ts"))) {
+    if (!adapterPath) {
+      run("pnpm", ["client:build"], repo);
+      adapterPath = resolve(repo, "packages/sdk/dist/next.js");
+    }
+    return adapterPath;
+  }
+  try {
+    return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
+  } catch {
+    die(`${dir} has no @alto-os/sdk to build it for Alto with: add it (npm i -D @alto-os/sdk).`);
+  }
+}
+
+/** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
+export function build(dir, repo) {
+  const pkgPath = join(dir, "package.json");
+  if (existsSync(pkgPath)) {
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    if (isNext(dir, pkg)) {
+      const bin = join(dir, "node_modules/.bin/next");
+      const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
+      // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
+      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir, repo), ALTO_OUT: join(dir, "node_modules/.alto/next.wbn") });
+      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.alto/next.json).`);
+    }
+    if (pkg.scripts?.build) {
+      const pm = existsSync(join(dir, "pnpm-lock.yaml"))
+        ? "pnpm"
+        : existsSync(join(dir, "yarn.lock"))
+          ? "yarn"
+          : existsSync(join(dir, "bun.lockb")) || existsSync(join(dir, "bun.lock"))
+            ? "bun"
+            : "npm";
+      run(pm, ["run", "build"], dir);
+      return;
+    }
+  }
+  // Example apps in the Alto repo have a vite.config.ts and use the repo's Vite.
+  const config = ["vite.config.ts", "vite.config.js", "vite.config.mjs"]
+    .map((f) => join(dir, f))
+    .find(existsSync);
+  const vite = resolve(repo, "node_modules/vite/bin/vite.js");
+  if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
 /** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
