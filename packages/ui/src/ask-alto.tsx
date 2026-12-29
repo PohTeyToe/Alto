@@ -2,13 +2,14 @@
 // right corner, and once it is pressed a card of glass there, after Registry's Chat panel: its eyes over the chat's name, what was said in bubbles, and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
 // it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline, Design), and it goes by
-// the app's name, as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
+// the app's name (app-name.ts), as Alto's own assistant beside it is the one called Ask Alto. An app that says `more` has the whole of it: the
 // chats from before in its title's menu, a menu of how it answers, and a card that is dragged anywhere, by its edges to another size, or is a panel beside the page.
 import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowDownRight01Icon, ArrowUp02Icon, BrainIcon, Cancel01Icon, CpuIcon, Delete02Icon, HandGrabIcon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, PictureInPictureOnIcon, PreferenceHorizontalIcon, SidebarRightIcon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
 import { agoShort } from "./ago";
+import { useAppName } from "./app-name";
 import { assistantLook, MAKERS, MODELS, setAssistantLook, THINKING, useAssistantLook, type AssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
@@ -38,11 +39,11 @@ export type Offers = {
   pick: (row: SignRow, byButton: boolean) => { words?: string; give?: { name: string; read: () => Given | Promise<Given> }; then?: () => void } | undefined;
 };
 /**
- * `app`: the app's name. `about`: a line on what it is for, over a few things to ask first (`starts`). `placeholder`: the field's. `useOffers`: a
+ * `about`: a line on what it is for, over a few things to ask first (`starts`). `placeholder`: the field's. `useOffers`: a
  * hook, what the "@" menu has for what was `typed` after it (undefined: it is closed), `first` before the rest. Without it an
  * "@" is only a sign, and the plus picks files.
  */
-type Words = { app: string; about: string; starts: string[]; placeholder: string };
+type Words = { about: string; starts: string[]; placeholder: string };
 type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
 const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: () => null, pick: () => undefined };
 const useNothing: UseOffers = () => NOTHING;
@@ -58,12 +59,14 @@ export function useDocked(assistant: Assistant, room: boolean): boolean {
   return open && room && !!panel;
 }
 
-export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, placeholder, useOffers = useNothing, more }: { assistant: Assistant; useOffers?: UseOffers; more?: More } & Words) {
+export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers = useNothing, more }: { assistant: Assistant; useOffers?: UseOffers; more?: More } & Words) {
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
   const news = useAssistant(assistant, (a) => a.news);
-  const name = `Ask ${app}`;
+  // Without the name for the moment before it is read.
+  const app = useAppName();
+  const name = `Ask ${app}`.trim();
   // The keyboard goes where the chat's new shape is, after a key; a press of the mouse leaves it be.
   const focus = useRef(false);
   const bubble = useRef<HTMLButtonElement>(null);
@@ -79,7 +82,7 @@ export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, pl
   }, [open]);
   if (!open)
     return (
-      <Tip label={busy ? `${app} is working` : name} side="left">
+      <Tip label={busy ? (app ? `${app} is working` : "Working") : name} side="left">
         <AgentDots ref={bubble} pill looking={busy} className="chat-bubble" label={busy ? `${name}: working` : news ? `${name}: answered` : name} onClick={() => assistant.set({ open: true, news: false })}>
           {(busy || news) && <span className="chat-news">{busy && <span className="spin chat-spin" />}</span>}
         </AgentDots>
@@ -125,7 +128,7 @@ export const AskAlto = memo(function AskAlto({ assistant, app, about, starts, pl
         </div>
       </header>
       <Messages assistant={assistant} about={about} starts={starts} />
-      <Composer assistant={assistant} app={app} placeholder={placeholder} useOffers={useOffers} more={more} moved={moved} />
+      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} more={more} moved={moved} />
       {docked && <PanelSize name={name} width={more!.panel!.width} usually={PANEL} most={more!.panel!.most} onWidth={(wide) => setAssistantLook({ wide })} />}
       {loose && EDGES.map((edge) => <div key={edge} className="chat-edge" data-edge={edge} aria-hidden {...drag.edge(edge)} />)}
     </section>
@@ -428,7 +431,8 @@ const chipOf = (f: Given, i: number): ComposerFile => ({
 const UPLOAD: SignRow[] = [{ kind: "upload", label: "Upload a file", icon: Upload01Icon, about: "A picture or text", group: "" }];
 
 /** What is attached, over the field, as tall as its words up to a few lines, between the plus and what dictates and sends, or stops what is being answered. */
-function Composer({ assistant, app, placeholder, useOffers, more, moved }: { assistant: Assistant; app: string; placeholder: string; useOffers: UseOffers; more?: More; moved: boolean }) {
+function Composer({ assistant, placeholder, useOffers, more, moved }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More; moved: boolean }) {
+  const app = useAppName();
   const words = useAssistant(assistant, (a) => a.words);
   const files = useAssistant(assistant, (a) => a.files);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -563,7 +567,7 @@ function Composer({ assistant, app, placeholder, useOffers, more, moved }: { ass
           <textarea
             ref={field}
             rows={1}
-            aria-label={`Message to ${app}`}
+            aria-label={app ? `Message to ${app}` : "Message"}
             placeholder={hearing ? "Listening" : placeholder}
             enterKeyHint="send"
             value={words}

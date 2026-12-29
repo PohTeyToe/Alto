@@ -173,7 +173,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
         </SkeletonReveal>
       )}
       <Bar open={state && { file: worker.id, text: () => [...state.notes].reverse().map((note) => note.text).join("\n\n"), canEdit, people, run, onCopied: () => setToasts([{ id: Date.now(), text: "Copied", good: true }]) }} />
-      {state && <AskAlto app="Baseline" assistant={assistant} {...(canEdit ? WRITES : READS)} />}
+      {state && <AskAlto assistant={assistant} {...(canEdit ? WRITES : READS)} />}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>

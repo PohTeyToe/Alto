@@ -190,9 +190,9 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; about?: string; typed?:
   { kind: "app", label: "App", icon: LayoutTemplateIcon, about: "A page of another app, live", group: "Advanced" },
   { kind: "media", label: "File", icon: Attachment01Icon, group: "Media" },
 ];
-/** What the "/" menu offers before the blocks: things the page does. */
+/** What the "/" menu offers before the blocks: things the page does. Ask has the app's name after it. */
 const DOES: { kind: "assistant" | "page" | "link" | "templates" | "mention" | "highlight" | "comment" | keyof typeof TAKES; label: string; icon: AnyIcon; about?: string; group: Group; find?: string }[] = [
-  { kind: "assistant", label: "Ask Pages", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ask alto ai assistant chat help generate prompt" },
+  { kind: "assistant", label: "Ask", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ask alto ai assistant chat help generate prompt" },
   { kind: "page", label: "Page", icon: FileAddIcon, about: "A new page inside this one", group: "Pages", find: "subpage new" },
   { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
   { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
@@ -1641,7 +1641,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   // An app's page can't be picked here yet: an agent's edit makes one, or an app fence in pasted Markdown.
   // A sandbox page's components are rows of it, each an example that starts with its name.
   const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
-  const offered = [...components, ...KINDS, ...DOES].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+  const offered = [...components, ...KINDS, ...DOES.map((d) => (d.kind === "assistant" ? { ...d, label: `${d.label} ${name}`.trim() } : d))].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
   type Offer = ((typeof DOES)[number] | (typeof KINDS)[number] | Tag) & { text?: string; href?: string };
   const typed = slash?.sign === "@" ? slash.query.trim().toLowerCase() : undefined;
   /** What outside Pages there is to link to, by name. `ask`: Alto may ask the person now. */
@@ -2273,7 +2273,6 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         </button>
       </Tip>
       <AskAlto
-        app="Pages"
         assistant={assistant}
         about={writes ? "Ask about this page, or say what to write or change." : "Ask about this page."}
         starts={STARTS[!writes ? "read" : blank ? "blank" : "written"]}
