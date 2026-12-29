@@ -55,7 +55,7 @@ export async function takeWarmedInfo(app: BackendApp, path: string): Promise<Res
     return undefined;
   }
   const buffered = await hit.promise;
-  warmedInfo.delete(key);
+  if (warmedInfo.get(key) === hit) warmedInfo.delete(key);
   if (hit.dropped || !buffered) return undefined;
   return new Response(buffered.body, { status: buffered.status, statusText: buffered.statusText, headers: buffered.headers });
 }
