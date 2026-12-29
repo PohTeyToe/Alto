@@ -1139,7 +1139,7 @@ function binary(op: string, a: Value, b: Value): Value {
 }
 
 /**
- * Calls `see` with the values of an aggregate's arguments, until it answers an error: a reference's (a cell, a range)
+ * Calls `see` with the values of an aggregate's arguments, until it answers an error: a valid reference's (a cell, a range)
  * as they are (`ref`), its empty cells left out, column by column or (`byRow`, as text joins them) row by row; any
  * other argument's, as computed. Answers the error that stopped it.
  */
@@ -1148,7 +1148,7 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
     let out: SheetError | void = undefined;
     if (n.k === "range") {
       const g = n.g;
-      if (g.r1 < 0 || g.r2 >= MAX_ROWS || g.c2 >= MAX_COLS) out = see(offSheet(g.r1 < 0 ? g.r1 : g.r2, g.c2), true);
+      if (g.r1 < 0 || g.r2 >= MAX_ROWS || g.c2 >= MAX_COLS) out = see(offSheet(g.r1 < 0 ? g.r1 : g.r2, g.c2), false);
       else if (!byRow)
         out = run.rows.each(g, (r, c) => {
           spend(run);
@@ -1160,7 +1160,7 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
         spend(run, cells.length);
         for (const [r, c] of cells) if ((out = see(run.at(r, c), true))) break;
       }
-    } else out = n.k === "ref" ? see(run.at(n.r, n.c), true) : see(scalar(n, run), false);
+    } else out = see(scalar(n, run), n.k === "ref" && inRange(SHEET, n.r, n.c));
     if (out) return out;
   }
 }
@@ -1283,10 +1283,11 @@ function call(name: string, args: Node[], run: Run): Value {
     }
     case "COUNT": {
       let count = 0;
-      eachArg(args, run, (v, ref) => {
+      const stopped = eachArg(args, run, (v, ref) => {
+        if (!ref && v instanceof SheetError && v.code === "#REF!") return v;
         if (typeof v === "number" || (!ref && typeof v === "boolean") || (!ref && typeof v === "string" && parseNumber(v) !== undefined)) count++;
       });
-      return count;
+      return stopped ?? count;
     }
     case "SUMIF":
     case "COUNTIF": {
