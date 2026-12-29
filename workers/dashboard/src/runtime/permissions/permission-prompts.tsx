@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Checkbox } from "alto-ui/kit";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Dialog, dialogActions } from "../../components/dialog";
+import { AddKey } from "../../components/add-key";
 import { LazyPart } from "../../components/error-boundary";
 import { AppIcon } from "../../components/app-icon";
 import {
@@ -168,12 +169,11 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
 
 /**
  * "Connect Deal Notes to mcp.example.com?": an app asked for a connection to a server (alto.connections.add). The
- * person signs in at the server (when it offers that), or types a key here, or connects with none. The key goes from
- * this dialog to the Alto cloud; the app's page never gets it. Escape or Cancel: nothing is added.
+ * person signs in at the server (when it offers that), or adds a key (components/add-key.tsx), or connects with none.
+ * The key goes from Alto to the Alto cloud; the app's page never gets it. Escape or Cancel: nothing is added.
  */
 function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const answered = useRef(false);
-  const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // The sign-in is at another service's host: the person says they trust the server with that account first.
@@ -223,15 +223,14 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
           {prompt.oauth ? "They use your key or sign-in, so any cost goes to your account." : "If you add a key, they use it, so any cost goes to your account."}
         </p>
       )}
-      {/* Add connection (ConnectionDialog): the key's field, as wide as the dialog; its actions, wrapping on a phone. */}
+      {/* Add connection (ConnectionDialog): its actions, wrapping on a phone. A server with no sign-in may need no key either. */}
       <form
-        className="connection-key flex mt-4 flex-col items-stretch justify-start gap-3 [&_input]:w-full [&_input]:box-border"
+        className="connection-key flex mt-4 flex-col items-stretch justify-start gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (armed) run(() => addWithKey(prompt.target, key.trim() || undefined));
+          if (armed && !prompt.oauth) run(() => addWithKey(prompt.target));
         }}
       >
-        <input type="password" autoComplete="off" aria-label={`Key for ${prompt.host}`} placeholder={prompt.oauth ? "Or a key" : "Key, if it needs one"} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
         {error && (
           <p className={promptNote} role="alert">
             {error}
@@ -248,14 +247,16 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
           <button type="button" className="ghost" onClick={() => answer(undefined)}>
             Cancel
           </button>
-          {prompt.oauth && (
-            <button type="button" disabled={!armed || busy || !!key.trim() || (elsewhere && !trusted)} onClick={signIn}>
+          <AddKey className="ghost" label={`Key for ${prompt.host}`} then={{ kind: "connection", target: prompt.target }} disabled={!armed || busy} onKey={(key) => run(() => addWithKey(prompt.target, key))} />
+          {prompt.oauth ? (
+            <button type="button" disabled={!armed || busy || (elsewhere && !trusted)} onClick={signIn}>
               Sign in at {signInHost}
             </button>
+          ) : (
+            <button type="submit" disabled={!armed || busy}>
+              Connect
+            </button>
           )}
-          <button type="submit" className={prompt.oauth ? "ghost" : undefined} disabled={!armed || busy || (prompt.oauth && !key.trim())}>
-            {key.trim() ? "Connect with key" : "Connect"}
-          </button>
         </div>
       </form>
     </Dialog>

@@ -48,6 +48,7 @@ import { appMessage } from "./components/looks";
 import type { PageName } from "./shell/pages";
 import { STORE_PATH } from "./shell/tabs/tab-ids";
 import { ownPage } from "./mini/apps";
+import { KEY_PATH, keyBack } from "./account/key-ask";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
@@ -305,13 +306,20 @@ function stop(error: unknown): void {
   );
 }
 
+// The page a key is typed on (pages/key.tsx) is alone: nothing of the shell starts beside it, and no app.
+if (location.pathname.startsWith(KEY_PATH)) {
+  window.altoStarted = true;
+  void import("./pages/key").then(({ KeyPage }) => createRoot(document.getElementById("root")!).render(<KeyPage />));
+}
 // Not in the page of an app by itself (mini/main.tsx): what that loads later may share a file with this one.
-if (!ownPage()) start();
+else if (!ownPage()) start();
 
 function start() {
   // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
   // One that failed is said, with Sign in.
   backFromSignIn();
+  // Back from the page a key was typed on, in this tab.
+  keyBack();
   // An installed app back from signing in through Safari, which iOS started over here, goes back to paste its code (handoff.ts).
   resumeHandoff();
   watchBrought();

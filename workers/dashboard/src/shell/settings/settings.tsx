@@ -4,6 +4,8 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
 import { composing, escapes } from "alto-ui/keys";
 import { Dialog } from "../../components/dialog";
+import { AddKey } from "../../components/add-key";
+import type { KeyThen } from "../../account/key-ask";
 import { Menu, MenuItem } from "../../components/menu";
 import { useIsMobile } from "../../components/panels";
 import { GrantList, useGrants } from "../../runtime/permissions/grant-list";
@@ -420,7 +422,7 @@ function AiSection() {
           </div>
           <KeyField
             label="ElevenLabs API key"
-            placeholder="Optional"
+            then={{ kind: "ai", field: "elevenlabsKey" }}
             value={ai.elevenlabsKey}
             onSave={(v) => saveAiSettings({ elevenlabsKey: v })}
             remove={FROM_DEVICE}
@@ -772,7 +774,7 @@ function AiKeyField({ local }: { local: string | undefined }) {
     <>
       <KeyField
         label="Anthropic API key"
-        placeholder="sk-ant-…"
+        then={{ kind: "ai", field: "anthropicKey" }}
         value={signedIn ? undefined : local}
         display={saved ? `sk-ant-${cloud!.key.hint}` : undefined}
         remove={signedIn ? undefined : FROM_DEVICE}
@@ -792,7 +794,6 @@ function AiKeyField({ local }: { local: string | undefined }) {
       {onDevice && (
         <KeyField
           label="Key on this device"
-          placeholder=""
           value={onDevice}
           remove={FROM_DEVICE}
           onSave={() => saveAiSettings({ anthropicKey: undefined })}
@@ -806,7 +807,7 @@ function AiKeyField({ local }: { local: string | undefined }) {
 
 function KeyField({
   label,
-  placeholder,
+  then,
   value,
   display,
   onSave,
@@ -815,7 +816,8 @@ function KeyField({
   help,
 }: {
   label: string;
-  placeholder: string;
+  /** What a key added here is for (account/key-ask.ts); none for a row that only shows one. */
+  then?: KeyThen;
   value: string | undefined;
   /** What to show for a saved value held elsewhere (the account's hint). */
   display?: string;
@@ -826,27 +828,18 @@ function KeyField({
   remove?: string;
   help: string;
 }) {
-  const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
   const id = useId();
-  const field = `${id}-field`;
   const done = (p: Promise<void>) =>
     p.then(
       () => setError(undefined),
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
-  const save = (v: string | undefined) => done(onSave(v).then(() => setDraft("")));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const v = draft.trim();
-    if (!v) return;
-    void save(v);
-  };
+  const save = (v: string | undefined) => done(onSave(v));
   return (
-    <form className="settings-key" onSubmit={submit}>
-      {/* Never one label around the row: a click on a saved key's text would press its first button. */}
+    <div className="settings-key">
       <div className={settingsRow} role="group" aria-labelledby={id} data-setting={label}>
-        <span id={id}>{value || display ? label : <label htmlFor={field}>{label}</label>}</span>
+        <span id={id}>{label}</span>
         {value || display ? (
           <span className={`${settingsSaved} flex-wrap justify-end`}>
             <code>{display ?? maskKey(value)}</code>
@@ -860,19 +853,11 @@ function KeyField({
             </button>
           </span>
         ) : (
-          <span className={settingsSaved}>
-            <input
-              id={field}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={placeholder}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              aria-label={label}
-            />
-            <button disabled={!draft.trim()}>Save</button>
-          </span>
+          then && (
+            <span className={settingsSaved}>
+              <AddKey label={label} then={then} onKey={(key) => void save(key)} />
+            </span>
+          )
         )}
       </div>
       <p className={settingsFieldHint}>{help}</p>
@@ -881,7 +866,7 @@ function KeyField({
           {error}
         </p>
       )}
-    </form>
+    </div>
   );
 }
 

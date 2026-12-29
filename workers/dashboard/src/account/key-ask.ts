@@ -1,0 +1,113 @@
+// A key or another secret of the person's is typed on a page of its own, /settings/key/<what for> (src/pages/key.tsx),
+// never on a page that shows apps. Alto asks for one here (components/add-key.tsx): in a small window, or, where none
+// opens, in this tab, which then comes back to where the person was.
+//
+//   localStorage    alto:key-ask:<token>   what the page shows, once: only a page Alto asked for has a field
+//   BroadcastChannel alto:key:<token>      the window's answer: { key }, or { closed } as it goes
+//   sessionStorage  alto:key-answer        this tab's answer, { token, key }, until Alto is back and takes it
+//   sessionStorage  alto:key-resume        what to do with it then, { token, then }: the page that asked is gone
+import { isIos, isStandalone } from "../shell/pwa";
+import { altoDesktop } from "../platform/desktop/alto-desktop";
+
+export const KEY_PATH = "/settings/key/";
+export const ASK = "alto:key-ask:";
+export const ANSWER = "alto:key-answer";
+export const CHANNEL = "alto:key:";
+const RESUME = "alto:key-resume";
+
+/** What the page shows. `tab`: it is in the asker's own tab, and goes back in it after. */
+export interface KeyAsk {
+  label: string;
+  tab?: true;
+}
+
+/** What a key is for, in words that outlast the page that asked: it is saved by these when Alto comes back to this tab. */
+export type KeyThen =
+  | { kind: "ai"; field: "anthropicKey" | "elevenlabsKey" }
+  | { kind: "connection"; target: { app: string; liveWorker?: string; url: string; label?: string }; host?: string };
+
+/** Reads and removes: each is for one reading. */
+export function take<T>(store: Storage, name: string): T | undefined {
+  try {
+    const value = store.getItem(name);
+    store.removeItem(name);
+    return value ? (JSON.parse(value) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The asks of this page that still wait, by token: a tab the browser kept whole comes back to them. */
+const waiting = new Map<string, (key: string) => void>();
+
+export interface KeyAsked {
+  /** The key, or undefined when the window closed without one. Never settles where the tab itself went to the page. */
+  key: Promise<string | undefined>;
+  /** Only a window has one: this tab's page is gone. */
+  window: boolean;
+  close: () => void;
+}
+
+const WIDTH = 440;
+const HEIGHT = 250;
+
+/** Asks for a key, from a press: the window opens by it. */
+export function askKey(label: string, then: KeyThen): KeyAsked {
+  const token = crypto.randomUUID();
+  const address = `${KEY_PATH}${encodeURIComponent(label.toLowerCase().replace(/[^a-z0-9.]+/g, "-"))}#${token}`;
+  const ask = (tab?: true) => localStorage.setItem(ASK + token, JSON.stringify({ label, ...(tab && { tab }) } satisfies KeyAsk));
+  const left = Math.round(window.screenX + (window.outerWidth - WIDTH) / 2);
+  const top = Math.round(window.screenY + (window.outerHeight - HEIGHT) / 3);
+  ask();
+  // Alto on an iPhone's Home Screen and Alto's own apps have no second window: there the tab itself goes.
+  const opened = (isIos() && isStandalone()) || altoDesktop() ? null : window.open(address, "_blank", `popup,width=${WIDTH},height=${HEIGHT},left=${left},top=${top}`);
+  if (!opened) {
+    ask(true);
+    sessionStorage.setItem(RESUME, JSON.stringify({ token, then }));
+    const key = new Promise<string>((got) => waiting.set(token, got));
+    location.assign(address);
+    return { key, window: false, close: () => {} };
+  }
+  const channel = new BroadcastChannel(CHANNEL + token);
+  let close = () => {};
+  const key = new Promise<string | undefined>((got) => {
+    close = () => {
+      channel.close();
+      localStorage.removeItem(ASK + token);
+      opened.close();
+      got(undefined);
+    };
+    channel.onmessage = ({ data }: MessageEvent<{ key?: unknown }>) => {
+      got(typeof data.key === "string" ? data.key : undefined);
+      close();
+    };
+  });
+  return { key, window: true, close };
+}
+
+/** Alto is back in a tab that went to the page: the key goes to who asked, if that page is still here, else by what it left. */
+export function keyBack(): void {
+  const answer = take<{ token: string; key: string }>(sessionStorage, ANSWER);
+  const resume = take<{ token: string; then: KeyThen }>(sessionStorage, RESUME);
+  if (!resume) return;
+  const asked = waiting.get(resume.token);
+  waiting.delete(resume.token);
+  if (!answer || answer.token !== resume.token) return;
+  if (asked) return asked(answer.key);
+  void save(resume.then, answer.key).then(
+    () => tell(resume.then.kind === "ai" ? "The key is saved." : "The connection is added."),
+    (e: unknown) => tell(`The key wasn't saved. ${e instanceof Error ? e.message : String(e)}`),
+  );
+}
+window.addEventListener("pageshow", (e) => e.persisted && keyBack());
+
+const tell = (words: string) => void import("../platform/browser/stale-chunks").then((m) => m.notice(words, { label: "OK", run: () => {} }));
+
+async function save(then: KeyThen, key: string): Promise<void> {
+  if (then.kind === "connection") return void (await (await import("./connections/connections-account")).addWithKey(then.target, key, then.host));
+  const { saveAiSettings } = await import("../runtime/capabilities/settings");
+  if (then.field === "elevenlabsKey") return saveAiSettings({ elevenlabsKey: key });
+  // The account's, for somebody signed in (Settings' AiKeyField).
+  if ((await (await import("./session")).loadAccount()).status === "signed-in") return (await import("../runtime/capabilities/ai-account")).saveCloudKey(key);
+  return saveAiSettings({ anthropicKey: key });
+}

@@ -15,7 +15,8 @@ import { goesForGood } from "alto-ui/files";
 import { AppIcon } from "../components/app-icon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../agents/sessions/beside-files";
 import { SignInAgain } from "../account/sign-in/sign-in-again";
-import { Button, IconButton, ghostButton } from "../components/button";
+import { Button, IconButton, ghostButton, pillButton } from "../components/button";
+import { AddKey } from "../components/add-key";
 import { Icon } from "../components/icon";
 import { Menu, MenuItem, MenuWords } from "../components/menu";
 import { PinItem } from "../components/pin-button";
@@ -1966,7 +1967,6 @@ function OpenConnection({ where, toolAccess, onOpen, onCancel }: { where: Where;
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const [probe, setProbe] = useState<{ oauth: boolean; signIn?: string }>();
-  const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const { access, choice } = useOpeningAccess(toolAccess, busy);
   const [error, setError] = useState<string>();
@@ -1996,7 +1996,7 @@ function OpenConnection({ where, toolAccess, onOpen, onCancel }: { where: Where;
           e.preventDefault();
           void run(async () => {
             if (!probe) return setProbe(await probeConnection(target(), where));
-            if (!probe.oauth || key) added((await addWithKey(target(), key || undefined, where)).id);
+            if (!probe.oauth) added((await addWithKey(target(), undefined, where)).id);
           });
         }}
       >
@@ -2004,7 +2004,9 @@ function OpenConnection({ where, toolAccess, onOpen, onCancel }: { where: Where;
         <input aria-label="Name" placeholder="Name" value={label} maxLength={60} disabled={!!probe} onChange={(e) => setLabel(e.target.value)} />
         <input aria-label="Alias" placeholder={aliasFrom(label || hostOf(url) || "alias")} value={alias} onChange={(e) => setAlias(e.target.value)} />
         {choice}
-        {probe && !probe.oauth && <input aria-label="Key" type="password" placeholder="Key (optional)" value={key} onChange={(e) => setKey(e.target.value)} />}
+        {probe && !probe.oauth && (
+          <AddKey className={`${pillButton} secondary`} label={`Key for ${hostOf(url)}`} then={{ kind: "connection", target: target(), ...(where ? { host: where } : {}) }} disabled={busy} onKey={(key) => void run(async () => added((await addWithKey(target(), key, where)).id))} />
+        )}
         {probe?.oauth ? (
           <Button
             disabled={busy}
