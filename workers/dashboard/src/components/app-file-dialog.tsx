@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { isIos } from "../lib/pwa";
 import { Dialog, dialogActions } from "./dialog";
-import { FileInput } from "./FileInput";
+import { FileInput } from "./file-input";
 import { sheetLook } from "./looks";
 
 const KINDS = {

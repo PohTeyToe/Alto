@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/button";
 import { useAppFilePicker } from "../apps/install/drop-to-install";
 import { GooeyPlus, type GooeyAction } from "../shell/header/gooey-plus";
-import { AppFileItems } from "../components/AppFileItems";
+import { AppFileItems } from "../components/app-file-items";
 import { Menu, MenuItem, MenuSeparator } from "../components/menu";
 import { Panels } from "../components/panels";
 import { getApp, listApps, onAppsChanged } from "../apps/records/store";
@@ -28,9 +28,9 @@ import { openHomeFile } from "../files/opening/open-file";
 /** A menu under the button that opened it: Add's or an installed app's. */
 type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
 
-const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../components/app-info").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../apps/create-app-dialog"));
-const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
+const AppFileDialog = lazy(() => import("../components/app-file-dialog"));
 
 /**
  * An app being made, in panels (components/Panels.tsx). /dev/<id> is one app open to work on, running (DevWorkspace.tsx),

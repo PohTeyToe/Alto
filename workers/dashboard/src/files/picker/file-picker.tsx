@@ -6,7 +6,7 @@ import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "../../components/app-icon";
-import { HostIcon } from "../../components/Glyph";
+import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import type { InstalledApp } from "../../apps/records/model";
 import { useAccount } from "../../account/session";

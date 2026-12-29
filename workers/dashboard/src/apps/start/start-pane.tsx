@@ -8,7 +8,7 @@ import { NavOpen } from "../../shell/sidebar/nav-sidebar";
 import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../../shell/panels/page-panels";
 import { Wallpaper } from "../../shell/home/wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../../components/menu";
-import { HostIcon } from "../../components/Glyph";
+import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../../files/browser/file-widgets";
@@ -56,10 +56,10 @@ import { liveFileForLiveWorker, openHomeFile } from "../../files/opening/open-fi
 import { keepsFilesOnHosts, makeFile, newOf, newPlace } from "../../files/create";
 import { filesUnread } from "../../files/listing/unread";
 
-const RenameDialog = lazy(() => import("../../components/RenameDialog").then((m) => ({ default: m.RenameDialog })));
-const AppInfoPanel = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfoPanel })));
-const AppUpdatesPanel = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppUpdatesPanel })));
-const AppToolsPanel = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppToolsPanel })));
+const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
+const AppInfoPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfoPanel })));
+const AppUpdatesPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppUpdatesPanel })));
+const AppToolsPanel = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppToolsPanel })));
 
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the

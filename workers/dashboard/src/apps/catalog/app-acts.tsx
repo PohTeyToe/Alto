@@ -8,7 +8,7 @@ import { forkRefusal } from "../fork/fork";
 import type { OpenAt } from "../../lib/opening";
 import { appPin, setPinned, usePinned } from "../../lib/pinned";
 import { useFiles } from "../../files/listing/use-files";
-import { AppFileItems } from "../../components/AppFileItems";
+import { AppFileItems } from "../../components/app-file-items";
 import { LazyPart } from "../../components/error-boundary";
 import { MenuItem, MenuSeparator } from "../../components/menu";
 import { useAddMenu } from "../new-app";
@@ -16,7 +16,7 @@ import { PinItem } from "../../components/pin-button";
 import { downloadApp } from "../install/bundle-file";
 import { openHomeFile } from "../../files/opening/open-file";
 
-const AppInfo = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../../components/app-info").then((m) => ({ default: m.AppInfo })));
 
 /** Finds or makes what to open, and answers its tab: none, and nothing opens. */
 export type Opens = () => Promise<string | OpenAt | undefined>;

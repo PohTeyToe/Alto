@@ -3,7 +3,7 @@
 // anywhere (files/create.ts newOf), a draft for an app whose files start as one.
 import { useId, useState } from "react";
 import { Button } from "../../components/button";
-import { HostIcon } from "../../components/Glyph";
+import { HostIcon } from "../../components/glyph";
 import { Icon } from "../../components/icon";
 import { Menu, MenuItem } from "../../components/menu";
 import type { InstalledApp } from "../records/model";

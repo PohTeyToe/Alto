@@ -16,7 +16,7 @@ import {
   type AppsItem,
 } from "../components/home-sheets";
 import { openMore } from "../shell/panels/more";
-import { AppFileItems } from "../components/AppFileItems";
+import { AppFileItems } from "../components/app-file-items";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/menu";
 import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../files/browser/file-widgets";
 import { SkeletonReveal } from "../components/skeleton-reveal";
@@ -95,7 +95,7 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const PublishDialog = lazy(() => import("../developer/publish-dialog"));
-const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+const AppInfo = lazy(() => import("../components/app-info").then((m) => ({ default: m.AppInfo })));
 
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here

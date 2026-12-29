@@ -56,7 +56,7 @@ import { Tooltip } from "../../components/tooltip";
 import { flatBar } from "../../components/looks";
 import type { HomeFile } from "../../files/listing/entries";
 
-const RenameDialog = lazy(() => import("../../components/RenameDialog").then((m) => ({ default: m.RenameDialog })));
+const RenameDialog = lazy(() => import("../../components/rename-dialog").then((m) => ({ default: m.RenameDialog })));
 
 /** Its width at first, and the least and the most a drag of its edge makes it: Agentbase's, in px, as the shell's rem is 14. */
 const WIDTH = 288;
