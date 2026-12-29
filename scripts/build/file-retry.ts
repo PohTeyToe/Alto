@@ -4,9 +4,9 @@
 // - every lazy import: they go through Vite's preload helper, which gets workers/dashboard/src/lib/chunk-retry.ts around it.
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { ENTRY_RETRY } from "../workers/dashboard/entry-retry.ts";
+import { ENTRY_RETRY } from "../../workers/dashboard/entry-retry.ts";
 
-const RETRY = join(import.meta.dirname, "../workers/dashboard/src/lib/chunk-retry.ts");
+const RETRY = join(import.meta.dirname, "../../workers/dashboard/src/lib/chunk-retry.ts");
 const EXPORT = "export const __vitePreload =";
 
 export function fileRetry(): Plugin {

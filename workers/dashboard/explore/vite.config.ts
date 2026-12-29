@@ -10,7 +10,7 @@ import { docs } from "./guides.ts";
 import { legal } from "./legal.ts";
 import { mac } from "./mac.ts";
 import { scopedCss } from "./scoped-css.ts";
-import { fileRetry } from "../../../scripts/file-retry.ts";
+import { fileRetry } from "../../../scripts/build/file-retry.ts";
 
 const root = join(import.meta.dirname, "..");
 

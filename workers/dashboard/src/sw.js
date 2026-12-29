@@ -1,5 +1,5 @@
 // The dashboard's service worker (production builds only; see
-// scripts/pwa.ts, which fills in the version and file lists). It makes Alto open
+// scripts/build/pwa.ts, which fills in the version and file lists). It makes Alto open
 // offline. It is not the sandbox worker: that one runs on the apps origins
 // and serves app bundles.
 //

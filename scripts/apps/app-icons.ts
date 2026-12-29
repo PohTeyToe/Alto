@@ -150,7 +150,7 @@ export function altoAppIcons(): Plugin {
         res.end(readFileSync(icon));
       });
     },
-    // After the bundle is written, so the service worker (scripts/pwa.ts) neither precaches them nor changes with them,
+    // After the bundle is written, so the service worker (scripts/build/pwa.ts) neither precaches them nor changes with them,
     // as with the rest of workers/dashboard/public/apps/.
     writeBundle() {
       for (const [path, icon] of appIcons(publicDir)) {

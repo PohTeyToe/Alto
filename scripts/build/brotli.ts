@@ -1,6 +1,6 @@
 // The shell's scripts and styles compressed as far as Brotli goes, each beside its file as <file>.br, which
 // workers/dashboard/worker.ts squeezedFile answers with. Cloudflare compresses what passes through it quickly rather than
-// well: a fifth more for the same file. Not in the service worker's list (scripts/pwa.ts), which names files by their address.
+// well: a fifth more for the same file. Not in the service worker's list (scripts/build/pwa.ts), which names files by their address.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";

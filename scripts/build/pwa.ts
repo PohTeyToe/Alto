@@ -8,7 +8,7 @@ import type { Plugin } from "vite";
 
 type OutputBundle = Record<string, { type: string; source?: string | Uint8Array }>;
 
-const SW_SOURCE = join(import.meta.dirname, "../workers/dashboard/src/sw.js");
+const SW_SOURCE = join(import.meta.dirname, "../../workers/dashboard/src/sw.js");
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
