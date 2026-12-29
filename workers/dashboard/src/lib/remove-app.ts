@@ -78,7 +78,7 @@ function forget(id: string) {
 /**
  * The app `id`'s own lock across this browser's tabs. A removal holds it from when it is asked for (its turn to erase may
  * be a while off) until it ends, so another tab goes on with it only once the tab that asked is gone. An install over
- * the app holds it as it writes the record (hosted.ts, apps.ts), so none lands between a removal's check and its erase.
+ * the app holds it as it writes the record (hosted.ts, install-bundle.ts), so none lands between a removal's check and its erase.
  */
 export const removalLock = <T>(id: string, fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`${KEPT}${id}`, fn) : fn());
 
@@ -189,7 +189,7 @@ async function each(ids: string[], remove: (id: string) => Promise<void | false>
 /**
  * The removal of the app with this id, while it is being removed, by any tab: it resolves once that has ended, either
  * way. An install by bundle id reuses the app's record, which the removal erases and then deletes, so every such install
- * waits for it (apps.ts appToInstallOver), and then adds the app afresh, or takes back the one whose removal failed.
+ * waits for it (install-bundle.ts appToInstallOver), and then adds the app afresh, or takes back the one whose removal failed.
  */
 export function removalOf(appId: string): Promise<void> | undefined {
   if (!ends.has(appId) && kept(appId)) void follow([appId]);

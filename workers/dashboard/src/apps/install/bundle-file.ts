@@ -4,8 +4,14 @@ import { appBytes } from "../../lib/hosted";
 import { offered } from "./offered";
 import { canPublish } from "../../lib/publisher";
 import { say } from "../../lib/say";
-import { type AppSource, type AppSummary, appFileName, summarize, getApp } from "../../lib/apps";
+import { type AppSource, type AppSummary, summarize, getApp } from "../../lib/apps";
 import { installBundle, replaceBundle, alreadyHere } from "./install-bundle";
+
+/** A file name for an app's bundle: "<name>-<version>-build-<build>.wbn", without what it doesn't have. */
+function appFileName(app: Pick<AppSummary, "name" | "version" | "build">): string {
+  const slug = app.name.trim().replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "") || "app";
+  return `${[slug, app.version, app.build && `build-${app.build}`].filter(Boolean).join("-")}.wbn`;
+}
 
 /**
  * Saves the app's stored bundle, unchanged: the bundle its origin verified.

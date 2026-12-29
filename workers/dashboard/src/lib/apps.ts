@@ -304,12 +304,6 @@ export const isDevRun = (app: Pick<InstalledApp, "id">): boolean => app.id.start
 
 export type Provenance = "created" | "imported";
 
-/** A file name for an app's bundle: "<name>-<version>-build-<build>.wbn", without what it doesn't have. */
-export function appFileName(app: Pick<AppSummary, "name" | "version" | "build">): string {
-  const slug = app.name.trim().replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "") || "app";
-  return `${[slug, app.version, app.build && `build-${app.build}`].filter(Boolean).join("-")}.wbn`;
-}
-
 /**
  * The app by the name and icon of its queued update, which it opens as: what Home, Search and every list show, as the
  * App Store does. An open file's tab keeps the installed build's until it moves, as its page still says that name.
