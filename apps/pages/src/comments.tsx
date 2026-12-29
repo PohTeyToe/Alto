@@ -4,6 +4,7 @@
 // at the words too. The Comments panel is the list of the threads, which goes to one. The comments are the file's
 // (doc.ts's Comment); main.tsx hands them over and sends what is done here as commands.
 import { Search01Icon } from "@hugeicons/core-free-icons";
+import { nameMatch } from "alto-ui/find";
 import { escapes } from "alto-ui/keys";
 import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, Icon, type ThreadComment } from "alto-ui/kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -220,8 +221,8 @@ export function Threads({ comments, who, canEdit, finding, onOpen }: { comments:
   const [settled, setSettled] = useState(false);
   const firsts = comments.filter((c) => !c.parent);
   const answers = (first: Comment) => comments.filter((c) => c.parent === first.id);
-  const said = finding ? find.trim().toLowerCase() : "";
-  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => `${c.text}\n${c.quote ?? ""}\n${commentAuthor(shownOf(c, who(c.author)))}`.toLowerCase().includes(said));
+  const said = finding ? find.trim() : "";
+  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => nameMatch(`${c.text}\n${c.quote ?? ""}\n${commentAuthor(shownOf(c, who(c.author)))}`, said) !== undefined);
   const shown = firsts.filter(found).reverse();
   const rows = (list: Comment[]) =>
     list.map((first) => {

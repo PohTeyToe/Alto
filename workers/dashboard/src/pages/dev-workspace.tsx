@@ -1,4 +1,5 @@
 import { byName } from "alto-ui/files";
+import { nameMatch } from "alto-ui/find";
 import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
@@ -449,8 +450,8 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   const showing = picked && picked in app.files ? picked : "/index.html" in app.files ? "/index.html" : paths[0];
   const live = open.filter((p) => p in app.files);
   const tabs = !showing || live.includes(showing) ? live : [showing, ...live];
-  const wanted = query.trim().toLowerCase();
-  const listed = wanted ? paths.filter((p) => shown(p).toLowerCase().includes(wanted)) : paths;
+  const wanted = query.trim();
+  const listed = wanted ? paths.filter((p) => nameMatch(shown(p), wanted) !== undefined) : paths;
 
   const openFile = (path: string) => {
     setOpen((o) => (o.includes(path) ? o : [...o, path]));
