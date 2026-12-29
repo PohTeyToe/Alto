@@ -22,20 +22,23 @@ const lineWords = (segment: Segment) => kept.get(segment) ?? (kept.set(segment, 
 type Weigh = (word: string) => number;
 /**
  * How much a word counts, by how rare it is in this transcript: whole (1) in up to one line in twenty, less the more
- * lines have it, nothing in all of them. So "это", "ます" or "meeting" link little by themselves, in any language. A
- * recording's first lines can't tell yet: there nearly every word counts whole.
+ * lines have it, nothing in all of them. So "это", "ます" or "meeting" link little by themselves, in any language.
+ * Fewer than twenty lines can't tell which words are common: there every word counts whole.
  */
 function rarity(transcript: readonly Segment[]): Weigh {
+  if (transcript.length < 20) return () => 1;
   const lines = new Map<string, number>();
   for (const s of transcript) for (const w of lineWords(s)) lines.set(w, (lines.get(w) ?? 0) + 1);
-  const all = Math.log(Math.min(transcript.length, 20));
-  return (w) => (all > 0 && lines.has(w) ? Math.min(1, Math.log(transcript.length / lines.get(w)!) / all) : 1);
+  return (w) => (lines.has(w) ? Math.min(1, Math.log(transcript.length / lines.get(w)!) / Math.log(20)) : 1);
 }
 const weight = (words: Iterable<string>, weigh: Weigh) => [...words].reduce((sum, w) => sum + weigh(w), 0);
 /** The words two texts share, each by its weight. */
 const shared = (a: Set<string>, b: Set<string>, weigh: Weigh) => weight([...a].filter((w) => b.has(w)), weigh);
-/** "Uh...", "Yeah.", "Right, right." and the like: never the line a point or stretch is linked to. */
-const isFiller = (segment: Segment, weigh: Weigh) => weight(lineWords(segment), weigh) < 2;
+/**
+ * "Uh...", "Yeah.", "Right, right." and the like: never the line a point or stretch is linked to. One word, or words
+ * that together weigh less than one: "Budget approved." is a line of meaning however often the budget comes up.
+ */
+const isFiller = (segment: Segment, weigh: Weigh) => lineWords(segment).size < 2 || weight(lineWords(segment), weigh) < 1;
 /** How far back from an entry's time its line is looked for. */
 export const LINK_WINDOW_SECONDS = 30;
 
