@@ -57,16 +57,16 @@ export function WhatsNew() {
     let stale = false;
     const missing = index.slice(0, asked).filter((d) => !days.some((had) => had.day === d.day));
     if (missing.length)
-      Promise.all(missing.map((d) => readDay(d.day))).then(
-        (read) => {
-          if (stale) return;
-          const came = read.filter((d) => d !== null);
-          // One that was taken back leaves the list.
-          setIndex(index.filter((d) => !missing.includes(d) || came.some((c) => c.day === d.day)));
-          setDays((had) => [...had, ...came].sort((a, b) => b.day.localeCompare(a.day)));
-        },
-        () => !stale && setFailed(true),
-      );
+      void Promise.allSettled(missing.map((d) => readDay(d.day))).then((read) => {
+        if (stale) return;
+        // Each that came shows, also when another didn't. That one waits for Try again.
+        const came = read.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
+        setDays((had) => [...had, ...came].sort((a, b) => b.day.localeCompare(a.day)));
+        setFailed(read.some((r) => r.status === "rejected"));
+        // One that was taken back leaves the list. Only then is it a new list, which reads what is missing once more.
+        const gone = missing.filter((_, i) => read[i]!.status === "fulfilled" && !(read[i] as PromiseFulfilledResult<Day | null>).value);
+        if (gone.length) setIndex(index.filter((d) => !gone.includes(d)));
+      });
     return () => void (stale = true);
   }, [index, asked, again]);
 
@@ -87,9 +87,14 @@ export function WhatsNew() {
   useEffect(() => {
     if (at >= 0) setAsked((n) => Math.max(n, at + 1 + STEP));
   }, [at]);
-  const there = at >= 0 && days.length >= Math.min(index!.length, at + 1 + STEP);
+  // The older ones may fail: then without that room.
+  const there = days.some((d) => d.day === named) && (failed || days.length >= Math.min(index!.length, at + 1 + STEP));
+  /** The link that was gone to: once each, so that Try again leaves the reader where they are. */
+  const went = useRef("");
   useEffect(() => {
-    if (there) document.getElementById(named)!.scrollIntoView();
+    if (!there || went.current === key + named) return;
+    went.current = key + named;
+    document.getElementById(named)!.scrollIntoView();
   }, [there, named, key]);
 
   return (
@@ -116,7 +121,7 @@ export function WhatsNew() {
         </SkeletonReveal>
         {failed ? (
           <p className={errorLine} role="alert">
-            Couldn't load {days.length ? "older days" : "what's new"}.{" "}
+            Couldn't load {days.length ? "some days" : "what's new"}.{" "}
             <button
               type="button"
               className={ghostButton}
