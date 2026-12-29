@@ -32,7 +32,7 @@ targets:
     entitlements:
       path: Alto/Alto.entitlements
       properties:
-        # Where a sign-out ends on alto-os.com comes to this app and no other (workers/dashboard/handoff.ts NATIVE_APPS).
+        # Where a sign-out ends on alto-os.com comes to this app and no other (the dashboard Worker's hand-off NATIVE_APPS).
         com.apple.developer.associated-domains: [webcredentials:alto-os.com]
     info:
       path: Alto/Info.plist

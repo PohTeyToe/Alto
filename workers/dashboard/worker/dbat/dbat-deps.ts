@@ -1,4 +1,4 @@
-import { type DbatCloud, type DbatDeps } from "../../dbat";
+import { type DbatCloud, type DbatDeps } from "./dbat";
 import { guestIn } from "../../guest";
 import type { Env, Ctx } from "../env";
 import { sandboxesOf } from "../origins";

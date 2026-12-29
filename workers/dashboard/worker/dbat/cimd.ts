@@ -1,9 +1,9 @@
 // A shell's client metadata document (CIMD) at its client_id URL, fetched server side by the host's DBAT routes
-// (client_name, redirect_uris; workers/dashboard/dbat.ts).
+// (client_name, redirect_uris; the dashboard Worker's DBAT broker).
 // Anyone can name the URL, so the fetch is bounded: no redirects, CIMD_MS for all of it, CIMD_MAX bytes read at most
 // (readCapped stops reading past it, with or without a Content-Length). Documents that loaded are kept CIMD_KEEP_MS.
-import { readCapped } from "../../packages/app-bundle/src/swbn/did-fetch.ts";
-import { loopback } from "../../packages/protocol/src/web-origin.ts";
+import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch.ts";
+import { loopback } from "../../../../packages/protocol/src/web-origin.ts";
 
 export const CIMD_MAX = 16 * 1024;
 const CIMD_MS = 5_000;

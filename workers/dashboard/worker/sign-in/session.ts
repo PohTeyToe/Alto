@@ -3,9 +3,9 @@ import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "
 import aui from "../aui.json";
 import { membersOnly, refusal } from "../../members-only";
 import { END_SIGN_IN, SIGNED_IN_COOKIE } from "../../../../packages/protocol/src/cloud-headers";
-import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "../../renewal";
+import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { signInUnread, signInUnsure } from "./sign-in-state";
-import { endBrokerCookie } from "../../dbat";
+import { endBrokerCookie } from "../dbat/dbat";
 import { guestIn, namingGuest } from "../../guest";
 import { discordRefusal } from "./discord-gate";
 import type { Env, Ctx } from "../env";
@@ -107,12 +107,12 @@ export async function gatedSession(request: Request, env: Env, ctx: Ctx) {
   return { session, setCookies, unread, unsure, members, refusal: members ?? gate };
 }
 
-/** The sign-in's token cookies for this request: only these are renewed (workers/dashboard/renewal.ts). */
+/** The sign-in's token cookies for this request: only these are renewed (the dashboard Worker's renewal). */
 export function names(request: Request, env: Env): TokenNames {
   return tokenCookieNames(request, signInOf(env, request).clientId);
 }
 
-/** Where sign-in renewals are written down (workers/dashboard/renewal.ts): the cloud's record, else nowhere. */
+/** Where sign-in renewals are written down (the dashboard Worker's renewal): the cloud's record, else nowhere. */
 function renewals(env: Env): RenewalStore {
   const cloud = env.CLOUD;
   return {

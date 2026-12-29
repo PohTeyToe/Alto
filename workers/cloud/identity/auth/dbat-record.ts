@@ -1,5 +1,5 @@
 // DBAT (DID-Bound App Tokens), the host's side: the record of each person's broker cookies and refresh cookies, and
-// the short tokens the broker hands to apps and shells (workers/dashboard/dbat.ts serves the broker and its routes).
+// the short tokens the broker hands to apps and shells (the dashboard Worker serves the broker and its routes).
 // No platform imports: the host kit (packages/host-kit) carries it to hosts on Node (nomOS), and workers/cloud/identity/auth/dbat.ts
 // keeps it in a Durable Object per person.
 //
@@ -28,7 +28,7 @@ import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type V
 export const DBAT_TOKEN_TYPE = "alto-dbat+jwt";
 /** A token's lifetime: at most 10 minutes (the spec's cap). */
 export const DBAT_TOKEN_S = 600;
-/** A broker cookie's lifetime, as the sign-in's own refresh cookie's (workers/dashboard/renewal.ts). */
+/** A broker cookie's lifetime, as the sign-in's own refresh cookie's (the dashboard Worker's renewal). */
 export const BROKER_MS = 14 * 24 * 3600_000;
 /** A visit replaces a broker cookie older than this, so a sign-in in use keeps one. */
 export const BROKER_RENEW_MS = 7 * 24 * 3600_000;

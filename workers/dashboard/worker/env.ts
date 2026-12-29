@@ -1,5 +1,5 @@
 import { type Upload } from "../store-uploads";
-import { type DbatCloud } from "../dbat";
+import { type DbatCloud } from "./dbat/dbat";
 import { type GuestCloud } from "../guest";
 import { type DiscordCloud } from "./sign-in/discord-gate";
 
@@ -7,7 +7,7 @@ export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CLOUD?: DbatCloud & DiscordCloud & GuestCloud & {
     fetch(request: Request): Promise<Response>;
-    /** The record of sign-in renewals (workers/cloud/integrations/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
+    /** The record of sign-in renewals (workers/cloud/integrations/renewals.ts, through ShellEntry): see the Worker's renewal. */
     renewalGet(id: string): Promise<string | null>;
     renewalPut(id: string, value: string): Promise<void>;
     /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/integrations/renewals.ts). */

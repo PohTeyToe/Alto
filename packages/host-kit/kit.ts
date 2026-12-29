@@ -157,7 +157,7 @@ export {
   type MintResult,
   type Requester,
 } from "../../workers/cloud/identity/auth/dbat-record";
-export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/dbat";
+export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps, type DbatSession } from "../../workers/dashboard/worker/dbat/dbat";
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../protocol/src/shell-calls";
 export { cookieOf } from "../../workers/cloud/identity/auth/cookies";

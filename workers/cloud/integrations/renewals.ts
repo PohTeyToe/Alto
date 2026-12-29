@@ -1,4 +1,4 @@
-// The record of sign-in renewals the dashboard Worker keeps (workers/dashboard/renewal.ts): for each refresh token it has
+// The record of sign-in renewals the dashboard Worker keeps (its renewal): for each refresh token it has
 // exchanged at accounts, the token it got (sealed with a key only the spent token derives) under the spent token's
 // hash. One object for the whole host, so every isolate and every location reads the same record.
 //
@@ -7,7 +7,7 @@
 // short sleep; a browser that comes back later with a spent token signs in again, and nothing else of the person's is
 // signed out.
 //
-// It also keeps the hand-offs of installed apps' sign-ins (workers/dashboard/handoff.ts): for ten minutes, the sign-in
+// It also keeps the hand-offs of installed apps' sign-ins (the dashboard Worker's hand-off): for ten minutes, the sign-in
 // an installed app started, under the name the app gave it, with the hash of the app's secret; once the browser
 // finished it (only the browser that continued it, by the hash of its cookie's secret), accounts' answer and the code the browser shows, which the app holding the secret takes once with that
 // code (five wrong codes end the hand-off).

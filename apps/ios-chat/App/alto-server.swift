@@ -6,7 +6,7 @@ import WebKit
 /// what it holds when no web view is open. An open file's page gets a copy, and what the page renews comes back here.
 final class AltoServer: NSObject, WKHTTPCookieStoreObserver {
   static let shared = AltoServer()
-  /// Where a sign-in ends (workers/dashboard/handoff.ts NATIVE_END). iOS hands it to this app because alto-os.com names
+  /// Where a sign-in ends (the dashboard Worker's hand-off NATIVE_END). iOS hands it to this app because alto-os.com names
   /// the app and the app names alto-os.com (project.yml, associated-domains). Never a scheme of ours: any app can claim one.
   static let signedIn = ASWebAuthenticationSession.Callback.https(host: "alto-os.com", path: "/api/auth/handoff/app")
   /// Where accounts comes back to once its own sign-in has ended, handed over in the same way.

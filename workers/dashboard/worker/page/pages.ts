@@ -5,7 +5,7 @@ import { miniRoot, type MiniApp } from "../../src/mini/apps";
 import { isGuestPage, isNowhere } from "../../src/shell/shell-paths";
 import { SIGNED_IN_COOKIE } from "../../../../packages/protocol/src/cloud-headers";
 import { cachedResponse, type CachedAsset } from "../../../../packages/protocol/src/cached-asset";
-import { syncBrokerCookie } from "../../dbat";
+import { syncBrokerCookie } from "../dbat/dbat";
 import { guestIn } from "../../guest";
 import { discordGateOn, sharedFilePage } from "../sign-in/discord-gate";
 import type { Env, Ctx } from "../env";

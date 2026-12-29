@@ -1,4 +1,4 @@
-// DBAT's requester side (workers/dashboard/dbat.ts in Alto): an app asks its host's broker, a frame of the host's that
+// DBAT's requester side (the dashboard Worker's DBAT broker in Alto): an app asks its host's broker, a frame of the host's that
 // its shell shows beside it, for a token of its own, window to window, so the shell never holds it. The shell only
 // says where the broker is (its frame name) and the host's origin. Both directions name an exact origin: the request
 // goes only to a frame on the host's origin, and only an answer from there counts. A shell that points elsewhere can

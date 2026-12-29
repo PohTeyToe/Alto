@@ -19,15 +19,15 @@
 // Errors a requester sees: wrong_origin (its origin isn't what it says), interaction_required (a tap on the broker's
 // own button, then dbat:ready, then ask again), login_required (sign in at dbat_signin_endpoint), consent_required
 // (the same page asks), temporarily_unavailable.
-import { cookieOf } from "../cloud/identity/auth/cookies";
+import { cookieOf } from "../../../cloud/identity/auth/cookies";
 import { fetchCimd } from "./cimd";
-import { cleanText, shownName } from "../../packages/protocol/src/shown-name";
-import { CLICK_ARMING_SCRIPT } from "./src/platform/browser/click-arming";
-import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";
-import { isGuestApp } from "./src/lib/guest";
-import { loopback, webOrigin } from "../../packages/protocol/src/web-origin";
-import { guestCookie, type GuestCloud } from "./guest";
-import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../cloud/identity/auth/dbat-record";
+import { cleanText, shownName } from "../../../../packages/protocol/src/shown-name";
+import { CLICK_ARMING_SCRIPT } from "../../src/platform/browser/click-arming";
+import { isChain, parseDid, provesOrigin } from "../../../../packages/app-bundle/src/swbn/identity";
+import { isGuestApp } from "../../src/lib/guest";
+import { loopback, webOrigin } from "../../../../packages/protocol/src/web-origin";
+import { guestCookie, type GuestCloud } from "../../guest";
+import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type MintResult, type Requester } from "../../../cloud/identity/auth/dbat-record";
 
 export const BROKER_COOKIE = "__Host-dbat_session";
 export const REFRESH_COOKIE = "__Host-dbat_refresh";

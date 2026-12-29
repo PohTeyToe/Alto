@@ -5,7 +5,7 @@ import { checkingSessions, type DbatStoreLike, type MintError } from "./dbat-rec
 
 /**
  * How long a sign-in proved live counts as live for a broker in another site's shell, whose requests carry no sign-in
- * to check (workers/dashboard/dbat.ts mint). Past it the broker isn't ended: its next token is login_required, and the
+ * to check (the dashboard Worker's DBAT broker mint). Past it the broker isn't ended: its next token is login_required, and the
  * person's next top-level visit here (the shell's Connect sheet opens /dbat/signin) proves the sign-in again
  * (syncBrokerCookie, dbatSeen), so the same broker goes on. Only a definite answer ends a sign-in.
  */

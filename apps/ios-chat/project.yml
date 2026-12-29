@@ -36,7 +36,7 @@ targets:
     entitlements:
       path: App/AltoChat.entitlements
       properties:
-        # A sign-in's last address on alto-os.com comes to this app and no other (workers/dashboard/handoff.ts NATIVE_APPS).
+        # A sign-in's last address on alto-os.com comes to this app and no other (the dashboard Worker's hand-off NATIVE_APPS).
         com.apple.developer.associated-domains: [webcredentials:alto-os.com]
     info:
       path: App/Info.plist

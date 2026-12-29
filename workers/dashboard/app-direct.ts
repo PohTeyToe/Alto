@@ -1,4 +1,4 @@
-// An app's own calls to its backend on this host (/api/cloud/app/*), with its DBAT token (workers/dashboard/dbat.ts
+// An app's own calls to its backend on this host (/api/cloud/app/*), with its DBAT token (the dashboard Worker's DBAT broker
 // hands it out, workers/cloud/app-entry.ts checks it), straight from the app's origin, so they never pass through the
 // shell: the spec's "apps reach their backend with their own token". The shell's own relay of an app's handle (same
 // origin, its app token) is unchanged.

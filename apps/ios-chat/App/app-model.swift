@@ -101,7 +101,7 @@ final class AppModel {
   // MARK: Sign-in
 
   /// Signs in through the system's sheet, which has Safari's cookies, passkeys and Google sign-in (a web view has none
-  /// of them), as Alto's Home Screen app does through Safari: workers/dashboard/handoff.ts.
+  /// of them), as Alto's Home Screen app does through Safari: the dashboard Worker's hand-off.
   func signIn(with sheet: WebAuthenticationSession) async {
     signInError = nil
     let name = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
