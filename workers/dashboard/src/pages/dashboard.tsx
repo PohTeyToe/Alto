@@ -612,7 +612,7 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: app.name, icon: entry.icon, appKey: app.did, description: app.description, open: () => openFromStore(entry) });
   }
-  if (store) icons.set(STORE_ID, { key: STORE_ID, name: storePlace.name, icon: storePlace.icon, appKey: storePlace.appKey, open: () => navigate(STORE_PATH) });
+  if (store) icons.set(STORE_ID, { key: STORE_ID, name: storePlace.name, ours: storePlace.ours, icon: storePlace.icon, appKey: storePlace.appKey, open: () => navigate(STORE_PATH) });
   const storeHidden = store && !!saved.hidden?.includes(STORE_ID);
   // Removed, and in the store to add again: in no view here.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);

@@ -43,6 +43,8 @@ export interface AppsItem {
   /** One of the person's apps: its id, which a shell icon's key isn't ("files" is the Files app's). */
   appId?: string;
   name: string;
+  /** One of Alto's own places (Explore), whose name is translated with the page like any other word (file-name.tsx). */
+  ours?: boolean;
   /** A file's, shown after its name (file-name.tsx). */
   ext?: string;
   icon?: string;
@@ -215,13 +217,13 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     widget.state !== "shown" && <Skeleton width="100%" height="100%" radius={0} />
                   )}
                 </span>
-                <span className={appLabel}><FileName name={a.name} ext={a.ext} /></span>
+                <span className={appLabel}><FileName name={a.name} ext={a.ext} ours={a.ours} /></span>
               </>
             ) : (
               <>
                 <Tile a={a} />
                 {a.update && <span className="update-badge absolute top-0 left-[calc(50%_+_var(--icon,72px)_/_2_-_10px)] w-3.5 h-3.5 border-2 border-background rounded-[50%] bg-badge [.home-grid_&]:top-3" aria-hidden="true" title={`Update available: ${a.update}`} />}
-                <span className={appLabel}><FileName name={a.name} ext={a.ext} /></span>
+                <span className={appLabel}><FileName name={a.name} ext={a.ext} ours={a.ours} /></span>
                 {a.status && <span className="status-badge absolute top-[calc(var(--icon)_-_13px)] py-px px-1.5 rounded-full bg-background [box-shadow:0_0_0_1px_var(--tile-edge)] text-foreground text-[length:11px] leading-[14px] font-book [.home-grid_&]:top-[calc(var(--icon)_+_3px)]">{a.status}</span>}
               </>
             )}
@@ -251,7 +253,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               <Tile a={a} />
             </span>
             <span className={appRowText}>
-              <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal"><FileName name={a.name} ext={a.ext} /></span>
+              <span className="app-row-title [.home-column_&]:text-[length:13px] [.home-column_&]:leading-[18px] overflow-hidden text-ellipsis whitespace-nowrap text-body leading-body font-normal"><FileName name={a.name} ext={a.ext} ours={a.ours} /></span>
               {(a.update || a.status || a.description) && (
                 // What the app is, on one line: an app's description leads with a sentence short enough to fit.
                 <span className={a.update ? `${appRowDesc} update [&.app-row-desc]:text-foreground` : appRowDesc}>

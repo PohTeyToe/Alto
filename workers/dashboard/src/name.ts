@@ -2,7 +2,7 @@
 export const PRODUCT_NAME = "Alto";
 /** Alto's own version, as in package.json and the PWA manifest. */
 export const PRODUCT_VERSION = "0.0.1";
-/** What the one store is called, everywhere it is named: the sidebar, Home, search, Browse and its own page (explore/), in every language. */
+/** What the one store is called, everywhere it is named: the sidebar, Home, search, Browse and its own page (explore/). One of Alto's own places, as Settings, Docs and Trash are: a word like any other, which a browser that translates the page translates everywhere. */
 export const STORE_NAME = "Explore";
 /** The examples gallery, the store's "Alto examples" (Mint store assistant-ui), opened by its DID; its Docs are
  * Alto's docs, a page at #/<slug>. */
