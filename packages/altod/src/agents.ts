@@ -136,7 +136,8 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   /**
    * POST /api/auth/device/token: why singleUserAuth isn't asked, or undefined, with `form` naming its own code for an
    * approved request. The code before the proof, as for a shell (signin.ts token): only a login the owner approved gets
-   * as far as the proofs this host remembers, so a stranger can't fill that memory.
+   * as far as the proofs this host remembers, so a stranger can't fill that memory. A refresh token is the kit's to
+   * judge the same way: it turns one no login has away before it looks at the proof.
    */
   async function refused(form: URLSearchParams, proof: boolean): Promise<string | undefined> {
     if (form.get("grant_type") === DEVICE_GRANT) {
@@ -147,9 +148,6 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
       if (!code) return "authorization_pending";
       if (claim.until <= now()) return "expired_token";
       form.set("device_code", code);
-    } else if (!(await auth().knowsRefreshToken(form.get("refresh_token") ?? ""))) {
-      // Which of a login's tokens is still good is the kit's to say (singleUserAuth): here only a stranger's is turned away.
-      return "invalid_grant";
     }
     // singleUserAuth still takes a CLI from before logins had keys. This host never had one.
     return proof ? undefined : "invalid_dpop_proof";

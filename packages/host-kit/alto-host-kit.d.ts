@@ -610,12 +610,14 @@ export interface SingleUserAuth extends AuthAdapter {
   approve(userCode: string, grant: { agent: string; app: string } | { agent: string; scopes: AgentScope[] }): Promise<boolean>;
   logins(): Promise<Login[]>;
   revoke(id: string): Promise<boolean>;
-  /** Kit 71. Whether a refresh token is one a login here has or remembers; the token grant decides what becomes of it. */
-  knowsRefreshToken(token: string): Promise<boolean>;
   revokeAll(): Promise<void>;
 }
 export declare function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter;
-/** A host with one account's sign-in. It changes its store's logins one at a time within itself: make one for the store and keep it. */
+/**
+ * A host with one account's sign-in. It changes its store's logins one at a time within itself: make one for the store and keep it.
+ * Kit 72: /device/token turns away a code nobody approved, a refresh token no login has and any other grant type before
+ * it looks at the request's proof, so a host needs no check of its own in front.
+ */
 export declare function singleUserAuth(options: SingleUserOptions): SingleUserAuth;
 
 // --- App tokens (workers/cloud/identity/auth/token.ts) and the checks a request passes (workers/cloud/routing.ts)

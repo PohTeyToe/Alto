@@ -235,12 +235,6 @@ export interface SingleUserAuth extends AuthAdapter {
   logins(): Promise<Login[]>;
   /** Ends one login: its refresh token and every token minted from it. False: no such login. */
   revoke(id: string): Promise<boolean>;
-  /**
-   * Whether a refresh token is one a login here has or remembers, whatever the grant then says of it (its newest, the
-   * one before, a spent one). For a host that lets only its logins' holders as far as the grant: it asks this, and
-   * keeps no rule of its own about which token is good.
-   */
-  knowsRefreshToken(token: string): Promise<boolean>;
   /** Ends every device login. */
   revokeAll(): Promise<void>;
 }
@@ -491,10 +485,6 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         .map(view);
     },
     revoke,
-    async knowsRefreshToken(token) {
-      const hash = await sha256B64(token);
-      return Object.values(await kept()).some((l) => knows(l, hash));
-    },
     async revokeAll() {
       await serial(async () => {
         await store.put("auth:logins", {});
@@ -544,11 +534,23 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         return json({ device_code: deviceCode, user_code: code, verification_uri: page, verification_uri_complete: `${page}?user_code=${code}`, expires_in: DEVICE_S, interval: 2 });
       }
       if (path === "/device/token") {
+        const grant = form.get("grant_type");
+        if (grant !== DEVICE_GRANT && grant !== "refresh_token") return oauthError(400, "unsupported_grant_type");
+        // Only a code the owner approved, or a refresh token a login has or remembers, gets as far as the proof: each
+        // proof is remembered so that it is good once, and that memory is not a stranger's to fill. Whether the code or
+        // token is still good is asked again below, in the turn that spends it, after the proof.
+        if (grant === DEVICE_GRANT) {
+          const d = (await devices())[await sha256B64(form.get("device_code") ?? "")];
+          if (!d) return oauthError(400, "expired_token");
+          if (!d.approved) return oauthError(400, "authorization_pending");
+        } else {
+          const hash = await sha256B64(form.get("refresh_token") ?? "");
+          if (!Object.values(await kept()).some((l) => knows(l, hash))) return oauthError(400, "invalid_grant");
+        }
         // A proof binds the login to its key. aui-auth/cli signs it for accounts' token endpoint, which this one stands in for.
         const proof = request.headers.get("dpop");
         const jkt = proof === null ? undefined : await proofKey(proof, "POST", [`${issuer}/oauth2/token`, `${issuer}/device/token`], now());
         if (jkt === null) return oauthError(400, "invalid_dpop_proof");
-        const grant = form.get("grant_type");
         if (grant === DEVICE_GRANT) {
           const id = await sha256B64(form.get("device_code") ?? "");
           // The code is spent in the turn its login is kept, so a revokeAll ends both or neither.
@@ -562,8 +564,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
             return { id: randomId(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now(), ...(jkt ? { jkt } : {}) };
           });
         }
-        if (grant === "refresh_token") return rotate(form.get("refresh_token") ?? "", jkt);
-        return oauthError(400, "unsupported_grant_type");
+        return rotate(form.get("refresh_token") ?? "", jkt);
       }
       if (path === "/device/revoke") {
         // By any refresh token the login still takes: a client that lost an answer signs out with the one it has.
