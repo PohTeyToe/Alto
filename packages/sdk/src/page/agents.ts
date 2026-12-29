@@ -12,10 +12,22 @@ export interface AgentSession {
   /** The host its agent runs on and the agent, as people call them ("Mac mini", "Claude Code", "Codex"); "" for neither. */
   host: string;
   provider: string;
-  /** "offline": Alto hasn't reached its host for half a minute or more, where the agent may go on. What it does comes back with the host. */
+  /**
+   * "offline": Alto hasn't reached its host for half a minute or more, where the agent may go on. What it does comes back
+   * with the host. Also one that none of the person's hosts lists, with `host` and `provider` "": nothing is known of its
+   * agent ("starting" in its first minute).
+   */
   state: "starting" | "working" | "idle" | "offline" | "ended" | "error";
   /** This app started it, from this file: the only kind it may end. */
   startedHere: boolean;
+  /**
+   * Experimental: it may change or go without notice. Why its agent doesn't answer now, where its host says: "limit",
+   * its usage limit is used up until `until`; "asks", its start waits for the person's yes on its host; "stopped", it was
+   * stopped there. None: nothing is known to hold it.
+   */
+  why?: "limit" | "asks" | "stopped";
+  /** Experimental. With "limit": when the limit ends, ISO 8601. */
+  until?: string;
 }
 
 /** The LiveWorkers this page opened (liveWorkers.open): alto.agents names the one, in a frame that runs no file. */

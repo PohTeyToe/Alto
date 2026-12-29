@@ -49,7 +49,19 @@ export interface AppAgentSession {
   provider: string;
   state: "starting" | "working" | "idle" | "offline" | "ended" | "error";
   startedHere: boolean;
+  /** Experimental. Why its agent doesn't answer now, where its host says: one of these words, never the host's own text. */
+  why?: "limit" | "asks" | "stopped";
+  /** Experimental. With "limit": when its agent's usage limit ends, ISO 8601. */
+  until?: string;
 }
+
+/** Why a session's agent doesn't answer, as its host said last; nothing while the host is away, where that is only a guess. */
+const whyOf = (h: AgentbaseHostView, hs: HostSessionView): Pick<AppAgentSession, "why" | "until"> => {
+  if (!h.online || hs.state === "ended") return {};
+  if (hs.waits) return { why: "asks" };
+  if (hs.waitsUntil !== undefined && hs.waitsUntil > Date.now()) return { why: "limit", until: new Date(hs.waitsUntil).toISOString() };
+  return hs.state === "stopped" ? { why: "stopped" } : {};
+};
 
 /** A host session's state, in the app's words: a stopped agent can't answer either, so it reads as an error. */
 const STATE: Record<HostSessionView["state"], AppAgentSession["state"]> = { starting: "starting", working: "working", idle: "idle", stopped: "error", ended: "ended", error: "error" };
@@ -123,6 +135,11 @@ const stateOf = (h: AgentbaseHostView, hs: HostSessionView): AppAgentSession["st
   return h.online || state === "ended" || state === "error" ? state : "offline";
 };
 
+/** How long a session no host lists yet counts as starting. */
+const STARTING_MS = 60_000;
+/** The state of a session none of the person's hosts lists: nothing is known of its agent, which a new one is about to say. Never "idle": that is an agent's own word. */
+const unlisted = (s: SessionBrief): AppAgentSession["state"] => (Date.now() - s.at < STARTING_MS ? "starting" : "offline");
+
 /** A session as the app sees it: where it runs and its agent's state from the person's hosts. */
 export function seen(s: SessionBrief, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
   const on = hosts.flatMap((h) => h.sessions.map((hs) => ({ h, hs }))).find((p) => p.hs.id === s.id);
@@ -131,8 +148,9 @@ export function seen(s: SessionBrief, hosts: AgentbaseHostView[], file: AgentsFi
     name: s.name,
     host: on?.h.name ?? "",
     provider: on ? (PROVIDER_NAMES[on.hs.provider] ?? on.hs.provider) : "",
-    state: on ? stateOf(on.h, on.hs) : "idle",
+    state: on ? stateOf(on.h, on.hs) : unlisted(s),
     startedHere: s.startedBy?.lw === file.lw && (!file.app || file.app.includes(s.startedBy.app)),
+    ...(on && whyOf(on.h, on.hs)),
   };
 }
 
