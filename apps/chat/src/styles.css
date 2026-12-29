@@ -247,3 +247,8 @@
 .chat-composer .app-tag > :is(svg, img) {
   vertical-align: -3.5px;
 }
+
+/* The person's menu, as wide as the row it opens from. */
+.menu.you-menu {
+  width: var(--anchor-width);
+}

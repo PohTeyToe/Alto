@@ -1090,7 +1090,7 @@ function You({ worker }: { worker: LiveWorker }) {
   if (!me) return null;
   const who = { name: me.name ?? "You", image: me.image };
   return (
-    <Menu label="Account" side="top" width={240} trigger={<SidebarAccount {...who} />}>
+    <Menu label="Account" side="top" className="you-menu" trigger={<SidebarAccount {...who} />}>
       <MenuWho {...who} />
       <Line />
       <Item icon={Settings01Icon} onSelect={() => void alto.openSettings().catch(() => {})}>Settings</Item>
