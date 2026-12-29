@@ -27,6 +27,9 @@ if (OUT && !(fs as { altoReads?: true }).altoReads) {
   syncBuiltinESMExports();
 }
 
+/** A file the build runs or reads in a way nothing here sees (a script it starts in a process of its own). */
+export const read = (path: string) => void (OUT && say(path));
+
 /** Says the build's modules, its config's files and its public folder. In each build of the shell, the one inside it too (first-home.ts). */
 export function reads(): Plugin {
   return {

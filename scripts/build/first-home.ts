@@ -13,7 +13,7 @@ import { brotliCompressSync } from "node:zlib";
 import postcss, { type AtRule } from "postcss";
 import { scriptHash } from "../../workers/dashboard/csp.ts";
 import { build, type Plugin, type Rolldown } from "vite";
-import { reads } from "./reads.ts";
+import { read, reads } from "./reads.ts";
 
 const LOOKS = [
   { name: "phone", width: 390 },
@@ -114,6 +114,7 @@ export function firstHome(): Plugin {
         ssr: { noExternal: true },
         build: { ssr: "src/first-home.tsx", outDir: dir, minify: false, copyPublicDir: false, rolldownOptions: { output: { codeSplitting: false } } },
       });
+      read(join(import.meta.dirname, "first-home-draw.mjs"));
       const draw = async (look: (typeof LOOKS)[number]): Promise<Drawn> => {
         const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "first-home-draw.mjs"), join(dir, "first-home.js"), String(look.width), "light"], { maxBuffer: 1 << 26 });
         return JSON.parse(stdout) as Drawn;
