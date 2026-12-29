@@ -1,5 +1,5 @@
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { errorText as message } from "alto-ui/error-text";
+import { carriedOut, errorText as message } from "alto-ui/error-text";
 import { markOf } from "alto-ui/as-seen";
 import { MOVING, useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { cloudTransport } from "@alto-os/sdk/statewire";
@@ -81,15 +81,42 @@ function moveOf(id: string, to: string, file: () => Library, edit: (change: Edit
   };
 }
 
+/** How often a change goes out in all while nobody says what became of it: one the backend breaks on would never end. */
+const TRIES = 3;
+
 export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   const [transport] = useState(() => cloudTransport<Library, Commands>(worker));
   const { state, getState, commands, invoke, outbox, connection } = useStatewire<Library | undefined, Commands>({ transport, optimistic });
   const sendMove = useMoveSend({ invoke, outbox, connection });
   const moved = useMoveIn(!!state && moveIn, () => [moveOf(id, worker.id, getState as () => Library, (change) => sendMove("edit", change))], MOVE_WORDS);
+  /** The last change this page sent of each field of a shortcut, by both names. */
+  const last = useRef(new Map<string, Edit>()).current;
+  /**
+   * A change nobody answered (the file restarted, the line broke) may be in the file. It goes again as it is: the file does
+   * nothing where it has it already (edited). Not a field a later change went out for, made over this one: that one's
+   * answer tells of both.
+   */
+  async function edit(change: Edit) {
+    const fields = change.kind === "change" ? Object.keys(change.after) : [];
+    const at = (field: string) => `${(change as { id: string }).id}/${field}`;
+    for (const field of fields) last.set(at(field), change);
+    let left = change;
+    for (let tries = 1; ; tries++) {
+      try {
+        return await commands.edit(left);
+      } catch (e) {
+        if (carriedOut(e) !== "maybe" || tries === TRIES) throw e;
+        if (left.kind !== "change") continue;
+        const own = (values: object) => Object.fromEntries(Object.entries(values).filter(([field]) => last.get(at(field)) === change));
+        left = { ...left, before: own(left.before), after: own(left.after) };
+        if (!Object.keys(left.after).length) return { rev: getState()?.rev ?? 0 };
+      }
+    }
+  }
   // Shown once what is here went in or the person is asked: a change made before that would count as the file's own.
   const [shown, setShown] = useState(!moveIn);
   if (!shown && state && !moved.moving) setShown(true);
-  return { state: shown ? state : undefined, connection, edit: (change: Edit) => commands.edit(change), problem: "", moved };
+  return { state: shown ? state : undefined, connection, edit, problem: "", moved };
 }
 
 /** A file with no host yet. Serialize edits across tabs and always read the latest copy inside the lock. */
