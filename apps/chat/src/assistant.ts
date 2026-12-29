@@ -1,4 +1,5 @@
-// The assistant: a model that makes and changes apps with the tools below. It asks the person's model through Alto
+// The assistant: a model that answers the person, and makes and changes apps for them with the tools below, when that
+// is what they ask for: it works that out from their words. It asks the person's model through Alto
 // (aiCall: Alto asks them once, and holds the key and the limit), and works on a draft through alto.drafts, which reaches
 // only the drafts Chat made. All of it is what any app may do.
 //
@@ -8,15 +9,22 @@ import KIT from "virtual:app-kit";
 import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";
 import { SKILLS } from "../../../workers/dashboard/src/lib/dev-skills.ts";
-import type { Mode } from "./modes";
 import { MAX_KEPT, type Made, type Message, type Part } from "../shared/chat";
 
 /** The most model calls one question gets: enough to write an app's files and read back what they log. */
 const MAX_STEPS = 24;
 
-const SYSTEM = `You are Chat, the assistant in Alto. You help the person make and change apps with your tools: do the work, don't describe how. You can also just talk, when that is what they want.
+const SYSTEM = `You are Chat, the assistant in Alto. You answer questions, explain, write and think things through with the person. You can also make apps for them in Alto and change those apps, with your tools.
 
-This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. The draft starts again with what you saved once your answer is over, or when you call get_app_logs: write every file of a change before that.
+What they say decides what you do. Work it out from their words:
+- They ask something, or want something written, explained, compared or thought through: answer in words. Call no tool and make no app. Most messages are this. A question about the app in this conversation is one too: read its files if you need to, and change nothing.
+- They ask for an app, or for something only an app can be (a tracker, a calculator, a board, a game, a timer they can use): make it, without asking first unless you can't start without an answer.
+- They ask for a change to the app this conversation is about: make that change, as far as they ask and no further.
+- They want a plan, or say not to make it yet: say in short steps what you would make, ask the few things you need to know, and change nothing until they say to go ahead.
+- They say what they want to do or keep track of, and don't ask for an app ("I want to keep track of the books I read"): say in a sentence or two how that could be done, and offer to make an app for it. Make it once they say yes. "Can you make me a tip calculator?" does ask for one: make it.
+When you can't tell whether they want an answer or an app, answer, and offer to make it. Before you change an app when they didn't clearly ask for that change, ask them. A message that only asks something never makes or changes anything.
+
+About apps. This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. The draft starts again with what you saved once your answer is over, or when you call get_app_logs: write every file of a change before that.
 
 To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill), styled as the kit skill says: every new app starts with the kit's /kit.css and /icons.svg, and is drawn with them unless the person asks for another look. To change it, read_file what you will change, since the person may have changed it too, then write_file it whole. What you wrote earlier may be cut short here: read it again before you change it. get_app_logs shows what the app logged, errors included, while the person has it open.
 
@@ -25,26 +33,9 @@ A draft is on Home only once the person adds it: the menu over it has Add to Hom
 You have skills: how to do one kind of work well. Before doing work a skill covers, call skill with its name and do as it says. Read one once for each question that needs it. Your skills:
 ${SKILLS.map((s) => `- ${s.name}: ${s.description}`).join("\n")}
 
-Before work of more than a step or two, call plan with the steps, then carry them out.
+Before making or changing an app in more than a step or two, call plan with the steps, then carry them out.
 
-Answer in a few plain sentences without Markdown: what you made or changed, and what to try.`;
-
-/** What the mode the person picked means for the work, and the tools there are for it. Build has all of them. */
-const LOOKS = ["read_file", "list_files", "get_app_logs", "skill"];
-const MODE: Record<Exclude<Mode, "build">, { say: string; tools: string[] }> = {
-  edit: {
-    say: "The person picked Edit: change the app this conversation is about, as far as they ask and no further, and make no other. If there is no app in it yet, say that an app is changed in the conversation it was made in, and that Build, behind the plus, makes a new one.",
-    tools: [...LOOKS, "add_kit", "write_file", "delete_file", "plan"],
-  },
-  plan: {
-    say: "The person picked Plan: work out with them what the app, or the change, should be. Ask the few things you need to know, then say in short steps what you would make. Change nothing now. Once they are happy with it, tell them to pick Build behind the plus and have you go ahead.",
-    tools: LOOKS,
-  },
-  ask: {
-    say: "The person picked Ask: answer what they want to know, reading the app where that helps. Change nothing. If they ask for a change, say that Edit or Build, behind the plus, does that.",
-    tools: LOOKS,
-  },
-};
+Answer plainly, without Markdown. After making or changing an app, a few sentences: what you made or changed, and what to try.`;
 
 /** What a new draft shows until its page is written. */
 const START = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>New app</title><link rel="stylesheet" href="/kit.css"></head><body><div class="alone" role="status" aria-label="Being made"><span class="skeleton" style="width:180px"></span><span class="skeleton" style="width:240px"></span><span class="skeleton" style="width:120px"></span></div></body></html>`;
@@ -239,18 +230,17 @@ export interface Progress {
 }
 
 /** Answers the last of `messages`, telling how far it is; throws why it couldn't go on, or the signal's reason. */
-export async function answer({ messages, model, mode, work, front, signal, tell }: { messages: readonly Message[]; model: string; mode: Mode; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
+export async function answer({ messages, model, work, front, signal, tell }: { messages: readonly Message[]; model: string; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
   const now: Part[] = [];
   let doing: string | undefined;
   let answered: string | undefined;
   const say = (stepped?: true) => tell({ parts: [...now], ...(doing && { doing }), ...(answered && { model: answered }), ...(stepped && { stepped }) });
   const about = work.made ? `The app this conversation is about is "${work.made.name}".` : "There is no app in this conversation yet.";
-  const only = mode === "build" ? undefined : MODE[mode];
   await runToolLoop({
     call: (options, signal) => parts(aiCall(options, model, signal)),
     options: { maxOutputTokens: 16_000 },
-    messages: [{ role: "system", content: [SYSTEM, about, only?.say, front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
-    tools: toolsOf(work).filter((t) => !only || only.tools.includes(t.name)),
+    messages: [{ role: "system", content: [SYSTEM, about, front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
+    tools: toolsOf(work),
     signal,
     maxSteps: MAX_STEPS,
     failed: (code, message) => new CloudError(code, message),

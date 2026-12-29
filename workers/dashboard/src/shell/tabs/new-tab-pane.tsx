@@ -2,12 +2,12 @@
 // tab is, one line to write in, on the kit's Glass, under the assistant's eyes. What the line does is picked
 // behind its plus (USES), and that says what the page has: Search finds a name here, in the page, as Search does
 // (shell/search/results.tsx useFound), over what the person pinned and the files they used
-// last (files/browser/file-cards.tsx), or, with Search picked, over their apps and Alto's settings; Chat's own modes (apps/chat/src/modes.ts: Build, Edit, Plan and Ask) are said to Chat, over things to say, with what is linked in the words (new-tab-links.tsx).
+// last (files/browser/file-cards.tsx), or, with Search picked, over their apps and Alto's settings; with Chat picked, what is written is said to Chat, over things to say, with what is linked in the words (new-tab-links.tsx).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (start-pane.tsx). Customize, in More (shell/panels/more-panel.tsx), also says
 // which of its parts the page has.
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { AtIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { AtIcon, BubbleChatIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { ComposerTools } from "alto-ui/kit/composer-tools";
 import type { AnyIcon } from "alto-ui/kit/icons";
 import { createPortal } from "react-dom";
@@ -22,7 +22,6 @@ import { FileName, extOf } from "../../components/file-name";
 import { Menu, MenuItem, MenuSeparator } from "../../components/menu";
 import { FileCards } from "../../files/browser/file-cards";
 import { isIdea, someIdeas } from "../../../../../apps/chat/src/ideas";
-import { MODES, type Mode } from "../../../../../apps/chat/src/modes";
 import { AppIcon } from "../../components/app-icon";
 import { AccountButton } from "../header/header-menus";
 import { Icon, IconSwap } from "../../components/icon";
@@ -52,27 +51,17 @@ import type { HomeFile, HostFolder } from "../../files/listing/entries";
 
 /** The most files used last: two rows of cards on a wide screen. */
 const RECENTS = 6;
-/** As many drafts, and things to say. */
-const DRAFTS = 6;
+/** As many things to say. */
 const IDEAS = 6;
 
 /** Which parts of the page are there. */
 const PARTS = { face: true, pinned: true, recents: true };
 
-/** What the field does with what is written, picked behind the plus. `about`: beside its name there. `hint`: in the empty field. `go`: its button's name. `chat`: it is said to Chat, in this mode of it. */
-type Use = { name: string; icon: Exclude<AnyIcon, string>; color: string; about: string; hint: string; go: string; chat?: Mode };
+/** What the field does with what is written, picked behind the plus. `about`: beside its name there. `hint`: in the empty field. `go`: its button's name. `chat`: it is said to Chat. */
+type Use = { name: string; icon: Exclude<AnyIcon, string>; color: string; about: string; hint: string; go: string; chat?: true };
 const SEARCH: Use = { name: "Search", icon: Search01Icon, color: "#2f6fe0", about: "Find or open", hint: "Search", go: "Open" };
-/** `ideas`: the name of the things to say that the page has for it. */
-const CHAT: Record<Mode, { color: string; ideas: string }> = {
-  build: { color: "#7c4dcf", ideas: "Ideas for an app" },
-  edit: { color: "#1a8a5a", ideas: "Changes to start with" },
-  plan: { color: "#c93a7e", ideas: "Plans to start with" },
-  ask: { color: "#d9730d", ideas: "Questions to start with" },
-};
-const USES: Use[] = [
-  SEARCH,
-  ...MODES.map(({ id, label, icon, about, hint }): Use => ({ name: label, icon, color: CHAT[id].color, about, hint, go: label, chat: id })),
-];
+const CHAT: Use = { name: "Chat", icon: BubbleChatIcon, color: "#7c4dcf", about: "Ask the assistant", hint: "Ask anything", go: "Ask", chat: true };
+const USES: Use[] = [SEARCH, CHAT];
 
 /** A search is one line, whatever was pasted. */
 const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ");
@@ -193,7 +182,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   /** The menu was open as the press on the plus began, which closes it by itself: the press's click doesn't open it again. */
   const wasPicking = useRef(false);
   const does = use ?? SEARCH;
-  const chat = does.chat;
+  const chat = !!does.chat;
   // Only Chat takes what is said here (pages/chat-open.tsx).
   const other = pickedApp(useAssistant());
   const search = useFound(!chat && query.trim() ? query : undefined, tree);
@@ -206,18 +195,16 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const openable = of("Apps");
   // Chat is among the apps already.
   const places = of("Settings").filter((h) => h.key !== "place:chat");
-  // An app to change opens with Chat beside it. Words written here don't go there: Chat asks which app those are for.
-  const drafts = chat === "edit" && !query.trim() ? found.filter((h) => h.group === "App drafts").reverse().slice(0, DRAFTS) : [];
   // A few things to say, others each time they are asked for.
   const [turn, setTurn] = useState(0);
-  const ideas = useMemo(() => (chat ? someIdeas(chat, IDEAS) : []), [chat, turn]);
+  const ideas = useMemo(() => (chat ? someIdeas(IDEAS) : []), [chat, turn]);
   const ready = chat ? !!query.trim() : !!hits[on] && !opening;
   const send = () => {
     if (!ready) return;
     hearing?.drop();
     if (!chat) return void open(hits[on]!);
     const used = links.used();
-    tellAssistant({ text: query.trim(), mode: chat, ...(used.length && { links: used }) });
+    tellAssistant({ text: query.trim(), ...(used.length && { links: used }) });
     go({ path: "/chat" });
   };
   /** Not on a touch screen, where that brings the keyboard up. */
@@ -237,9 +224,9 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     setLinking(false);
     links.toggle();
   }, [linking, chat]);
-  /** Links are Chat's: without a mode of it, its first. */
+  /** Links are Chat's: it is picked with the first. */
   const link = () => {
-    if (!chat) pickUse(USES.find((u) => u.chat));
+    if (!chat) pickUse(CHAT);
     setLinking(true);
   };
   // Dictation: what is said goes after what is in the field, until the person types.
@@ -330,7 +317,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                     </button>
                   }
                 >
-                  Search, build, edit, plan or ask
+                  Search, or ask Chat
                 </Tooltip>
                 {picking && (
                   <Menu label="What to do" width={260} anchor={plus.current} sideOffset={6} onClose={() => setPicking(false)}>
@@ -493,7 +480,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
             )}
             {/* Out of the way of the person's own words. */}
             {chat && (!query.trim() || isIdea(query.trim())) && (
-              <Section key={chat} name={CHAT[chat].ideas} more={{ label: "Show others", onClick: () => setTurn(turn + 1) }}>
+              <Section name="Things to ask" more={{ label: "Show others", onClick: () => setTurn(turn + 1) }}>
                 <ul className="list-none m-0 p-0 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-3">
                   {ideas.map((idea) => (
                     <li key={idea.label} className="min-w-0 grid">
@@ -513,12 +500,6 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                     </li>
                   ))}
                 </ul>
-              </Section>
-            )}
-            {/* Under the ideas, which stay where they are as one is picked. */}
-            {drafts.length > 0 && (
-              <Section name="Your drafts" more={{ label: "View all", onClick: () => browse("/?drafts") }}>
-                <Tiles things={drafts.map(tileOf)} onPick={pick} />
               </Section>
             )}
             {!chat && !goes && shows.pinned && pinned.length > 0 && (

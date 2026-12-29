@@ -5,14 +5,15 @@
 //
 //   Chat → Alto  alto:said {}              this page takes what is said
 //   Alto → Chat  alto:said {}              it is an Alto that says it so
-//   Alto → Chat  alto:said { id, text, mode, links }  `links`: what is linked in the words, by its name there
+//   Alto → Chat  alto:said { id, text, links }  `links`: what is linked in the words, by its name there. An Alto from
+//                                           before Dec 29, 2026 also names a mode, which Chat no longer has: it is left out.
 //   Chat → Alto  alto:said { took: id }    it is in the box, and kept
 //
 // Only Alto's own page is heard. An Alto from before Dec 29, 2026, still open in a tab, puts the words in this page's
 // address (/#say=…), as any link could: that counts only where Alto doesn't answer. It can go once none is left.
 import type { Named } from "./linking";
 
-export type Said = { id: string; text: string; mode?: string; links?: Named[] };
+export type Said = { id: string; text: string; links?: Named[] };
 
 /** How long an Alto that knows the message may take to say so. */
 const ANSWER_MS = 2_000;
@@ -26,20 +27,20 @@ let taken: { text: string; at: number } | undefined;
 let changed = () => {};
 
 /** What the address said, read at once: a press or a send may change the address before it is known whether it counts. */
-let addressed: { text: string; mode?: string }[] = [];
+let addressed: { text: string }[] = [];
 const inAddress = () => new URLSearchParams(location.hash.slice(1));
 function readAddress() {
   const what = inAddress();
   const text = what.get("say");
-  if (text && !addressed.some((a) => a.text === text)) addressed.push({ text, mode: what.get("mode") ?? undefined });
+  if (text && !addressed.some((a) => a.text === text)) addressed.push({ text });
   if (hands === false) takeAddressed();
 }
 function takeAddressed() {
   if (inAddress().has("say")) history.replaceState(history.state, "", location.pathname + location.search);
-  for (const { text, mode } of addressed) {
+  for (const { text } of addressed) {
     if (taken?.text === text && Date.now() - taken.at < TWICE_MS) continue;
     taken = { text, at: Date.now() };
-    add({ id: crypto.randomUUID(), text, mode });
+    add({ id: crypto.randomUUID(), text });
   }
   addressed = [];
 }
@@ -52,12 +53,12 @@ function add(said: Said) {
 }
 
 if (window.parent !== window) {
-  addEventListener("message", (e: MessageEvent<{ type?: unknown; id?: unknown; text?: unknown; mode?: unknown; links?: unknown } | null>) => {
+  addEventListener("message", (e: MessageEvent<{ type?: unknown; id?: unknown; text?: unknown; links?: unknown } | null>) => {
     if (e.source !== window.parent || e.data?.type !== "alto:said") return;
     hands = true;
     addressed = [];
-    const { id, text, mode, links } = e.data;
-    if (typeof id === "string" && typeof text === "string" && text) add({ id, text, ...(typeof mode === "string" && { mode }), ...(Array.isArray(links) && { links: links.filter(isNamed) }) });
+    const { id, text, links } = e.data;
+    if (typeof id === "string" && typeof text === "string" && text) add({ id, text, ...(Array.isArray(links) && { links: links.filter(isNamed) }) });
   });
   window.parent.postMessage({ type: "alto:said" }, "*");
   setTimeout(() => {

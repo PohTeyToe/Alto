@@ -66,7 +66,7 @@ export const CHAT_ENTRY = {
   id: OWN_ASSISTANT,
   name: "Chat",
   category: "agents",
-  description: "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+  description: "Ask anything, and it answers. Say what you want to make, and it makes the app.",
   needs: "your Anthropic key, in Settings → AI & voice",
   icon: "chat/icon.svg",
   publisher: "alto-os.com",

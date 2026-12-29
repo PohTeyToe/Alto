@@ -1,7 +1,7 @@
 {
   "name": "Chat",
   "short_name": "Chat",
-  "description": "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
+  "description": "Ask anything, and it answers. Say what you want to make, and it makes the app.",
   "start_url": "/",
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],

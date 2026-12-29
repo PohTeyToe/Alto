@@ -1,4 +1,4 @@
-// Chat's page: the person's conversations with the assistant, which makes apps for them. The conversations are the
+// Chat's page: the person's conversations with the assistant, which answers them and can make apps for them. The conversations are the
 // person's home file (backend/src/host.ts): the list is its state, and what was said in one is asked for as it opens.
 // The page itself answers (assistant.ts), on the person's own model, and writes the answer to the file as it goes; an
 // answer goes on while another conversation is open, and stops with the page.
@@ -38,7 +38,6 @@ import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
 import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
-import { MODES, modeOf, type Mode } from "./modes";
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
 import { BROWSER, placesOf, StartOn, Watch } from "./watch";
@@ -177,8 +176,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const gone = setTimeout(() => setToasts([]), toasts.some((t) => t.action) ? 20_000 : 6000);
     return () => clearTimeout(gone);
   }, [toasts]);
-  const [mode, setMode] = useState<Mode>(() => modeOf(kept<string>("mode")).id);
-  const pickMode = (id: Mode) => (keep("mode", id), setMode(id));
   // The pick stays kept while no app can answer it: it counts again once one holds the role.
   const [picked, setPicked] = useState(() => kept<string>("model") ?? DEFAULT_CHAT_MODEL);
   const gateway = useGateway();
@@ -355,7 +352,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     let ended: Stop | undefined;
     try {
       await answer({
-        messages, model, mode, work, front: inFront(now.current.front), signal: stop.signal,
+        messages, model, work, front: inFront(now.current.front), signal: stop.signal,
         tell: (next) => {
           progress = next;
           show();
@@ -653,7 +650,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   // whose box it is: only then is it kept.
   useEffect(
     () =>
-      onSaid(({ id, text, mode, links = [] }) => {
+      onSaid(({ id, text, links = [] }) => {
         const who = mine.who();
         if (!who || who === "nobody") return false;
         const had = mine.kept<string[]>("said") ?? [];
@@ -665,8 +662,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           if (mine.kept("text:new") !== all.text) return false;
           mine.keep("said", [...had, id].slice(-20), "now");
         }
-        const picked = MODES.find((m) => m.id === mode)?.id;
-        if (picked) pickMode(picked);
         setReading(undefined);
         setLink(undefined);
         go(undefined);
@@ -807,7 +802,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={startHosts.length > 0 ? (fresh ? placesOf(startHosts) : [BROWSER]) : undefined} onPlace={setPlace} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={startHosts.length > 0 ? (fresh ? placesOf(startHosts) : [BROWSER]) : undefined} onPlace={setPlace} />
   );
   return (
     <>
@@ -842,7 +837,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           ) : fresh && placed ? (
             <StartOn key={placed.id} hosts={startHosts} host={placed} files={attached.get("new")?.length ?? 0} words={mine.kept<string>("text:new") ?? ""} onWords={(text) => mine.keep("text:new", text || undefined)} onPlace={setPlace} onStarted={(thread) => (setPlace(undefined), setWatched(placed.id, thread))} onProblem={told} />
           ) : fresh ? (
-            <Hello composer={composer} writing={writing} canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={(chat) => (boxGoes("new", chat), go(chat))} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
+            <Hello composer={composer} writing={writing} canEdit={canEdit} onPick={(idea) => (isIdea(mine.kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {unsure && canEdit ? (
                 <Notice icon={Clock01Icon} title="This browser has earlier chats from before Alto kept accounts apart. Are they yours?">
                   <p>If they are, you can read them here and move them to your account. Nobody else can see them here afterwards.</p>
@@ -1155,24 +1150,20 @@ function Bar({ head, waiting, canEdit, does, running }: { head?: Head; /** There
   );
 }
 
-/** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, where what is written goes along, unless this one is about the `draft` in front. */
-function Hello({ composer, writing, canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { composer: ReactNode; writing: boolean; canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
-  const ideas = useMemo(() => someIdeas(mode, 4), [mode]);
-  // One conversation an app: its newest, an archived one only where there is no other.
-  const about = made.filter((c) => c.made).toSorted((a, b) => Number(!!a.archived) - Number(!!b.archived) || b.at - a.at);
-  const apps = mode === "edit" && !draft ? about.filter((c, i) => about.findIndex((other) => other.made!.id === c.made!.id) === i).slice(0, 4).map((c) => ({ label: c.made!.name, go: () => onOpen(c.id) })) : undefined;
-  const offers = apps?.length ? apps : apps ? [{ label: "Build an app first", go: () => onMode("build") }] : ideas.map((idea) => ({ label: idea.label, go: () => onPick(idea) }));
+/** A new conversation: the assistant, which looks down at what is written, the box, and under it a few things to ask, or what it asks first (`children`). */
+function Hello({ composer, writing, canEdit, onPick, children }: { composer: ReactNode; writing: boolean; canEdit: boolean; onPick: (idea: Idea) => void; children?: ReactNode }) {
+  const ideas = useMemo(() => someIdeas(4), []);
   return (
     <div className="chat-hello">
       <AgentDots size={52} looking={writing} />
-      <h1>{apps?.length ? "Which app do you want to change?" : apps ? "There is no app to change yet" : modeOf(mode).title}</h1>
+      <h1>How can I help?</h1>
       {composer}
       {children}
       {canEdit && !children && (
         <ul>
-          {offers.map(({ label, go }, i) => (
-            <li key={`${label} ${i}`}>
-              <button type="button" className="pill is-words" onClick={go}><span>{label}</span></button>
+          {ideas.map((idea) => (
+            <li key={idea.label}>
+              <button type="button" className="pill is-words" onClick={() => onPick(idea)}><span>{idea.label}</span></button>
             </li>
           ))}
         </ul>
@@ -1504,7 +1495,7 @@ function atEnd(box: TagBox) {
   return box;
 }
 
-function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace }: {
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace }: {
   /** Experimental (agents.ts), for a person with computers of their own: where a conversation can run, this browser first, and what picks another. The model's menu then lists them too. */
   places?: Place[];
   onPlace: (host: string) => void;
@@ -1521,8 +1512,6 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   /** Whether an app holds the AI gateway role. */
   gateway?: boolean;
   onModel: (id: string) => void;
-  mode: Mode;
-  onMode: (mode: Mode) => void;
   /** False where it couldn't be sent, and is back in its box: which may not be this one, as a first message opens its conversation. */
   onSend: (text: string, files: Attached[], quoted: Attached[]) => Promise<boolean>;
   onStop: () => void;
@@ -1668,9 +1657,8 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     if (query !== undefined && links.any && menuKey(e, { rows: links.rows, at, onAt: setRow, onPick: link, onTab: links.next, onClose: sign.close })) return e.preventDefault();
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) (e.preventDefault(), void submit());
   };
-  const modes = MODES.map((m) => <Item key={m.id} icon={m.icon} checked={m.id === mode} end={m.about} onSelect={() => onMode(m.id)}>{m.label}</Item>);
   const asked = chatModel(model);
-  const hint = about && mode !== "ask" ? `${modeOf(mode).more} in ${about}` : empty ? modeOf(mode).hint : modeOf(mode).more;
+  const hint = about ? `Ask about ${about}, or for a change` : empty ? "Ask anything" : "Write a message";
   const shown = [...files.map((f, i) => ({ id: String(i), name: f.name, image: f.type === "image" ? ownPicture(f.data) : undefined })), ...(quote ? [{ id: "quote", name: `${quote.label} in ${quote.app.name}` }] : [])];
   return (
     <>
@@ -1698,9 +1686,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
         onRemoveFile={(id) => (id === "quote" ? onQuoted(true) : change(files.filter((_, i) => String(i) !== id)))}
         onDictate={canDictate ? () => (listening ? listening.stop() : speak()) : undefined}
         add={
-          <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Modes, files and links" data-plus />}>
-            {modes}
-            <Line />
+          <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Files and links" data-plus />}>
             <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>
             <Item icon={AtIcon} shortcut="@" onSelect={sign.toggle}>Link a file, app or chat</Item>
           </Menu>
@@ -1719,9 +1705,6 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
               {gateway && <Line />}
               {gateway && GPT_MODELS.map((m) => <Item key={m.id} icon={OpenaiLogo} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
             </Menu>}
-            <Menu label="Mode" tip="Mode" side="top" width={260} trigger={<TrayButton icon={modeOf(mode).icon} label={modeOf(mode).label} aria-label={`Mode: ${modeOf(mode).label}`} />}>
-              {modes}
-            </Menu>
           </>
         }
       />

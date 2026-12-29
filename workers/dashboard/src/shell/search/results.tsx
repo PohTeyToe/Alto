@@ -52,7 +52,7 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
   ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
   { key: "customize", name: "Customize", customize: true, meta: "How Alto looks.", glyph: "magic-wand-01" },
   ...["Theme", "Background", "Motion", TOP_BAR, ...NOT_ON_PHONE, "Glass"].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize.", glyph: "magic-wand-01" as const })),
-  { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant, which makes apps.", glyph: "message-01" },
+  { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant.", glyph: "message-01" },
 ];
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, a pane of Settings (with a setting in it in view), or Customize. */

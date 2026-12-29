@@ -63,7 +63,7 @@ export function ChatOpen() {
       <div className={appMessage}>
         <AltoFace size={56} />
         <h2>Chat</h2>
-        <p>{toldAssistant() ? "Sign in and your message is waiting for you in Chat." : "Say what you want to make, and Chat makes the app."} It keeps your conversations in your {named && `${CLOUD_NAME} `}account, so you need one.</p>
+        <p>{toldAssistant() ? "Sign in and your message is waiting for you in Chat." : "Ask Chat anything, or say what you want to make."} It keeps your conversations in your {named && `${CLOUD_NAME} `}account, so you need one.</p>
         <Button onClick={() => signIn(location.pathname)}>{signInLabel}</Button>
       </div>
     );
