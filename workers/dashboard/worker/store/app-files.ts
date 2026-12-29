@@ -35,7 +35,7 @@ export const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0
 export const APP_FILE = /^\/(?:apps|mint)\/.+\.(?:json|s?wbn)$/;
 
 /**
- * An app's files under /apps/ from the App Store's uploads (workers/dashboard/store-uploads.ts): its feed, its stable bundle
+ * An app's files under /apps/ from the App Store's uploads: its feed, its stable bundle
  * (the newest build), each build's own file name, and its CLI from the newest build. Every other path is a static
  * file (DID documents, icons, the catalog).
  */
@@ -95,7 +95,7 @@ export async function appFile(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * A first-party app's DID document (app-moves.ts): on alto-os.com its new DID's, made from the old one's; on any other
+ * A first-party app's DID document: on alto-os.com its new DID's, made from the old one's; on any other
  * host the old DID's, with AltoMovedTo once ALTO_APPS_MOVED is "1", and another app's as it is there. An app made on
  * alto-os.com (pnpm app:new) has its own document there, served as it is, and none on other hosts.
  */

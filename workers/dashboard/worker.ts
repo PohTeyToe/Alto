@@ -1,23 +1,23 @@
 // Cloudflare Worker for Alto. Signed out, it is a guest's, on the device. With ALTO_DISCORD_GATE, signing in is for people
-// in Alto's Discord, which anyone may join (discord-gate.ts); with ALTO_MEMBERS_ONLY, for members, and a guest gets Home
-// alone (members-only.ts). Both are in workers/dashboard/wrangler.jsonc.
+// in Alto's Discord, which anyone may join; with ALTO_MEMBERS_ONLY, for members, and a guest gets Home
+// alone. Both are in the Worker's wrangler.jsonc.
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__alto/ (relay, MCP, push, token) don't exist here: they answer 404
 // instead of falling back to index.html.
 //
-// Sign-in: /api/auth/* is aui-auth (an installed Safari app's through the browser: handoff.ts), as the origin client
+// Sign-in: /api/auth/* is aui-auth (an installed Safari app's through the browser), as the origin client
 // https://appos.assistant-ui.workers.dev (aui.json; the Worker appos), or https://alto-os.com on that host (the Worker
 // alto, wrangler.alto.jsonc; assistant-internal docs/first-party-auth.md, section 9): no registration, each Worker proves
 // its origin with a fresh Cloudflare OIDC token from its ACCOUNTS_OIDC binding (oidc_tokens), which names the Worker;
 // accounts ties it to the origin by its rule and Cloudflare's routing. Tokens live in host-only
 // cookies page scripts never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
-// itself. On a laptop (`pnpm dev`, scripts/dev/dev-backend.ts) it runs with
+// itself. On a laptop (`pnpm dev`) it runs with
 // AUI_ENV=dev: sign-in goes through staging accounts as http://localhost:10031,
 // or through AUI_ISSUER, and the local cloud. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle, and
-// an app's own with its DBAT token, from its origin (app-direct.ts).
+// an app's own with its DBAT token, from its origin.
 import { cookieOf } from "../cloud/identity/auth/cookies";
 import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/identity/oauth/sign-in";
 import { csp } from "./csp";
@@ -60,7 +60,7 @@ import { keptFile, isHashed } from "./worker/built";
 export { StoreFiles } from "./worker/store/store-files";
 
 export default {
-  /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/platform/bodies.ts). */
+  /** Every answer leaves here: whatever of the request's body nothing read is read first. */
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
@@ -80,13 +80,13 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (whatsNew) return whatsNewFile(request, env, whatsNew);
   if (pathname.startsWith("/desktop/") || pathname.startsWith("/agentbase/")) return macDownload(request, env, pathname);
   // A CLI before 0.1.5 asks /alto-cli.json first but takes only a package named appos-cli: 404 sends it on to
-  // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
+  // /appos-cli.json, the same CLI under that name. Newer ones ask with ?names=alto-cli.
   if (pathname === "/alto-cli.json" && !requestUrl.searchParams.has("names")) return Response.json({ error: "not-found" }, { status: 404 });
   if (pathname === GUEST_REPORTS) return guestErrorReports(request, env);
   if (pathname === GUEST_TIMINGS) return guestTimings(request, env);
   const moved = movedTo(request, env);
   if (moved) return moved;
-  // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).
+  // DBAT: the broker sets its own headers (any shell frames it; every other page of it, none).
   if (isDbatPath(pathname)) {
     const res = env.CLOUD ? await dbatRoute(request, dbatDeps(request, env, ctx, env.CLOUD)) : Response.json({ error: "no-cloud" }, { status: 404 });
     const out = new Response(res!.body, res!);
@@ -101,14 +101,14 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const needsSignIn =
     pathname.startsWith("/api/auth/") ||
     // Bundles by hash are public (share links open apps for anyone).
-    // So are live files: the link is the capability (workers/cloud/files/live/livefile.ts).
+    // So are live files: the link is the capability.
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
   if (needsSignIn && !signInReady(env)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.
     res = Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
     // App code's answer: never a cookie at this origin (the cloud drops them too), a WebSocket's 101 included. An app's
-    // own call with its DBAT token (app-direct.ts): CORS for its origin, after the app's own headers were sorted.
+    // own call with its DBAT token: CORS for its origin, after the app's own headers were sorted.
     if (request.method === "OPTIONS") res = appPreflight(request, sandboxesOf(env));
     else {
       const direct = directAppOrigin(request, sandboxesOf(env));
@@ -118,7 +118,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     }
     addressed = true;
   } else if (pathname.startsWith("/api/auth/")) {
-    // An installed app's sign-in through the browser (handoff.ts), then aui-auth's own routes.
+    // An installed app's sign-in through the browser, then aui-auth's own routes.
     const cloud = env.CLOUD;
     const handoff = cloud
       ? await handoffRoute(request, {
@@ -134,7 +134,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
           ...(discordGateOn(env) ? { takes: SIGN_IN_TAKES } : {}),
         })
       : null;
-    // Joining Alto's Discord (discord-gate.ts), for its gate.
+    // Joining Alto's Discord, for its gate.
     const discord = handoff ? null : await discordAuthRoute(request, { cloud: env.CLOUD, session: () => sessionOf(request, env, ctx) });
     res = handoff ?? discord ?? (pathname === "/api/auth/arrived" && request.method === "GET" ? await arrived(request, env, ctx) : null) ?? beforeSignIn(request, env, hasTokenCookie(request, names(request, env))) ?? (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
@@ -170,10 +170,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
       : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (request.method === "GET" && /^\/dbcr\/[^/]+\/(start|callback)$/.test(pathname)) {
-    // Host-owned sign-in (workers/cloud/identity/oauth/sign-in.ts): the way to a provider's page for an app's file, and the way
+    // Host-owned sign-in: the way to a provider's page for an app's file, and the way
     // back with its code, which the cloud routes to the file's backend. With the session, as /api/cloud, and the flow
     // cookie; its answers keep the cloud's own headers (a redirect, the flow cookie, a page's CSP, no referrer).
-    // A start with no sign-in on this host (alto-os.com's app sign-ins start here, sign-in-start.ts) signs in first:
+    // A start with no sign-in on this host (alto-os.com's app sign-ins start here) signs in first:
     // accounts sends the person straight back when they are signed in there.
     if (pathname.endsWith("/start") && signInReady(env) && !hasTokenCookie(request, names(request, env))) {
       return new Response(null, { status: 302, headers: { Location: `/api/auth/login?${new URLSearchParams({ return: `${pathname}${requestUrl.search}` })}`, "Cache-Control": "no-store" } });
@@ -185,7 +185,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (pathname.endsWith("/start") && res.status !== 302 && res.status !== 400) console.error("dbcr-start", res.status);
     signInPage = true;
   } else if (pathname === "/.well-known/apple-app-site-association") {
-    // Which iPhone apps are ours: iOS gives a sign-in's last address to no other (handoff.ts NATIVE_APPS).
+    // Which iPhone apps are ours: iOS gives a sign-in's last address to no other (NATIVE_APPS).
     res = Response.json(APP_SITE_ASSOCIATION, { headers: { "Cache-Control": "public, max-age=300" } });
   } else if (pathname === "/atproto-client.json") {
     // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
@@ -197,10 +197,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       ? await storeFile(request, env, ctx)
       : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (parseMintPath(pathname)) {
-    // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
+    // Before files' addresses: "mint" is a reserved handle, so no file is at these paths.
     res = await mintFile(request, env);
   } else if (sessionOfPath(pathname) && !isPageLoad(request)) {
-    // An agent session's MCP server (workers/cloud/agents/sessions/agent-session.ts): as a file's address, for programs with a token.
+    // An agent session's MCP server: as a file's address, for programs with a token.
     res = appAnswer(await sessionMcp(request, env));
     addressed = true;
   } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
@@ -218,10 +218,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (movedDoc(pathname)) {
     res = new Response(null, { status: 301, headers: { Location: `${movedDoc(pathname)}${requestUrl.search}`, "Cache-Control": "public, max-age=3600" } });
   } else if (pathname === "/llms.txt") {
-    // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
+    // For agents: what Alto is, how to start, and the docs as Markdown (the landing page's build makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
   } else if (pathname === `${EXPLORE}list.json`) {
-    // The store's list for everyone (explore/store-apps.ts), which the Explore app reads from its own origin.
+    // The store's list for everyone, which the Explore app reads from its own origin.
     res = await env.ASSETS.fetch(request);
     res = new Response(res.body, res);
     res.headers.set("Access-Control-Allow-Origin", "*");
@@ -252,7 +252,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
   if (signInPage) return out;
-  // The sign-in's last page goes to Alto Desktop on this computer with the code (handoff.ts showCode), which takes it from
+  // The sign-in's last page goes to Alto Desktop on this computer with the code (showCode), which takes it from
   // this origin alone: "origin" has the browser name it there, http as that is.
   const formTo = requestUrl.pathname === "/api/auth/callback" ? h.get(FORM_TO) : null;
   h.delete(FORM_TO);

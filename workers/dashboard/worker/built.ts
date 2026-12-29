@@ -2,9 +2,9 @@ import { HASHED_FILE } from "../built-files";
 import type { Env } from "./env";
 
 /**
- * A built file this version doesn't have, from the bucket alto-built-files (scripts/built-files.mjs); undefined when it
- * isn't there. When the bucket can't be asked, a 503: a 404 would tell an open tab that the file is gone for good
- * (src/platform/browser/stale-chunks.ts). One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
+ * A built file this version doesn't have, from the bucket alto-built-files; undefined when it
+ * isn't there. When the bucket can't be asked, a 503: a 404 would tell an open tab that the file is gone for good.
+ * One line in the log says why, as a warning: a bucket that is down is one problem, not one a file.
  */
 export async function keptFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {
   if (!env.BUILT_FILES || !HASHED_FILE.test(pathname) || (request.method !== "GET" && request.method !== "HEAD")) return undefined;
@@ -21,7 +21,7 @@ export async function keptFile(request: Request, env: Env, pathname: string): Pr
 }
 
 /**
- * One of the shell's scripts or styles as the build compressed it (scripts/build/brotli.ts), for a browser that takes Brotli.
+ * One of the shell's scripts or styles as the build compressed it, for a browser that takes Brotli.
  * Any other request, a Range's too, gets the file itself, which Cloudflare compresses.
  */
 export async function squeezedFile(request: Request, env: Env, pathname: string): Promise<Response | undefined> {

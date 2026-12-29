@@ -14,7 +14,7 @@ export function extractShellLinks(html: string, dir = "/"): string | undefined {
   const links: string[] = [];
   const seen = new Set<string>();
   for (const m of html.matchAll(/<[^>]*\b(?:href|src)="(\/[^"]+\.(?:css|js))"[^>]*>/g)) {
-    // One the page itself preloads with its integrity (scripts/build/react-runtime.ts): asked for without it here, the browser refuses the page's own.
+    // One the page itself preloads with its integrity: asked for without it here, the browser refuses the page's own.
     if (!m[1]!.startsWith(`${dir}assets/`) || /\bintegrity=/.test(m[0])) continue;
     const asset = m[1]!;
     if (seen.has(asset)) continue;
@@ -50,7 +50,7 @@ export async function loadShellHtml(env: Env, url: string): Promise<CachedShellH
   }
 }
 
-/** Home in the page itself, as the build drew it (scripts/build/first-home.ts), and the hashes of its scripts, which show it and Welcome over it, for the page's policy. */
+/** Home in the page itself, as the build drew it, and the hashes of its scripts, which show it and Welcome over it, for the page's policy. */
 export let firstPage: (CachedAsset & { scripts: string }) | undefined;
 export async function loadFirstPage(env: Env, url: string) {
   if (firstPage) return firstPage;

@@ -16,7 +16,7 @@ import { toBundle } from "./store/app-files";
 import { noteRefusedSignIn } from "./sign-in/gates";
 
 /**
- * Files of a build, in one compressed response (AUI-913, range.ts BatchRead): what a sandbox lacks of a new build. Read
+ * Files of a build, in one compressed response (AUI-913, BatchRead): what a sandbox lacks of a new build. Read
  * by range from the build's public copy and checked against its signed list; text/plain, so the zone compresses it.
  * Immutable: a build's files never change. Kept in the edge cache by URL.
  */
@@ -53,8 +53,8 @@ async function buildFiles(request: Request, did: string, hash: string, ctx: Ctx)
 }
 
 /**
- * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runtime/runner/runner-reset.ts
- * isRestart) gets the 503 the cloud answers for one; anything else throws as it came.
+ * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (isRestart)
+ * gets the 503 the cloud answers for one; anything else throws as it came.
  */
 export async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, url: URL | string, forward: Forward): Promise<Response> {
   try {
@@ -72,7 +72,7 @@ export async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, url: URL | 
  * backend handle, relayed by this page with the app's token. Only this
  * origin's own page may send them, and cookies never go along: the app
  * token is the only credential. An app's own call with its DBAT token comes
- * from the app's origin instead (app-direct.ts), and the cloud checks the
+ * from the app's origin instead, and the cloud checks the
  * token was handed to that origin.
  */
 export async function appBackend(request: Request, env: Env, direct: string | undefined): Promise<Response> {
@@ -127,8 +127,8 @@ export async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<
   }
   const { session, setCookies, unread: unknown } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
-  // So do apps' DID moves (workers/cloud/identity/did/did-moves.ts): every device follows them, signed in or not;
-  // and the Alto Recovery Log (workers/cloud/identity/recovery/recovery-log.ts), which anyone may read and check.
+  // So do apps' DID moves: every device follows them, signed in or not;
+  // and the Alto Recovery Log, which anyone may read and check.
   // Reading them, that is: a person's upload of one takes their sign-in, and so the gates.
   const open = (url.pathname.startsWith("/api/cloud/bundles/") && !write) || url.pathname === "/api/cloud/did-moves" || /^\/api\/cloud\/recovery-log(\/|$)/.test(url.pathname);
   if (unknown && !open) return withCookies(unread(), setCookies);
@@ -137,7 +137,7 @@ export async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<
     if (session) noteRefusedSignIn(request, session, env, ctx);
     return withCookies(no, setCookies);
   }
-  // The Discord gate (discord-gate.ts): a dbcr page load gets its page, any other call its 403.
+  // The Discord gate: a dbcr page load gets its page, any other call its 403.
   const gate = open ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
   if (gate) {
     // Their drafts wait for them on the other side of the gate.
@@ -150,7 +150,7 @@ export async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<
   if (unshared) headers.set(UNSHARED_APPS, unshared);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
-  // Someone without an account, by their cookie (guest.ts), never by what the page sent. A token is the account's once there is one.
+  // Someone without an account, by their cookie, never by what the page sent. A token is the account's once there is one.
   if (takesGuest(url.pathname)) {
     const guest = guestIn(request);
     if (guest && !(session && url.pathname === "/api/cloud/token")) headers.set(GUEST_HEADER, guest);

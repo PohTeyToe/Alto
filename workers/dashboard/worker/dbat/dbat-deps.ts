@@ -4,7 +4,7 @@ import type { Env, Ctx } from "../env";
 import { sandboxesOf } from "../origins";
 import { gatedSession, dbatSession, extraMembers } from "../sign-in/session";
 
-/** DBAT's routes (dbat.ts), with this request's sign-in and the cloud's record. */
+/** DBAT's routes, with this request's sign-in and the cloud's record. */
 export function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatDeps {
   return {
     cloud,

@@ -1,5 +1,5 @@
 // An app's own calls to its backend on this host (/api/cloud/app/*), with its DBAT token (the dashboard Worker's DBAT broker
-// hands it out, workers/cloud/app-entry.ts checks it), straight from the app's origin, so they never pass through the
+// hands it out, the cloud's AppEntry checks it), straight from the app's origin, so they never pass through the
 // shell: the spec's "apps reach their backend with their own token". The shell's own relay of an app's handle (same
 // origin, its app token) is unchanged.
 //
@@ -62,7 +62,7 @@ export function appPreflight(request: Request, templates: readonly string[]): Re
  * cloud). The page's client hides them from the app's own code.
  */
 const FOR_THE_SHELL = new Set(["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"]);
-/** And for the client itself: the redirect of the app's server, which it asked for (cloud-headers.ts). */
+/** And for the client itself: the redirect of the app's server, which it asked for. */
 const KEPT = new Set([...FOR_THE_SHELL, SERVER_REDIRECT_HEADER]);
 
 export function withAppCors(res: Response, origin: string): Response {

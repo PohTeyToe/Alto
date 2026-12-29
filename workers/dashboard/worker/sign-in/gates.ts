@@ -7,7 +7,7 @@ import { forwardTo } from "../request";
 
 /**
  * A sign-in refused as no member's now still reaches the cloud once, in the background: the cloud keeps what each
- * sign-in says of membership (workers/cloud/shell-entry.ts #person), and an agent's refresh is asked against that, so a
+ * sign-in says of membership (ShellEntry's #person), and an agent's refresh is asked against that, so a
  * record from when they were one must not outlive this. The cloud's /me records it, then refuses it too.
  */
 export function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
@@ -18,8 +18,8 @@ export function noteRefusedSignIn(request: Request, session: { accessToken: stri
 
 /**
  * For the cloud, on a sign-in only it sees (a CLI's, an agent's refresh, an Agentbase host's owner): with ALTO_MEMBERS_ONLY
- * it lets only members through (workers/cloud/identity/auth/auth.ts MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
- * Discord (workers/cloud/integrations/discord.ts DISCORD_GATE) or named by ALTO_TEST_MEMBERS (DISCORD_GATE_LISTED).
+ * it lets only members through (MEMBERS_ONLY), and with ALTO_DISCORD_GATE only those in Alto's
+ * Discord (DISCORD_GATE) or named by ALTO_TEST_MEMBERS (DISCORD_GATE_LISTED).
  */
 export const gateHeaders = (env: Env): Record<string, string> => {
   // As a header's value: one line of plain characters, whatever the secret was typed as (a line break in it would throw).

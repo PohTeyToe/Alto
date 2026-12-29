@@ -58,7 +58,7 @@ function signInOf(env: Env, request: Request): Auth {
 }
 const authFor = (env: Env, request: Request) => signInOf(env, request).auth;
 
-/** Whether an access token verifies for this sign-in (renewal.ts trusts its expiry only then). */
+/** Whether an access token verifies for this sign-in (a renewal trusts its expiry only then). */
 const verifyFor = (env: Env, request: Request) => async (token: string) => (await authFor(env, request).verifier.verify(token)) !== null;
 
 /** The accounts issuer, once sign-in is set up (the CSP lets Sign out's form go there). */
@@ -150,7 +150,7 @@ async function withConfirmed(request: Request, env: Env, res: Response, setCooki
 
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 export async function authRoute(asked: Request, env: Env, ctx: Ctx): Promise<Response | null> {
-  // The page's own sign-out (packages/protocol/src/cloud-headers.ts): a logout in all, but for its answer.
+  // The page's own sign-out: a logout in all, but for its answer.
   const ends = new URL(asked.url).pathname === END_SIGN_IN;
   const request = ends ? new Request(new URL("/api/auth/logout", asked.url), asked) : asked;
   const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? [], (p) => ctx.waitUntil(p));

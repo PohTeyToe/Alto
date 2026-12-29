@@ -40,8 +40,8 @@ export const setClientIp = (headers: Headers, request: Request) => headers.set(C
 
 /**
  * A browser loading a page: a navigation (Sec-Fetch-Mode, which every current browser sends), or, from one that
- * sends no fetch metadata, a GET for HTML without credentials. A file's address is then the shell's page
- * (src/pages/path-open.tsx); anything else at it is for the file (address()).
+ * sends no fetch metadata, a GET for HTML without credentials. A file's address is then the shell's page;
+ * anything else at it is for the file (address()).
  */
 export function isPageLoad(request: Request): boolean {
   const h = request.headers;

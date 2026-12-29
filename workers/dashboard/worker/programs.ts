@@ -8,13 +8,13 @@ import { gateHeaders } from "./sign-in/gates";
 
 /** A live file, by its link. None is made any more: /api/cloud/files itself goes to the cloud as any call, which refuses it. */
 export const isFilesPath = (p: string) => p.startsWith("/api/cloud/files/");
-/** An app server's secrets (workers/cloud/apps/deployment/secrets.ts): the publisher's signature is the credential, from the CLI. */
+/** An app server's secrets: the publisher's signature is the credential, from the CLI. */
 export const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 export const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
-/** An Agentbase host's own calls (workers/cloud/agents/sessions/agentbase.ts): its socket and its sessions' logs, on the host's token. */
+/** An Agentbase host's own calls: its socket and its sessions' logs, on the host's token. */
 export const isAgentbasePath = (p: string) => p.startsWith("/api/cloud/agentbase/");
-/** A build uploaded to the App Store (workers/dashboard/store-uploads.ts): its signature is the credential. */
+/** A build uploaded to the App Store: its signature is the credential. */
 export const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
 
 /**
@@ -37,7 +37,7 @@ export async function hook(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * Mint's public files (workers/cloud/apps/publishing/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
+ * Mint's public files: its apps' DID documents and feeds, and its stores' catalogs, at
  * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
  * Only on the host their DIDs name: nothing of a person's is served under alto-os.com, which leads there.
  */
@@ -50,7 +50,7 @@ export async function mintFile(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/agentbase/*: an Agentbase host's daemon (workers/cloud/agents/sessions/agentbase.ts), on its own token, never a page's: no
+ * /api/cloud/agentbase/*: an Agentbase host's daemon, on its own token, never a page's: no
  * session and no cookie go along, and a request with an Origin, fetch metadata or a cookie is refused. Its WebSocket's
  * handshake and the tailer's chunk headers pass on.
  */
@@ -73,12 +73,12 @@ export async function agentbase(request: Request, env: Env): Promise<Response> {
  *
  *   POST /api/cloud/cli/token { app | url }   the CLI's accounts access token
  *     (a bearer) for an app token marked via: "cli"; the cloud verifies it.
- *   /api/cloud/cli/relay[/<id>/pull|ack|later] a personal host's side of the webhook relay (workers/cloud/agents/relay/relay.ts)
- *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/files/drive/tree.ts), as /api/cloud/drive
+ *   /api/cloud/cli/relay[/<id>/pull|ack|later] a personal host's side of the webhook relay
+ *   /api/cloud/cli/drive                       the person's file tree, as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
- *   /api/cloud/cli/mint/*                       Mint (workers/cloud/apps/publishing/mint.ts), as the person
- *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser (workers/cloud/identity/accounts/admin-changes.ts)
- *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host (workers/cloud/agents/sessions/agentbase.ts)
+ *   /api/cloud/cli/mint/*                       Mint, as the person
+ *   /api/cloud/cli/admin/*                      an Alto admin's: prepares a change they confirm in the browser
+ *   POST /api/cloud/cli/agentbase/hosts         agentbase login: the person's machine as an Agentbase host
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as
  *     /api/cloud/app/v1/<rest> with that app token as the bearer. So one URL
  *     names a LiveWorker for a CLI: …/cli/app/<DID>/actor/<id>, and its routes
@@ -98,7 +98,7 @@ export async function cli(request: Request, env: Env): Promise<Response> {
   }
   const auth = h.get("authorization");
   // A device login's token: `Bearer`, or `DPoP` with its proof (`dpop`) when the login is bound to a key, which the
-  // cloud holds it to (workers/cloud/identity/auth/auth.ts verifyRequest): both go on as they came.
+  // cloud holds it to (verifyRequest): both go on as they came.
   const device = /^(Bearer|DPoP) /.test(auth ?? "");
   const dpop = h.get("dpop");
   const write = isWrite(request);
@@ -112,7 +112,7 @@ export async function cli(request: Request, env: Env): Promise<Response> {
     return toCloudApp(env.CLOUD_APP, target, { method: request.method, headers, body: write ? request.body : undefined });
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  // The webhook relay's host side (workers/cloud/agents/relay/relay.ts), the person's file tree (workers/cloud/files/drive/tree.ts), a file's address
+  // The webhook relay's host side, the person's file tree, a file's address
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents|agentbase|admin)(\/|$)/.test(url.pathname)) {
     if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
@@ -170,7 +170,7 @@ export async function sessionMcp(request: Request, env: Env): Promise<Response> 
 }
 
 /**
- * /api/cloud/files/* (live files, workers/cloud/files/live/livefile.ts): no sign-in and no
+ * /api/cloud/files/* (live files): no sign-in and no
  * cookies. The link's key is the credential, so the person's session never
  * goes along. Only this origin's page may write or connect (another site
  * can't use the cloud as its storage).

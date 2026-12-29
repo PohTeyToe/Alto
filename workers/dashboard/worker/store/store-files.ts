@@ -12,7 +12,7 @@ import { appFile } from "./app-files";
 // --- The App Store: assistant-ui accounts and a short list of others.
 //
 // Who may read the catalog (/apps/catalog.json) and the apps listed only in the store
-// (/apps/<dir>/ for STORE_ONLY_DIRS): store.ts says. Draw stays public: its install links and
+// (/apps/<dir>/ for STORE_ONLY_DIRS): the store's own rule says. Draw stays public: its install links and
 // update feed predate the store, and anyone's installed copy updates from
 // it. Install links (/?install=<url>) don't go through the store.
 
@@ -77,7 +77,7 @@ export async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<R
 export async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
-  // A build over 32 MB comes in parts (workers/cloud/shell-entry.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
+  // A build over 32 MB comes in parts (the cloud's ShellEntry, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
   const remove = request.method === "DELETE" && !parts;
   if (request.method !== "POST" && !(parts && request.method === "PUT") && !remove) return Response.json({ error: "method" }, { status: 405 });

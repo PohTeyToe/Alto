@@ -5,7 +5,7 @@ import type { Env } from "./env";
 import { forwardTo, isWrite, pickHeaders } from "./request";
 import { gateHeaders } from "./sign-in/gates";
 
-/** Alto's OAuth endpoints for agents (workers/cloud/identity/oauth/routes.ts), from their public paths. */
+/** Alto's OAuth endpoints for agents (the cloud's), from their public paths. */
 export const OAUTH_PUBLIC: Record<string, string> = {
   "/.well-known/oauth-authorization-server": "/api/cloud/oauth/metadata",
   "/oauth/token": "/api/cloud/oauth/token",
@@ -31,9 +31,9 @@ export async function oauth(request: Request, env: Env): Promise<Response> {
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   headers.set(CLIENT_IP_HEADER, ip);
-  // The cloud serves registration, tokens and revocation only with this (workers/cloud/identity/oauth/routes.ts OAUTH_FRONT).
+  // The cloud serves registration, tokens and revocation only with this.
   headers.set(OAUTH_FRONT, "1");
-  // Members only: an agent's refresh is asked again against today's list (workers/cloud/identity/oauth/routes.ts membershipNow).
+  // Members only: an agent's refresh is asked again against today's list (membershipNow).
   for (const [k, v] of Object.entries(gateHeaders(env))) headers.set(k, v);
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.

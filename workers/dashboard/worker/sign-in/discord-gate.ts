@@ -1,7 +1,7 @@
 // Alto's Discord gate: while ALTO_DISCORD_GATE is "1" (wrangler.jsonc and wrangler.alto.jsonc), anyone may sign up, and
 // someone signed in uses Alto only once their account is linked to a Discord account that is in Alto's Discord server.
 // Signed out is a guest's Alto, on the device, with no gate. The cloud keeps the links and asks Discord
-// (workers/cloud/integrations/discord.ts, which says how); this file is the browser's side: the gate page, Join with Discord and
+// (its own part of the gate says how); this file is the browser's side: the gate page, Join with Discord and
 // Discord's callback.
 //
 //   GET /api/auth/discord/start?return=<path>   Join with Discord: to Discord's consent page (signed out: sign in first;
@@ -47,7 +47,7 @@ const DISCORD_DONE = "/api/auth/discord/done";
 /** Where Discord sends people back: registered in Alto's Discord application, OAuth2 redirects. Only alto-os.com's. */
 const REDIRECT_ORIGIN = "https://alto-os.com";
 
-/** The cloud's side (workers/cloud/shell-entry.ts). */
+/** The cloud's side (its ShellEntry). */
 export interface DiscordCloud {
   discordAccess(user: string, pressed?: boolean): Promise<DiscordAccess>;
   discordBegin(user: string, back: string, redirect: string, ask?: boolean): Promise<string | null>;
@@ -105,7 +105,7 @@ async function otherAccount(path: string, session: Session): Promise<Response | 
   return res;
 }
 
-/** The end in the browser: the app's own page goes on by itself once it is in front again (explore/members-only.ts). */
+/** The end in the browser: the app's own page goes on by itself once it is in front again. */
 function donePage(): Response {
   const res = page(200, `<p>Go back to the Alto app to go on.</p>
 <nav><a href="/">Open Alto here</a></nav>`, "You're in");
@@ -131,7 +131,7 @@ function confirmPage(session: Session): Response {
 /**
  * The gate's answer for a signed-in person, or null when they pass (or the gate is off, or nobody is signed in). A page
  * load gets the gate page; anything else 403 discord-required. An address that isn't confirmed passes nowhere, whether the
- * gate is on or off. Our own test accounts pass with no Discord account (ALTO_TEST_MEMBERS, discord.ts listed).
+ * gate is on or off. Our own test accounts pass with no Discord account (ALTO_TEST_MEMBERS, the cloud's listed).
  */
 export async function discordRefusal(request: Request, session: Session | null | undefined, env: { ALTO_DISCORD_GATE?: string; ALTO_TEST_MEMBERS?: string }, cloud: DiscordCloud | undefined, pageLoad: boolean): Promise<Response | null> {
   if (session && unconfirmed(session)) return pageLoad ? confirmPage(session) : Response.json({ error: "unconfirmed", message: UNCONFIRMED }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -189,7 +189,7 @@ type Problem = { text: string; invite?: true; other?: true };
 /**
  * The gate page, for where the person was going (`back`): why Discord, Join with Discord, and Not now, which goes on
  * without an account (signed in: by signing out). Someone linked whom Discord didn't let in gets the invite, and the page looks
- * again when they come back to it (explore/members-only.ts).
+ * again when they come back to it.
  */
 function gatePage(to: string, { signedIn, problem, done }: { signedIn: boolean; problem?: Problem; /** Where joining ends for Alto for Mac, which has the browser do it. */ done?: string }): Response {
   const back = sanitizeReturnPath(to);
@@ -214,7 +214,7 @@ function gatePage(to: string, { signedIn, problem, done }: { signedIn: boolean; 
 /** Marks a browser that was told, before it signs in: once is enough. */
 const TOLD = "alto.discord-told";
 
-/** What signing in takes, said where someone is about to: here, and to an installed app's person in Safari (handoff.ts). */
+/** What signing in takes, said where someone is about to: here, and to an installed app's person in Safari. */
 export const SIGN_IN_TAKES = "Alto is a developer preview, so signing in means joining our Discord, to tell us what breaks.";
 
 /**

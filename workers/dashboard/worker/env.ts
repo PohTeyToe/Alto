@@ -7,16 +7,16 @@ export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CLOUD?: DbatCloud & DiscordCloud & GuestCloud & {
     fetch(request: Request): Promise<Response>;
-    /** The record of sign-in renewals (workers/cloud/integrations/renewals.ts, through ShellEntry): see the Worker's renewal. */
+    /** The record of sign-in renewals (the cloud's, through ShellEntry): see the Worker's renewal. */
     renewalGet(id: string): Promise<string | null>;
     renewalPut(id: string, value: string): Promise<void>;
-    /** Installed apps' sign-in hand-offs (handoff.ts, workers/cloud/integrations/renewals.ts). */
+    /** Installed apps' sign-in hand-offs (kept where the renewals are). */
     handoffBegin(id: string, value: string, key: string): Promise<boolean>;
     handoffLook(id: string): Promise<{ value: string; done: boolean } | null>;
     handoffContinue(id: string, safari: string, had: string | null): Promise<"bound" | "again" | null>;
     handoffKeep(id: string, safari: string, result: string, code: string): Promise<string | null>;
     handoffRedeem(id: string, key: string, code: string): Promise<{ result: string } | { left: number } | null>;
-    /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
+    /** An app's builds uploaded to the App Store, newest first. */
     storeFeed(did: string): Promise<Upload[]>;
     storeHeads(dids: string[]): Promise<Record<string, Upload>>;
   };
@@ -29,24 +29,24 @@ export interface Env {
   ACCOUNTS_OIDC?: { getToken(): Promise<string> };
   /** Set (https://alto-os.com): the shell moved there, and its page loads on any other origin redirect (movedTo). */
   ALTO_MOVED_TO?: string;
-  /** "1": first-party apps' old DID documents say AltoMovedTo their alto-os.com DIDs (app-moves.ts). Simon's to set. */
+  /** "1": first-party apps' old DID documents say AltoMovedTo their alto-os.com DIDs. Simon's to set. */
   ALTO_APPS_MOVED?: string;
-  /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
+  /** More emails that see the App Store once verified, comma separated (a secret). */
   STORE_EXTRA_MEMBERS?: string;
-  /** "1": only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
+  /** "1": only App Store members load the shell or use the signed-in cloud routes. */
   ALTO_MEMBERS_ONLY?: string;
   /** Who may open Alto's apps by themselves, at /app/<name>/ (miniPage): accounts' ids, by spaces, "*" for everyone. Unset: nobody. */
   ALTO_MINI?: string;
-  /** "1": Alto's Discord gate, using Alto signed in takes being in Alto's Discord (discord-gate.ts, workers/cloud/integrations/discord.ts). */
+  /** "1": Alto's Discord gate, using Alto signed in takes being in Alto's Discord. */
   ALTO_DISCORD_GATE?: string;
-  /** Our own test accounts, which pass the Discord gate with no Discord account: whole addresses by commas or spaces (a secret; discord.ts listed). */
+  /** Our own test accounts, which pass the Discord gate with no Discord account: whole addresses by commas or spaces (a secret; the cloud's listed). */
   ALTO_TEST_MEMBERS?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   /** The token and revocation endpoints, per address: far above what the agents behind one address ask. */
   TOKEN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   GUEST_REPORT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
+  /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves. */
   ALTO_SANDBOXES?: string;
   /** The bucket alto-built-files: every deploy's hashed files (keptFile). */
   BUILT_FILES?: Pick<NonNullable<Env["DOWNLOADS"]>, "get">;

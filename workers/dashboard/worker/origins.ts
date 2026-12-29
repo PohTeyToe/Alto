@@ -15,7 +15,7 @@ export const clientOriginOf = (request: Request) => (new URL(request.url).origin
  * What stays on the old origin once the shell moved (ALTO_MOVED_TO): everything programs and other sites reach by
  * its address, which nothing can move. Its APIs and sign-in (accounts' callback, apps' provider callbacks at /dbcr),
  * its OAuth issuer and consent page, DBAT's broker, Mint's, and the ways back a sign-in started here comes to
- * (/accounts, /settings/atproto, /settings/connections: src/main.tsx's routes for them). The DID documents and update
+ * (/accounts, /settings/atproto, /settings/connections: the shell's routes for them). The DID documents and update
  * feeds under /apps/ stay too, as programs' fetches and store files; /apps/<id> page loads are an open app's tab,
  * which moves.
  */

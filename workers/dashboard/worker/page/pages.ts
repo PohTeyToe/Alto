@@ -22,14 +22,14 @@ import { takesBrotli } from "../built";
 const CAMPAIGN = /^(?:utm_\w+|ref|fbclid|gclid|gbraid|wbraid|dclid|msclkid|twclid|ttclid|li_fat_id|igshid|igsh|mc_cid|mc_eid)$/;
 
 /**
- * Whether Home is asked for by a browser with no sign-in and no draft of a guest's (guest.ts): it may be a first visit, and
+ * Whether Home is asked for by a browser with no sign-in and no draft of a guest's: it may be a first visit, and
  * gets Home in the page. Whoever arranged their Home without an account has nothing here that says so: the page looks
- * at what this browser has and shows it to nobody it isn't for (src/first-home-page.ts).
+ * at what this browser has and shows it to nobody it isn't for.
  */
 const mayBeFirst = (request: Request, env: Env): boolean =>
   [...new URL(request.url).searchParams.keys()].every((name) => CAMPAIGN.test(name)) && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
-/** The page of an app by itself (src/mini/main.tsx), as the build has it, kept per isolate as the shell's is. */
+/** The page of an app by itself, as the build has it, kept per isolate as the shell's is. */
 const miniPages = new Map<string, CachedAsset>();
 async function loadMiniPage(env: Env, app: MiniApp, url: string): Promise<CachedAsset | undefined> {
   const kept = miniPages.get(app.path);
@@ -68,9 +68,9 @@ export async function miniPage(request: Request, env: Env, ctx: Ctx, app: MiniAp
 }
 
 /**
- * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts), and for
+ * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members, and for
  * a guest, someone signed out, at Home, Explore, the privacy policy, the terms and the pages of what is on the device
- * (src/shell/pages.ts GUEST_PAGES): the shell as it is with no account,
+ * (GUEST_PAGES): the shell as it is with no account,
  * and its code is served to run it. Signing in is still a member's, and so are the cloud's routes (cloudRoute). A file
  * programs fetch is served to anyone.
  */
@@ -79,13 +79,13 @@ export async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<R
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore, the docs, Alto for Mac, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/explore.tsx) for
+  // /explore, the docs, Alto for Mac, the privacy policy and the terms are for everyone. They are pages of the shell for
   // whoever has it, a member or a guest; anyone else gets the landing page's own, which draws the same (explore/), and
   // /explore/ is where its files are. The texts are for whatever asks: a program that reads them says nothing of itself.
   const landing = pageAt(pathname);
   const words = wordsAt(pathname);
   const atLanding = landing !== undefined && read && (isPageLoad(request) || words !== undefined);
-  // An address nothing can be at: the shell says so (src/pages/path-open.tsx), to a guest too.
+  // An address nothing can be at: the shell says so, to a guest too.
   const nowhere = read && isPageLoad(request) && isNowhere(pathname);
   // With both gates off anyone may have the shell, but a page load still says so to whoever signed in under an address that
   // isn't confirmed (discordRefusal).
@@ -105,7 +105,7 @@ export async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<R
   const home = atHome ? (signInReady(env) && mayBeFirst(request, env) ? loadFirstPage(env, request.url) : loadShellHtml(env, request.url)) : undefined;
   const { session, setCookies, unread: unknown, unsure, ...found } = await gatedSession(request, env, ctx);
   const members = found.members ?? (membersOnly(env) && !session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null);
-  // The Discord gate (discord-gate.ts): for someone signed in, and at a link to a cloud file, for someone signed out too.
+  // The Discord gate: for someone signed in, and at a link to a cloud file, for someone signed out too.
   const gate = members ? null : session ? found.refusal : read && isPageLoad(request) && !unsure ? sharedFilePage(request, env) : null;
   const no = members ?? gate;
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
@@ -117,9 +117,9 @@ export async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<R
   // just now gets the shell too, which says so and reads it again.
   const guest = !session && (atHome || atLanding || (read && isGuestPage(pathname)) || nowhere || unknown || !isPageLoad(request));
   if (members && session) noteRefusedSignIn(request, session, env, ctx);
-  // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages; left as it is when the sign-in is unsure.
+  // DBAT's broker cookie, next to the sign-in on this host's own pages; left as it is when the sign-in is unsure.
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
-  // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
+  // A page that is refused is the refusal's own plain page, as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
   let shell = answer;
   if (!shell && home) {
@@ -133,7 +133,7 @@ export async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<R
 }
 
 /**
- * What a page load looks at, asked by the page itself once it is there (src/account/sign-in/arrived.ts): its sign-in renewed, the
+ * What a page load looks at, asked by the page itself once it is there: its sign-in renewed, the
  * gates, the broker's cookie. The next page load goes by it. `refused`: this one would have been the gate's page.
  */
 export async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Response> {
@@ -145,7 +145,7 @@ export async function arrived(request: Request, env: Env, ctx: Ctx): Promise<Res
 
 /**
  * The shell's page at a text of ours (the docs, the privacy policy, the terms), with the text in it too, as the landing
- * page's own has it (explore/words.ts): whoever reads the page without running its scripts, as a search engine or a
+ * page's own has it: whoever reads the page without running its scripts, as a search engine or a
  * provider's review of a sign-in may, still reads all of it. The shell draws over nothing: the words are in a <noscript>.
  * `at`: the text's own page in that build. One the docs don't have is a 404, on which the shell shows their list.
  */
@@ -169,11 +169,11 @@ async function withWords(shell: Response, request: Request, env: Env, at: string
 }
 
 /**
- * The landing page's own page, from its build at /explore/ (explore/vite.config.ts), with its own files to preload: for
+ * The landing page's own page, from its build at /explore/, with its own files to preload: for
  * someone signed in who may not have the shell, and for what reads a text without loading a page (shellFile).
  */
 async function landingPage(request: Request, env: Env): Promise<Response> {
-  // A text has a page of its own beside it, with its words in (explore/words.ts).
+  // A text has a page of its own beside it, with its words in.
   const at = wordsAt(new URL(request.url).pathname);
   let res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}${at ?? ""}`, request.url)));
   // The assets answer a file they don't have with the shell's page: a page the docs don't have is their list, as a 404.

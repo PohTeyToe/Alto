@@ -27,7 +27,7 @@ export async function siteVideo(request: Request, env: Env, key: string): Promis
   return object ? new Response(object.body, { status: part ? 206 : 200, headers }) : notFound();
 }
 
-/** What's new's files (src/shell/header/whats-new.ts): the days, each of them, and the feed. */
+/** What's new's files: the days, each of them, and the feed. */
 export const WHATS_NEW_FILE = /^\/(whats-new\/(?:(?:index|\d{4}-\d\d-\d\d)\.json|feed\.xml))$/;
 
 /** GET or HEAD of one, for anyone, other sites too. They change without a release, today's every hour, so a browser asks each time. */
@@ -43,7 +43,7 @@ export async function whatsNewFile(request: Request, env: Env, key: string): Pro
 
 /** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
-/** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's src/release.ts). */
+/** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's release). */
 const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(zip|dmg|json))$/;
 
 /**
