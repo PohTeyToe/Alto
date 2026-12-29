@@ -49,7 +49,8 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { STATUSES, type Change, type Proposal, type Status, type VersionMeta } from "./schema";
 import type { Store } from "./store";
 import { Refusal, byOf } from "./validate";
-import { REVIEW_SCHEMA, type Review, type Reviews } from "./reviews";
+import type { Reviews } from "./reviews";
+import { REVIEW_SCHEMA, type Review } from "./reviews-schema";
 
 /** The file as the MCP server reads and writes it. Blueprints gives it. */
 interface BlueprintsFile {

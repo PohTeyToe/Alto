@@ -1,6 +1,6 @@
 // The /r hunch reviews screen: Delegate (trust per principle over its last reviews), Calibrate (the philosophy edits
 // waiting), and the reviews. Quiet like the rest: nothing moves on its own.
-import type { PrincipleTrust, ReviewSummary, Trust } from "../backend/src/reviews";
+import type { PrincipleTrust, ReviewSummary, Trust } from "../backend/src/reviews-schema";
 import { call, Header, Lede, plural, Quiet, Row, Screen, Section, Tag, Time } from "./page";
 
 type OpenProposal = { id: number; blueprint: string; reason: string; by: string; status: string; updated: number };

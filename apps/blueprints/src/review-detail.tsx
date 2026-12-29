@@ -6,7 +6,7 @@ import { LineCounts } from "alto-ui/diff";
 import { errorText } from "alto-ui/error-text";
 import { escapes } from "alto-ui/keys";
 import { useEffect, useRef, useState } from "react";
-import type { Answer, Evidence, Hunch, Miss, Review } from "../backend/src/reviews";
+import type { Answer, Evidence, Hunch, Miss, Review } from "../backend/src/reviews-schema";
 import { inline } from "./markdown";
 import { call, Colophon, Header, isOwner, Lede, Link, plural, post, Row, Screen, Section, Tag, Time } from "./page";
 import { shortRef } from "./review-list";

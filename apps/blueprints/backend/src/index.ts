@@ -62,7 +62,9 @@ import { STATUSES, type Change, type Proposal, type Sql, type Status } from "./s
 import { Store, seenOf } from "./store";
 import { ID, Refusal, byOf, ruleText, titleOf } from "./validate";
 import { unified } from "./diff";
-import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
+import { Reviews } from "./reviews";
+import { UNWRITTEN } from "./reviews-schema";
+import { lineOf, principleKey } from "./reviews-validate";
 
 interface Env {
   alto: {
