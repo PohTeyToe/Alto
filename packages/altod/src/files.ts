@@ -612,9 +612,18 @@ function openFile(o: FilesOptions) {
     /** The databases open here, by dataAt: the box's once it has started one. */
     const inUse: DatabaseIdentities = { host: dataAt(hostDb) };
     const blobs = fileBlobs(getDb, join(own, "blobs"), (line) => o.onLog?.(id, line));
+    // Write access can return during an RPC or a stream, after withWorker checked it.
+    function hostWrite<T>(operation: () => Promise<T>) {
+      if (openedReadOnly && canWrite()) {
+        const row = file();
+        checkData(o, row, inUse);
+        reopenHostDb(row);
+      }
+      return operation();
+    }
     // A put or a delete that went through changes the file.
-    async function blobWrite<T>(operation: Promise<T>) {
-      const result = await operation;
+    async function blobWrite<T>(operation: () => Promise<T>) {
+      const result = await hostWrite(operation);
       if (result) o.store.touch(id, o.now());
       return result;
     }
@@ -655,13 +664,15 @@ function openFile(o: FilesOptions) {
       // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
       members: () => ({ owner: owner.id, members: [], roles: {} }),
       sealKey: () => readFileSync(sealPath, "utf8"),
-      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobWrite(blobs.put(key, bytes, options)),
+      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) =>
+        blobWrite(() => blobs.put(key, bytes, options)),
       blobHead: (key: unknown) => blobs.head(key),
       blobPart: (key: unknown, n: unknown) => blobs.part(key, n),
-      blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
+      blobDelete: (key: unknown) => blobWrite(() => blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
-      schedule: (at: unknown, data: unknown, options?: unknown) => schedules.schedule(at, data, options),
-      cancelSchedule: (schedule: unknown) => schedules.cancel(schedule),
+      schedule: (at: unknown, data: unknown, options?: unknown) =>
+        hostWrite(() => schedules.schedule(at, data, options)),
+      cancelSchedule: (schedule: unknown) => hostWrite(() => schedules.cancel(schedule)),
     } satisfies BoxPlatform;
     /** A call of `offered` as the box makes it: a file error stays in the log, as the app may pass on what a call says. */
     const pathless = ([name, call]: [string, (...args: never[]) => unknown]) => [
