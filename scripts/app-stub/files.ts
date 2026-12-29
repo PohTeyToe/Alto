@@ -168,7 +168,8 @@ const codeOf = (key: string) => {
 };
 /** Files on their way here, and how much of each is. They stay in this page: only their names are kept. */
 const going = new Map<string, { share: number; stopped?: true }>();
-async function take({ upload, file, host, folder }: { upload: string; file: File; host: string; folder: string }) {
+type Upload = { upload: string; file: File; host: string; folder: string };
+async function take({ upload, file, host, folder }: Upload) {
   const now: { share: number; stopped?: true } = { share: 0 };
   going.set(upload, now);
   if (!file.size) throw new CloudError("empty", `${file.name} is empty.`);
@@ -184,27 +185,27 @@ async function take({ upload, file, host, folder }: { upload: string; file: File
   index.files.push({ key, title, app: { ...app(markdown ? "Markdown" : "Preview"), ext: markdown ? "md" : "preview" }, ...cloud, role: "owner", at: Date.now(), size: file.size, ...(folder ? { folder } : {}) } as IndexedFile);
   return { key };
 }
-alto.files.openInApp = async (key) => {
-  if (typeof key === "object") return (await take(key)) as unknown as void;
-  if (key.startsWith("uploading:")) return { share: going.get(key.slice("uploading:".length))?.share ?? 0 } as unknown as void;
+(alto.files.openInApp as (key: string | Upload) => Promise<unknown>) = async (key) => {
+  if (typeof key === "object") return await take(key);
+  if (key.startsWith("uploading:")) return { share: going.get(key.slice("uploading:".length))?.share ?? 0 };
   if (key.startsWith("stop-upload:")) return void (going.get(key.slice("stop-upload:".length))!.stopped = true);
-  if (key.startsWith("sandbox:")) return (key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true }) as unknown as void;
+  if (key.startsWith("sandbox:")) return key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true };
   if (key.startsWith("code:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return codeOf(key.slice("code:".length)) as unknown as void;
+    return codeOf(key.slice("code:".length));
   }
   // Mail's doesn't check out.
   if (key.startsWith("publisher:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { verified: !key.endsWith("mail") } as unknown as void;
+    return { verified: !key.endsWith("mail") };
   }
   if (key.startsWith("dependencies:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { dependencies: dependencies[key.slice("dependencies:".length)] } as unknown as void;
+    return { dependencies: dependencies[key.slice("dependencies:".length)] };
   }
   if (key.startsWith("connections:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { connections: connections[key.slice("connections:".length)] ?? [] } as unknown as void;
+    return { connections: connections[key.slice("connections:".length)] ?? [] };
   }
   const permission = /^permissions:(?:read|brief|(off|ask|limit)=([^:]+)):(.+)$/.exec(key);
   if (permission) {
@@ -215,11 +216,11 @@ alto.files.openInApp = async (key) => {
     if (op === "limit" && limit !== null && !(limit >= 0.01 && limit <= 10_000)) throw new Error("Enter an amount from $0.01 to $10,000.");
     if (op === "limit") permissions[of!] = had.map((p) => (p.spend ? { ...p, spend: { ...p.spend, limit, label: limit === null ? "No limit" : `$${Number.isInteger(limit) ? limit : limit.toFixed(2)}/day` } } : p));
     else if (op) permissions[of!] = had.map((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
-    return { permissions: permissions[of!] } as unknown as void;
+    return { permissions: permissions[of!] };
   }
   const update = /^updates:([^:]+):(.+)$/.exec(key);
   if (update) {
-    const [, op, of] = update as unknown as [string, string, string];
+    const [, op, of] = update;
     await new Promise((r) => setTimeout(r, op === "read" ? 300 : 900));
     const had = updates[of]!;
     // Docs' update doesn't go in the first time.
@@ -234,11 +235,11 @@ alto.files.openInApp = async (key) => {
       const name = decodeURIComponent(op.slice("channel=".length));
       Object.assign(had, { channel: name, feed: `https://alto-os.com/apps/docs/${name === "stable" ? "feed" : name}.json` });
     } else if (op !== "read") had.mode = op;
-    return { updates: { ...updates[of] } } as unknown as void;
+    return { updates: { ...updates[of] } };
   }
   if (key.startsWith("tools:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] } as unknown as void;
+    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] };
   }
   const favorite = /^(un)?favorite:(.+)$/.exec(key);
   if (favorite) {
