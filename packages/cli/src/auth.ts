@@ -319,22 +319,30 @@ export function signIns(): string[] {
   return [...found];
 }
 
+/** Renewals under way at once share this: the first takes the signals, the last gives them back. */
+let running = 0;
+let held: NodeJS.Signals[] = [];
+let caught: NodeJS.Signals | undefined;
+const hold = (signal: NodeJS.Signals) => void (caught ??= signal);
+
 /**
  * Runs a renewal to the end even if the process is asked to stop meanwhile: a refresh token spent at accounts but not
  * yet saved here would come back later, after the grace, and end every login the person has with the host. The signal
  * is delivered once the new tokens are on disk.
  */
 export async function unstoppable<T>(work: () => Promise<T>): Promise<T> {
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-  const caught: NodeJS.Signals[] = [];
-  const hold = (signal: NodeJS.Signals) => void caught.push(signal);
-  const alone = signals.filter((signal) => process.listenerCount(signal) === 0);
-  for (const signal of alone) process.on(signal, hold);
+  if (!running++) {
+    caught = undefined;
+    held = (["SIGINT", "SIGTERM", "SIGHUP"] as const).filter((signal) => process.listenerCount(signal) === 0);
+    for (const signal of held) process.on(signal, hold);
+  }
   try {
     return await work();
   } finally {
-    for (const signal of alone) process.off(signal, hold);
-    if (caught[0]) process.kill(process.pid, caught[0]);
+    if (!--running) {
+      for (const signal of held) process.off(signal, hold);
+      if (caught) process.kill(process.pid, caught);
+    }
   }
 }
 
