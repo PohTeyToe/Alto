@@ -64,6 +64,16 @@ const ANTHROPIC_OPTION_KEYS = ["thinking", "effort", "cacheControl", "sendReason
  */
 const PROMPT_OPTION_KEYS = ["cacheControl", "cache_control", "signature", "redactedData", "citations", "title", "context", "effort", "clearAt", "toolsetName"];
 
+/** How a picture is to be shaped, for a model of Google's or OpenAI's that makes one (the AI Gateway app): nothing else of theirs. */
+function pictureOptions(options: unknown): Record<string, unknown> {
+  const { google, openai } = (options ?? {}) as { google?: { imageConfig?: { aspectRatio?: unknown } }; openai?: { size?: unknown } };
+  const [aspectRatio, size] = [google?.imageConfig?.aspectRatio, openai?.size];
+  return {
+    ...(typeof aspectRatio === "string" && /^\d{1,2}:\d{1,2}$/.test(aspectRatio) && { google: { imageConfig: { aspectRatio } } }),
+    ...(typeof size === "string" && /^\d{3,4}x\d{3,4}$/.test(size) && { openai: { size } }),
+  };
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 function promptOptions(v: unknown): Record<string, unknown> | undefined {
@@ -128,8 +138,8 @@ function sanitizePrompt(prompt: unknown[]): unknown[] {
 
 /**
  * The options a shell passes on to its model: only AI_OPTION_KEYS; tools the app runs itself (type "function"), never
- * ones the provider runs, which are billed apart from tokens and reach the network; providerOptions only for
- * Anthropic, only ANTHROPIC_OPTION_KEYS and the provider's default fallbacks; and the prompt as sanitizePrompt leaves it.
+ * ones the provider runs, which are billed apart from tokens and reach the network; providerOptions only
+ * ANTHROPIC_OPTION_KEYS, Anthropic's default fallbacks and pictureOptions; and the prompt as sanitizePrompt leaves it.
  * Throws AiError ("bad-request", "too-large").
  */
 export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
@@ -145,6 +155,7 @@ export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
     out.tools = out.tools.filter((t) => (t as { type?: unknown } | null)?.type === "function");
   }
   const anthropic = (out.providerOptions as { anthropic?: unknown } | undefined)?.anthropic as Record<string, unknown> | undefined;
+  const pictures = pictureOptions(out.providerOptions);
   delete out.providerOptions;
   const kept: Record<string, unknown> = {};
   if (anthropic && typeof anthropic === "object") {
@@ -156,7 +167,7 @@ export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
   if (kept.cacheControl === undefined && !/"cache_?[cC]ontrol"/.test(JSON.stringify([out.prompt, out.tools]))) {
     kept.cacheControl = { type: "ephemeral" };
   }
-  out.providerOptions = { anthropic: kept };
+  out.providerOptions = { ...pictures, anthropic: kept };
   return out;
 }
 

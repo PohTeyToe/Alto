@@ -18,8 +18,8 @@ export type Zoom = { scale: number; fit: boolean; whole: () => void; to: (scale:
 
 const STEPS = [0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 
-/** The stage's room for a picture of `size`, and what is seen of it. */
-export function useStage(size: Size | undefined) {
+/** The stage's room for a picture of `size`, and what is seen of it. `asked`: with a field to write in at its foot, which is taller than the tools. */
+export function useStage(size: Size | undefined, asked: boolean) {
   const stage = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size>();
   const [spot, setSpot] = useState<Spot>();
@@ -38,7 +38,7 @@ export function useStage(size: Size | undefined) {
 
   const narrow = !!room && room.w <= 720;
   // Clear of the bar and of the tools.
-  const [side, top, foot] = narrow ? [12, 56, 76] : [40, 64, 88];
+  const [side, top, foot] = narrow ? [12, 56, asked ? 156 : 76] : [40, 64, asked ? 168 : 88];
   const whole = room && size ? Math.max(LEAST, Math.min(WHOLE_MOST, (room.w - side * 2) / size.w, (room.h - top - foot) / size.h)) : 1;
   const middle = room ? { x: room.w / 2, y: top + (room.h - top - foot) / 2 } : { x: 0, y: 0 };
   const scale = spot?.scale ?? whole;

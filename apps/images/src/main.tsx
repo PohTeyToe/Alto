@@ -3,9 +3,10 @@
 // an agent's too; each page paints the picture from it (render.ts). Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md), with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
-import { ArrowReloadHorizontalIcon, Copy01Icon, Image01Icon, Upload04Icon } from "@hugeicons/core-free-icons";
+import { ArrowReloadHorizontalIcon, Copy01Icon, Delete02Icon, Layers01Icon, Upload04Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { agoShort } from "alto-ui/ago";
 import { AskAlto } from "alto-ui/ask-alto";
 import { errorText } from "alto-ui/error-text";
 import { FileBar } from "alto-ui/file-bar";
@@ -13,26 +14,30 @@ import { formatSize } from "alto-ui/files";
 import { shownInside, useHere, useProfiles } from "alto-ui/here";
 import { keep, kept } from "alto-ui/kept";
 import { composing, escapes } from "alto-ui/keys";
-import { Confirm, Icon, IconButton, Item, Line, Menu, MODAL, ShimmerText, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, ImageGeneration, Item, Line, Menu, MODAL, ShimmerText, Skeleton, SkeletonReveal, Sub, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { MAX_BYTES, PART } from "alto-ui/original";
 import { send } from "alto-ui/original-parts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { drawnAs, REACH } from "../shared/agent";
-import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Note, type Stroke, type Thread } from "../shared/picture";
+import { at, measure, PLAIN, scaleOf, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../shared/picture";
 import { PictureAssistant } from "./assistant";
 import { NewComment, Part, Pins, type Place } from "./comments";
 import { Crop } from "./crop";
 import { useHistory, type Did } from "./history";
 import { pictureIn, takeIn } from "./intake";
+import { CLAUDE, make, modelOf, shapeOf, type Ask } from "./make";
+import { Maker, pickedModel, pickedShape, type Wanted } from "./maker";
 import { draws, Marks, PEN, thinned, unitOf, Writing, type Pen } from "./marks";
 import { Picture, usePainted } from "./picture";
 import { fileOf, glance } from "./render";
 import { Save, type Wish } from "./save";
 import { Stage, useStage, type Hand, type Press } from "./stage";
+import { TemplateArt, templateFile, templateMarks, templateNamed, TEMPLATES, type Template } from "./templates";
 import { AdjustOptions, BRUSH, BRUSHES, CommentOptions, CutOptions, Dock, EraseOptions, MarkupOptions, ResizeOptions, type Brush, type Tool } from "./tools";
 
 // Inside another page (a widget on Home, a card in Library) it is the picture alone (styles.css :root[data-shown]).
@@ -121,6 +126,11 @@ const wholeOf = (live: Live): Part<{ look: Partial<Look>; strokes: Stroke[]; mar
     to: (is) => Promise.all([look.to(is.look), painted.to(is.strokes), drawn.to(is.marks)]),
   };
 };
+/** Which picture is shown. `own`: the one this page chose. */
+const shownOf = ({ getState, commands }: Live, own: { current?: string }): Part<string | undefined> => ({
+  now: () => getState()?.picture?.id,
+  to: (id) => ((own.current = id), commands.show(id!)),
+});
 
 function Images({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -182,7 +192,13 @@ function Images({ worker }: { worker: LiveWorker }) {
     setTool(to);
     if (to === "cut") setDraft({ cut: state!.look.cut ?? { reach: REACH, inside: true } });
   };
-  useEffect(() => (leave(), history.clear()), [picture?.id]);
+  /** The picture this page put here, or went back to. Somebody else's in its place ends the steps. */
+  const own = useRef<string>(undefined);
+  useEffect(() => {
+    leave();
+    if (own.current !== picture?.id) history.clear();
+    own.current = picture?.id;
+  }, [picture?.id]);
   const setHand = (change: Partial<Pen>) => {
     if (change.hand) setPicked(undefined);
     const next = { ...pen, ...change };
@@ -202,7 +218,7 @@ function Images({ worker }: { worker: LiveWorker }) {
   const look = useMemo((): Look => ({ ...(state?.look ?? PLAIN), ...draft }), [state?.look, draft]);
   const { shown, working, slow, why, share } = usePainted(worker, picture, mine, strokes, look.cut, problem);
   const { size, matrix } = useMemo(() => measure(look, picture ? { w: picture.w, h: picture.h } : { w: 4, h: 3 }), [look, picture?.w, picture?.h]);
-  const stage = useStage(picture ? size : undefined);
+  const stage = useStage(picture ? size : undefined, tool === "make");
   const { frame, zoom, room } = stage;
   const unit = unitOf(size, matrix);
 
@@ -237,15 +253,21 @@ function Images({ worker }: { worker: LiveWorker }) {
   // A picture put here
 
   const [sending, setSending] = useState<{ url: string; name: string; share: number; stop: () => void }>();
-  const [replacement, setReplacement] = useState<File>();
+  /** One a model makes, until it is here. `change`: out of the one that shows, which stays in sight. */
+  const [making, setMaking] = useState<{ words: string; ratio: string; change: boolean; stop: () => void }>();
+  const busy = !!sending || !!making;
+  const [forgetting, setForgetting] = useState(false);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  async function bring(given: File) {
-    if (sending) return;
+  /** Another picture is shown: a step like the others. Undo shows the one before again. */
+  const swapped = (before: string, after: string) => history.did({ ...shownOf(wire, own), before, after });
+  /** `made`: by a model, out of the picture `from`. That one stays among the versions, so it goes in place of whichever is here by then. `marks`: what is drawn on it. */
+  async function bring(given: File, { made, from, marks }: { made?: AbortController; from?: string; marks?: (size: Size) => Mark[] } = {}): Promise<boolean> {
+    if (sending) return false;
     const id = crypto.randomUUID();
     // What it takes the place of, as this was asked.
     const saw = getState()?.picture?.id ?? "";
-    const stopping = new AbortController();
+    const stopping = made ?? new AbortController();
     let url: string | undefined;
     let begun = false;
     try {
@@ -257,25 +279,80 @@ function Images({ worker }: { worker: LiveWorker }) {
       await commands.begin(id, file.name, file.type, file.size);
       await send(worker, id, file, (share) => setSending((was) => was && { ...was, share }), stopping.signal);
       mine.current = { id, file };
-      await commands.finish(id, size, saw);
+      own.current = id;
+      await commands.finish(id, size, made ? undefined : saw, from);
+      if (marks) await commands.mark(marks(size));
+      if (saw) swapped(saw, id);
+      if (saw && !made) say({ text: "Replaced", detail: "The one before is under Versions, in the file's menu." });
       if (resized) say({ text: `Made smaller, to ${size.w} × ${size.h}`, detail: "It was larger than Images works with." });
-      void alto.setTitle(bare(given.name)).catch(() => {});
+      if (!from) void alto.setTitle(bare(given.name)).catch(() => {});
+      return true;
     } catch (e) {
       stopping.abort();
       if (begun) void commands.cancel(id).catch(() => {});
       if (!(e instanceof DOMException && e.name === "AbortError")) problem(e);
+      return false;
     } finally {
       setSending(undefined);
       if (url) setTimeout(URL.revokeObjectURL, 1000, url);
     }
   }
+  /** Asks a model for a picture and puts it here. Throws why there is none; false where it was stopped. */
+  const generate = async ({ words, change, model = pickedModel().id, shape = pickedShape() }: Wanted & Partial<Pick<Ask, "model" | "shape">>): Promise<boolean> => {
+    if (busy) throw new Error("A picture is on its way here already.");
+    const stopping = new AbortController();
+    const from = (change && shown && picture) || undefined;
+    setMaking({ words, ratio: `${shape.w} / ${shape.h}`, change: !!from, stop: () => stopping.abort() });
+    try {
+      const of = from && { picture: await sent(), size };
+      const { file, drawn } = await make({ words, model: change && model === CLAUDE ? modelOf().id : model, shape, of }, stopping.signal);
+      const here = await bring(file, { made: stopping, from: from?.id });
+      if (here && drawn && model !== CLAUDE) say({ text: "Claude drew this one", detail: `For photos, add ${modelOf(model).by} in AI Gateway.` });
+      return here;
+    } catch (e) {
+      if (stopping.signal.aborted) return false;
+      throw e;
+    } finally {
+      setMaking(undefined);
+    }
+  };
+  const wanted = (ask: Wanted & { model?: string }) =>
+    generate(ask).then(
+      () => undefined,
+      (e) => {
+        const { by, name } = modelOf(ask.model ?? pickedModel().id);
+        if (!(e instanceof CloudError && e.code === "not-configured" && by)) return problem(e);
+        say({ text: `${name} needs ${by}`, detail: "Add one in AI Gateway, then try again.", problem: true, ...(!ask.change && { action: { label: "Have Claude draw it", run: () => void wanted({ ...ask, model: CLAUDE }) } }) });
+      },
+    );
+  /** The picture as it shows, for a model to change: without what is drawn on it, which stays. */
+  const sent = async () => {
+    const by = Math.min(1, 1536 / Math.max(size.w, size.h));
+    const clear = (!!look.cut || strokes.some(({ kind }) => kind === "erase")) && !look.behind;
+    const whole = clear && (await fileOf(shown!.painted, look, shown!.full, [], { by, kind: "png" }));
+    // A call is at most 4 MB, in base64.
+    return whole && whole.size < 2_500_000 ? whole : fileOf(shown!.painted, look, shown!.full, [], { by, kind: "jpeg", quality: 0.9 });
+  };
+  /** With the hand that writes: a press on the template's words changes them. */
+  const start = async (template: Template) => {
+    if (!(await bring(templateFile(template), { marks: (size) => templateMarks(template, size) }))) return;
+    setTool("markup");
+    setPen((was) => ({ ...was, hand: "text" }));
+  };
+  useTemplateAsked(!!state && canEdit, (name) => {
+    const template = templateNamed(name);
+    if (template && !getState()?.picture && !busy) void start(template);
+  });
+  const going = useRef(busy);
+  going.current = busy;
+  // One on its way is lost if the page starts again.
+  useEffect(() => alto.onRestart(() => (going.current ? false : undefined)), []);
   const take = (files: Iterable<File>) => {
-    if (!canEdit || sending) return;
+    if (!canEdit || busy) return;
     const { file, more, other } = pictureIn(files);
     if (!file) return void (other && problem(new Error(`${other.name} isn't a picture.`)));
     if (more > 0) say({ text: "One file is one picture, so the first was taken" });
-    if (picture) setReplacement(file);
-    else void bring(file);
+    void bring(file);
   };
   const taking = useRef(take);
   taking.current = take;
@@ -406,7 +483,7 @@ function Images({ worker }: { worker: LiveWorker }) {
       if (tool === "erase" && (key === "[" || key === "]")) return changeBrush({ size: Math.min(BRUSHES.most, Math.max(BRUSHES.least, Math.round(brush.size * (key === "]" ? 1.25 : 0.8)))) }), true;
       return false;
     };
-    if (picture && does()) e.preventDefault();
+    if (picture && !busy && does()) e.preventDefault();
   };
   const keyed = useRef(onKey);
   keyed.current = onKey;
@@ -435,7 +512,7 @@ function Images({ worker }: { worker: LiveWorker }) {
   assistant.desk = {
     picture: picture && state ? { name: picture.name, look: state.look, full: { w: picture.w, h: picture.h }, strokes, marks, threads } : undefined,
     look: shown && (() => glance(shown.painted, look, shown.full, marks)),
-    does: canEdit ? { edit: changeLook, paint, unpaint, mark, unmark, comment: (where, text) => commands.comment(where, crypto.randomUUID(), text, true) } : undefined,
+    does: canEdit ? { edit: changeLook, paint, unpaint, mark, unmark, make: (words, change, shape) => generate({ words, change, ...(shape && { shape: shapeOf(shape) }) }), comment: (where, text) => commands.comment(where, crypto.randomUUID(), text, true) } : undefined,
   };
 
   const touched = !!state && (JSON.stringify(state.look) !== JSON.stringify(PLAIN) || strokes.length > 0 || marks.length > 0);
@@ -463,8 +540,8 @@ function Images({ worker }: { worker: LiveWorker }) {
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
-        e.dataTransfer.dropEffect = canEdit && !sending ? "copy" : "none";
-        setOver(canEdit && !sending);
+        e.dataTransfer.dropEffect = canEdit && !busy ? "copy" : "none";
+        setOver(canEdit && !busy);
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
       onDrop={(e) => {
@@ -480,14 +557,14 @@ function Images({ worker }: { worker: LiveWorker }) {
         <div className="opening">
           <Skeleton width="min(560px, 100%)" height="min(420px, 100%)" radius={16} />
         </div>
-      ) : sending && !picture ? null : !picture ? (
-        <Empty canEdit={canEdit} onPick={() => picker.current?.click()} />
+      ) : !picture ? (
+        <Empty canEdit={canEdit} busy={busy} onMake={(ask) => void wanted(ask)} onFiles={(files) => (files ? take(files) : picker.current?.click())} onStart={(template) => void start(template)} />
       ) : why ? (
         <div className="alone" role="alert">
           <p>{why}</p>
         </div>
       ) : (
-        <main className="desk" hidden={cropping}>
+        <main className="desk" hidden={cropping} data-changing={making?.change || undefined}>
           <Stage
             stage={stage}
             matrix={matrix}
@@ -526,6 +603,14 @@ function Images({ worker }: { worker: LiveWorker }) {
               </>
             )}
           </Stage>
+          {making?.change && (
+            <div className="pill is-words changing" role="status">
+              <span>
+                <ShimmerText>Changing the picture</ShimmerText>
+              </span>
+              <IconButton icon="close" label="Cancel" onClick={making.stop} />
+            </div>
+          )}
           {canEdit && shown && (
             <Dock tool={tool} note={says()} open={open.length} onPick={pick}>
               {tool === "markup" ? (
@@ -549,20 +634,28 @@ function Images({ worker }: { worker: LiveWorker }) {
                 <ResizeOptions look={look} full={shown.full} size={size} onSize={(size) => setDraft({ size })} onDone={done} onCancel={leave} />
               ) : tool === "adjust" ? (
                 <AdjustOptions shown={shown} look={look} onColor={(color) => setDraft({ color })} onDone={done} onCancel={leave} />
+              ) : tool === "make" ? (
+                <Maker tool busy={busy} onMake={(ask) => void wanted(ask)} onClose={leave} />
               ) : undefined}
             </Dock>
           )}
         </main>
       )}
       {cropping && <Crop shown={shown} look={state!.look} onProblem={problem} onCancel={leave} onDone={(change) => (leave(), void run(() => changeLook(change)))} />}
-      {sending && (
+      {(sending || making) && !making?.change && (
         <div className="arriving" role="status">
-          <figure>
-            <img src={sending.url} alt="" />
-          </figure>
+          {making ? (
+            <div className="making" style={{ "--ratio": making.ratio } as CSSProperties}>
+              <ImageGeneration prompt={making.words} src={sending?.url} ratio={making.ratio} />
+            </div>
+          ) : (
+            <figure>
+              <img src={sending!.url} alt="" />
+            </figure>
+          )}
           <div className="pill is-words">
-            <span>Uploading {Math.round(sending.share * 100)}%</span>
-            <IconButton icon="close" label="Cancel" onClick={sending.stop} />
+            <span>{making ? "This can take a minute or two" : `Uploading ${Math.round(sending!.share * 100)}%`}</span>
+            <IconButton icon="close" label="Cancel" onClick={making?.stop ?? sending!.stop} />
           </div>
         </div>
       )}
@@ -578,7 +671,7 @@ function Images({ worker }: { worker: LiveWorker }) {
               picture ? (
                 <>
                   {canEdit && (
-                    <Item icon={Upload04Icon} disabled={!!sending} onSelect={() => picker.current?.click()}>
+                    <Item icon={Upload04Icon} disabled={busy} onSelect={() => picker.current?.click()}>
                       Replace the picture
                     </Item>
                   )}
@@ -589,6 +682,19 @@ function Images({ worker }: { worker: LiveWorker }) {
                     <Item icon={ArrowReloadHorizontalIcon} disabled={!touched} onSelect={() => (leave(), void run(toOriginal))}>
                       Back to the original
                     </Item>
+                  )}
+                  {canEdit && state.versions.length > 1 && (
+                    <Sub icon={Layers01Icon} label="Versions" end={state.versions.length} width={280}>
+                      {state.versions.map((one) => (
+                        <Item key={one.id} checked={one.id === picture.id} end={agoShort(one.at)} disabled={busy} onSelect={() => one.id !== picture.id && (leave(), void run(async () => (await shownOf(wire, own).to(one.id), swapped(picture.id, one.id))))}>
+                          {bare(one.name)}
+                        </Item>
+                      ))}
+                      <Line />
+                      <Item icon={Delete02Icon} danger disabled={busy} onSelect={() => setForgetting(true)}>
+                        Delete the others
+                      </Item>
+                    </Sub>
                   )}
                 </>
               ) : null,
@@ -652,33 +758,53 @@ function Images({ worker }: { worker: LiveWorker }) {
           e.target.value = "";
         }}
       />
-      <Confirm open={!!replacement} onOpenChange={(open) => !open && setReplacement(undefined)} title="Replace this picture?" action="Replace" onAction={() => void bring(replacement!)}>
-        {replacement?.name} takes its place for everyone. What is here now is gone, with its edits, markup and comments.
+      <Confirm open={forgetting} onOpenChange={setForgetting} title="Delete the other versions?" action="Delete" onAction={() => void run(async () => (await commands.forget(), history.clear()))}>
+        They go for everyone, with the edits, markup and comments on them. The picture that shows now stays.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((one) => one.id !== id))} />
     </div>
   );
 }
 
-const Empty = ({ canEdit, onPick }: { canEdit: boolean; onPick: () => void }) => (
-  <div className="alone">
-    <span className="blank" aria-hidden>
-      <Icon name={Image01Icon} size={24} />
-    </span>
-    {canEdit ? (
-      <>
-        <p>Drop or paste a picture, or choose one.</p>
-        <button type="button" className="solid-btn" onClick={onPick}>
-          Choose a picture
+/** A file with no picture yet: one is made from words, brought here, or started from a template. */
+const Empty = ({ canEdit, busy, onMake, onFiles, onStart }: { canEdit: boolean; busy: boolean; onMake: (ask: Wanted) => void; onFiles: (files?: File[]) => void; onStart: (template: Template) => void }) =>
+  canEdit ? (
+    <main className="empty" inert={busy}>
+      <Maker busy={busy} onMake={onMake} onFiles={onFiles} />
+      <div className="yours">
+        <button type="button" className="pill is-words" onClick={() => onFiles()}>
+          <Icon name={Upload04Icon} size={16} />
+          <span>Upload a picture</span>
         </button>
-      </>
-    ) : (
+        or drop or paste one
+      </div>
+      <ul aria-label="Templates">
+        {TEMPLATES.map((template) => (
+          <li key={template.name}>
+            <button type="button" onClick={() => onStart(template)}>
+              <span className="tile">
+                <TemplateArt template={template} />
+              </span>
+              {template.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  ) : (
+    <div className="alone">
       <p>There is no picture here yet.</p>
-    )}
-  </div>
-);
+    </div>
+  );
 
-function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
+type Opened = { worker?: LiveWorker; problem?: string; template?: Template };
+function Page({ worker, problem, template }: Opened) {
+  if (template)
+    return (
+      <div className="on-card">
+        <TemplateArt template={template} />
+      </div>
+    );
   if (worker) return <Images worker={worker} />;
   return (
     <>
@@ -690,8 +816,10 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   );
 }
 
-/** The file Alto opened the app on, or one the person picks. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
+/** The file Alto opened the app on, or one the person picks. On a card of the start page, the template alone. */
+async function open(): Promise<Opened> {
+  const template = await templateOnCard(templateNamed);
+  if (template) return { template };
   let id: string | undefined;
   try {
     id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Images" }))?.ids[0];
@@ -706,4 +834,4 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   }
 }
 
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));
+void open().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

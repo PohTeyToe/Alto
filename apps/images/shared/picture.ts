@@ -88,6 +88,21 @@ export function measure(look: Placed, full: Size): { size: Size; matrix: Matrix 
   return { size, matrix: then(m, [size.w / is.w, 0, 0, size.h / is.h, 0, 0]) };
 }
 
+/** What is on a picture, put on one that was made out of it as it shows and is `to` large. */
+export function carried(look: Placed, full: Size, to: Size) {
+  const { size, matrix } = measure(look, full);
+  const m = then(matrix, [to.w / size.w, 0, 0, to.h / size.h, 0, 0]);
+  return {
+    mark: (mark: Mark): Mark => ({ ...mark, size: Math.max(0.5, mark.size * scaleOf(m)), points: moved(mark.points, m) }),
+    thread: (thread: Thread): Thread => {
+      const [x1, y1] = at(m, thread.x, thread.y);
+      if (thread.w === undefined || thread.h === undefined) return { ...thread, x: x1, y: y1 };
+      const [x2, y2] = at(m, thread.x + thread.w, thread.y + thread.h);
+      return { ...thread, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+    },
+  };
+}
+
 /** A part of the picture as it shows, in the original's pixels. */
 export function backTo(matrix: Matrix, { x, y, w, h }: Rect): Rect {
   const back = inverse(matrix);

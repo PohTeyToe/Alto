@@ -29,6 +29,7 @@ import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
+import { googlePicture, makesPictures, openaiPictures } from "./pictures";
 import { PROVIDERS, standIn, type Provider } from "../../shared/providers";
 
 /** The paths the host sends the role's calls to (packages/app-bundle/src/app-roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
@@ -315,7 +316,7 @@ export class Gateway extends DurableObject {
 
   #model(provider: Provider, model: string, apiKey: string, fetch: typeof globalThis.fetch) {
     if (provider === "anthropic") return createAnthropic({ apiKey, fetch })(model);
-    if (provider === "openai") return createOpenAI({ apiKey, fetch })(model);
+    if (provider === "openai") return makesPictures(provider, model) ? openaiPictures(createOpenAI({ apiKey, fetch }).image(model)) : createOpenAI({ apiKey, fetch })(model);
     return createGoogleGenerativeAI({ apiKey, fetch })(model);
   }
 
@@ -351,7 +352,8 @@ export class Gateway extends DurableObject {
     }
     options.maxOutputTokens = answerTokens(options);
     if (picked.provider === "anthropic") withRefusalFallback(options, picked.model);
-    else delete options.providerOptions;
+    else if (!makesPictures(picked.provider, picked.model)) delete options.providerOptions;
+    else if (picked.provider === "google") options.providerOptions = googlePicture(options.providerOptions);
     // Requests the current try has sent. Google's SDK sends more to finish a long answer: past the first, some of the
     // answer is made and billed, so another key doesn't start it over.
     let sent = 0;

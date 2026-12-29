@@ -3,9 +3,10 @@
 // (alto-ui/original-host); everything done to it is kept as what was done (edits.ts), and each page draws the picture from
 // both. So no command changes a pixel, and any of them comes off again.
 //
-//   State   { picture, look, strokes, marks, threads, drawn, here }   shared/picture.ts says what each is. drawn: which state of
-//           the picture a page last drew for agents (shared/agent.ts drawnAs)
-//   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which starts over on that picture; the rest by its name
+//   State   { picture, versions, look, strokes, marks, threads, drawn, here }   shared/picture.ts says what each is. versions: this
+//           picture and the ones before it. drawn: which state of the picture a page last drew for agents (shared/agent.ts drawnAs)
+//   Page    begin, then each part (PUT /parts/<id>/<n>), then finish, which goes on with that picture and keeps the one before
+//           it, with all that was done to it, for show; the rest by its name
 //   Tools   below: each says itself what it does and takes
 //   Events  changed     the picture, or something on it, from the page or an agent
 //           commented   a comment or an answer
@@ -21,20 +22,30 @@ import { asSeen } from "alto-ui/as-seen";
 import { REACTIONS } from "alto-ui/file-rules";
 import { Here, type OpenIn } from "alto-ui/here-host";
 import type { Original } from "alto-ui/original";
+import { PART } from "alto-ui/original";
 import { begin, type Store } from "alto-ui/original-host";
 import { DRAW, drawnAs, drawnOf, EDIT, editOf, PLACE, placeIn, tell, tellThreads, TOUCH, touchOf, WHERE, type DrawAsk, type EditAsk, type TouchAsk } from "../../shared/agent";
-import { KEPT, PLAIN, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../../shared/picture";
+import { carried, KEPT, PLAIN, type Look, type Mark, type Note, type Size, type Stroke, type Thread } from "../../shared/picture";
 import { idOf, idsOf, lookOf, markOf, placeOf, reject, sizeOf, strokeOf, wordsOf } from "./check";
 import { MOST, type Edits } from "./edits";
 
 /** The original, and how large it is in pixels. */
 export type Picture = Original & Size;
-export type State = { picture: Picture | null; look: Look; strokes: Stroke[]; marks: Mark[]; threads: Thread[]; drawn: string; here: OpenIn[] };
+/** A picture the file shows, or showed before. */
+export type Version = Pick<Original, "id" | "name" | "at">;
+export type State = { picture: Picture | null; versions: Version[]; look: Look; strokes: Stroke[]; marks: Mark[]; threads: Thread[]; drawn: string; here: OpenIn[] };
 export type Commands = {
   begin(id: string, name: string, type: string, size: number): { id: string };
-  /** `saw`: the id of the original there was for whoever puts this one in its place, "" for none (alto-ui/as-seen); another one put here since stays. */
-  finish(id: string, full: Size, saw?: string): Picture;
+  /**
+   * `saw`: the id of the original there was for whoever puts this one in its place, "" for none (alto-ui/as-seen); another one put here since stays.
+   * `from`: the original this one was made out of, as it showed: the marks and comments on it go along.
+   */
+  finish(id: string, full: Size, saw?: string, from?: string): Picture;
   cancel(id: string): { canceled: string };
+  /** Shows a version again, as it was left. */
+  show(id: string): { done: true };
+  /** Deletes every version but the one that is shown. */
+  forget(): { done: true };
   /** Changes only the parts of the look that are named. */
   look(change: Partial<Look>): { done: true };
   /** Puts strokes there, each by the id the page gave it. */
@@ -58,6 +69,8 @@ export type Commands = {
 /** The most answers in a thread, and the largest picture a page draws for agents, as base64. */
 const MAX_NOTES = 200;
 const MAX_DRAWN = 900_000;
+/** The versions a file keeps besides the one it shows. */
+const KEEP = { count: 20, bytes: 200 * PART };
 /** How long an agent that looks waits for an open page to draw what was just changed. */
 const DRAW_MS = 8000;
 
@@ -74,20 +87,22 @@ const COMMENTED = { type: "object", properties: { thread: { type: "string" }, no
 
 const ImagesHost = resource((file: ImagesFile) => {
   const { store, edits, events } = file;
-  const [state] = useStatewireState<State>(() => {
+  /** The picture that is shown, as the file has it. */
+  const kept = (): Omit<State, "here"> => {
     const original = store.shown();
-    const sheet = edits.sheet(original?.id);
+    const sheet = edits.open(original?.id);
     const here = original && sheet;
     return {
       picture: here ? { ...original, ...sheet.full } : null,
+      versions: here ? [original, ...store.kept()].sort((a, b) => b.at - a.at).map(({ id, name, at }) => ({ id, name, at })) : [],
       look: sheet?.look ?? PLAIN,
       strokes: here ? edits.all("strokes") : [],
       marks: here ? edits.all("marks") : [],
       threads: here ? edits.all("threads") : [],
       drawn: (here && edits.drawn()?.rev) || "",
-      here: [],
     };
-  });
+  };
+  const [state] = useStatewireState<State>(() => ({ ...kept(), here: [] }));
   const [here] = useState(() => new Here((now) => void (state.here = now)));
   const changed = useMcpEvent({ description: "The picture changed, or what is on it, from the page or an agent.", payload: CHANGED });
   const commented = useMcpEvent({ description: "A comment on the picture, or an answer to one, from the page or an agent.", payload: COMMENTED });
@@ -118,22 +133,38 @@ const ImagesHost = resource((file: ImagesFile) => {
       if (typeof type !== "string" || !KEPT.includes(type)) reject("This isn't a picture Images can keep.", "not-a-picture");
       return begin(store, id, name, type, size);
     },
-    finish(id: string, full: Size, saw?: string) {
+    finish(id: string, full: Size, saw?: string, from?: string) {
       mayWrite(this, "put a picture here");
       const there = state.picture;
       if (there?.id === id) return there;
       if (!asSeen(there?.id ?? "", saw)) reject("Someone has put another picture here since, so it stays.", "changed");
       const size = sizeOf(full);
-      const original = store.finish(id);
+      const along = there && from === there.id ? carried(state.look, { w: there.w, h: there.h }, size) : undefined;
+      const [marks, threads] = [along ? state.marks.map(along.mark) : [], along ? state.threads.map(along.thread) : []];
+      const original = store.finish(id, KEEP);
       edits.start(original.id, size);
-      state.look = PLAIN;
-      state.strokes = [];
-      state.marks = [];
-      state.threads = [];
-      state.drawn = "";
-      state.picture = { ...original, ...size };
+      // The version before keeps its own, so these are new ones.
+      for (const mark of marks) edits.put("marks", { ...mark, id: crypto.randomUUID() });
+      for (const thread of threads) edits.put("threads", { ...thread, id: crypto.randomUUID() });
+      edits.prune([original.id, ...store.kept().map((one) => one.id)]);
+      Object.assign(state, kept());
       events.emit("changed", { what: "picture" }, this.caller);
       return { ...original, ...size };
+    },
+    show(id: string) {
+      mayWrite(this, "change the picture");
+      if (picture().id === idOf(id)) return { done: true as const };
+      store.show(id);
+      Object.assign(state, kept());
+      events.emit("changed", { what: "picture" }, this.caller);
+      return { done: true as const };
+    },
+    async forget() {
+      mayWrite(this, "delete versions");
+      await store.forget();
+      edits.prune([picture().id]);
+      state.versions = kept().versions;
+      return { done: true as const };
     },
     async cancel(id: string) {
       mayWrite(this, "put a picture here");
@@ -254,7 +285,7 @@ const ImagesHost = resource((file: ImagesFile) => {
   };
   const mcp = useMcpServer({
     name: "images",
-    instructions: `One picture, and what was done to it: people see it change as you do. look shows it, info says what was done. edit crops, turns, resizes, adjusts it and takes its background away; touch fills in, erases or restores a part under a brush; draw puts lines, arrows, boxes and words on it. None of that touches the original: undraw, untouch and edit take it off again. ${WHERE} People point with comments at what they want: comments reads them, comment answers or adds one, resolve settles one. wait_for_events waits for commented and changed. A picture is put here by a person, on the page.`,
+    instructions: `One picture, and what was done to it: people see it change as you do. look shows it, info says what was done. edit crops, turns, resizes, adjusts it and takes its background away; touch fills in, erases or restores a part under a brush; draw puts lines, arrows, boxes and words on it. None of that touches the original: undraw, untouch and edit take it off again. ${WHERE} People point with comments at what they want: comments reads them, comment answers or adds one, resolve settles one. wait_for_events waits for commented and changed. A person puts the picture here, on the page: one of theirs, or one a model made from their words. Another in its place starts over, and the ones before stay under Versions in the file's menu.`,
     tools: {
       info: tool({
         description: "The picture's name and size in pixels as it shows, what was done to it (edits, touches, marks), and how many comments are open. picture is null when there is none yet.",

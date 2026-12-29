@@ -1,6 +1,6 @@
 // The tools at the foot of the page: a bar with a button for each, which turns into the one that is pressed. Done keeps
 // what it did, and Cancel, where there is something to give up, takes it back. The bar can be dragged by its grip.
-import { AiBackgroundEraserIcon, ArrowMoveUpRightIcon, CircleIcon, CommentAdd01Icon, CropIcon, Cursor02Icon, Delete02Icon, DragDropVerticalIcon, EraserIcon, HighlighterIcon, PencilIcon, ImageUpscaleIcon, SlidersHorizontalIcon, SolidLine01Icon, SquareIcon, SquareLock02Icon, SquareUnlock02Icon, TextIcon } from "@hugeicons/core-free-icons";
+import { AiBackgroundEraserIcon, AiSparklesIcon, ArrowMoveUpRightIcon, CircleIcon, CommentAdd01Icon, CropIcon, Cursor02Icon, Delete02Icon, DragDropVerticalIcon, EraserIcon, HighlighterIcon, PencilIcon, ImageUpscaleIcon, SlidersHorizontalIcon, SolidLine01Icon, SquareIcon, SquareLock02Icon, SquareUnlock02Icon, TextIcon } from "@hugeicons/core-free-icons";
 import { radioKeys } from "alto-ui/keys";
 import { ColorPicker, Icon, IconButton, Item, Menu, NumberField, Pop, Scrubber, Segments, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
@@ -18,6 +18,7 @@ export const TOOLS = [
   { tool: "crop", label: "Crop", icon: CropIcon },
   { tool: "resize", label: "Resize", icon: ImageUpscaleIcon },
   { tool: "adjust", label: "Adjust", icon: SlidersHorizontalIcon },
+  { tool: "make", label: "Generate", icon: AiSparklesIcon },
 ] as const satisfies readonly { tool: string; label: string; icon: AnyIcon }[];
 export type Tool = (typeof TOOLS)[number]["tool"];
 
