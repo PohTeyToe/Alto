@@ -13,7 +13,7 @@ import { useAssistant } from "../agents/assistant/assistant";
 import { useAccount } from "../account/session";
 import { openApp } from "../files/opening/open-app";
 import { noteOpened, startAsLast } from "../lib/last-opened";
-import { getLiveFile } from "../lib/live-files";
+import { getLiveFile } from "../files/livefile/records";
 import { openAt } from "../lib/opening";
 import { signIn } from "../account/sign-in/sign-in";
 import { toldAssistant, toldTo } from "../agents/assistant/told";

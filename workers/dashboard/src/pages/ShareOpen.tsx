@@ -6,7 +6,7 @@ import { openedHere } from "../apps/install/opened";
 import type { AppSummary } from "../apps/records/model";
 import { CloudError } from "../platform/cloud/request";
 import { loadAccount } from "../account/session";
-import { findOrCreateLiveFile } from "../lib/live-files";
+import { findOrCreateLiveFile } from "../files/livefile/create";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { loadHosts } from "../runtime/live-workers/saved-hosts";
 import { pressedInAlto } from "../lib/first-open";

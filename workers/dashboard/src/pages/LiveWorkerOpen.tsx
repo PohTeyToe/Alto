@@ -8,7 +8,7 @@ import { cloudFile } from "../files/listing/cloud-tree";
 import { loadAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
 import { liveFileForLiveWorker } from "../files/opening/open-file";
-import { listLiveFiles } from "../lib/live-files";
+import { listLiveFiles } from "../files/livefile/records";
 import type { HostFile } from "../runtime/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, hostClient, loadHosts } from "../runtime/live-workers/saved-hosts";

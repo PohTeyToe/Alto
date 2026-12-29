@@ -13,7 +13,7 @@ import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, typ
 import { setTabInfo } from "../shell/tabs/tabs";
 import { createDevApp, forkToDraft, zipToDraft } from "../developer/dev-apps";
 import { newFile } from "../files/create";
-import type { LiveFile } from "../lib/live-files";
+import type { LiveFile } from "../files/livefile/records";
 import { appBytes } from "../apps/bundles/bytes";
 import { openQuickOpen } from "../shell/shell-actions";
 import { useFiles } from "../files/listing/use-files";
