@@ -3,17 +3,37 @@
 // remove one: that is gone for everyone, so it stays the person's.
 import type { LanguageModelTool } from "@alto-os/sdk";
 import { Assistant, tagged, tooling, type Job, type Part, type Turn } from "alto-ui/assistant";
+import { lay, standsAt } from "alto-ui/lay";
+import { rebase } from "alto-ui/rebase";
 import type { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 
 /** The most of the notes that goes with a message, in characters: from the top of the wall. */
 const ROOM = 200_000;
 
+/** One change of its own to a note: the words it began from, none for a note it added, and those it wrote. */
+export type Wrote = { from?: string; to: string };
+
+/**
+ * What a note says (`now`) with its changes taken back, the last one first: each from its own words, so what anybody else
+ * wrote before, between or after them stays. One whose words somebody wrote in since is `left` as it is.
+ */
+export function takenBack(wrote: readonly Wrote[], now: string): { text: string; left: boolean } {
+  let left = false;
+  for (const { from, to } of [...wrote].reverse()) {
+    if (from === undefined) continue;
+    // Where both changed the same words, lay would put the ones from before below theirs.
+    if (standsAt(to, now) < 0 && standsAt(to, from) < 0 && rebase(to, from, now).lost) left = true;
+    else now = lay(to, from, now).text;
+  }
+  return { text: now, left };
+}
+
 export class NotesAssistant extends Assistant {
   /** The notes as the page has them now, which says so each time it draws. `commands`: only for who can change them. */
   desk: { notes: State["notes"]; commands?: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"] } = { notes: [] };
-  /** It added a note, or changed one that said `was`, and the person hasn't read it: the page marks it (alto-ui/flag). */
-  onChanged?: (id: number, text: string, was?: string) => void;
+  /** It added a note, or changed one, and the person hasn't read it: the page marks it (alto-ui/flag). */
+  onChanged?: (id: number, wrote: Wrote) => void;
 
   protected job({ words }: Turn, did: (part: Part) => void): Job {
     /** What the model knows each note says: its change begins there, so what somebody else writes meanwhile stays. */
@@ -48,10 +68,11 @@ export class NotesAssistant extends Assistant {
         description: "Adds a note, for everyone on the file. Answers its id.",
         inputSchema: { type: "object", properties: { text }, required: ["text"] },
         change: ({ text }: { text: string }) => ({ title: "Add a note", lines: [{ now: text }] }),
-        act: async ({ text }: { text: string }, read) => {
+        act: async (sent: { text: string }, read) => {
+          const text = sent.text.trim();
           const { id } = await commands().add(text, null, null, true);
           seen.set(id, text);
-          if (!read) this.onChanged?.(id, text);
+          if (!read) this.onChanged?.(id, { to: text });
           return { said: "Added a note", answer: { id } };
         },
       }),
@@ -64,11 +85,11 @@ export class NotesAssistant extends Assistant {
           const was = this.desk.notes.find((note) => note.id === id)?.text;
           return { title: "Change a note", lines: [{ was, now: text }], loses: !!was && !text.includes(was) };
         },
-        act: async ({ id, text }: { id: number; text: string }, read) => {
-          const was = this.desk.notes.find((note) => note.id === id)?.text;
-          await commands().change(id, text, seen.get(id));
+        act: async ({ id, text: sent }: { id: number; text: string }, read) => {
+          const [text, from] = [sent.trim(), seen.get(id) ?? this.desk.notes.find((note) => note.id === id)?.text];
+          await commands().change(id, text, from);
           seen.set(id, text);
-          if (!read) this.onChanged?.(id, text, was);
+          if (!read) this.onChanged?.(id, { from, to: text });
           return { said: "Changed a note", answer: { id } };
         },
       }),

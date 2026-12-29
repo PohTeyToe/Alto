@@ -24,7 +24,7 @@ import { openAppFile } from "../../shared/open-file";
 import type { Commands, State } from "../backend/src/host";
 import { sameNote, type Saw } from "../shared/saw";
 import { place } from "../shared/order";
-import { NotesAssistant } from "./assistant";
+import { NotesAssistant, takenBack, type Wrote } from "./assistant";
 import { Bar } from "./bar";
 import { useMoves } from "./moves";
 import { offerNotes, type Desk } from "./offer";
@@ -84,9 +84,9 @@ function Notes({ worker }: { worker: LiveWorker }) {
   useEffect(() => (here ? offerNotes(() => desk.current, canEdit) : undefined), [here, canEdit]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
-  /** What the assistant wrote that the person hasn't seen to: each note's words as it left them, and as they were (none for a note it added). */
-  const [flags, setFlags] = useState<ReadonlyMap<number, { text: string; was?: string }>>(new Map());
-  assistant.onChanged = (id, text, was) => setFlags((all) => new Map(all).set(id, all.has(id) ? { ...all.get(id)!, text } : { text, was }));
+  /** What the assistant wrote that the person hasn't seen to: each of its changes to a note, in the order it made them. */
+  const [flags, setFlags] = useState<ReadonlyMap<number, Wrote[]>>(new Map());
+  assistant.onChanged = (id, wrote) => setFlags((all) => new Map(all).set(id, [...(all.get(id) ?? []), wrote]));
   const flagged = canEdit ? (state?.notes ?? []).filter((note) => flags.has(note.id)) : [];
   const answering = useAssistant(assistant, (a) => a.turns.some(isBusy));
 
@@ -126,9 +126,13 @@ function Notes({ worker }: { worker: LiveWorker }) {
     setFlags(new Map());
     void run(() =>
       Promise.all(
-        flagged.map(async ({ id }) => {
-          const { text, was } = flags.get(id)!;
-          await (was === undefined ? commands.remove(id, { text }) : commands.change(id, was, text));
+        flagged.map(async (note) => {
+          const [wrote, was] = [flags.get(note.id)!, now(note).text];
+          const { text, left } = takenBack(wrote, was);
+          const [first] = wrote;
+          if (first!.from === undefined && text === first!.to) return void (await commands.remove(note.id, { text: was, picture: null }));
+          if (text !== was) await commands.change(note.id, text, was);
+          if (left || first!.from === undefined) throw new Error("Somebody has written in what the assistant wrote, so that stays.");
         }),
       ),
     );
