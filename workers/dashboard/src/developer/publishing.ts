@@ -1,6 +1,6 @@
 import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import { cloudJson } from "../platform/cloud/request";
-import { dropCloudTreeCache } from "../files/listing/cloud-tree";
+import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 
 /** What the person published on alto.town, and under which name (workers/cloud/apps/publishing/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");

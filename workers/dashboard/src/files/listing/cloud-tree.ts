@@ -240,5 +240,3 @@ export async function resolvePath(path: string): Promise<{ app: string; id: stri
   if (at.hash) noteUploaded(at.app, at.hash);
   return at;
 }
-
-export { dropCloudTreeCache } from "./cloud-cache";

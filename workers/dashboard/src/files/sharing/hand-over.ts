@@ -7,7 +7,8 @@ import { fileName } from "../../lib/shown-name";
 import type { Role } from "../../lib/live-workers/model";
 import type { Declined, HandOverLook } from "../../../../cloud/files/sharing/hand-over";
 import { cloudJson, CloudError } from "../../platform/cloud/request";
-import { cloudTree, dropCloudTreeCache, WHOLE } from "../listing/cloud-tree";
+import { dropCloudTreeCache } from "../listing/cloud-cache";
+import { cloudTree, WHOLE } from "../listing/cloud-tree";
 
 export type { Declined, HandOverLook };
 /** A cloud file, by its app's DID and its id. */

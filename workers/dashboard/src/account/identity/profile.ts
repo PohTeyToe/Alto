@@ -1,6 +1,6 @@
 import type { StorageUse } from "../../../../cloud/files/storage/person-storage";
 import { cloudJson, readSoon } from "../../platform/cloud/request";
-import { dropCloudTreeCache } from "../../files/listing/cloud-tree";
+import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
 
 /** The person's handle (workers/cloud/identity/accounts/handles.ts), claimed the first time; null signed out. */
 export async function myHandle(): Promise<string | null> {

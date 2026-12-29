@@ -4,7 +4,7 @@ import type { InstalledApp } from "../lib/apps";
 import { tellRefused } from "../lib/guest";
 import { buildOf, backendApp, newLiveWorker } from "../lib/backend";
 import { CloudError } from "../platform/cloud/request";
-import { dropCloudTreeCache } from "./listing/cloud-tree";
+import { dropCloudTreeCache } from "./listing/cloud-cache";
 import { loadAccount } from "../account/session";
 import { getLiveFile, moveLiveFileTo, type LiveFile } from "../lib/live-files";
 import { canMakeOnHosts, firstClass, classMovedTo } from "./picker/picker";

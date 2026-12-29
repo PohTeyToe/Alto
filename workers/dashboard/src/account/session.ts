@@ -7,7 +7,7 @@ import type { GuestMade, GuestMake, GuestRefusal } from "../../../../packages/pr
 import { pressedHere } from "./sign-in/sign-in";
 import { signedInFetch, CloudError, cloudAnswer } from "../platform/cloud/request";
 import { claimOpen } from "../files/drafts/cloud-drafts";
-import { dropCloudTreeCache } from "../files/listing/cloud-tree";
+import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 
 export interface AccountUser {
   id: string;

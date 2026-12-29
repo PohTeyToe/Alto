@@ -16,7 +16,7 @@
 import type { InstalledApp } from "./apps";
 import { isGuestApp } from "./guest";
 import { CloudError } from "../platform/cloud/request";
-import { dropCloudTreeCache } from "../files/listing/cloud-tree";
+import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { guestOf, appProof, appToken, loadAccount } from "../account/session";
 import { noAnswer, readRefusal } from "../platform/cloud/refusal";
 import { unpressed } from "./first-open";

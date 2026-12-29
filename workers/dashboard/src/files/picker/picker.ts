@@ -18,9 +18,9 @@ import { dropTryFile } from "../../lib/try-list";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount } from "../../account/session";
 import { filesUnread } from "../listing/unread";
-import { type CloudFolder, dropCloudTreeCache, filesOfApp, WHOLE } from "../listing/cloud-tree";
+import { type CloudFolder, filesOfApp, WHOLE } from "../listing/cloud-tree";
 import { ownCloudFile, ownCloudTree } from "../listing/own-cloud";
-import { driveChange } from "../listing/cloud-cache";
+import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";
 
 export interface PickRequest {
   id: number;

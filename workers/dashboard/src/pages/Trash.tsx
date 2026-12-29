@@ -11,7 +11,7 @@ import { ConfirmDialog } from "../components/HomeSheets";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { alone, errorLine, pageGrows } from "../components/looks";
-import { dropCloudTreeCache } from "../files/listing/cloud-tree";
+import { dropCloudTreeCache } from "../files/listing/cloud-cache";
 import { useAccount } from "../account/session";
 import { loadTrash, SESSIONS_UNREAD } from "../files/listing/tree";
 import { purgeAt } from "../lib/live-workers/model";

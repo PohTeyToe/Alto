@@ -4,7 +4,7 @@ import { getApp } from "../../lib/apps";
 import { liveWorkerCall, backendApp, callByDid } from "../../lib/backend";
 import { purgeSession, restoreSession, SessionError } from "../../agents/sessions/session-client";
 import { CloudError } from "../../platform/cloud/request";
-import { dropCloudTreeCache } from "../listing/cloud-tree";
+import { dropCloudTreeCache } from "../listing/cloud-cache";
 import { guestOf, loadAccount } from "../../account/session";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, hideLiveWorker, notifyLiveFilesChanged, type Eraser } from "../../lib/live-files";
 import { say } from "../../lib/say";

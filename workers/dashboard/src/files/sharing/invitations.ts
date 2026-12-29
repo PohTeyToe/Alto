@@ -1,7 +1,7 @@
 import { noAnswer } from "../../platform/cloud/refusal";
 import { fileName } from "../../lib/shown-name";
 import { CloudError, cloudJson } from "../../platform/cloud/request";
-import { dropCloudTreeCache } from "../listing/cloud-tree";
+import { dropCloudTreeCache } from "../listing/cloud-cache";
 
 /** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
 export interface Invite {
