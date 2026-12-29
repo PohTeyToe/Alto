@@ -69,7 +69,7 @@ import { BUNDLE_MAX_BYTES } from "../../packages/app-bundle/src/swbn/updates";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER, PERSON_HEADER } from "../../packages/protocol/src/cloud-headers";
 import { ipBucket } from "../dashboard/src/files/livefile/protocol";
 import { guestCookie, guestOf, isGuest } from "./files/guests/guest-id";
-import { handOverRoute } from "./hand-over";
+import { handOverRoute } from "./files/sharing/hand-over";
 import { guestApp, guestBusy, guestRoute, guestToken } from "./files/guests/guest";
 
 class BodyTooBig extends Error {}

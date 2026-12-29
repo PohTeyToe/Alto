@@ -28,7 +28,7 @@
 // the file lists, opened here with the cursor kept here, so a restart resumes; an alarm every 30 s reopens any that
 // ended while a file is open. A connection's events are polled (events/poll) every 15 s, or as soon as its answer's
 // nextPollMs says (at least 1 s; the alarm comes that soon), its pages read on while it says hasMore.
-import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "../../agents";
+import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "../../files/sharing/agent-grants";
 import { sha256B64, newSecret, type ClientKind, type Via } from "../../identity/oauth/oauth";
 import type { Role } from "../../../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "../../connections";

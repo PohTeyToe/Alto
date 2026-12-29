@@ -16,14 +16,14 @@
 // (seal-key.ts). Agents come off: each knows the file by its address, which starts with its owner's handle; that address
 // stays the file's (drive.ts MOVED). It is closed to the web unless the new owner says it stays open. What an app itself
 // kept of its owner's in the file goes with it: Alto can't see that, and says so before.
-import { appRunner, didBatch, storageDid } from "./identity/did/did-alias";
-import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
-import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
-import { fileName } from "../dashboard/src/lib/shown-name";
-import { fail, json } from "./answers";
-import { jsonBody } from "./runtime/requests";
-import type { Env } from "./platform/config";
-import type { Notice } from "./files/sharing/inbox";
+import { appRunner, didBatch, storageDid } from "../../identity/did/did-alias";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
+import { parseLiveWorkerId } from "../../../dashboard/src/lib/live-workers/model";
+import { fileName } from "../../../dashboard/src/lib/shown-name";
+import { fail, json } from "../../answers";
+import { jsonBody } from "../../runtime/requests";
+import type { Env } from "../../platform/config";
+import type { Notice } from "./inbox";
 
 export const HAND_OVER = {
   askMs: 30 * 86400_000,

@@ -8,7 +8,7 @@
 // (who of a file's members called through one added for a file).
 import { randomId } from "./b64";
 import { SESSION_APP } from "./agents/sessions/protocol";
-import type { Kv } from "./agents";
+import type { Kv } from "./files/sharing/agent-grants";
 import {
   ANSWER_MS,
   CONNECT_TTL_MS,

@@ -5,7 +5,7 @@
 // leave it, and the owner hands it over to somebody on it (HandOver.tsx). Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
 // CLIs, git) people let act as them in this file, each with Revoke:
 // the owner sees and revokes all of them, anyone else their own. The cloud
-// enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
+// enforces all of it (workers/cloud/files/sharing/acl.ts, workers/cloud/files/sharing/agent-grants.ts); this only shows it. Menus are the sheet's own, inside the
 // dialog, so they sit above it and the keyboard reaches them. A file still on this device (nobody signed in, or no
 // host has it yet) has nobody to share it with: its sheet is the same one, with the person alone on it, nothing in it
 // to press, and what to do first, which signed out is Sign in.
@@ -59,7 +59,7 @@ interface Person {
   handle?: string;
   image?: string;
 }
-/** An agent someone let in (workers/cloud/agents.ts AgentView). */
+/** An agent someone let in (workers/cloud/files/sharing/agent-grants.ts AgentView). */
 interface Agent {
   id: string;
   user: string;

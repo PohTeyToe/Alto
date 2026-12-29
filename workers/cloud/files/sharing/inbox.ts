@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { GrantRole } from "../../../dashboard/src/lib/live-workers/model";
 import { cleanImage } from "../../identity/auth/token";
 import { loggedAlarm } from "../../alarm-error";
-import { HAND_OVER, askNotice, askNoticeKey, type HandOverAsk } from "../../hand-over";
+import { HAND_OVER, askNotice, askNoticeKey, type HandOverAsk } from "./hand-over";
 import { forget, wakeBy, type By } from "../../decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "../../push";
 import { log } from "../../platform/log";

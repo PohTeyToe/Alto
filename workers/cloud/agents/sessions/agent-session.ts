@@ -12,7 +12,7 @@
 // session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-alto-session-call).
 import { appRunner, keptDid } from "../../identity/did/did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import type { AgentView } from "../../agents";
+import type { AgentView } from "../../files/sharing/agent-grants";
 import type { ClientKind, Via } from "../../identity/oauth/oauth";
 import { textAnswer } from "../../connections";
 import { toRunner } from "../../runtime/runner/runner-reset";

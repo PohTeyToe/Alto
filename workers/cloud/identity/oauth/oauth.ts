@@ -32,7 +32,7 @@ export const OAUTH = {
   redirectUris: 64,
   /** Grants one person holds on one file (each consent is one). */
   grantsPerUser: 20,
-  /** Refresh tokens a grant remembers having rotated out (workers/cloud/agents.ts): an hourly refresh for 30 days fits. */
+  /** Refresh tokens a grant remembers having rotated out (workers/cloud/files/sharing/agent-grants.ts): an hourly refresh for 30 days fits. */
   spentRefresh: 1000,
   /** The longest resource a grant is for. */
   resourceChars: 512,
