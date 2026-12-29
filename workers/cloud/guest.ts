@@ -21,7 +21,10 @@ import { randomId, timingSafeEqual } from "./b64";
 import { sha256B64 } from "./oauth";
 import { ROOT } from "./drive";
 import { TOKEN_LIFETIME_S, isJkt, mintAppToken, type SigningKey } from "./token";
-import { jsonBody, log, platformKeys, type Env } from "./worker";
+import { jsonBody } from "./runtime/requests";
+import { log } from "./platform/log";
+import { platformKeys } from "./identity/keys";
+import type { Env } from "./platform/config";
 import type { Deployed } from "./deploy";
 import type { Purged } from "./app-runner";
 

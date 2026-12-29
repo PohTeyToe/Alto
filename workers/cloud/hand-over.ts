@@ -21,7 +21,9 @@ import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { fileName } from "../dashboard/src/lib/shown-name";
 import { fail, json } from "./answers";
-import { jsonBody, type Env, type Notice } from "./worker";
+import { jsonBody } from "./runtime/requests";
+import type { Env } from "./platform/config";
+import type { Notice } from "./files/sharing/inbox";
 
 export const HAND_OVER = {
   askMs: 30 * 86400_000,

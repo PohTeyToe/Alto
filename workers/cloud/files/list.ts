@@ -8,7 +8,9 @@ import type { AppStore } from "../app-store";
 import { ROOT, type DriveFile } from "../drive";
 import { addressPath } from "../../dashboard/src/lib/address";
 import { bundleUrl } from "../../dashboard/src/lib/bundle-url";
-import { type Drive, log, type Workspace } from "../worker";
+import type { Drive } from "./drive/owner";
+import { log } from "../platform/log";
+import type { Workspace } from "../identity/accounts/workspace";
 
 /** How long an app's store may take before the listing goes without its files. */
 const STORE_MS = 15_000;

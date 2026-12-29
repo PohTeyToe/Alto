@@ -3,7 +3,8 @@
 import { appStore, keptDid } from "../did-alias";
 import type { AppStore } from "../app-store";
 import type { Role } from "../../dashboard/src/lib/live-workers/model";
-import { log, type Profile } from "../worker";
+import { log } from "../platform/log";
+import type { Profile } from "./sharing/inbox";
 
 /** The answer goes out by then, without the people not read yet. */
 const ANSWER_MS = 2_000;
