@@ -6,7 +6,7 @@ import { Button } from "../../components/Button";
 import { HostIcon } from "../../components/Glyph";
 import { Icon } from "../../components/Icon";
 import { Menu, MenuItem } from "../../components/Menu";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { startsAsDraft } from "../../files/drafts/drafts";
 import type { NewFileAt } from "../../files/create";
 import { isServerHost } from "../../runtime/live-workers/hosts";

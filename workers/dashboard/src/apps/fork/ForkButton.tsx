@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { InstalledApp } from "../../lib/apps";
+import type { InstalledApp } from "../records/model";
 import { forkRefusal } from "./fork";
 import { useAddMenu } from "../NewApp";
 import { ghostButton } from "../../components/Button";

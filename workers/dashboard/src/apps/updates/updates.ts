@@ -29,7 +29,8 @@
 //
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
 import { authorLine } from "../../lib/publisher";
-import { fetchBundle, getApp, listApps, sameInstall, updateApp, sandboxTrust, type AppSummary, type InstalledApp, type UpdateState, type VerifiedSummary } from "../../lib/apps";
+import { getApp, listApps, updateApp } from "../records/store";
+import { sameInstall, sandboxTrust, type AppSummary, type InstalledApp, type UpdateState, type VerifiedSummary } from "../records/model";
 import { runningApps } from "../../lib/logs";
 import { backendApp } from "../../runtime/backend/app";
 import { runningBuild } from "../../runtime/live-workers/files";
@@ -68,7 +69,7 @@ import { appManifest } from "../bundles/manifest";
 import { replaceBundle, verifySigned } from "../install/install-bundle";
 import { signedInFetch, CloudError } from "../../platform/cloud/request";
 import { latestCloudBundleOrThrow } from "../install/cloud-bundles";
-import { appHash, isHosted } from "../bundles/bytes";
+import { appHash, isHosted, fetchBundle } from "../bundles/bytes";
 import { readHosted, servedFrom } from "../bundles/hosted";
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;

@@ -3,7 +3,8 @@
 // (filesForkConfirm). The only caller of forkApp, so no screen forks without asking (Alto's pre-push check holds that).
 // The shell alone calls it (NewApp.tsx useNewApp), so a fork that opens takes no screen's dialog away with it.
 import { useRef, useState } from "react";
-import { getApp, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { getApp } from "../records/store";
+import type { AppSummary, InstalledApp } from "../records/model";
 import { openApp, openMakesFile } from "../../files/opening/open-app";
 import { failed } from "../../lib/say";
 import { ConfirmDialog } from "../../components/HomeSheets";

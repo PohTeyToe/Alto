@@ -1,5 +1,6 @@
 // Remove after Mar 15, 2027, with its call (updates.ts startUpdateChecks) and home-sync.ts accountApps.
-import { listApps, type AppSummary } from "../../lib/apps";
+import { listApps } from "../records/store";
+import type { AppSummary } from "../records/model";
 import { awayEntry, catalogEntry, loadCatalog, newestBuild, storeAsked } from "../catalog/catalog";
 import { accountApps } from "../../shell/home/home-sync";
 import { saveHosted } from "../install/install-hosted";

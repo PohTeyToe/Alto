@@ -15,7 +15,8 @@ import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../
 import { ago } from "alto-ui/ago";
 import { escapes } from "alto-ui/keys";
 import { chooses, choosesAll, useMarquee } from "alto-ui/marquee";
-import { asQueued, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../../lib/apps";
+import { asQueued, isDevBuild, type InstalledApp } from "../records/model";
+import { getApp, onAppsChanged } from "../records/store";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../../files/app-scope";
 import { canRename, changeFile } from "../../files/change-file";
 import { useAccount } from "../../account/session";

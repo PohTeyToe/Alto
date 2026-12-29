@@ -5,7 +5,8 @@
 //
 // A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/apps/store/fork.ts): a copy of its data, into the fork just
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
-import { appWithBundleId, getApp, listApps, type AppSummary, type InstalledApp } from "../../lib/apps";
+import { appWithBundleId, getApp, listApps } from "../records/store";
+import type { AppSummary, InstalledApp } from "../records/model";
 import { backendApp } from "../../runtime/backend/app";
 import { forkStep } from "../../runtime/live-workers/files";
 import { CloudError } from "../../platform/cloud/request";
