@@ -55,14 +55,17 @@ export type Release = { name: string; version: string; stamp?: number; build: nu
 export const sha256Of = (tgz: Uint8Array) => createHash("sha256").update(tgz).digest("hex");
 
 /** The bytes a release signature signs (above). */
-function releaseMessage(tgz: Uint8Array, release: Release): Buffer {
-  return Buffer.from(JSON.stringify([RELEASE_DOMAIN, release.name, release.version, release.stamp ?? null, release.build, sha256Of(tgz)]));
+function releaseMessage(tgz: Uint8Array, release: Release, domain = RELEASE_DOMAIN): Buffer {
+  return Buffer.from(JSON.stringify([domain, release.name, release.version, release.stamp ?? null, release.build, sha256Of(tgz)]));
 }
 
+/** The domain of Alto Agent Host's release signature (agent-host.ts): the same keys, and never a CLI release's line. */
+export const AGENT_HOST_DOMAIN = "alto-agent-host-release/1";
+
 /** The release signature of a package (base64), with the release key's private half. */
-export function signRelease(tgz: Uint8Array, release: Release, privateKey: KeyObject): string {
+export function signRelease(tgz: Uint8Array, release: Release, privateKey: KeyObject, domain = RELEASE_DOMAIN): string {
   if (!Number.isInteger(release.build) || release.build <= 0) throw new Error(`A release needs its build number (a whole number above 0), not ${String(release.build)}.`);
-  return sign(null, releaseMessage(tgz, release), privateKey).toString("base64");
+  return sign(null, releaseMessage(tgz, release, domain), privateKey).toString("base64");
 }
 
 /** A key's fingerprint: the SHA-256 of its SPKI DER, hex. */
@@ -72,11 +75,11 @@ export const fingerprint = (key: string) => createHash("sha256").update(Buffer.f
 export const releaseKeyOf = (key: KeyObject): string => (key.type === "public" ? key : createPublicKey(key)).export({ type: "spki", format: "der" }).toString("base64");
 
 /** Whether `signature` is a release signature of these exact bytes, as this release, by one of `keys`. */
-export function verifyRelease(tgz: Uint8Array, release: Release, signature: unknown, keys: readonly string[] = RELEASE_KEYS): boolean {
+export function verifyRelease(tgz: Uint8Array, release: Release, signature: unknown, keys: readonly string[] = RELEASE_KEYS, domain = RELEASE_DOMAIN): boolean {
   // An Ed25519 signature is 64 bytes: 88 characters of base64.
   if (typeof signature !== "string" || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) return false;
   if (!Number.isInteger(release.build) || release.build <= 0) return false;
-  const message = releaseMessage(tgz, release);
+  const message = releaseMessage(tgz, release, domain);
   const bytes = Buffer.from(signature, "base64");
   return keys.some((key) => {
     try {

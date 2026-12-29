@@ -21,6 +21,7 @@ import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileE
 import { AntigravityError, CodexError, migrateConfig, offerSetup, setup, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
+import { AGENT_HOST_HELP, agentHostCommand } from "./agent-host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { markInUse, startUpdate, updateNews } from "./self-update.ts";
 import { sessionCommand } from "./agent-session.ts";
@@ -105,6 +106,7 @@ ${DRIVE_HELP}
                                   ask you to confirm it.
   alto update                     Install the Alto CLI the Alto site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; ALTO_AUTO_UPDATE=0 turns that off.
+  ${AGENT_HOST_HELP}
   ${DEV_HELP}
   alto version | help
 
@@ -220,6 +222,7 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   besideCommand(argv, io);
   try {
     if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
+    if (command === "agent-host") return await agentHostCommand(rest, io);
     if (command === "drive") return await driveCommand(rest, io);
     if (command === "session") return await sessionCommand(rest, io);
     if (DEV_COMMANDS.has(command)) return await runDevTool(argv, io);
