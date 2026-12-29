@@ -321,7 +321,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       await armSchedules(scheduleOptions, file, onNoteError, timeoutMs);
     } catch (e) {
       const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
-      if (isRetryableScheduleReadError(e)) retry = { why, busy: false };
+      const code = (e as NodeJS.ErrnoException)?.code;
+      if (code === "EACCES" || code === "EPERM") retry = { why, busy: false, retryOnCall: true };
+      else if (isRetryableScheduleReadError(e)) retry = { why, busy: false };
       else errors.schedules = why;
     }
     if (deletions.has(id)) return;
@@ -447,13 +449,14 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /**
    * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
    * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
-   * lock and unless a retry is due anyway. A file's start settles it too (files.ts), in its own database.
+   * lock or bypassing its backoff. A file's start settles it too (files.ts), in its own database.
    */
   async function settle(id: string): Promise<FileRow | undefined> {
     const file = store.file(id);
-    if (file && needsRead(id) && !wakes.readPending(id)) {
+    if (file && needsRead(id) && wakes.canReadNow(id)) {
       const failed = await readSchedules(file, 0);
-      if (failed && store.file(id) && needsRead(id)) wakes.retryRead(id, failed);
+      // A missing or damaged database ends a pending permission retry.
+      if (!failed || (store.file(id) && needsRead(id))) wakes.retryRead(id, failed);
     }
     return store.file(id);
   }

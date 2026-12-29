@@ -32,6 +32,8 @@ export interface NotWoken extends WakeDetail {
   why: string;
   /** Every box slot is in use. */
   busy: boolean;
+  /** A call can recheck permissions before the next timed read. */
+  retryOnCall?: boolean;
 }
 
 export function createWakes(o: {
@@ -154,16 +156,24 @@ export function createWakes(o: {
   }
 
   return {
-    /** A call must leave an already scheduled read to its timer. */
-    readPending(id: string) {
-      return reads.has(id);
+    canReadNow(id: string) {
+      const pending = reads.get(id);
+      return !pending || pending.retryOnCall === true;
     },
     /**
      * At startup or when a file opens, retries failures to open the database, settle the build
-     * or read the next alarm. A pending schedule read keeps its delay.
+     * or read the next alarm. A call can change the reason or end the retry without delaying it.
      */
-    retryRead(id: string, failed: NotWoken) {
-      if (reads.has(id) || waking.get(id)?.asked === "gone") return;
+    retryRead(id: string, failed: NotWoken | undefined) {
+      const pending = reads.get(id);
+      if (pending && !pending.retryOnCall) return;
+      if (pending && failed) {
+        if (pending.why !== failed.why) o.log(`${id}: ${failed.why}`);
+        pending.why = failed.why;
+        pending.retryOnCall = failed.retryOnCall ?? false;
+        return;
+      }
+      if ((!pending && !failed) || waking.get(id)?.asked === "gone") return;
       after(id, "read", failed, undefined);
       tick();
     },
