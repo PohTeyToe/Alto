@@ -47,6 +47,8 @@
     { "binding": "BLOBS", "bucket_name": "appos-blobs" },
     { "binding": "BUNDLES", "bucket_name": "appos-bundles" }
   ],
+  // Never a name that is a secret on the Worker: the deploy has no terminal, and wrangler would replace the secret with
+  // the variable without asking.
   "vars": {
     "AUI_ISSUER": "https://accounts.assistant-ui.com",
     // The dashboard's origin clients, one per shell origin: their tokens name their origin as audience.
