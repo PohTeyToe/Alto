@@ -269,7 +269,7 @@ function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   }
 }
 
-/** SQLite gets the first read with a journal. Only a denied operation needed for rollback merits a permission retry. */
+/** SQLite gets the first read even with an empty journal. Only a denied operation merits a permission retry. */
 function scheduleOpenError(path: string, error: unknown) {
   const code = (error as { errcode?: number })?.errcode;
   if (code !== SQLITE_CANTOPEN && code !== SQLITE_READONLY_ROLLBACK && code !== SQLITE_IOERR_DELETE)
@@ -279,8 +279,7 @@ function scheduleOpenError(path: string, error: unknown) {
     const journal = `${path}-journal`;
     const log = lstatSync(journal);
     const db = lstatSync(path);
-    if (!log.isFile() || log.size <= MIN_PAGE_BYTES || !db.isFile() || db.size < MIN_PAGE_BYTES)
-      return error;
+    if (!log.isFile() || !db.isFile() || db.size < MIN_PAGE_BYTES) return error;
     if (code === SQLITE_CANTOPEN) {
       accessSync(path, constants.R_OK);
       accessSync(journal, constants.R_OK | constants.W_OK);
