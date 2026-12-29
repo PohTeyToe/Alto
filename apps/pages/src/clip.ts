@@ -237,7 +237,7 @@ function paragraph(line: string, direction: "read" | "write"): string {
   const words = line.replace(/^(\s*\d*)\\(?=[.)#>+_!$-])/, "$1");
   if (direction === "read" && words === line) return line;
   const row = ROW.exec(words);
-  const marker = row ? !dated(row) : HEAD.test(words) || words.startsWith(">") || DIVIDER.test(words) ||
+  const marker = row ? words !== line || !dated(row) : HEAD.test(words) || words.startsWith(">") || DIVIDER.test(words) ||
     FENCE.test(words) || MATH_FENCE.test(words) || EQUATION.test(words) || MEDIA_LINE.test(words);
   if (!marker) return line;
   return direction === "read" ? words : line.replace(/^(\s*\d*)/, "$1\\");
