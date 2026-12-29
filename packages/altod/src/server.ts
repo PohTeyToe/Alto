@@ -56,6 +56,7 @@ import {
   type DbatClaims,
 } from "./kit.ts";
 import { createAppLog, printable, printableError } from "./log.ts";
+import { statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
@@ -68,7 +69,6 @@ import {
   openStore,
   storePath,
   type FileRow,
-  type Store,
 } from "./store.ts";
 import { createWakes, type NotWoken, type WakeDetail } from "./wakes.ts";
 
@@ -874,33 +874,4 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       }
     },
   };
-}
-
-function statusPage(store: Store, origin: string, signedIn: boolean): Response {
-  const host = new URL(origin).host;
-  const files = store.files().length;
-  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>altod</title><style>
-      :root { color-scheme: dark; } body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #000; color: #ededed; font: 300 15px/1.6 ui-sans-serif, system-ui, sans-serif; }
-      main { width: min(420px, calc(100vw - 48px)); } .label { font: 11px ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: 0.06em; color: #929292; }
-      h1 { font-size: 22px; font-weight: 300; margin: 12px 0; } p { color: #b7b7b7; } code { font-family: ui-monospace, Menlo, monospace; color: #ededed; }
-      button { height: 44px; padding: 0 16px; border-radius: 4px; font: inherit; cursor: pointer; background: transparent; color: #ededed; border: 1px solid rgb(255 255 255 / 0.18); }
-      button:hover { background: rgb(255 255 255 / 0.06); } button:focus-visible { outline: 2px solid #ededed; outline-offset: 2px; }
-    </style></head><body><main><p class="label">altod / ${esc(host)}</p><h1>An Alto host is running here.</h1>
-    <p>In Alto, open Manage accounts, choose Add account, then Custom, and type <code>${esc(origin)}</code>. You'll approve it here with this host's password.</p>
-    <p>${files} live file${files === 1 ? "" : "s"}.</p>
-    ${
-      signedIn
-        ? `<p>You're signed in on this host's pages, so apps you open in Alto get their tokens from here.</p><form method="post" action="/logout"><button type="submit">Sign out here</button></form>`
-        : ""
-    }</main></body></html>`,
-    {
-      headers: {
-        "content-type": "text/html; charset=utf-8",
-        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
-        "cache-control": "no-store",
-      },
-    },
-  );
 }

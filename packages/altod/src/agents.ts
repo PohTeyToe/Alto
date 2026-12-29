@@ -26,8 +26,9 @@ import {
   type AppTokenClaims,
   type SingleUserAuth,
 } from "./kit.ts";
+import { errorPage, escape, page, shell } from "./pages.ts";
 import type { Sessions } from "./session.ts";
-import { errorPage, escape, page, sealer, shell, type SignIn } from "./signin.ts";
+import { sealer, type SignIn } from "./signin.ts";
 import type { Store } from "./store.ts";
 import { cleanText, shownName } from "../../protocol/src/shown-name.ts";
 
