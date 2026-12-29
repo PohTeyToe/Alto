@@ -25,7 +25,7 @@ import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../tabs/tab-ids";
 import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
-import { promoteDevApp } from "../lib/tools";
+import { promoteDevApp } from "../agents/tools/tools";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";

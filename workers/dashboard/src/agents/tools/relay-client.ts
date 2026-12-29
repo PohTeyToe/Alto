@@ -1,4 +1,4 @@
-import { installOrUpdate } from "./apps";
+import { installOrUpdate } from "../../lib/apps";
 import { callTool, type ToolImpl } from "./tools";
 
 // Connects the open dashboard to the dev relay on the Alto dev server, so

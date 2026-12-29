@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { runningApps } from "../lib/logs";
-import { connectRelay } from "../lib/relay-client";
-import { createTools, toolList } from "../lib/tools";
-import { registerWebMcpTools } from "../lib/webmcp";
+import { runningApps } from "../../lib/logs";
+import { connectRelay } from "./relay-client";
+import { createTools, toolList } from "./tools";
+import { registerWebMcpTools } from "./webmcp";
 
 /**
  * Offers the Alto tools to agents: over WebMCP when the browser has it, and

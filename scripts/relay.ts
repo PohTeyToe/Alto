@@ -21,7 +21,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { TOOL_DEFS } from "../workers/dashboard/src/lib/tool-defs.ts";
+import { TOOL_DEFS } from "../workers/dashboard/src/agents/tools/tool-defs.ts";
 import { bundleCli } from "./cli-bundle.ts";
 
 /**

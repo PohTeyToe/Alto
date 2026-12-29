@@ -1,14 +1,14 @@
-import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
-import { askToInstallFrom } from "../install/install-question";
-import { createLiveFile, liveFilesOf } from "./live-files";
-import type { Template } from "./dev-apps";
-import { listDevApps, promotedApp } from "./dev-store";
-import { getLogs } from "./logs";
-import { isDraftId } from "../tabs/tab-ids";
+import { appStillHere, installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "../../lib/apps";
+import { askToInstallFrom } from "../../install/install-question";
+import { createLiveFile, liveFilesOf } from "../../lib/live-files";
+import type { Template } from "../../lib/dev-apps";
+import { listDevApps, promotedApp } from "../../lib/dev-store";
+import { getLogs } from "../../lib/logs";
+import { isDraftId } from "../../tabs/tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
-import { ShellError } from "./shell-error";
+import { ShellError } from "../../lib/shell-error";
 
-const devApps = () => import("./dev-apps");
+const devApps = () => import("../../lib/dev-apps");
 
 /** What the tools need from the page around them. */
 interface ToolHost {
