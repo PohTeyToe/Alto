@@ -15,6 +15,7 @@ import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
 import { isTitle, slideAt, split, titleOf } from "../shared/deck";
@@ -314,9 +315,12 @@ function Deck({ worker }: { worker: LiveWorker }) {
             shiftRanges(replacing.current?.ranges ?? [], base.current.text, value);
             base.current = { text: value, rev: saved.rev };
           }
-          setProblem(undefined);
-          setRefusal(undefined);
-          if (mine.current === value && !timer.current) edit(undefined);
+          // Drawn at once, as in finally: the next key is read from the text box, which has to show the new base by then.
+          flushSync(() => {
+            setProblem(undefined);
+            setRefusal(undefined);
+            if (mine.current === value && !timer.current) edit(undefined);
+          });
         },
         (e: unknown) => {
           if (isConflict(e)) again.current = true;
@@ -328,7 +332,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
       )
       .finally(() => {
         sending.current = undefined;
-        hear();
+        flushSync(hear);
         if (again.current && (landed || base.current.rev > rev)) save();
       });
   }
@@ -453,7 +457,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
         if (!pending.revs.includes(lost!.over)) pending.revs.push(lost!.over);
         pending.ranges.push(...back.ranges);
         if (merged) moveCaret.current = merged.move;
-        edit(merged?.text ?? back.text);
+        flushSync(() => edit(merged?.text ?? back.text));
         save();
         close();
       },
