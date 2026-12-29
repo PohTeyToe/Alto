@@ -41,7 +41,7 @@ import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks,
 import { useHistory } from "./panel";
 import { onSaid } from "./said";
 import { BROWSER, MODES as AGENT_MODES, placesOf, providersOf, Silent, starIcon, Watch, type NewPlace, type Stars } from "./watch";
-import { Picker, settle, type Picked } from "./pick";
+import { Picker, settle, type Picked, type Provider } from "./pick";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, sayWhose, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
@@ -635,7 +635,13 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const hosts = useHosts();
   const refused = useRefused();
   /** The models the person starred, kept with their conversations, so they are the same wherever they sign in. */
-  const stars: Stars = { favorites: state.favorites, onFavor: canEdit ? (what, on) => void commands.favor(what, on).catch(problem) : undefined };
+  /** What a place has, as far as it is known here: this browser's models, and a host's agents as Alto keeps them. */
+  const offers = (at: string) => {
+    if (at === BROWSER.id) return ownModels(gateway);
+    const on = hosts.find((h) => h.id === at);
+    return on?.agents && providersOf(on.agents, on);
+  };
+  const stars: Stars = { favorites: state.favorites, onFavor: canEdit ? (what, on) => void commands.favor(what, on).catch(problem) : undefined, offers };
   /** A new conversation on `host`, or in this browser without one, with what stood in the box the person was at: nothing is sent. */
   const startOn = ({ host, words, pick: to }: NewPlace) => {
     // A starred model of this browser, pressed from an agent's conversation: the new one is asked with it.
@@ -1511,7 +1517,10 @@ function atEnd(box: TagBox) {
   return box;
 }
 
-function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor }: Stars & {
+/** What this browser has to pick from: Claude's models, and ChatGPT's while an app holds the AI gateway role (models.ts). */
+const ownModels = (gateway: boolean | undefined): Provider[] => [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS.map((m) => ({ ...m, about: m.description })) }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS.map((m) => ({ ...m, about: "With AI Gateway" })) }] : [])];
+
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor, offers }: Stars & {
   /** The computer a new conversation is to run on, in place of this browser: the same box starts an agent there, with the words in it alone. */
   host?: Host;
   onStarted: (thread: string) => void;
@@ -1739,7 +1748,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
             <Picker
               // For a person without a host of their own it has this browser alone: its models, and the starred ones over them.
               places={places ?? ONLY_HERE}
-              providers={host ? providers : [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS.map((m) => ({ ...m, about: m.description })) }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS.map((m) => ({ ...m, about: "With AI Gateway" })) }] : [])]}
+              providers={host ? providers : ownModels(gateway)}
               problem={host ? refusedWhy : undefined}
               value={host ? (hostPick?.place === host.id ? hostPick : { place: host.id }) : { place: BROWSER.id, provider: asked.gateway ? "openai" : "claude", model }}
               mode={host ? AGENT_MODES["acts on its own"] : undefined}
@@ -1747,6 +1756,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
               onOpen={askRefusedAgain}
               favorites={favorites}
               onFavor={onFavor}
+              offers={offers}
               iconOf={starIcon}
               // The same menu stays open as a place is picked: its models come beside it. A starred one of another place comes whole.
               onChange={(to) => (to.place === host?.id ? setHostPick(to) : to.place !== BROWSER.id ? (setHostPick(to), onPlace(to.place)) : (host && onPlace(undefined), (to.model || !host) && onModel(to.model ?? (to.provider === "openai" ? GPT_MODELS : CLAUDE_MODELS)[0]!.id)))}
