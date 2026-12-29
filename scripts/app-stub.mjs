@@ -272,6 +272,8 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     },
   };
 
+  const attachStatewireNode = className && (await import("statewire/node")).attach;
+  const unclaimedResponse = className && (await import("statewire/host-internal")).unclaimedResponse;
   const { server, loadBackend } = await stubServer(app, { className, startPage: manifest.alto.startPage === true }, shellDoor, doors);
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/integrations/connections/connections.ts"));
   // With none given, as a host answers a person with nothing connected (workers/cloud/runtime/runner/app-runner.ts): an empty list, and
@@ -285,12 +287,6 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     await server.listen();
     return { url: `http://127.0.0.1:${server.httpServer.address().port}`, close: () => server.close() };
   }
-  async function missingStatewire(error) {
-    await server.close();
-    throw error;
-  }
-  const { attach: attachStatewireNode } = await import("statewire/node").catch(missingStatewire);
-  const { unclaimedResponse } = await import("statewire/host-internal").catch(missingStatewire);
   const runtime = await server.ssrLoadModule(join(repo, "workers/cloud/runtime.ts"));
   const { backendModules } = runtime;
   noMethod = runtime.noMethod;
