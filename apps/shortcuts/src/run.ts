@@ -409,7 +409,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       }
       case "replace": {
         if (!step.find) throw new RunError("Replace text needs the text to find.");
-        const find = new RegExp(escape(step.find.normalize("NFC")), "gi");
+        const find = new RegExp(escape(step.find.normalize("NFC")), "giu");
         expanded = length;
         items = items.map((item) => item.replace(find, (match) => insert(step.with, match.length)).trim()).filter(Boolean);
         break;
