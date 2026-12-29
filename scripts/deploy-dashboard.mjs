@@ -56,8 +56,9 @@ const run = (cmd, args, env = {}) => {
 const AGAIN = /\[code: 100312\]|A fetch request failed, likely due to a connectivity issue|The request to Cloudflare's API timed out\.|Unable to resolve Cloudflare's API hostname|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/;
 
 /**
- * wrangler on each config, one after the other where they share the terminal (an answer reaches the one that asked)
- * and at once where their output is read here; exits with the first failure once all have ended. `again`: one that fails for
+ * wrangler on each config. Where they share the terminal, one after the other (an answer reaches the one that asked),
+ * and the first that fails ends it before the next starts. Where their output is read here, at once, and it exits with
+ * the first failure once all have ended. `again`: one that fails for
  * AGAIN runs once more, after `again(config)` (an upload puts nothing live, so a second one is safe). Only such a call
  * has its output read here: any other keeps the terminal, where wrangler asks before it overrides something (a config
  * edited in the dashboard, a secret a variable would replace) and answers yes by itself when it has none.
@@ -79,7 +80,7 @@ async function wranglerEach(args, env = () => ({}), again) {
     return (await one(config)).code;
   };
   const codes = again ? await Promise.all(CONFIGS.map(each)) : [];
-  if (!again) for (const config of CONFIGS) codes.push(await each(config));
+  if (!again) for (const config of CONFIGS) if (codes.push(await each(config)) && codes.at(-1) !== 0) break;
   const failed = codes.find((c) => c !== 0);
   if (failed !== undefined) process.exit(failed);
 }
