@@ -14,7 +14,7 @@ import { accountsOf } from "../account/identity/host-accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "../apps/fork/fork";
 import { worksOutside } from "../lib/works-outside";
-import { appFileText, builtListing, builtFiles, type BuiltFile } from "../lib/hosted";
+import { appFileText, builtListing, builtFiles, type BuiltFile } from "../apps/bundles/contents";
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../lib/dependency-list";
 import { callByDid, fileCopy } from "../runtime/live-workers/calls";
 import { accountNow, loadAccount } from "../account/session";

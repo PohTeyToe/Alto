@@ -7,10 +7,11 @@ import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, sto
 import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../lib/first-open";
-import { hostedListing, readBuild } from "../../lib/hosted";
+import { readBuild } from "../../lib/hosted";
 import { publisherLabel } from "../../lib/publisher";
 import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { BundleRangeError, outage } from "../../../../../packages/app-bundle/src/swbn/range";
+import { hostedListing } from "../bundles/contents";
 
 /** The store's category for it, in Explore's words: null for one not published yet that has none. */
 const categoryOf = ({ category }: CatalogApp, from: From) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : from === "catalog" ? OTHER_CATEGORY : null);
