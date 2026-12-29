@@ -10,7 +10,7 @@ import { backendApp } from "../../runtime/backend/app";
 import { forkStep } from "../../runtime/live-workers/files";
 import { CloudError } from "../../platform/cloud/request";
 import { driveChange } from "../../files/listing/cloud-cache";
-import { appBytes } from "../../lib/hosted";
+import { appBytes } from "../bundles/bytes";
 import { fileApp } from "../../files/file-app";
 import { notifyLiveFilesChanged } from "../../lib/live-files";
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";

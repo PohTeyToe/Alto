@@ -6,7 +6,7 @@ import type { Publishing } from "../../../cloud/apps/publishing/mint";
 import { TOWN } from "../../../cloud/town-did.ts";
 import { getApp, updateApp, type AppSummary } from "../lib/apps";
 import { useAccount } from "../account/session";
-import { appBytes } from "../lib/hosted";
+import { appBytes } from "../apps/bundles/bytes";
 import { signIn } from "../account/sign-in/sign-in";
 import { publicHeritage } from "../apps/install/heritage";
 import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";

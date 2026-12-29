@@ -6,7 +6,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
 import { addApp, broughtMarks, fetchBundle, getHomeLayout, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
-import { bundleHash, bytesHash, verifyRangeHead } from "../../../../packages/app-bundle/src/swbn/verify";
+import { bundleHash, verifyRangeHead } from "../../../../packages/app-bundle/src/swbn/verify";
 import { VerifyError } from "../../../../packages/app-bundle/src/swbn/verify-error";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
@@ -15,7 +15,7 @@ import { removalLock } from "./remove-app";
 import { prefetchDid } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
 import { checkUpdateUrl, type UpdateEntry } from "../../../../packages/app-bundle/src/swbn/updates";
-import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "../../../../packages/app-bundle/src/swbn/integrity";
+import { innerBundle, isSigned, parseSignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
@@ -29,6 +29,7 @@ import type { movedApp } from "./did-moves";
 import { appManifest } from "../apps/install/app-manifest";
 import { offered } from "../apps/install/offered";
 import { appToInstallOver, installBundle } from "../apps/install/install-bundle";
+import { appBytes } from "../apps/bundles/bytes";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -38,36 +39,6 @@ import { appToInstallOver, installBundle } from "../apps/install/install-bundle"
 export function servedFrom(url: string): boolean {
   const u = checkUpdateUrl(url, DEV_ORIGINS);
   return typeof u !== "string" && !isStorePath(u.pathname);
-}
-
-const fetched = new Map<string, Promise<ArrayBuffer>>();
-
-/**
- * The app's whole signed bundle: the stored one, or for an app its host serves, fetched once from its host for a host
- * that must be sent it (the cloud or a personal host running its LiveWorkers without this build), and checked: signed
- * as this app, and the build its record names.
- */
-export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bundleHash" | "bundle">): Promise<ArrayBuffer> {
-  if (!app.bundleUrl || app.bundle.byteLength) return Promise.resolve(app.bundle);
-  const key = `${app.bundleId} ${app.bundleHash ?? app.bundleUrl}`;
-  let pending = fetched.get(key);
-  if (!pending) {
-    pending = (async () => {
-      const res = await fetch(app.bundleUrl!, { credentials: "omit" });
-      if (!res.ok) throw new Error(`Couldn't get the app from ${new URL(app.bundleUrl!).host} (${res.status}).`);
-      const bytes = await res.arrayBuffer();
-      const signed = isSigned(new Uint8Array(bytes)) ? parseSignedBundle(new Uint8Array(bytes)) : undefined;
-      if (!signed || signed.did !== app.bundleId) throw new Error(`${app.bundleUrl} doesn't hold the expected app.`);
-      await verifySignatures(signed);
-      if (app.bundleHash && (await bytesHash(new Uint8Array(bytes))) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
-      return bytes;
-    })();
-    pending.catch(() => fetched.delete(key));
-    // A few at most: one per app whose backend needed it this session.
-    if (fetched.size > 8) fetched.delete(fetched.keys().next().value!);
-    fetched.set(key, pending);
-  }
-  return pending;
 }
 
 /**

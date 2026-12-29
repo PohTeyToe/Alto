@@ -1,5 +1,6 @@
 import type { InstalledApp } from "../../lib/apps";
-import { bundleHash } from "../../../../../packages/app-bundle/src/swbn/verify";
+import { bundleHash, bytesHash } from "../../../../../packages/app-bundle/src/swbn/verify";
+import { isSigned, parseSignedBundle, verifySignatures } from "../../../../../packages/app-bundle/src/swbn/integrity";
 
 /** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {
@@ -9,4 +10,34 @@ export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promi
 /** True for an app its host serves: no bytes here, but a signed bundle at `bundleUrl`. */
 export function isHosted(app: Pick<InstalledApp, "bundleUrl" | "bundle">): app is InstalledApp & { bundleUrl: string } {
   return !!app.bundleUrl && app.bundle.byteLength === 0;
+}
+
+const fetched = new Map<string, Promise<ArrayBuffer>>();
+
+/**
+ * The app's whole signed bundle: the stored one, or for an app its host serves, fetched once from its host for a host
+ * that must be sent it (the cloud or a personal host running its LiveWorkers without this build), and checked: signed
+ * as this app, and the build its record names.
+ */
+export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bundleHash" | "bundle">): Promise<ArrayBuffer> {
+  if (!app.bundleUrl || app.bundle.byteLength) return Promise.resolve(app.bundle);
+  const key = `${app.bundleId} ${app.bundleHash ?? app.bundleUrl}`;
+  let pending = fetched.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const res = await fetch(app.bundleUrl!, { credentials: "omit" });
+      if (!res.ok) throw new Error(`Couldn't get the app from ${new URL(app.bundleUrl!).host} (${res.status}).`);
+      const bytes = await res.arrayBuffer();
+      const signed = isSigned(new Uint8Array(bytes)) ? parseSignedBundle(new Uint8Array(bytes)) : undefined;
+      if (!signed || signed.did !== app.bundleId) throw new Error(`${app.bundleUrl} doesn't hold the expected app.`);
+      await verifySignatures(signed);
+      if (app.bundleHash && (await bytesHash(new Uint8Array(bytes))) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
+      return bytes;
+    })();
+    pending.catch(() => fetched.delete(key));
+    // A few at most: one per app whose backend needed it this session.
+    if (fetched.size > 8) fetched.delete(fetched.keys().next().value!);
+    fetched.set(key, pending);
+  }
+  return pending;
 }

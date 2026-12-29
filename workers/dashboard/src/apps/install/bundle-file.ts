@@ -1,6 +1,6 @@
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { createLiveFile, liveFilesOf } from "../../lib/live-files";
-import { appBytes } from "../../lib/hosted";
+import { appBytes } from "../bundles/bytes";
 import { offered } from "./offered";
 import { canPublish } from "../../lib/publisher";
 import { say } from "../../lib/say";

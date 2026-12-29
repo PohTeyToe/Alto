@@ -14,7 +14,7 @@ import { listApps, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../developer/dev-apps";
 import { codeKey, deleteDraftText, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../developer/dev-store";
 import { whenWritten } from "../apps/drafts/draft-writes";
-import { appBytes } from "../lib/hosted";
+import { appBytes } from "../apps/bundles/bytes";
 import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../apps/drafts/draft-changers";
 import { newPlacement } from "../lib/origins";
@@ -29,7 +29,6 @@ import { promoteDevApp } from "../agents/tools/tools";
 import { useKept } from "../platform/storage/use-kept";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
-
 
 const devEmpty = "dev-empty flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_b]:font-book [&_b]:text-foreground [&_.button]:mt-3";
 
