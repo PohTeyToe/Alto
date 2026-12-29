@@ -1,5 +1,5 @@
 // Home as records the person's account keeps (workers/cloud/files/drive/home-layout.ts), so it is the same on all their devices, and
-// this browser's Home (apps.ts SavedHome, HomePin) as made from them. Each record says one thing of one icon, so two
+// this browser's Home (shell/home/layout.ts SavedHome, HomePin) as made from them. Each record says one thing of one icon, so two
 // devices' changes meet icon by icon:
 //
 //   p|<icon>  where it stands: the grid or the dock, and its place there, a key between its neighbours' (fractional-indexing)
@@ -9,7 +9,7 @@
 //   arranged  when the person last arranged it, and whether that was on a Home that syncs, which a device's first sync asks (home-sync.ts)
 //   joined    when a device's own Home took the place of the account's, at its first sync
 //
-// An icon is named the same on every device: "app:" and its app's oldest DID, "pin:…" (apps.ts pinKey), "store" or
+// An icon is named the same on every device: "app:" and its app's oldest DID, "pin:…" (shell/home/layout.ts pinKey), "store" or
 // "chat"; one that only this browser has (a build made here, a file kept here or on a host of the person's own) is "here:" and its id, and its records stay.
 // Pure: home-sync.ts reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
@@ -55,7 +55,7 @@ export const iconOf = (record: string): string => record.slice(record.indexOf("|
 
 type AppRecord = Pick<InstalledApp, "id" | "bundleId" | "name" | "icon" | "addedAt"> & Partial<Pick<InstalledApp, "signedHere" | "source" | "remote" | "updateUrl" | "bundleUrl">> & {
   description?: string;
-  /** Every DID it ran as before, oldest first (apps.ts movedFromOf). */
+  /** Every DID it ran as before, oldest first (apps/records/model.ts movedFromOf). */
   moved?: string[];
   /** Not the person's to have elsewhere: another account's person added it in this browser, or nobody did (home-sync.ts local). */
   foreign?: boolean;
@@ -181,7 +181,7 @@ const append = (r: Records, icons: string[]): Records => (icons.length ? arrange
 export function changes(r: Records, local: LocalHome): { records: Records; arranged: boolean } {
   const { apps, icon } = here(local);
   const hidden = new Set((local.hidden ?? []).flatMap((k) => icon(k) ?? []));
-  /** Hidden since any Remove (apps.ts putHidden). */
+  /** Hidden since any Remove (shell/home/layout.ts putHidden). */
   const off = new Set((local.away ?? []).flatMap((a) => (a.off ? (icon(a.key) ?? []) : [])));
   const removed = new Set((local.removed ?? []).flatMap((k) => icon(k) ?? []));
   const out: Records = {};
@@ -262,7 +262,7 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
     const state = r[k] as Shown;
     if (state !== "on") {
       const own = key(i);
-      // Gone, it is off Home under its app's own icon too, should that go (apps.ts removeApp).
+      // Gone, it is off Home under its app's own icon too, should that go (apps/records/remove.ts removeApp).
       if (own) hidden.push(own);
       if (state === "gone" && apps.has(i) && absentKey(i) !== own) hidden.push(absentKey(i));
     }

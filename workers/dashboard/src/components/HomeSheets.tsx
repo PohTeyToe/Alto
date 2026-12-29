@@ -73,7 +73,7 @@ export interface AppsItem {
   /** A folder on Home, by how it looks: its picture is a folder, where an app's is its icon. */
   folder?: FolderLook;
   /**
-   * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
+   * A file or a folder shown as a widget (shell/home/layout.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
    * the card (files/browser/FileWidgets.tsx finds it by its key), and until that shows the card is its skeleton, or says
    * it can't be shown (`state`). A folder's card lists what it holds (`rows`, the first few). The list

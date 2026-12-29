@@ -1,4 +1,4 @@
-// The person's Home, the same on all their devices. Home always shows this browser's own copy (apps.ts), at once and
+// The person's Home, the same on all their devices. Home always shows this browser's own copy (shell/home/layout.ts), at once and
 // offline. Here, for the account signed in, what the person changes in it becomes records (home-records.ts), which wait
 // in this browser until the account has them (workers/cloud/files/drive/home-layout.ts); and what their other devices changed comes
 // into the copy. Every tab changes the copy, an older Alto's too, and the one the person sees syncs it.
@@ -107,7 +107,7 @@ async function onHome<T>(fn: (tx: Tx) => Promise<{ changed?: boolean; answer: T 
   }
 }
 
-/** The files hidden on this device are kept in the same list as Home's icons off it (live-files.ts HIDDEN): they are none of Home's. */
+/** The files hidden on this device are kept in the same list as Home's icons off it (lib/db.ts HOME_HIDDEN): they are none of Home's. */
 const files = (home: SavedHome) => (home.hidden ?? []).filter((k) => parseLiveWorkerId(k));
 /**
  * Whether an app here that nobody asked to have on every device is this browser's alone (LocalHome's `foreign`), by what
@@ -122,7 +122,7 @@ const SINCE: Alone = (said, opened) => said === undefined || opened;
 
 async function local(tx: Tx, kept: Kept, alone = SINCE): Promise<LocalHome> {
   const home = await readHome(tx);
-  // The app the Welcome board brought by being on a signed-out Home (apps.ts unwelcomeHome), until the person makes or
+  // The app the Welcome board brought by being on a signed-out Home (shell/home/actions.ts unwelcomeHome), until the person makes or
   // opens a file of it, or docks it: nobody asked for it, so it goes on no other device. Nor does one a link brought
   // that they haven't pressed in (first-open.ts) or docked, or haven't added (brought.ts), or one another account's person added.
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
@@ -143,7 +143,7 @@ async function show(tx: Tx, kept: Kept): Promise<boolean> {
   const was = await local(tx, kept);
   // What was removed is in the records now. In the account's first sync, which may start over without them, once it has them.
   const next = { ...project(kept.records, was), ...(kept.first && was.removed && { removed: was.removed }) };
-  // One a link opened here before it came to Home from another device is theirs, as one opened after (apps.ts broughtMarks).
+  // One a link opened here before it came to Home from another device is theirs, as one opened after (apps/install/opened.ts broughtMarks).
   const theirs = tx.apps.filter((a) => a.brought?.as === "link" && fromOtherDevice(next, a.bundleId));
   for (const { id } of theirs) tx.objectStore(APPS).put({ ...(await req(tx.objectStore(APPS).get(id))), brought: undefined });
   if (sameHome(was, next)) return !!theirs.length;
@@ -268,7 +268,7 @@ interface Arranged {
   synced?: true;
 }
 const WELCOME = pinKey({ kind: "file", id: WELCOME_FILE });
-/** What a signed-out Home placed by itself until Dec 28, 2026 (apps.ts unwelcomeHome): nobody arranged it. */
+/** What a signed-out Home placed by itself until Dec 28, 2026 (shell/home/actions.ts unwelcomeHome): nobody arranged it. */
 const placedAtFirst = (key: string) => key === WELCOME || key.startsWith(STARTER);
 /** When this browser's Home was last arranged, as far as it shows: 0 for one nobody arranged. Nothing kept the time before the first sync. */
 function arrangedAt(home: LocalHome): number {

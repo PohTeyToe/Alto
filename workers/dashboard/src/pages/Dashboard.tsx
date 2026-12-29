@@ -100,7 +100,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
  * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
- * offline), so a drag meanwhile doesn't drop it (saveLayout). lib/apps.ts LAST only says where some of them start. It is no
+ * offline), so a drag meanwhile doesn't drop it (saveLayout). shell/home/layout.ts LAST only says where some of them start. It is no
  * list of what can be removed: every app can (removeIcons).
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
@@ -131,7 +131,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
  * Home: the person's apps, an icon and a name each. On a desktop the icons are a grid in rows from the top left; on a
  * phone it is a phone's home screen: the icons four to a row. Trash is Browse's.
  * The Files app (TUCKED), Agents, Developer and Settings have no icon here. Every app can be removed,
- * for good. A drag moves any icon among the others, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or
+ * for good. A drag moves any icon among the others, and the layout is kept (shell/home/actions.ts setHomeLayout). A right-click or
  * a long press on the ground opens
  * Add's menu; on an icon, the icon's, or with several picked and it one of them, theirs.
  */
@@ -149,7 +149,7 @@ export function Dashboard() {
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
-  /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
+  /** The files and folders on Home (shell/home/layout.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
   /** What each file shown as a widget has to say under its frame (files/browser/FileWidgets.tsx): shown, or can't be. */
@@ -449,7 +449,7 @@ export function Dashboard() {
     if (!entry) throw new Error("That app isn't here.");
     return storeApp(entry);
   }
-  /** Takes icons off Home, by their keys: hidden, or removed (lib/apps.ts says what each is). */
+  /** Takes icons off Home, by their keys: hidden, or removed (shell/home/layout.ts says what each is). */
   function takeOff(ids: string[], off: typeof hideFromHome | typeof removeFromHome) {
     setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...ids] }));
     void off(ids).catch(fail);
@@ -504,7 +504,7 @@ export function Dashboard() {
   const inSlot = slotKeys(homeApps);
   const names = iconNames(homeApps);
   const saved = renamed(kept, names);
-  /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps.ts removeApp). */
+  /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps/records/remove.ts removeApp). */
   const leaving = (did: string) => !!copyOf([...(apps?.values() ?? [])].filter((a) => removing.has(a.id)), did);
   // The store's catalog, for the icons of its apps that aren't here (SLOTS).
   useEffect(() => {
@@ -523,7 +523,7 @@ export function Dashboard() {
     const id = icons.get(key)?.appId;
     return id ? apps?.get(id) : undefined;
   };
-  // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is that
+  // Files and folders on Home (Browse's Add to Home; shell/home/layout.ts HomePin), each an icon as an app's: a file's is that
   // of its kind, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
   // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
@@ -727,7 +727,7 @@ export function Dashboard() {
   const menuApp = menuKey ? appOf(menuKey) : undefined;
   /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the store) is not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
-  /** The file or folder it is, when it is one put on Home (lib/apps.ts HomePin). */
+  /** The file or folder it is, when it is one put on Home (shell/home/layout.ts HomePin). */
   const menuPin = menuKey ? pinOf(menuKey) : undefined;
   const menuSeveral = !!menuKey && selected.length > 1 && selected.includes(menuKey);
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.

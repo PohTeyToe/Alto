@@ -1,4 +1,4 @@
-// The files Home shows as widgets (pages/Dashboard.tsx; lib/apps.ts HomePin), themselves: each is the file in its own
+// The files Home shows as widgets (pages/Dashboard.tsx; shell/home/layout.ts HomePin), themselves: each is the file in its own
 // app, read-only, in a frame of its own (runtime/sandbox/inline-frames.ts showFileIn), small, so a board or a page is seen whole.
 //
 // The frames are laid over their widgets' cards, as a page one app shows of another's is laid over its slot (runtime/sandbox/embeds.ts),
@@ -20,7 +20,7 @@ export type WidgetState = "shown" | "still" | "failed";
 export interface FileWidget {
   /** Its icon's key on Home, which its card's slot carries. */
   key: string;
-  /** Its size (lib/apps.ts HomePin): a larger one shows the file larger. */
+  /** Its size (shell/home/layout.ts HomePin): a larger one shows the file larger. */
   size: "small" | "medium" | "large";
   /** What the frame runs: the file's app here, and the live file it runs as. Rejects when the file can't be shown. */
   show: () => Promise<{ appId: string; liveFile: LiveFile }>;

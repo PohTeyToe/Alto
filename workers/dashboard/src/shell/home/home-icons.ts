@@ -5,7 +5,7 @@
 import { CLOUD, parseLiveWorkerId } from "../../lib/live-workers/model";
 import { sha256Sync } from "../../../../../packages/app-bundle/src/swbn/sha256";
 
-/** Whether an icon is a file's or a folder's on another host than the Alto cloud (apps.ts pinKey). */
+/** Whether an icon is a file's or a folder's on another host than the Alto cloud (shell/home/layout.ts pinKey). */
 export function onOwnHost(icon: string): boolean {
   const pin = /^pin:(file|folder):(.*)$/s.exec(icon);
   return !!pin && (pin[1] === "file" ? parseLiveWorkerId(pin[2])?.host !== CLOUD : !pin[2]!.startsWith(`${CLOUD}:`));
