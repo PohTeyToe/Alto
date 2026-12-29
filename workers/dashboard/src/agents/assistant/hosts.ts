@@ -27,6 +27,7 @@ import type { Press } from "../../lib/first-open";
 import { CallError, isCall, notPaired, onHost, type Call } from "./host-calls";
 import { loadRoles, onRolesChanged } from "../../account/roles-account";
 import { assistantRole } from "./assistant";
+import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles";
 
 type Host = { id: string; name: string; online: boolean; old?: true };
 type Closed = Extract<FromHosts, { closed: unknown }>;
@@ -34,6 +35,8 @@ const closed = (code: string, message: string, ended?: true): Closed => ({ close
 /** What asking again won't change. */
 const FOR_GOOD = new Set(["not-assistant", "not-open-yet", "unavailable", "signed-out", "other-user"]);
 const NOT_ASSISTANT = closed("not-assistant", "Only the app you chose as your assistant can read your agents.", true);
+/** Alto doesn't show anywhere what an app sent an agent, so only its own Chat may: another needs that first. */
+const OWN_CHAT_ONLY = closed("not-open-yet", "For now, only Alto's own Chat can start agents, write to them and stop them.", true);
 const NO_ANSWER = closed("try-again", "Alto can't reach this computer right now.");
 
 /** What the page hears for each reason the cloud closes one with. */
@@ -143,6 +146,7 @@ function serveHosts(answer: (m: FromHosts) => void, app: InstalledApp, file: Liv
     if (roles && !roles.hosts) return end(closed("unavailable", "This isn't switched on.", true));
     const holds = await assistantRole.holds(did, true);
     if (!holds) return end(holds === undefined ? NO_ANSWER : NOT_ASSISTANT);
+    if (isCall(asked) && did !== OWN_ASSISTANT) return end(OWN_CHAT_ONLY);
     const as = user;
     const known = async (h: Host) => ({ id: (await sessionIdIn(did, h.id)).replace(/^as_/, "h_"), name: h.name, online: h.online });
     if (asked.connect === undefined && !isCall(asked)) {
