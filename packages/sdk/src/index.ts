@@ -311,8 +311,8 @@ const agents = {
   },
   /**
    * Calls `fn` with each of list()'s sessions as it is now, then with each one whose state (or name, `why` or `until`) changes, as it
-   * changes; a session that ends, or whose file is closed in it, comes once more with state "ended". Returns the
-   * unsubscribe.
+   * changes; a session that ends, or whose file is closed in it, comes once more with state "ended". While Alto can't
+   * answer, it is asked again by itself. Returns the unsubscribe.
    */
   watch(fn: (session: AgentSession) => void): () => void {
     agentWatchers.add(fn);

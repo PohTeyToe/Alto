@@ -22,6 +22,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   the person's yes on its host; `"stopped"`. A session that none of the person's hosts lists is no longer `"idle"`: it is
   `"starting"` in its first minute and `"offline"` after, with `host` and `provider` `""`. `list()` and `watch()` give all
   of it, whatever version the app is built with.
+- `alto.agents.watch()`: where Alto can't answer the watch (it is away, or can't read the sessions right now), the watch
+  is asked for again by itself, after 1 s, then with growing pauses up to a minute, while anything listens. Before, it
+  stayed silent until the page was loaded again.
 - `alto.shareFile()` makes no new link any more, for anybody: it rejects with code `"no-new-links"` and a message the
   person can read. This holds for every app, whatever version it is built with. A file that already has such a link still
   answers it, and opening and editing by a link is as before. Share with `alto.share()`, which opens Alto's Share sheet.

@@ -58,20 +58,40 @@ function onAgentsMessage(e: MessageEvent) {
   if (fromShell(e) && d?.type === "alto:agents" && Array.isArray(d.sessions)) heardAgents(d.sessions as AgentSession[]);
 }
 
+/** The pauses before the watch is asked for again after Alto couldn't answer it, the last one from then on. */
+const WATCH_AGAIN_MS = [1_000, 2_000, 5_000, 15_000, 30_000, 60_000];
+/** What asking again won't change: the person said no, or there is no Alto or no file to watch here. */
+const WATCH_OVER = new Set(["denied", "no-file", "unsupported", "no-shell"]);
+/** The watch asked for now: one that was stopped since, or replaced, counts for nothing when its answer comes. */
+let watching = 0;
+let watchAgain: ReturnType<typeof setTimeout> | undefined;
+
+function askToWatch(mine: number, tries: number) {
+  ask("alto:agents-watch", pageFile(), PERSON_MS).then(
+    ({ sessions }) => mine === watching && heardAgents(sessions),
+    (e: unknown) => {
+      console.warn("alto.agents.watch:", e);
+      // Alto was away, or couldn't read the sessions: nothing watches until it is asked again.
+      if (mine !== watching || WATCH_OVER.has((e as { code?: string } | null)?.code ?? "")) return;
+      watchAgain = setTimeout(() => askToWatch(mine, tries + 1), WATCH_AGAIN_MS[Math.min(tries, WATCH_AGAIN_MS.length - 1)]);
+    },
+  );
+}
+
 /**
  * The shell's watch, for the first listener: its answer is the sessions now (it may wait on the person's Allow), then it
- * posts them as they change.
+ * posts them as they change. Where Alto couldn't answer, it is asked again by itself, with growing pauses, while anything
+ * listens.
  */
 export function startWatchingAgents() {
   addEventListener("message", onAgentsMessage);
-  ask("alto:agents-watch", pageFile(), PERSON_MS).then(
-    ({ sessions }) => agentWatchers.size && heardAgents(sessions),
-    (e: unknown) => console.warn("alto.agents.watch:", e),
-  );
+  askToWatch(++watching, 0);
 }
 
 export function stopWatchingAgents() {
   removeEventListener("message", onAgentsMessage);
+  watching++;
+  clearTimeout(watchAgain);
   watchedAgents = new Map();
   void ask("alto:agents-unwatch", pageFile()).catch(() => {});
 }
