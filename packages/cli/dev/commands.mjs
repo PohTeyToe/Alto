@@ -29,18 +29,17 @@ import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/build/pack-
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
-import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
-import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
+import { bytesHash, isSigned } from "../../app-bundle/src/swbn/integrity.ts";
 import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn } from "./arguments.mjs";
+import { devKey, devKeyFile, keygen, keysDir, multikey, publicKeyOf, readKey, resolveDid, signBundle } from "./keys.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
 import { coalesce, devServer, isSourceChange } from "./server.mjs";
 import { SignedOut } from "../src/auth.ts";
-import { configDir } from "../src/config.ts";
 import { installedDir } from "../src/edition.ts";
 import { printable } from "../src/remote.ts";
 import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
@@ -202,102 +201,6 @@ function declaredDid(manifest) {
   if (did === undefined) return undefined;
   if (typeof did !== "string") die(`${manifest.path}: alto.did must be a string.`);
   return did;
-}
-
-// --- Signed bundles: packages/app-bundle/src/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
-// (imported above)
-
-/** Extracts Alto's PublicKey ({ type: "p384" | "ed25519", raw }) from a Node private key. */
-function publicKeyOf(privateKey) {
-  if (privateKey.asymmetricKeyType === "ec") {
-    const jwk = crypto.createPublicKey(privateKey).export({ format: "jwk" });
-    if (jwk.crv !== "P-384") die(`Unsupported EC curve "${jwk.crv}"; use P-384.`);
-    const uncompressed = new Uint8Array(97);
-    uncompressed[0] = 0x04;
-    uncompressed.set(Buffer.from(jwk.x, "base64url"), 1);
-    uncompressed.set(Buffer.from(jwk.y, "base64url"), 49);
-    return { type: "p384", raw: compressP384(uncompressed) };
-  }
-  if (privateKey.asymmetricKeyType === "ed25519") {
-    return { type: "ed25519", raw: new Uint8Array(Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url")) };
-  }
-  die(`Unsupported key type "${privateKey.asymmetricKeyType}"; use a P-384 private key.`);
-}
-
-const multikey = (pub) => toMultikey(pub);
-
-function readKey(file) {
-  if (!existsSync(file)) die(`No key file at ${file}. Make one with: alto keygen ${file}`);
-  const key = crypto.createPrivateKey(readFileSync(file));
-  publicKeyOf(key);
-  return key;
-}
-
-function writeKey(file) {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" });
-  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
-  return privateKey;
-}
-
-/**
- * Signs a .wbn as `id` with the app's signBundle (packages/app-bundle/src/swbn/integrity.ts): every file hashed in
- * the bundle, so it loads by range from any static host that answers Range requests.
- */
-async function signBundle(wbn, privateKey, id) {
-  if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
-  const key = publicKeyOf(privateKey);
-  const signer = {
-    key,
-    sign: async (data) =>
-      key.type === "p384"
-        ? new Uint8Array(crypto.sign("sha384", data, { key: privateKey, dsaEncoding: "ieee-p1363" }))
-        : new Uint8Array(crypto.sign(null, data, privateKey)),
-  };
-  try {
-    return Buffer.from(await signApp(wbn, id, [signer]));
-  } catch (error) {
-    die(error instanceof Error ? error.message : String(error));
-  }
-}
-
-/** --did, else the manifest's alto.did, else the key's own did:key. */
-function resolveDid(flag, privateKey, declared) {
-  const pub = publicKeyOf(privateKey);
-  const own = didKeyFor(pub);
-  if (flag && declared && flag !== declared) {
-    die(`The manifest's alto.did is ${declared} but --did is ${flag}; Alto refuses bundles where they differ.`);
-  }
-  const did = flag ?? declared ?? own;
-  if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
-  if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
-  return did;
-}
-
-/** Where push and dev keep the keys they make, and their build counters: ~/.config/alto/keys. */
-function keysDir() {
-  return join(configDir(), "keys");
-}
-
-/**
- * The stable dev key for a folder or file: ~/.config/alto/keys/<name>-<hash>.pem.
- * `alto dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
- * separate app, with its own origin and data, from what `alto push` installs.
- */
-function devKeyFile(path, variant = "") {
-  const dir = keysDir();
-  const tag = crypto.createHash("sha256").update(resolve(path)).digest("hex").slice(0, 12);
-  const name = basename(path).replace(/\.wbn$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 40) || "app";
-  return join(dir, `${name}${variant}-${tag}.pem`);
-}
-
-function devKey(path, variant) {
-  const file = devKeyFile(path, variant);
-  // An Ed25519 key made before Dec 19, 2026 stays: it is the app's did:key, so a new key would be another app, with
-  // none of its data. New keys are P-384 (writeKey).
-  if (existsSync(file)) return readKey(file);
-  console.error(`New signing key for ${basename(path)}: ${file}`);
-  return writeKey(file);
 }
 
 // --- Builds: every bundle signed here has one (alto.build)
@@ -796,36 +699,6 @@ function writeFeed(file, list) {
 function innerHash(signed) {
   if (!isSigned(signed)) die("Not a signed bundle.");
   return bytesHash(signed);
-}
-
-function keygen(target, opts) {
-  const file = pathArg(target ?? "alto-signing.key");
-  if (existsSync(file)) die(`${file} exists; not overwriting it.`);
-  const did = opts.did ?? "did:web:example.com";
-  const web = parseDid(did);
-  if (web?.method !== "web") die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
-  const key = writeKey(file);
-  const pub = publicKeyOf(key);
-  console.log(`Private key: ${file} (mode 600). Keep it secret.`);
-  console.log(`did:key:     ${didKeyFor(pub)}`);
-  console.log(`Multikey:    ${multikey(pub)}`);
-  console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
-  console.log(`To publish it as ${did}, serve this at ${web.url}`);
-  console.log(`(HTTPS, no redirects to other hosts):\n`);
-  const vm = `${did}#alto`;
-  console.log(
-    JSON.stringify(
-      {
-        "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
-        id: did,
-        verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey(pub) }],
-        assertionMethod: [vm],
-      },
-      null,
-      2,
-    ),
-  );
-  console.log(`\nThen: alto sign <dir> --key ${relative(typedIn, file) || file} --did ${did}`);
 }
 
 /**
