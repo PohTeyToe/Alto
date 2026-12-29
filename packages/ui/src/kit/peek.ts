@@ -30,17 +30,26 @@ export function usePeek(on: boolean, inside: string): { peek: Peek; onRest: (on:
     was.current = on;
   }, [on]);
   useEffect(() => {
-    const at = (inIt: boolean) => {
-      near.current = inIt;
-      if (!inIt) closed.current = false;
+    const isIn = (e: Event) => e.target instanceof Element && !!e.target.closest(inside);
+    const left = () => void (closed.current = false);
+    // One comes with no move too, as the page slides under a pointer that is still: that alone doesn't say it has left.
+    const onOver = (e: Event) => {
+      near.current = isIn(e);
+      if (e.target instanceof HTMLIFrameElement) left();
     };
-    const onOver = (e: Event) => at(e.target instanceof Element && !!e.target.closest(inside));
+    const onMove = (e: Event) => void (isIn(e) || left());
     // Out of the window.
-    const onOut = (e: PointerEvent) => void (e.relatedTarget || at(false));
+    const onOut = (e: PointerEvent) => {
+      if (e.relatedTarget) return;
+      near.current = false;
+      left();
+    };
     document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerout", onOut);
     return () => {
       document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerout", onOut);
     };
   }, [inside]);

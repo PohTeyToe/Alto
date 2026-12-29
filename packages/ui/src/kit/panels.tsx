@@ -184,7 +184,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     }, DURATION);
     setOpen((now) => ({ ...now, [side]: !now[side] }));
   }
-  const floating = usePeek(peek && !narrow && !open.left, "[data-peek], [data-peeks]");
+  const floating = usePeek(peek && !narrow && !open.left, "#panel-left, [data-peek], [data-peeks]");
   const control: PanelsControl = { isOpen: (side) => (narrow && side !== "bottom" ? sheet === side : open[side]), toggle, closeSheet: () => setSheet(undefined), onRest: peek && !narrow ? floating.onRest : undefined };
 
   const onKey = useRef<(e: KeyboardEvent) => void>(undefined);
