@@ -795,13 +795,16 @@ function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): 
 
 /** Rounds half away from zero, by decimal digits as written (1.005 to 2 places is 1.01). */
 function round(n: number, digits: number): number {
-  if (!Number.isFinite(n) || Math.abs(n) >= 1e15) return n;
+  if (!Number.isFinite(n)) return n;
   const d = Math.trunc(digits);
-  const abs = Math.abs(n);
-  // Shifting the decimal point in the text, not by multiplying, keeps 1.005 from reading as 1.00499….
-  const shifted = String(abs).includes("e") ? Math.round(abs * 10 ** d) : Math.round(Number(`${abs}e${d}`));
-  const back = String(shifted).includes("e") ? shifted / 10 ** d : Number(`${shifted}e${-d}`);
-  return Math.sign(n) * back || 0;
+  const [mantissa, exponent] = Math.abs(n).toExponential().split("e");
+  const decimal = mantissa!.replace(".", "");
+  const keep = Number(exponent) + 1 + d;
+  if (keep < 0 || n === 0) return 0;
+  if (keep >= decimal.length) return n;
+  // Include the first discarded digit. The resulting integer can exceed Number.MAX_SAFE_INTEGER.
+  const rounded = (BigInt(decimal.slice(0, keep + 1)) + 5n) / 10n;
+  return Number(`${n < 0 ? -rounded : rounded}e${-d}`);
 }
 
 const ARITY: Record<string, [number, number]> = {
