@@ -1474,13 +1474,13 @@ export class Editor {
     const picked = this.blocks.filter((b) => chosen.has(b.id));
     e.preventDefault();
     e.stopImmediatePropagation();
-    e.clipboardData.setData("text/plain", toText(picked));
     // Lexical closes gaps in list depth when it draws a page. Keep the file's indent for untouched rows.
     const { blocks } = this.#opts.page();
     const rows = picked.map((b) => {
       const indent = blocks[b.id]?.indent;
       return indent && indent !== b.indent && this.#from.has(b.id) ? { ...b, indent } : b;
     });
+    e.clipboardData.setData("text/plain", toText(rows));
     e.clipboardData.setData("text/html", toHtml(rows));
     if (!cutting) return;
     this.choose([]);
