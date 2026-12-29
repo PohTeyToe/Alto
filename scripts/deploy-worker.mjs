@@ -6,10 +6,16 @@
 //   node scripts/deploy-worker.mjs <wrangler config> promote <plan>  puts what <plan> says live
 //
 // The fingerprint is wrangler's own bundle (a --dry-run, minus its source map and README), the static assets, the
-// config file and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
+// config and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
 // over the API. Anything that can't be read (no token, a split deployment, an API error) deploys.
+// Comments are no part of it: the config is taken as it parses, and the bundle's code as esbuild prints it again
+// without them (the bundle names each file it is made of in one, and keeps those inside classes). So a file that moves,
+// or a comment that changes, deploys nothing. Only that second print decides it, never a search for what looks like a
+// comment: what is inside a string stays, and code that doesn't parse counts as it is.
+// A live version tagged before this (the file and the bundle as they were, comments and all) is still known as
+// unchanged by that older fingerprint, until a change gives it the new one.
 //
-// The tag's last 8 characters are the config's alone (the file and wrangler's version). When they match the live
+// The tag's last 8 characters are the config's alone (the config and wrangler's version). When they match the live
 // version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
 // run's bundle is uploaded as a new version as it is, and promoted over the API (promote.mjs). A Worker without static
 // assets is uploaded with one API call, each binding inherited by name (`bindings_inherit=strict`), which Cloudflare
@@ -77,37 +83,52 @@ async function upload() {
       .filter((e) => e.isFile())
       .map((e) => join(e.parentPath, e.name))
       .sort();
-  const hash = createHash("sha256");
-  const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
-  const wranglerVersion = createRequire(import.meta.url)("wrangler/package.json").version;
-  add("wrangler", wranglerVersion);
-  add("config", readFileSync(configPath));
-  const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(readFileSync(configPath)).digest("hex").slice(0, 8);
+  const require = createRequire(import.meta.url);
+  const wranglerVersion = require("wrangler/package.json").version;
+  // esbuild as wrangler has it: the one that made the bundle.
+  const esbuild = createRequire(require.resolve("wrangler/package.json"))("esbuild");
+  const withoutComments = async (file) => {
+    const code = readFileSync(file);
+    if (!/\.m?js$/.test(file)) return code;
+    return esbuild.transform(code.toString(), { loader: "js", format: "esm", minifyWhitespace: true, legalComments: "none", charset: "utf8" }).then((printed) => Buffer.from(printed.code), () => code);
+  };
+  /** The fingerprint of `config` (the file's bytes, or what it parses to) and the bundle's files as `code` gives them. */
+  const fingerprintOf = async (config, code) => {
+    const hash = createHash("sha256");
+    const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
+    add("wrangler", wranglerVersion);
+    add("config", config);
+    for (const f of bundle) add(`bundle/${relative(out, f)}`, await code(f));
+    if (rawConfig.assets?.directory) {
+      const assets = resolve(dirname(configPath), rawConfig.assets.directory);
+      for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
+    }
+    return `${hash.digest("hex").slice(0, 16)}${createHash("sha256").update(`${wranglerVersion}\0`).update(config).digest("hex").slice(0, 8)}`;
+  };
 
   const livePromise = liveVersion();
   const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
   process.on("exit", () => rmSync(out, { recursive: true, force: true }));
   await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
   const bundle = files(out).filter((f) => !f.endsWith(".map") && !f.endsWith("README.md"));
-  for (const f of bundle) add(`bundle/${relative(out, f)}`, readFileSync(f));
-  if (rawConfig.assets?.directory) {
-    const assets = resolve(dirname(configPath), rawConfig.assets.directory);
-    for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
-  }
-  const fingerprint = `${hash.digest("hex").slice(0, 16)}${configHash}`;
+  const fingerprint = await fingerprintOf(Buffer.from(JSON.stringify(rawConfig)), withoutComments);
+  // As versions were tagged until comments were left out of it.
+  const before = await fingerprintOf(readFileSync(configPath), (f) => readFileSync(f));
+  await esbuild.stop();
+  const configHashes = [fingerprint.slice(16), before.slice(16)];
   const live = await livePromise;
 
-  if (live.tag === fingerprint) {
+  if (live.tag === fingerprint || live.tag === before) {
     console.log(`${rawConfig.name} is unchanged (${fingerprint}); not deploying.`);
     return { action: "unchanged", fingerprint };
   }
-  const sameConfig = token && /^[0-9a-f]{24}$/.test(live.tag ?? "") && live.tag.slice(16) === configHash;
+  const sameConfig = token && /^[0-9a-f]{24}$/.test(live.tag ?? "") && configHashes.includes(live.tag.slice(16));
   if (!sameConfig) {
     console.log(`${rawConfig.name}: ${fingerprint}, live ${live.tag ?? live.error}; its config changed: the promote deploys it whole.`);
     return { action: "deploy", fingerprint };
   }
   const main = bundle.find((f) => /\.m?js$/.test(f));
-  const inherit = !rawConfig.assets && bundle.length === 1 && live.newestTag?.slice(16) === configHash;
+  const inherit = !rawConfig.assets && bundle.length === 1 && configHashes.includes(live.newestTag?.slice(16));
   try {
     const versionId = inherit ? await apiUpload(main, fingerprint, live) : wranglerUpload(main, fingerprint, out);
     console.log(`${rawConfig.name}: ${fingerprint} uploaded as version ${versionId}, not live yet (live ${live.tag}).`);
