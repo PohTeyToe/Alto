@@ -407,12 +407,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function track(step: Step, sent: Promise<unknown>, redone = false) {
     undos.current.push(step);
     if (undos.current.length > UNDO_STEPS) undos.current.shift();
-    if (!redone) redos.current = [];
+    const previousRedos = redos.current;
+    const cleared: Step[] = [];
+    if (!redone) redos.current = cleared;
     redraw();
     sent.then(
       () => setProblem(undefined),
       (e: unknown) => {
         setProblem(errorText(e));
+        // A later edit replaces the list. Undo can fill it or take this step off the undo list.
+        if (redos.current === cleared && !cleared.length && undos.current.at(-1) === step) redos.current = previousRedos;
         undos.current = undos.current.filter((s) => s !== step);
         redraw();
       },
