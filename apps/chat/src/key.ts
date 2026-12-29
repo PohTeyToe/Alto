@@ -21,5 +21,17 @@ export function useKeyNeeded(): boolean | undefined {
   return needed;
 }
 
+/** Alto asks for one, right at the person's press that sends a message: whether one is there now. */
+export const askForKey = () =>
+  new Promise<boolean>((there) => {
+    const hear = (e: MessageEvent) => {
+      if (e.source !== window.parent || e.data?.type !== "alto:ai-key" || typeof e.data.needed !== "boolean") return;
+      removeEventListener("message", hear);
+      there(!e.data.needed);
+    };
+    addEventListener("message", hear);
+    window.parent.postMessage({ type: "alto:ai-key", ask: true }, "*");
+  });
+
 /** Alto's own window to add one, right at the person's press. */
 export const addKey = () => window.parent.postMessage({ type: "alto:ai-key", add: true }, "*");

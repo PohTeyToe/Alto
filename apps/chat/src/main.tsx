@@ -27,7 +27,7 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
-import { addKey, KEYS_PAGE, useKeyNeeded } from "./key";
+import { addKey, askForKey, KEYS_PAGE, useKeyNeeded } from "./key";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { OldMessage } from "../../../workers/dashboard/src/lib/chats.ts";
 import { byDay, marked, MAX_TITLE, type Attached, type Head, type Linked, type Listed, type Made, type Message, type Part, type State, type Stop, sameFavorite } from "../shared/chat";
@@ -415,16 +415,42 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const fill = (idea: Idea) => (putIn("new", idea.ask, []), setBoxes((n) => n + 1));
   /** The idea to take the place of what the person typed, once they say so. */
   const [replacing, setReplacing] = useState<Idea>();
-  /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
-  async function ask(text: string, own: Attached[] = [], quoted: Attached[] = []): Promise<boolean> {
+  /** Sent before from this box, and the account may have it: whatever is in the box now takes its place, so it is there once. */
+  const sentFrom = (box: string) => unsent().find((m) => m.box === box && m.text === undefined);
+  /**
+   * Right at the press that asks for an answer while no AI key is there: Alto asks for the key, and then what Chat may spend. What
+   * was written waits in its box, and `alone`, the words where they are all there is to send, goes off also if Alto leaves this page for the
+   * key's own. The answer's turn begins here, as no press comes later. Undefined: not now.
+   */
+  async function beforehand(alone?: string): Promise<Early | undefined> {
     const box = fresh ? "new" : open!;
-    // Sent before from this box, and the account may have it: whatever is in the box now takes its place, so it is there once.
-    const again = unsent().find((m) => m.box === box && m.text === undefined);
-    const { id, chat } = again ?? { id: newId(), chat: fresh ? newId() : open! };
+    const chat = sentFrom(box)?.chat ?? (fresh ? newId() : open!);
+    const turn = asking(chat);
+    // In a file it works only by a press on the page that sends it: there the words stay in the box.
+    if (alone && !turn.file) mine.keep(`waits:${box}`, { text: alone, at: Date.now() } satisfies Waits, "now");
+    // While this page is here it sends them itself, and no other does.
+    const here = hold(waitsIn(box));
+    try {
+      if (needsKey && !(await askForKey())) return undefined;
+      if ((await alto.permissions.request("ai")) === "granted") return { chat, turn };
+      setToasts([{ id: Date.now(), text: "Chat isn't allowed to use AI. You can allow it in Settings, under App permissions." }]);
+    } catch (e) {
+      problem(e);
+    } finally {
+      mine.keep(`waits:${box}`, undefined, "now");
+      here();
+    }
+    return undefined;
+  }
+  /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
+  async function ask(text: string, own: Attached[] = [], quoted: Attached[] = [], early?: Early): Promise<boolean> {
+    const box = fresh ? "new" : open!;
+    const again = sentFrom(box);
+    const { id, chat } = again ?? { id: newId(), chat: early?.chat ?? (fresh ? newId() : open!) };
     // Until its answer began, or it can't be sent or answered: no page here says meanwhile that it wasn't, or answers it too.
     const sent = hold(id);
     try {
-      return await send(id, chat, box, !!again, asking(chat), text, own, quoted);
+      return await send(id, chat, box, !!again, early?.chat === chat ? early.turn : asking(chat), text, own, quoted);
     } finally {
       sent();
     }
@@ -498,7 +524,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }
   /** The last answer again, in its place; or one where a page closed before there was any. */
   const retry = async () => {
-    const turn = asking(open!);
+    const early = needsKey ? await beforehand() : undefined;
+    if (needsKey && !early) return;
+    const turn = early?.turn ?? asking(open!);
     const was = JSON.stringify(shown!.messages.at(-1));
     const all = (await read(open!, head?.rev ?? 0).catch(problem))?.messages;
     const last = all?.at(-1);
@@ -871,7 +899,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
+    <Composer known={known} key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
   );
   return (
     <>
@@ -1511,6 +1539,13 @@ const ALTO = "did:web:alto-os.com";
 
 /** One answer: the page's name for it, and the file it may work in. */
 type Asking = { id: string; file?: InFile };
+/** One that began before its message was sent, and the conversation that goes to. */
+type Early = { chat: string; turn: Asking };
+/** The words in a box that go off once an AI key is there, and when that was asked for, for a page that starts again meanwhile: soon after, and unchanged. */
+type Waits = { text: string; at: number };
+const WAITS_MS = 15 * 60_000;
+/** What the page that asked holds for as long as it is there. */
+const waitsIn = (box: string) => `waits:${box}`;
 const namesOf = (front: AssistantContext) => JSON.stringify({ app: front.app.name, ...(front.file && { file: front.file.name }) });
 /** What is in front, for the model: other people's words, and said so. */
 function inFront(front: AssistantContext | null): string | undefined {
@@ -1575,7 +1610,7 @@ function atEnd(box: TagBox) {
 /** What this browser has to pick from: Claude's models, and ChatGPT's while an app holds the AI gateway role (models.ts). */
 const ownModels = (gateway: boolean | undefined): Provider[] => [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS.map((m) => ({ ...m, about: m.description })) }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS.map((m) => ({ ...m, about: "With AI Gateway" })) }] : [])];
 
-function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor, offers }: Stars & {
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, needsKey, onBefore, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor, offers }: Stars & {
   /** The computer a new conversation is to run on, in place of this browser: the same box starts an agent there, with the words in it alone. */
   host?: Host;
   onStarted: (thread: string) => void;
@@ -1598,8 +1633,11 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   /** Whether an app holds the AI gateway role. */
   gateway?: boolean;
   onModel: (id: string) => void;
+  /** No AI key is there (key.ts): `onBefore` comes before the message is taken out of the box, with its words where they are all of it. */
+  needsKey?: boolean;
+  onBefore: (alone?: string) => Promise<Early | undefined>;
   /** False where it couldn't be sent, and is back in its box: which may not be this one, as a first message opens its conversation. */
-  onSend: (text: string, files: Attached[], quoted: Attached[]) => Promise<boolean>;
+  onSend: (text: string, files: Attached[], quoted: Attached[], early?: Early) => Promise<boolean>;
   onStop: () => void;
   onProblem: (e: unknown) => void;
   /** Whether the page may start again now: no answer is being written. */
@@ -1700,7 +1738,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     const next = setInterval(() => setHeard((s) => s + 1), 1000);
     return () => clearInterval(next);
   }, [listening]);
-  /** The conversations that are linked are being read. The box keeps its words until that is done, and can't be changed. */
+  /** The conversations that are linked are being read, or Alto asks for the AI key. The box keeps its words until that is done, and can't be changed. */
   const [reading, setReading] = useState(false);
   const refocus = useRef(false);
   useLayoutEffect(() => {
@@ -1728,11 +1766,20 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
       },
     );
   }
-  async function submit() {
+  /** `before`: as while no key is there, though one is now. */
+  async function submit(before = !!needsKey) {
     if (!ready) return;
     if (host) return start();
     listening?.drop();
     setSending(true);
+    let early: Early | undefined;
+    if (before) {
+      refocus.current = true;
+      setReading(true);
+      early = await onBefore(files.length || quote ? undefined : text);
+      setReading(false);
+      if (!early || !form.current) return setSending(false);
+    }
     const quoted: Attached[] = quote ? [{ name: quote.label, type: "text", data: `Selected in ${quote.app.name}${quote.lines ? `, lines ${quote.lines.join(" to ")}` : ""}: ${quote.text ?? quote.label}` }] : [];
     const words = byTags(text, named);
     const used = named.filter((n) => words.includes(n));
@@ -1756,9 +1803,22 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     change((attached.get(chat) ?? []).filter((f) => !files.includes(f)));
     name([]);
     onQuoted(true);
-    if (!(await onSend(text.trim(), [...files, ...linked], quoted))) onQuoted(false);
+    if (!(await onSend(text.trim(), [...files, ...linked], quoted, early))) onQuoted(false);
     setSending(false);
   }
+  // Where no window opens for the key (Alto on an iPhone's Home Screen), Alto went to its page in this one's place and is back.
+  useEffect(() => {
+    if (needsKey !== false || !ready || host) return;
+    if (!mine.kept<Waits>(`waits:${chat}`)) return;
+    let current = true;
+    void navigator.locks.request(lockOf(waitsIn(chat)), { ifAvailable: true }, (free) => {
+      const waits = free && current ? mine.kept<Waits>(`waits:${chat}`) : undefined;
+      if (!waits) return;
+      mine.keep(`waits:${chat}`, undefined, "now");
+      if (waits.text === text && Date.now() - waits.at < WAITS_MS) void submit(true);
+    });
+    return () => void (current = false);
+  }, [needsKey, ready, host]);
   const onKey = (e: KeyboardEvent) => {
     if (!host && query !== undefined && links.any && menuKey(e, { rows: links.rows, at, onAt: setRow, onPick: link, onTab: links.next, onClose: sign.close })) return e.preventDefault();
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) (e.preventDefault(), void submit());

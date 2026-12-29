@@ -2,7 +2,7 @@ import type { InstalledApp } from "../../../apps/records/model";
 import type { LiveFile } from "../../../files/livefile/records";
 import { CHAT_ENTRY } from "../../../apps/catalog/public-apps";
 import { watchAiGateway } from "../../../account/roles-account";
-import { addAiKey, watchKeyNeeded } from "../../../agents/assistant/ai-key";
+import { addAiKey, askForAiKey, watchKeyNeeded } from "../../../agents/assistant/ai-key";
 import { giveTold } from "../../../agents/assistant/told";
 import { watchInstalled } from "../../../apps/install/app-install";
 import type { Front } from "../../../agents/assistant/assistant";
@@ -41,7 +41,7 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
   /** Chat asked whether an app holds the AI gateway role. */
   let offGateway: (() => void) | undefined;
   /** Chat asked whether its answers lack an AI key. */
-  let offKey: (() => void) | undefined;
+  let key: ReturnType<typeof watchKeyNeeded> | undefined;
   /** Chat's page takes what the person said to it elsewhere in Alto. */
   let said: ReturnType<typeof giveTold> | undefined;
   /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
@@ -81,10 +81,11 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
   function aiKey(app: InstalledApp, data: Record<string, unknown>, /** The person just pressed in the frame, and it may put something before them. */ pressed: () => boolean) {
     // Chat's alone (apps/chat/src/key.ts). It hears yes or no, and never the key, whose it is or what is wrong with it.
     if (embed || app.remote || app.bundleId !== CHAT_ENTRY.id) return;
-    const tell = (needed: boolean) => !signal.aborted && post({ type: "alto:ai-key", needed });
     if (data.add === true) return void (pressed() && addAiKey());
-    offKey?.();
-    offKey = watchKeyNeeded(tell);
+    // Its message waits for the answer, which is the same yes or no.
+    if (data.ask === true) return void Promise.resolve(pressed() ? askForAiKey() : undefined).then(() => key?.again());
+    key?.stop();
+    key = watchKeyNeeded((needed) => !signal.aborted && post({ type: "alto:ai-key", needed }));
   }
 
   function conversation(app: InstalledApp, data: Record<string, unknown>) {
@@ -137,7 +138,7 @@ export function frameWatches(front: Front | undefined, embed: EmbedOf | undefine
       uses?.end();
       front?.history.left(post);
       offGateway?.();
-      offKey?.();
+      key?.stop();
       said?.stop();
       for (const off of watches.values()) off();
     },
