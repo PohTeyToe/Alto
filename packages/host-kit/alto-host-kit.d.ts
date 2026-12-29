@@ -587,6 +587,8 @@ export declare const AGENT_SCOPES: {
   readonly "files:create": string;
   /** Kit 34: agent sessions on the host (its /cli/agents calls and a grant on one). */
   readonly "sessions:use": string;
+  /** Kit 73: only a grant on a session whose list the login is on; a host that gives it asks that at each of its calls. */
+  readonly "sessions:join": string;
 };
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
