@@ -26,7 +26,7 @@ const panel = "z-30 w-max min-w-[min(max(180px,var(--radix-dropdown-menu-trigger
 /** Beside the menu, over it; on a phone its rows are in the menu itself, under their row. */
 const subPanel = "z-31 min-w-35 max-w-[min(300px,100vw_-_16px)] max-h-[calc(100dvh_-_16px)] overflow-y-auto rounded-lg text-ink ring-0 outline-none not-data-inline:shadow-menu motion-reduce:[--tw-animation-duration:0s] data-inline:border-line";
 /** A row: an icon or a picture, each at its own size, its words, and what it does under them. */
-const row = "[&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>svg:last-child:not(:first-child)]:size-3.5! [&>[data-slot$=indicator]_svg]:size-3.5! gap-1.5 min-h-[28.57px] py-0 pl-2 pr-2 rounded-[12px] text-[length:var(--text-ui)] leading-(--leading-ui) focus:bg-hover data-open:bg-hover data-[variant=destructive]:text-danger data-[variant=destructive]:*:[svg]:text-danger data-[variant=destructive]:focus:bg-danger-soft data-[variant=destructive]:focus:text-danger data-disabled:opacity-100 data-disabled:text-ink-subtle has-[.menu-description]:min-h-11.5";
+const row = "cursor-pointer [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>svg:last-child:not(:first-child)]:size-3.5! [&>[data-slot$=indicator]_svg]:size-3.5! gap-1.5 min-h-[28.57px] py-0 pl-2 pr-2 rounded-[12px] text-[length:var(--text-ui)] leading-(--leading-ui) focus:bg-hover data-open:bg-hover data-[variant=destructive]:text-danger data-[variant=destructive]:*:[svg]:text-danger data-[variant=destructive]:focus:bg-danger-soft data-[variant=destructive]:focus:text-danger data-disabled:opacity-100 data-disabled:text-ink-subtle has-[.menu-description]:min-h-11.5";
 const media = "menu-media inline-flex flex-none text-ink-secondary [&_.icon-tile]:[--icon:20px] [&_.icon-tile]:rounded-xs [&_.avatar]:w-5 [&_.avatar]:h-5 [&_.avatar]:border-none [&_.avatar]:text-[length:10px]";
 const label = "pt-1.5 px-2 pb-1 text-[length:var(--text-caption)] leading-(--leading-caption) font-normal text-ink-subtle";
 
@@ -202,7 +202,7 @@ export function MenuChoices<T extends string>({ label, value, options, keepOpen,
         <DropdownMenuRadioItem
           key={o.value}
           value={o.value}
-          className={cn("grid place-items-center min-h-0 p-0 [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>[data-slot$=indicator]]:hidden", choice)}
+          className={cn("cursor-pointer grid place-items-center min-h-0 p-0 [&_svg]:block [&_svg:not([class*='size-'])]:size-[revert-layer] [&>[data-slot$=indicator]]:hidden", choice)}
           aria-label={o.label}
           title={o.label}
           onSelect={(e) => {

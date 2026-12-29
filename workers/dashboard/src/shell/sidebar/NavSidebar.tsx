@@ -45,6 +45,7 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "../../compone
 import { useHelp } from "../../components/Help";
 import { Icon, IconSwap } from "../../components/Icon";
 import { UnderPanel } from "../../components/Panels";
+import { PinItem } from "../../components/PinButton";
 import { FilePicture, IconPicture, PagePicture } from "./RowPicture";
 import { Tooltip } from "../../components/Tooltip";
 import { flatBar } from "../../components/looks";
@@ -674,9 +675,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
             <MenuItem icon="folder-01" onClick={() => void openBrowse(browseAt(r.file.host, r.file.folder)).then(goFromHere(), failed)}>
               Show in Library
             </MenuItem>
-            <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
-              Pin
-            </MenuItem>
+            <PinItem pinned={false} onChange={(on) => setPinned(r.file.key, on)} />
             {fileActs(r.file)}
           </More>
         }
@@ -751,9 +750,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
                       <MenuItem icon="arrow-up-right-01" onClick={open}>
                         Open in Library
                       </MenuItem>
-                      <MenuItem icon="pin" onClick={() => setPinned(folderPin(host, id), false)}>
-                        Unpin
-                      </MenuItem>
+                      <PinItem pinned onChange={(on) => setPinned(folderPin(host, id), on)} />
                     </More>
                   }
                 >
@@ -774,9 +771,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
                   <MenuItem icon="arrow-up-right-01" onClick={() => openFile(file)}>
                     Open
                   </MenuItem>
-                  <MenuItem icon="pin" onClick={() => setPinned(file.key, false)}>
-                    Unpin
-                  </MenuItem>
+                  <PinItem pinned onChange={(on) => setPinned(file.key, on)} />
                   {fileActs(file)}
                 </More>
               }

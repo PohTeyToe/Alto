@@ -58,7 +58,7 @@ import { channelName, AppInfo, AppInfoSkeleton, AppPicture, DOES, Fact, Facts, P
 import { logoOf } from "alto-ui/app-info/logos";
 import { startsOn, toolCount, toolName, toolsKnown, eventsKnown, canSay, saidOf, isVerified, type AppConnection, type AppPermission, type ListedApp, type Told } from "alto-ui/app-info/says";
 import { eventIcon, toolIcon } from "alto-ui/app-info/tool-icons";
-import { Avatar, AvatarGroup, Checkbox, cx, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, MODAL, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
+import { Avatar, AvatarGroup, Checkbox, cx, Icon, IconButton, Item, LikeButton, LikeIcon, Line, ScrollFade, Menu, MODAL, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
@@ -708,12 +708,14 @@ function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
 /** Whether it can be pinned: a file, a folder or an app, with a shell that keeps them. */
 const canPin = (index: FileIndex, entry: Entry) => !!pinsIn(index) && (entry.kind === "file" || entry.kind === "folder" || entry.kind === "app");
 
+/** Pin in a menu, as the kit's LikeButton: the pin fills with a pop and a burst, and the menu stays, so it is seen. */
 function PinItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
+  const [pops, setPops] = useState(0);
   if (!canPin(b.index!, entry)) return null;
   const on = pinsIn(b.index!)!.includes(entry.id);
   return (
-    <Item icon={PinIcon} onSelect={() => b.pin(entry, !on)}>
+    <Item keepOpen media={<LikeIcon key={pops} icon={PinIcon} on={on} pops={pops} />} onSelect={() => (on || setPops(pops + 1), b.pin(entry, !on))}>
       {on ? "Unpin" : "Pin"}
     </Item>
   );

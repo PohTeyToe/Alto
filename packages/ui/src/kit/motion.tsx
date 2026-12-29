@@ -5,7 +5,7 @@ import { useChange } from "./change";
 import { Avatar, cx, Pop, Tip } from "./index";
 import { Icon, type AnyIcon } from "./icons";
 
-export { LikeButton } from "./like-button";
+export { LikeButton, LikeIcon } from "./like-button";
 export { NumberPop } from "./number-pop";
 export { ShimmerText } from "./shimmer-text";
 

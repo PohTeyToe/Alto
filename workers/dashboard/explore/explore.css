@@ -234,11 +234,11 @@ main {
   line-height: 20px;
   font-weight: 500;
 }
-/* Apps under a heading (Apps.tsx), in the design system's rows (.hs-row), two across where there is room. */
+/* Apps under a heading (Apps.tsx), in rows as the kit's list row is (packages/ui/src/kit/list-row.css), two across where there is room. */
 .ex-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--space-32);
+  gap: var(--space-8) var(--space-32);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -260,6 +260,8 @@ main {
 }
 .ex-row .hs-row {
   position: relative;
+  gap: var(--space-12);
+  min-height: 56px;
   pointer-events: none;
 }
 /* An app's icon has its own shape: no frame around it. */
@@ -295,7 +297,13 @@ main {
   cursor: pointer;
   pointer-events: auto;
 }
-.ex-dev .hs-tooltip {
+.ex-act {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+/* What a row's button or its dot is, over it. */
+:is(.ex-dev, .ex-act) .hs-tooltip {
   position: absolute;
   z-index: 1;
   bottom: calc(100% + 4px);
@@ -307,9 +315,31 @@ main {
   pointer-events: none;
   transition: opacity 120ms;
 }
+/* A button's comes as Alto's own do: once the pointer has rested on it, or at once from the keyboard; none while its menu is open or it waits. Touch has none. */
+.ex-act .hs-tooltip {
+  scale: 0.96;
+  transition: opacity 150ms ease-out, scale 150ms ease-out, visibility 0s 150ms;
+}
+.ex-act .hs-iconbtn:focus-visible:not(:disabled, [aria-expanded="true"]) + .hs-tooltip,
 .ex-dev > i:hover .hs-tooltip {
   opacity: 1;
   visibility: visible;
+  scale: none;
+  transition-delay: 0s;
+}
+@media (hover: hover) {
+  .ex-act .hs-iconbtn:hover:not(:disabled, [aria-expanded="true"]) + .hs-tooltip {
+    opacity: 1;
+    visibility: visible;
+    scale: none;
+    transition-delay: 400ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-act .hs-tooltip {
+    scale: none;
+    transition: none;
+  }
 }
 /* Focus is the hover look, as everywhere in the design system. */
 .ex-row-open:is(:hover, :focus-visible, [aria-expanded="true"]) + .hs-row .hs-row-title {

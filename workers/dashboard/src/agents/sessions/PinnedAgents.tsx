@@ -15,6 +15,7 @@ import { useAccount } from "../../lib/cloud";
 import { activeAppId } from "../../shell/tabs/navigation/addresses";
 import { useTabInfo } from "../../shell/tabs/tabs";
 import { addToSession, inCloud, pin, removeFromSession, usePinnedAgents, useTabFile, type PinnedAgent, type TabFile } from "./file-agents";
+import { PinItem } from "../../components/PinButton";
 
 /** What went wrong, said once the menu is gone (as the tab's menu says it). */
 const run = (work: Promise<unknown>, what: string) => work.catch((e: unknown) => window.alert(`${what}: ${e instanceof Error ? e.message : String(e)}`));
@@ -106,9 +107,7 @@ function Pin({ pin: { session, here }, file, app }: { pin: PinnedAgent; file: Ta
             </MenuItem>
           )}
           <MenuSeparator />
-          <MenuItem icon="pin" onClick={() => void run(pin(session.id, false), `Couldn't unpin ${session.name}`)}>
-            Unpin
-          </MenuItem>
+          <PinItem pinned onChange={() => void run(pin(session.id, false), `Couldn't unpin ${session.name}`)} />
         </Menu>
       )}
     </>

@@ -9,8 +9,14 @@ import { Featured, type LinkTo } from "./Featured";
 import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
 
-/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button is a tick, and opens it. */
-type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean; /** An app's details open beside the page, and not over it: whose are, by its DID. */ beside?: { open?: string } };
+/** An app's menu, where there is one: `open` is whose is up, by its DID, and `show` opens it under the row's button. */
+export interface AppMenu {
+  open?: string;
+  show: (app: App, button: HTMLElement) => void;
+}
+
+/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button has its menu, or with no `menu` is a tick, and opens it. */
+type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean; /** An app's details open beside the page, and not over it: whose are, by its DID. */ beside?: { open?: string }; menu?: AppMenu };
 
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the Explore app has its search there).
@@ -61,7 +67,7 @@ function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: 
         {docs && (
           <li className="ex-row">
             <a className="ex-row-open" aria-label={shows.t.docs} {...docs} />
-            <ListRow title={shows.t.docs} description={shows.t.docsText} media={<AppIcon name={shows.t.docs} icon={new URL("/apps/docs/icon.svg", new URL(docs.href, location.href)).href} size={36} />} />
+            <ListRow title={shows.t.docs} description={about(shows.t.docsText)} media={<AppIcon name={shows.t.docs} icon={new URL("/apps/docs/icon.svg", new URL(docs.href, location.href)).href} size={36} />} />
           </li>
         )}
         {apps.map((app) => (
@@ -72,17 +78,28 @@ function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: 
   );
 }
 
-/** One app: the design system's ListRow, its icon as the media. The whole row opens its details, but for its button. */
-function Row({ app, t, open, onDetails, beside, added, adding }: Shows & { app: App }) {
-  const button = app.soon ? null : added(app) ? (
+/** What an app does, in a row's one line: its description up to the first full stop or colon. Its details have the rest. */
+const about = (description: string) => description.replace(/^(.+?)[.:](\s.*)?$/s, "$1");
+
+/** One app: the kit's list row (packages/ui/src/kit/list-row.tsx), but for a frame around its icon. The whole row opens its details, but for its button. */
+function Row({ app, t, open, onDetails, beside, added, adding, menu }: Shows & { app: App }) {
+  const button = app.soon ? null : added(app) && menu ? (
+    <IconButton icon="more-horizontal" iconSize={18} label={`More for ${app.name}`} aria-haspopup="menu" aria-expanded={menu.open === app.did} onClick={(e) => menu.show(app, e.currentTarget)} />
+  ) : added(app) ? (
     <IconButton icon="tick-02" iconSize={18} label={`${t.added}: ${app.name}`} onClick={() => open(app)} />
   ) : (
     <IconButton icon="add-01" iconSize={18} disabled={adding(app)} label={`${t.add} ${app.name}`} onClick={() => open(app)} />
   );
+  const action = button && (
+    <span className="ex-act">
+      {button}
+      <Tooltip>{!added(app) ? t.add : menu ? "More" : t.added}</Tooltip>
+    </span>
+  );
   return (
     <li className="ex-row">
       <button type="button" className="ex-row-open" aria-label={app.team ? `${app.name}, Dev` : app.name} {...(beside ? { "aria-expanded": beside.open === app.did } : { "aria-haspopup": "dialog" as const })} onClick={() => onDetails(app)} />
-      <ListRow title={app.team ? <Dev name={app.name} onPress={() => onDetails(app)} /> : app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={button} />
+      <ListRow title={app.team ? <Dev name={app.name} onPress={() => onDetails(app)} /> : app.name} description={about(app.description)} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={action} />
     </li>
   );
 }

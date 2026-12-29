@@ -29,7 +29,7 @@
 .like[aria-pressed="true"] {
   color: var(--kit-ink);
 }
-.like[aria-pressed="true"] path {
+.like-icon.is-on path {
   fill: currentColor;
 }
 .like-icon {
@@ -37,7 +37,7 @@
   display: inline-flex;
   transition: transform 150ms var(--kit-ease);
 }
-.like:active .like-icon {
+:is(.like, [role="menuitem"]):active .like-icon {
   transform: scale(0.86);
 }
 .like-icon.is-popping > svg {

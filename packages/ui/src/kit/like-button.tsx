@@ -9,13 +9,31 @@ import { NumberPop } from "./number-pop";
 
 const RAYS = [0, 1, 2, 3, 4, 5, 6, 7];
 /**
+ * LikeButton's icon, also for a menu's row that does what one does (the shell's PinItem): filled while `on`. `pops`: how many
+ * times a press turned it on here, each with a pop and a burst (it is its `key` too, to start over). One that is on from the start, or that somebody else changed, just shows.
+ */
+export function LikeIcon({ icon = FavouriteIcon, on, pops, size = 16 }: { icon?: AnyIcon; on: boolean; pops: number; size?: number }) {
+  const popping = on && pops > 0;
+  return (
+    <span className={cx("like-icon", on && "is-on", popping && "is-popping")}>
+      <Icon name={icon} size={size} />
+      {popping && (
+        <span className="like-burst" aria-hidden>
+          {RAYS.map((i) => (
+            <i key={i} style={{ "--a": `${i * 45 + 22}deg`, "--d": i % 2 ? "13px" : "10px" } as CSSProperties} />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * A heart, or another `icon`, that fills with a pop and a burst. With a `count`, its digits pop too. `disc`: a round one with a
  * ground of its own, over a picture. The rest of its props are the button's, so a `Tip` can be around it.
  */
 export function LikeButton({ liked, count, label = "Like", icon = FavouriteIcon, disc, className, onChange, ...props }: { liked: boolean; count?: number; label?: string; icon?: AnyIcon; disc?: boolean; onChange: (liked: boolean) => void } & Omit<ComponentProps<"button">, "onChange" | "onClick">) {
-  // Only a press bursts: one that opens liked, or that somebody else changed, just shows.
   const [pops, setPops] = useState(0);
-  const popping = liked && pops > 0;
   return (
     <button
       type="button"
@@ -28,16 +46,7 @@ export function LikeButton({ liked, count, label = "Like", icon = FavouriteIcon,
         onChange(!liked);
       }}
     >
-      <span key={pops} className={cx("like-icon", popping && "is-popping")}>
-        <Icon name={icon} size={disc ? 16 : 18} />
-        {popping && (
-          <span className="like-burst" aria-hidden>
-            {RAYS.map((i) => (
-              <i key={i} style={{ "--a": `${i * 45 + 22}deg`, "--d": i % 2 ? "13px" : "10px" } as CSSProperties} />
-            ))}
-          </span>
-        )}
-      </span>
+      <LikeIcon key={pops} icon={icon} on={liked} pops={pops} size={disc ? 16 : 18} />
       {count !== undefined && <NumberPop value={count} />}
     </button>
   );

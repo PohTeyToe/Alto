@@ -15,6 +15,7 @@ import { SignInAgain } from "../account/sign-in/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";
+import { PinItem } from "../components/PinButton";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
@@ -1078,9 +1079,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                   {/* The top bar's pinned agents (agents/sessions/PinnedAgents.tsx): sessions in Alto's cloud, whose files
                      open from an app's tab. */}
                   {!where && (
-                    <MenuItem icon="pin" onClick={() => void act(async () => (await pin(id, s.pinned === undefined), getSession(where, id)))}>
-                      {s.pinned === undefined ? "Pin to top bar" : "Unpin from top bar"}
-                    </MenuItem>
+                    <PinItem to="top bar" pinned={s.pinned !== undefined} onChange={(on) => void act(async () => (await pin(id, on), getSession(where, id)))} />
                   )}
                   <MenuItem icon="cancel-01" danger onClick={end}>
                     End session…

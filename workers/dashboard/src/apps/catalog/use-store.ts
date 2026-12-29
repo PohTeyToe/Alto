@@ -8,20 +8,23 @@ import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catal
 import { useAccount } from "../../lib/cloud";
 import { addedByPerson } from "../../lib/first-open";
 import { failed, say } from "../../lib/say";
+import { useRemovals } from "../../lib/remove-app";
 import { rowsBeside } from "./store-lists";
 import { useOpenApp } from "../../lib/use-open-app";
 
 /**
  * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that
- * is here has a tick, which opens it. Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
+ * is here has a menu (ExploreMenu.tsx). Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
  * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (apps/catalog/store-lists.ts).
  */
-export function useStore(): InShell["store"] {
+export function useStore(): (NonNullable<InShell["store"]> & { /** The person's own copy of it. */ copy: (app: App) => AppSummary | undefined }) | undefined {
   const signedIn = useAccount().status === "signed-in";
   const { launch } = useOpenApp(failed);
   const [catalog, setCatalog] = useState<CatalogApp[]>();
   const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
-  const [mine, setMine] = useState<AppSummary[]>([]);
+  const [all, setMine] = useState<AppSummary[]>([]);
+  const { removing } = useRemovals();
+  const mine = useMemo(() => all.filter((a) => !removing.has(a.id)), [all, removing]);
   /** The apps being added now, by their DIDs. */
   const [adding, setAdding] = useState<string[]>([]);
   useEffect(() => {
@@ -63,6 +66,7 @@ export function useStore(): InShell["store"] {
     more,
     catalog: catalog && "/apps/catalog.json",
     adding: ({ did }) => adding.includes(did),
+    copy: ({ did }) => copyOf(mine, did),
     has: ({ did }) => !!copyOf(mine, did),
     add: (app) => void add(app),
     open: ({ did }) => void launch(copyOf(mine, did)!.id),

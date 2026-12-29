@@ -25,6 +25,7 @@ import { signIn } from "../lib/sign-in";
 import { useStore } from "../apps/catalog/use-store";
 import type { Shown } from "../apps/catalog/ExploreInfo";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ExploreMenu } from "../apps/catalog/ExploreMenu";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { BesidePage } from "../shell/panels/PagePanels";
 import { NARROW } from "../components/Panels";
@@ -53,6 +54,8 @@ export function Explore() {
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */
   const [wanted, setWanted] = useState<App>();
+  /** The app whose menu is up, and the button it is under. */
+  const [menu, setMenu] = useState<{ app: App; button: HTMLElement }>();
   /** The app whose info is beside the page, and the page it was opened on. It stays drawn while it leaves, and a reload finds it open, but for a phone's sheet. */
   const [kept, setKept] = useKept<(Shown & { path: string }) | null>("alto:explore-app", null);
   const [info, setInfo] = useState(() => (matchMedia(NARROW).matches ? null : kept));
@@ -90,7 +93,7 @@ export function Explore() {
         data-theme={dark ? "dark" : "light"}
       >
         <PlacesHere value={places}>
-          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+          <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, menu: store && { open: menu?.app.did, show: (app, button) => setMenu({ app, button }) }, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
         </PlacesHere>
       </div>
       <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
@@ -102,6 +105,7 @@ export function Explore() {
           </ErrorBoundary>
         )}
       </BesidePage>
+      {store && <ExploreMenu app={menu && store.copy(menu.app)} anchor={menu?.button} onClose={() => setMenu(undefined)} showInfo={() => menu && show({ did: menu.app.did, app: menu.app })} />}
       {wanted && (
         // Out of the page above, whose own styles would restyle it.
         <ConfirmDialog title={`Add ${wanted.name}`} text={named ? `Adding ${wanted.name} takes an ${CLOUD_NAME} account.` : `Adding ${wanted.name} takes an account. Sign in or create one.`} action={signInLabel} harmless onClose={() => setWanted(undefined)} onConfirm={() => signIn("/explore")} />

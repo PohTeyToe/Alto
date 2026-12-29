@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { PinIcon } from "@hugeicons/core-free-icons";
-import { LikeButton } from "alto-ui/kit/like-button";
+import { LikeButton, LikeIcon } from "alto-ui/kit/like-button";
+import { MenuItem } from "./Menu";
 import { Tooltip } from "./Tooltip";
 
 /** Pin: the kit's LikeButton with a pin, on a ground of its own, as it stands over a file's picture. */
@@ -8,3 +10,21 @@ export const PinButton = ({ pinned, name, onChange, className }: { pinned: boole
     {pinned ? "Unpin" : "Pin"}
   </Tooltip>
 );
+
+/** Pin in a menu, as that button: the pin fills with a pop and a burst, and the menu stays, so it is seen. `to`: where it is pinned, where that isn't the sidebar. */
+export function PinItem({ pinned, onChange, to }: { pinned: boolean; onChange: (pinned: boolean) => void; to?: string }) {
+  const [pops, setPops] = useState(0);
+  return (
+    <MenuItem
+      keepOpen
+      media={<LikeIcon key={pops} icon={PinIcon} on={pinned} pops={pops} />}
+      onClick={() => {
+        if (!pinned) setPops(pops + 1);
+        onChange(!pinned);
+      }}
+    >
+      {pinned ? "Unpin" : "Pin"}
+      {to && ` ${pinned ? "from" : "to"} ${to}`}
+    </MenuItem>
+  );
+}

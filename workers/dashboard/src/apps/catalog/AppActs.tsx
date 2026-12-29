@@ -1,5 +1,5 @@
-// What an app's menu has, wherever Alto lists apps outside Home: in the sidebar (NavSidebar.tsx) and in a page's Apps
-// (PagePanels.tsx). Open, Pin, App info, and Download and Fork for an app with a build to save. App info opens over the page.
+// What an app's menu has, wherever Alto lists apps outside Home: in the sidebar (NavSidebar.tsx), in a page's Apps
+// (PagePanels.tsx), and in Explore (ExploreMenu.tsx). Open, Pin, App info, and Download and Fork for an app with a build to save. App info opens over the page.
 import { lazy, useState, type ReactNode } from "react";
 import { downloadApp, getApp, type AppSummary } from "../../lib/apps";
 import { newOf, openHomeFile } from "../../lib/files";
@@ -11,6 +11,7 @@ import { AppFileItems } from "../../components/AppFileItems";
 import { LazyPart } from "../../components/ErrorBoundary";
 import { MenuItem, MenuSeparator } from "../../components/Menu";
 import { useAddMenu } from "../NewApp";
+import { PinItem } from "../../components/PinButton";
 
 const AppInfo = lazy(() => import("../../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
@@ -20,7 +21,9 @@ interface Acts {
   /** The app, as the list opens it. */
   openApp: (app: AppSummary) => void;
   /** One of its files, or a new one, from App info. */
-  open: (what: Opens) => void;
+  open?: (what: Opens) => void;
+  /** Shows its App info where the list has a place for it, and not over the page. */
+  showInfo?: (app: AppSummary) => void;
   fail: (e: unknown) => void;
 }
 
@@ -34,17 +37,14 @@ export function useAppActs(apps: readonly AppSummary[], acts: Acts): { items: (a
   return {
     items: (app) => {
       const pin = appPin(app.id);
-      const pinned = pins.includes(pin);
       return (
         <>
           <MenuItem icon="arrow-up-right-01" onClick={() => acts.openApp(app)}>
             Open
           </MenuItem>
-          <MenuItem icon="pin" onClick={() => setPinned(pin, !pinned)}>
-            {pinned ? "Unpin" : "Pin"}
-          </MenuItem>
+          <PinItem pinned={pins.includes(pin)} onChange={(on) => setPinned(pin, on)} />
           <MenuSeparator />
-          <MenuItem icon="information-circle" onClick={() => setInfo(app.id)}>
+          <MenuItem icon="information-circle" onClick={() => (acts.showInfo ? acts.showInfo(app) : setInfo(app.id))}>
             App info
           </MenuItem>
           <AppFileItems app={app} onDownload={() => void downloadApp(app.id).catch(acts.fail)} onFork={() => fork(app)} />
@@ -66,10 +66,10 @@ function Info({ app, acts, onClose, onFork }: { app: AppSummary; acts: Acts; onC
         onFork={onFork && (() => (onClose(), onFork()))}
         files={{
           tree,
-          onOpen: (f) => (onClose(), acts.open(() => openHomeFile(f))),
+          onOpen: (f) => (onClose(), acts.open?.(() => openHomeFile(f))),
           onNew: () => {
             onClose();
-            acts.open(async () => {
+            acts.open?.(async () => {
               const now = await getApp(app.id);
               return (now && (await newOf(now))) ?? undefined;
             });

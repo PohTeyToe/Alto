@@ -6,7 +6,7 @@ import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
-import { Apps } from "./Apps";
+import { Apps, type AppMenu } from "./Apps";
 import { download, readChapter, useDownload } from "./doc-content";
 import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
@@ -85,6 +85,8 @@ export interface InShell {
    * data, once it was read.
    */
   store?: { more: App[]; catalog?: string; has: (app: App) => boolean; /** It is being added now: its button waits. */ adding: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
+  /** Signed in: the menu of an app that is the person's. */
+  menu?: AppMenu;
 }
 
 /** The apps that work signed out (src/lib/public-apps.ts). */
@@ -249,7 +251,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} catalog={shell?.store?.catalog} link={linkTo} />
+          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} menu={shell?.menu} catalog={shell?.store?.catalog} link={linkTo} />
         ) : page === "docs" ? (
           <ErrorBoundary
             resetOn={path}
@@ -283,6 +285,8 @@ export function Explore({ shell }: { shell?: InShell }) {
           </AppSheet>
         )}
       </Main>
+      {/* The shell's Explore ends with its apps: the docs are in its sidebar, and the policy, the terms, GitHub and the theme in the account's menu. */}
+      {!(shell && page === "explore") && (
       <Footer
         note={
           <>
@@ -331,6 +335,7 @@ export function Explore({ shell }: { shell?: InShell }) {
           <IconSwap name={dark ? "sun-03" : "moon-02"} />
         </button>
       </Footer>
+      )}
     </>
   );
 }
