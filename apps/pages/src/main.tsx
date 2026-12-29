@@ -1476,6 +1476,10 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const [drop, setDrop] = useState<{ id: string; after: string | null; top: number; left: number; width: number }>();
   const lastBox = useRef<DOMRect>(undefined);
   const name = useAppName();
+  // A shell that draws the app's mark itself (an app open by itself has its menu under it, at the top left) has the icon on the
+  // screen already: the app's own button stays away, and its panel opens from the page's menu.
+  const [marked, setMarked] = useState(false);
+  useEffect(() => void alto.markSpace().then((px) => setMarked(px > 0), () => {}), []);
   const dark = useDark();
   /** Where the focus goes as the page's menu closes, when a row of it sent it somewhere: the title, a picker's button. */
   const next = useRef<HTMLElement>(null);
@@ -2325,12 +2329,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           onGo={goTo}
         />
       )}
-      {/* The app's own mark, in the window's lower left corner: a press shows what the app is, in the panel at the left. */}
-      <Tip label={`About ${name}`} side="right">
-        <button type="button" className="pill app-btn" aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
-          <img src="/icon.svg" alt="" />
-        </button>
-      </Tip>
+      {/* The app's own mark, in the window's lower left corner: a press shows what the app is, in the panel at the left. Not beside a shell's mark of it (`marked`). */}
+      {!marked && (
+        <Tip label={`About ${name}`} side="right">
+          <button type="button" className="pill app-btn" aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
+            <img src="/icon.svg" alt="" />
+          </button>
+        </Tip>
+      )}
       <AskAlto
         assistant={assistant}
         about={writes ? "Ask about this page, or say what to write or change." : "Ask about this page."}
@@ -2449,6 +2455,11 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             <Item icon={KeyboardIcon} shortcut="mod+/" onSelect={() => setCommands(true)}>
               Commands
             </Item>
+            {marked && (
+              <Item icon={InformationCircleIcon} onSelect={() => showLeft("about")}>
+                About {name}
+              </Item>
+            )}
             <Line />
             <Item icon={Delete02Icon} danger onSelect={onDelete}>
               Delete
