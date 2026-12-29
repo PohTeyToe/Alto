@@ -39,7 +39,7 @@ import {
 } from "./model";
 import { Draft, OpenForm } from "./overlays";
 import { Pins } from "./pins";
-import { createPinsController } from "./pins-controller";
+import { createPinsController, type InspectReport } from "./pins-controller";
 import { fromUrl, openSource, type Opened, type Source } from "./source";
 
 const KEEP = 24;
@@ -309,15 +309,13 @@ function setSchemes(next: Scheme[]) {
 
 // --- Pins
 
-type Report = { element?: { element: string; text: string; path: string }; crop?: string };
-
 /** Asks the frame's page (its reporter) what is under the point, and for a crop; {} when it doesn't answer. */
-function inspect(iframe: HTMLIFrameElement, x: number, y: number, timeout = 15_000): Promise<Report> {
+function inspect(iframe: HTMLIFrameElement, x: number, y: number, timeout = 15_000): Promise<InspectReport> {
   const id = newPinId();
   const target = iframe.contentWindow;
   if (!target) return Promise.resolve({});
   return new Promise((resolve) => {
-    const done = (r: Report) => {
+    const done = (r: InspectReport) => {
       removeEventListener("message", on);
       clearTimeout(timer);
       resolve(r);
