@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { altoRegistry } from "../../apps/registry/serve.ts";
-import { altoAppIcons } from "../../scripts/app-icons.ts";
+import { altoAppIcons } from "../../scripts/apps/app-icons.ts";
 import { appKit } from "../../scripts/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
 import { brotli } from "../../scripts/brotli.ts";

@@ -23,7 +23,7 @@ const STORE_EMAIL_DOMAIN = "assistant-ui.com";
  * since this file ships in the page and the catalog is for members; the
  * dashboard's build fails when one of them isn't in the catalog, or when the
  * catalog lists an app here whose DID document is on another host and that isn't
- * one of them (scripts/app-icons.ts checkCatalog). Draw is not here: its install
+ * one of them (scripts/apps/app-icons.ts checkCatalog). Draw is not here: its install
  * links and update feed predate the store, and everyone's installed copies
  * update from them.
  */
@@ -40,7 +40,7 @@ export function normalize(pathname: string) {
   return p.replace(/[\\/]+/g, "/").toLowerCase();
 }
 
-/** The catalog, the apps it doesn't list yet (scripts/app-icons.ts unpublished), and a store-only app's folder but its DID document. */
+/** The catalog, the apps it doesn't list yet (scripts/apps/app-icons.ts unpublished), and a store-only app's folder but its DID document. */
 export function isStorePath(pathname: string) {
   const p = normalize(pathname);
   if (p === "/apps/catalog.json" || p === "/apps/unpublished.json") return true;

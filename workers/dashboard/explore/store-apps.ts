@@ -39,7 +39,7 @@ function soon([folder, category]: [string, string]) {
 
 /**
  * The file of a catalog icon (`<app>/icon.svg`, under /apps/): the store's copy in public/apps/ when it has one, else the
- * app's own, which scripts/app-icons.ts serves there.
+ * app's own, which scripts/apps/app-icons.ts serves there.
  */
 const iconFile = (icon: string) => {
   const copy = join(dashboard, "public/apps", icon);

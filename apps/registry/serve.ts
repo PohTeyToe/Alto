@@ -28,7 +28,7 @@ export function altoRegistry(): Plugin {
     configResolved(config) {
       outDir = join(resolve(config.root, config.build.outDir), "r");
     },
-    // After the bundle, as the apps' icons are (scripts/app-icons.ts): the service worker keeps none of it.
+    // After the bundle, as the apps' icons are (scripts/apps/app-icons.ts): the service worker keeps none of it.
     async writeBundle() {
       try {
         await write();

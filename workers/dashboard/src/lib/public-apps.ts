@@ -1,5 +1,5 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
-// for word as the catalog lists it, which scripts/app-icons.ts checkCatalog holds them to at build. And the apps Home
+// for word as the catalog lists it, which scripts/apps/app-icons.ts checkCatalog holds them to at build. And the apps Home
 // has an icon for before the person has them (SLOTS), each of which can be removed as any app can.
 import { copyOf, firstPartyDids } from "../../app-moves.ts";
 
@@ -75,7 +75,7 @@ export const CHAT_ENTRY = {
 
 /** The apps that work with nobody signed in, which a guest may add (explore/Explore.tsx). Chat needs an account. */
 export const FOR_GUESTS = [...STARTERS, BROWSE_ENTRY];
-/** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/app-icons.ts checkCatalog). */
+/** Every entry here that Home shows, or Alto opens, whoever is signed in: each is held to the catalog's at build (scripts/apps/app-icons.ts checkCatalog). */
 export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
 
 /**

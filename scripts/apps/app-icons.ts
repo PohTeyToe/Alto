@@ -6,14 +6,14 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { CATEGORIES, UNPUBLISHED_CATEGORIES } from "../workers/dashboard/explore/categories.ts";
-import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
-import { UNLISTED } from "../workers/dashboard/unlisted-apps.ts";
-import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
-import OWN_APPS from "../workers/dashboard/own-apps.json" with { type: "json" };
-import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
+import { CATEGORIES, UNPUBLISHED_CATEGORIES } from "../../workers/dashboard/explore/categories.ts";
+import { STORE_ONLY_DIRS } from "../../workers/dashboard/store.ts";
+import { UNLISTED } from "../../workers/dashboard/unlisted-apps.ts";
+import { FOR_EVERYONE } from "../../workers/dashboard/src/lib/public-apps.ts";
+import OWN_APPS from "../../workers/dashboard/own-apps.json" with { type: "json" };
+import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../../workers/dashboard/app-moves.ts";
 
-const APPS = join(import.meta.dirname, "../apps");
+const APPS = join(import.meta.dirname, "../../apps");
 const OWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:";
 const FEEDS = "https://appos.assistant-ui.workers.dev/apps/";
 /** Listed with its feed here but public, not store-only (workers/dashboard/store.ts): Draw's links predate the store. */
