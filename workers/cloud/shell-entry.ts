@@ -578,7 +578,7 @@ const claimsIn = (accessToken: string) => JSON.parse(new TextDecoder().decode(fr
 type StoreCalls<K extends keyof AppStore> = { [M in K]: AppStore[M] extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never };
 
 export class ShellEntry extends WorkerEntrypoint<Env> {
-  // --- DBAT (workers/cloud/identity/auth/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
+  // --- DBAT (workers/cloud/identity/auth/dbat.ts): the dashboard's broker routes call these.
 
   async #dbatKey(): Promise<{ signing: SigningKey; jwk: JsonWebKey }> {
     if (dbatKeyCache) return dbatKeyCache;
@@ -614,7 +614,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Somebody signed out, with this access token of the sign-in. Until their browser has the answer it still sends that
-   * token's cookie, which would open a new broker (workers/dashboard/dbat.ts mint). Not by the broker cookie: a browser may
+   * token's cookie, which would open a new broker (mint). Not by the broker cookie: a browser may
    * have none.
    */
   async dbatSignOut(accessToken: string): Promise<void> {
@@ -755,7 +755,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return discordFinish(this.#discordStore(), this.env, user, state, code, redirect, log, (p) => this.ctx.waitUntil(p));
   }
 
-  /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/integrations/renewals.ts). */
+  /** The dashboard's record of sign-in renewals (SignInRenewals). */
   renewalGet(id: string): Promise<string | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").get(id);
   }
@@ -764,7 +764,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return this.ctx.exports.SignInRenewals.getByName("host").put(id, value);
   }
 
-  /** Installed apps' sign-in hand-offs (workers/dashboard/handoff.ts, workers/cloud/integrations/renewals.ts). */
+  /** Installed apps' sign-in hand-offs (SignInRenewals). */
   handoffBegin(id: string, value: string, key: string): Promise<boolean> {
     return this.ctx.exports.SignInRenewals.getByName("host").handoffBegin(id, value, key);
   }
