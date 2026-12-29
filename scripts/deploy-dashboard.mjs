@@ -4,7 +4,9 @@
 // origin client at accounts, bound to its Worker. Their configs differ only in name, workers_dev and routes: any other
 // difference stops the deploy before anything uploads.
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy
-//   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version of each, not live, their ids in <dir>
+//   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version of each, not live, their ids in <dir>:
+//                                                       over Cloudflare's API (deploy/upload.mjs), and with wrangler
+//                                                       when that can't or fails, or always with WRANGLER_UPLOADS below
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (alto-cli.tgz and .json, appos-cli.tgz and .json, from site.mjs) into it instead
 // The site serves the release under the package's name before the Alto rename too, appos-cli.*: installed CLIs from
@@ -17,8 +19,10 @@
 // A version's static assets are its own build's alone. A page loaded before a deploy still asks for its lazy chunks by
 // their old names, and gets them from the bucket every build's hashed files are put in (keepInBucket).
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { assetsOf, uploadVersion } from "./deploy/upload.mjs";
 import { DASHBOARD_CONFIGS as CONFIGS, versionFile as versionFileIn } from "./deploy/promote.mjs";
 import { readJsonc } from "./deploy/jsonc.mjs";
 import { newestBuild } from "./release/app-store.mjs";
@@ -31,6 +35,8 @@ if (!["deploy", "upload"].includes(mode) || (mode !== "deploy" && !dirArg) || (c
   console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>]]");
   process.exit(2);
 }
+/** The way back, in one word: true, and wrangler uploads the versions, as it did until deploy/upload.mjs. */
+const WRANGLER_UPLOADS = false;
 /** The CLI's release files (packages/cli/scripts/site.mjs). */
 const CLI_FILES = ["alto-cli.tgz", "alto-cli.json", "appos-cli.tgz", "appos-cli.json"];
 /** The live site, whose CLI release a plain deploy keeps. */
@@ -89,7 +95,44 @@ if (mode === "deploy") {
   mkdirSync(resolve(dirArg), { recursive: true });
   // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
   for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
-  await Promise.all([floors, kept, wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }))]);
+  await Promise.all([floors, kept, uploadVersions()]);
+}
+
+/** A new version of each Worker, not live, its id where the promote reads it (versionFile), as wrangler writes it. */
+async function uploadVersions() {
+  const withWrangler = () => wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }));
+  if (WRANGLER_UPLOADS) return withWrangler();
+  const out = mkdtempSync(join(tmpdir(), "deploy-dashboard-"));
+  try {
+    // The Worker's code, bundled by wrangler without sending anything: one bundle, as the two Workers are the same code.
+    const bundle = new Promise((done, failed) =>
+      spawn("wrangler", ["deploy", "--dry-run", "--outdir", out, "-c", CONFIGS[0], "--env="], { stdio: "inherit" })
+        .on("error", failed)
+        .on("exit", (code) => {
+          const files = code === 0 ? readdirSync(out).filter((f) => f !== "README.md").sort() : [];
+          if (files.length === 2 && /\.m?js$/.test(files[0]) && files[1] === `${files[0]}.map`) done(join(out, files[0]));
+          else failed(new Error(code === 0 ? `wrangler's bundle is ${files.join(", ") || "empty"}, not one module and its source map` : `wrangler's dry run: exit ${code}`));
+        }),
+    );
+    bundle.catch(() => {});
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (!token) throw new Error("no CLOUDFLARE_API_TOKEN");
+    const assets = assetsOf(resolve(DIST));
+    const annotations = { ...(sha && { "workers/message": sha }), ...(process.env.ALTO_DEPLOY_TIME && { "workers/tag": process.env.ALTO_DEPLOY_TIME }) };
+    const ids = await Promise.all(
+      CONFIGS.map((path) => {
+        const config = readJsonc(readFileSync(path, "utf8"), path);
+        return uploadVersion({ config, folder: resolve(dirname(path)), bundle, assets, token, account: process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id, annotations });
+      }),
+    );
+    CONFIGS.forEach((config, i) => writeFileSync(versionFile(config), `${JSON.stringify({ type: "version-upload", version_id: ids[i] })}\n`));
+  } catch (e) {
+    console.log(`${process.env.GITHUB_ACTIONS === "true" ? "::warning::" : ""}deploy-dashboard: the upload over the API didn't go through (${e.message}): wrangler uploads the versions.`);
+    for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
+    await withWrangler();
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 }
 
 /**
