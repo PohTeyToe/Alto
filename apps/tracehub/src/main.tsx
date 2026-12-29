@@ -24,6 +24,7 @@ import {
 } from "alto-ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { useCliLogin } from "../../shared/cli-login";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
 import type { HostSummary, Person, TraceListItem } from "../shared/api";
@@ -280,22 +281,12 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
   );
 }
 
-/**
- * The line that installs the tracehub CLI this app serves and sets it up with this file as its host (the file's
- * address); a build signed with its own did:key (dev, tests) publishes no CLI, so the command alone. Null while the
- * file has no address.
- */
-async function setupLine(worker: LiveWorker): Promise<string | null> {
-  const address = (await worker.info().catch(() => undefined))?.address;
-  if (!address) return null;
-  return (await alto.cliLine("tracehub", ["setup", "--host", address])) ?? `tracehub setup --host ${address}`;
-}
-
 function Host({ worker }: { worker: LiveWorker }) {
   usePlace();
   const { owner, repo, trace } = place();
   const [host, setHost] = useState<HostSummary>();
-  const [line, setLine] = useState<string | null>();
+  const login = useCliLogin(worker, "tracehub", ["setup", "--host"]);
+  const line = login && login.line;
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     // Only the latest read answers: an older one landing late changes nothing. One that works clears the last failure.
@@ -308,7 +299,6 @@ function Host({ worker }: { worker: LiveWorker }) {
       },
       (e) => latest && setProblem(errorText(e)),
     );
-    void setupLine(worker).then((l) => latest && setLine(l));
     return () => {
       latest = false;
     };
