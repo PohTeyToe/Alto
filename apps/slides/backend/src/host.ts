@@ -32,6 +32,7 @@ import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
 import { leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "../../shared/deck";
+import { Saves } from "alto-ui/saves-host";
 
 /**
  * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,
@@ -74,14 +75,12 @@ export type Commands = {
 /** The longest deck, in characters: the page holds it all, and sends it all on each save. */
 const MAX_CHARS = 200_000;
 
-/** Of how many pages the last save is known, and for how long: as long as Statewire remembers a page (CLIENT_IDLE_MS). */
-const PAGES = 100;
-const PAGES_MS = 7 * 86_400_000;
-
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
 /** The file's deck, in its SQLite: one row. */
 export class Store {
+  /** Which saves of each page the deck took (State's `saves`). */
+  readonly saves: Saves;
   readonly #sql: Sql;
 
   constructor(sql: Sql) {
@@ -100,14 +99,14 @@ export class Store {
     } catch {
       sql(`ALTER TABLE replaced ADD COLUMN revs TEXT`);
     }
-    sql(`CREATE TABLE IF NOT EXISTS saves (page TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    this.saves = new Saves(sql);
     sql(`CREATE TABLE IF NOT EXISTS before_agents (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
   }
 
   get(): State {
     const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
     const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
-    state.saves = this.saves();
+    state.saves = this.saves.all();
     const [r] = this.#sql(`SELECT rev, over, from_rev, revs, at FROM replaced WHERE id = 1`);
     if (r) {
       state.replaced = { rev: Number(r.rev), over: Number(r.over), from: r.from_rev == null ? Number(r.rev) - 1 : Number(r.from_rev), at: Number(r.at) };
@@ -116,18 +115,6 @@ export class Store {
     const [g] = this.#sql(`SELECT rev, over, at FROM before_agents WHERE id = 1`);
     if (g) state.beforeAgents = { rev: Number(g.rev), over: Number(g.over), at: Number(g.at) };
     return state;
-  }
-
-  /** State's `saves`. */
-  saves(): Record<string, number> {
-    return Object.fromEntries(this.#sql(`SELECT page, n FROM saves`).map((s) => [String(s.page), Number(s.n)]));
-  }
-
-  /** Notes that the deck took save `n` of `page`, or had its text already. */
-  took(page: string, n: number, now = Date.now()): Record<string, number> {
-    this.#sql(`INSERT INTO saves (page, n, at) VALUES (?, ?, ?) ON CONFLICT (page) DO UPDATE SET n = MAX(n, excluded.n), at = excluded.at`, page, n, now);
-    this.#sql(`DELETE FROM saves WHERE at < ? OR page NOT IN (SELECT page FROM saves ORDER BY at DESC, page = ? DESC LIMIT ?)`, now - PAGES_MS, page, PAGES);
-    return this.saves();
   }
 
   /** The deck from before agents' latest run of changes, whole. */
@@ -310,10 +297,10 @@ const SlidesHost = resource((file: SlidesFile) => {
   const commands = useStatewireCommands({
     write(text: string, rev?: number, replacing?: Replacing | number | boolean, page?: string, n?: number) {
       const saved = save(this, text, rev, typeof replacing === "number" || replacing === true || (typeof replacing === "object" && replacing) ? replacing : undefined);
-      if (typeof page === "string" && page.length <= 36 && Number.isSafeInteger(n)) {
-        const saves = file.deck.took(page, n!);
+      if (file.deck.saves.took(page, n)) {
+        const saves = file.deck.saves.all();
         for (const gone of Object.keys(state.saves!)) if (!(gone in saves)) delete state.saves![gone];
-        state.saves![page] = saves[page]!;
+        state.saves![page!] = saves[page!]!;
       }
       return saved;
     },

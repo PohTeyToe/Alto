@@ -25,6 +25,8 @@
     "./assistant": "./src/assistant.ts",
     "./attach": "./src/attach.ts",
     "./begun": "./src/storage/begun.ts",
+    "./saves": "./src/storage/saves.ts",
+    "./saves-host": "./src/storage/saves-host.ts",
     "./since": "./src/since.ts",
     "./boundary": "./src/boundary.tsx",
     "./clipboard": "./src/clipboard.ts",
