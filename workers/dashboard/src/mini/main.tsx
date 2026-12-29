@@ -39,7 +39,7 @@ import { holds } from "../apps/updates/release-app-tabs";
 import { startWork, workInFlight } from "../shell/tabs/work";
 import { failed } from "../shell/panels/say";
 import { cleanAppPath } from "../shell/tabs/navigation/location";
-import { miniAt, ownPage, readAddress, writeAddress } from "./apps";
+import { miniAt, miniRoot, ownPage, readAddress, writeAddress } from "./apps";
 import { keepsCopy, opensHere } from "./opens";
 import { keepLast, lastFile } from "./last";
 import { askServerNext, signInHere } from "./kept-page";
@@ -58,6 +58,32 @@ type View = { open: Open } | { problem: string } | { none: true };
 /** Whether `was`, who was here last, is the one signed in now: what a frame started for them waits for. With nobody to ask (no network), it is them, as everywhere in Alto, unless another tab knows better by then. */
 const samePerson = (was: string): Promise<boolean> =>
   loadAccount().then((now) => (now.status === "signed-in" ? now.user.id === was : now.status === "unavailable" && !!now.unreachable && personHere() === was && !signOutNoted()));
+
+/**
+ * The address this tab last wrote for a file, as its app moved (onLocation), and for whom. It names their file by its id
+ * on this device, which means nothing to whoever is here next: before theirs is looked for it goes from the address, where
+ * it still stands (after a sign-out and the next sign-in, in this tab). Only what this page wrote: a link somebody opens
+ * stays, and says itself why it doesn't open.
+ */
+const WROTE = "alto:mini-wrote";
+const here = () => `${location.pathname}${location.search}${location.hash}`;
+function noteWrote(user: string | undefined): void {
+  try {
+    if (user) sessionStorage.setItem(WROTE, JSON.stringify({ user, at: here() }));
+  } catch {
+    // Storage off: the address stays as it is for the next person, where the file doesn't open for them.
+  }
+}
+function clearOthers(user: string): void {
+  try {
+    const it = JSON.parse(sessionStorage.getItem(WROTE) ?? "null") as { user?: unknown; at?: unknown } | null;
+    if (!it || it.user === user) return;
+    sessionStorage.removeItem(WROTE);
+    if (it.at === here()) history.replaceState(history.state, "", miniRoot(app));
+  } catch {
+    // Nothing kept that can be read.
+  }
+}
 
 /** A sign-out begun in any tab, as this page hears of it (start). */
 const notedHeard = new Set<() => void>();
@@ -87,6 +113,7 @@ function Mini({ first, whose, known }: { first?: Open; whose?: string; known?: P
   useEffect(() => {
     if (!looking || !somebody) return;
     let gone = false;
+    clearOthers(somebody);
     void import("./find")
       .then((m) => m.findFile(app, readAddress(app, location), turn > 0))
       .then((found) => !gone && setView(found ? { open: found } : { none: true }))
@@ -259,6 +286,7 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
             page.current = now;
             // The browser steps through the frame's own pages by itself; the address only says where that is.
             history.replaceState(history.state, "", writeAddress(app, ready.home ? undefined : liveFile.id, now));
+            noteWrote(owner);
           },
           onRestart: again,
           onOpenFile: (id) => void import("./find").then((m) => m.openFile(app, id)),
