@@ -4,8 +4,8 @@
  * folder, which updates itself and which the agents on this server use.
  *
  *   alto agent-host setup [claude|codex]   gets Alto Agent Host when it isn't here, then runs its setup
- *   alto agent-host update                 gets the newest one; agents that run go on
- *   alto agent-host <command>              any other command goes to the installed program as it is
+ *   alto agent-host <command>              any other command goes to the installed program as it is: update too, which
+ *                                          gets the newest release itself and checks it with the keys root keeps
  *
  * Getting it: the Alto site serves the program as one file with every package inside (`/alto-agent-host.tgz`) and which
  * release it is (`/alto-agent-host.json`). It is taken only when a release key this CLI pins signed these exact bytes
@@ -22,7 +22,6 @@ import type { Out } from "./host.ts";
 import { AGENT_HOST_DOMAIN, RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { fileIn } from "./self-update.ts";
 import { siteOf } from "./site.ts";
-import { newerVersion } from "./update.ts";
 
 const NAME = "alto-agent-host";
 /** The command its installer leaves: root's, for everybody, or this user's own. Never looked up on the PATH. */
@@ -30,7 +29,7 @@ const ROOTS = `/usr/local/bin/${NAME}`;
 const own = () => join(homedir(), ".local/bin", NAME);
 const MAX_BYTES = 50 * 1024 * 1024;
 
-/** Set in an agent's shell: an agent neither installs nor updates the program that decides what may start here. */
+/** Set in an agent's shell, where nobody types a password: setup is run in a terminal of the person's own. */
 const AGENTS_OWN = ["HARNESS_LAUNCHER_RUNNER_HOME", "CLAUDECODE", "CODEX_THREAD_ID"];
 
 const run = (file: string, args: readonly string[]): number => {
@@ -59,15 +58,15 @@ async function verified(site: string): Promise<{ bytes: Uint8Array; version: str
   return { bytes, version: said.version };
 }
 
-/** Has the release's own installer put its files in place: `user` in this user's folder, else root's where sudo is. */
-function put(bytes: Uint8Array, user: boolean): void {
+/** Has the release's own installer put its files in place: root's where this person has sudo, else in a folder of their own. */
+function put(bytes: Uint8Array): void {
   const installer = fileIn(bytes, "install.sh");
   if (!installer) throw new Error("The release has no installer.");
   const dir = mkdtempSync(join(tmpdir(), "alto-agent-host-"));
   try {
     writeFileSync(join(dir, "install.sh"), installer, { mode: 0o600 });
     writeFileSync(join(dir, "release.tgz"), bytes, { mode: 0o644 });
-    const status = run("/bin/sh", [join(dir, "install.sh"), "--files", "--package", join(dir, "release.tgz"), "--sha256", sha256Of(bytes), ...(user ? ["--user"] : [])]);
+    const status = run("/bin/sh", [join(dir, "install.sh"), "--files", "--package", join(dir, "release.tgz"), "--sha256", sha256Of(bytes)]);
     if (status !== 0) throw new Error("Alto Agent Host wasn't installed.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -82,33 +81,21 @@ export async function agentHostCommand(rest: string[], io: Out): Promise<number>
   const [command] = rest;
   const installed = () => [ROOTS, own()].find((file) => existsSync(file));
   let link = installed();
-  const gets = command === "update" || (!link && command === "setup");
-  if (!link && !gets) {
+  if (!link && command !== "setup") {
     io.err("Alto Agent Host isn't on this server yet: alto agent-host setup");
     return 2;
   }
-  if (gets) {
+  if (!link) {
     const agents = AGENTS_OWN.find((key) => process.env[key]);
     if (agents) {
-      io.err(`This is an agent's shell (${agents} is set): run alto agent-host ${command} in a terminal of yours.`);
+      io.err(`This is an agent's shell (${agents} is set): run alto agent-host setup in a terminal of yours.`);
       return 2;
     }
     const { bytes, version } = await verified(siteOf());
-    // Never an older one, whatever the site serves: a signed release with a known fault is not put back.
-    const has = link ? spawnSync(link, ["--version"], { encoding: "utf8" }).stdout?.trim() : undefined;
-    if (has && newerVersion(has, version)) {
-      io.err(`alto: ${siteOf()} serves Alto Agent Host ${version}, older than the ${has} here, so it isn't installed.`);
-      return 1;
-    }
-    if (has === version && command === "update") {
-      io.out(`Alto Agent Host ${version} is the newest.`);
-      return 0;
-    }
     io.out(`Alto Agent Host ${version}: signed by Alto's release key.`);
-    put(bytes, link === own());
+    put(bytes);
     link = installed();
     if (!link) throw new Error("Alto Agent Host's command isn't where its installer puts it.");
-    if (command === "update") return run(link, ["refresh"]);
   }
   return run(link!, rest);
 }
