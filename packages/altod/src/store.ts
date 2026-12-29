@@ -421,6 +421,7 @@ function walPages(pageSize: number, header: Buffer) {
   };
 }
 
+const JOURNAL_HEADER = 28;
 const JOURNAL_MAGIC = Buffer.from("d9d505f920a163d7", "hex");
 
 /**
@@ -436,8 +437,9 @@ function* journalRestoring(pageSize: number, size: number, first: number): Gener
   const lock = 2 ** 30 / pageSize + 1;
   const held = new Set<number>();
   for (let at = 0; ; at = Math.ceil(at / sector) * sector) {
-    const header = yield [at, CLEARED_JOURNAL_HEADER.length];
-    if (header.length < CLEARED_JOURNAL_HEADER.length || !header.subarray(0, 8).equals(JOURNAL_MAGIC)) return false;
+    const header = yield [at, JOURNAL_HEADER];
+    if (header.length < JOURNAL_HEADER) return false;
+    if (!header.subarray(0, JOURNAL_MAGIC.length).equals(JOURNAL_MAGIC)) return false;
     if (!at) {
       sector = header.readUInt32BE(20);
       if (sector < 32 || sector > 65536 || sector & (sector - 1) || header.readUInt32BE(24) !== pageSize) return false;
@@ -513,19 +515,19 @@ async function boxJournalRestores(path: string, pageSize: number, first: number,
   }
 }
 
-/** TRUNCATE empties the journal at commit. PERSIST zeroes just its 28-byte header. */
-const CLEARED_JOURNAL_HEADER = Buffer.alloc(28);
-
+/** TRUNCATE empties the journal at commit. PERSIST zeroes its header. */
 function hasRollbackJournal(path: string): boolean {
   const journal = `${path}-journal`;
   const file = lstatSync(journal, { throwIfNoEntry: false });
   if (!file) return false;
   if (!file.isFile() || file.nlink !== 1) return true;
   if (file.size === 0) return false;
-  if (file.size < CLEARED_JOURNAL_HEADER.length) return true;
+  if (file.size < JOURNAL_HEADER) return true;
   try {
-    const header = readHeader(journal, CLEARED_JOURNAL_HEADER.length, file);
-    return !header?.equals(CLEARED_JOURNAL_HEADER);
+    const header = readHeader(journal, JOURNAL_HEADER, file);
+    if (!header) return true;
+    // Until the first sync, SQLite leaves the magic zero even when the rest of the header is filled in.
+    return header.subarray(0, JOURNAL_MAGIC.length).some((byte) => byte !== 0);
   } catch (e) {
     // Leave a journal we couldn't read to SQLite.
     if (!(e instanceof Error && "syscall" in e)) throw e;
