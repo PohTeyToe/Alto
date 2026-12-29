@@ -10,7 +10,7 @@ import { appLoading, appMessage } from "../components/looks";
 import { addRoleApp } from "../apps/catalog/catalog";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { useAssistant } from "../agents/assistant/assistant";
-import { useAccount } from "../lib/cloud";
+import { useAccount } from "../account/session";
 import { openApp } from "../files/opening/open-app";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useArmed } from "../components/useArmed";
-import { useAccount } from "../lib/cloud";
+import { useAccount } from "../account/session";
 import { signIn } from "../account/sign-in/sign-in";
 import { listApps } from "../lib/apps";
 import { fileName, shownName } from "../lib/shown-name";

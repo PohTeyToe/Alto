@@ -18,7 +18,7 @@ import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
 import { PlacesHere } from "../../explore/places";
 import type { App } from "../../explore/AppDetails";
 import { listApps, showOnHome } from "../lib/apps";
-import { useAccount } from "../lib/cloud";
+import { useAccount } from "../account/session";
 import { addedByPerson } from "../lib/first-open";
 import { FOR_GUESTS } from "../lib/public-apps";
 import { signIn } from "../account/sign-in/sign-in";

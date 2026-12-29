@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentWarning } from "../components/ConsentCard";
 import { useArmed } from "../components/useArmed";
 import { loadCatalog } from "../apps/catalog/catalog";
-import { UNREAD_WORDS, useAccount } from "../lib/cloud";
+import { UNREAD_WORDS, useAccount } from "../account/session";
 import { maySetUp, newPasskey, passkeySign } from "../account/identity/passkey";
 import { signIn } from "../account/sign-in/sign-in";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
