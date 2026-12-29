@@ -274,7 +274,8 @@ the folder's place.** Each part holds what no other does:
 If an existing host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than 512 bytes,
 altod refuses to open it regardless of what its `-journal` or `-wal` holds. If the database is at least 512 bytes
 but ends partway through a page or has fewer pages than its header counts, altod opens it only if SQLite can
-recover what's missing from the `-journal` or `-wal`. When altod refuses to open the database, it stops before
+recover what's missing from the `-journal` or `-wal`: altod reads them itself, before SQLite opens the database and
+rolls a `-journal` back. When altod refuses to open the database, it stops before
 setting up tables and leaves the files as they are. Restore the whole data folder.
 For a new host, use `init` with an empty folder.
 

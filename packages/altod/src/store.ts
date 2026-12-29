@@ -208,8 +208,9 @@ function pageCounts(size: number, pageSize: number, header?: Buffer) {
 /**
  * Whether the database at `path` is missing all or part of a page. SQLite rolls a -journal back at the first read,
  * so look again after one. A -wal keeps the page until it is checkpointed. Look before SQLite opens the file,
- * since closing checkpoints too and can fill lost pages with zeroes. Only for altod's own databases, as it reads
- * the -wal whole, at once. A box's app writes its own (boxEndsShort).
+ * since a rollback gives it its old length with or without the lost pages, and closing checkpoints too: both can fill
+ * lost pages with zeroes. Only for altod's own databases, as it reads the -wal whole, at once. A box's app writes its
+ * own (boxEndsShort).
  */
 function endsShort(path: string, pageSize: number | undefined, header?: Buffer): boolean {
   if (!pageSize) return false;
@@ -217,7 +218,7 @@ function endsShort(path: string, pageSize: number | undefined, header?: Buffer):
   if (size <= NEW_DB_BYTES) return false;
   const { whole, short, partial } = pageCounts(size, pageSize, header);
   if (!short || (header && !hasSqliteHeader(header))) return false;
-  if (header && rollsBack(path)) return false;
+  if (header && rollsBack(path)) return !journalRestores(path, pageSize, whole + 1);
   try {
     const wal = readFileSync(`${path}-wal`);
     const pages = walPages(pageSize, wal.subarray(0, WAL_HEADER));
@@ -309,9 +310,8 @@ async function boxPages(path: string, most: number, measure: boolean) {
  */
 async function boxWal(path: string, pageSize: number, most: number) {
   // Neither a link out of the box's folder nor a pipe that never answers.
-  const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: NodeJS.ErrnoException) => {
-    // None, a link, a socket. Any other error says nothing about the database.
-    if (["ENOENT", "ELOOP", "ENXIO"].includes(e.code ?? "")) return undefined;
+  const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: unknown) => {
+    if (noSidecar(e)) return undefined;
     throw e;
   });
   if (!wal) return;
@@ -349,6 +349,9 @@ async function boxWal(path: string, pageSize: number, most: number) {
     await wal.close();
   }
 }
+
+/** Why a -wal or -journal didn't open: none, a link, a socket. Any other error says nothing about the database. */
+const noSidecar = (e: unknown) => ["ENOENT", "ELOOP", "ENXIO"].includes((e as NodeJS.ErrnoException).code ?? "");
 
 /** A box's -wal is bigger than altod reads. */
 export class WalTooBig extends Error {}
@@ -415,6 +418,74 @@ function walPages(pageSize: number, header: Buffer) {
       return last > 0;
     },
   };
+}
+
+const JOURNAL_MAGIC = Buffer.from("d9d505f920a163d7", "hex");
+
+/**
+ * Whether rolling the -journal back leaves the database whole, when the file has its pages only up to `first` - 1. Read
+ * as SQLite plays a journal back (https://sqlite.org/fileformat2.html#the_rollback_journal): it cuts the file to the
+ * length the journal's header names, or grows it to that with empty pages, and puts back the pages the journal holds, up
+ * to the first that isn't whole. So each page from `first` to that length must be one of those. Asks for the bytes it
+ * needs, as [at, length], and is sent them: fewer where the journal ends.
+ */
+function* journalRestoring(pageSize: number, size: number, first: number): Generator<[number, number], boolean, Buffer> {
+  let [pages, missing, sector] = [0, 0, 0];
+  // SQLite never writes the page at 1 GiB, where its locks are.
+  const lock = 2 ** 30 / pageSize + 1;
+  const held = new Set<number>();
+  for (let at = 0; ; at = Math.ceil(at / sector) * sector) {
+    const header = yield [at, CLEARED_JOURNAL_HEADER.length];
+    if (header.length < CLEARED_JOURNAL_HEADER.length || !header.subarray(0, 8).equals(JOURNAL_MAGIC)) return false;
+    if (!at) {
+      sector = header.readUInt32BE(20);
+      if (sector < 32 || sector > 65536 || sector & (sector - 1) || header.readUInt32BE(24) !== pageSize) return false;
+      pages = header.readUInt32BE(16);
+      missing = Math.max(0, pages - first + 1) - (first <= lock && lock <= pages ? 1 : 0);
+    }
+    if (!missing) return true;
+    at += sector;
+    const record = 4 + pageSize + 4;
+    // Its writer counts the pages only when it syncs them. One that never syncs writes -1: all up to the end.
+    let records = header.readUInt32BE(8);
+    if (records === 0xffffffff) records = Math.floor((size - at) / record);
+    // Nothing synced after this header, so nothing was written to the database after it either.
+    if (!records) return false;
+    for (; records > 0; records--, at += record) {
+      const page = yield [at, record];
+      if (page.length < record) return false;
+      // The checksum is a number from the header plus every 200th byte, counted from the page's end.
+      let sum = header.readUInt32BE(12);
+      for (let i = pageSize - 200; i > 0; i -= 200) sum += page[4 + i]!;
+      const number = page.readUInt32BE(0);
+      if (!number || number === lock || page.readUInt32BE(4 + pageSize) !== sum >>> 0) return false;
+      if (number >= first && number <= pages && !held.has(number) && held.add(number) && !--missing) return true;
+    }
+  }
+}
+
+/** journalRestoring for altod's own databases. */
+function journalRestores(path: string, pageSize: number, first: number): boolean {
+  let fd: number;
+  try {
+    fd = openSync(`${path}-journal`, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | fsConstants.O_NOFOLLOW);
+  } catch (e) {
+    if (noSidecar(e)) return false;
+    throw e;
+  }
+  try {
+    const file = fstatSync(fd);
+    if (!file.isFile()) return false;
+    const steps = journalRestoring(pageSize, file.size, first);
+    let step = steps.next();
+    while (!step.done) {
+      const piece = Buffer.alloc(step.value[1]);
+      step = steps.next(piece.subarray(0, readSync(fd, piece, 0, piece.length, step.value[0])));
+    }
+    return step.value;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** TRUNCATE empties the journal at commit. PERSIST zeroes just its 28-byte header. */
