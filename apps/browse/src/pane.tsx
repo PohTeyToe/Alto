@@ -68,7 +68,7 @@ import { createPortal, flushSync } from "react-dom";
 import { radioKeys } from "alto-ui/keys";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { byTab, tabsIn, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, hasTrash, opensInTrash, trashUnread, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps, picturedAt } from "./files";
+import { byShape, byTab, tabsIn, tabsOf, appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, hasTrash, opensInTrash, trashUnread, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type Shape, type SortBy, listsApps, picturedAt } from "./files";
 import { FilePreview } from "./file-preview";
 
 /** `cards`: the Default view, with a tab for each kind of thing. */
@@ -94,8 +94,8 @@ export function placeIcon(place: Place): AnyIcon {
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
 
-/** How many there are of what loads (Browse `had`). `preview` and `sandbox`: whether what was selected had one. */
-export type Had = { here: number; preview: boolean; sandbox?: boolean };
+/** How many there are of what loads (Browse `had`). `kinds`: of each kind in the Default view, and how it draws them. `preview` and `sandbox`: whether what was selected had one. */
+export type Had = { here: number; kinds?: { as: Shape; n: number }[]; preview: boolean; sandbox?: boolean };
 
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
@@ -1223,23 +1223,33 @@ function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   );
 }
 
-/** The Default view: large cards, each kind of thing under its name while all of them show. */
+/** Around what the Default view draws other than as cards. */
+const Around = ({ as, children }: { as: Shape; children: ReactNode }) => (as === "cards" ? children : <div className={`cards-${as}`}>{children}</div>);
+const SHAPES = { icons: Tile, list: ListItem, cards: Card };
+
+/** The Default view: files on large cards, apps in a list, folders as icons, each kind of thing under its name while all of them show. */
 function Cards() {
   const b = useBrowse();
   const tabs = byTab(b.entries);
-  const groups = b.query || tabs.length < 2 ? [{ label: "", entries: b.entries }] : tabs;
+  // What Search found has no names over it.
+  const groups = b.query ? byShape(b.entries).map((part) => ({ ...part, label: "" })) : tabs.length < 2 ? tabs.map((tab) => ({ ...tab, label: "" })) : tabs;
   const lead = leadOf(groups.flatMap((g) => g.entries), b.selected);
   return (
     <ScrollFade className="pane-scroll">
       <div className="tiles cards" role="listbox" aria-multiselectable aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
-        {groups.map(({ label, entries }) => (
-          <div key={label} className="group" role={label ? "group" : undefined} aria-label={label || undefined}>
-            {label && <p aria-hidden>{label}</p>}
-            {entries.map((entry) => (
-              <Card key={entry.id} entry={entry} lead={entry.id === lead} />
-            ))}
-          </div>
-        ))}
+        {groups.map(({ label, as, entries }) => {
+          const One = SHAPES[as];
+          return (
+            <div key={label || as} className="group" role={label ? "group" : undefined} aria-label={label || undefined}>
+              {label && <p aria-hidden>{label}</p>}
+              <Around as={as}>
+                {entries.map((entry) => (
+                  <One key={entry.id} entry={entry} lead={entry.id === lead} />
+                ))}
+              </Around>
+            </div>
+          );
+        })}
       </div>
     </ScrollFade>
   );
@@ -2226,28 +2236,63 @@ function PaneSkeleton() {
     ) : (
       things
     );
-  if (view === "cards")
+  const rows = (n: number[]) =>
+    n.map((i) => (
+      <div key={i} className="item">
+        <Skeleton width={36} height={36} radius={10} />
+        <span className="row-words">
+          <Words width={wide(i, 64, 14)} line={20} />
+          <Words width={wide(i + 1, 120, 20)} />
+        </span>
+        <span className="more-wait">
+          <Skeleton width={14} height={4} />
+        </span>
+      </div>
+    ));
+  const icons = (n: number[]) =>
+    n.map((i) => (
+      <div key={i} className="tile">
+        <Skeleton width={48} height={48} radius={12} />
+        <Words width={wide(i, 44, 8)} />
+      </div>
+    ));
+  if (view === "cards") {
+    // What is known of a visit from before is only how many.
+    const kinds = b.had.here && b.had.kinds?.length ? b.had.kinds : [{ as: "cards" as const, n: n.length }];
+    let from = 0;
     return (
       <div className="tiles cards">
-        {n.map((i) => (
-          <div key={i} className="tile big">
-            <span className="big-ground" />
-            <Words width={wide(i, 56, 10)} />
-          </div>
-        ))}
+        {kinds.map(({ as, n: many }, at) => {
+          const part = n.slice(from, (from += many));
+          return (
+            <div key={at} className="group">
+              {kinds.length > 1 && !b.query && (
+                <p>
+                  <Words width={48} line={20} />
+                </p>
+              )}
+              <Around as={as}>
+                {as === "list"
+                  ? rows(part)
+                  : as === "icons"
+                    ? icons(part)
+                    : part.map((i) => (
+                        <div key={i} className="tile big">
+                          <span className="big-ground" />
+                          <Words width={wide(i, 56, 10)} />
+                        </div>
+                      ))}
+              </Around>
+            </div>
+          );
+        })}
       </div>
     );
+  }
   if (view === "icons")
     return (
       <div className="tiles">
-        {grouped(
-          n.map((i) => (
-            <div key={i} className="tile">
-              <Skeleton width={48} height={48} radius={12} />
-              <Words width={wide(i, 44, 8)} />
-            </div>
-          )),
-        )}
+        {grouped(icons(n))}
       </div>
     );
   if (view === "gallery")
@@ -2296,20 +2341,7 @@ function PaneSkeleton() {
   if (view === "list")
     return (
       <div className="list">
-        {grouped(
-          n.map((i) => (
-            <div key={i} className="item">
-              <Skeleton width={36} height={36} radius={10} />
-              <span className="row-words">
-                <Words width={wide(i, 64, 14)} line={20} />
-                <Words width={wide(i + 1, 120, 20)} />
-              </span>
-              <span className="more-wait">
-                <Skeleton width={14} height={4} />
-              </span>
-            </div>
-          )),
-        )}
+        {grouped(rows(n))}
       </div>
     );
   return <RowsSkeleton n={n} wide={wide} grouped={grouped} />;

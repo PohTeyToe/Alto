@@ -413,11 +413,27 @@ wbr {
 }
 
 /* A list: a thing's picture, its name over a line about it, and its menu, two beside each other where there is room. */
-.list {
+.list,
+.cards-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   gap: 8px 32px;
+}
+/* The apps among the Default view's cards: their icons start where the cards do. */
+.cards-list {
+  grid-column: 1 / -1;
+  margin: -8px;
+}
+/* And its folders: icons alone, as many beside each other as fit. */
+.cards-icons {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 2px;
+  margin: -8px -10px;
+}
+.list {
   padding: 0 calc(16px + var(--beside)) 24px;
 }
 .list > .group {
@@ -459,7 +475,8 @@ wbr {
   white-space: nowrap;
 }
 @container (max-width: 600px) {
-  .list {
+  .list,
+  .cards-list {
     grid-template-columns: minmax(0, 1fr);
   }
 }

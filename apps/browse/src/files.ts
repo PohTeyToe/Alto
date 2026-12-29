@@ -369,20 +369,31 @@ export interface Facet {
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
 const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files", trashed: "Files" };
+/** How the Default view draws a kind of thing. */
+export type Shape = "icons" | "list" | "cards";
 /** The Default view's tabs, in order: a kind of thing each, by what a filter by kind calls it. */
-const TABS = [
-  { value: KINDS.location, label: "Locations" },
-  { value: KINDS.app, label: "Apps" },
-  { value: KINDS.file, label: "Files" },
-  { value: KINDS.folder, label: "Folders" },
-  { value: KINDS.draft, label: "Drafts" },
+const TABS: { value: string; label: string; as: Shape }[] = [
+  { value: KINDS.location, label: "Locations", as: "icons" },
+  { value: KINDS.app, label: "Apps", as: "list" },
+  { value: KINDS.file, label: "Files", as: "cards" },
+  { value: KINDS.folder, label: "Folders", as: "icons" },
+  { value: KINDS.draft, label: "Drafts", as: "cards" },
 ];
 /** The tabs there is something for among `kinds`, a filter's words for them. */
 export const tabsOf = (kinds: string[]) => TABS.filter((t) => kinds.includes(t.value));
 /** The tabs there is something for in Library. */
 export const tabsIn = (index: FileIndex) => tabsOf(entriesIn(index, [], { at: "library" }).map((e) => KINDS[e.kind]));
 /** Things under the tab each is in, in the tabs' order. */
-export const byTab = (entries: Entry[]) => TABS.map(({ value, label }) => ({ label, entries: entries.filter((e) => KINDS[e.kind] === value) })).filter((tab) => tab.entries.length);
+export const byTab = (entries: Entry[]) => TABS.map(({ value, label, as }) => ({ label, as, entries: entries.filter((e) => KINDS[e.kind] === value) })).filter((tab) => tab.entries.length);
+/** Things found, in the order they were, apart only by how they are drawn: the best match's are first. */
+export function byShape(entries: Entry[]): { as: Shape; entries: Entry[] }[] {
+  const parts = new Map<Shape, Entry[]>();
+  for (const e of entries) {
+    const { as } = TABS.find((t) => t.value === KINDS[e.kind])!;
+    parts.set(as, [...(parts.get(as) ?? []), e]);
+  }
+  return [...parts].map(([as, entries]) => ({ as, entries }));
+}
 /** Whether a filter by these kinds lets it through. */
 export const ofKind = (kinds: string[], entry: Entry) => !kinds.length || kinds.includes(KINDS[entry.kind]);
 /** What an address asks Library to show (main.tsx askedAt): the shell's links to the person's apps, drafts and files. */
