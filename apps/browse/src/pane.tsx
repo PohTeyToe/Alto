@@ -1134,12 +1134,11 @@ export function kindOnly(filter: Filter, kind: string): Filter {
 
 /** How many cards have the file itself on them at once: Alto shows no more (inline-frames.ts PICTURES). */
 const PICTURES = 24;
-/** How long a card stands still in sight before its file starts: one scrolled past doesn't. */
-const STILL_MS = 300;
-type Drawn = { inSight: boolean; take(): void };
-/** The cards that have it, those out of sight in the order they went. */
+/** How long a card is near before its file starts: a long way scrolled past in one go starts none. */
+const NEAR_MS = 100;
+/** The cards that have it, and those that found no room, to look again. `far`: how far each is from what is in sight (px), 0 in sight. */
+type Drawn = { far(): number; take(): void };
 const drawn = new Set<Drawn>();
-/** The cards that found no room, to look again. */
 const noRoom = new Set<() => void>();
 const roomAgain = () => {
   const all = [...noRoom];
@@ -1147,45 +1146,77 @@ const roomAgain = () => {
   for (const again of all) again();
 };
 
-/**
- * The file itself on its card, small, over its app's icon, which stays where it can't be shown. Each is its app running:
- * it starts once its card stands still in sight, and stays when the card is scrolled away, so it is there on the way
- * back. Only when another card needs the room does the one longest out of sight go.
- */
-function OnCard({ address }: { address: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const [on, setOn] = useState(false);
+/** What Alto says of the picture at `address` (its `alto:picture`, in no SDK type yet). */
+type PictureState = "waiting" | "shown" | "none";
+function usePictureState(address: string | undefined): PictureState {
+  const [state, setState] = useState<PictureState>("waiting");
   useEffect(() => {
-    const card: Drawn = { inSight: false, take: () => (drawn.delete(card), setOn(false)) };
-    let still: ReturnType<typeof setTimeout> | undefined;
+    setState("waiting");
+    if (!address) return;
+    const hear = (e: MessageEvent<{ type?: unknown; address?: unknown; state?: PictureState } | null>) => {
+      if (e.source === window.parent && e.data?.type === "alto:picture" && e.data.address === address) setState(e.data.state!);
+    };
+    addEventListener("message", hear);
+    return () => removeEventListener("message", hear);
+  }, [address]);
+  return state;
+}
+
+/**
+ * The file itself on its card, small. Each is its app running: it starts once its card is a screen away or nearer, so it is
+ * there when scrolled to, and stays when the card is scrolled away. Only when a nearer card needs the room does the one
+ * farthest off go. `onRoom`: whether there is room for it.
+ */
+function OnCard({ address, on, setOn, onRoom }: { address: string; on: boolean; setOn(on: boolean): void; onRoom(room: boolean): void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const pane = box.current!.closest(".pane-scroll")!;
+    let near = false;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const card: Drawn = {
+      far() {
+        const [at, page] = [box.current!.getBoundingClientRect(), pane.getBoundingClientRect()];
+        return Math.max(0, page.top - at.bottom, at.top - page.bottom);
+      },
+      take() {
+        drawn.delete(card);
+        setOn(false);
+        if (near) noRoom.add(wait);
+      },
+    };
     const start = () => {
       if (drawn.size >= PICTURES) {
-        const away = [...drawn].find((other) => !other.inSight);
-        if (!away) return void noRoom.add(wait);
-        away.take();
+        const [far, other] = [...drawn].map((d) => [d.far(), d] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
+        // Out of sight it goes on waiting: it gets room as it comes nearer.
+        if (far <= card.far()) return void (noRoom.add(wait), onRoom(card.far() > 0));
+        other.take();
       }
       drawn.add(card);
+      onRoom(true);
       setOn(true);
     };
     const wait = () => {
-      clearTimeout(still);
-      if (card.inSight && !drawn.has(card)) still = setTimeout(start, STILL_MS);
+      clearTimeout(soon);
+      if (near && !drawn.has(card)) soon = setTimeout(start, NEAR_MS);
     };
-    const look = new IntersectionObserver((told) => {
-      card.inSight = told.at(-1)!.isIntersecting;
-      wait();
-      if (card.inSight) return;
-      noRoom.delete(wait);
-      // To the end: it went last.
-      if (drawn.delete(card)) drawn.add(card);
-      roomAgain();
-    });
+    const look = new IntersectionObserver(
+      (told) => {
+        near = told.at(-1)!.isIntersecting;
+        noRoom.delete(wait);
+        wait();
+      },
+      { root: pane, rootMargin: "100% 0px" },
+    );
     look.observe(box.current!);
-    addEventListener("scroll", wait, { capture: true, passive: true });
+    // One without room may be the nearer one now.
+    const moved = () => {
+      if (noRoom.delete(wait)) wait();
+    };
+    pane.addEventListener("scroll", moved, { passive: true });
     return () => {
       look.disconnect();
-      removeEventListener("scroll", wait, { capture: true });
-      clearTimeout(still);
+      pane.removeEventListener("scroll", moved);
+      clearTimeout(soon);
       noRoom.delete(wait);
       if (drawn.delete(card)) roomAgain();
     };
@@ -1197,22 +1228,34 @@ function OnCard({ address }: { address: string }) {
   );
 }
 
+/** A file's sheet: its page's place pulses until the file is on it, as it is now. Its app's icon stands where there is none to see. */
+function Sheet({ entry }: { entry: Extract<Entry, { kind: "file" | "trashed" }> }) {
+  const index = useBrowse().index!;
+  const address = entry.kind === "file" ? picturedAt(index, entry.file) : undefined;
+  const [on, setOn] = useState(false);
+  const [room, setRoom] = useState(true);
+  // One taken off its card says no more, and is on its way again.
+  const state = usePictureState(on ? address : undefined);
+  // An older Alto doesn't say how its pictures are doing: the icon is under them.
+  const icon = !address || !(index as { picturesSay?: true }).picturesSay || state === "none" || !room;
+  return (
+    <span className="big-sheet">
+      <SkeletonReveal loading={!icon && state === "waiting"} skeleton={<Skeleton width="100%" height="100%" radius={0} />}>
+        {icon && <Glyph entry={entry} size={40} />}
+      </SkeletonReveal>
+      {address && <OnCard address={address} on={on} setOn={setOn} onRoom={setRoom} />}
+    </span>
+  );
+}
+
 /** A file is a sheet with the file on it, as it is now, or its app's icon alone in Trash, where none runs; anything else is its own picture. */
 function Card({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   const where = entry.kind === "trashed" ? `${daysLeft(entry.file.purgeAt)} left` : b.namesakes?.get(entry.id);
-  const address = entry.kind === "file" ? picturedAt(b.index!, entry.file) : undefined;
   return (
     <div className="tile big" {...useOption(entry, lead)}>
       <span className="big-ground">
-        {"file" in entry ? (
-          <span className="big-sheet">
-            <Glyph entry={entry} size={40} />
-            {address && <OnCard address={address} />}
-          </span>
-        ) : (
-          <Glyph entry={entry} size={72} />
-        )}
+        {"file" in entry ? <Sheet entry={entry} /> : <Glyph entry={entry} size={72} />}
         <SharedMark entry={entry} brief />
       </span>
       <span className="tile-name">

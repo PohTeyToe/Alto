@@ -254,6 +254,8 @@ export function launch(
     void shows.then(resolve);
   });
   seen.catch(() => {});
+  /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
+  const keeps = persist || picture;
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one (first-open.ts).
   const waiting = unpressed(app);
@@ -481,7 +483,7 @@ export function launch(
     stopChecking = watchKeys(trust, (next, revoked) => {
       app = { ...app, trust: next };
       const checkedAt = trust?.identity?.verifiedAt;
-      if (persist) void saveApp(app.id, { trust: next, ...(revoked && { sandbox: undefined }) }, {
+      if (keeps) void saveApp(app.id, { trust: next, ...(revoked && { sandbox: undefined }) }, {
         when: (saved) => saved.hash === build && saved.bundleId === app.bundleId && saved.trust?.identity?.verifiedAt === checkedAt,
       });
       trust = next;
@@ -539,7 +541,7 @@ export function launch(
       if (identity) onIdentity?.(identity);
       if (trust) app = { ...app, trust };
       observe(trust, check.hash);
-      if (!persist || !data.primaryPath) return;
+      if (!keeps || !data.primaryPath) return;
       await saveApp(loadedApp.id, {
         hash: check.hash,
         problem: undefined,
@@ -1110,7 +1112,7 @@ export function launch(
     onBootError: (data) => void handleBootError(data),
     onEmpty: () => {
       // The direct URL found nothing stored; boot the long way (boot hides the empty page again if it showed).
-      if (persist) void updateApp(app.id, { sandbox: undefined });
+      if (keeps) void updateApp(app.id, { sandbox: undefined });
       boot();
     },
     onStuck: (error, reason) => {

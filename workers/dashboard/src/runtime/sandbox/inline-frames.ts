@@ -1,5 +1,5 @@
 import { drawn, NOT_DRAWN, PICTURE_ALLOW } from "./picture";
-import { noteShown, type InstalledApp } from "../../lib/apps";
+import { getApp, noteShown, type InstalledApp } from "../../lib/apps";
 import { CloudError } from "../../platform/cloud/request";
 import { cleanText } from "../../lib/shown-name";
 import { getLiveFile, liveFilesOf, liveFileTitle, type LiveFile } from "../../lib/live-files";
@@ -134,7 +134,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
   const PICTURES = 24;
   const PICTURE_WIDTH = 480;
   /** How many of them start at once: each is an app starting, and the page under them stays quick. */
-  const PICTURES_STARTING = 4;
+  const PICTURES_STARTING = 8;
   /** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
   const TRY = "try:";
 
@@ -213,28 +213,57 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
   }
 
   let starting = 0;
-  const toStart: (() => void)[] = [];
-  const startNext = () => {
-    while (starting < PICTURES_STARTING && toStart.length) toStart.shift()!();
+  const toStart: { box: HTMLElement; go(): void }[] = [];
+  /** How far `box` is above or below what is in sight of the page it is on (px): 0 in sight. */
+  const farOf = (box: HTMLElement) => {
+    const [at, page] = [box.getBoundingClientRect(), box.parentElement!.getBoundingClientRect()];
+    return Math.max(0, page.top - at.bottom, at.top - page.bottom);
   };
-  /** Runs `start` in its turn, after this. `done`, once it has started or isn't wanted any more, lets the next one start. */
-  function inTurn(start: () => void): { done(): void } {
+  /** The one nearest to what the person looks at is next. */
+  const startNext = () => {
+    while (starting < PICTURES_STARTING && toStart.length) {
+      const far = toStart.map((next) => farOf(next.box));
+      toStart.splice(far.indexOf(Math.min(...far)), 1)[0]!.go();
+    }
+  };
+  /** Runs `start`, for the picture in `box`, in its turn, after this. `done`, once it has started or isn't wanted any more, lets the next one start. */
+  function inTurn(box: HTMLElement, start: () => void): { done(): void } {
     let state: "waiting" | "starting" | "done" = "waiting";
-    const go = () => {
-      state = "starting";
-      starting++;
-      start();
+    const next = {
+      box,
+      go() {
+        state = "starting";
+        starting++;
+        start();
+      },
     };
-    toStart.push(go);
+    toStart.push(next);
     queueMicrotask(startNext);
     return {
       done() {
         if (state === "starting") starting--;
-        else if (state === "waiting") toStart.splice(toStart.indexOf(go), 1);
+        else if (state === "waiting") toStart.splice(toStart.indexOf(next), 1);
         state = "done";
         startNext();
       },
     };
+  }
+
+  /** The apps whose first picture is starting, with no checked copy kept yet (InstalledApp.sandbox), by id. */
+  const firsts = new Map<string, Promise<void>>();
+  /** How long the app's other pictures wait for that at most, and how often they look: keeping it is told to nobody (onAppsChanged). */
+  const FIRST_MS = 3000;
+  const LOOK_MS = 50;
+  /** Settles at once for the first picture of an app that hasn't run here, and for the others once its copy is kept: together, each would check and write the same copy, and find another's half done. */
+  async function afterFirst(appId: string): Promise<void> {
+    const kept = async () => !!(await getApp(appId))?.sandbox;
+    if (await kept()) return;
+    const first = firsts.get(appId);
+    if (first) return first;
+    const look = async () => {
+      for (const until = performance.now() + FIRST_MS; performance.now() < until && !(await kept()); ) await new Promise((r) => setTimeout(r, LOOK_MS));
+    };
+    firsts.set(appId, look().finally(() => firsts.delete(appId)));
   }
 
   /** How long a picture goes on out of front, so that a look at another tab doesn't start them all again. */
@@ -264,9 +293,9 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
    * The file with this key in `box`, small, as Home draws one as a widget. One that can't be shown leaves the slot as it is,
    * with what Browse has there. It runs only while Browse is in front: each is an app with a line to its file, which keeps
    * the file awake. No browser keeps what another site's frame drew, so out of front the slot is as it was before, and in
-   * front again a picture starts anew once it is in sight.
+   * front again a picture starts anew once it is near what is in sight: a screen before it, so it is there when scrolled to.
    */
-  function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): void }): () => void {
+  function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): void; none(): void }): () => void {
     const page = document.createElement("div");
     Object.assign(page.style, { width: `${PICTURE_WIDTH}px`, transformOrigin: "0 0", opacity: "0", transition: "opacity 300ms ease" });
     Object.assign(box.style, { overflow: "hidden", pointerEvents: "none", borderRadius: "10px 10px 0 0" });
@@ -289,7 +318,8 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
         if (gone) return;
         if (shown) turn.done();
         // One that failed can still draw its page, which says why in the app's place.
-        on.loaded(shown && !failed);
+        if (failed) on.none();
+        else on.loaded(shown);
         page.style.opacity = shown && !failed ? "1" : "0";
       };
       const fail = () => ((failed = true), turn.done(), say(false));
@@ -299,13 +329,15 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
         if (!f) return fail();
         const { appId, liveFile } = await fileShown(f);
         if (gone) return;
+        await afterFirst(appId);
+        if (gone) return;
         const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
         if (gone) off();
         else stop = off;
       };
       // One that says nothing for long doesn't hold up the rest.
       let late: ReturnType<typeof setTimeout> | undefined;
-      const turn = inTurn(() => {
+      const turn = inTurn(box, () => {
         late = setTimeout(() => turn.done(), 8000);
         void start().catch(fail);
       });
@@ -334,7 +366,7 @@ export function inlineFrames(launch: typeof import("./sandbox").launch) {
       if (end || !front || !inSight) return;
       soon = setTimeout(() => ((ran = true), (end = run())), ran ? STILL_MS : 0);
     };
-    const sight = new IntersectionObserver((told) => ((inSight = told.at(-1)!.isIntersecting), changed()));
+    const sight = new IntersectionObserver((told) => ((inSight = told.at(-1)!.isIntersecting), changed()), { root: box.parentElement, rootMargin: "100% 0px" });
     sight.observe(box);
     const offFront = whileInFront(box, (now) => ((front = now), changed()));
     return () => {

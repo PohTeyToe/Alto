@@ -16,6 +16,8 @@
 //   alto:selection { selection }         what is selected in it now ({ label, address?, lines?, text? }, or null): every page
 //                                         it shows gets it, with { did, name } of the app
 //   shell -> app: alto:embed-size { id, height }, the shown page's height, which its slot takes (a page's, not a file's)
+//   shell -> app: alto:picture { address, state }, how a small picture is doing (EmbedShell.pictures): "waiting", "shown", or
+//                                         "none" where there is none. Only the shell's own app has those
 //
 // Every kind of embed keeps the embedded app's consent: the showing app lays another app's UI, with the person's
 // access, wherever it likes in its frame, so only an app that says so is shown, or a click there could be the showing
@@ -142,14 +144,14 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
    * it, for the person here, and starts that app's frame on it only when that app lets its files be shown
    * (alto.embeddableFiles) and they may open it, read-only (`embed.role`) whatever their access to it.
    * `refuse(why)` when it won't (nothing there, not shared with them, signed out, an app that doesn't allow it): the
-   * box says so, in words for the person. Answers how to stop it. A shell without it shows no files: each one is
+   * box says so, in words for the person. `none()` when a picture can't be drawn: its slot stays as it is. Answers how to stop it. A shell without it shows no files: each one is
    * refused.
    */
   openFile?(
     box: HTMLDivElement,
     address: string,
     embed: EmbedOf,
-    on: { loaded(on: boolean): void; fail(why: string): void; refuse(why: string): void },
+    on: { loaded(on: boolean): void; fail(why: string): void; refuse(why: string): void; none(): void },
   ): Promise<() => void> | (() => void);
   /** The files (`is`, by their address) that are small pictures: at most `most` at once, counted apart, so they never take a page's place. */
   pictures?: { is(address: string): boolean; most: number };
@@ -248,14 +250,19 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
     const fail = (why: string) => failed(id, s, why);
     // A file's slot keeps its size (above).
     const onSize = (height: number) => void (shown.get(id) === s && s.address === undefined && post({ type: "alto:embed-size", id, height }));
-    const loaded = (on: boolean) => {
+    const pictured = (state: "waiting" | "shown" | "none") => {
+      if (shown.get(id) === s && s.address !== undefined && shell.pictures?.is(s.address)) post({ type: "alto:picture", address: s.address, state });
+    };
+    const shows = (on: boolean) => {
       s.box.style.visibility = on ? "visible" : "hidden";
       s.box.classList.toggle("loaded", on);
     };
+    const loaded = (on: boolean) => (shows(on), pictured(on ? "shown" : "waiting"));
+    const none = () => (shows(false), pictured("none"));
     if (s.address !== undefined) {
       if (!shell.openFile) return refused(id, s, "Files don't open inside apps here.");
       // Read-only: nothing clicked in the slot changes the file, but for the shell's own app (above).
-      const stop = await shell.openFile(s.box, s.address, { by, selection: selected, onSize, role: "viewer" }, { loaded, fail, refuse: (why) => refused(id, s, why) });
+      const stop = await shell.openFile(s.box, s.address, { by, selection: selected, onSize, role: "viewer" }, { loaded, fail, refuse: (why) => refused(id, s, why), none });
       if (shown.get(id) !== s) return stop();
       s.stop = stop;
       return;

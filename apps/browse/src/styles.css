@@ -340,11 +340,17 @@
 .big-sheet {
   position: absolute;
   inset: 32px 20px 0;
-  display: grid;
-  place-items: center;
+  overflow: clip;
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-card);
+}
+.big-sheet > .skeleton-reveal {
+  height: 100%;
+}
+.big-sheet .skeleton-reveal-now {
+  display: grid;
+  place-items: center;
 }
 /* The file itself: Alto lays it over this, rounded as the sheet is. */
 .big-live,
