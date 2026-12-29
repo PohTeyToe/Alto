@@ -12,6 +12,7 @@
 //
 // Pure: the page's side is timing-watch.ts, its sending error-filing.ts.
 import { firstPartyDids, newApp } from "../../../app-moves.ts";
+import { SHELL_PAGES } from "../../shell/pages.ts";
 import own from "../../../own-apps.json" with { type: "json" };
 
 /**
@@ -27,7 +28,7 @@ export const WHATS = ["first-byte", "first-paint", "largest-paint", "request-byt
 export type What = (typeof WHATS)[number];
 
 /** The shell's pages, by what the person sees; `link`: an address still being looked up; `app`: an app that isn't first-party. */
-export const PAGES = ["home", "new-tab", "start-page", "agents", "library", "apps", "trash", "whats-new", "explore", "docs", "chat", "dev", "settings", "consent", "link", "app"] as const;
+export const PAGES: readonly string[] = ["home", "new-tab", "start-page", ...new Set(Object.values(SHELL_PAGES).map((page) => page.timing)), "app"];
 /** The part of the shell an input was in, or Welcome on a Home load, with its poster when that was the largest paint. */
 export const PARTS = ["header", "menu", "dialog", "assistant", "sidebar", "page", "welcome", "welcome-poster"] as const;
 export type Part = (typeof PARTS)[number];
@@ -41,7 +42,7 @@ export const appPlace = (did: string | undefined): string => {
 const readPlace = (v: unknown): string | undefined => {
   if (typeof v !== "string") return undefined;
   if (v.startsWith("app:")) return own.includes(v.slice(4)) ? v : "app";
-  return (PAGES as readonly string[]).includes(v) ? v : undefined;
+  return PAGES.includes(v) ? v : undefined;
 };
 
 export const DEVICES = ["desktop chromium", "desktop webkit", "desktop gecko", "desktop other", "phone chromium", "phone webkit", "phone gecko", "phone other"] as const;
