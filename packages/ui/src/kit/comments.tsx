@@ -5,7 +5,9 @@ import { agoShort } from "../ago";
 import { REACTIONS } from "../file-rules";
 import { commitFirst, composing, escapes } from "../keys";
 import { Avatar } from "./avatar";
-import { Confirm, IconButton, Item, Menu, Pop } from "./index";
+import { Confirm } from "./overlays/dialog";
+import { IconButton } from "./controls/icon-button";
+import { Item, Menu, Pop } from "./overlays/menu";
 import "./comments.css";
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });

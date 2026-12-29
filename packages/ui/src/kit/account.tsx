@@ -1,7 +1,7 @@
 // What a sidebar's foot opens: who you are, what is new, and how much is left of a plan.
 import { Children, Fragment, type ReactNode } from "react";
 import { Avatar } from "./avatar";
-import { Item, Line, Pop } from "./index";
+import { Item, Line, Pop } from "./overlays/menu";
 import { UsageMeter } from "./usage-meter";
 import { UsageRingButton } from "./usage-ring";
 import "./account.css";
