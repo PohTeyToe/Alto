@@ -27,10 +27,12 @@ try {
   state = JSON.parse(readFileSync(STATE, "utf8"));
 } catch {}
 const said = new Set(state.said ?? []);
+/** A line on the output, with its time. */
+const log = (words) => console.log(`${new Date().toISOString()} ${words}`);
 const say = (key, line) => {
   if (said.has(key)) return;
   said.add(key);
-  console.log(`${new Date().toISOString()} deploy failed: ${line}`);
+  log(`deploy failed: ${line}`);
 };
 const get = async (path) => {
   // /main can take up to ~50 s (an ls-remote, then one more on a connection of its own).
@@ -65,7 +67,6 @@ if (runner) {
 // Undefined: a runner from before it said so.
 if (runner?.outdated) {
   const line = "deploy runner outdated: the running one isn't main's: sh infra/deploy-runner/install.sh from main, while nothing deploys";
-  const log = (words) => console.log(`${new Date().toISOString()} ${words}`);
   if (runner.outdated.length) {
     state.outdated ??= { since: now };
     if (!state.outdated.said && now - state.outdated.since > OUTDATED_MS) {
@@ -79,7 +80,6 @@ if (runner?.outdated) {
 }
 {
   const line = "alto health: the check itself hasn't finished a round for 30 minutes (docker ps -a; docker logs alto-health)";
-  const log = (words) => console.log(`${new Date().toISOString()} ${words}`);
   state.health ??= {};
   // No folder: the check isn't installed here, or is off.
   let written = now;
