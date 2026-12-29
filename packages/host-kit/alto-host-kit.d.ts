@@ -658,7 +658,7 @@ export declare function checkShell(
 /** The app DID in an actor's CLI URL, <host>/api/cloud/cli/app/<DID>/actor/<id>[/…]. */
 export declare function cliUrlApp(raw: string): string | undefined;
 
-// --- The webhook relay, a personal host's end (workers/cloud/relay-client.ts)
+// --- The webhook relay, a personal host's end (workers/cloud/agents/relay/relay-client.ts)
 export interface RelayDelivery {
   seq: number;
   at: number;

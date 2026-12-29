@@ -7,7 +7,7 @@
 // out is its last (pulled with `last: true`): the host drops it if that throws too. Put-aside ones don't count toward
 // RELAY_LIMITS.waiting, so a LiveWorker that keeps throwing never turns new webhooks away; they have a cap of their own
 // (RELAY_LIMITS.aside), past which the oldest put aside is dropped, logged. Any delivery goes after keepMs, logged.
-import { b64 } from "./b64.ts";
+import { b64 } from "../../b64.ts";
 import { RELAY_LIMITS } from "./relay-client.ts";
 
 export interface RelaySql {

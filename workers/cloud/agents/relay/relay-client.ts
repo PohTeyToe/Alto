@@ -1,6 +1,6 @@
 // The webhook relay, a personal host's end (the cloud's end is relay.ts).
 // Plain fetch, no runtime of its own: the host kit exports it for Node.
-import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys.ts";
+import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 
 export const RELAY_LIMITS = {
   /** A delivery's body. */

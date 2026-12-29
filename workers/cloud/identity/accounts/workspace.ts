@@ -1,7 +1,7 @@
 import type { EndedWhy } from "../../agents/sessions/protocol";
 import { DurableObject } from "cloudflare:workers";
 import type { KeptSession } from "../../agents/sessions/agentbase";
-import { RELAY_LIMITS } from "../../relay-client";
+import { RELAY_LIMITS } from "../../agents/relay/relay-client";
 import { appRunner, appStore, didBatch, type StorageDid } from "../../did-alias";
 import type { StoreAbout } from "../../app-store";
 import { listedHolders, type RoleName, type RolesState } from "../../../../packages/app-bundle/src/app-roles";

@@ -39,7 +39,7 @@
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
 import { liveSessions } from "./agents/sessions/agentbase";
-import { HookRelay } from "./relay";
+import { HookRelay } from "./agents/relay/relay";
 import { SignInRenewals } from "./renewals";
 import { AiAccount } from "./ai-account";
 import { MintStore } from "./mint";

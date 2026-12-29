@@ -15,7 +15,7 @@ import { membershipNow, oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
 import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
-import { relayRoute } from "./relay";
+import { relayRoute } from "./agents/relay/relay";
 import { RESTORING } from "./restore";
 import { cutAnswer, isRestart, toRunner } from "./runner-reset";
 import { leaving, readJson, readRequestCapped } from "./bodies";
@@ -1292,7 +1292,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
       return json(r);
     }
-    // The webhook relay for hosts only their owner reaches (workers/cloud/relay.ts): a sender's delivery needs no
+    // The webhook relay for hosts only their owner reaches (workers/cloud/agents/relay/relay.ts): a sender's delivery needs no
     // sign-in (the URL's key); the host's own calls carry its owner's accounts token, like a CLI's.
     if (path.startsWith("/hook/relay/") || path === "/cli/relay" || path.startsWith("/cli/relay/")) {
       const owner = path.startsWith("/cli/") ? await this.#user(request) : undefined;

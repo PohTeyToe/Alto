@@ -19,12 +19,12 @@
 //   DELETE /cli/relay/<id>                (the owner)                   → 204
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
-import { loggedAlarm } from "./alarm-error";
-import { randomId, timingSafeEqual } from "./b64";
+import { loggedAlarm } from "../../alarm-error";
+import { randomId, timingSafeEqual } from "../../b64";
 import { RelayQueue } from "./relay-queue.ts";
-import { isPlatformHeader, isProxyHeader } from "../../packages/protocol/src/cloud-headers";
-import { readJson, readRequestCapped } from "./bodies";
-import { fail, json } from "./answers";
+import { isPlatformHeader, isProxyHeader } from "../../../../packages/protocol/src/cloud-headers";
+import { readJson, readRequestCapped } from "../../bodies";
+import { fail, json } from "../../answers";
 
 
 /** What of a sender's headers never reaches the LiveWorker, beside the platform's and a proxy's: credentials for this cloud, and what is about this connection. */
