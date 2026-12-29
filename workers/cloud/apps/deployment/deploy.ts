@@ -113,7 +113,7 @@ export function unchecked(e: unknown): DeployError {
  * packages/host-kit) the version may not be lower than the highest deployed. The cloud's AppStore passes none:
  * it keeps every build of a DID by hash, so the DID's keys now decide, and
  * a LiveWorker moves to a build only when the DID lists a key that signed
- * it and its release is higher (AppRunner #upgradeTo).
+ * it and its release is higher (RunnerUpgrades #upgradeTo).
  */
 export async function verifyDeploy(
   bytes: Uint8Array,
