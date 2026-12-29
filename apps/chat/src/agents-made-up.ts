@@ -103,10 +103,12 @@ const hasList = new URLSearchParams(location.search).get("list") !== "no";
 
 export const madeUp: Source = {
   hosts(tell) {
-    tell([{ id: "made-up-1", name: "Mac mini", online: true }, { id: "made-up-2", name: "MacBook Air", online: false }]);
+    tell([{ id: "made-up-1", name: "Mac mini", online: true }, { id: "made-up-2", name: "MacBook Air", online: false }, { id: "made-up-3", name: "Old-MacBook-Pro-in-the-attic", online: true }]);
     return () => {};
   },
   agents(host, tell) {
+    // One whose program is too old refuses, in Alto's words.
+    if (host === "made-up-3") return (tell({ status: "ended", reason: "needs-update", message: "Old-MacBook-Pro-in-the-attic can't be read by a chat app yet. Update Alto's program on it." }), () => {});
     if (host !== "made-up-1") return (tell({ status: "loading" }), () => {});
     // The first answer takes a moment, as the agents there are asked.
     tell({ status: "live", data: { agents: [], asking: true } });

@@ -1,16 +1,16 @@
 // A conversation of an agent on one of the person's computers (agents.ts): its messages as Chat draws its own, a tool
-// call as one line of a trace with the first of what came back, and a box to write to it, with Stop while it works. And
-// the start of one: where it runs, then the agent and model there. The box sends the person's words and nothing else:
+// call as one line of a trace with the first of what came back, and a box to write to it, with Stop while it works. A
+// new one starts from Chat's own box (main.tsx Composer), in the same menu. The box sends the person's words and nothing else:
 // none of what Chat's own box adds (the app in front, a selection, links to files and other conversations).
 // All of it is plain text: what an agent read may be a stranger's words, so nothing in it is loaded or followed (agents.ts).
 // A piece shows as it arrives, whole: nothing here makes words come one by one.
 import { AiMagicIcon, BrowserIcon, ComputerIcon, ComputerTerminal01Icon, File01Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { AgentDots, type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
+import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal, Trace, TraceStep } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, CodexLogo } from "alto-ui/kit/logos";
 import { useFoot } from "alto-ui/use-foot";
 import { useLayoutEffect, useRef, useState } from "react";
-import { agents, failed, useAgents, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
-import { Picker, settle, type Picked, type Place, type Provider } from "./pick";
+import { agents, askRefusedAgain, failed, useAgents, useRefused, useThread, type Agent, type CallPart, type Host, type Message, type TextPart, type Model, type Thread, type Watched as Now } from "./agents";
+import { Picker, type Place, type Provider } from "./pick";
 
 /** A tool as a line of the trace: while it runs, once it ran, when it couldn't; and what of its input says which. */
 const TOOLS: Record<string, [icon: AnyIcon, doing: string, done: string, failed: string, what: string]> = {
@@ -80,7 +80,10 @@ const Wait = () => (
 );
 
 /** The newest conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
-export const Watch = ({ host, thread, onProblem }: { host: Host; /** One of its conversations; the newest without. */ thread?: string; onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} onProblem={onProblem} />;
+export const Watch = ({ host, thread, ...rest }: { host: Host; /** One of its conversations; the newest without. */ thread?: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
+
+/** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
+type Elsewhere = { hosts?: Host[]; onElsewhere?: (host: string | undefined, words: string) => void };
 
 /** Says what went wrong, in words for the person. */
 type Told = (problem: string) => void;
@@ -91,64 +94,28 @@ const markOf = (harness: string) => MARKS[harness] ?? ComputerTerminal01Icon;
 
 /** This browser among the places, first: `browser` is its id. */
 export const BROWSER: Place = { id: "browser", name: "This browser", icon: BrowserIcon };
-export const placesOf = (hosts: Host[]): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, offline: !h.online }))];
+/** Why a computer refused, in the two or three words its row has room for; Alto's own sentence is said where it is picked. */
+const refusedAs = (why: string) => (/update|too old/i.test(why) ? "Needs an update" : /set up|its list|paired/i.test(why) ? "Not set up here" : /allow|let/i.test(why) ? "Not allowed there" : "Can't be used");
+/** `refused`: the computers known to refuse, with why (agents.ts useRefused). */
+export const placesOf = (hosts: Host[], refused: Record<string, string> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, off: !h.online ? "Offline" : refused[h.id] !== undefined ? refusedAs(refused[h.id]!) : undefined }))];
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
 const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: LEVELS[id] ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);
 /** Why no agent can start on one, after its name. */
 const WHY: Record<NonNullable<Agent["why"]>, string> = { "signed-out": "signed out there", "own-sign-in": "it has only your own sign-in there, which Alto's agents don't get", "not-running": "its server isn't running there", "not-yet": "it can't be started from Alto yet", "no-answer": "it didn't say what it offers there" };
 /** A computer's agents as the menu's providers: one that can't start there says why, and comes last. */
-const providersOf = (all: Agent[], host: Host): Provider[] =>
+export const providersOf = (all: Agent[], host: Host): Provider[] =>
   all
     .map((a) => ({ id: a.harness, name: a.name, icon: markOf(a.harness), models: (a.models ?? []).map((m) => ({ id: m.id, name: m.name, default: m.default, efforts: levelsOf(m) })), problem: a.why ? WHY[a.why].replace("there", `on ${host.name}`) : a.signedIn ? undefined : WHY["signed-out"].replace("there", `on ${host.name}`) }))
     .sort((a, b) => Number(!!a.problem) - Number(!!b.problem));
 /** How agents run today, said at the menu's foot. */
-const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
-
-/** A new conversation with an agent on `host`: the agent, model and effort there, and the person's first words. Alto asks in its own window before it starts. */
-export function StartOn({ hosts, host, words, files, onWords, onPlace, onStarted, onProblem }: { /** How many files are attached in the box of a new conversation: they stay there, as an agent gets words alone. */ files: number; hosts: Host[]; host: Host; /** What was typed before this computer was picked, and where it is kept as it changes: the same words stay in the box whichever place is picked. */ words: string; onWords: (text: string) => void; onPlace: (host?: string) => void; onStarted: (thread: string) => void; onProblem: Told }) {
-  const { all, refused } = useAgents(host.id);
-  const [picked, setPicked] = useState<Picked>({ place: host.id });
-  const [text, setOwn] = useState(words);
-  const setText = (to: string) => (setOwn(to), onWords(to));
-  const [starting, setStarting] = useState(false);
-  const providers = all && providersOf(all, host);
-  const { provider, model, effort } = settle(providers ?? [], picked);
-  const agent = provider && !provider.problem ? provider : undefined;
-  const start = () => {
-    if (!agent) return;
-    setStarting(true);
-    agents.start(host.id, { harness: agent.id, model: model?.id, effort: effort?.id || undefined, message: { id: crypto.randomUUID(), text: text.trim() } }).then(({ thread }) => (onWords(""), onStarted(thread)), (e: unknown) => {
-      setStarting(false);
-      const why = failed(e, host);
-      if (why) onProblem(why);
-    });
-  };
-  return (
-    <div className="chat-hello">
-      <AgentDots size={52} looking={!!text} />
-      <h1>{agent ? `What should ${agent.name} do on ${host.name}?` : `What should an agent do on ${host.name}?`}</h1>
-      <Composer
-        className="chat-composer"
-        text={text}
-        onText={setText}
-        inert={starting}
-        hints={[agent ? `Say what ${agent.name} should do` : "Say what to do"]}
-        held={!agent || starting}
-        onSend={start}
-        tray={<Picker places={placesOf(hosts)} providers={providers} value={picked} mode={MODES["acts on its own"]} onChange={(to) => (to.place === host.id ? setPicked(to) : onPlace(to.place === BROWSER.id ? undefined : to.place))} />}
-      />
-      {files > 0 && <Notice title={`${files === 1 ? "The attached file stays" : `The ${files} attached files stay`} in this browser`}>An agent on a computer gets your words alone for now. Pick This browser to send {files === 1 ? "it" : "them"}.</Notice>}
-      {refused !== undefined && <Notice tone="warning" title={`Chat can't start an agent on ${host.name}`}>{refused}</Notice>}
-      {starting ? <span role="status"><ShimmerText>Alto asks you before it starts</ShimmerText></span> : all && !agent && <Notice tone="warning" title={`No agent can start on ${host.name} now`}>Sign in to one on that computer, then start here.</Notice>}
-    </div>
-  );
-}
+export const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
 /** The box under an agent's conversation: the person's words to it, and Stop while its turn runs. Where it runs and its agent stay as it started; its model and effort change where the agent can. */
-function Box({ host, thread, onProblem }: { host: Host; thread: Thread; onProblem: Told }) {
+function Box({ host, thread, hosts = [host], onElsewhere, onProblem }: { host: Host; thread: Thread; onProblem: Told } & Elsewhere) {
   const [text, setText] = useState("");
   const { all } = useAgents(host.id);
+  const refused = useRefused();
   const agent = all?.find((a) => a.harness === thread.harness);
   const tell = (e: unknown) => {
     const why = failed(e, host);
@@ -173,7 +140,9 @@ function Box({ host, thread, onProblem }: { host: Host; thread: Thread; onProble
         <Picker
           fixed
           still={thread.can.model}
-          places={placesOf([host])}
+          places={placesOf(hosts.some((h) => h.id === host.id) ? hosts : [host, ...hosts], refused)}
+          onElsewhere={onElsewhere && ((place) => onElsewhere(place === BROWSER.id ? undefined : place, text))}
+          onOpen={askRefusedAgain}
           providers={all && providersOf(all.filter((a) => a.harness === thread.harness), host)}
           value={{ place: host.id, provider: thread.harness, model: thread.model, effort: thread.effort }}
           mode={MODES[thread.mode]}
@@ -185,7 +154,7 @@ function Box({ host, thread, onProblem }: { host: Host; thread: Thread; onProble
 }
 
 /** The same, from the query's answer as it is `now`. */
-export function Watched({ host, now, onProblem }: { host: Host; now: Now; onProblem: Told }) {
+export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; now: Now; onProblem: Told } & Elsewhere) {
   const { data, status } = now;
   const box = useRef<HTMLDivElement>(null);
   const foot = useFoot(box, 60);
@@ -216,7 +185,7 @@ export function Watched({ host, now, onProblem }: { host: Host; now: Now; onProb
         )}
       </SkeletonReveal>
     </div>
-    {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} />}
+    {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} {...elsewhere} />}
     </>
   );
 }

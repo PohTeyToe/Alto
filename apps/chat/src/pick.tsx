@@ -32,7 +32,8 @@ export interface Place {
   id: string;
   name: string;
   icon: AnyIcon;
-  offline?: boolean;
+  /** Why it can't be picked now, in a word or two at its row's end: it is grey, and after those that can. */
+  off?: string;
 }
 /** What is picked. Without a provider, model or effort: what was used there last, or its default. */
 export interface Picked {
@@ -78,12 +79,14 @@ function useNarrow() {
  * those of the picked place, none while they aren't known. `fixed`: the conversation has begun, so its place and provider
  * stay, and `still` says whether its model and effort can change. `mode`: how an agent runs there, said at the foot.
  */
-export function Picker({ places, providers, value, onChange, fixed, still = true, mode }: { places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string }) {
+export function Picker({ places: given, providers, value, onChange, fixed, still = true, mode, problem, onElsewhere, onOpen }: { places: Place[]; providers?: Provider[]; value: Picked; onChange: (to: Picked) => void; fixed?: boolean; still?: boolean; mode?: string; /** Why the picked place has nothing to pick from, in place of its models. */ problem?: string; /** The conversation has begun, so it stays where it is: another place starts a new one there, and this is told which. */ onElsewhere?: (place: string) => void; onOpen?: () => void }) {
+  // Those that can be picked first.
+  const places = [...given.filter((p) => !p.off), ...given.filter((p) => p.off)];
   const narrow = useNarrow();
   const [step, setStep] = useState<"place" | "model" | "effort">("model");
   const [find, setFind] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const place = places.find((p) => p.id === value.place) ?? places[0]!;
+  const place = given.find((p) => p.id === value.place) ?? given[0]!;
   const { provider, model, effort } = settle(providers ?? [], value, fixed);
   const several = places.length > 1;
   /** A press says one part. What is right of it is settled here, once, so what is shown is what is handed on. Another place is handed on alone: what it has isn't known yet. */
@@ -97,7 +100,7 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
   const models = provider?.models.filter((m) => m.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
   // An effort the model takes by itself has no word in the button.
   const what = [model?.name ?? provider?.name, effort?.id ? effort.name : undefined].filter(Boolean).join(" ");
-  const label = [several && place.id !== places[0]!.id ? place.name : undefined, what].filter(Boolean).join(" · ") || place.name;
+  const label = [several && place.id !== given[0]!.id ? place.name : undefined, what].filter(Boolean).join(" · ") || place.name;
 
   /** Up and down within a column, left and right between them; in the search field only from its ends. */
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -132,9 +135,9 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
       align="start"
       className="pick"
       focus={() => search.current}
-      onOpenChange={(open) => open && (setStep("model"), setFind(""))}
+      onOpenChange={(open) => open && (setStep("model"), setFind(""), onOpen?.())}
       trigger={
-        <TrayButton on icon={provider?.icon ?? place.icon} label={several && place.id !== places[0]!.id ? place.name : what || place.name} aria-label={`Model: ${label}`} end={several && place.id !== places[0]!.id && what ? <span className="pick-what">· {what}</span> : undefined} />
+        <TrayButton on icon={provider?.icon ?? place.icon} label={several && place.id !== given[0]!.id ? place.name : what || place.name} aria-label={`Model: ${label}`} end={several && place.id !== given[0]!.id && what ? <span className="pick-what">· {what}</span> : undefined} />
       }
     >
       {(close) => (
@@ -142,7 +145,9 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
           <div className="pick-cols">
             {several && shows("place") && (
               <div className="pick-places" data-col role="group" aria-label="Where it runs">
-                {(fixed ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.offline ? "Offline" : undefined, off: p.offline }))}
+                {(fixed || onElsewhere ? [place] : places).map((p) => row(p.id, p.name, p.id === place.id, () => (p.id !== place.id && pick({ place: p.id }), setStep("model")), { icon: p.icon, end: p.off, off: !!p.off }))}
+                {onElsewhere && <div className="menu-label">New conversation on</div>}
+                {onElsewhere && places.filter((p) => p.id !== place.id).map((p) => row(p.id, p.name, false, () => (onElsewhere(p.id), close()), { icon: p.icon, end: p.off, off: !!p.off }))}
               </div>
             )}
             {shows("model") && (providers?.length ?? 0) > 1 && (
@@ -157,7 +162,7 @@ export function Picker({ places, providers, value, onChange, fixed, still = true
                   <Icon name={Search01Icon} size={16} />
                   <input ref={search} value={find} placeholder="Search models" aria-label="Search models" autoComplete="off" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Enter" && models[0] && still && (pick({ place: place.id, provider: provider!.id, model: models[0].id }), models[0].efforts ? setStep("effort") : close())} />
                 </label>
-                {!providers ? <p className="pick-none">Asking {place.name}</p> : provider?.problem ? <p className="pick-none">{provider.name}: {provider.problem}</p> : !models.length && <p className="pick-none">{find ? "No model matches." : "No models to pick from."}</p>}
+                {!providers ? <p className="pick-none">{problem ?? `Asking ${place.name}`}</p> : provider?.problem ? <p className="pick-none">{provider.name}: {provider.problem}</p> : !models.length && <p className="pick-none">{find ? "No model matches." : "No models to pick from."}</p>}
                 {!provider?.problem && models.map((m) => row(m.id, m.name, m === model, () => (pick({ place: place.id, provider: provider!.id, model: m.id }), m.efforts ? setStep("effort") : close()), { icon: provider!.icon, off: !still }))}
               </div>
             )}

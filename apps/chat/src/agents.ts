@@ -10,7 +10,7 @@
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
 import type { ExperimentalHost } from "../../../packages/sdk/src/experimental-hosts";
 import { keep, kept } from "alto-ui/kept";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** One answer from the model, one thing a person wrote, or one thing the agent's program put in. @assistant-ui/trajectory's, by its readers: read from there once it is released with it. */
 export interface Message {
@@ -174,10 +174,13 @@ export function useStartHosts(hosts: Host[]): Host[] {
 }
 const NONE: Host[] = [];
 /** What can be started on `host`: as it answers, and until then as it answered last time, in this browser. None while neither is there, or, with Alto's words for it, where Chat may not ask. */
-export function useAgents(host: string): { all?: Agent[]; refused?: string } {
-  const { data, status, message } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => s.agents(host, tell), host);
+export function useAgents(host?: string): { all?: Agent[]; refused?: string } {
+  const { data, status, message } = useAnswer<{ agents: Agent[]; asking?: true }>((s, tell) => (host ? s.agents(host, tell) : () => {}), host ?? "");
   const known = data && !(data.asking && !data.agents.length) ? data.agents : undefined;
-  useEffect(() => void (known && keep(`agents:${host}`, known)), [known, host]);
+  useEffect(() => void (host && known && keep(`agents:${host}`, known)), [known, host]);
+  useEffect(() => void (host && (status === "ended" ? refuse(host, message ?? "") : data && refuse(host))), [status, !!data, message, host]);
+  // Without a computer there is nothing to ask.
+  if (!host) return {};
   return status === "ended" ? { refused: message ?? "" } : { all: known ?? kept<Agent[]>(`agents:${host}`) };
 }
 /** Who reads a conversation now, by its computer and id: the list and the open one share one line to the computer. */
@@ -204,6 +207,39 @@ function readThread(s: Source, host: string, id: string | undefined, hear: (now:
     if (!mine.hear.size) (mine.end(), reading.delete(key));
   };
 }
+/**
+ * The computers that refused to be asked what they can start (their program is too old, reading isn't allowed there),
+ * each with Alto's words for why: kept in this browser, so one known to refuse is grey in the menu before it is picked
+ * again. One that answers since is taken off.
+ */
+let refusals: Record<string, string> = kept<Record<string, string>>("refused") ?? {};
+const refusedHeard = new Set<() => void>();
+function refuse(host: string, why?: string) {
+  if (refusals[host] === why) return;
+  const { [host]: _, ...rest } = refusals;
+  refusals = why === undefined ? rest : { ...rest, [host]: why };
+  keep("refused", refusals);
+  refusedHeard.forEach((hear) => hear());
+}
+export const useRefused = (): Record<string, string> => useSyncExternalStore((hear) => (refusedHeard.add(hear), () => void refusedHeard.delete(hear)), () => refusals);
+/** Asks those again, as the menu opens: what made one refuse may be put right since. */
+export function askRefusedAgain() {
+  void source?.then((s) => {
+    for (const host of Object.keys(refusals)) {
+      let done = false;
+      let end: (() => void) | undefined;
+      end = s.agents(host, (now) => {
+        if (now.status === "loading" || done) return;
+        done = true;
+        refuse(host, now.status === "ended" ? (now.message ?? "") : undefined);
+        // Its answer may come before `agents` has given what ends it.
+        queueMicrotask(() => end?.());
+      });
+      if (done) end();
+    }
+  });
+}
+
 /** A conversation on `host`, live: the newest without `id`. */
 export const useThread = (host: string, id?: string): Watched => useAnswer<Thread>((s, tell) => readThread(s, host, id, tell), `${host} ${id}`);
 
@@ -225,14 +261,26 @@ export interface Remote {
 export function useRemote(hosts: Host[]): Remote[] {
   const [all, setAll] = useState<Record<string, Omit<Remote, "host">[]>>({});
   const lines = useRef(new Map<string, () => void>()).current;
+  /** Those whose line ended for good: asked again once they no longer refuse (useRefused), so one that was updated or allowed comes back by itself. */
+  const ended = useRef(new Set<string>()).current;
   const online = hosts.filter((h) => h.online).map((h) => h.id).join(" ");
+  const refusing = Object.keys(useRefused()).sort().join(" ");
+  // What made one refuse may be put right while the person was away.
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && askRefusedAgain();
+    addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => (removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
+  }, []);
   useEffect(() => {
     let gone = false;
     void source?.then((s) => {
       if (gone) return;
       const ids = online.split(" ").filter(Boolean);
+      const still = refusing.split(" ");
       for (const [id, end] of [...lines]) {
-        if (ids.includes(id)) continue;
+        if (ids.includes(id) && !(ended.has(id) && !still.includes(id))) continue;
+        ended.delete(id);
         end();
         lines.delete(id);
         setAll(({ [id]: _, ...rest }) => rest);
@@ -240,14 +288,17 @@ export function useRemote(hosts: Host[]): Remote[] {
       for (const id of ids) {
         if (lines.has(id)) continue;
         const put = (rows: Omit<Remote, "host">[]) => setAll((now) => ({ ...now, [id]: rows }));
+        /** It ended for good: the menu has it grey with why, and it is asked again from there. */
+        const over = (now: Answer<unknown>) => now.status === "ended" && (ended.add(id), refuse(id, now.message ?? ""));
         // While it is asked, again too, the rows stay as they were.
-        if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || put(now.data ? now.data.threads.map((thread) => ({ thread })) : [])));
+        if (s.threads) lines.set(id, s.threads(id, (now) => now.status === "loading" || (over(now), put(now.data ? now.data.threads.map((thread) => ({ thread })) : []))));
         else
           lines.set(
             id,
             readThread(s, id, undefined, (now) => {
               const { data } = now;
               if (now.status === "loading") return;
+              over(now);
               if (!data?.id) return put([]);
               // Its time is its newest message's, where the computer says one: never the moment this page saw it.
               put([{ newest: true, thread: { id: data.id, title: data.title, harness: data.harness, status: data.status, at: data.messages.findLast((m) => m.at)?.at } }]);
@@ -256,7 +307,7 @@ export function useRemote(hosts: Host[]): Remote[] {
       }
     });
     return () => void (gone = true);
-  }, [online]);
+  }, [online, refusing]);
   useEffect(() => () => (lines.forEach((end) => end()), lines.clear()), []);
   return hosts.flatMap((host) => (all[host.id] ?? []).map((row) => ({ host, ...row })));
 }
