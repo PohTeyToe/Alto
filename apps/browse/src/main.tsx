@@ -26,7 +26,12 @@ import { addsLocations, allAnswered, appsOf, ASKS, awaited, backTo, byTab, choic
 import { LookFields, LookPicture } from "alto-ui/kit/folder-look";
 import { Side, SideTabs } from "./side";
 import { Picture } from "alto-ui/app-info";
-import { BrowseContext, filterOn, kindOnly, KindTabs, COLUMNS, DRAG, dragged, NewItems, PAGE_SIZES, Pane, placeIcon, ShowItems, TableFoot, useBrowse, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
+import { BrowseContext, placeIcon, useBrowse, WIDE, type Browse, type Had, type View } from "./browse-context";
+import { KindTabs } from "./cards";
+import { DRAG, dragged, Pane, type Dragged } from "./pane";
+import { TableFoot } from "./table";
+import { COLUMNS, PAGE_SIZES, type PageSize, type TableColumns } from "./table-columns";
+import { filterOn, kindOnly, NewItems, ShowItems } from "./view-menus";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -118,7 +123,7 @@ const sideOf = (of: keyof typeof SCROLLS) => (of === "across" ? "scrollLeft" : "
 type Scrolled = Partial<Record<keyof typeof SCROLLS, number>>;
 const scrollers = () => (Object.keys(SCROLLS) as (keyof typeof SCROLLS)[]).map((of) => [of, document.querySelector(SCROLLS[of])] as const);
 
-/** The files open in the right panel, and its tabs by when each was last shown (pane.tsx Browse). */
+/** The files open in the right panel, and its tabs by when each was last shown (browse-context.ts Browse). */
 interface Beside {
   tabs: FileEntry[];
   shown: string[];

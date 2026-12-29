@@ -1,4 +1,4 @@
-// What a file is like, at the top of its Info: the file itself, live in its own app, only to see (pane.tsx LiveFile). On the
+// What a file is like, at the top of its Info: the file itself, live in its own app, only to see (live-file.tsx). On the
 // colors of its app's icon, as an app's sandbox is (alto-ui/app-info/sandbox).
 import { ReloadIcon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
 import { AppPicture } from "alto-ui/app-info";
@@ -6,7 +6,9 @@ import { Ground, useSeen } from "alto-ui/app-info/sandbox";
 import { IconButton } from "alto-ui/kit";
 import { useRef, useState } from "react";
 import { opensHere, roleOf, type FileEntry } from "./files";
-import { Glyph, LiveFile, useBrowse } from "./pane";
+import { useBrowse } from "./browse-context";
+import { Glyph } from "./entry-parts";
+import { LiveFile } from "./live-file";
 
 /** A file as it is now, at `address` (files.ts seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
 export function FilePreview({ entry, address }: { entry: FileEntry; address: string }) {
