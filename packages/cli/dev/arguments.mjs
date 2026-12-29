@@ -23,7 +23,7 @@ export function die(message) {
   process.exit(1);
 }
 
-/** What `--version` printed when these commands were a script of their own (scripts/alto.mjs): Alto's version. */
+/** Alto's version, as `--version` printed it when these commands ran on their own. */
 const CLI_VERSION = "0.0.1";
 
 const USAGE =

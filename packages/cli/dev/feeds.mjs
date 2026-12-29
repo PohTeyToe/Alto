@@ -7,10 +7,9 @@ import { die, pathArg } from "./arguments.mjs";
 import { readJson } from "./private-files.mjs";
 import { isBuild } from "./releases.mjs";
 
-// --- Publishing updates (see packages/app-bundle/src/swbn/updates.ts for the format)
+// --- Publishing updates (see parseUpdateManifest for the format)
 
-// packages/app-bundle/src/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
-// orders them.
+// compareReleases orders builds by the integer alto.build. "version" is display text.
 
 export const label = (e) => releaseLabel(asRelease(e));
 
@@ -49,8 +48,8 @@ export function keepCount(value) {
  * this folder), and deletes the bundles of the entries it drops, unless a
  * feed in the same folder still lists them (promote shares bundles across
  * channels). Only bundles in the feed's own folder are deleted. Clients only
- * ever take a build above the one they run, but an app its host serves
- * (workers/dashboard/src/apps/bundles/hosted.ts) reads its build's file by range: a session open as a
+ * ever take a build above the one they run, but a hosted app reads its
+ * build's file by range (readHosted). A session open as a
  * new build lands, or an app whose updates are ask or off, can't read what it
  * hadn't cached once its build's file is gone. The publish scripts keep 2.
  */

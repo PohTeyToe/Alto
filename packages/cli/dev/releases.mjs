@@ -53,8 +53,7 @@ export function wbnManifest(wbn, reader) {
 }
 
 /**
- * Refuses a manifest whose alto.build or alto.minimumBuild Alto would refuse (release.ts): before anything is
- * signed, as the sandbox would after.
+ * Checks alto.build and alto.minimumBuild before signing, as the sandbox does after signing.
  */
 export function checkBuilds(json, where) {
   const build = platformFields(json)?.build;
@@ -137,9 +136,9 @@ function counterBuild(did, own) {
 
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
- * host, so no server of Alto's learns which app runs (packages/app-bundle/src/swbn/did-fetch.ts). Refuses a host that doesn't send
- * the header; warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
- * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
+ * host (browserDidFetch), so no server of Alto's learns which app runs. Refuses a host that doesn't send
+ * the header and warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
+ * minimumBuild, buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
  */
 export async function checkDidCors(did) {
   const parsed = parseDid(did);

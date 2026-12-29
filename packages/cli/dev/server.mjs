@@ -50,7 +50,7 @@ export function coalesce(task, ms) {
  * GET /events a stream that names each new build (and each failed one). Both need the key as a bearer token; a wrong or
  * missing one gets 401. The page fetches them straight from its own origin, so they answer CORS for the shell origins
  * in `origins` only (with Chrome's private network preflight). A Host other than this computer's name for the port is
- * refused (DNS rebinding). Safari can't fetch them from an https page: it gets safari-bridge.mjs's window instead.
+ * refused (DNS rebinding). Safari can't fetch them from an https page. It gets a window from serveSafariBridge.
  */
 export function devServer(port, key, origins) {
   const clients = new Set();

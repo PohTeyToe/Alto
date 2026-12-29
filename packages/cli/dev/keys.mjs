@@ -7,8 +7,7 @@ import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { configDir } from "../src/config.ts";
 import { die, pathArg, typedIn } from "./arguments.mjs";
 
-// --- Signed bundles: packages/app-bundle/src/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
-// (imported above)
+// --- Signing keys and app DIDs
 
 /** Extracts Alto's PublicKey ({ type: "p384" | "ed25519", raw }) from a Node private key. */
 export function publicKeyOf(privateKey) {
@@ -44,8 +43,8 @@ function writeKey(file) {
 }
 
 /**
- * Signs a .wbn as `id` with the app's signBundle (packages/app-bundle/src/swbn/integrity.ts): every file hashed in
- * the bundle, so it loads by range from any static host that answers Range requests.
+ * Signs a .wbn as `id` with the app's signBundle (imported as signApp). It hashes each file in the
+ * bundle so it loads by range from any static host that answers Range requests.
  */
 export async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");

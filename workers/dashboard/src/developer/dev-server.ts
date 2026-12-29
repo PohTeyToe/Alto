@@ -1,7 +1,6 @@
-// The connection to `alto dev` on this computer (packages/cli/dev/commands.mjs devServer), for the dev page
-// (pages/dev-run.tsx, developer/dev-run.ts): http://127.0.0.1:<port>, with the link's key as a bearer token. GET /events
-// names each new build, GET /bundle.wbn is the build. The page fetches them itself; Chrome asks once to let the site
-// reach devices on this computer and network.
+// The dev page connects to `alto dev` (devServer) on this computer at http://127.0.0.1:<port>, using the link's
+// key as a bearer token. GET /events names each new build and GET /bundle.wbn is the build. The page fetches
+// them itself. Chrome asks once to let the site reach devices on this computer and network.
 
 /** A dev link's port on this computer and alto dev's key for it (32 bytes, base64url). */
 export interface DevLink {

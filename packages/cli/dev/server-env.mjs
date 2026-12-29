@@ -11,7 +11,7 @@ import { findBuilt, pack } from "./build-output.mjs";
 import { readKey, resolveDid } from "./keys.mjs";
 import { declaredDid, wbnManifest } from "./releases.mjs";
 
-// --- Server secrets (workers/cloud/apps/deployment/secrets.ts)
+// --- Server secrets
 
 /**
  * The server env of a Next.js app's .env files (all but NEXT_PUBLIC_*), read with the app's own @next/env, the loader
@@ -67,8 +67,8 @@ function dotenv(file) {
 }
 
 /**
- * Uploads the app server's env (workers/cloud/apps/deployment/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
- * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
+ * Uploads the app server's env as JSON and a payload naming its SHA-256 signed with the app's key.
+ * Uses --key or the key Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
  * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the Alto cloud;
  * for any other host (a personal one) name it. The cloud replaces what it had and answers which names that removed.
  * An env with no secret in it (a wrong file, only NEXT_PUBLIC_* names) is refused: --clear empties the set.

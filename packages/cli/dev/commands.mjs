@@ -1,19 +1,18 @@
-// The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: arguments.mjs,
-// `alto push --help`, the one list of them and their flags): sign apps, push them to a running Alto or serve them to
-// one in dev mode. The CLI runs them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this
-// file from source, with the app's own signing code (packages/app-bundle/src/swbn). Machines without this repo get the whole CLI as one file with that
-// code built in and no dependencies (bundleCli):
+// The Alto CLI's developer commands sign apps, push them to a running Alto or serve them in dev mode.
+// `alto push --help` lists the commands and their flags. runDevTool chooses which copy runs. In an Alto
+// checkout it runs devCommand from source with the app's own signing code. Elsewhere bundleCli supplies
+// the whole CLI in one file with that code built in and no dependencies.
 //   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the Alto repo), then dist/ (or build/, out/,
-// or the folder itself) is packed into a .wbn and signed in its own sections (swbn/integrity.ts signBundle).
+// or the folder itself) is packed into a .wbn and signed in its own sections (signBundle).
 // An app's identity is a DID: the key's own did:key by default, or a
 // did:web / did:plc whose DID document lists the key. `push` signs with a
 // key kept per folder in ~/.config/alto/keys/, so the app keeps its
 // did:key, origin and data across pushes.
 //
-// Every bundle signed here has a build (alto.build; packages/app-bundle/src/swbn/release.ts): a copy runs no build
+// Every bundle signed here has a build (alto.build). A copy runs no build
 // below its floor, and a build number names one bundle. A manifest's own build stays; one without gets the next:
 // publish takes 1 + the highest its live feeds and --out list, sign the same from the feeds the manifest names (else
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
@@ -47,12 +46,10 @@ import { DEFAULT_SITE, OLD_SITE, siteOf } from "../src/site.ts";
 import { isDisplayVersion, MAX_BUILD } from "../../app-bundle/src/swbn/release.ts";
 
 /**
- * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
- * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout),
- * this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
- * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
- * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
- * there, and the token comes from the flag, $ALTO_TOKEN or the folder the command runs in (findToken).
+ * The Alto repo these commands look in for .alto-token, Vite and the Next adapter. When devCommand runs
+ * from source (an Alto checkout), the repo is three folders up.
+ * The one-file CLI looks one folder up from its own directory. In an install this keeps the search inside
+ * the install. If there's no repo there, findToken still checks the flag, $ALTO_TOKEN and the working folder.
  */
 const repo = (() => {
   const file = fileURLToPath(import.meta.url);
@@ -203,7 +200,7 @@ async function packCmd(target, opts) {
 
 /**
  * What publish says when the built manifest has no version: the file to put it in. A manifest the source lacks is the
- * build's own (packages/sdk/src/build/default-manifest.ts: the alto() Vite plugin's or withAlto's), which the next build writes
+ * build's own (defaultManifest in the alto() Vite plugin or withAlto), which the next build writes
  * again, so there the app gets one to edit: public/manifest.webmanifest, which both take instead.
  */
 function noVersion(dir, { path, json }) {
@@ -260,7 +257,7 @@ async function publish(target, opts) {
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
   const { floor, feeds = [] } = (await checkDidCors(did)) ?? {};
-  // Copies follow the DID document's feed (identity.ts followedFeed): alto.update only when it names none.
+  // Copies follow the DID document's feed (followedFeed). They use alto.update only when it names none.
   if (feeds.length && update !== undefined && feeds[0] !== update) {
     console.error(printable(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`));
   }
@@ -300,7 +297,7 @@ async function publish(target, opts) {
   writeFileSync(out, signed);
 
   list.versions = sortEntries([
-    // hash: the bundle's hash (verify.ts bundleHash), so the Alto cloud can use a copy it holds.
+    // hash: the bundle's hash (bundleHash), so the Alto cloud can use a copy it holds.
     { version, build, src: file, hash: await innerHash(signed) },
     ...list.versions.filter((v) => !sameEntry(v, { version, build })),
   ]);
@@ -572,8 +569,8 @@ function gitSetupFor(raw) {
   }
   if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_SITE}.`);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to Alto over https (or http to this machine).");
-  // The CLI that runs now, as git will run it: the script node started (this file is a module of it), by the install's
-  // own path, which every update keeps, not the folder of the release it is now (edition.ts), which a later one deletes.
+  // Give git the path to the CLI that Node started. installedDir finds the stable install path
+  // because a later update can delete the current release folder.
   const cli = installedDir(realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url)));
   const helper = `!${shellQuote(nodePath())} ${shellQuote(cli)} git-credential --origin ${shellQuote(u.origin)}`;
   const key = `credential.${u.origin}`;

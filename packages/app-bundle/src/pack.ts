@@ -142,7 +142,7 @@ function layout(files: PackFile[], add: (url: string, headers: Record<string, st
 
 /**
  * The .wbn `wbn` with its manifest's alto.build set to `build`, for a signer that gives each bundle it signs a build
- * (packages/cli/dev/commands.mjs, the Dev page, an unsigned bundle signed here; swbn/release.ts). Only a bundle packFiles wrote
+ * (the CLI's stamped helper, the Dev page, an unsigned bundle signed here). Only a bundle packFiles wrote
  * (every file, its directory alias) is rewritten, so nothing else in it changes. undefined for any
  * other, or one without a manifest.
  */
