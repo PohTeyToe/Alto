@@ -34,7 +34,7 @@ interface GuestFacet {
   writes: number;
   heard: number;
   billed: number;
-  /** The sockets pages have open on it, as it says (runtime.ts #tellOpen). */
+  /** The sockets pages have open on it, as it says (runtime/facet/platform.ts #tellOpen). */
   sockets: number;
   /** A call into it failed as if it had ended itself ("cut"), or with another error: it may have gone with it. */
   gone?: "cut" | "failed";

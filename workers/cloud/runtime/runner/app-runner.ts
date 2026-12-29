@@ -267,7 +267,7 @@ type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: nu
 /** What a file's grant store answers an agent's token request (AppRunner platformAgentRedeem, platformAgentRefresh). */
 type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; refresh: string };
 
-/** The answer to a write over the storage quota (runtime.ts sealCtx) that the app didn't catch: the platform's code. Undefined for another error. */
+/** The answer to a write over the storage quota (runtime/facet/storage.ts sealCtx) that the app didn't catch: the platform's code. Undefined for another error. */
 function storageFull(e: unknown): Response | undefined {
   const message = e instanceof Error ? e.message : String(e);
   if (message.startsWith("guest-fast: ")) return fail("guest-fast", message.slice("guest-fast: ".length), 429);
@@ -373,7 +373,7 @@ export interface Purged {
 
 /** How long until Alto tells someone again that a write in this file was refused (platformRefused). */
 const REFUSED_AGAIN_MS = 20_000;
-/** `before`: the database's size once a scheduled write was refused and its transaction had ended (runtime.ts sealCtx). Attachments and older runtimes leave only `true`. */
+/** `before`: the database's size once a scheduled write was refused and its transaction had ended (runtime/facet/storage.ts sealCtx). Attachments and older runtimes leave only `true`. */
 type RefusalMarker = true | { before: number };
 
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
@@ -1281,7 +1281,7 @@ export class AppRunner extends DurableObject<Env> {
   #guestTries = 0;
   /**
    * Asks for what brings it over what it holds, and as much again as it used since it last asked. Not answered, it goes on
-   * with what it has: then it writes nothing, says so (runtime.ts GUEST_FAST), and asks again soon. `extra`: on top of that.
+   * with what it has: then it writes nothing, says so (runtime/facet/storage.ts GUEST_FAST), and asks again soon. `extra`: on top of that.
    */
   #guestAsk(extra = 0): Promise<void> {
     return (this.#guestAsking ??= (async () => {
@@ -2877,7 +2877,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The one way to the app's code: every call into it goes through here (#withFacet), so nothing starts or reaches the
    * facet of a file that may not run (#mayRun) or a build its publisher no longer signs (#keysHold). What reaches a
-   * running facet without its supervisor asks here first, once a minute (runtime.ts #whenAttached, platformAttach).
+   * running facet without its supervisor asks here first, once a minute (runtime/facet/platform.ts #whenAttached, platformAttach).
    */
   async #facet(): Promise<FacetStub> {
     const early = this.#secretsEarly();
@@ -3022,7 +3022,7 @@ export class AppRunner extends DurableObject<Env> {
           throw unread(e);
         }
       });
-      // With an update due, the constructor has its room too, for this start alone (runtime.ts ROOM_MS).
+      // With an update due, the constructor has its room too, for this start alone (runtime/facet/platform.ts ROOM_MS).
       const room = this.#updateDue(running) ? this.#updateRoom(running) : 0;
       return { class: worker.getDurableObjectClass(meta.className, { props: { room, at: Date.now(), ...(isGuest(meta.owner) ? this.#guestStarts() : {}) } }) };
     });
@@ -3371,7 +3371,7 @@ export class AppRunner extends DurableObject<Env> {
     })().catch(() => {});
   }
 
-  /** The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (runtime.ts #wrote): no request of theirs passes here. */
+  /** The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (runtime/facet/platform.ts #wrote): no request of theirs passes here. */
   async platformChanged(writes: unknown, heard?: unknown, billed?: unknown, nth?: unknown): Promise<void> {
     if (typeof writes !== "number" || !this.#deliverable()) return;
     this.#guestWrote(nth, writes, typeof heard === "number" ? heard : undefined, typeof billed === "number" ? billed : undefined);
@@ -3425,7 +3425,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's; an
    * update is measured as it ends, #measureUpdate). __altoSize runs in its facet, on a prototype app code can't change
-   * (runtime.ts wrap). The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
+   * (runtime/facet/platform.ts wrap). The quota itself is the facet's (runtime/facet/storage.ts sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
    * (assistant-ui/alto#69).
    */
@@ -3537,7 +3537,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
   #refusedTold = new Map<string, number>();
-  /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
+  /** The runtime's word (runtime/facet/storage.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
   async platformRefused(what: unknown, caller: unknown, scheduled = false, attachment = false, before?: unknown): Promise<void> {
     const meta = this.#meta();
     // A guest has no Home that hears it, nor an Inbox: their app says it. Their other drafts may hold less by now.
@@ -4879,7 +4879,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Closes WebSockets in the facet (runtime.ts tags each with its person and grant), in a call of its own: never
+   * Closes WebSockets in the facet (runtime/facet/platform.ts tags each with its person and grant), in a call of its own: never
    * behind onAccess, which may throw. A file in Trash runs nothing: its facet ended with its sockets (#trashCall).
    */
   async #closeSockets(fn: (facet: FacetStub) => Promise<unknown>) {
@@ -5881,7 +5881,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * A request from the open web (AppEntry #atAddress: no platform sign-in). It reaches the app's fetch() only when the
    * owner opened this file and the running build declares alto.openWeb; anything else gets the same 401 as before.
-   * It carries no identity header, so the app sees nobody the platform vouches for (runtime.ts: caller() is
+   * It carries no identity header, so the app sees nobody the platform vouches for (runtime/facet/environment.ts: caller() is
    * { roles: [], web: true }), and Authorization arrives untouched for the app to check. The body streams through
    * up to the build's alto.openWeb.maxBody.
    */
