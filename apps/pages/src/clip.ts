@@ -170,14 +170,22 @@ const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s
 const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
 const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const spaces = (indent: string) => indent.replace(/\t/g, "  ");
-/** Escape these lines inside a to-do so a blank line or a nested list can still end it. */
-const endsTodo = (line: string) =>
+/** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
+const endsItem = (line: string) =>
   !line.trim() ||
   ROW.test(line) ||
   DIVIDER.test(line) ||
   FENCE.test(line) ||
   /^\s*\$\$/.test(line) ||
   (line.includes("|") && ruled(line));
+
+/** Lines as one block, or as several where one can't hold them all: `rest` is what the others are. */
+function held(kind: Kind, lines: string[], rest: Kind, more?: { checked?: boolean; indent?: number }): Loose[] {
+  const whole = loose(kind, fromMarkdown(lines.join("\n")), more);
+  if (whole.text.length <= MAX.text || lines.length === 1) return [whole];
+  const half = lines.length >> 1;
+  return [...held(kind, lines.slice(0, half), rest, more), ...held(rest, lines.slice(half), rest)];
+}
 
 /** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
@@ -244,34 +252,34 @@ export function fromText(text: string): Loose[] {
     }
     const row = ROW.exec(line);
     const head = /^(#{1,6})\s+(.*)$/.exec(line);
-    const quote = /^>\s?(.*)$/.exec(line);
     if (DIVIDER.test(line)) add({ kind: "divider", text: "" }, i);
     else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)), i);
     else if (row) {
       const kind = row[4] ? "todo" : row[3] ? "number" : "bullet";
       const indent = spaces(row[1]!);
       const words = [row[5]!];
+      // Its other lines stand under its text: two spaces in after "- ", three after "1. ", or a tab.
+      const prefix = indent + " ".repeat(row[3] ? row[3].length + 2 : 2);
+      // Some write up to four spaces after the marker, and the other lines as far in.
+      const gap = /^\s*(?:[-*+]|\d+[.)])( {2,4})(?! )/.exec(line)?.[1]!.length ?? 1;
       let j = i + 1;
-      if (kind === "todo") {
-        const prefix = indent + "  ";
-        for (; j < lines.length; j++) {
-          const raw = lines[j]!;
-          const next = raw.startsWith(prefix) ? raw : raw.replace(/^[ \t]+/, spaces);
-          if (!next.startsWith(prefix) || endsTodo(next) || startsTable(j)) break;
-          const more = next.slice(prefix.length);
-          words.push(more.startsWith("\\") && endsTodo(more.slice(1)) ? more.slice(1) : more);
-        }
+      for (; j < lines.length; j++) {
+        const raw = lines[j]!;
+        const next = raw.startsWith(row[1]! + "\t") ? prefix + raw.slice(row[1]!.length + 1) : raw.startsWith(prefix) ? raw : raw.replace(/^[ \t]+/, spaces);
+        if (!next.startsWith(prefix) || endsItem(next) || startsTable(j)) break;
+        const more = next.slice(prefix.length).replace(new RegExp(`^ {0,${gap - 1}}`), "");
+        words.push(more.startsWith("\\") && endsItem(more.slice(1)) ? more.slice(1) : more);
       }
-      add(
-        loose(kind, fromMarkdown(words.join("\n")), {
-          checked: row[4]?.toLowerCase() === "x",
-          indent: Math.floor(indent.length / 2),
-        }),
-        i,
-      );
+      const more = { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(indent.length / 2) };
+      for (const made of held(kind, words, "text", more)) add(made, i);
       i = j - 1;
-    } else if (quote) add(loose("quote", fromMarkdown(quote[1]!)), i);
-    else add(loose("text", fromMarkdown(line.trim())), i);
+    } else if (line.startsWith(">")) {
+      const said: string[] = [];
+      let j = i;
+      for (; j < lines.length && lines[j]!.startsWith(">"); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
+      for (const made of held("quote", said, "quote")) add(made, i);
+      i = j - 1;
+    } else add(loose("text", fromMarkdown(line.trim())), i);
   }
   return out;
 }
@@ -287,12 +295,14 @@ export function toText(blocks: Loose[]): string {
     .map((b, i) => {
       const indent = "  ".repeat(b.indent ?? 0);
       const text =
-        b.kind === "todo"
-          ? b.text.replace(
-              /\n([^\n]*)/g,
-              (_, line: string) => `\n${indent}  ${endsTodo(line) ? "\\" : ""}${line}`,
-            )
-          : b.text;
+        b.kind === "quote"
+          ? b.text.replaceAll("\n", "\n> ")
+          : LISTS.includes(b.kind)
+            ? b.text.replace(
+                /\n([^\n]*)/g,
+                (_, line: string) => `\n${indent}${b.kind === "number" ? "   " : "  "}${endsItem(line) ? "\\" : ""}${line}`,
+              )
+            : b.text;
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
       const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
