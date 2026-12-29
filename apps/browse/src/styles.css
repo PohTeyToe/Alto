@@ -283,9 +283,9 @@
   color: var(--ink-2);
 }
 
-/* The Default view: a file's card is an app's start page's (workers/dashboard/src/apps/start/start-pane.tsx). Alto has the file behind this page, on this page's own color, so the page is clear there. */
-body:has(.tiles.cards),
-:is(.panels, .panels-main):has(.tiles.cards) {
+/* The Default view: a file's card is an app's start page's (workers/dashboard/src/apps/start/start-pane.tsx). Alto has the file behind this page, on this page's own color, so the page is clear once one is there. */
+body:has(.big-sheet[data-shown]),
+:is(.panels, .panels-main):has(.big-sheet[data-shown]) {
   background: none;
 }
 .tiles.cards {
@@ -1016,7 +1016,7 @@ wbr {
   flex: none;
   gap: 10px;
   height: 56px;
-  padding: 0 8px;
+  padding: 0 calc(8px + var(--beside));
   color: var(--ink-2);
   font-size: 12px;
   line-height: 16px;

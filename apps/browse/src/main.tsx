@@ -844,7 +844,7 @@ function App() {
   const targetsWith = (host: string, targets: ReturnType<typeof moveTargets>) =>
     targets.map(({ folder, ...t }) => ({
       ...t,
-      media: folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : <Icon name={placeIcon({ at: "folder", host, folder: "" })} size={16} />,
+      media: folder ? <Picture src={folderPicture(folder, undefined, true)} size={16} /> : <Icon name={placeIcon({ at: "folder", host, folder: "" })} size={16} />,
     }));
   /** What a drag of it carries: nothing, for what can't move. */
   const carriedOf = (entry: Entry): Dragged[] =>

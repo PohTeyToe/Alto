@@ -177,9 +177,13 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
   const files = was.files.filter((f) => asked.has(f.host) || (f.host === "cloud" && coming.includes(f.app.did)));
   const keys = new Set(files.map((f) => f.key));
   const kept = next.hosts.map((h) => h.id).filter((h) => isAsked(next, h) && isWhole(was, h));
+  const { notDrawn } = next as { notDrawn?: string[] };
+  const { notDrawn: before } = was as { notDrawn?: string[] };
   return {
     ...next,
     silentDids: silent,
+    // `next` names only the apps of its own files.
+    ...((notDrawn || before) && { notDrawn: [...(notDrawn ?? []), ...(before ?? []).filter((did) => files.some((f) => f.app.did === did))] }),
     ...(kept.length ? { kept } : {}),
     files: [...next.files.filter((f) => !keys.has(f.key)), ...files],
     folders: [...next.folders.filter((d) => !asked.has(d.host)), ...was.folders.filter((d) => asked.has(d.host))],

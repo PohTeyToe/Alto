@@ -102,7 +102,7 @@ const fade = (id: string, tones: readonly string[]) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${tones.map((tone, i) => `<stop offset="${i / (tones.length - 1)}" stop-color="${tone}"/>`).join("")}</linearGradient>`;
 
 const pictures = new Map<string, string>();
-/** A location's picture: a drive, with an icon of where it is. Leave that out below about 32 pixels, as a folder's. */
+/** A location's picture: a drive, with an icon of where it is. Leave that out below about 32 pixels. */
 export function drivePicture(icon?: IconSvgElement): string {
   const mark = icon ? drawn(icon) : "";
   const key = `drive ${mark}`;

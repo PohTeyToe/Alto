@@ -231,8 +231,7 @@ export function useBrowse() {
 
 /** A location's drive, a folder, or an app's icon, which its files have too. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
-  // Too small a one has no room for its icon, and keeps its color.
-  if (entry.kind === "folder") return <Picture src={folderPicture(size < 32 ? { color: entry.folder.color } : entry.folder)} size={size} />;
+  if (entry.kind === "folder") return <Picture src={folderPicture(entry.folder, undefined, size < 32)} size={size} />;
   if (entry.kind === "location") return <Picture src={drivePicture(size < 32 ? undefined : (placeIcon({ at: "folder", host: entry.folder.host, folder: "" }) as IconSvgElement))} size={size} />;
   if (entry.kind === "app") return <AppPicture app={entry.app} size={size} />;
   if (entry.kind === "draft") return <AppPicture app={entry.draft} size={size} />;
@@ -2044,7 +2043,7 @@ function FolderPick({ entry, host, folder, unsaved }: { entry: Entry; host: stri
     </Menu>
   );
 }
-const TargetIcon = ({ folder }: { folder?: IndexedFolder }) => (folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : null);
+const TargetIcon = ({ folder }: { folder?: IndexedFolder }) => (folder ? <Picture src={folderPicture(folder, undefined, true)} size={16} /> : null);
 
 /** Things in the Info panel, each a press away from what `onPress` does. */
 const thingsOf = (index: FileIndex, entries: Entry[], onPress: (entry: Entry) => void): Thing[] =>
@@ -2282,14 +2281,12 @@ function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
   while (all[i]?.offsetTop === top) i += step;
   const next = all[i]?.offsetTop;
   if (next === undefined) return;
-  const left = from.offsetLeft;
-  let target: HTMLElement | undefined;
-  for (; all[i]?.offsetTop === next; i += step) {
-    if (all[i]!.offsetLeft > left) continue;
-    target = all[i];
-    if (step < 0) break;
-  }
-  return target;
+  // Its middle, as the kinds of things in one view don't start at the same edge.
+  const middle = from.offsetLeft + from.offsetWidth / 2;
+  const row: HTMLElement[] = [];
+  for (; all[i]?.offsetTop === next; i += step) row.push(all[i]!);
+  if (step < 0) row.reverse();
+  return row.findLast((one) => one.offsetLeft <= middle) ?? row[0];
 }
 
 /** The shape of what is on its way, in each view: as many as were here the last time, under a day or a kind when in that order. */
