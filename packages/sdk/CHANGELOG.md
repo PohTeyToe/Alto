@@ -9,7 +9,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 ## Unreleased
 
 - Breaking, types and answers that now say what Alto does:
-  - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links.
+  - `alto.shareFile()` takes no argument: Alto read none since it stopped making new links. An app that still passes
+    one no longer compiles against this version; built with an older one, it is answered as before.
   - `alto.checkForUpdate()` answers one of its statuses by name, and with `"held"` the `hosts` the new build would reach.
   - `alto.files.rename()` and `alto.files.folders.create()`, `rename()` and `move()` always answer the name or the folder,
     or reject: an answer from Alto Cloud that names neither rejects with `"unreachable"`.
