@@ -50,13 +50,19 @@ type Fit = { shares: number; away: number };
  * budget", however common "budget" is.
  */
 const better = (a: Fit, b: Fit) => (a.shares !== b.shares ? a.shares > b.shares : a.away < b.away);
-/** How far back from an entry's time its line is looked for. */
+/**
+ * Whether a line away from a point's time shares enough to be linked, for linkPoints and stampEntry alike: one word's
+ * weight, and more the farther it is. What doesn't is left out before lines are compared, so it can't stand in the way
+ * of a line that does.
+ */
+const enough = (fit: Fit) => fit.shares * 100 - fit.away >= 100;
+/** How far from an entry's time its line is looked for, before it and after it. */
 export const LINK_WINDOW_SECONDS = 30;
 
 /**
  * Links points to the line that shares the most words with them, among non-filler lines near their time that share
- * more than one word's weight; of lines that share as much, the nearest. Only entries `needsLink` picks are touched;
- * true when anything changed.
+ * enough; of lines that share as much, the nearest. Only entries `needsLink` picks are touched; true when anything
+ * changed.
  */
 function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Weigh, needsLink: (entry: SubjectsFile["timeline"][number]) => boolean) {
   let changed = false;
@@ -68,7 +74,7 @@ function linkPoints(file: SubjectsFile, segments: readonly Segment[], weigh: Wei
     for (const s of segments) {
       if (s.end < entry.at - LINK_WINDOW_SECONDS || s.start > entry.at + LINK_WINDOW_SECONDS || isFiller(s, weigh)) continue;
       const now = { shares: shared(target, lineWords(s), weigh), away: Math.abs(s.start - entry.at) };
-      if (now.shares > 1 && (!fit || better(now, fit))) [match, fit] = [s, now];
+      if (enough(now) && (!fit || better(now, fit))) [match, fit] = [s, now];
     }
     if (match && match.id !== entry.segmentId) {
       entry.segmentId = match.id;
@@ -103,16 +109,18 @@ export function stampEntry(segments: readonly Segment[], partial: Utterance | nu
   let fit: Fit = { shares: 0, away: 0 };
   for (let i = segments.length - 1; i >= 0 && segments[i]!.end >= Math.min(time, fallback) - LINK_WINDOW_SECONDS; i--) {
     const segment = segments[i]!;
-    if (isFiller(segment, weigh)) continue;
+    // Not a line said long after the time the model gave.
+    if (isFiller(segment, weigh) || (at !== undefined && segment.start > at + LINK_WINDOW_SECONDS)) continue;
     const now = { shares: target ? shared(target, lineWords(segment), weigh) : 0, away: Math.abs(segment.start - time) };
     const contains = segment.start - 1 <= time && time <= segment.end + 1;
+    // A point's line shares a word with it when it is said at its time, and enough when it isn't.
+    if (target && (contains ? now.shares === 0 : !enough(now))) continue;
     if (!best || better(now, fit) || (!better(fit, now) && contains)) [best, fit] = [segment, now];
   }
   if (target && partial && better({ shares: shared(target, contentWords(partial.text), weigh), away: Math.abs(partial.start - time) }, fit)) {
     return { at: partial.start };
   }
-  // A line that isn't at its time needs more than one word's weight, and more the farther it is.
-  if (!best || (target && fit.shares * 100 - fit.away < 100 && !(best.start - 1 <= time && time <= best.end + 1))) return { at: time };
+  if (!best) return { at: time };
   return { at: best.start, segmentId: best.id };
 }
 
