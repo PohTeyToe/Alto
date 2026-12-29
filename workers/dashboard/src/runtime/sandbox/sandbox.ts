@@ -1,5 +1,5 @@
 import { frameVisibility } from "./frame-visibility";
-import { drawsWith, leavesKeyboard, NOT_IN_PICTURE, PICTURE_FLAGS, quietAnswer } from "./picture";
+import { drawn, drawsWith, leavesKeyboard, NOT_DRAWN, NOT_IN_PICTURE, PICTURE_ALLOW, PICTURE_FLAGS, quietAnswer } from "./picture";
 import { openSettings } from "../../shell/settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "../../lib/apps";
 import { authorLine } from "../../lib/publisher";
@@ -995,7 +995,7 @@ function frameIn(
     frame.referrerPolicy = "no-referrer";
     frame.title = picture && opts.liveFile ? liveFileTitle(opts.liveFile, target) : target.name;
     if (picture) frame.tabIndex = -1;
-    frame.allow = picture ? "" : frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
+    frame.allow = picture ? PICTURE_ALLOW : frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
     box.append(frame);
     const liveFile = opts.liveFile && { ...opts.liveFile, did: target.bundleId };
     try {
@@ -1113,6 +1113,8 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         const f = await findFile(address.slice(SEE.length));
         if (!f) throw new CloudError("no-file", "That file is gone.");
         const { appId, liveFile } = fileShown(f);
+        // Its app's icon stays, which Browse has under it.
+        if (!drawn(f.app.bundleId)) return () => {};
         // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
         box.inert = !liveFile.actor;
         return showFileIn(box, appId, liveFile, on, true);
@@ -1231,6 +1233,10 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
   const app = await appForLaunch(appId);
   if (!app) {
     on.fail("Its app is gone.");
+    return () => {};
+  }
+  if (!drawn(app.bundleId)) {
+    on.fail(NOT_DRAWN);
     return () => {};
   }
   const embed: EmbedOf = { by: { did: `did:web:${location.hostname}`, name: PRODUCT_NAME }, selection: { get: () => null, subscribe: () => () => {} }, onSize: () => {}, role: "viewer" };

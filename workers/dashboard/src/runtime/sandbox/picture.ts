@@ -2,9 +2,21 @@
 // the sidebar, in Search, on a start page or in Info): its app runs, and only draws. Its frame gets what drawing takes
 // and nothing else, whichever app it is and whatever the person allowed it before. The rest answers "unavailable",
 // here only: nobody is asked, nothing is said to the person, and nothing is kept as a no.
+import { firstPartyDids, newApp } from "../../../app-moves";
 
 /** The sandbox flags of such a frame: no pages or tabs of its own, no downloads, no forms. */
 export const PICTURE_FLAGS = "allow-scripts allow-same-origin";
+
+/** What such a frame may use of the browser: nothing, and it is told by name to leave the keyboard alone. */
+export const PICTURE_ALLOW = "focus-without-user-activation 'none'";
+/** What showFileIn says of a file that has none. */
+export const NOT_DRAWN = "There is no picture of it. Open it to see it.";
+/**
+ * Whether files of the app with this DID have a picture: Alto's own apps' for now. Any app's can once a picture's token is
+ * a viewer's own and its page reaches only its origin and Alto's cloud. Until then another app's file shows what a card has
+ * before its picture, its app's icon.
+ */
+export const drawn = (did: string): boolean => !!newApp(firstPartyDids(did)[0]!);
 
 /** What such a frame may send. A message of a new kind is refused here until it is on this list. */
 const DRAWS: ReadonlySet<string> = new Set([

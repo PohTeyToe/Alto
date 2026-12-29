@@ -8,13 +8,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { accountNow, onAccount } from "../../lib/cloud";
 import type { LiveFile } from "../../lib/live-files";
+import { NOT_DRAWN } from "../../runtime/sandbox/picture";
 import { showFileIn } from "../../runtime/sandbox/sandbox";
 
 /** What a widget's card names its slot by: its icon's key on Home. */
 export const WIDGET_SLOT = "data-widget-slot";
 
-/** `shown`: its file is drawn. `failed`: it can't be (its app is gone, the file is, or its app says why). */
-export type WidgetState = "shown" | "failed";
+/** `shown`: its file is drawn. `still`: its app draws none (picture.ts drawn), so its icon stands for it. `failed`: it can't be (its app is gone, the file is, or its app says why). */
+export type WidgetState = "shown" | "still" | "failed";
 
 export interface FileWidget {
   /** Its icon's key on Home, which its card's slot carries. */
@@ -68,7 +69,7 @@ export function useLiveFile(box: RefObject<HTMLElement | null>, key: string, sho
     };
     void latest.current
       .show()
-      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed") }))
+      .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: (why) => say(why === NOT_DRAWN ? "still" : "failed") }))
       .then(
         (off) => (gone ? off() : (stop = off)),
         () => say("failed"),

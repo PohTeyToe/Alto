@@ -427,7 +427,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           {/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the
              pointer and for the focused card, the one Enter opens. Selected, it has Home's wash of blue and its thin edge. */}
           <span className="start-sheet relative aspect-[7/5] mb-2 pt-[11%] px-[19%] pb-0 flex overflow-hidden rounded-widget bg-muted [transition:background-color_150ms_ease-out] [.start-item:is(:hover,_:focus-within,_[data-menu])_&]:bg-hover [&.start-sheet]:[.start-item[data-selected]_&]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] outline outline-border [.start-item[data-selected]_&]:outline-[color-mix(in_srgb,var(--kit-blue)_30%,transparent)]" {...{ [WIDGET_SLOT]: address }}>
-            {can && preview !== "failed" ? (
+            {can && preview !== "failed" && preview !== "still" ? (
               // Until the file shows over it; its shimmer would go on in a page nobody sees.
               active && !preview && <span className="absolute inset-0 grid [&>.skeleton]:h-full"><Skeleton width="100%" radius={0} /></span>
             ) : (

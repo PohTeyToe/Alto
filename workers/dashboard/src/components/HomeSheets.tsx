@@ -79,7 +79,7 @@ export interface AppsItem {
    * it can't be shown (`state`). A folder's card lists what it holds (`rows`, the first few). The list
    * shows it as any icon.
    */
-  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; rows?: Pick<AppsItem, "key" | "name" | "ext" | "icon" | "appKey" | "folder">[] };
+  widget?: { size: "small" | "medium" | "large"; state?: "shown" | "still" | "failed"; rows?: Pick<AppsItem, "key" | "name" | "ext" | "icon" | "appKey" | "folder">[] };
 }
 
 /** An item's picture: its app's icon, a file's too; or a folder's, as Browse has it. */
@@ -209,6 +209,8 @@ export function AppGrid({ items, className = "", label = "Apps", drag: listDrag,
                     )
                   ) : widget.state === "failed" ? (
                     <span className={widgetSays}>{a.folder ? "Can't list what's in it" : "Can't show this file"}</span>
+                  ) : widget.state === "still" ? (
+                    <span className="grid place-self-center [--icon:48px]"><AppIcon name={a.name} icon={a.icon} appKey={a.appKey} /></span>
                   ) : (
                     widget.state !== "shown" && <Skeleton width="100%" height="100%" radius={0} />
                   )}
