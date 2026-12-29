@@ -14,7 +14,8 @@
 // Pure: home-sync.ts reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
 import { firstPartyDids, newApp, newDid } from "../../../app-moves";
-import type { HomePin, InstalledApp, SavedHome } from "../../lib/apps";
+import type { HomePin, SavedHome } from "./layout";
+import type { InstalledApp } from "../../apps/records/model";
 import { goneMark, onOwnHost } from "./home-icons";
 import { SLOTS, STARTERS, TUCKED, standInKeys, starterKey } from "../../lib/public-apps";
 import { parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";

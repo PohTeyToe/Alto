@@ -10,7 +10,10 @@
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.
 import { deviceId } from "../../account/account-resource";
-import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "../../lib/apps";
+import { WELCOME_FILE, pinKey, readHome, writeHome, type HomePin, type SavedHome } from "./layout";
+import { fromOtherDevice } from "../../apps/install/opened";
+import { invalidateApps, listApps, notifyAppsChanged, onAppsChanged } from "../../apps/records/store";
+import { movedFromOf, type AppSummary } from "../../apps/records/model";
 import { accountNow, loadAccount, onAccountChanged } from "../../account/session";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "../../lib/db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";

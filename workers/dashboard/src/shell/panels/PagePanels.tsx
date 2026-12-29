@@ -5,7 +5,9 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { FileName } from "../../components/FileName";
-import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../../lib/apps";
+import { listApps, onAppsChanged } from "../../apps/records/store";
+import { setAppsOrder } from "../home/actions";
+import type { AppSummary } from "../../apps/records/model";
 import { useAssistant } from "../../agents/assistant/assistant";
 import { mine } from "../../lib/brought";
 import { useStoreAccess } from "../../apps/catalog/catalog";

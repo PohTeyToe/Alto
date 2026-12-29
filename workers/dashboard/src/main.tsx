@@ -15,7 +15,7 @@ import { tryFiles } from "./lib/try-list";
 import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";
 import { notice } from "./lib/stale-chunks";
-import { listApps } from "./lib/apps";
+import { listApps } from "./apps/records/store";
 import { watchBrought } from "./lib/brought";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./runtime/permissions/unsaved";
