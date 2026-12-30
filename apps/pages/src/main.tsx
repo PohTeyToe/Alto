@@ -83,7 +83,7 @@ import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { AskField, type Asked } from "alto-ui/ask-field";
 import { Flag } from "alto-ui/flag";
 import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
-import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
+import { useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing, shortcutKey } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
@@ -1447,9 +1447,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
   const ask = (words: string, about: Asked = asking!) => {
     assistant.send(words, [quoted(about)]);
-    // Closed, it opens as its card, as from its button.
-    if (!assistant.state.open) setAssistantLook({ panel: false });
-    assistant.set({ open: true, news: false });
+    assistant.show();
     putAway();
   };
   /** Dictate starts the page again the first time (alto-ui/dictate): the line comes back after it, with its words and what it was about. */
@@ -1651,7 +1649,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       setAbout({ block: line, quote: plain(fromMarkdown(words)).replace(/\s+/g, " ").trim().slice(0, COMMENTS.quote) });
     } else if (k.kind === "templates") setTemplates("here");
     else if (k.kind === "link") (listed.reload(), setLinking(true));
-    else if (k.kind === "assistant") assistant.set({ open: true, news: false });
+    else if (k.kind === "assistant") assistant.show();
     else onMake({ parent: file });
   };
   const at = Math.min(row, found.length - 1);

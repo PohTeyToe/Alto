@@ -107,7 +107,7 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
   if (!open)
     return (
       <Tip label={asking ? "Needs your approval" : busy ? (app ? `${app} is working` : "Working") : name} side="left">
-        <AgentDots ref={bubble} pill looking={busy && !asking} className="chat-bubble" label={asking ? `${name}: needs your approval` : busy ? `${name}: working` : news ? `${name}: answered` : name} onClick={() => (setAssistantLook({ panel: false }), assistant.set({ open: true, slim: false, news: false }))}>
+        <AgentDots ref={bubble} pill looking={busy && !asking} className="chat-bubble" label={asking ? `${name}: needs your approval` : busy ? `${name}: working` : news ? `${name}: answered` : name} onClick={() => assistant.show()}>
           {(busy || news) && <span className="chat-news">{busy && !asking && <span className="spin chat-spin" />}</span>}
         </AgentDots>
       </Tip>

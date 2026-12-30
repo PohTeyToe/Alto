@@ -175,10 +175,16 @@ export abstract class Assistant {
     this.set({ files });
   }
 
-  /** Puts words with what is written, and what is `given` with them, and opens to go on there: closed, as its card. */
-  draft(words: string, given: Given[]) {
+  /** Opens it: closed, as its card, whatever it was left as elsewhere. Open, it stays the card or the panel it is. */
+  show() {
     if (!this.#state.open) setAssistantLook({ panel: false });
-    this.set({ words: [this.#state.words, words].filter(Boolean).join("\n\n"), files: [...this.#state.files, ...given], open: true, slim: false, news: false });
+    this.set({ open: true, slim: false, news: false });
+  }
+
+  /** Puts words with what is written, and what is `given` with them, and opens to go on there. */
+  draft(words: string, given: Given[]) {
+    this.set({ words: [this.#state.words, words].filter(Boolean).join("\n\n"), files: [...this.#state.files, ...given] });
+    this.show();
   }
 
   /** Sends what is written with what is attached, or only these words, with what is `given` with them. One message is answered at a time. */

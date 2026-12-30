@@ -176,7 +176,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
   /** Asks the assistant to write it another way: with those notes, which it may have added since the ones it knows. */
   const rewrite = (words: string) => {
     assistant.send(words, [written()]);
-    assistant.set({ open: true, news: false });
+    assistant.show();
   };
 
   /** Whether it worked. If not, the page says why. */
