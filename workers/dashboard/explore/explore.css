@@ -204,6 +204,15 @@ main {
   line-height: 20px;
   font-weight: 500;
 }
+/* Cards beside each other at the page's foot, each half of it, and one under another where two don't fit. */
+.ex-foot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-16);
+}
+.ex-foot > * {
+  min-width: 0;
+}
 /* Apps under a heading, in rows as the kit's list row is, two across where there is room. */
 .ex-rows {
   display: grid;

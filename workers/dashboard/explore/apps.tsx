@@ -1,9 +1,10 @@
 // The explore page's directory, after the design system's Explore and Catalog: "Today" and the date, three cards (./today.tsx),
-// then every app the store lists by name, as catalog rows under their categories, and Alto's video at the end. A press on
+// then every app the store lists by name, as catalog rows under their categories, and what Alto is beside its video at the end. A press on
 // an app's row opens its details in a sheet. Search is in the bar above.
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { App } from "./app-details";
 import { AppIcon } from "./app-icon";
+import { IdeaCard } from "./idea-card";
 import { IconButton, ListRow, Tooltip } from "./ds";
 import type { Strings } from "./strings";
 import { Today } from "./today";
@@ -47,7 +48,7 @@ export function Apps({ apps, lang, end, catalog, link, ...shows }: Shows & { app
       {shelves.map(({ key, ...shelf }) => (
         <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} {...(key === "coding" && { docs: link("/docs"), catalog })} />
       ))}
-      <VideoCard site={link("/explore").href} />
+      <VideoCard site={link("/explore").href} beside={<IdeaCard />} />
     </div>
   );
 }
