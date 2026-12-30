@@ -124,9 +124,10 @@ export class RunnerStorage {
       this.deps.kv().put(key, baseline ?? true);
       return;
     }
-    if (now - (this.deps.refusedTold().get(user) ?? 0) < REFUSED_AGAIN_MS) return;
-    if (this.deps.refusedTold().size > 1000) this.deps.refusedTold().clear();
-    this.deps.refusedTold().set(user, now);
+    const told = this.deps.refusedTold();
+    if (now - (told.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
+    if (told.size > 1000) told.clear();
+    told.set(user, now);
     await this.deps.drive(user).say(refusedText(what, user === meta.owner));
   }
 
