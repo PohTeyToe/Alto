@@ -27,7 +27,8 @@ heading and each item into editable blocks. For example, this creates two to-dos
 - [ ] Bread
 ```
 
-Bullets (`- `) and numbered lists (`1.`, `2.`, …) work too. Docs recognizes LF, CRLF, CR and the Unicode
+Bullets (`-`) and numbered lists (`1.`, `2.`, …) work too.
+Use a space or tab after each list marker and checkbox. Docs recognizes LF, CRLF, CR and the Unicode
 line and paragraph separators as line breaks. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
