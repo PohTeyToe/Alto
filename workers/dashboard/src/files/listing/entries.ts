@@ -45,7 +45,8 @@ export interface HomeFile {
   unplaced?: true;
   /** Its address on its host, /<owner's handle>/<folders>/<name>. */
   path?: string;
-  nameGap?: LiveWorkerEntry["nameGap"];
+  /** A cloud listing lacked the shared name or just its address. */
+  nameGap?: "title" | "path";
   /** Unsaved draft: exists on its host, not placed in Drive yet. */
   draft?: true;
   /** The user's own cloud file: somebody gave it that name, not its app's title or Alto's number. */
@@ -145,7 +146,7 @@ export const lastOpenedFirst = (a: HomeFile, b: HomeFile) => (b.at ?? 0) - (a.at
 
 /** What a host says of a file's storage, sharing and changes, whether or not its app is on this device. */
 const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "nameGap" | "size" | "openWeb" | "storage" | "shared" | "updated"> => ({
-  ...(e.nameGap && { nameGap: e.nameGap }),
+  ...("nameGap" in e && (e.nameGap === "title" || e.nameGap === "path") && { nameGap: e.nameGap }),
   ...(typeof e.size === "number" ? { size: e.size } : {}),
   ...(e.openWeb ? { openWeb: true as const } : {}),
   ...(typeof e.storage === "number" ? { storage: e.storage } : {}),
