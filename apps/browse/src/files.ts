@@ -373,23 +373,25 @@ export function dropsNot(entries: Entry[]): string {
   if (apps && apps < entries.length) return "Apps and files are deleted separately";
   return entries.length > 1 ? "These can't be deleted together" : "This can't be deleted";
 }
-/** Why these can't move at once (sharedTargets), in a few words. */
-export function movesNot(index: FileIndex, entries: Entry[]): string {
+/** The shared host of a movable selection, or why it cannot move. No destinations are needed to show the action. */
+export function moveSelection(index: FileIndex, entries: Entry[]): { host: string } | string {
   if (entries.some((e) => e.kind !== "file" && e.kind !== "folder")) return "Only files and folders can move";
-  const fixed = entries.find((e) => e.kind === "file" && !canMove(index, e.file));
-  return fixed ? `${fixed.name} can't be moved` : "These are in different locations";
-}
-
-/** Where several things may all move to: files and folders of one host, each the person's to move. Undefined where they can't. */
-export function sharedTargets(index: FileIndex, entries: Entry[]): { host: string; targets: ReturnType<typeof moveTargets> } | undefined {
   const hosts = new Set<string>();
   for (const e of entries) {
     if (e.kind === "folder") hosts.add(e.folder.host);
-    else if (e.kind === "file" && canMove(index, e.file)) hosts.add(e.file.host);
-    else return undefined;
+    if (e.kind === "file") {
+      if (!canMove(index, e.file)) return `${e.name} can't be moved`;
+      hosts.add(e.file.host);
+    }
   }
-  const [host, ...others] = hosts;
-  if (!host || others.length) return undefined;
+  const [host] = hosts;
+  return host && hosts.size === 1 ? { host } : "These are in different locations";
+}
+
+export function sharedTargets(index: FileIndex, entries: Entry[]): { host: string; targets: ReturnType<typeof moveTargets> } | undefined {
+  const selection = moveSelection(index, entries);
+  if (typeof selection === "string") return undefined;
+  const { host } = selection;
   // Never into one of the folders that move, or under it.
   const under = entries.flatMap((e) => (e.kind === "folder" ? [new Set(moveTargets(index, host, e.folder.id).map((t) => t.value))] : []));
   return { host, targets: moveTargets(index, host).filter((t) => under.every((ok) => ok.has(t.value))) };
