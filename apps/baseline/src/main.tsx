@@ -4,11 +4,12 @@
 // one place to add another, floating over them, with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
-import { cloudTransport } from "@alto-os/sdk/statewire";
+import { cloudTransport, unstable_keepUnsent } from "@alto-os/sdk/statewire";
 import { CheckListIcon, File01Icon, Idea01Icon, Luggage01Icon, PencilEdit02Icon, TextCheckIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
 import { isBusy, useAssistant } from "alto-ui/assistant";
 import { useAssistantLook } from "alto-ui/assistant-look";
+import { copyText } from "alto-ui/clipboard";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Flag } from "alto-ui/flag";
@@ -70,8 +71,23 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 }
 
 function Notes({ worker }: { worker: LiveWorker }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  /** The commands made on this page, by Statewire's id: any other that ends here was kept by a page before it (unstable_keepUnsent). */
+  const made = useRef(new Set<string>()).current;
+  // A command is first sent by the page that made it, as "enqueue". One kept from before comes as "reload" or "reconnect".
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { onFlush: ({ commands, reason }) => void (reason === "enqueue" && commands.forEach(({ id }) => made.add(id))) }));
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const { state, getState, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({
+    transport,
+    optimistic,
+    // What a page sent while disconnected is sent by the next one. A change says what it began with, so both stay.
+    storage: { session: unstable_keepUnsent(worker) },
+    onCommandChange: ({ id, status, method, params, failure }) => {
+      // Refused now, with nobody there who typed it: they get their words back.
+      if (status !== "settled" || failure?.fate !== "rejected" || (id && made.has(id))) return;
+      const words = method === "change" ? params[1] : method === "add" ? params[0] : "";
+      setToasts([{ id: Date.now(), problem: true, text: `A change you made before you left couldn't be saved. ${failure.message ?? ""}`.trim(), ...(words && { action: { label: "Copy your words", run: () => void copyText(words).then(() => setToasts([{ id: Date.now(), text: "Copied", good: true }]), () => {}) } }) }]);
+    },
+  });
   const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const people = useHere(worker, state?.here, setContext);
@@ -88,7 +104,6 @@ function Notes({ worker }: { worker: LiveWorker }) {
   desk.current = assistant.desk;
   const here = !!state;
   useEffect(() => (here ? offerNotes(() => desk.current, canEdit) : undefined), [here, canEdit]);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
   /** What the assistant wrote that the person hasn't seen to: each of its changes to a note, in the order it made them. */
   const [flags, setFlags] = useState<ReadonlyMap<number, Wrote[]>>(new Map());

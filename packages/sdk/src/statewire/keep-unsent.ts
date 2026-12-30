@@ -1,0 +1,173 @@
+// unstable_keepUnsent, of the page's half of @alto-os/sdk/statewire (statewire.ts exports it): what a page sent to its file
+// and got no answer for is kept in this browser, and the next page of the same person that opens the file sends it, each
+// command once, under its own number. So a tab closed while it says "Disconnected" loses nothing for a day.
+//
+//   useStatewire({ transport: cloudTransport(file), storage: { session: unstable_keepUnsent(file) } })
+//
+// It is Statewire's own durable session (statewire/storage), which keeps the page's id at the file and its unanswered
+// commands at every change of them, not only as the page goes. What Alto adds is where it is kept and for whom:
+//   - in the app's own storage, under the name of what is a person's alone (packages/ui/src/storage/kept-names.ts KEPT and
+//     OWN), with who they are to the app by its token. Nobody else's page reads it; as they sign out it goes, from an open
+//     app here and from a closed one by Alto's erase page; and as somebody else opens the app, what is left of others goes;
+//   - for KEEP_MS since the page last wrote it. With nobody signed in nothing is kept, nor by a page that couldn't learn
+//     who it is as it started (no token in three more tries, 7 s): the connection waits for that, as it needs the token too;
+//   - one page holds a place at a time (Web Locks), as a file's host knows a page by its id: a second tab on the same
+//     file gets a place of its own, and a place whose page is gone is taken by the next that opens the file;
+//   - where storage is full or blocked it stays in the page, as without this.
+// The file's host lets a page's id be used by the person it belongs to alone, and runs no number twice (statewire.ts).
+import { KeyValueSessionStorage } from "statewire/storage";
+import { dbatToken } from "../page/backend-direct.ts";
+import { type LiveWorker } from "../page/live-workers.ts";
+import { fromShell } from "../page/shell-ask.ts";
+
+/** kept-names.ts KEPT + OWN: before what an app keeps for a person alone, with who they are next. */
+const OWN = "appos-kept:own ";
+/** After who they are, before a file's id and its place. */
+const UNSENT = "unsent-commands:";
+const KEEP_MS = 24 * 3600_000;
+/** The pages of one person that each keep theirs for one file. One more keeps it in the page only. */
+const PLACES = 4;
+/** How long after a token that failed the next is asked for, each time. After the last, nothing is kept by this page. */
+const AGAIN_MS = [1000, 2000, 4000];
+
+/** Who the person is to the app: their host and their id there. Undefined with nobody signed in, or where that can't be learnt. */
+async function person(tried = 0): Promise<string | undefined> {
+  try {
+    const { token } = await dbatToken();
+    const { iss, sub } = JSON.parse(atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/"))) as { iss: string; sub: string };
+    return `${iss} ${sub}`;
+  } catch (e) {
+    // Nobody is signed in, the host wants the person first, or it is no host that hands out tokens: the connection says so itself.
+    const known = ["login_required", "consent_required", "no_broker", "wrong_host", "wrong_origin"].includes((e as { code?: string }).code ?? "");
+    if (known || tried >= AGAIN_MS.length) return undefined;
+    await new Promise((done) => setTimeout(done, AGAIN_MS[tried]));
+    return person(tried + 1);
+  }
+}
+
+/** The names of what is kept here, of anybody. */
+const keys = () => Object.keys(localStorage).filter((key) => key.startsWith(OWN) && key.includes(` ${UNSENT}`));
+
+/** When what is under `key` was written; 0 where it can't be read. */
+function writtenAt(key: string): number {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? "null") as { at?: number } | null)?.at ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Whether this page holds `name` from now on: no other page of the app does then, until this one is gone. */
+const hold = (name: string) =>
+  new Promise<boolean>((got) => {
+    navigator.locks.request(name, { ifAvailable: true }, (lock) => (got(!!lock), lock ? new Promise<void>(() => {}) : undefined)).catch(() => got(false));
+  });
+
+/** Where this page keeps what `file` hasn't answered; undefined: in the page only. */
+async function place(file: string): Promise<string | undefined> {
+  if (typeof navigator === "undefined" || !navigator.locks) return undefined;
+  const who = await person();
+  if (!who || left) return undefined;
+  const [host] = who.split(" ");
+  // Thrown on where storage is blocked: in the page only.
+  for (const key of keys()) {
+    // Somebody else's, of the same host: they signed out without Alto reaching this app. And what is older than a day.
+    const theirs = key.startsWith(`${OWN}${host} `) && !key.startsWith(`${OWN}${who} `);
+    if (theirs || !(Date.now() - writtenAt(key) < KEEP_MS)) localStorage.removeItem(key);
+  }
+  // A place with something in it first: its page is gone, and this one sends it.
+  for (const kept of [true, false]) {
+    for (let i = 0; i < PLACES; i++) {
+      const key = `${OWN}${who} ${UNSENT}${file}:${i}`;
+      if ((localStorage.getItem(key) !== null) === kept && (await hold(key))) return key;
+    }
+  }
+  return undefined;
+}
+
+/** The person signed out: nothing more is kept by this page, whoever comes next. */
+let left = false;
+const leaving = new Set<() => void>();
+let listens = false;
+function listen() {
+  if (listens || typeof window === "undefined") return;
+  listens = true;
+  addEventListener("message", (e: MessageEvent<{ type?: unknown } | null>) => {
+    if (!fromShell(e) || e.data?.type !== "alto:signing-out") return;
+    left = true;
+    for (const leave of leaving) leave();
+    try {
+      for (const key of keys()) localStorage.removeItem(key);
+    } catch {
+      // Storage is blocked: nothing was kept.
+    }
+  });
+}
+
+type Backend = KeyValueSessionStorage.Backend;
+
+function backendOf(file: string): Backend {
+  /** What the page has of it: storage may not. Undefined until it is read. */
+  let here: string | null | undefined;
+  let key: string | undefined;
+  const placed = place(file).then(
+    (at) => void (key = left ? undefined : at),
+    () => {},
+  );
+  leaving.add(() => void (key = undefined));
+  const drop = () => {
+    try {
+      if (key) localStorage.removeItem(key);
+    } catch {
+      // Storage is blocked.
+    }
+  };
+  return {
+    async getItem() {
+      await placed;
+      if (here !== undefined) return here;
+      try {
+        here = (key && (JSON.parse(localStorage.getItem(key) ?? "null") as { value?: string } | null)?.value) || null;
+      } catch {
+        here = null;
+      }
+      return here;
+    },
+    async setItem(_, value) {
+      await placed;
+      here = value;
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }));
+      } catch {
+        // Full or blocked: an older copy would lack what was sent since, so none stays.
+        drop();
+      }
+    },
+    async removeItem() {
+      await placed;
+      here = null;
+      drop();
+    },
+  };
+}
+
+const backends = new Map<string, Backend>();
+/** A command kept by a build of the app whose protocol the page no longer speaks isn't sent: what was kept goes. */
+const unsendable = () => null;
+
+/**
+ * Experimental: it may change or go at any time. `storage.session` of `useStatewire` for a file's page: what the page
+ * sent and the file didn't answer (the tab was closed while disconnected) is kept in this browser for a day, and sent
+ * when the same person opens the file again, each command once. Off unless an app passes it. Only for a file whose
+ * commands say what they saw, so the file can tell that somebody changed the same thing meanwhile: it then merges, or
+ * refuses, and `onCommandChange` hears a kept command's end (`status: "settled"`, with `failure` where it was refused)
+ * in the page that sent it again, which can hand the person their words back. It hears the page's own commands end
+ * too: those are the ones `cloudTransport`'s `onFlush` named with the reason "enqueue". Needs statewire 0.38.7 or newer.
+ */
+export function unstable_keepUnsent(liveWorker: LiveWorker) {
+  listen();
+  let backend = backends.get(liveWorker.path);
+  if (!backend) backends.set(liveWorker.path, (backend = backendOf(liveWorker.id)));
+  return KeyValueSessionStorage({ backend, key: liveWorker.id, principal: "own", migrate: unsendable });
+}

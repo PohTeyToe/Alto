@@ -72,7 +72,8 @@
   },
   "pending": {
     "./statewire": {
-      "unstable_NextTool": "AUI-1453: experimental, the tool that reads what an app's event is about, for an agent on a host"
+      "unstable_NextTool": "AUI-1453: experimental, the tool that reads what an app's event is about, for an agent on a host",
+      "unstable_keepUnsent": "AUI-1320 step 12: experimental, what a page sent while disconnected is kept and sent at the next opening, for apps that turn it on"
     }
   },
   "approvedBy": {
