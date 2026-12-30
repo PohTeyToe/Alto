@@ -47,6 +47,7 @@ import {
   MAX_INPUT,
   MAX_ROWS,
   MAX_WIDTH,
+  merged,
   MIN_WIDTH,
   noteMove,
   parseAddr,
@@ -308,11 +309,15 @@ const SheetsHost = resource((file: SheetsFile) => {
   function commit(ctx: StatewireHost.Ctx, plan: Plan): number {
     const { changes, move } = plan;
     // Before the cells change, so a commit that fails halfway leaves no reading of the cells as they were.
-    kept.reading = undefined;
+    const keysChanged = Object.keys(changes);
+    if (kept.reading && (move || keysChanged.some((key) => {
+      const cell = state.cells[key];
+      return cell?.input !== merged(cell, changes[key]!)?.input;
+    }))) kept.reading = undefined;
     // A change of many cells goes to the pages as one new sheet, not cell by cell: a page applies each cell's change
     // with a pass over all the cells it has, so thousands of them at once held every open page for seconds.
     let done: Record<string, Cell | null>;
-    const count = Object.keys(changes).length;
+    const count = keysChanged.length;
     if (count * (Object.keys(state.cells).length + count) > WHOLE_SHEET) {
       const next = { ...state.cells };
       done = applyChanges(next, changes);

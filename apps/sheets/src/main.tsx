@@ -58,7 +58,7 @@ import {
   colName,
   DEFAULT_WIDTH,
   display,
-  evaluate,
+  calculator,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
@@ -255,7 +255,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const cells = state?.cells ?? NONE;
   const widths = state?.widths;
   const moves = state?.moves ?? NO_MOVES;
-  const values = useMemo(() => evaluate(cells), [cells]);
+  const [calculate] = useState(calculator);
+  const values = useMemo(() => calculate(cells), [calculate, cells]);
   /** Refusals that the panel for trying numbers shows. */
   const saidInPanel = useRef(new WeakSet<object>());
   /** The numbers being tried (try.tsx), and the sheet with them in it: what is drawn. Changes, undo and the file go by `cells`. */

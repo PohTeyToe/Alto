@@ -1119,7 +1119,7 @@ function valuesOf(known: Value[], inputs: (string | undefined)[]) {
     if (v !== undefined) return v;
     const input = inputs[i];
     // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
-    return input === undefined ? null : (known[i] = literal(input));
+    return input === undefined || isFormula(input) ? null : (known[i] = literal(input));
   };
   const byKey: Values = (key) => {
     const p = parseAddr(key);
@@ -1134,18 +1134,33 @@ function valuesOf(known: Value[], inputs: (string | undefined)[]) {
  * the formulas in it, so a range many formulas read is gone through once. At MAX_WORK it stops: what's left is #CALC!.
  */
 export function evaluate(cells: Cells): Values {
-  const values = new Map<string, Value>();
-  /** Each cell's value by its place (row × MAX_COLS + column) once known, and the inputs that aren't formulas, read when first asked. */
-  const known: Value[] = Array.from({ length: MAX_ROWS * MAX_COLS });
-  const inputs: (string | undefined)[] = Array.from({ length: MAX_ROWS * MAX_COLS });
+  return calculate(cells).byKey;
+}
+
+type Calculation = { byKey: Values; inputs: (string | undefined)[]; count: number };
+
+/** Reuse the result of the last set of inputs. A blank formatted cell still counts toward range work. */
+export function calculator() {
+  let last: Calculation | undefined;
+  return (cells: Cells) => (last = calculate(cells, last)).byKey;
+}
+
+function calculate(cells: Cells, previous?: Calculation): Calculation {
+  const inputs: (string | undefined)[] = [];
   const formulaAt: string[] = [];
+  let count = 0;
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
     if (!p) continue;
     const i = p.r * MAX_COLS + p.c;
+    if (previous && previous.inputs[i] !== cell.input) previous = undefined;
+    inputs[i] = cell.input;
+    count++;
     if (isFormula(cell.input)) formulaAt[i] = key;
-    else inputs[i] = cell.input;
   }
+  if (previous && count === previous.count) return previous;
+  const values = new Map<string, Value>();
+  const known: Value[] = Array.from({ length: MAX_ROWS * MAX_COLS });
   // Start in row order so write order can't change which formulas get #CALC!.
   const formulas = formulaAt.filter(Boolean);
   const withFormulas = new Columns(formulas);
@@ -1249,7 +1264,7 @@ export function evaluate(cells: Cells): Values {
     );
     for (const key of formulas) if (!values.has(key)) settle(key, stopped);
   }
-  return byKey;
+  return { byKey, inputs, count };
 }
 
 /**

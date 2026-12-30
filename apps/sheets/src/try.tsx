@@ -26,7 +26,7 @@ import {
   addr,
   addrAfter,
   display,
-  evaluate,
+  calculator,
   formatNumber,
   inRange,
   isFormula,
@@ -294,7 +294,8 @@ export function useTrying(cells: Cells, values: Values, moves: Moves) {
     for (const [key, { input }] of changes) next[key] = { ...cells[key]!, input: input! };
     return next;
   }, [cells, late, moves]);
-  const triedValues = useMemo(() => (tried === cells ? values : evaluate(tried)), [tried, cells, values]);
+  const [calculate] = useState(calculator);
+  const triedValues = useMemo(() => (tried === cells ? values : calculate(tried)), [tried, cells, values, calculate]);
   const changes = put(trying);
   /** Changes what is shown, unless it is on its way: then it stands still. A reason for a refusal goes with the next change. */
   const change = (to: (t: Trying) => Partial<Trying>) =>
