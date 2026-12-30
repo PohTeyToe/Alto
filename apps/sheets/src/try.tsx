@@ -38,7 +38,6 @@ import {
   reads,
   SheetError,
   shift,
-  shiftDecimal,
   type Cell,
   type Cells,
   type Changes,
@@ -79,12 +78,20 @@ const tidy = (n: number) => Number(n.toPrecision(12));
 function typed(n: number, like: string): string {
   const percent = like.trim().endsWith("%");
   const dollars = like.includes("$");
-  const shown = percent ? tidy(shiftDecimal(n, 2)) : n;
-  const size = Math.abs(shown);
+  const size = Math.abs(n);
   const grouped = like.includes(",") || (dollars && Math.abs(parseNumber(like) ?? 0) < 1000);
-  // Keep writes this text to the file. A number can need 17 significant digits to read back unchanged.
-  const digits = grouped ? size.toLocaleString("en-US", { maximumSignificantDigits: 17 }) : size;
-  return `${shown < 0 || Object.is(shown, -0) ? "-" : ""}${dollars ? "$" : ""}${digits}${percent ? "%" : ""}`;
+  // Keep needs up to 17 significant digits. Let the formatter scale percentages so even 1e308 reads back unchanged.
+  const digits =
+    percent || grouped
+      ? size.toLocaleString("en-US", {
+          style: percent ? "percent" : "decimal",
+          maximumSignificantDigits: 17,
+          useGrouping: grouped,
+          // Match String's cutoffs of 1e21 and 1e-6 after scaling.
+          notation: percent && (size >= 1e19 || (size > 0 && size < 1e-8)) ? "scientific" : "standard",
+        })
+      : size;
+  return `${n < 0 || Object.is(n, -0) ? "-" : ""}${dollars ? "$" : ""}${digits}`;
 }
 
 const withNumber = (cell: Cell, n: number): Cell => ({ ...cell, input: typed(n, cell.input) });
@@ -507,11 +514,12 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
 function Entry({ label, cell, n, minus, check, onTake }: { label: string; cell: Cell; n: number; minus?: boolean; check?: (n: number) => string | undefined; onTake: (n: number) => void }) {
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();
-  const text = isPercent(cell) ? `${tidy(shiftDecimal(n, 2))}%` : typed(n, cell.input);
+  const percent = isPercent(cell);
+  const text = typed(n, percent ? "%" : cell.input);
   const take = () => {
     if (draft === undefined || draft === text) return setDraft(undefined);
-    const typedNumber = parseNumber(draft);
-    const to = typedNumber !== undefined && isPercent(cell) && !draft.trim().endsWith("%") ? shiftDecimal(typedNumber, -2) : typedNumber;
+    const input = draft.trim();
+    const to = parseNumber(percent && !input.endsWith("%") ? `${input}%` : input);
     const wrong = to === undefined ? "Not a number" : check?.(to);
     setError(wrong);
     if (wrong) return;
