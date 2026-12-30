@@ -67,25 +67,35 @@ export function ancestors(pages: Listed[] | undefined, parent: string, file: str
 
 /** Whether it is known what a page is under: it said so, or took an edit that did. */
 const placed = (p: Listed) => !p.byName || p.said?.parent !== undefined;
-/**
- * Whether `page` can go under `to` for sure: `to` and every page that one is inside are placed, up to a page of its own, and
- * none of them is `page`. One that isn't placed may be inside `page`. Pages elsewhere don't matter.
- */
-function canHold(pages: Map<string | undefined, Listed>, to: Listed, page: Listed, moving?: ReadonlySet<string>): boolean {
-  const seen = new Set<Listed>();
-  for (let at: Listed | undefined = to; at; at = at.parent && at.parent !== at.file.actor ? pages.get(at.parent) : undefined) {
-    if (at.file.actor === page.file.actor || !placed(at) || seen.has(at) || moving?.has(at.file.actor!)) return false;
-    seen.add(at);
+
+/** Each chain is checked once for this page and this list. A missing parent or a page under itself ends the chain. */
+function parentCheck(list: Listed[] | undefined, page: Listed, moving?: ReadonlySet<string>) {
+  const pages = new Map(list?.map((p) => [p.file.actor, p]));
+  const safe = new Map<Listed, boolean>();
+  function canHold(to: Listed): boolean {
+    const path: Listed[] = [];
+    let at: Listed | undefined = to;
+    while (at && !safe.has(at)) {
+      // A return to an unfinished path is a cycle. Only a safe end clears the whole path.
+      safe.set(at, false);
+      if (at.file.actor === page.file.actor || !placed(at) || moving?.has(at.file.actor!)) return false;
+      path.push(at);
+      const parent: string = at.parent;
+      at = parent && parent !== at.file.actor ? pages.get(parent) : undefined;
+    }
+    if (at && !safe.get(at)) return false;
+    for (const p of path) safe.set(p, true);
+    return true;
   }
-  return true;
+  return { pages, canHold };
 }
 
 export function canMove(list: Listed[] | undefined, page: Listed, parent: string, moving: ReadonlySet<string>): boolean {
   if (moving.has(page.file.actor!)) return false;
   if (!parent) return true;
-  const pages = new Map(list?.map((p) => [p.file.actor, p]));
+  const { pages, canHold } = parentCheck(list, page, moving);
   const to = pages.get(parent);
-  return !!to && canHold(pages, to, page, moving);
+  return !!to && canHold(to);
 }
 
 export function moveParents(rows: Row[], page: Listed) {
@@ -93,7 +103,7 @@ export function moveParents(rows: Row[], page: Listed) {
   let to = from + 1;
   while (to < rows.length && rows[to]!.depth > rows[from]!.depth) to++;
   const family = new Set(rows.slice(from, to).map((p) => p.file.actor));
-  const pages = new Map(rows.map((p) => [p.file.actor, p]));
-  const choices = rows.filter((p) => p.file.actor && !family.has(p.file.actor)).map((row) => ({ row, disabled: !canHold(pages, row, page) }));
+  const { pages, canHold } = parentCheck(rows, page);
+  const choices = rows.filter((p) => p.file.actor && !family.has(p.file.actor)).map((row) => ({ row, disabled: !canHold(row) }));
   return { none: placed(page) && !pages.has(page.parent), choices };
 }
