@@ -17,7 +17,7 @@ import { fromShell } from "./shell-ask.ts";
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
 export type PermissionState = "granted" | "denied" | "prompt";
 
-/** One ask of alto.experimental.hosts: `line` names it on the messages both ways. */
+/** @internal One ask of alto.experimental.hosts: `line` names it on the messages both ways. */
 export const hostsLine: AskHosts = (hear) => {
   const type = "alto:experimental-hosts";
   const line = crypto.randomUUID();

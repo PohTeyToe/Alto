@@ -337,6 +337,16 @@ let launchLink = launchLinkOnce();
 /** The share link's join while it runs or once it has (liveWorkers.launched). */
 let joining: Promise<LiveWorker> | undefined;
 
+/** Declared, not inferred: an inferred type would publish `hosts`, which is Alto's own. No tag for it in this comment: it would take the whole interface out. */
+interface Experimental {
+  /** @internal Private to Alto's Chat: any other app is refused. */
+  hosts: ReturnType<typeof experimentalHosts>;
+  /** What the person's assistant may use in the file this page shows. */
+  assistant: ReturnType<typeof experimentalAssistant>;
+  /** What the website that embeds this app offers it. */
+  site: typeof experimentalSite;
+}
+
 export const alto = {
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
   backend,
@@ -796,13 +806,10 @@ export const alto = {
   agents,
   /** @experimental These may change or go at any time, without notice. */
   experimental: {
-    /** @internal Private to Alto's Chat: any other app is refused. */
     hosts: experimentalHosts(hostsLine, capError),
-    /** What the person's assistant may use in the file this page shows. */
     assistant: experimentalAssistant(assistantLine, capError),
-    /** What the website that embeds this app offers it. */
     site: experimentalSite,
-  },
+  } as Experimental,
 };
 
 export default alto;

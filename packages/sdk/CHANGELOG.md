@@ -6,6 +6,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+- `alto.experimental.hosts` is out of the types: it is private to Alto's own Chat, and any other app is refused.
+
 ## 0.0.13
 
 What breaks:
