@@ -42,8 +42,9 @@ export type Follow = {
   left(): void;
   /**
    * It is known who it is, or it is somebody's else than before: the page shows what `kept` answers now. That is what the
-   * page has, else what they had from before. An app that can join the two keeps that here. `before`: what they had under
-   * a key. `now`: what the page has, by its key. An app that keeps what it read somewhere, not what the person wrote, reads
+   * page has, else what they had from before. An app that can join the two keeps that here: a list with `change`, joined
+   * with its `there`, which is what is kept as it is written, and never with `before`, which could bring back what another
+   * window dropped since. `before`: what they had under a key, to show. `now`: what the page has, by its key. An app that keeps what it read somewhere, not what the person wrote, reads
    * it again here, each time after a `left`: nobody comes first, and then whoever signs in, the same person too.
    */
   known(before: <T>(key: string) => T | undefined, now: ReadonlyMap<string, unknown>): void;

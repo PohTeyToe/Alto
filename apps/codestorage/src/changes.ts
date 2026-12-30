@@ -456,10 +456,10 @@ export const own: Own = ownKept({
     void render();
   },
   // One left open before: its editor again, unless they have gone to another file.
-  known(before, now) {
+  known(_, now) {
     // The commit bar knows its author, and the changes are theirs.
     if (started) void followStaged().then(render, fail);
-    if (now.has(editKey())) return own.change<KeptEdits>(editKey(), (_, there) => [...listOf(now.get(editKey()) as KeptEdits), ...listOf(there ?? before<KeptEdits>(editKey()))]);
+    if (now.has(editKey())) return own.change<KeptEdits>(editKey(), (_, there) => [...listOf(now.get(editKey()) as KeptEdits), ...listOf(there)]);
     if (started) void reopen().then((there) => (there ? render() : undefined));
   },
 });

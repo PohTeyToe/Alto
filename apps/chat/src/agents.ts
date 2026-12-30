@@ -10,7 +10,7 @@
 // this page: none of it goes to Chat's file or backend, into a model's prompt, a title, or what Alto shares as selected.
 import type { ExperimentalHost, HostAgent } from "../../../packages/sdk/src/experimental-hosts";
 import type { MessageTree } from "@assistant-ui/trajectory/react/tree";
-import { keep, kept } from "alto-ui/kept";
+import { change, keep, kept } from "alto-ui/kept";
 import { onPageBack } from "alto-ui/on-page-away";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -224,7 +224,10 @@ function refuse(host: string, why?: Refusal) {
   if (refusals[host]?.code === why?.code && refusals[host]?.message === why?.message) return;
   const { [host]: _, ...rest } = refusals;
   refusals = why === undefined ? rest : { ...rest, [host]: why };
-  keep("refusals", refusals);
+  change<Record<string, Refusal>>("refusals", ({ [host]: _, ...others } = {}) => {
+    const all = why === undefined ? others : { ...others, [host]: why };
+    return Object.keys(all).length ? all : undefined;
+  });
   refusedHeard.forEach((hear) => hear());
 }
 export const useRefused = (): Record<string, Refusal> => useSyncExternalStore((hear) => (refusedHeard.add(hear), () => void refusedHeard.delete(hear)), () => refusals);

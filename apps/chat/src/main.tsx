@@ -12,7 +12,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
-import { keep, kept } from "alto-ui/kept";
+import { change, keep, kept } from "alto-ui/kept";
 import { onPageBack } from "alto-ui/on-page-away";
 import { ownKept, type Follow } from "alto-ui/own-kept";
 import { ownPicture } from "alto-ui/own-picture";
@@ -128,7 +128,16 @@ const following: Follow = { left: () => {}, known: () => {} };
 /** A message the account hasn't said it has: the box it was sent from, where it goes, and its words, with what they link to, while they aren't back in that box. */
 type Unsent = { id: string; box: string; chat: string; text?: string; links?: Named[] };
 const unsent = () => mine.kept<Unsent[]>("unsent") ?? [];
-const note = (id: string, now?: Unsent) => mine.keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])], "now");
+// Other windows note theirs in the same list.
+const note = (id: string, now?: Unsent) =>
+  mine.change<Unsent[]>(
+    "unsent",
+    (was = []) => {
+      const all = [...was.filter((m) => m.id !== id), ...(now ? [now] : [])];
+      return all.length ? all : undefined;
+    },
+    "now",
+  );
 /** An answer being written, by this page or another here. */
 interface Run {
   stop(): void;
@@ -628,9 +637,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   const [compared, setCompared] = useState(() => kept<Record<string, Compared>>("compared") ?? {});
   const compare = (id: string, as: Compared) =>
     setCompared((all) => {
-      const now = { ...all, [id]: as };
-      keep("compared", now);
-      return now;
+      change<Record<string, Compared>>("compared", (was) => ({ ...was, [id]: as }));
+      return { ...all, [id]: as };
     });
   const kind = ({ id, at }: Here): Kept => {
     const there = state.chats.find((c) => c.id === idOf(id));
@@ -755,7 +763,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
           mine.keep("text:new", all.text, "now");
           // The browser's storage is full, or off.
           if (mine.kept("text:new") !== all.text) return false;
-          mine.keep("said", [...had, id].slice(-20), "now");
+          mine.change<string[]>("said", (was = []) => [...was.filter((one) => one !== id), id].slice(-20), "now");
         }
         setReading(undefined);
         setLink(undefined);
@@ -768,7 +776,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   following.left = () => (attached.clear(), setBoxes((n) => n + 1));
   // What they had written before is in the boxes again, over what they wrote since.
   following.known = (before, now) => {
-    if (now.has("unsent")) mine.keep("unsent", [...(before<Unsent[]>("unsent") ?? []), ...(now.get("unsent") as Unsent[])], "now");
+    const waiting = now.get("unsent") as Unsent[] | undefined;
+    if (waiting) mine.change<Unsent[]>("unsent", (_, there = []) => [...there.filter((m) => !waiting.some((w) => w.id === m.id)), ...waiting], "now");
     for (const box of new Set([...now.keys()].flatMap((key) => /^(?:text|links):(.*)$/.exec(key)?.[1] ?? []))) {
       const all = joined({ text: before(`text:${box}`) ?? "", links: before(`links:${box}`) ?? [] }, { text: (now.get(`text:${box}`) as string | undefined) ?? "", links: (now.get(`links:${box}`) as Named[] | undefined) ?? [] });
       putIn(box, all.text, all.links);

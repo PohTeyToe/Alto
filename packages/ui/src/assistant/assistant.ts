@@ -123,7 +123,7 @@ export abstract class Assistant {
       const was = before<Partial<State>>(this.#key);
       const { turns, past, words, files, open, slim } = this.#state;
       const talks = (before<Talk[]>(this.#talks) ?? []).filter((talk) => !past.some((one) => one.id === talk.id));
-      if (talks.length) this.set({ past: newestTalks([...past, ...talks]) });
+      if (talks.length) this.set({ past: newestTalks([...past, ...talks]) }, new Set(talks.map((talk) => talk.id)));
       this.cameBack = !open && was?.open === true;
       if (was) this.set({ turns: [...(was.turns ?? []).map(halted), ...turns], words: [was.words, words].filter(Boolean).join("\n\n"), files: [...(was.files ?? []), ...files], open: open || was.open === true, slim: open ? slim : was.slim === true });
     };
@@ -144,10 +144,22 @@ export abstract class Assistant {
     this.#hear.add(fn);
     return () => void this.#hear.delete(fn);
   };
-  set(patch: Partial<State>) {
+  /** `theirs`: the chats in `past` that are only shown here as they were kept: they aren't this window's to keep. */
+  set(patch: Partial<State>, theirs?: ReadonlySet<string>) {
     if (Object.entries(patch).every(([k, v]) => Object.is(this.#state[k as keyof State], v))) return;
+    const had = this.#state.past;
     this.#state = { ...this.#state, ...patch };
-    if (patch.past) this.#own.keep(this.#talks, patch.past.length ? patch.past : undefined);
+    const { past } = patch;
+    if (past) {
+      // Another window of this file keeps its chats in the same list: they stay, but for one this window took out.
+      const gone = new Set(had.filter((talk) => !past.includes(talk)).map((talk) => talk.id));
+      const mine = past.filter((talk) => !theirs?.has(talk.id));
+      this.#own.change<Talk[]>(this.#talks, (was = [], there = []) => {
+        const others = [...was, ...there].filter((talk, i, all) => !gone.has(talk.id) && !mine.some((one) => one.id === talk.id) && all.findIndex((one) => one.id === talk.id) === i);
+        const all = newestTalks([...mine, ...others]);
+        return all.length ? all : undefined;
+      });
+    }
     const { turns, words, files, open, slim } = this.#state;
     this.#own.keep(this.#key, turns.length || words || files.length || open ? { turns: newest(turns), words, files, open, slim } : undefined);
     for (const fn of [...this.#hear]) fn();

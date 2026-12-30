@@ -24,10 +24,10 @@ const own = ownKept({
     own.kept(key());
     changed();
   },
-  known(before, now) {
+  known(_, now) {
     if (!file) return;
     const typed = now.get(key()) as Drafts | undefined;
-    if (typed) own.change<Drafts>(key(), (_, there) => joined(there ?? before<Drafts>(key()) ?? {}, typed));
+    if (typed) own.change<Drafts>(key(), (_, there) => joined(there ?? {}, typed));
     drafts = own.kept<Drafts>(key()) ?? {};
     if (person) olderDrafts(person);
     changed();
