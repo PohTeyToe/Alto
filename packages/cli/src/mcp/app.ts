@@ -348,8 +348,10 @@ export async function runSpan(command: string, span: Span, given: readonly strin
   let parts = first.parts;
   let refreshed = listing || !span.root;
   const byName = async (n: string) => {
-    const find = () => parts.find((p) => p.name.toUpperCase() === n.toUpperCase());
-    if (find() || refreshed) return find();
+    const wanted = n.toUpperCase();
+    const find = () => parts.find((p) => p.name.toUpperCase() === wanted);
+    const part = find();
+    if (part || refreshed) return part;
     refreshed = true;
     parts = (await spanTools(span, o, true)).parts;
     return find();
