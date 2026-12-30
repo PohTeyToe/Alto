@@ -14,7 +14,7 @@ import { headingWords } from "../../shared/heading-words";
 interface Slide {
   /** The slide's Markdown, without the blank lines around it. */
   text: string;
-  /** Where the slide's part of the deck starts and ends (its separators not included), as offsets in the deck. */
+  /** Offsets in the deck, excluding the separators and the deck's leading byte order mark. */
   from: number;
   to: number;
 }
@@ -79,18 +79,16 @@ const tidy = (text: string) => trimLeadingBlankLines(text).trimEnd();
 /** The deck's slides (split), and whether a code block is open at its end. */
 function read(deck: string): { slides: Slide[]; open: boolean } {
   const slides: Slide[] = [];
-  // The byte order mark belongs to the first slide's range, but its Markdown starts after it.
   const markdown = withoutBom(deck);
-  const bomLength = deck.length - markdown.length;
-  let from = 0;
-  const slide = (to: number): Slide => ({ text: tidy(deck.slice(Math.max(from, bomLength), to)), from, to });
+  let from = deck.length - markdown.length;
+  const slide = (to: number): Slide => ({ text: tidy(deck.slice(from, to)), from, to });
   let fence: Fence | undefined;
   /** The outermost item governs slide breaks. A fence's indentation goes by the innermost item's text. */
   const items: number[] = [];
   /** Whether the open fence is closed in its item, once a break asked. */
   let closes: boolean | undefined;
   let blank = true;
-  let at = bomLength;
+  let at = from;
   const all = markdown.split("\n");
   for (const [i, line] of all.entries()) {
     const next = Math.min(at + line.length + 1, deck.length);

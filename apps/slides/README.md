@@ -19,7 +19,8 @@ as does a numbered list (`1. First`) or a footnote.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
   every change. `shared/deck.ts` splits it into slides for both sides. It is kept with LF line breaks, whatever a
   tool wrote. Slides ignores one leading byte order mark (`U+FEFF`) when reading and displaying the deck, but keeps
-  it in the source. Agents use its MCP tools: `read`, `write`
+  it in the source. Choosing the first slide in the editor puts the cursor after the mark, so typing leaves it
+  at the start of the file. Agents use its MCP tools: `read`, `write`
   (the whole deck, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
   number and the slide's own `rev` from `read`, so never another slide than the one they read), and `wait_for_events` for `changed`.
 

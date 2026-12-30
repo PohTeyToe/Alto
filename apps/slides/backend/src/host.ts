@@ -101,9 +101,6 @@ function oneSlide(markdown: unknown): string {
   return text;
 }
 
-/** The first slide's range includes the deck's byte order mark, which stays first when that slide changes. */
-const bomOf = (deck: string) => deck.slice(0, deck.length - withoutBom(deck).length);
-
 /** `deck` with its characters from `from` to `to` replaced by `text`. */
 function splice(deck: string, from: number, to: number, text: string) {
   return deck.slice(0, from) + text + deck.slice(to);
@@ -231,7 +228,7 @@ const SlidesHost = resource((file: SlidesFile) => {
       const parts = split(deck);
       const i = indexOf(slide, parts.length);
       const md = oneSlide(markdown);
-      const body = `${i ? "\n" : bomOf(deck)}${md}${i === parts.length - 1 ? "\n" : "\n\n"}`;
+      const body = `${i ? "\n" : ""}${md}${i === parts.length - 1 ? "\n" : "\n\n"}`;
       return save(this, readsAs(splice(deck, parts[i]!.from, parts[i]!.to, body), parts.map(({ text }, j) => (j === i ? md : text))));
     },
     addSlide(markdown: string, after?: number) {
@@ -241,11 +238,11 @@ const SlidesHost = resource((file: SlidesFile) => {
       const at = after ?? parts.length;
       if (!Number.isSafeInteger(at) || at < 0 || at > parts.length) reject(`\`after\` is a slide number from 0 (first) to ${parts.length} (last).`, "not-found");
       const md = oneSlide(markdown);
-      const bom = bomOf(deck);
+      const start = parts[0]?.from ?? deck.length - withoutBom(deck).length;
       const next = !parts.length
-        ? `${bom}${md}\n`
+        ? `${deck.slice(0, start)}${md}\n`
         : at === 0
-          ? `${bom}${md}${SEPARATOR}${deck.slice(bom.length)}`
+          ? splice(deck, start, start, md + SEPARATOR)
           : at === parts.length
             ? `${deck.trimEnd()}${SEPARATOR}${md}\n`
             : splice(deck, parts[at]!.from, parts[at]!.from, `\n${md}\n\n---\n`);
@@ -256,11 +253,12 @@ const SlidesHost = resource((file: SlidesFile) => {
       const deck = state.text;
       const parts = split(deck);
       const i = indexOf(slide, parts.length);
+      const prefix = deck.slice(0, parts[0]!.from);
       const next =
         parts.length === 1
-          ? bomOf(deck)
+          ? prefix
           : i === 0
-            ? bomOf(deck) + trimLeadingBlankLines(deck.slice(parts[1]!.from))
+            ? prefix + trimLeadingBlankLines(deck.slice(parts[1]!.from))
             : i === parts.length - 1
               ? `${deck.slice(0, parts[i - 1]!.to).trimEnd()}\n`
               : splice(deck, parts[i - 1]!.to, parts[i]!.to, "");
