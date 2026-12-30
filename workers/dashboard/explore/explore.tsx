@@ -6,7 +6,7 @@ import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, AppSheet, type App } from "./app-details";
 import { AppIcon } from "./app-icon";
-import { Apps, type AppMenu } from "./apps";
+import { Apps, type AppMenu, type Catalog } from "./apps";
 import { download, readChapter, useDownload } from "./doc-content";
 import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./alto-for-mac";
@@ -87,7 +87,7 @@ export interface InShell {
    * here. `more`: what is listed for this person and not for everyone, among the rest. `catalog`: where the list is as
    * data, once it was read.
    */
-  store?: { more: App[]; catalog?: string; has: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
+  store?: { more: App[]; catalog?: Catalog; has: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
   /** Signed in: the menu of an app that is the person's. */
   menu?: AppMenu;
 }
