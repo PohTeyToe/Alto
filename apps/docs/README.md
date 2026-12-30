@@ -29,7 +29,9 @@ heading and each item into editable blocks. For example, this creates two to-dos
 
 Bullets (`-`) and numbered lists (`1.`, `2.`, …) work too.
 When checking for a list, Docs ignores one byte order mark (`U+FEFF`) at the start of the pasted text.
-Use a space or tab after each list marker and checkbox. Docs recognizes LF, CRLF, CR and the Unicode
+For to-dos, put one to four spaces or tabs between `-` and the checkbox.
+A space or tab inside the brackets means unchecked.
+Use a space or tab before the item text. Docs recognizes LF, CRLF, CR and the Unicode
 line and paragraph separators as line breaks. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
