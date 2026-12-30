@@ -17,6 +17,7 @@ import { Unsaved } from "alto-ui/unsaved";
 import { type Job, useWithin } from "alto-ui/use-within";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { titleOf } from "../shared/title";
 import {
   editorRef,
   getText,
@@ -35,7 +36,7 @@ import {
   typed,
 } from "./controller";
 import { MOVE_WORDS } from "./host-doc";
-import { render, titleOf } from "./render";
+import { render } from "./render";
 
 let picker: HTMLInputElement | null = null;
 // The same function every time, so React calls it only as the element comes and goes.

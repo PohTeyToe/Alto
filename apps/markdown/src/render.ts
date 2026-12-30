@@ -8,8 +8,6 @@ import { withoutBom } from "../../shared/bom";
 import { cjkBold } from "../../shared/cjk-bold";
 import { headingIds } from "../../shared/heading-id";
 
-export { titleOf } from "../shared/title";
-
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

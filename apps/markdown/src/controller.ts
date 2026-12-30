@@ -6,9 +6,9 @@ import { changedLines, lay, layDocument } from "alto-ui/lay";
 import { onPageAway, onSaveKey } from "alto-ui/on-page-away";
 import { kept, rebase, stretch } from "alto-ui/rebase";
 import { currentFile } from "../../shared/open-file";
+import { titleOf } from "../shared/title";
 import { createHostDoc, HELD } from "./host-doc";
 import { createLinkedDoc } from "./linked-doc";
-import { titleOf } from "./render";
 import { channel, loadDoc, saveDoc } from "./store";
 
 const SAVE_MS = 400;
