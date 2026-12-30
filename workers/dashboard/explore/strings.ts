@@ -51,6 +51,9 @@ const en = {
   apiInstall: "Installing apps",
   apiSignIn: "Sign-in",
   apiNotifications: "Notifications",
+  apiAgents: "Agents",
+  apiDrafts: "Making apps",
+  apiFileFetch: "Its other files",
 };
 export type Strings = typeof en;
 
@@ -117,6 +120,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Apps installieren",
       apiSignIn: "Anmeldung",
       apiNotifications: "Mitteilungen",
+      apiAgents: "Agenten",
+      apiDrafts: "Apps erstellen",
+      apiFileFetch: "Andere Dateien der App",
     },
   },
   {
@@ -180,6 +186,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Instalar apps",
       apiSignIn: "Inicio de sesión",
       apiNotifications: "Notificaciones",
+      apiAgents: "Agentes",
+      apiDrafts: "Crear apps",
+      apiFileFetch: "Sus otros archivos",
     },
   },
   {
@@ -243,6 +252,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Installation d’apps",
       apiSignIn: "Connexion",
       apiNotifications: "Notifications",
+      apiAgents: "Agents",
+      apiDrafts: "Création d’apps",
+      apiFileFetch: "Ses autres fichiers",
     },
   },
   {
@@ -306,6 +318,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "アプリのインストール",
       apiSignIn: "サインイン",
       apiNotifications: "通知",
+      apiAgents: "エージェント",
+      apiDrafts: "アプリの作成",
+      apiFileFetch: "このアプリの他のファイル",
     },
   },
   {
@@ -369,6 +384,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "安装应用",
       apiSignIn: "登录",
       apiNotifications: "通知",
+      apiAgents: "智能体",
+      apiDrafts: "创建应用",
+      apiFileFetch: "此应用的其他文件",
     },
   },
 ];

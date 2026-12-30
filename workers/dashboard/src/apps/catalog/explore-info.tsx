@@ -160,8 +160,8 @@ function Live({ app }: { app: string }) {
   );
 }
 
-/** What it needs and may use, in words, for whoever Alto can't say its permissions to. Undefined, like a name this Alto doesn't know: shown as written. */
-const USES: Record<Api, string | undefined> = { ai: "AI", microphone: "Microphone", files: "Your files", install: "Installing apps", "sign-in": "Your sign-in", notifications: "Notifications", agents: undefined, drafts: undefined, "file-fetch": undefined };
+/** What it needs and may use, in words, for whoever Alto can't say its permissions to. A name this Alto doesn't know is shown as written. */
+const USES: Record<Api, string> = { ai: "AI", microphone: "Microphone", files: "Your files", install: "Installing apps", "sign-in": "Your sign-in", notifications: "Notifications", agents: "Your agents", drafts: "Making apps", "file-fetch": "Its other files" };
 
 interface Asked {
   title: string;

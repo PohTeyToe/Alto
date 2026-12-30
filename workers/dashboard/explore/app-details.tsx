@@ -26,7 +26,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
   const shot = picture(app.name);
   const document = didDocument(app.did);
   // What the manifest lists, in the person's words; a name this page doesn't know is shown as written.
-  const names: Record<Api, string | undefined> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications, agents: undefined, drafts: undefined, "file-fetch": undefined };
+  const names: Record<Api, string> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications, agents: t.apiAgents, drafts: t.apiDrafts, "file-fetch": t.apiFileFetch };
   return (
     <article className="ex-app" aria-labelledby="ex-app-name">
       <header className="ex-app-head">
@@ -67,7 +67,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           {app.apis ? (
             <div>
               <dt>{t.mayUse}</dt>
-              <dd>{app.apis.length ? app.apis.map((api) => (names as Record<string, string | undefined>)[api] ?? api).join(", ") : t.none}</dd>
+              <dd>{app.apis.length ? app.apis.map((api) => (Object.hasOwn(names, api) ? names[api as Api] : api)).join(", ") : t.none}</dd>
             </div>
           ) : null}
           <div>
