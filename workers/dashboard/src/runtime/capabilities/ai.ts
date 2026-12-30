@@ -103,9 +103,9 @@ async function modelFor(
     end: (answered) => {
       if (ended) return;
       ended = true;
-      // The hold goes once the spend is written, so a call starting between sees one or the other.
-      if (answered) void addLocalSpend(did, meter.cost(id)).then(release, release);
-      else release();
+      // Counted before the hold goes, so a call starting now sees one of them; what the device couldn't keep counts on this page.
+      if (answered) void addLocalSpend(did, meter.cost(id)).catch(() => {});
+      release();
     },
   };
 }
