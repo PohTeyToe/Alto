@@ -30,7 +30,7 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
 import { RunnerCallerLinks } from "./runner-caller-links";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
+import { type cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
 import { OWNER_FULL, amount, fileKey, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
@@ -62,8 +62,9 @@ import { getPublic, readFeeds, trustedFeeds } from "../../apps/store/bundles";
 import {
   CALLER_TICKET_MS,
   agentRefused,
-  appAnswer,
   bodyBytes,
+  bodyStream,
+  fetchWithBody,
   fromRefused,
   isAgentCall,
   isMcpPath,
@@ -964,41 +965,15 @@ export class AppRunner extends DurableObject<Env> {
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
-  /**
-   * A body to stream into the facet, cut at `limit` (workers/cloud/platform/bodies.ts), for #fetchIn; "over" when its
-   * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's retries never
-   * need it again.
-   */
-  async #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
-    if (Number(request.headers.get("content-length")) > limit) return "over";
-    if (!request.body) return null;
-    const capped = cappedStream(request.body, limit);
-    await this.#withFacet((facet) => facet.__altoSize());
-    return capped;
+  #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
+    return bodyStream(request, limit, () => this.#withFacet((facet) => facet.__altoSize()));
   }
 
-  /** The facet's answer to a request with this body (bytes, or #streamIn's stream); "over" when the stream passed its limit, its rest read. */
-  async #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null, before?: () => void): Promise<Response | "over"> {
-    const capped = body && typeof body === "object" && "over" in body ? body : undefined;
-    const init = capped ? capped.stream : (body as BodyInit | null);
-    let res: Response;
-    try {
-      const ask = (facet: FacetStub) => {
-        before?.();
-        return facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }));
-      };
-      res = appAnswer(await this.#withFacet(ask));
-    } catch (e) {
-      await capped?.rest();
-      if (capped?.over()) return "over";
-      throw e;
-    }
-    if (capped?.over()) {
-      await res.body?.cancel().catch(() => {});
-      await capped.rest();
-      return "over";
-    }
-    return res;
+  #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null, before?: () => void): Promise<Response | "over"> {
+    return fetchWithBody(body, (init) => this.#withFacet((facet) => {
+      before?.();
+      return facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }));
+    }));
   }
 
   /** The shell's Delete, Restore and Delete forever, and a CLI's Delete and Restore (alto drive rm, restore). Only the owner; shared people remove it from their Home instead. */
