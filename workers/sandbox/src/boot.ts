@@ -3,8 +3,8 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { normalizeAppUrl } from "../../../packages/protocol/src/remote-app-url";
-import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, PROBE_PATH, originLabel, sealedHost } from "./config";
-import { held } from "./sealed";
+import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, originLabel, sealedHost } from "./config";
+import { hold, type Hold } from "./sealed";
 import { registerAppWorker } from "./service-worker";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -104,7 +104,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //
 // On a sealed copy's address (sealed.ts) only alto:open, alto:load, alto:load-url and alto:erase are taken, and the first
 // three run nothing until this page has seen the browser hold it to its address: else alto:error with code
-// "network-not-limited". It can't read a publisher's DID document there, so alto:open and alto:load bring it along,
+// "network-not-limited" (the browser doesn't) or "network-not-checked" (it couldn't look: offline, or too slow). It can't read a publisher's DID document there, so alto:open and alto:load bring it along,
 // `publisher: { url, status, body }`, as the parent read it. That check is then the parent's word: the site picks the app it
 // embeds, and what runs there reaches nobody. Bundles come whole (alto:load), never by a URL.
 //
@@ -119,8 +119,18 @@ const label = originLabel(location.hostname);
 const SEALED = sealedHost(location.hostname);
 /** What runs an app there. */
 const RUNS = ["alto:open", "alto:load", "alto:load-url"];
-/** Whether the browser holds this page to its address, asked once. */
-let isHeld: Promise<boolean> | undefined;
+/** What the browser was seen to do, once it was seen. */
+let seen: Exclude<Hold, "unsure"> | undefined;
+/** How often in a row it is looked at before "unsure" is the answer. */
+const LOOKS = 3;
+async function look(): Promise<Hold> {
+  for (let i = 0; !seen && i < LOOKS; i++) {
+    const saw = await hold().catch((): Hold => "unsure");
+    if (saw !== "unsure") seen = saw;
+    else if (i < LOOKS - 1) await new Promise((r) => setTimeout(r, 500));
+  }
+  return seen ?? "unsure";
+}
 /** The DID document the parent read, for the one check that asks for its URL. */
 let publisher: { url: string; status: number; body: string } | undefined;
 /** What reads a DID document here. */
@@ -643,9 +653,10 @@ async function handle(origin: string, message: unknown) {
     const sent = (data as { publisher?: { url?: unknown; status?: unknown; body?: unknown } }).publisher;
     if (typeof sent?.url === "string" && typeof sent.status === "number" && sent.status >= 200 && sent.status <= 599 && typeof sent.body === "string") publisher = { url: sent.url, status: sent.status, body: sent.body };
     busy = true;
-    const ok = await (isHeld ??= held(PROBE_PATH).catch(() => false));
+    const saw = await look();
     busy = false;
-    if (!ok) return fail(origin, Object.assign(new Error("This browser can't keep an app from reaching other servers, so the app isn't opened. Chrome 159 and later can."), { code: "network-not-limited" }));
+    if (saw === "unsure") return fail(origin, Object.assign(new Error("Whether this browser keeps the app from other servers couldn't be checked, so the app isn't opened. Check the connection and try again."), { code: "network-not-checked" }));
+    if (saw === "open") return fail(origin, Object.assign(new Error("This browser can't keep an app from reaching other servers, so the app isn't opened. Chrome 159 and later can."), { code: "network-not-limited" }));
   }
 
   if (data?.type === "alto:prepare") {

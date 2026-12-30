@@ -30,7 +30,7 @@ import { appPath } from "./app-path";
 import { dispositionName, type SavedFile } from "./downloads";
 import type { EmptyReason } from "../../../packages/protocol/src/empty-reason";
 import { AI_GATEWAY_HOST } from "../../../packages/protocol/src/ai-gateway";
-import { elsewhere, seal, stopped } from "./sealed";
+import { seal, stopped, type Hold } from "./sealed";
 import { getDb, APP_ORIGIN, LABEL, SEALED, labelFor, originProof, remoteApp } from "./sw/origin";
 import { sourceFor, ranged, rangeApp } from "./sw/range-app";
 import { type Asker, serveRemote, isDocument, serve, text, relayToPage, asFile, emptyPage } from "./sw/answers";
@@ -408,14 +408,18 @@ self.addEventListener("activate", (event) => {
   else void keepCompanionPages().catch(() => {});
 });
 
-/** Whether this worker is held to its address too (sealed.ts): asked once each time it starts, before its first page. */
-let workerHeld: Promise<boolean> | undefined;
+/** Whether this worker is held to its address too (sealed.ts): asked each time it starts, before its first page, and again while it is unsure. */
+let workerHold: Promise<Hold> | undefined;
 /** A sealed copy's answer, whichever of the paths below it comes from: under the seal, or none where a worker isn't held. */
 async function sealed(event: FetchEvent, given: Response | PromiseLike<Response>): Promise<Response> {
   const res = await given;
   if (event.request.mode === "navigate") {
-    workerHeld ??= stopped(elsewhere(self.location));
-    if (!(await workerHeld)) return new Response("This browser doesn't keep this app from other servers, so it isn't opened.\n", { status: 403, headers: seal(new Headers({ "content-type": "text/plain; charset=utf-8" })) });
+    const hold = await (workerHold ??= stopped());
+    if (hold !== "held") {
+      if (hold === "unsure") workerHold = undefined;
+      const says = hold === "open" ? "This browser doesn't keep this app from other servers, so it isn't opened.\n" : "Whether this browser keeps this app from other servers couldn't be checked, so it isn't opened. Check the connection and try again.\n";
+      return new Response(says, { status: hold === "open" ? 403 : 503, headers: seal(new Headers({ "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })) });
+    }
   }
   if (res.type === "error") return res;
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: seal(new Headers(res.headers)) });
