@@ -43,7 +43,7 @@ const Tile = ({ hue, className, children }: { hue: number; className?: string; c
 type Tip = { title: string; text: string; art: ReactNode; at: () => Element[]; round?: boolean; above?: boolean; shows?: "drop" };
 export type TipShows = Tip["shows"];
 
-/** What Home does, as Home's page has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several needs a mouse. */
+/** What Home does, as Home's page has it: a finger's words and a finger in the pictures on a phone, a mouse's elsewhere. Picking several and dropping a file need a mouse. */
 function tips(touch: boolean): Tip[] {
   const pointer = <span className="tip-pointer absolute z-1 flex [&_svg]:fill-kit-surface [&_i]:w-4 [&_i]:h-4 [&_i]:-m-1.5 [&_i]:rounded-[50%] [&_i]:bg-[color-mix(in_srgb,var(--ink)_28%,transparent)] [&_i]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--ink)_40%,transparent)] [.tip-open>&]:left-[calc(50%_-_46px)] [.tip-open>&]:top-9 [&&.tip-pointer]:[.tip-moved>&]:left-3 [&&.tip-pointer]:[.tip-moved>&]:top-3 [&&.tip-pointer.tip-pointer]:[.tip-more>&]:left-[calc(50%_-_60px)] [&&.tip-pointer.tip-pointer]:[.tip-more>&]:top-9.5 [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:left-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer]:[.tip-band>&]:top-[calc(100%_-_3px)] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:left-[13px] [&&.tip-pointer.tip-pointer.tip-pointer.tip-pointer]:[.tip-file>&]:top-[15px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[--from-t:44px_20px] [.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-open>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[--from-t:40px_22px] [&.tip-pointer]:[.home-tips[data-on]_.home-tip:not([aria-hidden])_.tip-more>&]:[animation:tip-in_500ms_var(--kit-ease)_400ms_both]">{touch ? <i /> : <Icon name="cursor-02" />}</span>;
   return [
@@ -163,7 +163,7 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // Home says so, in its middle, over Create and Browse: with no icons, and for this tip (`shows`).
+      // Home says so, in its middle, over its buttons: with no icons, and for this tip (`shows`).
       at: () => all(".home-empty > p"),
       above: true,
       shows: "drop",
@@ -248,7 +248,10 @@ export const useTipsLeft = () =>
 export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) => void }) {
   // Ask Alto's is about its eyes, which an assistant of the person's own replaces.
   const own = !!pickedApp(useAssistant());
-  const list = useMemo(() => tips(matchMedia("(pointer: coarse)").matches).filter((t) => !own || t.title !== "Ask Alto"), [own]);
+  const list = useMemo(() => {
+    const touch = matchMedia("(pointer: coarse)").matches;
+    return tips(touch).filter((t) => !(own && t.title === "Ask Alto") && !(touch && t.shows === "drop"));
+  }, [own]);
   const [gone, setTop] = useState(0);
   const pile = useRef<HTMLButtonElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
