@@ -9,10 +9,15 @@ export async function siteVideo(request: Request, env: Env, key: string): Promis
   const notFound = () => new Response("Not found\n", { status: 404, headers: { "Cache-Control": "no-store" } });
   const info = await env.DOWNLOADS?.head(key);
   if (!info) return notFound();
-  const { size } = info;
-  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", ETag: info.httpEtag, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  const headers = new Headers({ "Content-Type": "video/mp4", ETag: info.httpEtag, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  return immutableFile(request, env, key, info.size, headers, notFound);
+}
+
+async function immutableFile(request: Request, env: Env, key: string, size: number, headers: Headers, notFound: () => Response): Promise<Response> {
+  headers.set("Accept-Ranges", "bytes");
+  const match = request.headers.get("If-Range");
   // "-n" is the last n bytes; "n-" runs to the end. Anything else, several ranges too, gets the whole file.
-  const [, from, to] = (request.method === "GET" && /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "")) || [];
+  const [, from, to] = (request.method === "GET" && (match === null || match === headers.get("ETag")) && /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "")) || [];
   let start = 0, end = size - 1;
   const part = !!(from || to);
   if (part) {
@@ -68,8 +73,8 @@ export async function macDownload(request: Request, env: Env, pathname: string):
     file = named;
   }
   const key = `${folder}/${file}`;
-  const download = request.method === "GET" ? await env.DOWNLOADS.get(key) : null;
-  const object = request.method === "HEAD" ? await env.DOWNLOADS.head(key) : download;
+  const download = request.method === "GET" && !(build && request.headers.has("Range")) ? await env.DOWNLOADS.get(key) : undefined;
+  const object = download === undefined ? await env.DOWNLOADS.head(key) : download;
   if (!object) return notFound();
   const headers = new Headers({
     "Content-Type": object.httpMetadata?.contentType ?? { json: "application/json", zip: "application/zip", dmg: "application/x-apple-diskimage" }[kind!]!,
@@ -80,5 +85,9 @@ export async function macDownload(request: Request, env: Env, pathname: string):
     "X-Content-Type-Options": "nosniff",
   });
   if (kind !== "json") headers.set("Content-Disposition", `attachment; filename="${app}.${kind}"`);
+  if (build) {
+    if (!download) return immutableFile(request, env, key, object.size, headers, notFound);
+    headers.set("Accept-Ranges", "bytes");
+  }
   return new Response(download?.body ?? null, { headers });
 }
