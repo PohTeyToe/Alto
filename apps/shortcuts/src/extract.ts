@@ -256,16 +256,18 @@ function phonesAndAmounts(text: string) {
   function collectAmounts(end: number) {
     for (const match of rest.slice(start, end).matchAll(amounts)) found.push([start + match.index, match[0]]);
   }
+  // A comma after a phone number or an exponent separates values even without a space, as in “030 123 4567,1e5,2e3”.
+  function splitAtComma() {
+    const end = start + phoneOrAmount.lastIndex;
+    if (text[end] !== ",") return;
+    collectAmounts(end);
+    start = end + 1;
+    phoneOrAmount.lastIndex = 0;
+  }
   phoneOrAmount.lastIndex = 0;
   for (let match; (match = phoneOrAmount.exec(text.slice(start))); ) {
     if (!match.groups!.phone) {
-      // A comma after an exponent separates values even without a space, as in “1e5,2e3”.
-      const end = start + phoneOrAmount.lastIndex;
-      if (text[end] === "," && endsInExponent.test(match[0])) {
-        collectAmounts(end);
-        start = end + 1;
-        phoneOrAmount.lastIndex = 0;
-      }
+      if (endsInExponent.test(match[0])) splitAtComma();
       continue;
     }
     const at = start + match.index;
@@ -299,6 +301,7 @@ function phonesAndAmounts(text: string) {
     phoneOrAmount.lastIndex = match.index + value.length;
     // Where it stood, a word stands for the amounts: a − after it is no sign.
     rest = rest.slice(0, at) + "x".repeat(value.length) + rest.slice(at + value.length);
+    splitAtComma();
   }
   collectAmounts(rest.length);
   return found.sort((a, b) => a[0] - b[0]).map(([, value]) => value);
