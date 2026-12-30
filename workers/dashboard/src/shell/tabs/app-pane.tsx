@@ -39,6 +39,7 @@ import { listDevApps } from "../../developer/dev-store";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { isExploreApp } from "../../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../../apps/catalog/store-role";
+import { tabFrames } from "./close-ask";
 import { openingPath, ready } from "./opening";
 import { contentShown, frameGone, going, refused, resumeOpen, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../../components/skeleton-reveal";
@@ -533,6 +534,8 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   // A link opened this file (tabs.ts relaunchTab).
   const runs = useRef(false);
   runs.current = loaded && !error && !access;
+  // What is asked before the person closes this tab (close-ask.ts): a page that runs, never one still on its way.
+  useEffect(() => tabFrames(id, () => (runs.current ? frames() : [])), [id]);
   useEffect(
     () =>
       onRelaunch((tab) => {

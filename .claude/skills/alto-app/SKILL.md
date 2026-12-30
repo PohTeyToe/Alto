@@ -127,7 +127,9 @@ Put it under the category Explore lists it in for the team, by what it is for: `
 - A new build: Alto restarts the page by itself once it looks unused. An app that keeps anything only in the page (a
   draft in a channel that isn't shown, a change on its way) says so with `alto.onRestart(fn)`: save there, then return
   `true` (all saved), `false` (not now, ask again) or nothing (Alto looks for itself, as without it). `true` speaks for
-  every field, an open dialog's too (`apps/markdown/src/main.tsx`, `apps/community/src/main.tsx`).
+  every field, an open dialog's too (`apps/markdown/src/main.tsx`, `apps/community/src/main.tsx`). Alto asks the same
+  before the person closes the tab: on `false` it asks them whether to close anyway, and an answer that takes over a
+  second holds nothing.
 - A viewer: no controls that change the file, and the bar says "View only" (`useCanWrite`).
 - An empty file, the first thing New shows: one line on what goes here, beside the control that adds it. Opening it
   writes nothing (no seeded rows, no command sent), so Alto can hand a draft left blank out again.

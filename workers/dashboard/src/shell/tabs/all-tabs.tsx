@@ -390,9 +390,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
                 // A touch held still picks the card up, and is not for the browser's menu of a link.
                 onMenu={(e) => press.current()?.touch && e.preventDefault()}
                 onClose={() => {
-                  if (id === front) onStay();
                   root.current?.focus({ preventScroll: true });
-                  close(id, id === front);
+                  void close([id], () => id === front && onStay());
                 }}
               />
             ))}

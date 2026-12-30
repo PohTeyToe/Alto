@@ -8,6 +8,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `alto.onRestart`: Alto now also asks before the person closes the app's tab. With `false`, it asks them whether to
+  close anyway; with `true`, or no answer within about a second, the tab closes as before (without an answer, unless
+  Alto itself sees something the page hasn't sent yet). Nothing to change in an app.
 - `alto.experimental.site()`: what the website that embeds the app offers it (`services.unstable_tools` of
   `@alto-os/shell` 0.0.12). `tools()` lists it and `call(name, input)` calls one. In Alto, in a tab of its own and on a site
   that offers nothing, the list is empty and a call rejects with `"not-offered"`. Experimental: it may change or go.

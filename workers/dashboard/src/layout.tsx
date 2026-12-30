@@ -850,7 +850,7 @@ function TabStrip({ side, onPick }: { side: string | undefined; onPick?: (id: st
     </ul>
     {peeked && <TabPreview peek={peeked} />}
     {/* Outside the tabs: no press in the menu reaches a tab's drag or preload. */}
-    {menu && tabs.includes(menu.id) && <AppTabMenu key={menu.id} id={menu.id} active={menu.id === active} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
+    {menu && tabs.includes(menu.id) && <AppTabMenu key={menu.id} id={menu.id} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
     </>
   );
 }
@@ -862,13 +862,13 @@ const tabShape = "h-7 items-center rounded-[10px] text-(color:--kit-ink-3) selec
 const tabTone = (active: boolean, peeked: boolean) => (active ? "active [&.app-tab]:text-ink" : `[&.app-tab]:hover:text-ink ${peeked ? "[&.app-tab]:text-ink" : ""}`);
 
 /** Tab `id`'s menu (TabMenu), at the point it was asked for. */
-function AppTabMenu({ id, active, x, y, onClose }: { id: string; active: boolean; x: number; y: number; onClose: () => void }) {
+function AppTabMenu({ id, x, y, onClose }: { id: string; x: number; y: number; onClose: () => void }) {
   const name = useTabInfo(id)?.name ?? "…";
   const file = useTabFile(id);
   const agents = useFileAgents(file);
   const closeIt = useCloseTab();
   const brought = useBrought(id);
-  return <TabMenu name={name} brought={brought} file={file} agents={agents} x={x} y={y} onClose={onClose} onCloseTab={() => closeIt(id, active)} />;
+  return <TabMenu name={name} brought={brought} file={file} agents={agents} x={x} y={y} onClose={onClose} onCloseTab={() => void closeIt([id])} />;
 }
 
 function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: string; active: boolean; reorder: Reorder; onPick?: (id: string) => void; peeked: boolean; onPeek: (next?: Peek, now?: boolean) => void; onMenu: (x: number, y: number) => void }) {
@@ -885,7 +885,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
   const close = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    closeIt(id, active);
+    void closeIt([id]);
   };
   return (
     // A tab as the kit's WebPreview has one (.doctab): 28px high and 238px wide, narrower as

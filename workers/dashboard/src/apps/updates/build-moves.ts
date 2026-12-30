@@ -127,6 +127,26 @@ export const workIn = async (frames: HTMLIFrameElement[]): Promise<Work> =>
     ),
   );
 
+/** How long a tab that closes waits for its app's word: an app never holds a tab. */
+const CLOSE_MS = 1000;
+
+/**
+ * Whether the page in `frame` holds work that isn't saved, for sure, as its tab closes: its app says so (alto.onRestart,
+ * after a moment to save), or, where the app has no say or none in CLOSE_MS, the page sent something that no host has
+ * taken yet. A page that doesn't answer holds nothing.
+ */
+export async function holdsUnsaved(frame: HTMLIFrameElement): Promise<boolean> {
+  if (hasLeft(frame) || !frame.src) return false;
+  let use = await askUse(frame);
+  if (use?.asks) {
+    const word = await askApp(frame, CLOSE_MS);
+    if (word !== undefined) return !word;
+    // What it sent as it saved.
+    use = (await askUse(frame)) ?? use;
+  }
+  return use?.owes === "unsent" || use?.waiting === "unsent";
+}
+
 /** What holds a page whatever its app says, and though it owes text besides: a drag, a call, a recording. */
 const busy = ({ waiting }: Use): Waits | undefined => (waiting === "text" || waiting === "unsent" ? undefined : waiting);
 /** What Alto takes for unsaved, which an app that says "all is saved" knows better. */

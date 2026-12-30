@@ -706,6 +706,9 @@ export const alto = {
    * again. The person can always press Update: `fn` then gets a moment to save, and the page goes whatever it answers.
    * Several listeners: all must say true, and one false keeps the page though another throws or takes too long. Returns
    * how to stop listening. Outside Alto, `fn` is never called.
+   *
+   * Alto asks the same before the person closes the app's tab: with false, it asks them whether to close anyway. There
+   * `fn` has about a second; without an answer by then the tab closes, unless Alto's own look finds something unsent.
    */
   onRestart(fn: () => boolean | void | Promise<boolean | void>): () => void {
     const listener = () => fn();
