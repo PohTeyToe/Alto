@@ -3,7 +3,8 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { normalizeAppUrl } from "../../../packages/protocol/src/remote-app-url";
-import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, originLabel } from "./config";
+import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, PROBE_PATH, originLabel, sealedHost } from "./config";
+import { held } from "./sealed";
 import { registerAppWorker } from "./service-worker";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -101,6 +102,12 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 // `trust.highest` is the build that runs there: @alto-os/shell's stageApp sends it back as alto:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
+// On a sealed copy's address (sealed.ts) only alto:open, alto:load, alto:load-url and alto:erase are taken, and the first
+// three run nothing until this page has seen the browser hold it to its address: else alto:error with code
+// "network-not-limited". It can't read a publisher's DID document there, so alto:open and alto:load bring it along,
+// `publisher: { url, status, body }`, as the parent read it. That check is then the parent's word: the site picks the app it
+// embeds, and what runs there reaches nobody. Bundles come whole (alto:load), never by a URL.
+//
 // `bundle` is a signed bundle (.wbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
 // checked again from storage on every open.
@@ -108,6 +115,18 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 const status = document.getElementById("status")!;
 /** This origin's label: the hash of the app it may run and its parent (labelIn), with the parent's salt (labelInSalted). */
 const label = originLabel(location.hostname);
+/** A sealed copy's address (sealed.ts). */
+const SEALED = sealedHost(location.hostname);
+/** What runs an app there. */
+const RUNS = ["alto:open", "alto:load", "alto:load-url"];
+/** Whether the browser holds this page to its address, asked once. */
+let isHeld: Promise<boolean> | undefined;
+/** The DID document the parent read, for the one check that asks for its URL. */
+let publisher: { url: string; status: number; body: string } | undefined;
+/** What reads a DID document here. */
+const didFetch: typeof browserDidFetch = SEALED
+  ? async (url) => (publisher?.url === url ? new Response(publisher.body, { status: publisher.status }) : new Response('{"why":"not sent"}', { status: 502 }))
+  : browserDidFetch;
 
 /** The app's key from the parent's salt (copyKey), sent via postMessage (`key`) on salted copies. */
 let key: string | undefined;
@@ -253,7 +272,8 @@ async function navigate(
   // Only local requests: the service worker answers each from what it keeps.
   if (head) await primeScripts(head).catch(() => {});
   markFrame(origin);
-  location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
+  // A sealed page takes no redirect, which the quick open answers with (sw.ts).
+  location.replace(SEALED ? (path ?? loaded.primaryPath) : checkedOpen(loaded, path ?? loaded.primaryPath));
 }
 
 /**
@@ -330,7 +350,7 @@ async function recheck(
   if (!force && stored.bundleHash === hex(head.list.hash) && fresh(previous) && fresh(stored.identity)) return previous;
   try {
     await labelFor(id);
-    const next = await checkIdentity(id, signers);
+    const next = await checkIdentity(id, signers, { fetcher: didFetch });
     await writeIdentity(db, stored, next);
     // A floor raised since this build was stored stops it here: the parent then moves the app to its newest build.
     await keepFloor((f) => raiseFloor(db, f), next, release);
@@ -455,7 +475,7 @@ async function verifyWholeSigned(
   // The manifest is already in memory. The cache is opened only when installing.
   const bundle = new RangeBundle(source, head);
   const manifest = bootManifestInfo(await rangeManifest(bundle));
-  const verified = await verifyRangeHead(head, manifest, { ...options, fetcher: browserDidFetch });
+  const verified = await verifyRangeHead(head, manifest, { ...options, fetcher: didFetch });
   return { head, bundle, verified };
 }
 /**
@@ -616,6 +636,17 @@ async function handle(origin: string, message: unknown) {
   const trust = asTrust(data?.trust);
   const forceRecheck = data?.recheck === true;
   if (busy) return;
+
+  if (SEALED && data?.type !== "alto:erase") {
+    if (data?.type === "alto:prepare") return;
+    if (!RUNS.includes(String(data?.type))) return fail(origin, Object.assign(new Error("A sealed copy only opens a bundle its page sends."), { code: "sealed" }));
+    const sent = (data as { publisher?: { url?: unknown; status?: unknown; body?: unknown } }).publisher;
+    if (typeof sent?.url === "string" && typeof sent.status === "number" && sent.status >= 200 && sent.status <= 599 && typeof sent.body === "string") publisher = { url: sent.url, status: sent.status, body: sent.body };
+    busy = true;
+    const ok = await (isHeld ??= held(PROBE_PATH).catch(() => false));
+    busy = false;
+    if (!ok) return fail(origin, Object.assign(new Error("This browser can't keep an app from reaching other servers, so the app isn't opened. Chrome 159 and later can."), { code: "network-not-limited" }));
+  }
 
   if (data?.type === "alto:prepare") {
     const { did } = message as { did?: unknown };

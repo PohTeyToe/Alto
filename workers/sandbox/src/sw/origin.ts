@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { companionApp, originLabel } from "../config";
+import { companionApp, originLabel, sealedHost } from "../config";
 import { openStore, readOriginMeta, type OriginMeta, type RemoteMeta } from "../store";
 import { labelIn, labelOnChain } from "../../../../packages/app-bundle/src/swbn/identity";
 
@@ -26,6 +26,8 @@ export function getDb() {
 
 /** On an app's companion origin (companionApp), the app's origin: this worker then serves that app's bundle. */
 export const APP_ORIGIN = companionApp(self.location.origin);
+/** Whether this worker serves a sealed copy (sealed.ts). */
+export const SEALED = sealedHost(self.location.hostname);
 /** This origin's label; none on a companion origin, which holds whatever its app vouched for (verifiedBundle). */
 export const LABEL = APP_ORIGIN ? undefined : originLabel(self.location.hostname);
 
@@ -50,6 +52,8 @@ export async function labelFor(id: string, meta: Pick<OriginMeta, "parent" | "bo
 export async function originProof(): Promise<Response> {
   const none = () => new Response("Not a salted origin.", { status: 404, headers: { "cache-control": "no-store" } });
   try {
+    // The proof is for a service the app signs in to: a sealed one reaches none, and its address isn't the one a proof names.
+    if (SEALED) return none();
     const meta = await readOriginMeta(await getDb());
     if (!LABEL || !meta.bound || !meta.chain || !(await labelOnChain(LABEL, meta.bound, meta.chain))) return none();
     return new Response(JSON.stringify({ did: meta.bound, chain: meta.chain }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });

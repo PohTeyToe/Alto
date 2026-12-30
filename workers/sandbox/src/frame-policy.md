@@ -54,6 +54,16 @@ An app's page may frame its own pages: a plain `<iframe src="/page.html">` on th
 - **Only for a bundle served from a URL:** a signed app installed whole (sent as bytes, as a `.wbn` dropped on Alto is: `alto:load`, `alto:stage`) keeps no file the companion can read, so `/__alto/companion` answers 404 and its companion pages show "Could not load". Serve the bundle from a URL (`alto:load-range`) for an app with `alto.companion`.
 - **Erasing the app erases it:** the boot page frames it and answers its hello with an erase. That is all the boot page's CSP lets it frame (`worker.ts`).
 
+## A sealed copy
+
+`<label>-sealed.<suffix>`, with a digit for each further copy a site has open at once (`config.ts`, `sealed.ts`), is an app's copy for a site that wants it to reach no server (`unstable_network: "none"`). `<label>` is the one the app has for that page, checked as anywhere.
+
+- **What holds it:** the browser, by `Connection-Allowlist: (response-origin)` on every answer of the address. The host name alone decides that, in `worker.ts` around everything the server answers and in `sw.ts` around everything the service worker does. Nothing stored does, nor anything a link or a message says.
+- **Pages of the address without the header:** Cloudflare answers `/cdn-cgi/` paths itself. A page there has the app's origin and no seal, and whoever holds its window can use its `fetch`. So the second policy lets an app's page frame only blob: and data: pages (blank and srcdoc ones too), and `sandbox` without `allow-popups` lets it open none. The third way, another open copy on the same address that sends its own frame there, is closed by the shell: no two open copies share an address, by a lock of the site's, and none opens where another site frames the page, since locks are kept by the top page's site (`packages/shell/src/sealed.ts`). A page that frames sealed copies without `@alto-os/shell` has to see to that itself.
+- **Evidence first:** the boot page runs nothing before the browser's own report says that it enforces the list, and neither the page nor a worker got out. The service worker asks for itself before its first page. So an app never runs in a browser that doesn't hold it, and can't prepare an answer there.
+- **Whose word the identity is:** the boot page can't read a DID document there. The parent sends it, so the check of a bundle's keys is the parent's word. It picks the app anyway, and what runs there can prove itself to nobody (no `/__alto/proof`).
+- **What stays:** messages to any window of the page around it, whose frames may pass them on; what the site's own tools do; side channels.
+
 ## What an app can learn about the pages around it
 
 - **Its direct parent's origin**: every message from the parent carries it.

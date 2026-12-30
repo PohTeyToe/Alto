@@ -107,16 +107,34 @@ export function appOriginsSource(origin: string): string | undefined {
   return m && APP_HOST_SUFFIXES.includes(m[2]) ? `${m[1]}*.${m[2]}${m[3] ?? ""}` : undefined;
 }
 
-/** This origin's app label, or undefined if it is not a per-app origin. */
-export function originLabel(hostname: string): string | undefined {
-  const host = hostname.toLowerCase();
-  for (const suffix of APP_HOST_SUFFIXES) {
-    if (!host.endsWith(`.${suffix}`)) continue;
-    const label = host.slice(0, -suffix.length - 1);
-    if (label && !label.includes(".")) return label;
-  }
-  return undefined;
+/** The app host suffix `hostname` is under. */
+export const originSuffix = (hostname: string) => APP_HOST_SUFFIXES.find((suffix) => hostname.toLowerCase().endsWith(`.${suffix}`));
+
+function hostLabel(hostname: string): string | undefined {
+  const suffix = originSuffix(hostname);
+  const label = suffix && hostname.toLowerCase().slice(0, -suffix.length - 1);
+  return label && !label.includes(".") ? label : undefined;
 }
+
+/** This origin's app label, or undefined if it is not a per-app origin. A sealed copy's is the app's own, without the ending. */
+export function originLabel(hostname: string): string | undefined {
+  const label = hostLabel(hostname);
+  return label && (SEALED_LABEL.exec(label)?.[1] ?? label);
+}
+
+/**
+ * A sealed copy's label (sealed.ts): the app's, `-sealed`, and a digit where the page has more than one open at once, as no two
+ * share an address. The hyphen keeps it from ever being an app's label itself, as a companion's does.
+ */
+const SEALED_LABEL = /^([a-z2-7]{52})-sealed[1-9]?$/;
+export const sealedLabel = (label: string, nth: number) => `${label}-sealed${nth || ""}`;
+/** Whether an app on `hostname` reaches no server. */
+export const sealedHost = (hostname: string) => SEALED_LABEL.test(hostLabel(hostname) ?? "");
+/** A sealed frame's sandbox flags, on the frame and in its pages' policy: no window of its own to open. */
+export const SEALED_FLAGS = "allow-scripts allow-same-origin allow-forms allow-downloads";
+
+/** The worker a sealed boot page asks whether it gets out (sealed.ts PROBE). */
+export const PROBE_PATH = `${RESERVED_PREFIX}probe.js`;
 
 // An app's companion origin, `<label>-companion.<suffix>` beside the app's
 // `<label>.<suffix>`, runs code the app hosts but doesn't trust (VS Code's
