@@ -138,8 +138,11 @@ const month =
   "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
-/** "3. Milk", but not "3. Oktober". */
-const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
+const day = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
+const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
+const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})\.?(?=\s|$)`;
+/** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
+const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
 const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
 
