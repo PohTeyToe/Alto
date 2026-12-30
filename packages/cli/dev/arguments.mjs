@@ -50,7 +50,7 @@ function usage(code = 1) {
 }
 
 export function misuse(why, cmd) {
-  const own = USAGE.get(cmd) ?? [...USAGE.values()].find((line) => line.split("\n", 1)[0].startsWith(`  alto ${cmd} `));
+  const own = USAGE.get(cmd);
   console.error(`alto: ${why}`);
   console.error(own ? `usage:\n${own}` : fullUsage());
   process.exit(1);
@@ -100,7 +100,7 @@ export function developerCommands(commands) {
     if (command && (opts._.length === 1 || (command.optionalTarget && !opts._.length))) {
       const run = commands[cmd][0];
       await run(opts._[0], opts);
-    } else if (!command && !fullUsage().includes(`  alto ${cmd} `)) usage();
+    } else if (!command) usage();
     else misuse(`${cmd} takes ${command?.optionalTarget ? "at most one argument" : "one argument"}, not ${opts._.length}.`, cmd);
   };
 }
