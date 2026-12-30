@@ -63,7 +63,7 @@ import {
   type TextFormatType,
 } from "lexical";
 import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
-import { fromText, isQuotedNoteLink, MEDIA_LINE, toHtml, toText, type Loose } from "./clip";
+import { fromText, isQuotedLine, MEDIA_LINE, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
@@ -1436,7 +1436,7 @@ export class Editor {
     if (key === "backspace" && first && !at.focus.at && b.kind === "text") take(() => this.#opts.onTop());
   }
 
-  /** An address pasted alone is a link, and lines of text pasted alone are read as Markdown. The rest is Lexical's. */
+  /** An address pasted alone is a link. Several lines of plain text or one quoted line are read as Markdown. The rest is Lexical's. */
   #paste(e: ClipboardEvent | InputEvent | KeyboardEvent): boolean {
     const data = e instanceof ClipboardEvent ? e.clipboardData : null;
     const s = $getSelection();
@@ -1454,7 +1454,7 @@ export class Editor {
     // A picture copied from a page is a line of Markdown, whatever comes with it.
     if (!MEDIA_LINE.test(text)) {
       if (data.types.some((type) => type !== "text/plain")) return false;
-      if (!text.includes("\n") && !isQuotedNoteLink(text)) return false;
+      if (!text.includes("\n") && !isQuotedLine(text)) return false;
     }
     let pasted: Loose[];
     try {

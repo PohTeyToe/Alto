@@ -156,12 +156,8 @@ function noteAt(text: string) {
   return { kind: "callout" as const, color, body: rest.trimStart() };
 }
 
-/** Copy as Markdown can put just one quoted link on the clipboard, without a trailing newline. */
-export function isQuotedNoteLink(line: string) {
-  if (!line.startsWith(">")) return false;
-  const text = line.replace(/^>\s?/, "");
-  return noteAt(text)?.kind === "link" && !!fromMarkdown(text)[0]?.href;
-}
+/** Copy as Markdown can put just one quoted line on the clipboard, without a trailing newline. */
+export const isQuotedLine = (line: string) => line.startsWith(">");
 
 /** A table's rows, or one empty cell where its text can't be read. */
 export function rowsOf(text: string): string[][] {
@@ -325,12 +321,12 @@ export function fromText(text: string): Loose[] {
       }
     }
     if (!line.trim()) continue;
-    const note = line.startsWith(">") ? noteAt(line.replace(/^>\s?/, "")) : undefined;
+    const note = isQuotedLine(line) ? noteAt(line.replace(/^>\s?/, "")) : undefined;
     if (note?.kind === "callout") {
       const { body, color } = note;
       const said = body ? [body] : [];
       let j = i + 1;
-      for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
+      for (; j < lines.length && isQuotedLine(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       add({ ...loose("callout", fromMarkdown(said.join("\n"), "each")), ...(color && { color }) }, i);
       i = j - 1;
       continue;
@@ -385,10 +381,10 @@ export function fromText(text: string): Loose[] {
       const more = { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(indent.length / 2) };
       for (const made of held(kind, words, "text", more)) add(made, i);
       i = j - 1;
-    } else if (line.startsWith(">")) {
+    } else if (isQuotedLine(line)) {
       const said: string[] = [];
       let j = i;
-      for (; j < lines.length && lines[j]!.startsWith(">"); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
+      for (; j < lines.length && isQuotedLine(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       for (const made of held("quote", said, "quote")) add(made, i);
       i = j - 1;
     } else add(loose("text", fromMarkdown(paragraph(line, "read").trim())), i);
