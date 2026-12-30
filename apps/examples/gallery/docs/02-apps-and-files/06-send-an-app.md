@@ -34,7 +34,7 @@ Use this to continue on another computer or give someone their own starting poin
 2. Transfer the ZIP. To update the app you already gave people from the other computer, [take its release key along](#update-from-another-computer) too.
 3. On the other computer, [open the ZIP in the editor](../05-building-apps/03-fork-an-app.md#start-with-a-zip). Try a small change and check the preview.
 
-On its own, the imported draft makes **a new app**, even if you keep the name. **Add to home screen** creates a separate copy. It can’t update the first app or its public page. A ZIP is safe to give to someone else: it never contains the key.
+On its own, the imported draft makes **a new app**, even if you keep the name. **Add to home screen** creates a separate copy. It can’t update the copies people got from you as a file. A public page is different: signed in to the same account, you can [update it from this draft’s app](../05-building-apps/02-publish-an-app.md#update-the-page-from-another-browser). A ZIP is safe to give to someone else: it never contains the key.
 
 ## Update from another computer
 
