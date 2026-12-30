@@ -195,13 +195,15 @@ export function isTitle(slide: string): boolean {
   const [heading, ...body] = blocks.filter((block) => block.type !== "space" && block.type !== "def");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
   const hasImage = (token: Token): boolean => token.type === "image" || ("tokens" in token && !!token.tokens?.some(hasImage));
+  const hasInlineImage = (text: string) => text.includes("![") && (!isQuick(text) || reader.inlineTokens(text).some(hasImage));
+  if (hasInlineImage(heading.text)) return false;
   let lines = 0;
   for (const block of body) {
     if (block.type !== "paragraph") return false;
     for (const line of block.raw.trimEnd().split("\n")) {
       if (++lines > 2 || /^ {0,3}\|/.test(line)) return false;
     }
-    if (block.text.includes("![") && (!isQuick(block.text) || reader.inlineTokens(block.text).some(hasImage))) return false;
+    if (hasInlineImage(block.text)) return false;
   }
   return true;
 }
