@@ -20,7 +20,7 @@ import {
   zoomToFit,
 } from "../state/actions";
 import { TOOL_KEYS, type Editor } from "../state/editor";
-import { finishPen, selectTool, startTextEdit } from "./tools";
+import { pasteWords, finishPen, selectTool, startTextEdit } from "./tools";
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -114,7 +114,9 @@ export function useKeyboard(editor: Editor) {
     function onPaste(e: ClipboardEvent) {
       if (isTyping(e.target)) return;
       const text = e.clipboardData?.getData("text/plain");
-      if (text && pasteText(editor, text)) e.preventDefault();
+      if (!text?.trim()) return;
+      e.preventDefault();
+      if (!pasteText(editor, text)) pasteWords(editor, text);
     }
 
     // A mouse click on a button shouldn't keep focus there, or Space would press it again instead of panning.

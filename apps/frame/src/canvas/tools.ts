@@ -3,11 +3,23 @@ import { lay } from "alto-ui/lay";
 import { boundsOfPoints, IDENTITY, invert, samplePath, transformPoint, worldMatrix, type Matrix } from "../../shared/model/geometry";
 import { newId } from "../../shared/model/id";
 import { makeNode, nextName } from "../../shared/model/nodes";
+import { MAX_TEXT } from "../../shared/model/serialize";
 import { ancestorsOf, topIndex } from "../../shared/model/tree";
 import type { Doc, PathPoint, SceneNode, TextNode, Vec } from "../../shared/model/types";
+import { screenToWorld } from "../../../shared/viewport";
 import { placementIn } from "../model/hierarchy-ops";
 import type { Editor, Tool } from "../state/editor";
 import { measureText } from "./measure";
+
+/** Words from anywhere else, pasted on the canvas: a text in the middle of what is in sight, or a word on why not. */
+export function pasteWords(editor: Editor, text: string) {
+  const { viewport, canvasSize } = editor.getState();
+  if (text.length > MAX_TEXT) return editor.set({ notice: `That's ${text.length.toLocaleString("en-US")} characters, and a text holds ${MAX_TEXT.toLocaleString("en-US")}, so nothing was pasted. Paste it in parts.` });
+  const words = text.replace(/\r\n?/g, "\n");
+  const node = newTextNode(editor, screenToWorld(viewport, { x: canvasSize.width / 2, y: canvasSize.height / 2 }), null);
+  const { width, height } = measureText({ ...node, content: words });
+  editor.commit([{ type: "create", node: { ...node, content: words, name: cut(words, NAME_CHARS) || node.name, x: node.x - width / 2, y: node.y - height / 2, width, height } }], [node.id]);
+}
 
 /** Maps world coordinates into the coordinates of `parentId`'s children. */
 export function worldToParent(editor: Editor, parentId: string | null): Matrix {
