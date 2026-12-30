@@ -1,6 +1,6 @@
 import { ArrowUp02Icon, Attachment01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { IconButton } from "alto-ui/kit";
+import { IconButton, TooLong } from "alto-ui/kit";
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { LIMITS, type Message } from "../shared/community";
 import { UploadTray, type Upload } from "./files";
@@ -16,7 +16,8 @@ export type Pending = { id: string; channel: string; thread?: string; text: stri
 /** A message's words being changed: Enter saves, Escape leaves them. `blank`: they may all go, as its files stay. */
 export function EditField({ text, blank, onTyped, onSave, onCancel }: { text: string; blank: boolean; /** What is in the box, once it isn't the message's own words; undefined as it is saved or cancelled. */ onTyped: (text: string | undefined) => void; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
   const [draft, setDraft] = useState(text);
-  const ready = blank || !!draft.trim();
+  const { length } = [...draft];
+  const ready = length <= LIMITS.chars && (blank || !!draft.trim());
   const box = useRef<HTMLTextAreaElement>(null);
   const [was] = useState(text);
   useEffect(() => onTyped(draft === was ? undefined : draft), [draft]);
@@ -32,8 +33,9 @@ export function EditField({ text, blank, onTyped, onSave, onCancel }: { text: st
   return (
     <div className="edit">
       <label className="field">
-        <textarea ref={box} aria-label="Message" rows={2} maxLength={LIMITS.chars} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
+        <textarea ref={box} aria-label="Message" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
       </label>
+      <TooLong length={length} most={LIMITS.chars} to="save it" />
       <p className="quiet">
         Escape to <button type="button" className="link" onClick={onCancel}>cancel</button>, Enter to <button type="button" className="link" disabled={!ready} onClick={() => void onSave(draft)}>save</button>
       </p>
@@ -89,8 +91,8 @@ export function Composer({ place, returned, mentionable, replying, replyName, re
   const mention = useMentionPicker(box, text, setText, mentionable);
   // A message waits for its files: one still uploading, or that didn't, is sent or taken off first.
   const uploading = uploads.some((u) => u.status !== "done");
-  // Words put back before a draft may be too many: they stay here to be cut.
-  const long = [...text].length > LIMITS.chars;
+  const { length } = [...text];
+  const long = length > LIMITS.chars;
   const ready = !uploading && !long && !wait && (!!text.trim() || uploads.length > 0);
   /** The draft as the box last read or kept it: only a change is kept. The box is there before it is known whose the kept ones are. */
   const same = useRef(text);
@@ -147,8 +149,9 @@ export function Composer({ place, returned, mentionable, replying, replyName, re
           // The same file may be picked again.
           e.target.value = "";
         }} />
-        <textarea ref={box} aria-label="Message" rows={1} placeholder={dropping ? "Drop to attach" : hint} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} {...mention.props} />
-        <IconButton type="submit" icon={ArrowUp02Icon} label={uploading ? "Send, once the files are uploaded" : long ? `Over ${LIMITS.chars.toLocaleString("en")} characters` : wait ? `Send in ${wait} s` : "Send"} className="send" disabled={!ready} />
+        <textarea ref={box} aria-label="Message" rows={1} placeholder={dropping ? "Drop to attach" : hint} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} {...mention.props} />
+        <IconButton type="submit" icon={ArrowUp02Icon} label={uploading ? "Send, once the files are uploaded" : wait ? `Send in ${wait} s` : "Send"} className="send" disabled={!ready} />
+        <TooLong length={length} most={LIMITS.chars} />
       </div>
     </form>
   );

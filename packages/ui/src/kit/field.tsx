@@ -1,6 +1,7 @@
 import { Field as Root, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet as SetRoot, useFieldControl } from "@ui-sdk/react/field";
 import { Label as LabelRoot } from "@ui-sdk/react/label";
 import { createContext, useContext, type ReactNode } from "react";
+import { tooLong } from "../text/too-long";
 import { ErrorShake } from "./motion";
 import "./field.css";
 
@@ -34,6 +35,12 @@ export function Field({ label, hint, error, tries, optional, disabled, name, chi
       </Root>
     </Named>
   );
+}
+
+/** The line under a field whose words are too many to be sent (alto-ui/too-long), only then: the field takes them all, with no `maxLength`, and what sends or saves them waits. `length`: how many there are, as their host counts. `to`: what waits. */
+export function TooLong({ length, most, to }: { length: number; most?: number; to?: string }) {
+  const said = tooLong(length, most, to);
+  return said ? <p className="too-long" role="status">{said}</p> : null;
 }
 
 /** Fields that belong together, under a name of their own. `disabled`: none of them can be changed. */
