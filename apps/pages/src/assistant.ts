@@ -6,6 +6,7 @@ import { Assistant, tagged, tooling, WHOLE, type Change, type Job, type May, typ
 import { notDone } from "alto-ui/as-seen";
 import { apply, fileRevs, metadataOf, readEdit, revOf, revsOf, same, SOLIDS, unreadIn, type Block, type Comment, type Edit, type Page, type PageLook } from "../shared/doc";
 import { EDIT, GUIDE, READ } from "../shared/tools";
+import { wordList } from "./words";
 import type { Editor } from "./editor";
 
 /**
@@ -119,7 +120,7 @@ type Asked = Required<Pick<Change, "lines" | "loses">> & Pick<Change, "partial">
 /** A line about something beside the blocks, where it changes. What stands for none must read as no value can. */
 const line = ([was, now]: [string, string], loses: boolean): Asked => ({ lines: was === now ? [] : [{ was, now }], loses });
 /** A text's lines, or the words of one that is a single line. */
-const piecesOf = (text: string, single: boolean): string[] => (single ? [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)].flatMap((s) => (s.isWordLike ? s.segment : [])) : text.split("\n").filter((l) => l.trim()));
+const piecesOf = (text: string, single: boolean): string[] => (single ? wordList(text) : text.split("\n").filter((l) => l.trim()));
 /** Whether words somebody wrote (a file, a block, the title, the skill) are lost, from what is there to what will be: all of it, more than half its length, or more than half of its lines. */
 function losing(was: string | undefined, now: string | undefined): boolean {
   if (was === undefined || was === now) return false;

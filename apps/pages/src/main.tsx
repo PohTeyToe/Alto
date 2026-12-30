@@ -111,6 +111,7 @@ import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, files
 import type { Commands, State } from "../backend/src/host";
 import { isSeen, type Named, type Seen } from "../shared/named";
 import { GLYPHS } from "../shared/glyphs";
+import { wordList } from "./words";
 import { assistantOf } from "./assistant";
 import { filesOf, fromText, gridIn, mediaIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
@@ -1226,7 +1227,7 @@ const PeopleList = ({ name, people }: { name: string; people: Person[] }) =>
 /** What Settings says about a page: how long it is, and who made it when. */
 function factsOf(page: State, blocks: Block[], author: { name?: string; me: boolean } | undefined): [string, string][] {
   const words = toPlain(blocks).trim();
-  const n = [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(words)].filter((s) => s.isWordLike).length;
+  const n = wordList(words).length;
   const said = (count: number) => count.toLocaleString();
   return [
     ["Words", said(n)],
