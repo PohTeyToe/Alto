@@ -7,12 +7,22 @@ import "./clock-widget.css";
 const CITIES: Record<string, string> = { "Pacific/Honolulu": "Honolulu", "America/New_York": "New York", "Europe/London": "London", "Asia/Tokyo": "Tokyo" };
 const LIVES: CritterName[] = ["dash", "pip", "arch", "orb"];
 
+const clocks = new Map<string, Intl.DateTimeFormat>();
+/** A zone's own clock, made once: making one is what costs. */
+function clockOf(timeZone: string) {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true });
+    clocks.set(timeZone, clock);
+  }
+  return clock;
+}
+
 /** The hour there, with its minutes as a part of it, and as people say it. */
 function at(now: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", hour: "numeric", minute: "numeric" }).formatToParts(now);
-  const n = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  const [clock, half] = now.toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).split(/\s/);
-  return { hour: n("hour") + n("minute") / 60, clock, half };
+  const [clock = "", half] = clockOf(timeZone).format(now).split(/\s/);
+  const [hour = 0, minute = 0] = clock.split(":").map(Number);
+  return { hour: (hour % 12) + (half === "PM" ? 12 : 0) + minute / 60, clock, half };
 }
 
 export default function ClockWidget({ cities = CITIES }: { cities?: Record<string, string> }) {
