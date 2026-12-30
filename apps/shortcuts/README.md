@@ -82,6 +82,7 @@ or `person@example.xn--`.
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
 It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`, `1 1/2`, `-4 3⁄4`) as written.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
+Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
