@@ -37,8 +37,8 @@ query parameters and fragments. A link ends at either mark in a non-ASCII bracke
 `（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
 Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
 Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
-Curly single quotes can mark a link even without spaces. For example, `见‘https://a.test/O’Reilly’中文`
-gives `https://a.test/O’Reilly`.
+Curly single quotes can enclose a link or a whole sentence. Both `见‘https://a.test/O’Reilly’中文`
+and `‘https://a.test/O’Reilly is worth reading’` give `https://a.test/O’Reilly`.
 A zero-width space, word joiner or bidirectional control ends a link. Zero-width joiners and
 non-joiners stay in the link, as do percent escapes such as `%E2%80%8E`.
 Review links before sharing. They can still contain private information.

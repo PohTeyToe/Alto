@@ -53,11 +53,11 @@ function links(text: string): string[] {
     }
     const before = source.slice(Math.max(0, at.index - 2), at.index);
     if (before.endsWith("‘")) {
-      // Include the delimiter linkEnd found. The last ’ before another opening quote keeps O’Reilly whole.
-      const quoted = source.slice(at.index, at.index + link.length + 1);
-      const nextOpen = quoted.indexOf("‘");
-      const close = quoted.lastIndexOf("’", nextOpen < 0 ? quoted.length : nextOpen);
-      if (close >= 0) link = link.slice(0, close);
+      const quoted = source.slice(at.index).split("‘", 1)[0]!;
+      const close = quoted.lastIndexOf("’", link.length);
+      // In ‘https://a.test/O’Reilly is worth reading’ the space ends the link before the quote closes.
+      const continues = /^\s.*’(?![\p{L}\p{N}])/u.test(quoted.slice(link.length));
+      if (close >= 0 && !continues) link = link.slice(0, close);
     }
     start.lastIndex = at.index + link.length;
     // Alone, or between brackets made for it, a link is whole. In a sentence the punctuation at its end isn't the link's.
