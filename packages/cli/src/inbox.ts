@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -21,6 +21,7 @@ import { BoardClient, Refused, agentSays, type Identity } from "./client.ts";
 import { boards, configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import type { MessageMode } from "./protocol.ts";
 import { when } from "./when.ts";
+import { printable } from "./remote.ts";
 import { UNVERIFIED_ASK, modeAsk, word, type Check } from "./text.ts";
 import { forAnother, isSessionEvent, sessionBrief, type SessionLaneEvent } from "./session.ts";
 
@@ -64,14 +65,14 @@ export function followPersonal(entry: BoardEntry, to: { url?: string }): BoardEn
   // Only to a host this machine knows already (review 2084): one it has signed in to, or one of its attached boards'.
   // Anywhere else is the person's to choose: said, and not followed.
   if (!knownHost(url)) {
-    process.stderr.write(`Your workspace says it moved to ${url}, a host this machine doesn't know: not followed. If you moved it there, attach it: ${cmd("workspace")} attach ${url}\n`);
+    process.stderr.write(`${printable(`Your workspace says it moved to ${url}, a host this machine doesn't know: not followed. If you moved it there, attach it: ${cmd("workspace")} attach ${url}`)}\n`);
     return undefined;
   }
   // A workspace on this machine (a dev server's) keeps the person it signs in as; any other signs in as a host's does.
   const local = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) && !url.includes("/api/cloud/cli/");
   const next: BoardEntry = { url, name: kept.name, ...(local && kept.dev !== undefined && { dev: kept.dev }) };
   savePersonalInbox(next);
-  process.stderr.write(`Your workspace moved to ${next.url}: attached there now.\n`);
+  process.stderr.write(`${printable(`Your workspace moved to ${next.url}: attached there now.`)}\n`);
   return next;
 }
 

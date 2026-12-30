@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -80,6 +80,7 @@ import { pluginKey, streamAlive } from "./listening.ts";
 import { pickLook, type Look } from "./names.ts";
 import { agentIn, bindRun, liveLooks, openRuns } from "./runs.ts";
 import { goodbye, lapse } from "./presence.ts";
+import { printable } from "./remote.ts";
 import { lines, newEvents } from "./stream.ts";
 import { answerAdvice, clip, stepText, word } from "./text.ts";
 import { approvalReason, checkAnswer, checking, inPerson, isYes, unverified } from "./trust.ts";
@@ -885,7 +886,7 @@ export async function runHook(event: string, args: Args): Promise<number> {
     });
     said = true;
     if (result.stdout) process.stdout.write(`${result.stdout}\n`);
-    if (result.stderr) process.stderr.write(`${result.stderr}\n`);
+    if (result.stderr) process.stderr.write(`${printable(result.stderr)}\n`);
     return result.code;
   } catch {
     return 0;

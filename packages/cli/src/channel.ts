@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
@@ -36,6 +36,7 @@ import { sessionLaneFollower, sessionLanes, type SessionLaneOptions } from "./se
 import { inboxClient, personalInbox } from "./inbox.ts";
 import type { Message } from "./protocol.ts";
 import { stream, type Lanes } from "./stream.ts";
+import { printable } from "./remote.ts";
 import { clip, INBOX, type Brief } from "./text.ts";
 import { WorkspaceClient } from "./workspace.ts";
 import { checking, notePosted, verifyAnswer } from "./trust.ts";
@@ -332,7 +333,7 @@ export function channelServer(options: { version: string; send: (message: Out) =
     }).then(
       () => queue,
       (error: unknown) => {
-        process.stderr.write(`${cmd("channel")}: ${error instanceof Error ? error.message : String(error)}\n`);
+        process.stderr.write(`${cmd("channel")}: ${printable(error instanceof Error ? error.message : String(error))}\n`);
       },
     );
   };

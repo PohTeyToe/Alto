@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -43,7 +43,7 @@ import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hea
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
 import { alto, edition, cmd } from "./edition.ts";
 import { joinedOf, markJoined, pluginOf, saveNamed } from "./join.ts";
-import { OneBoard, runAcross, runOnBoard, saidLine, type Effects } from "./remote.ts";
+import { OneBoard, printable, runAcross, runOnBoard, saidLine, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
 import { INBOX, NEXT, UNVERIFIED_ASK, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
@@ -433,7 +433,11 @@ type Out = { out: (text: string) => void; err: (text: string) => void };
 /** A byte count as a limit reads: "1 GB", "25 MB". */
 const sizeLabel = (bytes: number) => (bytes >= 1024 ** 3 && Number.isInteger(bytes / 1024 ** 3) ? `${bytes / 1024 ** 3} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
 
-const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
+/** What a board says is text here, never a terminal's control codes; piped on, stdout stays as it is. */
+const std: Out = {
+  out: (text) => void process.stdout.write(`${process.stdout.isTTY ? printable(String(text)) : text}\n`),
+  err: (text) => void process.stderr.write(`${printable(String(text))}\n`),
+};
 
 /**
  * The flags each command takes (`--json` and `--help` go with every one). A flag a command doesn't know is refused with
@@ -1217,7 +1221,7 @@ async function threadCommand(io: Out, args: Args): Promise<number> {
   const raw = need(args._[0], "a task key (or INBOX)");
   const board = boardFor({ key: raw, board: flag(args, "board") });
   const key = raw.toUpperCase() === INBOX ? INBOX : fullKey(raw, board);
-  const [conversation, doc] = await Promise.all([board.client.conversation(key, true), board.client.document()]);
+  const [conversation, doc] = await Promise.all([board.client.conversation(key), board.client.document()]);
   // A message that quotes a step names it by its number on the task (the task as it is now; the Inbox has none).
   const task = key !== INBOX && conversation.messages.some((m) => m.step) ? (await board.client.task(key).catch(() => undefined))?.task : undefined;
   const stepNumber = (id: string) => {
@@ -1258,6 +1262,7 @@ async function threadCommand(io: Out, args: Args): Promise<number> {
     return s && m.step ? { ...m, step: { ...m.step, title: stepText(s) } } : m;
   });
   print(io, args, { ...conversation, ...(checks.length && { checks: conversation.messages.map((_, i) => checks[i] ?? null) }) }, () => threadText(key, shown, doc, stepNumber, checks));
+  if (key !== INBOX) await board.client.markGiven(key, conversation.messages);
   return 0;
 }
 

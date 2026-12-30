@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -10,6 +10,7 @@ import { bearer, forgetToken, hostOf, SignedOut } from "./auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { callersMistake } from "./exit.ts";
 import { hearLatest } from "./update.ts";
+import { givenPaths } from "./text.ts";
 import type { InboxLaneEvent } from "./inbox.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
 import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Message, type Refusal, type Task } from "./protocol.ts";
@@ -571,8 +572,15 @@ export class BoardClient {
   /** The board CLI this board serves (self-update.ts): a signed URL of its package, good for an hour, and which CLI it is. */
   cliInstall = () => this.request<{ url?: unknown; cli?: unknown }>("GET", "cli-install");
   task = (key: string) => this.request<{ task: Task; log: LogEntry[] }>("GET", `tasks/${encodeURIComponent(key)}`);
-  /** `given`: it is printed whole for this agent, so the board counts its owner's messages in it as given to it (contract.md). */
-  conversation = (key: string, given = false) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}${given ? "?given=1" : ""}`);
+  conversation = (key: string) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}`);
+  /**
+   * These messages of a task were printed whole for this agent: the board counts them as given to it (contract.md), so its
+   * next message there answers them. Call it last, once they are printed: one that wasn't seen would be lost. Not told
+   * (the board can't be reached, or is from before this), they still wait, which only says them again.
+   */
+  markGiven = async (key: string, messages: readonly Message[]): Promise<void> => {
+    for (const path of givenPaths(key, messages)) await this.request("GET", path).catch(() => {});
+  };
   topics = () => this.request<{ topics: Topic[] }>("GET", "topics");
   /** The caller's own devices as their pages registered them (AUI-465): what `board pair` looks a code up in (and tells, once harness-launcher paired one). */
   devices = () => this.request<{ devices: BoardDevice[] }>("GET", "devices");

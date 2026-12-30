@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A workspace moved whole to another host (AUI-1092; apps/board/src/actor/workspace-move.ts is the workspace's side):
  *
@@ -19,7 +19,8 @@
  */
 import { cmd } from "./edition.ts";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { Usage } from "./args.ts";
 import { Refused, type Identity } from "./client.ts";
@@ -34,6 +35,7 @@ type Written = { kind: "workspace-export"; version: number; from: string; export
 
 /** Bytes per request, under the smallest host's body cap (nomOS's host: 1 MB). */
 const BATCH_BYTES = 600 * 1024;
+const REQUEST_BYTES = 1_000_000;
 const PART_BYTES = 512 * 1024;
 
 /** Names a host's answer gives that become paths here, checked first as the workspace checks them (workspace-move.ts). */
@@ -122,40 +124,103 @@ export async function exportWorkspace(client: MoveClient, dir: string, say: (lin
   return written;
 }
 
+const jsonBytes = (body: unknown) => Buffer.byteLength(JSON.stringify(body));
+function isCell(value: unknown): value is Cell {
+  if (value === null || typeof value === "string") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  return typeof value === "object" && "$b64" in value && Object.keys(value).length === 1 && typeof value.$b64 === "string" &&
+    Buffer.from(value.$b64, "base64").toString("base64") === value.$b64;
+}
+
+function rowId(value: unknown): bigint {
+  if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
+  if (typeof value === "string" && /^\d{1,19}$/.test(value)) return BigInt(value);
+  return 0n;
+}
+
+/** Walk the same bytes and batches before begin and again while sending. The export may change between the two. */
+async function replay(dir: string, meta: Written, client?: MoveClient) {
+  const tables = new Set<string>();
+  for (const t of meta.tables) {
+    if (typeof t?.name !== "string" || tables.has(t.name) || t.name.startsWith("sqlite_") || t.name === "workspace_move" ||
+        !Array.isArray(t.columns) || !t.columns.length || !t.columns.every((c) => typeof c === "string" && TABLE_NAME.test(c)) ||
+        new Set(t.columns).size !== t.columns.length || (t.sql !== undefined && typeof t.sql !== "string")) throw new Usage("Invalid table in the workspace export.");
+    tables.add(t.name);
+    const file = tableFile(dir, t.name);
+    const table = { table: t.name, ...(t.sql && { sql: t.sql }), columns: t.columns };
+    const empty = jsonBytes({ ...table, rows: [] });
+    if (empty > REQUEST_BYTES) throw new Usage(`The definition of ${t.name} is too large for one import request.`);
+    let batch: Cell[][] = [];
+    let bytes = empty;
+    let count = 0;
+    let last = 0n;
+    const hash = createHash("sha256");
+    const input = createReadStream(file);
+    input.on("data", (chunk) => hash.update(chunk));
+    const lines = createInterface({ input, crlfDelay: Infinity });
+    try {
+      for await (const line of lines) {
+        let row: unknown;
+        try {
+          row = JSON.parse(line);
+        } catch {
+          throw new Usage(`Row ${count + 1} of ${file} is not valid JSON.`);
+        }
+        const key = Array.isArray(row) ? rowId(row[0]) : 0n;
+        if (!Array.isArray(row) || row.length !== t.columns.length + 1 || !row.every(isCell) || key <= last || key > 9_223_372_036_854_775_807n) {
+          throw new Usage(`Invalid row ${count + 1} of ${file}.`);
+        }
+        last = key;
+        const size = jsonBytes(row);
+        if (empty + size > REQUEST_BYTES) throw new Usage(`Row ${count + 1} of ${t.name} takes ${empty + size} bytes with its table definition. One request holds ${REQUEST_BYTES}.`);
+        count++;
+        if (batch.length && bytes + 1 + size > BATCH_BYTES) {
+          if (client) await client.importStep({ ...table, rows: batch });
+          batch = [];
+          bytes = empty;
+        }
+        bytes += size + (batch.length ? 1 : 0);
+        batch.push(row);
+      }
+    } finally {
+      lines.close();
+      input.destroy();
+    }
+    if (count !== t.rows || hash.digest("hex") !== t.hash) throw new Error(`${file} isn't what was exported (its count or hash differs).`);
+    if (client) await client.importStep({ ...table, rows: batch });
+  }
+  const files = new Set<string>();
+  for (const f of meta.files) {
+    if (typeof f?.blob !== "string" || files.has(f.blob) || typeof f.type !== "string") throw new Usage("Invalid file in the workspace export.");
+    files.add(f.blob);
+    const file = blobFile(dir, f.blob);
+    const hash = createHash("sha256");
+    let size = 0;
+    for await (const bytes of createReadStream(file, { highWaterMark: PART_BYTES })) {
+      hash.update(bytes);
+      if (client) await client.importPart(f.blob, size, f.type, bytes);
+      size += bytes.byteLength;
+    }
+    const sum = hash.digest("hex");
+    if (size !== f.size || (f.sha256 !== undefined && sum !== f.sha256)) throw new Error(`${file} isn't what was exported.`);
+    f.sha256 ??= sum;
+    if (client && !size) await client.importPart(f.blob, 0, f.type, new Uint8Array());
+  }
+}
+
 /** `dir` into the empty workspace `client`; it checks itself, then both are compared again from here. */
 export async function importWorkspace(client: MoveClient, dir: string, say: (line: string) => void): Promise<boolean> {
   const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")) as Written;
-  if (meta.kind !== "workspace-export") throw new Usage(`${dir} isn't a workspace export (${cmd("workspace")} export makes one).`);
+  if (meta?.kind !== "workspace-export" || meta.version !== 1 || !Array.isArray(meta.tables) || !Array.isArray(meta.files) || !Number.isSafeInteger(meta.head))
+    throw new Usage(`${dir} isn't a workspace export (${cmd("workspace")} export makes one).`);
+  if (meta.missing?.length || meta.drift?.length) throw new Usage("The export lists missing files or tables that changed while it was read. Export the workspace again before importing it.");
+  await replay(dir, meta);
+  const finish = { finish: { tables: meta.tables, files: meta.files } };
+  if (jsonBytes(finish) > REQUEST_BYTES) throw new Usage("The workspace inventory is too large to finish in one import request.");
   await client.importStep({ begin: true });
-  for (const t of meta.tables) {
-    const text = readFileSync(tableFile(dir, t.name), "utf8");
-    const lines = text ? text.split("\n") : [];
-    if (lines.length !== t.rows || hashLines(lines) !== t.hash) throw new Error(`${dir}/tables/${t.name}.jsonl isn't what was exported (its count or hash differs).`);
-    let batch: string[] = [];
-    let bytes = 0;
-    const send = async () => {
-      if (!batch.length && t.rows) return;
-      await client.importStep({ table: t.name, ...(t.sql && { sql: t.sql }), columns: t.columns, rows: batch.map((l) => JSON.parse(l) as Cell[]) });
-      batch = [];
-      bytes = 0;
-    };
-    for (const line of lines) {
-      if (bytes + line.length > BATCH_BYTES && batch.length) await send();
-      batch.push(line);
-      bytes += line.length;
-    }
-    await send();
-  }
-  for (const f of meta.files) {
-    const bytes = new Uint8Array(readFileSync(blobFile(dir, f.blob)));
-    if (bytes.byteLength !== f.size || (f.sha256 && sha256(bytes) !== f.sha256)) throw new Error(`${dir}/files/${f.blob} isn't what was exported.`);
-    for (let at = 0; at < bytes.byteLength || at === 0; at += PART_BYTES) {
-      await client.importPart(f.blob, at, f.type, bytes.subarray(at, at + PART_BYTES));
-      if (!bytes.byteLength) break;
-    }
-  }
+  await replay(dir, meta, client);
   try {
-    await client.importStep({ finish: { tables: meta.tables, files: meta.files } });
+    await client.importStep(finish);
   } catch (error) {
     if (error instanceof Refused && error.code === "import-differs") {
       say(`Not imported: ${error.message}`);
