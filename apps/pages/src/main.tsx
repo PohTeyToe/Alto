@@ -2870,7 +2870,7 @@ function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy
   return (
     <div className="kept-view">
       {/* A narrow window has two words of it, and a button that shows the rest. */}
-      <div className="kept-line" data-whole={(narrow && whole) || undefined} data-narrow={narrow || undefined}>
+      <div className="kept-line">
         {narrow ? (
           <Notice title="Offline copy" action={[{ label: whole ? "Less" : "More", run: () => setWhole((w) => !w), expanded: whole }, again]}>
             {whole && `Kept on this device, from ${ago(copy.at)}. It can't be changed until Alto reaches the page.`}
