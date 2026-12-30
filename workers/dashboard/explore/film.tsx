@@ -29,8 +29,7 @@ export function Film({ src, poster, label, name }: { src: string; poster: string
   /** A place in the video as the time it takes to get there at this speed. */
   const time = (s: number) => clock(s / speed);
   return (
-    // The arrow keys are the scrubber's here, not the cards'.
-    <div className="film" {...playerProps} onKeyDown={(e) => /^(Arrow|Home$|End$)/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && e.stopPropagation()}>
+    <div className="film" {...playerProps}>
       <video src={src} poster={poster} aria-label={label} {...videoProps} />
       <div className="film-over film-play" inert={playing}>
         <Glass className="film-glass film-round">
