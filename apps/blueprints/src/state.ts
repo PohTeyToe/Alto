@@ -13,6 +13,7 @@ export const currentShown = () => shown;
 export function setShown(next: Shown) {
   shown = next;
   for (const draw of drawn) draw();
+  void catchUp();
 }
 /** For App's useSyncExternalStore, with currentShown. */
 export function onShown(draw: () => void) {
@@ -22,12 +23,17 @@ export function onShown(draw: () => void) {
 
 /** Counts the times a route was opened: only the newest one's answer shows. */
 let visit = 0;
+/** A route is being read, and the screen is still the one before it. */
+let opening = false;
 /**
  * Reads the address's route whole and shows it: at the start, on a step in the page (go), on Back and Forward, and when
  * you ask for what's newer. What's on screen stays until then.
  */
 export async function show() {
   const n = ++visit;
+  opening = true;
+  // Read from here on, it has every change heard so far.
+  behind = false;
   const route = routeOf(location);
   let next: Shown;
   try {
@@ -36,8 +42,8 @@ export async function show() {
     next = { name: "problem", text: errorText(e), ...(route.name !== "list" && { back: "/" }) };
   }
   if (n !== visit) return;
+  opening = false;
   setShown(next);
-  flushMissed();
 }
 /** Shows the address's route from here on: now, and as it changes. */
 export function openRoutes() {
@@ -71,67 +77,43 @@ export function withKept(s: Shown): Shown {
 
 /** The blueprint on screen, changed by `patch` (the review bar's field, a constraint, an action, its failure). */
 export function patch(p: Partial<BlueprintShown>) {
-  if (shown?.name !== "blueprint") return caughtUp();
+  if (shown?.name !== "blueprint") return;
   // What's typed to send back or reject with is kept until it's sent or cancelled: Alto may put the tab to sleep.
   if ("asking" in p && shown.front) own.keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
   setShown({ ...shown, ...p });
-  caughtUp();
 }
 
 export function patchHistory(p: Partial<HistoryShown>) {
   if (shown?.name === "history") setShown({ ...shown, ...p });
-  caughtUp();
 }
 
 /**
  * What changed in the file while it is on screen, read in without moving what you're reading: rows that came in above
- * keep the one you're on in place (keepPlace). Nothing is read in while you write or an action is on its way. One read
- * at a time: a change heard during one reads once more after it, so an older answer never has the last word. Heard
- * before the first screen is up: read once it is (missed).
+ * keep the one you're on in place (keepPlace). Nothing is read in while you write, an action is on its way or a route is
+ * being opened: the change waits (behind), and is read in with the first screen that can take it. One read at a time: a
+ * change heard during one reads once more after it, so an older answer never has the last word.
  */
+let behind = false;
 let reading = false;
-let again = false;
-let missed = false;
-/** A change heard while the screen held still (held): read once it doesn't, before the next decision is made on it. */
-let held = false;
 const holding = (s: Shown) => s.name === "problem" || (s.name === "blueprint" && !!(s.busy || s.asking || s.rule)) || (s.name === "history" && !!(s.busy || s.removing));
-function caughtUp() {
-  if (held && shown && !holding(shown)) {
-    held = false;
-    void refresh();
-  }
+export function refresh() {
+  behind = true;
+  void catchUp();
 }
-export function flushMissed() {
-  if (missed) {
-    missed = false;
-    void refresh();
-  }
-}
-export async function refresh() {
-  if (reading) {
-    again = true;
-    return;
-  }
+async function catchUp() {
+  if (reading) return;
   reading = true;
   try {
-    do {
-      again = false;
-      await readIn();
-    } while (again);
+    while (behind && !opening && shown && !holding(shown)) {
+      behind = false;
+      await readIn(shown);
+    }
   } finally {
     reading = false;
   }
 }
-async function readIn() {
-  const s = shown;
-  if (!s) {
-    missed = true;
-    return;
-  }
-  if (holding(s)) {
-    held = s.name !== "problem";
-    return;
-  }
+async function readIn(s: Shown) {
+  const n = visit;
   let next: Shown;
   try {
     next = await liveRead(s, routeOf(location));
@@ -139,6 +121,9 @@ async function readIn() {
     // Quiet: the next change reads again.
     return;
   }
-  if (shown !== s) return;
-  keepPlace(() => setShown(next));
+  // A route opened since was read after this.
+  if (n !== visit) return;
+  // The screen changed meanwhile (a field opened, an action): it's read again onto that one, once it can be.
+  if (shown !== s) behind = true;
+  else keepPlace(() => setShown(next));
 }

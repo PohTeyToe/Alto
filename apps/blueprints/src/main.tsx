@@ -147,7 +147,7 @@ function App() {
     const was = heard.current;
     heard.current = head;
     // The first head too: a change between the first read and the stream's start shows without waiting for another.
-    if (head !== was) void refresh();
+    if (head !== was) refresh();
   }, [head]);
   if (!s) return null;
   // Writes go over REST, so a dropped stream only means what's shown may be behind.

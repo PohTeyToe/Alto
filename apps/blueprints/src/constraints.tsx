@@ -42,7 +42,7 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
   } catch {
     if (here()) {
       patch({ busy: false, rule: undefined });
-      void refresh();
+      refresh();
     }
   }
 }
