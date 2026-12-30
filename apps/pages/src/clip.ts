@@ -156,8 +156,10 @@ function noteAt(text: string) {
   return { kind: "callout" as const, color, body: rest.trimStart() };
 }
 
-/** Copy as Markdown can put just one quoted line on the clipboard, without a trailing newline. */
-export const isQuotedLine = (line: string) => line.startsWith(">");
+const isQuotedLine = (line: string) => line.startsWith(">");
+
+/** A single line on the clipboard could be a comparison like ">50%". */
+export const isPastedQuote = (line: string) => /^>[ \t]/.test(line);
 
 /** A table's rows, or one empty cell where its text can't be read. */
 export function rowsOf(text: string): string[][] {
