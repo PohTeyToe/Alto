@@ -41,9 +41,8 @@ import { accountNeeded, newHosts, pickFiles, saveFile } from "../../files/picker
 import { signIn } from "../../account/sign-in/sign-in";
 import { askHostsAgain } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { launch } from "../../runtime/sandbox/sandbox";
+import { useAppFrame } from "../../runtime/sandbox/use-app-frame";
 import { theirs } from "../../runtime/sandbox/frame-focus";
-import { frameAllowFor, grantsOf } from "../../runtime/permissions/permissions";
 import { ready } from "../../shell/tabs/opening";
 import { NewFilePanel } from "./new-file-panel";
 import { appManifest, servesMcp } from "../bundles/manifest";
@@ -77,29 +76,7 @@ const AppToolsPanel = lazy(() => import("../info/app-info").then((m) => ({ defau
  * shell to open or make one, which opens in a tab of its own; this one stays, the app's home.
  */
 function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const build = app.bundleHash ?? app.hash;
-  useEffect(() => {
-    const iframe = frame.current;
-    if (!iframe) return;
-    setLoaded(false);
-    setProblem(null);
-    let cancelled = false;
-    let stop: (() => void) | undefined;
-    void grantsOf(app.bundleId).then((grants) => {
-      if (cancelled) return;
-      iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
-      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
-    });
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-    // The build it runs: an update starts it over.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.id, build]);
+  const { frame, loaded, problem } = useAppFrame(app);
   const settled = loaded || !!problem;
   useEffect(() => {
     if (settled) return ready(id);
