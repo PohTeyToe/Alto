@@ -323,11 +323,9 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
   };
   const arrived = (row: BoardEvent) => {
     if (typeof row?.seq !== "number") return;
+    if (caughtUp && ordered) return send(row);
     held.push(row);
-    if (caughtUp) {
-      if (ordered) release();
-      else timer ??= setTimeout(release, HOLD_MS);
-    }
+    if (caughtUp) timer ??= setTimeout(release, HOLD_MS);
   };
   let ended: Error | undefined;
   const end = (error?: Error) => {
