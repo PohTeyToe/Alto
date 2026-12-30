@@ -176,9 +176,11 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       send({ done: true });
     } catch (err) {
       const error = plainError(err);
-      // The shell offers Settings itself; the app only sees the code.
-      if (error.code === "not-configured" && !(err instanceof OtherProviderError)) onNotConfigured?.();
-      if (error.code === "over-limit") onOverLimit?.();
+      // A stopped call still gets its error, but nobody needs to change settings for it.
+      if (!abort.signal.aborted) {
+        if (error.code === "not-configured" && !(err instanceof OtherProviderError)) onNotConfigured?.();
+        if (error.code === "over-limit") onOverLimit?.();
+      }
       send({ error });
     } finally {
       doneHold?.();
