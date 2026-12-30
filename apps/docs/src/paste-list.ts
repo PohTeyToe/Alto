@@ -14,7 +14,7 @@ export function pasteList(text: string, above?: Block["type"]): Block[] | undefi
     if (items[0] === "") items.shift();
   }
   if (items.at(-1) === "") items.pop();
-  if (!items.length || items.length >= MAX.blocks) return;
+  if (!items.length || items.length + (heading ? 1 : 0) >= MAX.blocks) return;
 
   const list: Block[] = [];
   for (const line of items) {
