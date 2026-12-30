@@ -24,7 +24,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { asPeopleHaveIt, drew as showsSomething } from "./browser.mjs";
+import { APP_HOST, appFrame, asPeopleHaveIt, drew as showsSomething } from "./browser.mjs";
 
 const SITE = process.env.SITE ?? "https://alto-os.com";
 const LOGS = process.env.LOG_DIR ?? "/logs";
@@ -36,7 +36,7 @@ const shell = (tab) => tab.evaluate(() => !!document.querySelector("#root")?.inn
 /** The app's own page said it painted (heard below) and has something to see. */
 const drew = async (tab) => {
   if (!(await tab.evaluate(() => !!window.appSaid?.painted))) return false;
-  const app = tab.frames().find((f) => /^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname) && !new URL(f.url()).pathname.startsWith("/__alto/"));
+  const app = appFrame(tab);
   return !!app && (await app.evaluate(showsSomething));
 };
 const APP = "/a/did:web:alto-os.com:apps:canvas";
@@ -64,15 +64,13 @@ async function look(names) {
       try {
         // The shell's own error report would count this as a visitor.
         await context.route("**/api/guest-error-reports", (route) => route.fulfill({ status: 202 }));
-        await context.addInitScript(() => {
+        await context.addInitScript((apps) => {
           if (window !== top) return;
           window.appSaid = {};
           addEventListener("message", (e) => {
-            // Not the frame the shell keeps warm for the next app, which is a boot page and no app.
-            if (!/^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/.test(new URL(e.origin).hostname)) return;
-            if (e.data?.type === "alto:painted") window.appSaid.painted = true;
+            if (new RegExp(apps).test(new URL(e.origin).hostname) && e.data?.type === "alto:painted") window.appSaid.painted = true;
           });
-        });
+        }, APP_HOST.source);
         const tab = await context.newPage();
         const from = Date.now();
         let status;

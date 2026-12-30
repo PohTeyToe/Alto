@@ -34,6 +34,12 @@ export async function asPeopleHaveIt(chromium, options = {}) {
   return { ...options, ignoreDefaultArgs: [theirs], args: [...(options.args ?? []), ours] };
 }
 
+/** An app's own origin. Not the one the shell keeps warm for the next app (workers/sandbox KEEP_LABEL), which is a boot page and no app. */
+export const APP_HOST = /^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/;
+
+/** The app's own page among `page`'s frames: on an app's origin, and past all of /__alto/ (the boot page that checks and installs it, and the sandbox's other pages). */
+export const appFrame = (page) => page.frames().find((f) => URL.canParse(f.url()) && APP_HOST.test(new URL(f.url()).hostname) && !new URL(f.url()).pathname.startsWith("/__alto/"));
+
 /**
  * Run in an app's own page (frame.evaluate): whether it shows something to see, words or a picture. An element alone is
  * none: every page has the empty one its app draws into. Nor is the sandbox's alto:painted: its script sends that for
