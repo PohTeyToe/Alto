@@ -126,8 +126,6 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
     });
 }
 
-export { apiPagePath } from "./doc-names.ts";
-
 /** A folder's title: "02-essays" → "Essays", "01-frame-protocol" → "Frame Protocol". */
 export const groupTitle = (folder: string) =>
   folder

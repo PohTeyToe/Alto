@@ -1,7 +1,7 @@
 // The guides, API reference and sandbox specification. Explore reads the same Markdown.
 import { useEffect, useLayoutEffect, useState, type ComponentType } from "react";
-import { REFERENCE_SLUG } from "./doc-names.ts";
-import { apiPagePath, guides, iconName, mapPages, render, type DocAssets } from "./doc-pages.ts";
+import { apiPagePath, REFERENCE_SLUG } from "./doc-names.ts";
+import { guides, iconName, mapPages, render, type DocAssets } from "./doc-pages.ts";
 import { goToPlace } from "./arrival.ts";
 import { ArticleBody } from "./article.tsx";
 import { examples } from "./examples.ts";
