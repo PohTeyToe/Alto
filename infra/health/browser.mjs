@@ -13,6 +13,7 @@ let found;
  * started once to read the line Playwright gives it.
  */
 export async function asPeopleHaveIt(chromium, options = {}) {
+  // A start that fails isn't kept: the next call looks again.
   found ??= (async () => {
     // The browser tells its own line only when it is automated.
     const browser = await chromium.launch({ ...options, args: [...(options.args ?? []), "--enable-automation"] });
@@ -22,7 +23,10 @@ export async function asPeopleHaveIt(chromium, options = {}) {
     } finally {
       await browser.close();
     }
-  })();
+  })().catch((e) => {
+    found = undefined;
+    throw e;
+  });
   const theirs = await found;
   // A Playwright that no longer turns it off needs nothing.
   if (!theirs) return options;
