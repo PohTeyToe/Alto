@@ -171,7 +171,7 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
         </ul>
         {!state.notes.length && (
           <div className="alone board-empty">
-            <p>{canEdit ? "No stickies yet. Double-click anywhere to put one up." : "No stickies yet."}</p>
+            <p>No stickies yet.{canEdit && <span className="by-mouse"> Double-click anywhere to put one up.</span>}</p>
             {canEdit && (
               <button type="button" className="outline-btn" onClick={() => add()}>
                 New sticky
