@@ -65,7 +65,7 @@ right panel holds the actions and result.
 Even a single task like `1. - [ ] Bread` or `1. [x] Bread` becomes `Bread`.
 Like **Meeting tasks**, it accepts a single tab or Unicode space in place of the space in `[ ]`.
 It keeps `24. 12. Gifts` and `24. 12. - [ ] Gifts` intact. In a numbered list, `1. 5. 12. 2026: dentist`
-becomes `5. 12. 2026: dentist`.
+becomes `5. 12. 2026: dentist`, and `2. 3. Oktober` becomes `3. Oktober`.
 
 **Remove duplicates** and **Count repeats** treat `é` and `e` followed by a combining acute accent
 as the same letter, even after **Replace text** or **Format each item**. Both keep the first spelling

@@ -123,18 +123,18 @@ const selector = String.raw`[\ufe0e\ufe0f]`;
 
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
-  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
+  String.raw`(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)(?![\p{L}\p{N}-])`;
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
 const checkbox = String.raw`(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`;
 const day = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
 const fullDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
-// In "1. 5. 12. 2026", the third dotted number makes "1." a list marker, even with extra spaces.
-const dottedDate = String.raw`(?:${fullDate}|${day}${dottedMonth}(?!\s|\d+\.\s))`;
+// In "1. 5. 12. 2026" and "1. 5. Oktober", the third number or the month name makes "1." a list marker.
+const dottedDate = String.raw`(?:${fullDate}|${day}${dottedMonth}(?!\s|\d+\.\s|${month}))`;
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
-const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
-const taskMarkers = new RegExp(String.raw`${quote}(?:(?!${dottedDate})${listMarker})+`, "u");
+const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month})`, "iu");
+const taskMarkers = new RegExp(String.raw`${quote}(?:(?!${dottedDate})${listMarker})+`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]${selector}?\s*|\d+\)\s+)?`, "u");
 const box = new RegExp(String.raw`^\s*${checkbox}`, "u");
 
