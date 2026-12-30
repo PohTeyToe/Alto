@@ -40,30 +40,42 @@ const load = (): string[] => {
   }
 };
 
-const time = (now: Date, timeZone?: string) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }).format(now);
-const date = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
+// These are given a wall time read as if it were UTC, so neither keeps the time zone the page opened in when the device moves to another.
+const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+const date = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+const clocks = new Map<string, Intl.DateTimeFormat>();
+/** A zone's own clock, made once: making one is what costs. */
+function clockOf(timeZone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    clocks.set(timeZone, clock);
+  }
+  return clock;
+}
 
 /** A zone's offset from UTC at an instant, in minutes: its wall time to the minute read as if it were UTC, less the instant
  * (which is up to a minute past that wall minute, so the difference rounds up). */
-function offset(now: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(now);
+function offset(now: number, timeZone: string): number {
+  const parts = clockOf(timeZone).formatToParts(now);
   const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  return Math.ceil((Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute")) - now.getTime()) / 60_000);
+  return Math.ceil((Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute")) - now) / 60_000);
 }
 
-/** How far a zone is from here at this instant, in words: "3 hours ahead", "5.5 hours behind", "Same time". */
-function apart(now: Date, timeZone: string): string {
-  const hours = (offset(now, timeZone) + now.getTimezoneOffset()) / 60;
+/** The wall time that many minutes from UTC, read as if it were UTC. */
+const wall = (now: number, minutes: number) => new Date(now + minutes * 60_000);
+
+/** How far a zone is from here, in words, by both offsets: "3 hours ahead", "5.5 hours behind", "Same time". */
+function apart(there: number, here: number): string {
+  const hours = (there - here) / 60;
   if (!hours) return "Same time";
   const n = Math.abs(hours);
   return `${n} ${n === 1 ? "hour" : "hours"} ${hours > 0 ? "ahead" : "behind"}`;
 }
 
-/** Whether it is day in a zone: 6 in the morning to 6 at night. */
-function day(now: Date, timeZone?: string): boolean {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
-  return hour >= 6 && hour < 18;
-}
+/** Whether it is day at a wall time: 6 in the morning to 6 at night. */
+const day = (at: Date) => at.getUTCHours() >= 6 && at.getUTCHours() < 18;
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -79,33 +91,40 @@ function Clock() {
     localStorage.setItem(KEY, JSON.stringify(zones));
   }, [zones]);
 
+  const here = -now.getTimezoneOffset();
+  const local = wall(now.getTime(), here);
+
   return (
     <main className="clock">
       <header className="now">
         <p className="now-label">Local time</p>
         <h1 className="now-time">
-          {time(now)}
+          {time.format(local)}
           <small>{String(now.getSeconds()).padStart(2, "0")}</small>
         </h1>
-        <p className="now-date">{date.format(now)}</p>
+        <p className="now-date">{date.format(local)}</p>
       </header>
       <section className="cities">
         <h2>Cities</h2>
         {zones.length ? (
           <ul className="city-list">
-            {zones.map((z) => (
-              <li key={z} className="city">
-                <HugeiconsIcon icon={day(now, z) ? Sun03Icon : Moon02Icon} size={16} strokeWidth={1.5} />
-                <div className="city-name">
-                  <p>{CITIES[z]}</p>
-                  <p>{apart(now, z)}</p>
-                </div>
-                <span className="city-time">{time(now, z)}</span>
-                <button type="button" className="icon-button" aria-label={`Remove ${CITIES[z]}`} data-tip="Remove city" onClick={() => setZones(zones.filter((x) => x !== z))}>
-                  <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} />
-                </button>
-              </li>
-            ))}
+            {zones.map((z) => {
+              const there = offset(now.getTime(), z);
+              const at = wall(now.getTime(), there);
+              return (
+                <li key={z} className="city">
+                  <HugeiconsIcon icon={day(at) ? Sun03Icon : Moon02Icon} size={16} strokeWidth={1.5} />
+                  <div className="city-name">
+                    <p>{CITIES[z]}</p>
+                    <p>{apart(there, here)}</p>
+                  </div>
+                  <span className="city-time">{time.format(at)}</span>
+                  <button type="button" className="icon-button" aria-label={`Remove ${CITIES[z]}`} data-tip="Remove city" onClick={() => setZones(zones.filter((x) => x !== z))}>
+                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="empty">No cities yet. Add one to see its time.</p>
