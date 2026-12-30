@@ -4,7 +4,8 @@ type Grant = { asks: "frame" | "shell"; kept: "device" | "account" };
 type Permission =
   | ({ field: "apis"; listedOnly: boolean; /** The iframe allow feature its frame gets once the person allowed it. */ allow?: string } & (Grant | { asks: false }))
   | ({ field: "permissions"; name: string; allow: string } & Grant)
-  | ({ field: "connections" | "none" } & Grant);
+  | ({ field: "connections" } & Grant)
+  | ({ field: "api"; /** The alto.apis entry whose call asks for it: that entry declares it. */ api: string } & Grant);
 
 export const PERMISSIONS = {
   ai: { field: "apis", listedOnly: false, asks: "frame", kept: "account" },
@@ -13,7 +14,7 @@ export const PERMISSIONS = {
   atproto: { field: "connections", asks: "frame", kept: "account" },
   notifications: { field: "apis", listedOnly: true, asks: "shell", kept: "account" },
   agents: { field: "apis", listedOnly: true, asks: "shell", kept: "device" },
-  names: { field: "none", asks: "shell", kept: "device" },
+  names: { field: "api", api: "files", asks: "shell", kept: "device" },
   "local-network": { field: "permissions", name: "local-network", allow: "local-network-access", asks: "frame", kept: "device" },
   clipboard: { field: "permissions", name: "clipboard-read", allow: "clipboard-read", asks: "frame", kept: "device" },
   drafts: { field: "apis", listedOnly: true, asks: false },

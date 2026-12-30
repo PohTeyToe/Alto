@@ -464,8 +464,9 @@ type Asker = PublisherOf & Declared & { name: string; icon?: string; key: string
 
 /**
  * Whether the app's manifest declares `cap`, by the field its row names (PERMISSIONS): alto.apis (declares),
- * alto.permissions by the row's manifest name, alto.connections by the provider; "none": nothing has to. The manifest
- * is the ceiling: what it doesn't declare is never asked about, and a name with no row is refused.
+ * alto.permissions by the row's manifest name, alto.connections by the provider, and what one API's call asks for
+ * (names, of alto.files.links()) by that API's entry. The manifest is the ceiling: what it doesn't declare is never
+ * asked about, and a name with no row is refused.
  */
 export function declaredBy(app: Declared, cap: Capability): boolean {
   if (!isCapability(cap)) return false;
@@ -477,8 +478,8 @@ export function declaredBy(app: Declared, cap: Capability): boolean {
       return !!app.permissions?.includes(row.name);
     case "connections":
       return !!app.connections?.[cap as ProviderCapability];
-    case "none":
-      return true;
+    case "api":
+      return declares(app.apis, row.api as Api);
   }
 }
 
@@ -542,8 +543,8 @@ export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boole
   return !inApis(cap) || declares(apis, cap);
 };
 /**
- * Whether alto.apis declares the capability. Otherwise another field of the manifest does
- * (alto.connections, alto.permissions), or none has to (names).
+ * Whether the capability is an entry of alto.apis itself. Otherwise another field of the manifest declares it
+ * (alto.connections, alto.permissions), or another API's entry does (names).
  */
 const inApis = (cap: Capability): cap is Capability & Api => PERMISSIONS[cap].field === "apis";
 

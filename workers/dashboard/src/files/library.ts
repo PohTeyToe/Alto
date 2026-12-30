@@ -648,7 +648,7 @@ export async function permissionsOf(asked: string, pressed: boolean): Promise<{ 
         return !!app.permissions?.includes(row.name);
       case "connections":
         return !!app.connections?.[c as ProviderCapability];
-      case "none":
+      case "api":
         return false;
     }
   };
