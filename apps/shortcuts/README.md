@@ -36,6 +36,8 @@ query parameters and fragments. A link ends at either mark in a non-ASCII bracke
 `（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
 Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
 Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
+Curly single quotes can mark a link even without spaces. For example, `见‘https://a.test/O’Reilly’中文`
+gives `https://a.test/O’Reilly`.
 Review links before sharing. They can still contain private information.
 
 ## Make your own
