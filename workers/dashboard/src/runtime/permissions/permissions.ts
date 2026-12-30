@@ -18,6 +18,7 @@
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
+import type { Capability as AppCapability } from "@alto-os/sdk";
 import { authorLine, type PublisherOf } from "../../apps/catalog/publisher";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { META, committed, done, req, store } from "../../platform/storage/db";
@@ -30,7 +31,8 @@ import { signedIn } from "../../account/account-resource";
 import { notice } from "../../platform/browser/stale-chunks";
 import { BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { PERMISSIONS } from "../../../../../packages/app-bundle/src/swbn/permissions";
-type Rows = typeof PERMISSIONS;
+type WithFrameRows<T extends Record<AppCapability, { asks: "frame" }>> = T;
+type Rows = WithFrameRows<typeof PERMISSIONS>;
 type Named<T> = { [K in keyof Rows]: Rows[K] extends T ? K : never }[keyof Rows];
 /** Every permission that is asked about: the SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
 export type Capability = Named<{ asks: "frame" | "shell" }>;
