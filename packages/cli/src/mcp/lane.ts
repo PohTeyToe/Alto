@@ -26,8 +26,8 @@
  * registration starts), each going the REST way where the server doesn't serve it.
  */
 import { SignedOut } from "../auth.ts";
-import { Refused, type BoardClient, type LaneHandlers, type LaneStart } from "../client.ts";
-import type { BoardEvent, Refusal } from "../protocol.ts";
+import { Refused, type BoardClient, type LaneHandlers, type LaneRow, type LaneStart } from "../client.ts";
+import type { Refusal } from "../protocol.ts";
 import { CLI_VERSION } from "../update.ts";
 
 const PROTOCOL_VERSION = "2026-07-28";
@@ -49,7 +49,7 @@ const UNSERVED_MS = 10 * 60_000;
 const TYPES_KEPT_MS = 10 * 60_000;
 
 type Message = { id?: unknown; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { code?: number; message?: string } };
-type LaneRead = { seq: number; head: number; events: BoardEvent[]; open?: BoardEvent[]; more?: number };
+type LaneRead = LaneStart & { events: LaneRow[] };
 
 /** Why a lane read over MCP failed: said as the stream says a lane's failure (failureText). */
 class LaneError extends Error {}
@@ -236,7 +236,7 @@ export async function callDirect(client: BoardClient, name: string, args: Record
  * missed, where a first registration starts): the `events` tool, page after page, as many rows as GET events' start
  * replays (REPLAY_MAX). "unserved" where the server has no `events` tool or no MCP: the read goes to GET events.
  */
-export async function readLane(client: BoardClient, from: number | "now", signal?: AbortSignal): Promise<{ events: BoardEvent[]; seq: number; head: number } | "unserved"> {
+export async function readLane(client: BoardClient, from: number | "now", signal?: AbortSignal): Promise<{ events: LaneRow[]; seq: number; head: number } | "unserved"> {
   const ended = signal ?? new AbortController().signal;
   let first: LaneRead;
   try {
@@ -249,7 +249,7 @@ export async function readLane(client: BoardClient, from: number | "now", signal
     return "unserved";
   }
   if (typeof first?.seq !== "number" || !Array.isArray(first.events)) return "unserved";
-  const events: BoardEvent[] = [];
+  const events: LaneRow[] = [];
   let page = first;
   for (;;) {
     events.push(...page.events.slice(0, REPLAY_MAX - events.length));
@@ -305,12 +305,12 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
   // another type went out: it goes out then, late, never dropped. Each row goes out once (`sent`), and none at or
   // before the position (`floor`).
   const ordered = types.length === 1;
-  let held: BoardEvent[] = [];
+  let held: LaneRow[] = [];
   let caughtUp = false;
   let floor = Infinity;
   const sent = new Set<number>();
   let timer: NodeJS.Timeout | undefined;
-  const send = (row: BoardEvent) => {
+  const send = (row: LaneRow) => {
     if (row.seq <= floor || sent.has(row.seq)) return;
     sent.add(row.seq);
     handlers.onEvent(row);
@@ -321,7 +321,7 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
     held = [];
     for (const row of rows) send(row);
   };
-  const arrived = (row: BoardEvent) => {
+  const arrived = (row: LaneRow) => {
     if (typeof row?.seq !== "number") return;
     if (caughtUp && ordered) return send(row);
     held.push(row);
@@ -358,7 +358,7 @@ export async function followOverMcp(client: BoardClient, from: number | "now", h
           if (m.method === "notifications/events/active" && !live) {
             live = true;
             if (--pending === 0) allActive();
-          } else if (m.method === "notifications/events/event") arrived(params.data as BoardEvent);
+          } else if (m.method === "notifications/events/event") arrived(params.data as LaneRow);
           else if (m.method === "notifications/events/terminated") throw new LaneError(`${name}: ${(params.error as { message?: string } | undefined)?.message ?? "ended"}`);
         }
         // The server ended it (restarted, a redaction): the connection ends, and the stream reads on from its last seq.
