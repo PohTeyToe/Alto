@@ -53,7 +53,7 @@ import {
   type DbatClaims,
 } from "./kit.ts";
 import { createAppLog, printable, printableError } from "./log.ts";
-import { statusPage } from "./pages.ts";
+import { AUTHORIZE_PATH, DEVICE_PATH, statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
 import { ROLE_CAP_HEADER, roleCapOf } from "../../protocol/src/cloud-headers.ts";
@@ -601,8 +601,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   http.get("/", async (c) => statusPage(store, origin, (await sessions.current(c.req.raw)) !== undefined));
   http.get(DISCOVERY_PATH, () => signIn.discovery());
   http.options(DISCOVERY_PATH, (c) => preflight(c.req.raw));
-  http.get("/authorize", (c) => signIn.authorize(c.req.raw));
-  http.post("/authorize", (c) => signIn.approve(c.req.raw));
+  http.get(AUTHORIZE_PATH, (c) => signIn.authorize(c.req.raw));
+  http.post(AUTHORIZE_PATH, (c) => signIn.approve(c.req.raw));
   http.get("/login", (c) => signIn.login(c.req.raw));
   http.post("/login", (c) => signIn.loginAnswer(c.req.raw));
   http.post("/logout", (c) => signIn.logout(c.req.raw));
@@ -610,10 +610,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   for (const path of ["/.well-known/openid-configuration", "/.well-known/jwks.json", "/dbat/*"])
     http.all(path, async (c) => (await appTokens.route(c.req.raw)) ?? fail(404, "not-found", "Not a route of this host."));
   http.all(`${APP_API}/*`, (c) => door(c.req.raw));
-  // Agents (agents.ts): their sign-in, the page the owner approves one on, and their calls to files.
+  // Agents: their sign-in, the page the owner approves one on, and their calls to files.
   http.all("/api/auth/*", (c) => agents.route(c.req.raw));
-  http.get("/device", (c) => agents.show(c.req.raw));
-  http.post("/device", (c) => agents.approve(c.req.raw));
+  http.get(DEVICE_PATH, (c) => agents.show(c.req.raw));
+  http.post(DEVICE_PATH, (c) => agents.approve(c.req.raw));
   http.post("/api/cloud/cli/token", (c) => agents.token(c.req.raw));
   http.all(`${AGENT_API}/*`, (c) => agentCall(c.req.raw));
   // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names, at the
