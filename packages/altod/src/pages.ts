@@ -73,7 +73,7 @@ export function approvePage(id: string, client: { name: string; origin: string }
 }
 
 export function approvedPage(agent: string, app: string): string {
-  return shell("Approved · altod", `<p class="label">altod / Agents</p><h1>Approved.</h1><p><b>${agent}</b> can use this app's files on this host. Go back to where it showed the code.</p><p class="site">${escape(app)}</p>`);
+  return shell("Approved · altod", `<p class="label">altod / Agents</p><h1>Approved.</h1><p><b>${escape(agent)}</b> can use this app's files on this host. Go back to where it showed the code.</p><p class="site">${escape(app)}</p>`);
 }
 
 /**
@@ -85,7 +85,7 @@ export function approveAgentPage(w: AgentApproval, agent: string, error?: string
     "Approve an agent · altod",
     `<p class="label">altod / Agents</p>
     <h1>Let an agent use one app's files?</h1>
-    <p class="site">${w.code}</p>
+    <p class="site">${escape(w.code)}</p>
     <p>Only if you started this yourself and it shows this same code. A code someone sent you lets them in. ${w.device ? `Nobody checked what the device calls itself: “<b><bdi>${escape(w.device)}</bdi></b>”` : "The device didn't say what it is."}</p>
     <p class="site">${escape(w.app)}</p>
     <p>This app calls itself “<b><bdi>${escape(w.name)}</bdi></b>”</p>
