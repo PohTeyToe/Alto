@@ -11,9 +11,9 @@ import "./ask-field.css";
 export type Asked = { quote: string; ids: string[]; range?: Range };
 const MARK = "asked";
 
-/** `label`: what it is for, which it says while it is empty. `style`: its `top`, and `--x`, the middle it is centred on. `busy`: another message is being answered, and this one waits for that. `onClose`: `back` is for the keyboard, which goes back to the page. `onProblem`: why dictation is over, in words. */
-export function AskField({ about, label, busy, style, onAsk, onClose, onProblem }: { about?: Asked; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void }) {
-  const [words, setWords] = useState("");
+/** `label`: what it is for, which it says while it is empty. `style`: its `top`, and `--x`, the middle it is centred on. `busy`: another message is being answered, and this one waits for that. `onClose`: `back` is for the keyboard, which goes back to the page. `onProblem`: why dictation is over, in words. `onRestart`: the page starts again to have the microphone, with these words in the field, which are its `first` when it is back. */
+export function AskField({ about, first = "", label, busy, style, onAsk, onClose, onProblem, onRestart }: { about?: Asked; first?: string; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void; onRestart?: (words: string) => void }) {
+  const [words, setWords] = useState(first);
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
@@ -22,6 +22,7 @@ export function AskField({ about, label, busy, style, onAsk, onClose, onProblem 
   useLayoutEffect(() => {
     if (range && typeof Highlight !== "undefined") CSS.highlights?.set(MARK, new Highlight(range));
     field.current!.focus({ preventScroll: true });
+    field.current!.setSelectionRange(first.length, first.length);
     return () => void CSS.highlights?.delete(MARK);
   }, [range]);
   // A press or the focus anywhere else is about something else.
@@ -35,6 +36,8 @@ export function AskField({ about, label, busy, style, onAsk, onClose, onProblem 
   const [hearing, setHearing] = useState<{ stop(): void; drop(): void }>();
   const answering = useRef(busy);
   answering.current = busy;
+  const latest = useRef(words);
+  latest.current = words;
   const speak = () =>
     setHearing(
       dictate({
@@ -43,6 +46,7 @@ export function AskField({ about, label, busy, style, onAsk, onClose, onProblem 
         write: setWords,
         ended: (why) => (setHearing(undefined), why && onProblem(why)),
         mayRestart: () => !answering.current,
+        onRestart: () => void (form.current && onRestart?.(latest.current)),
       }),
     );
   useEffect(() => () => hearing?.stop(), [hearing]);

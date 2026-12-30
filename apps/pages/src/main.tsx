@@ -118,7 +118,7 @@ import { Editor } from "./editor";
 import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
 import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
-import { Peers, whereNow, type Cursor } from "./peers";
+import { Peers, rangeIn, stretch, whereNow, type Cursor, type Stretch } from "./peers";
 import { useNamed } from "./named";
 import { Find } from "./find";
 import { FlagMarks } from "./flagged";
@@ -427,6 +427,21 @@ function openKept(): Open {
     };
   } catch {
     return {};
+  }
+}
+
+/** A question being written in the Ask AI line, over a start of the page for the microphone. This tab alone has it, until it is read once or the line closes. */
+type KeptAsking = { file: string; first: string; quote: string; ids: string[]; at?: Stretch };
+const ASKING = "pages.asking";
+/** Keeps it, or with none answers what is kept and drops it. */
+function keptAsking(put?: KeptAsking): KeptAsking | undefined {
+  try {
+    if (put) return void sessionStorage.setItem(ASKING, JSON.stringify(put));
+    const kept = sessionStorage.getItem(ASKING);
+    sessionStorage.removeItem(ASKING);
+    return kept ? (JSON.parse(kept) as KeptAsking) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -1416,13 +1431,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   /** The words a new thread is being written about: what was selected when Comment was chosen. Its card is at them. */
   const [about, setAbout] = useState<Quoted>();
   /** What is being asked about, in the one line where the marks' pill was (alto-ui/ask-field). */
-  const [asking, setAsking] = useState<Asked>();
+  const [asking, setAsking] = useState<Asked & { first?: string }>();
   const answering = useAssistant(assistant, (a) => a.turns.some(isBusy));
   const askAbout = () => {
     const selection = getSelection();
     const range = !whole && selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
     setAsking({ quote: (whole ? toPlain(picked) : (selection?.toString() ?? "")).trim(), ids: chosen!.ids, range });
   };
+  const putAway = () => (setAsking(undefined), void keptAsking());
   /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
   const ask = (words: string, { quote, ids }: Asked = asking!) => {
     const shown = quote.length > QUOTED ? `${cut(quote, QUOTED)}…` : quote;
@@ -1431,12 +1447,18 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     // Closed, it opens as its card, as from its button.
     if (!assistant.state.open) setAssistantLook({ panel: false });
     assistant.set({ open: true, news: false });
-    setAsking(undefined);
+    putAway();
+  };
+  /** Dictate starts the page again the first time (alto-ui/dictate): the line comes back after it, with its words and what it was about. */
+  const keepAsking = (words: string) => {
+    const { quote, ids, range } = asking!;
+    const at = range && stretch([range.startContainer, range.startOffset], [range.endContainer, range.endOffset]);
+    keptAsking({ file, first: words, quote, ids, at });
   };
   /** Puts the line away. `back`: what it was about is selected again, with its pill. */
   const unask = (back?: boolean) => {
     const range = asking?.range;
-    setAsking(undefined);
+    putAway();
     if (!back) return;
     root.current?.focus({ preventScroll: true });
     if (range) getSelection()?.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
@@ -1670,6 +1692,21 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     held.current?.editable(canEdit);
     held.current?.set(blocks);
   });
+  const comesBack = !!editor && canEdit;
+  useLayoutEffect(() => {
+    if (!comesBack) return;
+    const was = keptAsking();
+    const there = was?.file === file ? was.ids.filter((id) => editor.el(id)) : [];
+    if (!was || !there.length) return;
+    const { first, quote, at } = was;
+    editor.el(there[0]!)!.scrollIntoView({ block: "center" });
+    const range = at && rangeIn((id) => editor.el(id), at);
+    const box = range?.getBoundingClientRect();
+    // Its words are gone by somebody else's change: it is about their blocks.
+    if (box?.height) lastBox.current = box;
+    else editor.choose(there);
+    setAsking({ first, quote, ids: there, range: box?.height ? range : undefined });
+  }, [comesBack]);
   // A "/" or an "@" with nothing to offer is only that.
   useEffect(() => {
     if (slash && !offering && !tags.waiting) editor?.dismiss();
@@ -2495,7 +2532,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       )}
 
       <Float show={!!asking && !!askedBox}>
-        {() => <AskField about={asking!} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} />}
+        {() => <AskField about={asking!} first={asking!.first} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} onRestart={keepAsking} />}
       </Float>
 
       <CalendarPop at={dating} onChange={(day) => held.current?.redate(dating!.anchor, day, sayDay(day))} onClose={() => setDating(undefined)} refocus={() => root.current} />
