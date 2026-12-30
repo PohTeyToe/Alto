@@ -124,6 +124,10 @@ A blank frame can still be loading. After a startup error, the page sends `alto:
 
 The page checks its other requests itself before it sends [`alto:blank`](#/frame-protocol/session-and-lifecycle) to the shell. There’s no SDK method for either message. [Debug a blank screen](#/debug-an-app/the-screen-is-blank).
 
+### A request for the app’s server
+
+The service worker hands a request for one of the app’s server routes to the page with [`alto:server-fetch`](#/frame-protocol/backend-and-live-files). Until the answer is complete, it also sends the page `alto:keep-alive` every 15 seconds, and the page’s script sends it back. Without that, Firefox stops a worker 30 seconds after its last event and the answer breaks off. The message has no other fields. An app that listens to its service worker can ignore it.
+
 ### Download a file from an app
 
 Use a regular link such as `<a href="/sample.txt" download="notes.txt">Save notes</a>`. Include `sample.txt` in the bundle or serve it from the app. A filename in `Content-Disposition` takes precedence over the one in the link.

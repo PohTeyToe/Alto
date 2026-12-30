@@ -8,6 +8,13 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `withAlto` and `alto({ server })`: in Firefox, an answer that a route streams for longer than 30 seconds arrives
+  whole. If the page made no other request meanwhile, Firefox stopped Alto's service worker, and the reader got a normal
+  end in the middle of the answer, with no error: a model's answer broke off mid-sentence. Calls to the AI gateway's
+  address broke off the same way. An answer that takes longer than a minute to begin now arrives in Firefox too, for the
+  page's own request and for a link with `download`. Such a link still fails there if its route redirects to another
+  origin, the file takes longer than about a minute and the page makes no other request. This holds for every app,
+  whatever version it is built with.
 - `alto.experimental.hosts` is out of the types: it is private to Alto's own Chat, and any other app is refused.
 - `alto-sdk pack`, `pack()` and `alto()` warn when a script of the page starts by importing a package by name
   (`@alto-os/sdk`, say) and the page has no import map: no browser can load that script. The app packed without a word,

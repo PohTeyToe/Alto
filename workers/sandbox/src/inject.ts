@@ -568,6 +568,8 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     const type = (e.data as { type?: unknown } | null)?.type;
     if (type === "alto:gone") post({ type: "alto:gone" });
     if (type === "alto:stream-ended") streamReport();
+    // While this page answers a request for the worker (relayToPage), its word keeps Firefox from ending the worker.
+    if (type === "alto:keep-alive") (e.source as ServiceWorker | null)?.postMessage({ type });
   });
 
   // The shell takes the app to a route after boot: { type: "alto:navigate",

@@ -98,16 +98,34 @@ export async function relayToPage(event: Asker): Promise<Response> {
   return new Promise<Response>((resolve) => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
     let settled = false;
+    let open = true;
+    // Firefox ends a worker 30 s after its last event, or 60 s with one still open, and the reader of an answer it was
+    // streaming sees a normal end. The port's messages are no events, but a message from the page to its worker is one:
+    // the page's agent is asked for it for as long as the request is open.
+    const asking = setInterval(async () => {
+      // Looked up each time: the page can go without this worker hearing of it, and a message to one in Chrome's
+      // back-forward cache would drop it from there.
+      const page = await self.clients.get(client.id);
+      if (page && open && !request.signal?.aborted) page.postMessage({ type: "alto:keep-alive" });
+      else clearInterval(asking);
+    }, 15_000);
+    const close = () => {
+      open = false;
+      port1.close();
+    };
     const stream = new ReadableStream<Uint8Array>({
       start: (c) => void (controller = c),
       cancel: () => {
         port1.postMessage({ op: "abort" });
-        port1.close();
+        close();
       },
     });
     // For a page that doesn't listen: one that does says "ack" at once, and its handler may take longer. A page built
     // with an SDK from before that word has this minute for its answer.
-    const timer = setTimeout(() => finish(text(504, "Alto: the app's page did not answer.")), 60_000);
+    const timer = setTimeout(() => {
+      open = false;
+      finish(text(504, "Alto: the app's page did not answer."));
+    }, 60_000);
     const finish = (res: Response) => {
       clearTimeout(timer);
       if (!settled) resolve(res);
@@ -123,11 +141,11 @@ export async function relayToPage(event: Asker): Promise<Response> {
       } else if (m.op === "chunk" && m.data) controller?.enqueue(new Uint8Array(m.data));
       else if (m.op === "end") {
         controller?.close();
-        port1.close();
+        close();
       } else if (m.op === "error") {
         if (settled) controller?.error(new Error(m.message));
         else finish(text(502, `Alto: ${m.message}`));
-        port1.close();
+        close();
       }
     };
     client.postMessage(
