@@ -6,7 +6,6 @@ import { MAX_EVIDENCE, MAX_HUNCHES, STATES, UNWRITTEN, VERDICTS, type Evidence, 
 
 /** Technical caps, so a runaway agent can't fill the file. A good review is far shorter. */
 export const MAX_MISSES = 20;
-export const MAX_ANSWER_NOTE = 300;
 export const MAX_BODY = 100_000;
 
 /** A file's path, in any script: no space at its ends, and no character that draws nothing (\p{L} and \p{M} have some). */

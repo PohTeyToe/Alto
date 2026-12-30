@@ -1,5 +1,6 @@
 // Blueprints' SQLite schema, legacy migrations, row types, and row mappers.
-import { CONSTRAINT_LINE, MAX_RULE, oneLine, tidy, type Source } from "./validate";
+import { MAX_RULE } from "../../shared/limits";
+import { CONSTRAINT_LINE, oneLine, tidy, type Source } from "./validate";
 
 export const KINDS = ["philosophy", "spec"] as const;
 export type Kind = (typeof KINDS)[number];
