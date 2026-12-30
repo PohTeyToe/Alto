@@ -82,8 +82,9 @@ Board module as before.
 
 ## Your files
 
-`alto drive ls` lists your folders and the files you own in the Alto cloud, each by its path and id (`--all`: those
-in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
+`alto drive ls` lists your folders and the files you own in the Alto cloud, each by its path (an unsaved draft: its
+name) and id (`--all`: those in Trash too; `--json`).
+`alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
 plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
 lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`alto

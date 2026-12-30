@@ -3,7 +3,8 @@
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
- *   alto drive [ls] [--all] [--json]           their folders and the files they own, each file by its path and id
+ *   alto drive [ls] [--all] [--json]           their folders and the files they own, each file by its path (an
+ *                                              unsaved draft: its name) and id
  *   alto drive rename <file> <new name>         renames one of their files: <file> is its id, its path or its name
  *   alto drive rm <file>                        moves one of their files to Trash (30 days, then gone for good)
  *   alto drive restore <file>                   takes one back out of Trash
@@ -24,7 +25,7 @@ const ROUTE = "/api/cloud/cli/drive";
 
 
 type DriveFolder = { id: string; name: string; parent: string };
-type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
+type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; draft?: true; trashed?: number };
 export type Drive = { folders: DriveFolder[]; files: DriveFile[] };
 
 /** The cloud host: --host, else the Alto site (site.ts). */
@@ -73,15 +74,15 @@ const key = (path: string) =>
   );
 
 /**
- * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path, else its name
- * when only one file has it.
+ * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path (a draft has
+ * none), else its name when only one file has it.
  */
 function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
   const live = drive.files.filter((f) => (f.trashed !== undefined) === inTrash);
   const byId = live.find((f) => f.id === which);
   if (byId) return byId;
   const path = drivePaths(drive);
-  const byPath = live.filter((f) => key(path.file(f)) === key(which));
+  const byPath = live.filter((f) => !f.draft && key(path.file(f)) === key(which));
   if (byPath.length === 1) return byPath[0]!;
   const byName = live.filter((f) => nameKey(f.name) === nameKey(which.trim()));
   if (byName.length === 1) return byName[0]!;
@@ -140,8 +141,8 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
 }
 
 export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
-                                  Your folders and the files you own in the Alto cloud, each file by its path and
-                                  id (--all: those in Trash too).
+                                  Your folders and the files you own in the Alto cloud, each file by its path (an
+                                  unsaved draft: its name) and id (--all: those in Trash too).
   alto drive rename <file> <new name>
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
@@ -172,12 +173,12 @@ export async function driveCommand(given: string[], io: Out): Promise<number> {
       const files = drive.files.filter((f) => all || f.trashed === undefined);
       const path = drivePaths(drive);
       if (json) {
-        io.out(JSON.stringify({ host, folders: drive.folders.map((f) => ({ ...f, path: path.folder(f.id) })), files: files.map((f) => ({ ...f, path: path.file(f) })) }));
+        io.out(JSON.stringify({ host, folders: drive.folders.map((f) => ({ ...f, path: path.folder(f.id) })), files: files.map((f) => (f.draft ? f : { ...f, path: path.file(f) })) }));
         return 0;
       }
       const rows = [
         ...drive.folders.map((f) => ({ path: `${path.folder(f.id)}/`, rest: "" })),
-        ...files.map((f) => ({ path: path.file(f), rest: `  ${f.id}${f.trashed !== undefined ? "  (in Trash)" : ""}` })),
+        ...files.map((f) => ({ path: path.file(f), rest: `  ${f.id}${f.draft ? "  (draft)" : ""}${f.trashed !== undefined ? "  (in Trash)" : ""}` })),
       ].sort((a, b) => a.path.localeCompare(b.path));
       io.out(rows.length ? rows.map((r) => `${r.path}${r.rest}`).join("\n") : `No files of yours on ${host}.`);
       return 0;
