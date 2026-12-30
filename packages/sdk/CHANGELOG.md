@@ -72,6 +72,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   `[...slug]` an empty last segment (`["a", "b", ""]`), and a route with `dynamicParams = false` answered 404 for a path
   it had generated. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
   It was `[""]`.
+- `alto({ server })`: a server that imports React, or anything else that reads `process.env`, now also works where the
+  app's page runs it: on a site that embeds the app, and in a tab of its own. Every route answered 502 there.
+  `fetch(request, env)` gets an empty `env` on a page, so your answer for a missing setting is sent. It was `undefined`.
+  In the built server `process.env.NODE_ENV` is now `"production"`, unless your Vite config defines it. In the Alto cloud
+  it was unset, and React ran its development build.
 
 ## 0.0.12
 
