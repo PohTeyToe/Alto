@@ -315,9 +315,12 @@ async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ t
   }
   // A tool both have (attachment.get) routes as the files' says (alto/across), the root's description and schema kept.
   const names = new Set(rootTools.map((t) => t.name));
-  const hints = (name: string) => partTools.find((t) => t.name === name)?._meta;
+  const roots = rootTools.map((t) => {
+    const hints = partTools.find((part) => part.name === t.name)?._meta;
+    return hints ? { ...t, _meta: { ...t._meta, ...hints } } : t;
+  });
   // A hook's tools (`alto/hook`: the Board module's hooks call them) are no command of the app's.
-  const tools = [...rootTools.map((t) => (hints(t.name) ? { ...t, _meta: { ...t._meta, ...hints(t.name) } } : t)), ...partTools.filter((t) => !names.has(t.name))].filter((t) => t._meta?.["alto/hook"] === undefined);
+  const tools = [...roots, ...partTools.filter((t) => !names.has(t.name))].filter((t) => t._meta?.["alto/hook"] === undefined);
   return { tools, rootTools: names, parts, ...(flag && { flag }), ...(instructions !== undefined && { instructions }) };
 }
 
