@@ -129,16 +129,21 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   }
   const fmt = (a: unknown): string => {
     if (typeof a === "string") return a;
-    if (a instanceof Error) {
-      // WebKit's stack is only the frames: the error's own line goes first when the stack doesn't carry it.
-      const head = String(a);
-      return !a.stack ? head : a.stack.startsWith(head) ? a.stack : `${head}\n${a.stack}`;
-    }
     try {
+      if (a instanceof Error) {
+        // WebKit's stack is only the frames: the error's own line goes first when the stack doesn't carry it.
+        const head = String(a);
+        return !a.stack ? head : a.stack.startsWith(head) ? a.stack : `${head}\n${a.stack}`;
+      }
       const s = JSON.stringify(a);
       return s === undefined ? String(a) : s;
     } catch {
-      return String(a);
+      try {
+        return String(a);
+      } catch {
+        // No text at all (another origin's window, a revoked proxy). A throw here would leave through the app's own console call.
+        return `[${typeof a}]`;
+      }
     }
   };
   const send = (level: string, args: unknown[]) =>
