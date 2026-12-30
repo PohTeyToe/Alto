@@ -23,6 +23,7 @@ function cleanLink(link: string) {
  */
 const linkEnd =
   /[\s\u200b\u2060\p{Bidi_Control}<>"“”«»‹›`|\\。，、；：！？＜＞]|(?!\p{ASCII})[\p{Ps}\p{Pe}]|['’](?![\p{L}\p{N}])|(?:[,;]|([—–…])\1?)(?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
+const quoteBeforeProse = /’(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u;
 
 export function links(text: string): string[] {
   const source = text.trim();
@@ -43,11 +44,10 @@ export function links(text: string): string[] {
     }
     const before = source.slice(Math.max(0, at.index - 2), at.index);
     if (before.endsWith("‘")) {
-      const quoted = source.slice(at.index).split("‘", 1)[0]!;
-      const close = quoted.lastIndexOf("’", link.length);
-      // In ‘https://a.test/O’Reilly is worth reading’ the space ends the link before the quote closes.
-      const continues = /^\s.*’(?![\p{L}\p{N}])/u.test(quoted.slice(link.length));
-      if (close >= 0 && !continues) link = link.slice(0, close);
+      // A bare host ends at the first ’. A path like O’Reilly can contain one.
+      const first = link.indexOf("’");
+      const close = first >= 0 && !/[/?#]/.test(link.slice(at[0].length, first)) ? first : link.search(quoteBeforeProse);
+      if (close >= 0) link = link.slice(0, close);
     }
     start.lastIndex = at.index + link.length;
     // Alone, or between brackets made for it, a link is whole. In a sentence the punctuation at its end isn't the link's.
