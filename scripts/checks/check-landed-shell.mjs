@@ -4,14 +4,17 @@
 // for it, the deploy either. It checks out the commit in a folder of its own, installs and builds there, so what happens
 // in the lander's worktree meanwhile, or to it, doesn't matter.
 //
-// Three answers, each in the lander's terminal, when there is one:
-//   it opens
-//   it doesn't: with the command that takes the landing back, and a line in the log of Alto's health check (infra/health:
-//     "… alto health: …"), which nomOS's error sources read, with whose commit it is: most landings have no terminal. The
-//     next landed shell that has the commit in it and opens says the same after "over: "
+// Its answers, each in the lander's terminal, when there is one (the exit codes are check-shell-load.mjs's):
+//   it opens (0)
+//   it doesn't, and it is the shell (3): with the command that takes the landing back, and a line in the log of Alto's
+//     health check (infra/health: "… alto health: …"), which nomOS's error sources read, with whose commit it is: most
+//     landings have no terminal. The next landed shell that has the commit in it and opens an app says the same after "over: "
+//   the shell opens an app, and the app looked at doesn't (5): said, with no command and no line: it is that app's
+//     release, which the health check raises. The shell opens, so it closes the lines above as 0 does
+//   something outside the shell failed (4): said, with what failed, and nothing against the landing. Not in the log,
+//     as it is nobody's here (the health check keeps quiet without a network too)
 //   it couldn't look (no browser, an install that fails): what is missing, and nothing against the landing. In the log
-//     once, till a later look runs, which says it's over. Not there: no network (the health check keeps quiet then too),
-//     and a shell that doesn't build, which the deploy says.
+//     once, till a later look runs, which says it's over. Not there: a shell that doesn't build, which the deploy says.
 //   node scripts/checks/check-landed-shell.mjs <main before> <landed commit> [<run>]
 import { execFile } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
@@ -78,22 +81,23 @@ function blind(why, logged = true) {
   if (logged && !open(BLIND).length) note(`${BLIND}(${first})`);
 }
 
+/** This shell opens an app's tab: the lines that said a look couldn't be made, or that a shell this one has in it doesn't, are over. */
+async function opens() {
+  over(open(BLIND));
+  for (const text of open(SHUT)) if (await git("merge-base", "--is-ancestor", text.slice(SHUT.length).split(" ")[0], sha).then(() => true, () => false)) over([text]);
+}
+
 /** Whether an app's tab opened, told and logged. */
 async function look() {
   try {
     const { stdout } = await here("node", "scripts/checks/check-shell-load.mjs");
     tell(`land: ${short}: ${stdout.trim()}`);
-    over(open(BLIND));
-    // Those whose commit this one has in it.
-    for (const text of open(SHUT)) if (await git("merge-base", "--is-ancestor", text.slice(SHUT.length).split(" ")[0], sha).then(() => true, () => false)) over([text]);
+    await opens();
   } catch (e) {
     const why = words(e);
-    // The check's answer is its exit code (check-shell-load.mjs). 4: another host or the network kept it from seeing
-    // anything, which is said and not logged, as it is nobody's here. 5: the shell opens an app and this app doesn't,
-    // which is the app's release: said, and the health check is what raises it. 3: no app's tab opens in this shell.
-    // Anything else is a look that didn't come off (it crashed, it was killed).
-    if (e.code === 4) return tell(`\nland: ${short} is on main, and its shell couldn't be looked at: ${why}`);
-    if (e.code === 5) return over(open(BLIND)), tell(`\nland: ${short} is on main. ${why}`);
+    // The check's answer is its exit code (the header says each).
+    if (e.code === 4) return tell(`\nland: ${short} is on main, and its shell couldn't be judged: ${why}`);
+    if (e.code === 5) return await opens(), tell(`\nland: ${short} is on main. ${why}`);
     if (e.code !== 3) return blind(why);
     over(open(BLIND));
     tell(`\n${"!".repeat(72)}\nland: ${short} is on main, and no app's tab opens in its shell:\n${why}\nThis takes it back:\n  ${await takeBack()}\n${"!".repeat(72)}`);
