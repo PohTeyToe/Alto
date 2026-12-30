@@ -31,7 +31,7 @@ const PICTURE = /([(<])data:image\/[\w.+;=-]*,[^\s)>]*/gi;
 /** The first `length` characters of a heading's `text`. A link's address that the cut leaves open is ended there: open, it would be read as words. */
 export function cutHeading(text: string, length: number): string {
   if (text.length <= length) return text;
-  const cut = text.slice(0, length);
+  const cut = text.slice(0, length).replace(/[\ud800-\udbff]$/, "");
   let start = 0;
   let depth = 0;
   for (let i = 0; i < cut.length; i++) {
