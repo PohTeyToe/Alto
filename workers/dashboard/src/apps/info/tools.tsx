@@ -43,7 +43,7 @@ type Listing = McpListing | { error: string };
  * (tools/list, events/list): the server itself is the truth. Only with no such file, or when it can't answer, is the
  * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called.
  */
-export function Tools({ full, files }: { full: InstalledApp; files: HomeFile[] }) {
+export function Tools({ name, full, files }: { name: string; full: InstalledApp; files: HomeFile[] }) {
   const alone = useContext(InPanel);
   const part = useRef<HTMLDivElement>(null);
   const seen = useSeen(part);
@@ -95,13 +95,13 @@ export function Tools({ full, files }: { full: InstalledApp; files: HomeFile[] }
       {failed && (
         <p className={aboutProblem} role="alert">
           Couldn't read {file!.title}'s tools: {listing.error}
-          {built && ` What ${full.name}'s build lists:`}
+          {built && ` What ${name}'s build lists:`}
         </p>
       )}
       {!file && built === null ? (
         <section>
           {!alone && <h4>Tools</h4>}
-          <p className={aboutRow}>Each of {full.name}'s files serves tools and events to agents. Make a file to see them.</p>
+          <p className={aboutRow}>Each of {name}'s files serves tools and events to agents. Make a file to see them.</p>
         </section>
       ) : (
         <SkeletonReveal
