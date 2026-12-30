@@ -56,7 +56,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   them: a table with the quotes around its cells, a sandbox with all its files.
   When you copy or download Markdown, Pages writes a space or tab at either
   end of a cell as `&#32;` or `&#9;`. Import and plain-text paste trim the
-  padding around each cell before restoring those characters.
+  padding around each cell before restoring those characters. Markdown and
+  HTML exports write each line break in a cell (CR, CRLF or LF) as `<br>`.
+  A literal `<br>` stays text.
 - **HTML grids.** In Markdown, adjacent `html grid` fences form columns in one
   row. One blank line starts a new row. Two or more start a new grid.
   If the name after `html grid` exceeds 80 UTF-16 code units,

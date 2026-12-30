@@ -160,19 +160,19 @@ export function mediaIn(text: string): Media | undefined {
     return undefined;
   }
 }
+const CELL_BREAK = /\r\n?|\n/g;
 /** Read escapes in one pass so literal break tags and whitespace references stay text. */
-const cellEscape = (direction: "read" | "write") =>
-  (part: string, code: string | undefined, at: number, cell: string) => {
-    const value = code ? String.fromCodePoint(Number(code)) : "\n";
-    if (code && (!/\s/.test(value) || (at > 0 && at + part.length < cell.length))) return part;
-    if (direction === "write") return "\\" + part;
-    return part.startsWith("\\") ? part.slice(1) : value;
-  };
+const cellEscape = (direction: "read" | "write") => (part: string, code: string | undefined, at: number, cell: string) => {
+  const value = code ? String.fromCodePoint(Number(code)) : "\n";
+  if (code && (!/\s/.test(value) || (at > 0 && at + part.length < cell.length))) return part;
+  if (direction === "write") return "\\" + part;
+  return part.startsWith("\\") ? part.slice(1) : value;
+};
 /** Protect just the outermost whitespace on each side from trim(). */
 const toCell = (words: string) =>
   words
-    .replace(/[\\|]|<br[^\S\n]*\/?>|&#(\d{1,5});/gi, cellEscape("write"))
-    .replace(/\n/g, "<br>")
+    .replace(/[\\|]|<br[^\S\r\n]*\/?>|&#(\d{1,5});/gi, cellEscape("write"))
+    .replace(CELL_BREAK, "<br>")
     .replace(/^\s|\s$/g, (space) => "&#" + space.charCodeAt(0) + ";");
 const fromCell = (cell: string) =>
   cell
@@ -512,7 +512,7 @@ export function toHtml(blocks: Loose[]): string {
     }
     shut(0);
     if (b.kind === "divider") out += "<hr>";
-    else if (b.kind === "table") out += `<table>${rowsOf(b.text).map((row, i) => `<tr>${row.map((cell) => `<t${i ? "d" : "h"}>${safe(cell).replace(/\n/g, "<br>")}</t${i ? "d" : "h"}>`).join("")}</tr>`).join("")}</table>`;
+    else if (b.kind === "table") out += `<table>${rowsOf(b.text).map((row, i) => `<tr>${row.map((cell) => `<t${i ? "d" : "h"}>${safe(cell).replace(CELL_BREAK, "<br>")}</t${i ? "d" : "h"}>`).join("")}</tr>`).join("")}</table>`;
     else if (b.kind === "sandbox") out += filesOf(b.text).map((f, _, all) => `${all.length > 1 ? `<p><code>${safe(f.path)}</code></p>` : ""}<pre><code>${safe(f.text)}</code></pre>`).join("");
     else if (b.kind === "grid") out += gridIn(b.text).flat().map((c) => `<p>${safe(c.name)}</p><pre><code>${safe(c.html)}</code></pre>`).join("");
     else if (b.kind === "media") out += `<p>${safe(mediaIn(b.text)?.name ?? "")}</p>`;
