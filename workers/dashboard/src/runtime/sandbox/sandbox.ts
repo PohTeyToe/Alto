@@ -278,6 +278,63 @@ async function firstCopy(key: string, signal: AbortSignal, start: () => Promise<
   }
 }
 
+function frameInstall(signal: AbortSignal, keeps: boolean, { open, onSilent, onError }: {
+  open(app: InstalledApp, url: string, key?: string): boolean | void;
+  onSilent(): void;
+  onError(message: string): void;
+}) {
+  let installed: (() => void) | undefined;
+  let stopSilent: (() => void) | undefined;
+  const ready = () => {
+    stopSilent?.();
+    stopSilent = undefined;
+  };
+  const start = async ({ app: placed, url, key, origin }: Awaited<ReturnType<typeof bootTarget<InstalledApp>>>) => {
+    const build = placed.bundleHash ?? placed.hash;
+    if (signal.aborted) return;
+    if (!keeps || placed.remote || placed.sandbox || !build || !isPrivateOrigin(origin, runsOn(placed))) return void open(placed, url, key);
+    const lock = `alto:install:${JSON.stringify([origin, placed.id, placed.bundleId, build])}`;
+    const wait = new AbortController();
+    const stop = () => wait.abort();
+    signal.addEventListener("abort", stop, { once: true });
+    const stopWaiting = watchBoot(120_000, stop);
+    let started = false;
+    try {
+      await firstCopy(lock, wait.signal, async () => {
+        if (wait.signal.aborted) return;
+        stopSilent = watchBoot(READY_TIMEOUT_MS, () => {
+          stop();
+          if (started && !signal.aborted) onSilent();
+        });
+        const done = new Promise<void>((resolve) => {
+          installed = resolve;
+          wait.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        const saved = await Promise.race([getApp(placed.id).catch(() => undefined), done]);
+        if (wait.signal.aborted || signal.aborted) return;
+        started = true;
+        // Reuse only the persisted copy and trust for the same build. The usual direct-open checks still decide.
+        const same = saved?.sandbox && saved.bundleId === placed.bundleId && saved.hash === placed.hash && saved.bundleHash === placed.bundleHash && runsOn(saved) === runsOn(placed);
+        const current = same ? { ...placed, sandbox: saved.sandbox, trust: saved.trust } : placed;
+        if (!open(current, url, key)) await done;
+      });
+    } catch (error) {
+      if (!wait.signal.aborted) throw error;
+    } finally {
+      installed = undefined;
+      ready();
+      stopWaiting();
+      signal.removeEventListener("abort", stop);
+    }
+    if (!started && !signal.aborted) onError("The app didn't finish installing. Open it again.");
+  };
+  return {
+    start,
+    ready,
+    get finish() { return installed; },
+  };
+}
+
 /** Each running launch's way to hear and answer its app no more, but for its open files, where the app's last words go. */
 const quiets = new Set<() => void>();
 /** Alto stopped: no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
@@ -311,8 +368,6 @@ export function launch(
   void awaited?.then((theirs) => theirs && (awaited = undefined));
   /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
   const keeps = persist || picture;
-  let installed: (() => void) | undefined;
-  let stopSilent: (() => void) | undefined;
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one.
   const waiting = unpressed(app);
@@ -403,7 +458,7 @@ export function launch(
   const shownYet = () => seen.then(() => true, () => false);
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
-    installed?.();
+    install.finish?.();
     reportOpenRefusal(app, code, message, liveFile?.actor);
     shown(message, code);
   };
@@ -630,7 +685,7 @@ export function launch(
         ...(trust ? { trust } : {}),
         // Another tab may have updated the app since this frame began to load.
       }, { when: (saved) => saved.hash === loadedApp.hash || saved.hash === check.hash });
-    })().finally(installed);
+    })().finally(install.finish);
   };
 
   /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
@@ -646,7 +701,7 @@ export function launch(
   };
 
   const handleBootError = async (data: BootErrorData) => {
-    installed?.();
+    install.finish?.();
     bootGen++;
     // A stale boot page's refusal never gets here: the frame opens it once more (staleBootPage).
     let moved = false;
@@ -1182,7 +1237,7 @@ export function launch(
     // The shell's theme: a choice is the frame's; System, the device's, as the shell's color scheme takes "system".
     colorScheme: theme(),
     onBootReady: () => {
-      stopSilent?.();
+      install.ready();
       const gen = ++bootGen;
       void answerReady(gen);
     },
@@ -1298,54 +1353,21 @@ export function launch(
     }
     if (!early?.attach(handlers, sameOrigin)) boot(false, initialBootUrl);
   };
-  const startPlaced = async ({ app: placed, url, key, origin }: Awaited<ReturnType<typeof bootTarget<InstalledApp>>>) => {
-    const build = placed.bundleHash ?? placed.hash;
-    if (disposed) return;
-    if (!keeps || placed.remote || placed.sandbox || !build || !isPrivateOrigin(origin, runsOn(placed))) return void open(placed, url, key);
-    const lock = `alto:install:${JSON.stringify([origin, placed.id, placed.bundleId, build])}`;
-    const wait = new AbortController();
-    const stop = () => wait.abort();
-    abort.signal.addEventListener("abort", stop, { once: true });
-    const stopWaiting = watchBoot(120_000, stop);
-    let started = false;
-    try {
-      await firstCopy(lock, wait.signal, async () => {
-        if (wait.signal.aborted) return;
-        stopSilent = watchBoot(READY_TIMEOUT_MS, () => {
-          stop();
-          if (!started || disposed) return;
-          frame.clear("about:blank");
-          void handleBootError({ code: "unavailable", message: "The app's boot page didn't answer. Open it again." });
-        });
-        const done = new Promise<void>((resolve) => {
-          installed = resolve;
-          wait.signal.addEventListener("abort", () => resolve(), { once: true });
-        });
-        const saved = await Promise.race([getApp(placed.id).catch(() => undefined), done]);
-        if (wait.signal.aborted || disposed) return;
-        started = true;
-        // Reuse only the persisted copy and trust for the same build. The usual direct-open checks still decide.
-        const same = saved?.sandbox && saved.bundleId === placed.bundleId && saved.hash === placed.hash && saved.bundleHash === placed.bundleHash && runsOn(saved) === runsOn(placed);
-        const current = same ? { ...placed, sandbox: saved.sandbox, trust: saved.trust } : placed;
-        if (!open(current, url, key)) await done;
-      });
-    } catch (error) {
-      if (!wait.signal.aborted) throw error;
-    } finally {
-      installed = undefined;
-      stopSilent?.();
-      stopWaiting();
-      abort.signal.removeEventListener("abort", stop);
-    }
-    if (!started && !disposed) onError("The app didn't finish installing. Open it again.");
-  };
+  const install = frameInstall(abort.signal, keeps, {
+    open,
+    onError,
+    onSilent: () => {
+      frame.clear("about:blank");
+      void handleBootError({ code: "unavailable", message: "The app's boot page didn't answer. Open it again." });
+    },
+  });
   // Placed first, as every boot of an installed app is (bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
   // (afterMove).
   void import("../../apps/moves/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
-    .then(startPlaced)
+    .then(install.start)
     .catch((error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)));
 
   if (persist) noteOpen(app.id, abort.signal);
