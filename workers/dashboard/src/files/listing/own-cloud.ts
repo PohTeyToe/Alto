@@ -1,7 +1,10 @@
 import type { HostFile } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { type CloudFolder, type CloudTrashed, type Enough, cloudFile, cloudFolders, cloudTree } from "./cloud-tree";
+import { type CloudFolder, type CloudTrashed, type Enough, cloudAppFiles, cloudFile, cloudFolders, cloudTree } from "./cloud-tree";
 import { loadAccount } from "../../account/session";
+import type { BackendApp } from "../../runtime/backend/app";
+import { listingCurrent } from "../../runtime/live-workers/cache";
+import { cloudWorkers } from "../../runtime/live-workers/listing";
 
 async function ownListing<T>(load: (user: string) => Promise<T>) {
   const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
@@ -42,13 +45,30 @@ export async function ownCloudTree(enough: Enough): Promise<{
 }> {
   const { signedIn, unread, value } = await ownListing((user) => cloudTree(user, enough));
   const { files = [], folders = [], trash = [] } = value ?? {};
+  return { signedIn, unread, files, folders, trash, ...placement(files, folders) };
+}
+
+function placement(files: HostFile[], folders: CloudFolder[]) {
   return {
-    signedIn,
-    unread,
-    files,
-    folders,
-    trash,
     named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, ...(f.draft ? { draft: true as const } : {}), ...(f.link ? { link: true as const } : {}), ...(f.named ? { named: true as const } : {}) }])),
     hostFolders: hostFolders(folders),
   };
+}
+
+/** The file list and its placement must belong to the same person and survive the same writes. */
+export async function ownCloudApp(app: BackendApp) {
+  const { signedIn, unread, value } = await ownListing(async (user) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = listingCurrent(user, app.did);
+      if (!current()) return;
+      const tree = await cloudAppFiles(user, app.did);
+      if (!current()) continue;
+      const entries = await cloudWorkers(app, user, tree.actors);
+      if (!current()) continue;
+      if (entries) return { entries, current, ...placement(tree.files, tree.folders) };
+      return;
+    }
+  });
+  if (signedIn || unread) return value;
+  return { entries: [], current: () => true, ...placement([], []) };
 }

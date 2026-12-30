@@ -12,7 +12,6 @@ import type { AppSummary, InstalledApp } from "../apps/records/model";
 import { assistantNow } from "../agents/assistant/assistant";
 import { backendApp } from "../runtime/backend/app";
 import { chatNames } from "../runtime/live-workers/files";
-import { filesOfApp } from "./listing/cloud-tree";
 import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
 import { loadFileTree } from "./listing/tree";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./livefile/records";
@@ -28,8 +27,8 @@ import { folderNames, homeFiles, type HomeFile, type HostFolder, type HostName }
 import { fileUrl, isShared } from "./listing/file-index";
 import { liveWorkerLink } from "./sharing/links";
 import { filesUnread } from "./listing/unread";
-import { ownCloudFolders, ownCloudTree } from "./listing/own-cloud";
-import { liveWorkersByHost } from "../runtime/live-workers/listing";
+import { ownCloudApp, ownCloudFolders } from "./listing/own-cloud";
+import { otherHostLists } from "../runtime/live-workers/listing";
 import { nameKey } from "../../../../packages/protocol/src/file-names";
 
 /** An app file and the Home file it is, which never leaves the shell. */
@@ -198,20 +197,26 @@ export interface OwnFiles {
  * files there are when a host takes long, and again as each answers.
  */
 export async function loadOwnFiles(app: InstalledApp, got?: (soFar: OwnFiles) => void): Promise<OwnFiles> {
-  const lists = liveWorkersByHost(backendApp(app));
+  const backend = backendApp(app);
+  const lists = otherHostLists(backend);
   const answered = new Map<string, LiveWorkerEntry[] | undefined>();
-  let tree: Awaited<ReturnType<typeof ownCloudTree>> | undefined;
+  let cloud: Awaited<ReturnType<typeof ownCloudApp>>;
   const parts = [
+    ownCloudApp(backend).then((result) => {
+      cloud = result;
+      answered.set(CLOUD, result?.entries);
+    }),
     ...lists.map((l) => l.entries.then((entries) => void answered.set(l.host, entries))),
-    // Each cloud file's name, folder and address there, and the person's folders.
-    ownCloudTree(filesOfApp(app.bundleId)).then((t) => void (tree = t)),
   ];
+  const hosts = [CLOUD, ...lists.map((l) => l.host)];
   const now = async (): Promise<OwnFiles> => {
-    const loading = lists.map((l) => l.host).filter((h) => !answered.has(h) || (h === CLOUD && !tree));
-    const missing = lists.map((l) => l.host).filter((h) => !loading.includes(h) && (!answered.get(h) || (h === CLOUD && tree!.unread)));
+    const loading = hosts.filter((host) => !answered.has(host));
+    const missing = hosts.filter((host) => answered.has(host) && !answered.get(host));
     const entries = [...answered.values()].flatMap((e) => e ?? []);
+    const tree = cloud;
     const [liveFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
     const own = await ownFiles(app.bundleId, !app.fromLink, appHomeFiles(app, liveFiles, entries, hidden, tree?.named ?? new Map()), tree?.hostFolders ?? [], location.origin);
+    if (tree && !tree.current()) missing.unshift(CLOUD);
     return { own: own.filter((o) => !missing.includes(o.file.host) && !loading.includes(o.file.host)), missing, loading };
   };
   // Only the newest is heard, and none after the whole.
