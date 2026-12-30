@@ -105,11 +105,16 @@ function Row({ children }: { children: ReactNode }) {
   );
 }
 
-/** Which of `count` is up, and the one after it. */
+/** Which of `count` is up, and the one after it. `did`: what someone did in the one that is up, kept here so that a card and its copy show the same. */
 type Turns = ReturnType<typeof useTurns>;
 function useTurns(count: number, first = 0) {
   const [turn, setTurn] = useState(first);
-  return { turn, at: turn % count, next: () => setTurn(turn + 1) };
+  const [did, setDid] = useState<string[]>();
+  const next = () => {
+    setTurn(turn + 1);
+    setDid(undefined);
+  };
+  return { turn, at: turn % count, next, did, setDid };
 }
 
 /** `says`: more about it, on a card with room for that. `next`: what a press on the card brings. `action`: the button at the foot's end, a `today-open`, and `does`: what its tooltip says. `copy`: it is only looked at. */
@@ -193,10 +198,14 @@ function Featured({ apps, open, added, adding }: Apps) {
 
 /**
  * A small look at an app: its window with a file in it, and over its corner what was asked of it, by its `ask` and the app's
- * name after it, if it is asked in the app. Send makes it again. `front`: something else there, for an app that isn't asked.
+ * name after it, if it is asked in the app. Send makes it again, and `onAgain` forgets what was done in it. `front`: something else there, for an app that isn't asked.
  */
-function Window({ mark, file, name, ask = "", front, children }: { mark: Mark; file: string; name?: string; ask?: string; front?: ReactNode; children: ReactNode }) {
+function Window({ mark, file, name, ask = "", onAgain, front, children }: { mark: Mark; file: string; name?: string; ask?: string; onAgain?: () => void; front?: ReactNode; children: ReactNode }) {
   const [again, setAgain] = useState(0);
+  const make = () => {
+    setAgain(again + 1);
+    onAgain?.();
+  };
   return (
     <>
       <div className="today-ground">
@@ -221,7 +230,7 @@ function Window({ mark, file, name, ask = "", front, children }: { mark: Mark; f
                 </b>
               )}
             </p>
-            <button type="button" aria-label="Make it again" onClick={() => setAgain(again + 1)}>
+            <button type="button" aria-label="Make it again" onClick={make}>
               <Icon name={ArrowUp02Icon} size={13} />
             </button>
           </>
@@ -429,7 +438,7 @@ const MADE = [
 ];
 
 /** What somebody asks Chat for, and the small app it became. The apps are written ahead, nothing is asked of a model. */
-function MakeYourOwn({ link, turns: { turn, at, next }, copy }: { link: LinkTo; turns: Turns; copy?: boolean }) {
+function MakeYourOwn({ link, turns: { turn, at, next, did, setDid }, copy }: { link: LinkTo; turns: Turns; copy?: boolean }) {
   const { line, ask, file, Made } = MADE[at]!;
   const mark: Mark = (size) => <AppIcon did={newDid("chat")} name="Chat" icon={iconOf("chat", link)} size={size} />;
   return (
@@ -447,15 +456,17 @@ function MakeYourOwn({ link, turns: { turn, at, next }, copy }: { link: LinkTo; 
       action={<a className="today-open" aria-label="Open Chat" {...link("/chat")}><Icon name={ArrowRight02Icon} size={18} /></a>}
     >
       <div key={turn} className="today-made">
-        <Window mark={mark} file={file} ask={ask}>
+        <Window mark={mark} file={file} ask={ask} onAgain={() => setDid(undefined)}>
           <div className="today-result">
-            <Made />
+            <Made did={did} setDid={setDid} />
           </div>
         </Window>
       </div>
     </Card>
   );
 }
+
+type Does = Pick<Turns, "did" | "setDid">;
 
 /** What six share, in dollars. */
 const TRIP = [
@@ -465,8 +476,7 @@ const TRIP = [
 ];
 
 /** A ring of what it goes on, and what each pays. A press on one of them drops it, or has it back. */
-function Budget() {
-  const [off, setOff] = useState<string[]>([]);
+function Budget({ did: off = [], setDid: setOff }: Does) {
   const kept = TRIP.filter(({ name }) => !off.includes(name));
   const total = kept.reduce((sum, { cost }) => sum + cost, 0);
   let from = 0;
@@ -501,15 +511,14 @@ const PLACES = [
   { name: "Pizza", votes: 2 },
 ];
 
-function Poll() {
-  const [mine, setMine] = useState<string>();
+function Poll({ did: [mine] = [], setDid }: Does) {
   const all = PLACES.reduce((sum, { votes }) => sum + votes, mine ? 1 : 0);
   return (
     <div className="today-poll">
       {PLACES.map(({ name, votes }) => {
         const has = votes + (mine === name ? 1 : 0);
         return (
-          <button key={name} type="button" aria-pressed={mine === name} aria-label={`${name}, ${has} votes`} style={{ "--share": has / all } as CSSProperties} onClick={() => setMine(mine === name ? undefined : name)}>
+          <button key={name} type="button" aria-pressed={mine === name} aria-label={`${name}, ${has} votes`} style={{ "--share": has / all } as CSSProperties} onClick={() => setDid(mine === name ? [] : [name])}>
             <span>{name}</span>
             {mine === name && <Icon name={Tick02Icon} size={12} />}
             <b>{has}</b>
@@ -523,9 +532,10 @@ function Poll() {
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HABITS = ["Read", "Stretch", "Walk"];
 
-function Habits() {
-  /** What was done, by the habit's and the day's places. */
-  const [done, setDone] = useState(["0 0", "0 1", "0 2", "1 0", "1 2", "2 1", "2 2"]);
+/** What was done before theirs, by the habit's and the day's places. */
+const DONE = ["0 0", "0 1", "0 2", "1 0", "1 2", "2 1", "2 2"];
+
+function Habits({ did: done = DONE, setDid: setDone }: Does) {
   return (
     <div className="today-habits">
       {HABITS.map((habit, i) => (
