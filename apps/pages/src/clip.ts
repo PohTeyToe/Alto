@@ -220,7 +220,7 @@ function cellsOf(line: string): string[] {
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
 // A Unicode line or paragraph separator belongs to the words, even just after the space following a marker.
-const ROW = /^([^\S\u2028\u2029]*)(?:([-*+])|(\d+)[.)])[^\S\u2028\u2029]+(?:\[([ xX])\][^\S\u2028\u2029]+)?([^\r\n]*)$/;
+const ROW = /^([^\S\u2028\u2029]*)(?:([-*+])|(\d+)[.)])[^\S\u2028\u2029]+(?:\[([ xX])\](?:[^\S\u2028\u2029]+|$))?([^\r\n]*)$/;
 /**
  * A dotted date would lose its first number as a list item, also with words or a time after it ("2026. 12. 29. 14:00").
  * A whole date after the marker belongs to the item ("1. 2026. 12. 29.", "1. 29. 12. 2026"): it has its year in full,
