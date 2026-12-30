@@ -56,6 +56,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   missed. What it hadn't sent yet goes out once it is back, each command once.
 - `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to
   the Alto cloud it threw a TypeError.
+- `alto.github.fetch` and `alto.connections.fetch("github", …)`: where GitHub takes only a GitHub App's own token, as at
+  `/repos/{owner}/{repo}/installation`, its 401 arrives as any answer does, with its body, whatever version the app is
+  built with. It rejected with `"reconnect"`, and the person was signed out of GitHub in every app.
 - `alto.LanguageModel`: a tool call cut off at the output limit, before its input was complete, doesn't run any more. It ran
   with `{}` as its input. Now the model is told to send it again with less in it, and `stopWhen` finds it in `calls` with an
   `error`. The answer's other calls run as before.
