@@ -1,4 +1,5 @@
 // The models Chat and Ask Alto both offer, best first. Each says in its own words what one is good for.
+import { fromTable } from "../text/from-table";
 
 /** Alto calls these by itself. */
 export const CLAUDE = [
@@ -21,4 +22,4 @@ const REPLACED: Record<string, SharedModel> = {
   "openai/gpt-5-mini": "openai/gpt-6-luna",
 };
 /** The model a kept pick asks today. */
-export const modelNow = (id: string): string => (Object.hasOwn(REPLACED, id) ? REPLACED[id]! : id);
+export const modelNow = (id: string): string => fromTable(REPLACED, id) ?? id;
