@@ -82,7 +82,7 @@ function blind(why, logged = true) {
   tell(`\nland: ${short} is on main, and its shell wasn't looked at: ${why}`);
   // Its reason: the line that names an error, where there is one (a script that crashed begins with where, not why).
   const lines = why.split("\n");
-  const first = (lines.find((l) => /\bError\b.*[:\]]/.test(l)) ?? lines.find((l) => /[a-z]/i.test(l)))?.trim().slice(0, 200);
+  const first = (lines.find((l) => /\b\w*Error\b.*[:\]]/.test(l)) ?? lines.find((l) => /[a-z]/i.test(l)))?.trim().slice(0, 200);
   if (logged && !open(BLIND).length) note(`${BLIND}(${first})`);
 }
 
