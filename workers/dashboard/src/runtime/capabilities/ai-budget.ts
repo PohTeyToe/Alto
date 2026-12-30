@@ -5,7 +5,7 @@
 // this device's is used signed out.
 // Prices and formats: the AI package's pricing and limits.
 import { META, committed, req, store } from "../../platform/storage/db";
-import { countSpend, DEFAULT_LIMIT, spendToday, spendToKeep, spendWaits, type SpendLimit } from "../../../../../packages/ai/src/limits";
+import { DEFAULT_LIMIT, spendCounter, type SpendLimit } from "../../../../../packages/ai/src/limits";
 import { decide } from "../permissions/decisions";
 import { accountView, onOutboxChanged, type Unread } from "../permissions/grant-outbox";
 
@@ -64,26 +64,28 @@ export async function clearLimit(did: string): Promise<void> {
   await committed(s.put(all, LIMITS));
 }
 
+const counter = spendCounter();
+
 /** Writes today's spend, with what earlier writes couldn't keep. */
 async function keepSpend(): Promise<void> {
   const s = await store("readwrite", META);
-  const { spend, kept } = spendToKeep(await req(s.get(SPEND)));
+  const { spend, kept } = counter.toKeep(await req(s.get(SPEND)));
   await committed(s.put(spend, SPEND));
   kept();
 }
 
 /** Micro-dollars the app spent today through this device's own key. */
 export async function localSpent(did: string): Promise<number> {
-  const spend = spendToday(await req((await store("readonly", META)).get(SPEND)));
+  const spend = counter.spent(await req((await store("readonly", META)).get(SPEND)));
   // What an earlier write couldn't keep is tried again: the device may have room now.
-  if (spendWaits()) void keepSpend().catch(() => {});
+  if (counter.waits()) void keepSpend().catch(() => {});
   return spend.apps[did] ?? 0;
 }
 
-/** Counts it at once; rejects when the device didn't keep it, and then it counts on this page until a later write does. */
+/** Counts it at once, before it returns; rejects when the device didn't keep it, and then it counts on this page until a later write does. */
 export async function addLocalSpend(did: string, micros: number): Promise<void> {
   if (!(micros > 0)) return;
-  countSpend(did, micros);
+  counter.count(did, micros);
   changed(did, "spend");
   await keepSpend();
 }

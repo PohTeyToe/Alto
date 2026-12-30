@@ -108,8 +108,6 @@ export interface DaySpend {
   apps: Record<string, number>;
 }
 
-/** On this page: what calls cost today that no write has kept yet. */
-let unkept: DaySpend | undefined;
 const today = (s: DaySpend | undefined): Record<string, number> => (s?.day === utcDay() ? s.apps : {});
 const plus = (s: DaySpend | undefined, more: Record<string, number>): DaySpend => {
   const apps = { ...today(s) };
@@ -117,26 +115,35 @@ const plus = (s: DaySpend | undefined, more: Record<string, number>): DaySpend =
   return { day: utcDay(), apps };
 };
 
-/** Counts what a call of `app` cost, on this page and at once: it is part of spendToday whether or not a write keeps it. */
-export function countSpend(app: string, micros: number): void {
-  unkept = plus(unkept, { [app]: micros });
-}
+export type SpendCounter = ReturnType<typeof spendCounter>;
 
-/** What each app spent today: what the browser `stored` (a DaySpend, if today's), and what no write has kept yet. */
-export const spendToday = (stored: unknown): DaySpend => plus(stored as DaySpend | undefined, today(unkept));
-
-/** Whether spend of today waits for a write: whoever reads the store next tries one. */
-export const spendWaits = (): boolean => Object.values(today(unkept)).some((n) => n > 0);
-
-/** Today's spend to write over `stored`, and `kept`, to call once the store holds it: what it carried waits no longer. */
-export function spendToKeep(stored: unknown): { spend: DaySpend; kept: () => void } {
-  const was = unkept;
-  const carried = today(was);
+/**
+ * What calls cost today that one store hasn't kept yet, on this page. One per store: what a store couldn't keep is
+ * written to that store alone.
+ */
+export function spendCounter() {
+  let unkept: DaySpend | undefined;
+  /** What each app spent today: what the browser `stored` (a DaySpend, if today's), and what no write has kept yet. */
+  const spent = (stored: unknown): DaySpend => plus(stored as DaySpend | undefined, today(unkept));
   return {
-    spend: spendToday(stored),
-    kept: () => {
-      // What was counted since stays, and so does all of a day that began since.
-      if (unkept && unkept.day === was?.day) for (const app in carried) unkept.apps[app]! -= carried[app]!;
+    spent,
+    /** Counts what a call of `app` cost, at once: it is part of `spent` whether or not a write keeps it. */
+    count(app: string, micros: number): void {
+      unkept = plus(unkept, { [app]: micros });
+    },
+    /** Whether spend of today waits for a write: whoever reads the store next tries one. */
+    waits: (): boolean => Object.values(today(unkept)).some((n) => n > 0),
+    /** Today's spend to write over `stored`, and `kept`, to call once the store holds it: what it carried waits no longer. */
+    toKeep(stored: unknown): { spend: DaySpend; kept: () => void } {
+      const was = unkept;
+      const carried = today(was);
+      return {
+        spend: spent(stored),
+        kept: () => {
+          // What was counted since stays, and so does all of a day that began since.
+          if (unkept && unkept.day === was?.day) for (const app in carried) unkept.apps[app]! -= carried[app]!;
+        },
+      };
     },
   };
 }

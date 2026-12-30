@@ -2,7 +2,7 @@
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../protocol/src/ai-call.ts";
 import { callMeter, withCost } from "../../ai/src/meter.ts";
-import { countSpend, DEFAULT_LIMIT, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, spendToday, spendToKeep, spendWaits, type CallCost, type SpendLimit } from "../../ai/src/limits.ts";
+import { DEFAULT_LIMIT, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, spendCounter, type CallCost, type SpendCounter, type SpendLimit } from "../../ai/src/limits.ts";
 import { fitOutput } from "../../ai/src/output.ts";
 
 export type { AiStreamPart };
@@ -118,20 +118,23 @@ const SPEND_KEY = "alto-host:ai-spend";
 const OLD_SPEND_KEY = "appos-host:ai-spend";
 
 /** localStorage. Full, or refused by the browser, its set throws: aiBudget then counts on this page. */
-export function browserSpendStore(): SpendStore {
-  return {
-    get() {
-      try {
-        return localStorage.getItem(SPEND_KEY) ?? localStorage.getItem(OLD_SPEND_KEY);
-      } catch {
-        return null;
-      }
-    },
-    set(value) {
-      localStorage.setItem(SPEND_KEY, value);
-    },
-  };
-}
+const browserStore: SpendStore = {
+  get() {
+    try {
+      return localStorage.getItem(SPEND_KEY) ?? localStorage.getItem(OLD_SPEND_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(value) {
+    localStorage.setItem(SPEND_KEY, value);
+  },
+};
+/** One object for the page: its counter is every embed's that keeps spend in localStorage. */
+export const browserSpendStore = (): SpendStore => browserStore;
+
+/** Each store's own count of what it couldn't keep: an embed that mounts again with the same store has it still. */
+const counters = new WeakMap<SpendStore, SpendCounter>();
 
 /**
  * One app's daily AI spend limit in an embed, metered like Alto's signed-out
@@ -166,6 +169,8 @@ const embedOverLimitMessage = (limit: SpendLimit, spent: number) =>
   limit === 0 ? "This site doesn't let this app spend on AI." : overLimitReason(limit, spent, " on this site");
 
 export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore): AiBudget {
+  const counter = counters.get(store) ?? spendCounter();
+  counters.set(store, counter);
   // A broken entry is nothing stored.
   const stored = (): unknown => {
     try {
@@ -175,7 +180,7 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
     }
   };
   const keep = () => {
-    const { spend, kept } = spendToKeep(stored());
+    const { spend, kept } = counter.toKeep(stored());
     try {
       store.set(JSON.stringify(spend));
       kept();
@@ -187,8 +192,8 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
     start(cost, fit) {
       const l = limit();
       // What an earlier write couldn't keep is tried again: the store may have room now.
-      if (spendWaits()) keep();
-      const spent = spendToday(stored()).apps[app] ?? 0;
+      if (counter.waits()) keep();
+      const spent = counter.spent(stored()).apps[app] ?? 0;
       const held = holdSpend(app, spent, limitMicros(l), cost);
       if (!held) throw new AiError("over-limit", embedOverLimitMessage(l, spent));
       const { release } = held;
@@ -199,7 +204,7 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
         ended = true;
         release();
         if (!(cost > 0)) return;
-        countSpend(app, cost);
+        counter.count(app, cost);
         keep();
       };
     },

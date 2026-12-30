@@ -17,7 +17,7 @@ Versions up to 0.0.10 were published as `@alto-os/host`. Those below 0.0.1 (0.0.
 - An app's `spendLimit` also holds where a visitor's `localStorage` for your site is full: what the page couldn't store
   still counts while it is open. It didn't, so the app could spend past the limit for as long as the page stayed open.
   The page stores it once there is room again, on top of what another tab stored meanwhile. A custom `spendStore` says
-  that it couldn't keep a value by throwing from `set`.
+  that it couldn't keep a value by throwing from `set`, and each store has its own count of what it couldn't keep.
 
 ## 0.0.11
 
