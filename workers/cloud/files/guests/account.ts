@@ -1,5 +1,5 @@
 import { randomId } from "../../b64";
-import { GUEST_COST } from "./guest-id";
+import { GUEST_COST, GUEST_SLICE_MS } from "./guest-id";
 import { GUEST_SPARE_ROWS } from "../../runtime";
 
 /** What a guest's draft cost on a day (UTC), and has left of what it was given (GUEST_COST). "reading": nobody writes to it now; "closed": nor reads it. */
@@ -34,6 +34,9 @@ interface GuestFacet {
   writes: number;
   heard: number;
   billed: number;
+  /** The ms its sockets' events ran, and when it last said so. */
+  busy?: number;
+  said?: number;
   /** The sockets pages have open on it, as it says (#tellOpen). */
   sockets: number;
   /** A call into it failed as if it had ended itself ("cut"), or with another error: it may have gone with it. */
@@ -85,6 +88,19 @@ export function guestUnheard(was: GuestFacet | undefined): boolean {
 }
 
 type Exit = { kind: "large"; rows?: number } | { kind: "restarted"; deploy: boolean } | { kind: "unreported" };
+
+/**
+ * What a facet that ended in the middle of something may have computed and not said. `ended`: what it left for the next one
+ * as it ended itself, the ms it had counted and since when an event ran. Without that: one thread, for all the time since it
+ * last said anything, and no longer than was paid for.
+ */
+export function guestUnsaidCpu(was: GuestFacet | undefined, ended?: { busy: number; since?: number }): number {
+  if (!was) return 0;
+  const said = was.said ?? was.at;
+  const flat = (from: number) => Math.min(Math.max(0, Date.now() - from), GUEST_SLICE_MS) * GUEST_COST.cpu;
+  if (!ended) return flat(said);
+  return Math.max(0, ended.busy - (was.busy ?? 0)) * GUEST_COST.cpu + (ended.since === undefined ? 0 : flat(Math.max(ended.since, said)));
+}
 
 /**
  * `version`: the cloud's now. What is known comes first: a facet that ended itself did it for a command that needed more,

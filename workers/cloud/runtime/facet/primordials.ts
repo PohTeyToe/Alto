@@ -130,6 +130,30 @@ export function onAccepted(fn) {
     before?.(ws, run);
   };
 }
+const PROMISE_THEN = Promise.prototype.then;
+let began;
+/** Calls fn as a listener of such a socket begins to run, and what fn returns once it has run. Before any fn given earlier. */
+export function onListen(fn) {
+  const before = began;
+  began = () => {
+    const mine = fn();
+    const theirs = before?.();
+    return mine && theirs ? () => (mine(), theirs()) : (mine ?? theirs);
+  };
+}
+/** Calls go, and done once it has run: as its promise settles, if it gave one. */
+export function until(go, done) {
+  let out;
+  try {
+    out = go();
+  } catch (e) {
+    done();
+    throw e;
+  }
+  if (out instanceof PROMISE) APPLY(PROMISE_THEN, out, [done, done]);
+  else done();
+  return out;
+}
 /** A listener that runs in its socket's accept context, once accepted: one per socket and listener, so a remove finds it. */
 function inContext(ws, listener) {
   if (typeof listener !== "function" && (listener === null || typeof listener !== "object")) return listener;
@@ -144,7 +168,9 @@ function inContext(ws, listener) {
       const fn = typeof listener === "function" ? listener : listener.handleEvent;
       const self = typeof listener === "function" ? this : listener;
       const run = APPLY(WM_GET, contexts, [ws]);
-      return run ? run(() => APPLY(fn, self, args)) : APPLY(fn, self, args);
+      const go = () => (run ? run(() => APPLY(fn, self, args)) : APPLY(fn, self, args));
+      const ran = began?.();
+      return ran ? until(go, ran) : go();
     };
     APPLY(WM_SET, mine, [listener, w]);
   }

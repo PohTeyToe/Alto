@@ -44,6 +44,10 @@ export const GUEST = {
  *   developers.cloudflare.com/dynamic-workers/pricing            $0.002 for each started in a day
  * Not in it, as next to nothing: rows read, and what drafts keep (25 GB at most: $0.17 a day).
  *
+ * An app's computing is counted by the clock, so waiting counts as computing: a socket's events where they run (platform.ts
+ * #ran), and a request from its call to its answer (app-runner.ts #guestTimed). One that ended with nothing said costs what
+ * it held, or all the time since it last said anything, if that is more (account.ts guestUnsaidCpu).
+ *
  * A draft spends only what it was given: GuestCount gives, and counts it at once; a draft (app-runner.ts #guestSpend) holds
  * enough for the largest command on its board and asks for more in time; what it still has as it goes to rest it gives back.
  * At `day` nothing more is given: no draft is made, and one that has used up what it holds is only read, until the next day
@@ -90,6 +94,10 @@ export const GUEST_COST = {
   request: 4,
   /** A WebSocket message: a twentieth of an object's request, and half a ms of CPU. */
   message: 0.02,
+  /** A ms of computing over what a request (`requestMs`) and a message (`messageMs`) have in them. */
+  cpu: 0.02,
+  requestMs: 90,
+  messageMs: 0.5,
 } as const;
 
 /** An open draft's time awake is paid for so far ahead, again and again (app-runner.ts #guestPays). */
