@@ -1,5 +1,5 @@
 // An app's release key as a file (.altokey), so that its author can go on from another browser. Whoever has the key can
-// send updates as the author, so the file is of no use without the password they chose: the key is sealed with
+// send updates as the author, so the file is of no use without its password (passwords.ts): the key is sealed with
 // AES-256-GCM, under a key derived from the password with PBKDF2 (WebCrypto has no memory-hard one). All of it happens
 // here: neither the key, the password nor the file goes to the cloud, a log or an error report, and what is thrown here
 // is fixed words. A file, in JSON:
@@ -18,7 +18,6 @@ import { buildFiles, createDevApp, giveReleaseKey } from "../../developer/dev-ap
 import { listDevApps } from "../../developer/dev-store";
 import { appBytes } from "../bundles/bytes";
 import { cleanText } from "../../../../../packages/protocol/src/shown-name";
-import { refusePassword } from "./passwords";
 import { hasKey, keepKey, signerOf, storedKey, type StoredKey } from "./signing";
 import { didKeyFor, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { fromBase64, toBase64Url, verifySignature } from "../../../../../packages/app-bundle/src/swbn/keys";
@@ -65,8 +64,6 @@ async function passwordKey(password: string, salt: Uint8Array, rounds: number, u
 
 /** The release key `did` of the app `name`, sealed with `password`, as a file's text. */
 export async function sealReleaseKey(did: string, name: string, password: string): Promise<string> {
-  const refused = refusePassword(password);
-  if (refused) throw new Error(refused);
   const stored = await storedKey(did);
   if (!stored?.privateKey.extractable) throw new Error("This app's release key can't be saved.");
   // A first publish still to come is the same app from either browser (developer/publish-dialog.tsx): its number goes along.

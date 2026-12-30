@@ -61,8 +61,8 @@ export function DropToInstall() {
   // The drop being opened: `from`, the place in history it was dropped at. The overlay stays over the way from there: the
   // app's start page, or its file's tab until the app has painted.
   const [opening, setOpening] = useState<{ from: string; words: string }>();
-  /** An app's release key that came as a file. */
-  const [keyFile, setKeyFile] = useState<File>();
+  /** Apps' release keys that came as files. The first is opened, and the dialog names the others. */
+  const [keyFiles, setKeyFiles] = useState<File[]>([]);
   const depth = useRef(0);
   const navigate = useNavigate();
   const { key, pathname } = useLocation();
@@ -130,7 +130,7 @@ export function DropToInstall() {
       if (keys.length) {
         // The app first: the key looks for it.
         const opens = keys.length < files.length && (await install(files.filter((f) => !keys.includes(f))));
-        setKeyFile(keys[0]);
+        setKeyFiles(keys);
         return opens;
       }
       const at = window.location.pathname;
@@ -210,10 +210,11 @@ export function DropToInstall() {
   }, [navigate]);
 
   const words = dragging ? "Drop to open" : over ? undefined : opening?.words;
+  const [keyFile, ...others] = keyFiles;
   if (keyFile) {
     return (
       <LazyPart name="release-key" title="Release key">
-        <ReleaseKeyDialog file={keyFile} onClose={() => setKeyFile(undefined)} onDraft={(id) => navigate(`/dev/${id}`)} />
+        <ReleaseKeyDialog file={keyFile} others={others} onClose={() => setKeyFiles([])} onDraft={(id) => navigate(`/dev/${id}`)} />
       </LazyPart>
     );
   }

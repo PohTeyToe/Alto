@@ -1,6 +1,6 @@
 // Local signing for apps made on this device. Each app gets its own ECDSA P-384
 // key, generated with WebCrypto and kept in IndexedDB. A key an app goes out with can be exported, so that its author can
-// save it (release-key.ts); a draft's preview key, and every key from before Dec 27, 2026, can only be used here. The
+// save it (release-key.ts); a draft's preview key, and every key from before Dec 29, 2026, can only be used here. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
 import { KEYS, committed, req, store } from "../../platform/storage/db";

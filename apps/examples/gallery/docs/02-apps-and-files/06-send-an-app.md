@@ -41,7 +41,7 @@ On its own, the imported draft makes **a new app**, even if you keep the name. *
 An app’s **release key** proves that an update comes from you. It’s kept in the browser you made the app in. Save it before you replace the computer or clear the browser. Nobody can restore it afterwards.
 
 1. On Home, right-click the app or touch and hold it. Choose **Release key…**. For a draft, it’s in the **More** menu.
-2. Copy the suggested password, or use your own. Choose **Save key file**, then pick the file you saved: Alto checks that it is whole and that the password opens it. Keep the `.altokey` file and the password in separate, private places. Whoever has both can send updates as you, for good: a release key can’t be changed or revoked.
+2. Copy the password Alto made. Choose **Save key file**, then pick the file you saved: Alto checks that it is whole and that the password opens it. Keep the `.altokey` file and the password in separate, private places. Whoever has both can send updates as you, for good: a release key can’t be changed or revoked.
 3. On the other computer, open the draft’s ZIP. In the new draft, choose **More → Release key…**, pick the `.altokey` file and confirm that this is the app’s source. If you only have the `.wbn`, add it to Home first, then open the key file with **New → App file**. Alto makes a draft from the app.
 4. Choose **Add to home screen**. It’s the same app as before. People who open the new `.wbn` get an update. Signed in to the same account, you can also update or take down its public page.
 

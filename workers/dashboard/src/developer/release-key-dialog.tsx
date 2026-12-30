@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AppSummary } from "../apps/records/model";
 import type { DevApp } from "./dev-store";
 import { giveReleaseKey } from "./dev-apps";
-import { refusePassword, suggestPassword } from "../apps/install/passwords";
+import { makePassword } from "../apps/install/passwords";
 import { adoptReleaseKey, KEY_FILE, keyHere, openKeyFile, placeFor, readKeyFile, sealReleaseKey, type KeyFile, type KeyPlace } from "../apps/install/release-key";
 import { say } from "../shell/panels/say";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
@@ -18,10 +18,10 @@ import { appFieldError, nameField, sheetLook } from "../components/looks";
 const text = "mt-4 mb-0";
 const quiet = "mt-3 p-0 border-0 [background:none] text-ui leading-ui text-muted-foreground underline underline-offset-2 hover:text-foreground";
 
-/** `app`: an app here made or forked by the person. `draft`: a draft. `file`: a key file, to open. `onDraft`: the draft that has the key now. */
-type Props = { onClose: () => void; onDraft?: (id: string) => void } & ({ app: Pick<AppSummary, "name" | "bundleId">; draft?: undefined; file?: undefined } | { draft: Pick<DevApp, "id" | "name" | "releaseKey">; app?: undefined; file?: undefined } | { file: File; app?: undefined; draft?: undefined });
+/** `app`: an app here made or forked by the person. `draft`: a draft. `file`: a key file, to open. `others`: the key files that came with it. `onDraft`: the draft that has the key now. */
+type Props = { onClose: () => void; onDraft?: (id: string) => void; others?: File[] } & ({ app: Pick<AppSummary, "name" | "bundleId">; draft?: undefined; file?: undefined } | { draft: Pick<DevApp, "id" | "name" | "releaseKey">; app?: undefined; file?: undefined } | { file: File; app?: undefined; draft?: undefined });
 
-export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onDraft }: Props) {
+export default function ReleaseKeyDialog({ app, draft, file: given, others = [], onClose, onDraft }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const did = app?.bundleId ?? draft?.releaseKey;
   const called = cleanText((app ?? draft)?.name, 80) ?? "App";
@@ -29,17 +29,17 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
   const [file, setFile] = useState<KeyFile>();
   /** What is asked before a draft gets the key of `app`, and what a yes does. */
   const [asking, setAsking] = useState<{ app: string; place: KeyPlace; yes: () => Promise<void> }>();
-  /** The password Alto suggests; none while the person types one of their own. */
-  const [suggested, setSuggested] = useState<string | undefined>(suggestPassword);
+  /** The password of a file saved here. */
+  const [made] = useState(makePassword);
   const [copied, setCopied] = useState(false);
-  /** They say that they have the suggested password: without it the file is useless, which nobody would notice for months. */
+  /** They say that they have that password: without it the file is useless, which nobody would notice for months. */
   const [kept, setKept] = useState(false);
+  /** What they type to open a file. */
   const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  /** The key file that was handed to the browser, and its password. No browser says whether the person let it be saved, so they choose it here before Alto calls it saved. */
-  const [handed, setHanded] = useState<{ file: Blob; password: string }>();
+  /** The key file that was handed to the browser. No browser says whether the person let it be saved, so they choose it here before Alto calls it saved. */
+  const [handed, setHanded] = useState<Blob>();
   const checked = useRef(false);
 
   useEffect(() => {
@@ -80,14 +80,10 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const refused = suggested ? undefined : refusePassword(password);
-    if (refused) return setError(refused);
-    if (!suggested && password !== again) return setError("The passwords differ.");
     work(async () => {
-      const chosen = suggested ?? password;
-      const file = new Blob([await sealReleaseKey(did!, called, chosen)], { type: "application/octet-stream" });
+      const file = new Blob([await sealReleaseKey(did!, called, made)], { type: "application/octet-stream" });
       hand(file);
-      setHanded({ file, password: chosen });
+      setHanded(file);
     });
   };
   /** Gives the file to the browser to save, by a name of its own: an iPhone puts a number after the ending of a second one ("App.altokey 2"), which no other computer takes for a key. */
@@ -106,7 +102,7 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
     work(async () => {
       const read = await readKeyFile(picked);
       if (read.did !== did) throw new Error(`This key is for another app, ${read.app}.`);
-      await openKeyFile(read, handed!.password).catch(() => {
+      await openKeyFile(read, made).catch(() => {
         throw new Error(`This isn't the file you just saved, or it is damaged. Choose the newest ${KEY_FILE} file.`);
       });
       checked.current = true;
@@ -140,32 +136,9 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
       {error}
     </p>
   );
-  const field = (label: string, value: string, set: (v: string) => void, hint?: string) => (
-    <div className="mt-4">
-      <label className="block mx-3.5 mb-1.5 text-ui leading-ui" htmlFor={`release-key-${label}`}>
-        {label}
-      </label>
-      <div className={nameField}>
-        <input
-          id={`release-key-${label}`}
-          type="password"
-          autoFocus={label === "Password"}
-          autoComplete={view === "save" ? "new-password" : "off"}
-          value={value}
-          readOnly={busy}
-          aria-describedby={error ? "release-key-error" : hint ? "release-key-hint" : undefined}
-          onChange={(e) => (set(e.target.value), setError(undefined))}
-        />
-      </div>
-      {hint && (
-        <p id="release-key-hint" className="mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-muted-foreground">
-          {hint}
-        </p>
-      )}
-    </div>
-  );
+  const rest = others.length > 0 && <p className={`${text} [overflow-wrap:anywhere]`}>One at a time: {others.map((f) => f.name).join(", ")} {others.length > 1 ? "aren't" : "isn't"} open yet. Add {others.length > 1 ? "them" : "it"} after this one.</p>;
   const another = (draft || view === "missing") && (
-    <button type="button" className={quiet} onClick={() => (setView("open"), setPassword(""), setAgain(""), setError(undefined))}>
+    <button type="button" className={quiet} onClick={() => (setView("open"), setError(undefined))}>
       Open a key file
     </button>
   );
@@ -196,7 +169,7 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
         <p className={text}>Your browser doesn't tell Alto whether the file was saved. Choose it here, and Alto checks that it is whole and that the password opens it.</p>
         <FileInput prompt="Drag and drop the key file here" hint="It is where your downloads go" onFile={check} />
         {problem}
-        <button type="button" className={quiet} disabled={busy} onClick={() => (setError(undefined), hand(handed.file))}>
+        <button type="button" className={quiet} disabled={busy} onClick={() => (setError(undefined), hand(handed))}>
           Save the file again
         </button>
         <div className={dialogActions}>
@@ -211,39 +184,29 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
     body = (
       <form onSubmit={save}>
         <p className={text}>Whoever has this file and its password can send updates as you, for good: a release key can't be changed or revoked. Nobody, Alto included, can recover the password.</p>
-        {suggested ? (
-          <div className="mt-4">
-            <p className="mt-0 mx-3.5 mb-1.5 text-ui leading-ui" id="release-key-suggested">
-              Password
-            </p>
-            <div className="flex items-center gap-2 min-h-9 py-1.5 pl-3.5 pr-1.5 border border-border rounded-[18px]">
-              <code translate="no" className="flex-1 min-w-0 select-all" aria-labelledby="release-key-suggested">
-                {suggested}
-              </code>
-              <button type="button" className={ghostButton} onClick={() => void navigator.clipboard.writeText(suggested).then(() => setCopied(true), () => {})}>
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-            <p className="mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-muted-foreground">Keep it apart from the file, in a password manager or on paper. Alto doesn't show it again.</p>
-            <label className="mt-3 mx-3.5 flex items-center gap-2 text-ui leading-ui">
-              <input type="checkbox" className="m-0 accent-foreground" checked={kept} disabled={busy} onChange={(e) => setKept(e.target.checked)} />
-              I've kept the password
-            </label>
+        <div className="mt-4">
+          <p className="mt-0 mx-3.5 mb-1.5 text-ui leading-ui" id="release-key-made">
+            Password
+          </p>
+          <div className="flex items-center gap-2 min-h-9 py-1.5 pl-3.5 pr-1.5 border border-border rounded-[18px]">
+            <code translate="no" className="flex-1 min-w-0 select-all" aria-labelledby="release-key-made">
+              {made}
+            </code>
+            <button type="button" className={ghostButton} onClick={() => void navigator.clipboard.writeText(made).then(() => setCopied(true), () => {})}>
+              {copied ? "Copied" : "Copy"}
+            </button>
           </div>
-        ) : (
-          <>
-            {field("Password", password, setPassword, "At least 12 characters. Whoever gets the file can try millions of passwords. The suggested one is safer.")}
-            {field("Password again", again, setAgain)}
-          </>
-        )}
+          <p className="mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-muted-foreground">Keep it apart from the file, in a password manager or on paper. Alto doesn't show it again.</p>
+          <label className="mt-3 mx-3.5 flex items-center gap-2 text-ui leading-ui">
+            <input type="checkbox" className="m-0 accent-foreground" checked={kept} disabled={busy} onChange={(e) => setKept(e.target.checked)} />
+            I've kept the password
+          </label>
+        </div>
         {problem}
-        <button type="button" className={`${quiet} mr-4`} onClick={() => (setSuggested(suggested ? undefined : suggestPassword()), setCopied(false), setKept(false), setPassword(""), setAgain(""), setError(undefined))}>
-          {suggested ? "Use a password of my own" : "Suggest a password"}
-        </button>
         {another}
         <div className={dialogActions}>
           {cancel}
-          <button disabled={busy || !(suggested ? copied || kept : password)} aria-busy={busy}>
+          <button disabled={busy || !(copied || kept)} aria-busy={busy}>
             {busy ? "Saving…" : "Save key file"}
           </button>
         </div>
@@ -268,7 +231,22 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
     body = (
       <form onSubmit={open}>
         <p className={text}>If somebody gave you this key, they can send updates too, to everyone who has the app. That can't be undone.</p>
-        {field("Password", password, setPassword)}
+        {rest}
+        <label className="block mt-4 mx-3.5 mb-1.5 text-ui leading-ui" htmlFor="release-key-password">
+          Password
+        </label>
+        <div className={nameField}>
+          <input
+            id="release-key-password"
+            type="password"
+            autoFocus
+            autoComplete="off"
+            value={password}
+            readOnly={busy}
+            aria-describedby={error ? "release-key-error" : undefined}
+            onChange={(e) => (setPassword(e.target.value), setError(undefined))}
+          />
+        </div>
         {problem}
         <div className={dialogActions}>
           {cancel}
@@ -283,6 +261,7 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
       <>
         {!given && <FileInput prompt="Drag and drop a key file here" hint={`A release key you saved (${KEY_FILE})`} onFile={pick} />}
         {problem}
+        {rest}
         <div className={dialogActions}>{cancel}</div>
       </>
     );
