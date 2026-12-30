@@ -6,6 +6,7 @@
 import { markOf } from "alto-ui/as-seen";
 import { isQuick, tooMuch } from "alto-ui/markdown-limits";
 import { Lexer, type Token, type Tokens } from "marked";
+import { cut } from "../../../packages/protocol/src/cut";
 import { headingWords } from "../../shared/heading-words";
 
 interface Slide {
@@ -178,8 +179,8 @@ export function titleOf(slide: string): string | undefined {
   const { reader, blocks } = blocksOf(slide);
   const heading = blocks.find((block): block is Tokens.Heading => block.type === "heading" && !!block.text);
   if (!heading) return undefined;
-  const title = headingWords(reader, heading.text).slice(0, 500);
-  return title.replace(/[\ud800-\udbff]$/, "").trimEnd() || undefined;
+  const title = headingWords(reader, heading.text);
+  return cut(title, 500) || undefined;
 }
 
 const FOOTNOTE = /^ {0,3}(\[\^[^\s[\]]+\]):/gm;

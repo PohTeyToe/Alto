@@ -1,6 +1,7 @@
 // A Markdown heading as plain words, for a title: Markdown's and Slides' pages, and Slides' LiveWorker, which has no
 // document to ask.
 import { Parser, TextRenderer, type Lexer } from "marked";
+import { cutUntrimmed } from "../../packages/protocol/src/cut";
 import { named } from "./named";
 
 /** A heading's words, without its marks. In code a character's name stays as it is written. */
@@ -23,7 +24,7 @@ const PICTURE = /([(<])data:image\/[\w.+;=-]*,[^\s)>]*/gi;
 /** The first `length` characters of a heading's `text`. A link's address that the cut leaves open is ended there: open, it would be read as words. */
 export function cutHeading(text: string, length: number): string {
   if (text.length <= length) return text;
-  const cut = text.slice(0, length).replace(/[\ud800-\udbff]$/, "");
+  const cut = cutUntrimmed(text, length);
   let start = 0;
   let depth = 0;
   for (let i = 0; i < cut.length; i++) {
