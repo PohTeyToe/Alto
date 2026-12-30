@@ -68,6 +68,8 @@ Start with `=`. Use numbers, `"text"`, `TRUE`, `FALSE`, references (`B3`, `$B$3`
 
 Functions include `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `SUMIF`, `COUNTIF`, `IF`, `AND`, `OR`, `NOT`, `ABS`, `ROUND`, `NPV`, `IRR`, `PMT`, `CONCAT` and `CONCATENATE`. Only the selected branch of `IF` contributes dependencies. In B1, `=IF(FALSE,B1,42)` gives `42` and `=IF(TRUE,B1,42)` gives `#REF!`.
 
+`SUM` and `SUMIF` can add up amounts that cancel even if a subtotal is too large. `=SUM(1e308,1e308,1,-1e308,-1e308)` gives `1`. With the same numbers, `AVERAGE` gives `0.2`.
+
 Text comparisons ignore case, including in `SUMIF` and `COUNTIF`. With `5 µg` (micro sign) in A1 and `5 μg` (Greek mu) in A2, `=A1=A2` gives `TRUE` and `=COUNTIF(A1:A2,A1)` gives `2`. Each cell keeps its original spelling.
 
 `SUMIF` and `COUNTIF` take a criterion of up to 255 characters. It is either a value (`5`, `"done"`, `TRUE`) or text that starts with `=`, `<>`, `<`, `>`, `<=` or `>=` (`">10"`, `"<>done"`). `*` matches any characters, `?` matches one, and `~*` and `~?` match the characters themselves. `""` matches empty cells and `"<>"` matches the rest. `=SUMIF(A2:A9,"Tea*",B2:B9)` adds the B values on rows whose A starts with Tea.

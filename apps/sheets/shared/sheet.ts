@@ -1464,16 +1464,32 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
 class Sum {
   #sum = 0;
   #correction = 0;
+  #whole?: bigint;
 
   add(n: number) {
+    if (this.#whole !== undefined) {
+      const whole = Math.trunc(n);
+      this.#whole += BigInt(whole);
+      n -= whole;
+      if (!n) return;
+    }
     const s = this.#sum;
     const next = s + n;
-    if (Number.isFinite(next)) this.#correction += Math.abs(s) >= Math.abs(n) ? s - next + n : n - next + s;
+    if (!Number.isFinite(next)) {
+      // Both addends are integers at this size. Keep whole amounts exact until they cancel, without scaling away tiny fractions.
+      const whole = Math.trunc(this.#correction);
+      this.#whole = BigInt(s) + BigInt(n) + BigInt(whole);
+      this.#sum = this.#correction - whole;
+      this.#correction = 0;
+      return;
+    }
+    this.#correction += Math.abs(s) >= Math.abs(n) ? s - next + n : n - next + s;
     this.#sum = next;
   }
 
   get value() {
-    return this.#sum + this.#correction;
+    const sum = this.#whole === undefined ? this.#sum : Number(this.#whole) + this.#sum;
+    return sum + this.#correction;
   }
 }
 
@@ -1756,9 +1772,10 @@ function call(name: string, args: Node[], run: Run): Value {
       if (name === "SUM" || name === "AVERAGE") {
         const sum = new Sum();
         for (const n of ns) sum.add(n);
-        if (name === "SUM") return sum.value;
+        const total = sum.value;
+        if (name === "SUM") return total;
         if (!ns.length) return new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
-        if (Number.isFinite(sum.value)) return sum.value / ns.length;
+        if (Number.isFinite(total)) return total / ns.length;
         // The sum can overflow even when the mean fits. Scale each number to at most one in magnitude.
         const scale = ns.reduce((largest, n) => Math.max(largest, Math.abs(n)), 0);
         return (ns.reduce((s, n) => s + n / scale, 0) / ns.length) * scale;
