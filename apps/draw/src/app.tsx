@@ -162,9 +162,25 @@ function optimistic(draft: BoardState, command: Statewire.Command<BoardCommands>
     const mine = (s: Stroke) => s.by && drawn.has(s.id);
     me = draft.strokes.find(mine)?.by ?? Object.values(draft.live).find(mine)?.by;
   }
-  if (command.method === "commit") commit(draft, { ...command.params[0], ...(me && { by: me }) });
-  else if (command.method === "undo") undo(draft, command.params[0], (s) => drawn.has(s.id) || (!!me && s.by === me));
-  else if (command.method === "clear") clear(draft, command.params[0]);
+  switch (command.method) {
+    case "commit":
+      commit(draft, { ...command.params[0], ...(me && { by: me }) });
+      return;
+    case "undo":
+      undo(draft, command.params[0], (s) => drawn.has(s.id) || (!!me && s.by === me));
+      return;
+    case "clear":
+      clear(draft, command.params[0]);
+      return;
+    // Live strokes are painted locally while drawing, and moved-in boards apply once the host answers.
+    case "draw":
+    case "takeIn":
+      return;
+    default: {
+      const _: never = command;
+      return void _;
+    }
+  }
 }
 
 function trace(g: CanvasRenderingContext2D, s: Stroke, k: number, ink: string, from = 0) {
