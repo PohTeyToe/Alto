@@ -243,16 +243,19 @@ function namesOf(cells: Cells, values: Values, keys: string[]): Map<string, stri
 
 /** How a result moved, from `was` to `now`: "+$120.00 (+8.20%)", "+1.50 points" for a percentage; what it was, for anything but numbers. */
 function change(cell: Cell, was: Value, now: Value): string {
+  if (was === now) return "No change";
   if (typeof was !== "number" || typeof now !== "number") {
     const [before, after] = [display(cell, was), display(cell, now)];
     return before === after ? "No change" : `Was ${before || "empty"}`;
   }
   const by = now - was;
-  if (Math.abs(by) <= 1e-9 * Math.max(Math.abs(was), Math.abs(now))) return "No change";
+  if (!Number.isFinite(by)) return `Was ${display(cell, was)}`;
+  if (Math.abs(by) <= 1e-9 * Math.max(Math.abs(was), Math.abs(now)) && display(cell, was) === display(cell, now)) return "No change";
   const sign = by < 0 ? "-" : "+";
-  if (cell.format === "percent") return `${sign}${formatNumber(Math.abs(by) * 100, "number")} points`;
-  const share = was ? ` (${sign}${formatNumber(Math.abs(by / was), "percent")})` : "";
-  return `${sign}${display(cell, Math.abs(by))}${share}`;
+  const amount = `${sign}${display(cell, Math.abs(by))}`;
+  if (cell.format === "percent") return amount.replace("%", " points");
+  const ratio = Math.abs(by / was);
+  return Number.isFinite(ratio) ? `${amount} (${sign}${formatNumber(ratio, "percent")})` : amount;
 }
 
 /** The numbers a refusal gave back are shown as soon as the panel isn't keeping others: alone, or beside those tried in it. */
