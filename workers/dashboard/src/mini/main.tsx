@@ -85,6 +85,16 @@ function clearOthers(user: string): void {
   }
 }
 
+/**
+ * From when the page fetches what nobody waits for: a moment after the app shows, or, where none does, after a while.
+ * Before, it would take the line from the app, which is still loading on a slow one.
+ */
+let appShown = () => {};
+const quiet = new Promise<void>((done) => {
+  appShown = () => setTimeout(done, 2000);
+  setTimeout(done, 10_000);
+});
+
 /** A sign-out begun in any tab, as this page hears of it (start). */
 const notedHeard = new Set<() => void>();
 const onNoted = (fn: () => void) => (notedHeard.add(fn), () => void notedHeard.delete(fn));
@@ -281,6 +291,7 @@ function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open
               if (!theirs || over) return;
               iframe.inert = false;
               performance.mark("alto:mini-shown");
+              appShown();
               setShown(true);
               focusFrame(iframe);
               // From here on whoever is signed in is known, and what follows is theirs.
@@ -375,7 +386,7 @@ function start() {
   requestAnimationFrame(() => {
     startOverForNextPerson();
     void startHosts();
-    watchSignOut();
+    watchSignOut(quiet);
     finishSignOut();
     onSignIn((now) => now === "signing-out" && askServerNext());
     // The server looks at the sign-in, as it would before a page: this one may be the browser's own copy.
@@ -397,7 +408,7 @@ function start() {
       if (served && accountNow().status === "signed-in" && !signOutUnderWay() && !signOutNoted()) r.active?.postMessage({ type: "OWN_PAGE", page: miniRoot(app) });
     }, () => {});
   };
-  setTimeout(later, 3000);
+  void quiet.then(later);
 }
 
 // The build may put this file with others that Alto's window loads: only the page of an app by itself starts it (apps.ts ownPage).

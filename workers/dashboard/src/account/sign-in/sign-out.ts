@@ -160,8 +160,8 @@ export const signOutPressed = (): void =>
     () => say("Alto can't sign you out right now: a part of it didn't load, so it can't check for unsaved work. Check your connection and try again.", true),
   );
 
-/** Asks for the parts of the press once the page is quiet, for somebody signed in: there when the network isn't. */
-function keepAhead(): void {
+/** Asks for the parts of the press once the page is quiet, and not before `after`, for somebody signed in: there when the network isn't. */
+function keepAhead(after: Promise<void>): void {
   let asked = false;
   const ask = () => {
     if (asked || accountNow().status !== "signed-in") return;
@@ -170,8 +170,10 @@ function keepAhead(): void {
     if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 10_000 });
     else setTimeout(load, 3_000);
   };
-  ask();
-  onAccountChanged(ask);
+  void after.then(() => {
+    ask();
+    onAccountChanged(ask);
+  });
 }
 
 /** Where the windows of this browser ask each other for unsaved work as one of them signs out (left-in-apps.ts workElsewhere). */
@@ -217,9 +219,9 @@ const keptWork = (): Work => {
     return "saved";
   }
 };
-/** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. */
-export function watchSignOut(): void {
-  keepAhead();
+/** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. `quiet`: from when the page may fetch what nobody waits for yet (an app by itself: once its app shows). */
+export function watchSignOut(quiet: Promise<void> = Promise.resolve()): void {
+  keepAhead(quiet);
   answerUnsaved();
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
