@@ -17,8 +17,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   original line endings. When you import Markdown or paste plain text,
   Unicode line and paragraph separators (U+2028 and U+2029) in headings
   and list items stay in the text of the same block.
-- **Pasted Markdown.** Pages ignores one byte order mark (`U+FEFF`) at the
-  start of the pasted text. A mark inside a code block stays in the code.
+- **Pasted text.** Pages ignores one leading byte order mark (`U+FEFF`) when
+  you paste plain text or Markdown. It keeps later marks and all marks
+  pasted into a code block.
 - **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
   markers at the start of any line in a paragraph. For example, `1. FC Köln`
   becomes `1\. FC Köln` even after a line break. Pages also writes `--- | ---`

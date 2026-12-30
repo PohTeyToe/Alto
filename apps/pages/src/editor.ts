@@ -62,6 +62,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
+import { withoutBom } from "../../shared/bom";
 import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, lineBreaks, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
 import { fromText, isMarkdownPaste, MEDIA_LINE, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
@@ -1455,10 +1456,11 @@ export class Editor {
     if (!MEDIA_LINE.test(text)) {
       if (data.types.some((type) => type !== "text/plain")) return false;
       if (!isMarkdownPaste(text)) {
-        if (!text.endsWith("\n")) return false;
-        // Lexical would start a new paragraph for the line break after a comparison.
+        // Lexical would keep the byte order mark and start a new paragraph after a comparison's final line break.
+        const line = withoutBom(text).replace(/\n$/, "");
+        if (line === text) return false;
         e.preventDefault();
-        s.insertText(text.slice(0, -1));
+        if (line) s.insertText(line);
         return true;
       }
     }
