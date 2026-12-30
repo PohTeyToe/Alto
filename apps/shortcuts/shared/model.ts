@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MAX_INPUT = 20_000;
+export const MAX_ITEMS = 1_000;
 export const MAX_STEPS = 16;
 export const MAX_SHORTCUTS = 50;
 export const MAX_BYTES = 100 * 1024;
@@ -21,7 +22,7 @@ const step = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("filter"), keep: z.boolean(), text: line(200) }),
   z.strictObject({ kind: z.literal("replace"), find: line(200), with: line(200) }),
   z.strictObject({ kind: z.literal("extract"), what: z.enum(["emails", "tags", "mentions", "numbers"]) }),
-  z.strictObject({ kind: z.literal("limit"), from: z.enum(["first", "last"]), count: z.number().int().min(1).max(1000) }),
+  z.strictObject({ kind: z.literal("limit"), from: z.enum(["first", "last"]), count: z.number().int().min(1).max(MAX_ITEMS) }),
   z.strictObject({ kind: z.literal("template"), text: line(200).describe("Each item’s new text: {item} is the item (required), {n} its number, {date} the day.") }),
   z.strictObject({ kind: z.literal("count") }),
   /** Sends the items and instruction to the AI model set up in Alto Settings, only after confirmation. */
