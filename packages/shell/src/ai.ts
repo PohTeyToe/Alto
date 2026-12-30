@@ -2,7 +2,7 @@
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../protocol/src/ai-call.ts";
 import { callMeter, withCost } from "../../ai/src/meter.ts";
-import { DEFAULT_LIMIT, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, utcDay, type CallCost, type SpendLimit } from "../../ai/src/limits.ts";
+import { countSpend, DEFAULT_LIMIT, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, spendToday, spendToKeep, spendWaits, type CallCost, type SpendLimit } from "../../ai/src/limits.ts";
 import { fitOutput } from "../../ai/src/output.ts";
 
 export type { AiStreamPart };
@@ -109,6 +109,7 @@ async function* parts(source: AsyncIterable<AiStreamPart> | ReadableStream<AiStr
 /** Where an embed keeps what each app spent today: one visitor's browser, per site. */
 export interface SpendStore {
   get(): string | null;
+  /** Throws when it couldn't keep `value`: the spend then counts on this page until a later set does. */
   set(value: string): void;
 }
 
@@ -116,32 +117,18 @@ const SPEND_KEY = "alto-host:ai-spend";
 /** Its name before the Alto rename: read when the new one isn't there yet. */
 const OLD_SPEND_KEY = "appos-host:ai-spend";
 
-// One per page, shared by every store object: an embed that mounts again keeps today's spend.
-let spendMemory: string | null = null;
-/** The UTC day localStorage didn't take it (full, or refused): it counts that day, until a later write succeeds. */
-let unstoredDay: string | undefined;
-
-/** localStorage, or memory for this page load when it is full or the browser refuses it. */
+/** localStorage. Full, or refused by the browser, its set throws: aiBudget then counts on this page. */
 export function browserSpendStore(): SpendStore {
   return {
     get() {
-      // Before localStorage, which can still be read when it is full.
-      if (unstoredDay === utcDay()) return spendMemory;
       try {
         return localStorage.getItem(SPEND_KEY) ?? localStorage.getItem(OLD_SPEND_KEY);
       } catch {
-        return spendMemory;
+        return null;
       }
     },
     set(value) {
-      spendMemory = value;
-      try {
-        localStorage.setItem(SPEND_KEY, value);
-        unstoredDay = undefined;
-      } catch {
-        // Full storage, private mode or blocked storage: the limit holds for this page load.
-        unstoredDay = utcDay();
-      }
+      localStorage.setItem(SPEND_KEY, value);
     },
   };
 }
@@ -179,19 +166,29 @@ const embedOverLimitMessage = (limit: SpendLimit, spent: number) =>
   limit === 0 ? "This site doesn't let this app spend on AI." : overLimitReason(limit, spent, " on this site");
 
 export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore): AiBudget {
-  const read = (): { day: string; apps: Record<string, number> } => {
+  // A broken entry is nothing stored.
+  const stored = (): unknown => {
     try {
-      const s = JSON.parse(store.get() ?? "null") as { day?: unknown; apps?: unknown } | null;
-      if (s && s.day === utcDay() && s.apps && typeof s.apps === "object") return s as { day: string; apps: Record<string, number> };
+      return JSON.parse(store.get() ?? "null");
     } catch {
-      // A broken entry starts the day over.
+      return null;
     }
-    return { day: utcDay(), apps: {} };
+  };
+  const keep = () => {
+    const { spend, kept } = spendToKeep(stored());
+    try {
+      store.set(JSON.stringify(spend));
+      kept();
+    } catch {
+      // Not kept: it counts on this page until a later write is.
+    }
   };
   return {
     start(cost, fit) {
       const l = limit();
-      const spent = read().apps[app] ?? 0;
+      // What an earlier write couldn't keep is tried again: the store may have room now.
+      if (spendWaits()) keep();
+      const spent = spendToday(stored()).apps[app] ?? 0;
       const held = holdSpend(app, spent, limitMicros(l), cost);
       if (!held) throw new AiError("over-limit", embedOverLimitMessage(l, spent));
       const { release } = held;
@@ -202,9 +199,8 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
         ended = true;
         release();
         if (!(cost > 0)) return;
-        const s = read();
-        s.apps[app] = (s.apps[app] ?? 0) + cost;
-        store.set(JSON.stringify(s));
+        countSpend(app, cost);
+        keep();
       };
     },
   };

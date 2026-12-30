@@ -102,6 +102,45 @@ export function formatLimit(limit: SpendLimit): string {
 /** Limits are per UTC day, on every path. */
 export const utcDay = () => new Date().toISOString().slice(0, 10);
 
+/** What each app spent on one UTC day, in micro-dollars, as a browser keeps it. */
+export interface DaySpend {
+  day: string;
+  apps: Record<string, number>;
+}
+
+/** On this page: what calls cost today that no write has kept yet. */
+let unkept: DaySpend | undefined;
+const today = (s: DaySpend | undefined): Record<string, number> => (s?.day === utcDay() ? s.apps : {});
+const plus = (s: DaySpend | undefined, more: Record<string, number>): DaySpend => {
+  const apps = { ...today(s) };
+  for (const app in more) apps[app] = (apps[app] ?? 0) + more[app]!;
+  return { day: utcDay(), apps };
+};
+
+/** Counts what a call of `app` cost, on this page and at once: it is part of spendToday whether or not a write keeps it. */
+export function countSpend(app: string, micros: number): void {
+  unkept = plus(unkept, { [app]: micros });
+}
+
+/** What each app spent today: what the browser `stored` (a DaySpend, if today's), and what no write has kept yet. */
+export const spendToday = (stored: unknown): DaySpend => plus(stored as DaySpend | undefined, today(unkept));
+
+/** Whether spend of today waits for a write: whoever reads the store next tries one. */
+export const spendWaits = (): boolean => Object.values(today(unkept)).some((n) => n > 0);
+
+/** Today's spend to write over `stored`, and `kept`, to call once the store holds it: what it carried waits no longer. */
+export function spendToKeep(stored: unknown): { spend: DaySpend; kept: () => void } {
+  const was = unkept;
+  const carried = today(was);
+  return {
+    spend: spendToday(stored),
+    kept: () => {
+      // What was counted since stays, and so does all of a day that began since.
+      if (unkept && unkept.day === was?.day) for (const app in carried) unkept.apps[app]! -= carried[app]!;
+    },
+  };
+}
+
 /** Whether what an app spent today (micro-dollars) used up its limit. */
 export const limitUsedUp = (limit: SpendLimit, spent: number) => spent >= limitMicros(limit);
 
