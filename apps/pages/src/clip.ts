@@ -144,6 +144,25 @@ const sandboxFences = (files: SandboxFile[]) =>
 /** GitHub's kinds of note that are a callout of a color: a callout of another color, or of none, is a plain NOTE there. */
 const NOTES: [string, Color][] = [["TIP", "green"], ["IMPORTANT", "purple"], ["WARNING", "yellow"], ["CAUTION", "red"]];
 
+/** A label followed immediately by "(" belongs to an inline link, even at the start of a quote. */
+function noteAt(text: string) {
+  const mark = /^\[!(\w+)\]/.exec(text);
+  if (!mark) return;
+  const label = mark[1]!.toUpperCase();
+  const color = NOTES.find(([kind]) => kind === label)?.[1];
+  if (label !== "NOTE" && !color) return;
+  const rest = text.slice(mark[0].length);
+  if (rest.startsWith("(")) return { kind: "link" as const };
+  return { kind: "callout" as const, color, body: rest.trimStart() };
+}
+
+/** Copy as Markdown can put just one quoted link on the clipboard, without a trailing newline. */
+export function isQuotedNoteLink(line: string) {
+  if (!line.startsWith(">")) return false;
+  const text = line.replace(/^>\s?/, "");
+  return noteAt(text)?.kind === "link" && !!fromMarkdown(text)[0]?.href;
+}
+
 /** A table's rows, or one empty cell where its text can't be read. */
 export function rowsOf(text: string): string[][] {
   try {
@@ -306,12 +325,10 @@ export function fromText(text: string): Loose[] {
       }
     }
     if (!line.trim()) continue;
-    // A callout: a quote whose first line is a note's mark, [!NOTE], with the quote's lines after it.
-    const note = /^>\s?\[!(\w+)\]\s*(.*)$/.exec(line);
-    const label = note?.[1]?.toUpperCase();
-    const color = label && NOTES.find(([kind]) => kind === label)?.[1];
-    if (note && (label === "NOTE" || color)) {
-      const said = note[2] ? [note[2]] : [];
+    const note = line.startsWith(">") ? noteAt(line.replace(/^>\s?/, "")) : undefined;
+    if (note?.kind === "callout") {
+      const { body, color } = note;
+      const said = body ? [body] : [];
       let j = i + 1;
       for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       add({ ...loose("callout", fromMarkdown(said.join("\n"), "each")), ...(color && { color }) }, i);
@@ -426,10 +443,7 @@ export function toText(blocks: Loose[]): string {
       const indent = indents[i]!;
       let text = b.text;
       if (b.kind === "quote" || b.kind === "callout") {
-        if (b.kind === "quote") {
-          const label = /^\[!(\w+)\]/.exec(text)?.[1]?.toUpperCase();
-          if (label === "NOTE" || NOTES.some(([kind]) => kind === label)) text = "\\" + text;
-        }
+        if (b.kind === "quote" && noteAt(text)?.kind === "callout") text = "\\" + text;
         text = text.split("\n").map(protectNumber).join("\n> ");
       } else if (LISTS.includes(b.kind)) {
         text = protectNumber(text).replace(

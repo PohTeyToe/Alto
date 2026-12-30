@@ -37,8 +37,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text. When you copy or download
-  a quote that starts with a callout label, Pages escapes the opening bracket
-  (`> \[!TIP]`) so the quote keeps its label on import.
+  a quote that starts with a literal callout label, Pages escapes the opening
+  bracket (`> \[!TIP]`) so the quote keeps its label on import. A link like
+  `> [!note](https://github.com/assistant-ui/alto)` keeps both its text and
+  its address when you copy, download, import or paste it.
 - **List indentation.** In Markdown copies, cuts and downloads, Pages removes
   the indentation shared by each group of consecutive list rows. Copy two
   sibling bullets without their parent and both start at the left edge.
