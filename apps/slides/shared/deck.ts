@@ -182,6 +182,8 @@ export function titleOf(slide: string): string | undefined {
   return title.replace(/[\ud800-\udbff]$/, "").trimEnd() || undefined;
 }
 
+const FOOTNOTE = /^ {0,3}(\[\^[^\s[\]]+\]):/gm;
+
 /**
  * A title slide: an h1, then at most two more lines of plain text (a subtitle, a name, a date), and nothing else. The
  * page centers it; every other slide reads from the top left.
@@ -190,13 +192,27 @@ export function isTitle(slide: string): boolean {
   const { reader, blocks } = blocksOf(slide);
   const [heading, ...body] = blocks.filter((block) => block.type !== "space" && block.type !== "def");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
+  // Marked reads a footnote as a link definition or a paragraph. The page draws it only when the slide refers to it.
+  const notes = new Set<string>();
+  if (slide.includes("[^")) for (const [, label] of slide.matchAll(FOOTNOTE)) notes.add(label.toLowerCase());
+  const refers = (token: Token): boolean => {
+    if (token.type === "text" || (token.type === "link" && (token.raw.startsWith("[^") || token.raw.endsWith("]")))) {
+      for (const [label] of token.raw.matchAll(/\[\^[^\s[\]]+\]/g)) if (notes.has(label.toLowerCase())) return true;
+    }
+    return "tokens" in token && !!token.tokens?.some(refers);
+  };
+  const hasFootnote = (text: string) => notes.size > 0 && text.includes("[^") && (!isQuick(text) || reader.inlineTokens(text).some(refers));
+  if (hasFootnote(heading.text)) return false;
   const hasImage = (token: Token): boolean => token.type === "image" || ("tokens" in token && !!token.tokens?.some(hasImage));
   let lines = 0;
   for (const block of body) {
     if (block.type !== "paragraph") return false;
-    for (const line of block.raw.trimEnd().split("\n")) {
+    const text = (notes.size ? block.raw.split(FOOTNOTE, 1)[0] : block.raw).trimEnd();
+    if (!text) continue;
+    for (const line of text.split("\n")) {
       if (++lines > 2 || /^ {0,3}\|/.test(line)) return false;
     }
+    if (hasFootnote(text)) return false;
     if (block.text.includes("![") && (!isQuick(block.text) || reader.inlineTokens(block.text).some(hasImage))) return false;
   }
   return true;
