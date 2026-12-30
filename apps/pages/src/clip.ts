@@ -197,6 +197,13 @@ const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const HEAD = /^(#{1,6})\s+(.*)$/;
 const EQUATION = /^\s*\$\$(.+)\$\$\s*$/;
 const MATH_FENCE = /^\s*\$\$\s*$/;
+/** Escape a closing $$ inside math, including a literal backslash already before it. */
+function mathText(text: string, direction: "read" | "write"): string {
+  return text.replace(/[^\r\n]+/g, (line) => {
+    if (!/^\\*\$\$$/.test(line.trim())) return line;
+    return direction === "read" ? line.replace("\\", "") : line.replace(/^\s*/, "$&\\");
+  });
+}
 const spaces = (indent: string) => indent.replace(/\t/g, "  ");
 /** Escape these lines inside a list's item so a blank line or a nested list can still end it. */
 const endsItem = (line: string) =>
@@ -282,7 +289,7 @@ export function fromText(text: string): Loose[] {
     if (MATH_FENCE.test(line)) {
       const close = lines.findIndex((l, j) => j > i && MATH_FENCE.test(l));
       if (close > 0) {
-        add({ kind: "math", text: lines.slice(i + 1, close).join("\n") }, i);
+        add({ kind: "math", text: mathText(lines.slice(i + 1, close).join("\n"), "read") }, i);
         i = close;
         continue;
       }
@@ -428,7 +435,7 @@ export function toText(blocks: Loose[]): string {
       }
       // A sandbox is fences that say so (sandboxFences), which this app reads back as one and any other reads as code.
       // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
-      const line = b.kind === "callout" ? `> [!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]\n> ${text}` : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
+      const line = b.kind === "callout" ? `> [!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]\n> ${text}` : b.kind === "math" ? `$$\n${mathText(b.text, "write")}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : b.kind === "sandbox" ? sandboxFences(filesOf(b.text)) : b.kind === "media" ? mediaMarkdown(b.text) : b.kind === "app" ? fenced(b.text, "app") : b.kind === "example" ? fenced(b.text, "tsx example") : b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => fenced(c.html, `html grid ${c.name}`.trim())).join("\n")).join("\n\n") : CODES.includes(b.kind) ? fenced(b.text) : indent + (b.checked ? "- [x] " : PREFIX[b.kind]) + text;
       const next = blocks[i + 1];
       if (b.kind === "grid" && next?.kind === "grid") return line + "\n\n\n";
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");

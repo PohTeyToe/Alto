@@ -46,6 +46,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   Markdown readers keep the rows separate and out of code blocks. A direct
   child of a numbered item gets a leading tab, which Pages reads as one level.
   HTML on the clipboard and in web page downloads keeps each row's exact depth.
+- **Markdown math.** Inside a math block, Pages writes a line containing only
+  `$$` as `\$$` and a literal `\$$` as `\\$$`. Import and plain-text paste
+  remove one backslash and keep the spaces around the line.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
