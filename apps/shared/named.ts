@@ -6,5 +6,6 @@ export const named = (text: string) =>
   text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (as, ten?: string, hex?: string, name?: string) => {
     if (name) return fromTable(characterEntities, name) ?? as;
     const code = ten ? Number(ten) : parseInt(hex!, 16);
-    return code && code <= 0x10ffff ? String.fromCodePoint(code) : as;
+    // As Markdown has it: no character has this number.
+    return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "\ufffd" : String.fromCodePoint(code);
   });
