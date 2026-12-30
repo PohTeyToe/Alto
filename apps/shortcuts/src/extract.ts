@@ -70,6 +70,9 @@ function columns(prefix: string) {
   return width;
 }
 
+const listMarker = String.raw`(?:[-*+]|\d{1,9}[.)])(?:\s{1,4}|$)`;
+const listPrefix = new RegExp(String.raw`^\s*(?:${listMarker})+`);
+
 /** The unchecked tasks, by the line: Markdown read whole would take an indented list for code. */
 export function unchecked(text: string): string[] {
   const tasks: string[] = [];
@@ -89,7 +92,7 @@ export function unchecked(text: string): string[] {
     }
     if (!line.trim()) continue;
     const indent = columns(/^\s*/.exec(line)![0]);
-    const list = /^\s*(?:(?:[-*+]|\d{1,9}[.)])(?:\s{1,4}|$))+/.exec(line)?.[0];
+    const list = listPrefix.exec(line)?.[0];
     if (fence) {
       // Another item left of the fence's ends it. The code itself, and its closing fence, people also leave at the margin.
       if (list && indent < fence.indent) fence = undefined;
@@ -128,6 +131,7 @@ const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
 const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
+const taskMarkers = new RegExp(String.raw`${quote}(?:(?!${dottedDate})${listMarker})+`, "u");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]${selector}?\s*|\d+\)\s+)?`, "u");
 const box = new RegExp(String.raw`^\s*(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`, "u");
 
@@ -135,7 +139,11 @@ export function withoutMarkers(items: string[]) {
   // One number alone ("1. FC Köln") or a few among other lines ("5. Etage links") say something themselves.
   const count = items.filter((item) => numbered.test(item)).length;
   const isList = count > 1 && count * 2 >= items.length;
-  return items.map((item) => item.replace(isList && numbered.test(item) ? numbered : marked, "").replace(box, ""));
+  return items.map((item) => {
+    const task = item.replace(taskMarkers, "");
+    if (box.test(task)) return task.replace(box, "");
+    return item.replace(isList && numbered.test(item) ? numbered : marked, "").replace(box, "");
+  });
 }
 
 /** "1,5", "1,200" and "1.234,56": digits with commas that can be one number. "1,2,3" and "2,3.50" can't, so they are a list. */
