@@ -57,7 +57,7 @@ export interface LiveFile {
   folder?: string;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
-  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/app-view.tsx). */
+  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (AppPane). */
   theirs?: boolean;
   /** Someone else's (`theirs`) that the cloud no longer lists to the person: its owner put it in Trash, or they are off it. In no list of files until it is listed again (noteListed). */
   unlisted?: true;

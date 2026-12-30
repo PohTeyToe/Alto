@@ -226,7 +226,7 @@ const ACCESS: Record<Exclude<AccessProblem, "needs-start">, string> = {
   unreachable: "Alto can't reach your account right now. It keeps trying.",
 };
 
-/** The open file, in its app. As a tab's pane runs it (pages/app-view.tsx), for one that is always in front. */
+/** The open file, in its app. As a tab's pane runs it (AppPane), for one that is always in front. */
 function Frame({ open, account, owner, known, onTitle, onGone, onOther }: { open: Open; account: Account; owner?: string; known?: Promise<boolean>; onTitle: (title: string | undefined) => void; onGone: () => void; onOther: () => void }) {
   const slot = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);

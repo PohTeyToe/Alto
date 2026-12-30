@@ -42,7 +42,7 @@ async function lastOpened(key: string): Promise<LiveFile | undefined> {
   return at && (await listLiveFiles()).find((g) => g.actor === at.actor && g.did === at.did);
 }
 
-/** That file, by its id, where it is someone else's that this person can't open any more: its tab says why (pages/app-view.tsx). */
+/** That file, by its id, where it is someone else's that this person can't open any more: its tab says why (FileShut). */
 export const lostAt = async (key: string): Promise<string | undefined> => {
   const file = await lastOpened(key).catch(() => undefined);
   return file?.unlisted && file.id;
