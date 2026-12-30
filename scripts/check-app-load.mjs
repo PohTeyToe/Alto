@@ -91,7 +91,8 @@ export async function checkAppLoad(dist, { timeoutMs }) {
     const seen = frame
       ? await frame.evaluate(() => ({
           sheets: [...document.querySelectorAll("[data-alto-sheet]")].map((h) => h.shadowRoot?.querySelector("h2")?.textContent ?? "a sheet"),
-          drawn: !!document.body && document.body.querySelectorAll("*:not(script):not(style):not(link)").length > 0,
+          // Something to see: words, or a picture. An element alone is none: every page has the empty one its app draws into.
+          drawn: !!document.body && (!!document.body.innerText.trim() || [...document.body.querySelectorAll("canvas, svg, img, video, input, textarea, iframe")].some((e) => e.getClientRects().length > 0)),
         }))
       : undefined;
     const calls = await tab.evaluate(() => window.calls);
