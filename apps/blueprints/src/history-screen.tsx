@@ -5,11 +5,12 @@ import { errorText } from "alto-ui/error-text";
 import { useMemo } from "react";
 import { Colophon, go, Header, isOwner, Link, post, Quiet, Row, Screen, Section, Time } from "./page";
 import type { HistoryShown, Shown } from "./routes";
-import { onScreen, patchHistory } from "./state";
+import { thisVisit, patchHistory } from "./state";
 
 /** You remove a blueprint (it leaves the list at once, and its versions stay), or restore a removed one. */
 async function onBlueprint(id: string, action: "remove" | "restore", version?: number) {
   /** Still on this history: gone elsewhere meanwhile, its answer moves and says nothing. */
+  const onScreen = thisVisit();
   const here = () => {
     const s = onScreen();
     return s?.name === "history" && s.id === id && !!s.busy;

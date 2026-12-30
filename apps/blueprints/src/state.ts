@@ -10,11 +10,11 @@ import { liveRead, load, routeOf, type Asking, type BlueprintShown, type History
 let shown: Shown | undefined;
 const drawn = new Set<() => void>();
 export const currentShown = () => shown;
-/** The address the screen was opened at. */
-let shownAt: string | undefined;
-const address = () => location.pathname + location.search;
-/** The screen, unless you stepped away from it already (Back, another change) and the next one is still being read. */
-export const onScreen = () => (address() === shownAt ? shown : undefined);
+/** A return to the same address is a new visit. Replies belong to the visit that sent them. */
+export function thisVisit() {
+  const sent = opening ? undefined : visit;
+  return () => (!opening && sent === visit ? shown : undefined);
+}
 export function setShown(next: Shown) {
   shown = next;
   for (const draw of drawn) draw();
@@ -39,7 +39,6 @@ export async function show() {
   opening = true;
   // Read from here on, it has every change heard so far.
   behind = false;
-  const at = address();
   const route = routeOf(location);
   let next: Shown;
   try {
@@ -49,13 +48,12 @@ export async function show() {
   }
   if (n !== visit) return;
   opening = false;
-  shownAt = at;
   setShown(next);
 }
 /** Shows the address's route from here on: now, and as it changes. */
 export function openRoutes() {
-  onNavigate(() => void show());
-  window.addEventListener("popstate", () => void show());
+  onNavigate(show);
+  window.addEventListener("popstate", show);
   void show();
 }
 
@@ -63,7 +61,11 @@ export function openRoutes() {
 let fileId = "";
 let own!: Own;
 const askKey = (proposal: number) => `blueprints:ask:${fileId}:${proposal}`;
-export const clearAsk = (proposal: number) => own.keep(askKey(proposal), undefined);
+export function clearAsk(proposal: number, sent: Asking | undefined) {
+  const key = askKey(proposal);
+  const draft = own.kept<Asking>(key);
+  if (draft && draft.kind === sent?.kind && draft.text === sent.text) own.keep(key, undefined);
+}
 
 export function initKept(id: string) {
   fileId = id;

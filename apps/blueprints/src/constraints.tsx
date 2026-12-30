@@ -7,13 +7,14 @@ import { inline } from "./markdown";
 import { isOwner, post } from "./page";
 import { blueprintShown, type BlueprintShown } from "./routes";
 import { TooLong } from "./too-long";
-import { currentShown, onScreen, patch, refresh, setShown } from "./state";
+import { currentShown, thisVisit, patch, refresh, setShown } from "./state";
 
 /** A constraint made, changed or removed by you, at once; then the blueprint read again. */
 async function saveRule(id: string, r: { id?: number; text?: string; remove?: boolean; was?: string }) {
   const cur = currentShown();
   const sent = cur?.name === "blueprint" ? cur.rule : undefined;
   // Gone elsewhere meanwhile (Back, another blueprint, even back here anew): that page, and any draft on it, stay.
+  const onScreen = thisVisit();
   const here = () => {
     const s = onScreen();
     return s?.name === "blueprint" && s.page.id === id && !s.front && s.busy ? s : undefined;

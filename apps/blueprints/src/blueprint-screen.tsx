@@ -13,7 +13,7 @@ import { Constraints } from "./constraints";
 import { render } from "./markdown";
 import { call, Colophon, go, Header, isOwner, Link, post, Quiet, Screen, Time } from "./page";
 import { blueprintShown, type Asking, type BlueprintShown, type Summary, type View } from "./routes";
-import { clearAsk, currentShown, onScreen, patch, setShown, show } from "./state";
+import { clearAsk, currentShown, thisVisit, patch, setShown, show } from "./state";
 import { TooLong } from "./too-long";
 
 /** What the change in front is, and where it stands, for the review bar's kicker. */
@@ -48,6 +48,7 @@ async function act(p: Proposal, path: string, body: unknown) {
   const was = cur.waiting;
   const id = cur.page.id;
   /** Still on this change: gone elsewhere meanwhile (Back, another change), its answer moves and replaces nothing. */
+  const onScreen = thisVisit();
   const here = () => {
     const s = onScreen();
     return s?.name === "blueprint" && s.page.id === id && s.front?.proposal.id === p.id ? s : undefined;
@@ -55,7 +56,7 @@ async function act(p: Proposal, path: string, body: unknown) {
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
-    clearAsk(p.id);
+    clearAsk(p.id, cur.asking);
     // Decided: it moves on even when reading what waits now fails (then, by what waited before), so it's never sent twice.
     const waiting = await call<{ waiting: Summary[] }>("/blueprints").then(
       (r) => r.waiting,

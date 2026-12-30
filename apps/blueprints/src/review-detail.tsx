@@ -11,7 +11,7 @@ import type { Answer, Evidence, Hunch, Miss, Review } from "../backend/src/revie
 import { inline } from "./markdown";
 import { call, Colophon, Header, isOwner, Lede, Link, plural, post, Row, Screen, Section, Tag, Time } from "./page";
 import { shortRef } from "./review-list";
-import { currentShown, refresh, setShown } from "./state";
+import { thisVisit, refresh, setShown } from "./state";
 import { TooLong } from "./too-long";
 
 type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: string[] };
@@ -57,11 +57,12 @@ export async function loadReview(id: number): Promise<ReviewData> {
  * older answer never has the last word.
  */
 async function readAgain(id: number) {
-  const s = currentShown();
+  const onScreen = thisVisit();
+  const s = onScreen();
   if (s?.name !== "review" || s.shown.review.id !== id) return;
   const fresh = await call<Shown>(`/reviews/${id}`);
-  if (currentShown() === s) setShown({ ...s, shown: { ...s.shown, ...fresh } });
-  else refresh();
+  if (onScreen() === s) setShown({ ...s, shown: { ...s.shown, ...fresh } });
+  else if (onScreen()) refresh();
 }
 
 const ACTIONS = "flex flex-wrap items-center gap-2";
