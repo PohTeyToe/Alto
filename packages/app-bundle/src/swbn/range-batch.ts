@@ -26,26 +26,31 @@ function batchLength(entry: FileEntry) {
   return entry.length;
 }
 
-/** Collect concurrent misses for one bundle. A failed or slow request affects only its own files. */
-export function batchMisses(read: BatchRead, pendingCacheReads?: () => boolean) {
-  let group: { entries: FileEntry[]; bytes: number; result: Promise<Uint8Array[]> } | undefined;
+type Reading = (entries: FileEntry[], received?: (index: number, bytes: Uint8Array) => void) => Promise<Uint8Array[]>;
+
+/** Collect concurrent misses for one bundle. Each file goes to its own check as soon as it is whole. */
+export function batchMisses(read: Reading, pendingCacheReads?: () => boolean) {
+  let group: { entries: FileEntry[]; bytes: number; ready: ((bytes: Uint8Array) => void)[]; result: Promise<Uint8Array[]> } | undefined;
   return async (entry: FileEntry) => {
     if (batchLength(entry) >= SHARED_BYTES) return (await read([entry]))[0]!;
     if (!group || !fits(group.entries.length + 1, group.bytes + entry.length)) {
       const entries: FileEntry[] = [];
+      const ready: ((bytes: Uint8Array) => void)[] = [];
       const result = Promise.resolve().then(async () => {
         // Concurrent Cache Storage lookups can finish in separate tasks. Wait one turn only while another could join.
         if (group?.entries === entries && pendingCacheReads?.() && fits(entries.length + 1, group.bytes + 1)) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
         if (group?.entries === entries) group = undefined;
-        return read(entries);
+        return read(entries, (i, bytes) => ready[i]!(bytes));
       });
-      group = { entries, bytes: 0, result };
+      group = { entries, bytes: 0, ready, result };
     }
     group.bytes += entry.length;
     const index = group.entries.push(entry) - 1;
-    const bytes = (await group.result)[index]!;
+    const { ready, result } = group;
+    const early = new Promise<Uint8Array>((resolve) => ready.push(resolve));
+    const bytes = await Promise.race([early, result.then((all) => all[index]!)]);
     // A small memoized file must not keep the whole batch's buffer alive.
     return bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice();
   };
@@ -53,7 +58,7 @@ export function batchMisses(read: BatchRead, pendingCacheReads?: () => boolean) 
 
 /** A BatchRead from the batch URL of a bundle (`url`, then ?at=). */
 export function batchRead(url: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): BatchRead {
-  const read: BatchRead = async (entries) => {
+  const read: Reading = async (entries, received) => {
     if (!entries.length) return [];
     const size = entries.reduce((total, e) => total + batchLength(e), 0);
     if (!fits(entries.length, size)) return Promise.all(entries.map(batchMisses(read)));
@@ -74,6 +79,8 @@ export function batchRead(url: string, fetcher: typeof fetch = (input, init) => 
       reader = res.body.getReader();
       const body = new Uint8Array(size);
       let used = 0;
+      let index = 0;
+      let start = 0;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -84,6 +91,12 @@ export function batchRead(url: string, fetcher: typeof fetch = (input, init) => 
         }
         body.set(value, used);
         used += value.length;
+        // The last file waits for EOF so an overlong response still fails.
+        while (received && index < entries.length - 1 && start + entries[index]!.length <= used) {
+          const end = start + entries[index]!.length;
+          received(index++, body.subarray(start, end));
+          start = end;
+        }
         clearTimeout(timer);
         timer = setTimeout(stall, STALL_MS);
       }
