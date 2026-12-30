@@ -32,6 +32,7 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
  */
 export function Apps({ apps, lang, end, catalog, link, ...shows }: Shows & { apps: App[]; lang: string; end?: ReactNode; catalog?: Catalog; link: LinkTo }) {
   const { t } = shows;
+  const day = useDay();
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
   const shelves = [
     ...Object.entries(t.categories).map(([key, label]) => ({ key, label, apps: sorted.filter((app) => app.category === key) })),
@@ -41,10 +42,10 @@ export function Apps({ apps, lang, end, catalog, link, ...shows }: Shows & { app
     <div className="ex-explore">
       <header className="ex-explore-head">
         <h1>{t.today}</h1>
-        <p>{useDate(lang)}</p>
+        <p>{dateIn(lang, day)}</p>
         {end}
       </header>
-      <Today apps={apps} open={shows.open} added={shows.added} adding={shows.adding} link={link} />
+      <Today day={day} apps={apps} open={shows.open} added={shows.added} adding={shows.adding} link={link} />
       {shelves.map(({ key, ...shelf }) => (
         <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} {...(key === "coding" && { docs: link("/docs"), catalog })} />
       ))}
@@ -53,15 +54,20 @@ export function Apps({ apps, lang, end, catalog, link, ...shows }: Shows & { app
   );
 }
 
-/** Today's date in `lang`, as the browser's own region writes it. It turns with the day while the page is open. */
-function useDate(lang: string): string {
+/** Today, as it began here. It turns with the day while the page is open. */
+function useDay(): Date {
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => {
     const timer = setInterval(() => setDay(new Date().toDateString()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  return new Date(day);
+}
+
+/** A day in `lang`, as the browser's own region writes it. */
+function dateIn(lang: string, day: Date): string {
   const locale = navigator.languages.find((l) => l.toLowerCase().split("-")[0] === lang) ?? lang;
-  return new Date(day).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" });
+  return day.toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" });
 }
 
 /** Apps under a heading. */

@@ -26,15 +26,15 @@ import "./today.css";
 
 type Apps = { apps: App[]; open: (app: App) => void; added: (app: App) => boolean; adding: (app: App) => boolean };
 
-/** In English, as the video at the page's foot is. */
-export function Today({ link, ...shows }: Apps & { link: LinkTo }) {
+/** In English, as the video at the page's foot is. `day`: today, which the featured app goes by. */
+export function Today({ link, day, ...shows }: Apps & { link: LinkTo; day: Date }) {
   const made = useTurns(MADE.length);
   const told = useTurns(ABOUT.length);
   return (
     <Row>
       <MakeYourOwn link={link} turns={made} />
       <WhatIsAlto link={link} turns={told} />
-      <Featured {...shows} />
+      <Featured day={day} {...shows} />
       {/* The first two again, for what is beside the last one. */}
       <MakeYourOwn link={link} turns={made} copy />
       <WhatIsAlto link={link} turns={told} copy />
@@ -105,15 +105,16 @@ function Row({ children }: { children: ReactNode }) {
   );
 }
 
-/** Which of `count` is up, and the one after it. `did`: what someone did in the one that is up, kept here so that a card and its copy show the same. */
+/** Which of `count` is up, from `first` on, and the one after it. `did`: what someone did in the one that is up, kept here so that a card and its copy show the same. */
 type Turns = ReturnType<typeof useTurns>;
 function useTurns(count: number, first = 0) {
-  const [turn, setTurn] = useState(first);
+  const [turns, setTurns] = useState(0);
   const [did, setDid] = useState<string[]>();
   const next = () => {
-    setTurn(turn + 1);
+    setTurns(turns + 1);
     setDid(undefined);
   };
+  const turn = first + turns;
   return { turn, at: turn % count, next, did, setDid };
 }
 
@@ -161,13 +162,12 @@ const PICKS = [
 ];
 
 /** Another app each day, of those that are listed. */
-function Featured({ apps, open, added, adding }: Apps) {
+function Featured({ day, apps, open, added, adding }: Apps & { day: Date }) {
   const picks = PICKS.flatMap((pick) => {
     const app = apps.find((a) => a.did === newDid(pick.id) && !a.soon);
     return app ? [{ ...pick, app }] : [];
   });
-  const [today] = useState(() => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000));
-  const { turn, at, next } = useTurns(picks.length || 1, today);
+  const { turn, at, next } = useTurns(picks.length || 1, Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86_400_000);
   if (!picks.length) return null;
   const { app, color, Look, line, about, says } = picks[at]!;
   const mark: Mark = (size) => <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={size} />;
