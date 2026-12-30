@@ -79,6 +79,7 @@ import {
 } from "../requests";
 import { didFetcher } from "../../identity/did/documents";
 import { inviteNoticeKey, type Invite, type Notice, type Profile } from "../../files/sharing/inbox";
+import { cleanHandle } from "../../../../packages/protocol/src/handles";
 import { log } from "../../platform/log";
 import { overFiles } from "../../platform/quota";
 import { urlKey } from "../../identity/keys";
@@ -179,8 +180,11 @@ const ROLE_CHANGE_MS = 2_000;
 
 const INVITE_MS = 30 * 86400_000;
 
-/** A file's side of its invites (AppRunner #invites): by person, with what the Share sheet shows of them. */
-type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: number; handle?: string; name?: string }>;
+/**
+ * A file's side of its invites (AppRunner #invites): by person, with the handle its owner typed for them (`typed`), if
+ * they typed one. Who the person is, the file never looks up: the owner sees what they typed until it is accepted.
+ */
+type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: number; typed?: string }>;
 
 /** What a file's grant store answers an agent's token request (AppRunner platformAgentRedeem, platformAgentRefresh). */
 type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; refresh: string };
@@ -3179,11 +3183,16 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** The invites waiting on their people (#membersCall), past INVITE_MS left out, and those of people who are on the file. */
-  #invites(): Record<string, { role: GrantRole; at: number; expiresAt: number; handle?: string; name?: string }> {
+  #invites(): InviteRecords {
     const now = Date.now();
     const all = this.#kv.get<InviteRecords>("invites") ?? {};
     const { grants } = this.#grants();
-    return Object.fromEntries(Object.entries(all).filter(([who, i]) => i.expiresAt > now && !(who in grants)));
+    // Field by field: one from before Dec 30, 2026 has the person's name and handle beside these.
+    return Object.fromEntries(
+      Object.entries(all)
+        .filter(([who, i]) => i.expiresAt > now && !(who in grants))
+        .map(([who, { role, at, expiresAt, typed }]) => [who, { role, at, expiresAt, ...(typed ? { typed } : {}) }]),
+    );
   }
 
   /**
@@ -3212,18 +3221,16 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Invites `who` as `role` (again: a new role, the same expiry), into their Home's Invited, with a notice the first time. */
-  async #sendInvite(meta: Meta, who: string, role: GrantRole, removed: ReadonlySet<string>): Promise<Response | undefined> {
+  async #sendInvite(meta: Meta, who: string, role: GrantRole, typed: string | undefined, removed: ReadonlySet<string>): Promise<Response | undefined> {
     const all = this.#invites();
     const had = all[who];
     if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
     if (!(await this.ctx.exports.Inbox.getByName(meta.owner).sendInvite())) return fail("rate-limited", `At most ${LIMITS.invitesPerHour} invites an hour.`, 429);
     const id = this.#id(meta);
     const directory = this.ctx.exports.Directory.getByName("all");
-    const [named, ownerHandle, handle, profile]: [(DriveFile | null)[], string | null, string | null, Profile | null] = await Promise.all([
+    const [named, ownerHandle]: [(DriveFile | null)[], string | null] = await Promise.all([
       this.ctx.exports.Drive.getByName(meta.owner).names([{ app: meta.app, id }]).catch(() => [null]),
       directory.handleOf(meta.owner),
-      directory.handleOf(who),
-      this.ctx.exports.Inbox.getByName(who).profile().catch(() => null),
     ]);
     if (await this.#closed(who)) return refusal(CANT_SHARE);
     const now = Date.now();
@@ -3264,7 +3271,7 @@ export class AppRunner extends DurableObject<Env> {
       if (off) return refusal(TAKEN_OFF);
       return fail("changed", on ? "They joined this file meanwhile, so nothing was changed." : "That invite was answered or withdrawn meanwhile, so nothing was changed.", 409);
     }
-    this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
+    this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(typed ? { typed } : {}) } });
     if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${fileName(title) ? `“${fileName(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
     return undefined;
   }
@@ -3358,7 +3365,7 @@ export class AppRunner extends DurableObject<Env> {
     };
     if (request.method === "GET") return json(await view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
-    const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
+    const body = (await jsonBody(request)) as { user?: unknown; role?: unknown; typed?: unknown } | null;
     // The app names people by its own ids; one it doesn't know is nobody here.
     if (body && !call.shell) body.user = (await this.#userOf(body.user)) ?? "";
     // DELETE { user: <self> }: anyone but the owner leaves (the file's owner, not isOwner: a cap makes that false for them
@@ -3397,7 +3404,14 @@ export class AppRunner extends DurableObject<Env> {
       return json(await view());
     }
     if (role !== null && !(who in g.grants) && (who in invites || !(await this.#linked(meta, who)))) {
-      const refused = await this.#sendInvite(meta, who, role, removed);
+      // The handle the owner typed for them, kept as typed and never checked: theirs to read back, and nobody else's.
+      let typed: string | undefined;
+      try {
+        typed = body!.typed === undefined ? undefined : cleanHandle(body!.typed);
+      } catch {
+        /* not a handle: the invite shows their id */
+      }
+      const refused = await this.#sendInvite(meta, who, role, typed, removed);
       // pending: who was invited by this call (invited, the owner's view, lists every one).
       return refused ?? json({ ...(await view()), pending: who });
     }

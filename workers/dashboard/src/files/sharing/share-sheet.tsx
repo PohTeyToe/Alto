@@ -83,8 +83,8 @@ interface State {
   agents?: Agent[];
   owner: string;
   roles: Record<string, GrantRole>;
-  /** People invited who haven't answered (no access yet): the owner's view only. */
-  invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
+  /** People invited who haven't answered (no access yet), each by their id and the handle the owner typed for them (`typed`), if they typed one: the owner's view only. */
+  invited: Record<string, { role: GrantRole; expiresAt: number; typed?: string }>;
   people: Person[];
   links: ShareLinkRow[];
   /** Its owner can hand it over here, and may have asked somebody (`declined`: this person declined it lately). Undefined: not here, nothing to them, or it couldn't be read. */
@@ -280,8 +280,13 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
     if (!raw || !state) return;
     const role = inviteRole;
     let id = "";
-    let name = "";
+    // As they typed them: who it is shows once they are on the file.
+    let typed = "";
     let pending = false;
+    const shown = (now?: State) => {
+      const p = now?.roles[id] ? now.people.find((p) => p.id === id) : undefined;
+      return p?.name ?? (p?.handle ? `@${p.handle}` : typed);
+    };
     const links = replacedLink();
     void run(
       {
@@ -290,13 +295,13 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
             // A handle (@ada), else an Alto ID as Accounts shows it (ids have a "_", handles never do).
             const found = await personByHandle(raw).catch((err: unknown) => {
               if (!/^[A-Za-z0-9-]*_[A-Za-z0-9_-]+$/.test(raw)) throw err;
-              return { id: raw, handle: undefined as string | undefined, name: undefined as string | undefined };
+              return { id: raw, handle: undefined as string | undefined };
             });
-            name = found.name ?? (found.handle ? `@${found.handle}` : found.id);
-            if (found.id === state.owner) throw new Error(`${name} owns this file.`);
+            typed = found.handle ? `@${found.handle}` : found.id;
+            if (found.id === state.owner) throw new Error(`${typed} owns this file.`);
             id = found.id;
             const lowers = state.roles[id] === "editor" && role === "viewer";
-            const r = await shareCall<{ pending?: string; rotated?: unknown }>(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${name} may still be an editor` : undefined);
+            const r = await shareCall<{ pending?: string; rotated?: unknown }>(b, liveWorker, "_members", "POST", { user: id, role, ...(found.handle ? { typed: found.handle } : {}) }, lowers ? `${nameOf(id)} may still be an editor` : undefined);
             pending = !!r.pending;
             links.heard(r);
           } finally {
@@ -308,7 +313,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
           setWho((w) => (w.trim() === raw ? "" : w));
           const as = role === "editor" ? "an editor" : "a viewer";
           // Someone with no link to the owner yet is invited: no access until they accept in their Home.
-          return pending || (now && id in now.invited) ? `Invited ${name} as ${as}. They get access once they accept.` : state.roles[id] ? `${name} is ${as} now.${links.notice(now)}` : `Added ${name} as ${as}.`;
+          return pending || (now && id in now.invited) ? `Invited ${typed} as ${as}. They get access once they accept.` : state.roles[id] ? `${nameOf(id)} is ${as} now.${links.notice(now)}` : `Added ${shown(now)} as ${as}.`;
         },
       },
       setInviteError,
@@ -540,10 +545,10 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
           {Object.keys(state.invited).length > 0 && (
             <ul className={sharingPeople} aria-label="Invited">
               {Object.entries(state.invited).map(([id, i]) => {
-                const name = i.name ?? (i.handle ? `@${i.handle}` : id);
+                const name = i.typed ? `@${i.typed}` : id;
                 return (
                   <li key={id} data-invited={id}>
-                    <Avatar label={name} text={initials(i.name ?? i.handle ?? id)} />
+                    <Avatar label={name} text={initials(name)} />
                     <span className={sharingWho}>
                       <span className={sharingName} translate="no">{name}</span>
                       <small>
