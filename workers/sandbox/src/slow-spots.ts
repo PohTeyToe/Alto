@@ -1,3 +1,5 @@
+import type { PerfReport } from "../../../packages/protocol/src/perf-reports.ts";
+
 /**
  * A page's slow spots, each group handed to `emit` (packages/protocol/src/perf-reports.ts PerfReport): long
  * animation frames (Chromium; else long tasks) of 50 ms or more, with the scripts that ran in them and what the
@@ -52,7 +54,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   window.addEventListener("popstate", () => seePath(performance.now()), { capture: true });
   // What the person did last, a run of scrolling as one, with when it began: a page that scrolls as it opens leaves the
   // press that opened it, and a frame in the middle of a scroll isn't the press's before it.
-  type Act = { type: string; from: number; at: number; target?: string };
+  type Act = { type: PerfReport["interaction"]; from: number; at: number; target?: string };
   const acts: Act[] = [];
   for (const [ev, type] of [["pointerdown", "tap"], ["keydown", "typing"], ["scroll", "scroll"], ["wheel", "scroll"]] as const)
     window.addEventListener(
@@ -75,9 +77,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     return next.find((a) => a.type !== "scroll") ?? acts.filter((a) => a.from <= start && start - a.at < 1000).at(-1) ?? next[0];
   };
   const actOf = (start: number) => actAt(start)?.type ?? (start - started < 5000 ? "load" : "idle");
-  type Phases = { inputMs: number; handlersMs: number; paintMs: number };
-  type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
-  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; outside?: true; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[]; device?: string; at: string };
+  type Group = Omit<PerfReport, "react"> & { react?: unknown };
+  type More = Pick<Group, "target" | "outside" | "scripts" | "blockingMs" | "phases" | "split" | "frames" | "react" | "times"> & { late?: boolean };
   const groups = new Map<string, Group>();
   let flushAt = 0;
   let hour = { start: Date.now(), sent: 0 };
@@ -166,7 +167,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
       .filter(Boolean)
       .join(" ");
   /** `route`: the path it happened on (pathAt), never the page's now. */
-  const addPerf = (source: string, route: string, ms: number, interaction: string, more: { target?: string; outside?: true; late?: boolean; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
+  const addPerf = (source: PerfReport["source"], route: string, ms: number, interaction: PerfReport["interaction"], more: More = {}, start?: number) => {
     if (!(ms >= 50)) return;
     const { late, ...rest } = more;
     const extra = { ...rest, device: start === undefined ? deviceOf() : deviceOf(start, start + ms, late) };
