@@ -1,6 +1,6 @@
 // The pages a person can start from: each a name, an icon and what it is for, and its writing as lines of Markdown
-// (clip.ts reads a line as a block, the same way it reads pasted lines). A list's mark alone ("-", "1.", "- [ ]") is an
-// empty row of that list, and an empty line an empty line of text to write on. They are about Alto, filled in, so that each
+// (clip.ts reads a line as a block, the same way it reads pasted lines). An empty line leaves a blank line of text
+// to write on. They are about Alto, filled in, so that each
 // shows what a page can be: Scorekeeper, the app the guides make, is the one they plan, launch and decide about. Picking one
 // fills an empty page, or starts a new page when this one has writing on it (main.tsx). Alto shows them on the app's start page too, by their names
 // in the manifest's alto.templates.
@@ -558,7 +558,7 @@ export function templateBlocks(template: Template): Loose[] {
       out.push(...fromText(lines.slice(i, end + 1).join("\n")));
       i = end;
     } else if (!line) out.push({ kind: "text", text: "" });
-    else out.push(...fromText(/^(-|\d+\.|- \[[ x]\]|>)$/.test(line) ? `${line} ` : line));
+    else out.push(...fromText(line));
   }
   return out;
 }
