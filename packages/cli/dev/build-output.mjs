@@ -78,11 +78,12 @@ export function build(dir, repo) {
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
+const STANDARD_DIRS = ["dist", "build", "out"];
 /** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
-const BUILT = ["node_modules/.alto/dist", "dist", "build", "out"];
+const BUILT = ["node_modules/.alto/dist", ...STANDARD_DIRS];
 
 /** Folders and files a change in which is not a source change. */
-const OUTPUT = new Set(["node_modules", "dist", "build", "out", ".git"]);
+const OUTPUT = new Set(["node_modules", ...STANDARD_DIRS, ".git"]);
 
 /** Whether a changed path (relative to the app folder) should trigger a rebuild. */
 export function isSourceChange(rel) {
