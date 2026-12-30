@@ -26,7 +26,7 @@ import { runCraft, type Claude, type Sandbox } from "./craft.ts";
 import sign from "./sign.mjs?raw";
 import { ensureKit } from "./kit.ts";
 import { RUNS, SCRIPT_MS, collectArgs, helper, say, sleep, type Built } from "./docker.ts";
-import { uploadApp, type Bakeoff } from "./report.ts";
+import { output, uploadApp, type Bakeoff } from "./report.ts";
 
 /** What Alto Cloud's runner runs with, from its environment. */
 interface CloudSettings {
@@ -237,7 +237,7 @@ export async function startClean(runUid: number): Promise<void> {
 export async function runCloud(file: Pick<Bakeoff, "call">, run: Run, settings: CloudSettings, claude: Claude): Promise<void> {
   const refused = cloudRefusal(run);
   if (refused) {
-    await file.call("finish", { id: run.id, status: "failed", commits: [], error: refused });
+    await output(file, run.id, (text) => text).finish({ status: "failed", commits: [], error: refused });
     return;
   }
   try {

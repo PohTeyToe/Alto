@@ -36,6 +36,7 @@ export class Bakeoff {
       } catch (error) {
         if (error instanceof Refused || error instanceof SignedOut || attempt > 0) throw error;
         await this.close();
+        if (name === "finish") throw error;
       }
     }
   }
@@ -221,18 +222,34 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
       say(`Run ${id}: ${text}`);
       pending.push({ kind: "note", text });
     }
-    const commits = end.commits.slice(-LIMITS.commits).map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+    let commits = end.commits.slice(-LIMITS.commits).map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+    let confirm = false;
+    let withoutCommits = false;
     for (const until = Date.now() + END_MS; ; await sleep(FLUSH_MS)) {
       await flush();
       const late = Date.now() > until;
       if ((unsure || pending.length) && !late && !signedOut) continue;
       try {
+        if (confirm) {
+          // The file may already have taken the end. Only a run it still has running can be finished again.
+          const { run } = await file.call<{ run: Run }>("get", { id, include: [] });
+          if (run.status !== "running") return run.status === end.status;
+          confirm = false;
+          if (withoutCommits) {
+            pending.push({ kind: "note", text: `The file refused the end with its ${plural(commits.length, "commit")}. Finishing without them.` });
+            commits = [];
+            withoutCommits = false;
+            await flush();
+          }
+        }
         await file.call("finish", { id, ...end, commits });
         return true;
       } catch (error) {
-        const over = late || error instanceof Refused || error instanceof SignedOut;
+        const over = late || error instanceof SignedOut || (error instanceof Refused && (confirm || !commits.length));
         say(`Run ${id}: couldn't finish (${end.error ?? end.status})${over ? "" : `, again in ${FLUSH_MS} ms`}: ${error instanceof Error ? error.message : String(error)}`);
         if (over) return false;
+        if (error instanceof Refused) withoutCommits = true;
+        confirm = true;
       }
     }
   };

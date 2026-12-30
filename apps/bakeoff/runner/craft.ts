@@ -286,7 +286,7 @@ export interface Claude {
 /** Runs one claimed craft run to its end, reporting as it goes; without `claude`, fails it at once. */
 export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Claude | undefined, { open = (dir, env) => dockerSandbox(run, dir, { ...env, BAKEOFF_PROXY_PORT: String(claude!.proxy.port) }), timeoutMs = TIMEOUT_MS }: CraftOptions = {}): Promise<void> {
   if (!claude) {
-    await file.call("finish", { id: run.id, status: "failed", commits: [], error: NO_KEY });
+    await output(file, run.id, (text) => text).finish({ status: "failed", commits: [], error: NO_KEY });
     return void say(`Run ${run.id}: ${NO_KEY}`);
   }
   const craft = run.craft!;
