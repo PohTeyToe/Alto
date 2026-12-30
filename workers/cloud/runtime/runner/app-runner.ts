@@ -260,6 +260,10 @@ const today = () => Math.floor(Date.now() / 86_400_000);
 /** A guest's use of their draft is written down this often at most. */
 const GUEST_SEEN_MS = 10 * 60_000;
 
+function canUseConnections(role: Role | null | undefined): boolean {
+  return role === "owner" || role === "editor";
+}
+
 /**
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
  * removal (DELETE) from the app itself, its page or its server; never a CLI's or an agent's.
@@ -4621,10 +4625,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   #connectionsNow(meta: Meta): Record<string, string> {
     const bound = this.#boundConnections();
-    const ok = (user: string) => {
-      const role = this.#roleNow(user);
-      return role === "owner" || role === "editor";
-    };
+    const ok = (user: string) => canUseConnections(this.#roleNow(user));
     const now = Object.fromEntries(Object.entries(bound).filter(([, user]) => meta.deleted === undefined && ok(user)));
     const stale = Object.keys(bound).filter((id) => !ok(bound[id]!));
     if (stale.length) this.ctx.waitUntil(this.#dropConnections(meta, stale));
@@ -4669,10 +4670,7 @@ export class AppRunner extends DurableObject<Env> {
   /** Someone's role here changed or ended: the connections they added go with their write access. */
   async #sweepConnections(meta: Meta) {
     const bound = this.#boundConnections();
-    const stale = Object.keys(bound).filter((id) => {
-      const role = this.#roleNow(bound[id]!);
-      return role !== "owner" && role !== "editor";
-    });
+    const stale = Object.keys(bound).filter((id) => !canUseConnections(this.#roleNow(bound[id]!)));
     await this.#dropConnections(meta, stale);
   }
 
@@ -4699,7 +4697,7 @@ export class AppRunner extends DurableObject<Env> {
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     const role = meta && meta.deleted === undefined && meta.app === input.app && meta.className === input.className ? this.#roleNow(input.user) : undefined;
-    if (role !== "owner" && role !== "editor") return { error: "no-file", message: "Only a file's owner and editors add connections for it." };
+    if (!canUseConnections(role)) return { error: "no-file", message: "Only a file's owner and editors add connections for it." };
     if (Object.keys(this.#boundConnections()).length >= MAX_CUSTOM_PER_FILE) return { error: "too-many", message: `A file uses at most ${MAX_CUSTOM_PER_FILE} connections.` };
     return null;
   }
@@ -4751,7 +4749,7 @@ export class AppRunner extends DurableObject<Env> {
     // is there for a caller who doesn't write to it either: the lower of the request's role and theirs now.
     const roleNow = this.#roleNow(held.user);
     const callerRole = roleNow && capRole(held.role, roleNow);
-    const bound = callerRole === "owner" || callerRole === "editor" ? this.#connectionsNow(meta) : {};
+    const bound = canUseConnections(callerRole) ? this.#connectionsNow(meta) : {};
     if (op === "list") {
       const mine: ConnectionInfo[] = await account(held.user).list({ app: meta.app, declared }, "providers");
       const owners = [...new Set(Object.values(bound))];
