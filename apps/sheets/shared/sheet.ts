@@ -1508,13 +1508,21 @@ function irr(payments: number[], guess: number, run: Run): number | SheetError {
 function pmt(rate: number, periods: number, pv: number, fv: number, early: boolean): number | SheetError {
   if (periods === 0) return new SheetError("#NUM!", "PMT's second argument, the number of payments, can't be 0.");
   if (rate <= -1) return new SheetError("#NUM!", "PMT's rate is above -100% a period.");
-  if (rate === 0) return -(pv + fv) / periods;
+  const total = pv + fv;
+  if (rate === 0) return Number.isFinite(total) ? -total / periods : -pv / periods - fv / periods;
   // (1 + rate) ^ periods, and that less 1, exact for a small rate too.
   const power = periods * Math.log1p(rate);
   const growth = Math.expm1(power);
   // Two ways to write the same: the first holds for a growth of any size, the second loses nothing where it is small.
-  const each = growth > 1 ? pv + (pv + fv) / growth : (pv * Math.exp(power) + fv) / growth;
-  return (-each * rate) / (early ? 1 + rate : 1);
+  const each = growth > 1 ? pv + total / growth : (pv * Math.exp(power) + fv) / growth;
+  const timing = early ? 1 + rate : 1;
+  const payment = (-each * rate) / timing;
+  if (Number.isFinite(payment)) return payment;
+  // The balance or its quotient by growth can overflow even when the payment fits.
+  // Apply the rate to each coefficient first, using exp(x) / expm1(x) = -1 / expm1(-x).
+  const adjusted = rate / timing;
+  const scale = Math.max(Math.abs(pv), Math.abs(fv));
+  return ((pv / scale) * (adjusted / Math.expm1(-power)) - (fv / scale) * (adjusted / growth)) * scale;
 }
 
 function ifBranch(args: Node[], run: Run): Node {
