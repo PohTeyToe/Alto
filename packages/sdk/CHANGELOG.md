@@ -111,6 +111,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   through a hidden frame of the app's origin. An app whose Content-Security-Policy refuses that frame (`frame-src 'none'`,
   or `default-src 'none'` without a `frame-src`) saves files as before, which still ends the rest: allow `'self'` in
   `frame-src`. This holds for every app, whatever version it is built with.
+- `onWebhook(request)`: in the Alto cloud, `request.url` now has the query the sender used, such as a `?from=stripe` you
+  add to the URL you hand out, or the `validationToken` by which Microsoft Graph checks it. It was dropped. A redirect
+  the handler answers now goes to the sender as that status, without its `Location`. Alto followed it: the handler ran
+  again, and the sender got that second answer. This holds for every app, whatever version it is built with.
 
 ## 0.0.12
 

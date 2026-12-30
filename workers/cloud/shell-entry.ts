@@ -781,7 +781,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const kept = await storageDid(this.ctx.exports, did);
       return toRunner(
         () => appRunner(this.ctx.exports, kept, target),
-        () => new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }),
+        () => new Request(`https://runner.invalid/_hook${url.search}`, { method: "POST", headers, body: request.body }),
         { whole: false },
       );
     }

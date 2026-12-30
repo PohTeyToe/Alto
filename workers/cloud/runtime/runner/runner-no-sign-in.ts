@@ -84,7 +84,7 @@ export class RunnerNoSignIn {
     let res: Response;
     try {
       res = await this.#file.fetch(() =>
-        new Request("https://actor.invalid/_webhook", { method: "POST", headers, body }),
+        new Request(`https://actor.invalid/_webhook${new URL(request.url).search}`, { method: "POST", headers, body, redirect: "manual" }),
       );
     } catch (e) {
       if (e instanceof FileGone) return none();
