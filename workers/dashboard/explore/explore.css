@@ -148,7 +148,6 @@ main {
 
 /* The directory, in the design system's Explore layout: a head with search, then sections of catalog rows. */
 .ex-explore {
-  --ex-pad: var(--space-24);
   box-sizing: border-box;
   container-type: inline-size;
   display: flex;
@@ -346,7 +345,6 @@ main {
 }
 @media (max-width: 360px) {
   .ex-explore {
-    --ex-pad: var(--space-16);
     padding-inline: var(--space-16);
   }
   /* The tabs closer together too: with their longest words (Spanish, French) the search button after them still fits. */
