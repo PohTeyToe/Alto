@@ -7,6 +7,7 @@ import { markOf } from "alto-ui/as-seen";
 import { isQuick, tooMuch } from "alto-ui/markdown-limits";
 import { Lexer, type Token, type Tokens } from "marked";
 import { cut } from "../../../packages/protocol/src/cut";
+import { withoutBom } from "../../shared/bom";
 import { cjkReading } from "../../shared/cjk-bold";
 import { headingWords } from "../../shared/heading-words";
 
@@ -78,15 +79,19 @@ const tidy = (text: string) => trimLeadingBlankLines(text).trimEnd();
 /** The deck's slides (split), and whether a code block is open at its end. */
 function read(deck: string): { slides: Slide[]; open: boolean } {
   const slides: Slide[] = [];
+  // The byte order mark belongs to the first slide's range, but its Markdown starts after it.
+  const markdown = withoutBom(deck);
+  const bomLength = deck.length - markdown.length;
   let from = 0;
+  const slide = (to: number): Slide => ({ text: tidy(deck.slice(Math.max(from, bomLength), to)), from, to });
   let fence: Fence | undefined;
   /** The outermost item governs slide breaks. A fence's indentation goes by the innermost item's text. */
   const items: number[] = [];
   /** Whether the open fence is closed in its item, once a break asked. */
   let closes: boolean | undefined;
   let blank = true;
-  let at = 0;
-  const all = deck.split("\n");
+  let at = bomLength;
+  const all = markdown.split("\n");
   for (const [i, line] of all.entries()) {
     const next = Math.min(at + line.length + 1, deck.length);
     if (line.trim()) {
@@ -113,13 +118,13 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
     if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence, all, i + 1))))) {
       fence = undefined;
       items.length = 0;
-      slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
+      slides.push(slide(at));
       from = next;
     }
     blank = !line.trim();
     at = next;
   }
-  slides.push({ text: tidy(deck.slice(from)), from, to: deck.length });
+  slides.push(slide(deck.length));
   return { slides, open: !!fence };
 }
 
@@ -131,7 +136,8 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
 export const split = (deck: string): Slide[] => (deck.trim() ? read(deck).slides : []);
 
 /** A slide's blocks as Markdown has them, and the reader, which knows the addresses named under the text. None for more than the page draws. */
-function blocksOf(slide: string): { reader: Lexer; blocks: Token[] } {
+function blocksOf(source: string): { reader: Lexer; blocks: Token[] } {
+  const slide = withoutBom(source);
   const reader = new Lexer(cjkReading);
   return { reader, blocks: tooMuch(slide) ? [] : reader.blockTokens(slide) };
 }
