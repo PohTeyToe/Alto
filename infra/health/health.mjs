@@ -11,7 +11,17 @@
 // nothing is said. Each round that ran, that one too, writes health.json: when the check itself can't run (no Chromium, a
 // stopped container) the file gets old, and the deploy runner's watchdog on the Mac says so.
 // `node health.mjs --once` runs one round and says what it saw.
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+//
+// Which browser sees what. The visitor is an ordinary one: third-party cookies allowed, which each look's profile says
+// itself, since a browser's own default differs (Chrome allows them; Debian's Chromium, which this container has, and
+// Chrome's Incognito block them). For that visitor an app shows when its page draws (alto:painted, sent at its first
+// contentful paint): the boot page before it in the same frame, with its "Checking signature…" or "Could not load app: …",
+// is no app. One more look blocks third-party cookies, as many people do. There the browser refuses the app's frame its
+// storage and no app opens (AUI-1458): for now that look expects the boot page's error (alto:error with a code, not its
+// words) and only prints "known: AUI-1458". An app that opens there is as good; nothing at all is broken, as for the others.
+// Once apps open there, take `known` off and it is a look like the others.
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
@@ -22,52 +32,69 @@ const AGAIN_MS = Number(process.env.AGAIN_MS ?? 60_000);
 const SHOWN_MS = Number(process.env.SHOWN_MS ?? 20_000);
 /** The shell drew: Home in the page itself is there without it, and does nothing. */
 const shell = (tab) => tab.evaluate(() => !!document.querySelector("#root")?.innerText.trim());
-/** Each page a visitor opens, and whether it shows. */
+/** What the app's frame told the shell (heard below): that its page drew, or its boot page's error. */
+const drew = (tab) => tab.evaluate(() => !!window.appSaid?.painted);
+const refused = (tab) => tab.evaluate(() => window.appSaid?.error?.code);
+const APP = "/a/did:web:alto-os.com:apps:canvas";
+/** Each page a visitor opens, and whether it shows. `blocked`: with third-party cookies blocked. `known`: what it does instead for now, and where that is written down. */
 const PAGES = {
   Home: { path: "/", shows: shell },
   "a docs page": { path: "/docs/what-is-alto", shows: (tab) => tab.evaluate(() => document.body.innerText.trim().length > 200) },
-  "an app": {
-    path: "/a/did:web:alto-os.com:apps:canvas",
-    shows: async (tab) => {
-      // The app's own page: the boot page that comes before it in the frame (/__alto/boot.html, "Checking signature…") is no app.
-      const app = tab.frames().find((f) => /\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname) && !new URL(f.url()).pathname.startsWith("/__alto/"));
-      return !!app && (await app.evaluate(() => !!document.body.innerText.trim()));
-    },
-  },
+  "an app": { path: APP, shows: drew },
+  "an app with third-party cookies blocked": { path: APP, blocked: true, shows: drew, known: { as: "AUI-1458", is: refused } },
 };
 const once = process.argv.includes("--once");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** `promise`'s value, or undefined after `ms` or when it fails: a page that hangs answers nothing. */
 const within = (ms, promise) => Promise.race([promise.catch(() => undefined), wait(ms)]);
 
-/** Loads `names` at once, each in a context of its own; answers what is wrong with each that didn't show. */
+/** Loads `names` at once, each in a browser and profile of its own; answers what is wrong with each that didn't show. */
 async function look(names) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium", timeout: 30_000 });
-  try {
-    const found = await Promise.all(
-      names.map(async (name) => {
-        const { path, shows } = PAGES[name];
-        const context = await browser.newContext({ reducedMotion: "reduce" });
+  const found = await Promise.all(
+    names.map(async (name) => {
+      const { path, shows, blocked, known } = PAGES[name];
+      const profile = mkdtempSync(join(tmpdir(), "alto-health-"));
+      mkdirSync(join(profile, "Default"));
+      writeFileSync(join(profile, "Default/Preferences"), JSON.stringify({ profile: { cookie_controls_mode: blocked ? 1 : 0, block_third_party_cookies: !!blocked } }));
+      const context = await chromium.launchPersistentContext(profile, { executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium", timeout: 30_000, reducedMotion: "reduce" });
+      try {
         // The shell's own error report would count this as a visitor.
         await context.route("**/api/guest-error-reports", (route) => route.fulfill({ status: 202 }));
+        await context.addInitScript(() => {
+          if (window !== top) return;
+          window.appSaid = {};
+          addEventListener("message", (e) => {
+            // Not the frame the shell keeps warm for the next app, which is a boot page and no app.
+            if (!/^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/.test(new URL(e.origin).hostname)) return;
+            if (e.data?.type === "alto:painted") window.appSaid.painted = true;
+            if (e.data?.type === "alto:error") window.appSaid.error = { code: String(e.data.code) };
+          });
+        });
         const tab = await context.newPage();
         const from = Date.now();
         let status;
         tab.goto(SITE + path, { waitUntil: "commit", timeout: SHOWN_MS }).then((r) => (status = r?.status()), () => {});
         while (Date.now() - from < SHOWN_MS) {
+          const after = () => `after ${((Date.now() - from) / 1000).toFixed(1)} s`;
           if (await within(3_000, shows(tab))) {
-            if (once) console.log(`${name}: shows after ${((Date.now() - from) / 1000).toFixed(1)} s`);
+            if (once) console.log(`${name}: shows ${after()}`);
+            return [];
+          }
+          const code = known && (await within(3_000, known.is(tab)));
+          if (code) {
+            console.log(`${new Date().toISOString()} ${name}: known: ${known.as} (it doesn't open: the boot page's error "${code}" ${after()})`);
             return [];
           }
           await wait(200);
         }
         return [[name, `${status === undefined ? "no answer" : status >= 400 ? `answered ${status}` : "nothing"} in ${SHOWN_MS / 1000} s`]];
-      }),
-    );
-    return Object.fromEntries(found.flat());
-  } finally {
-    await within(5_000, browser.close());
-  }
+      } finally {
+        await within(5_000, context.close());
+        rmSync(profile, { recursive: true, force: true });
+      }
+    }),
+  );
+  return Object.fromEntries(found.flat());
 }
 const elsewhere = () => fetch(process.env.ELSEWHERE ?? "https://www.gstatic.com/generate_204", { signal: AbortSignal.timeout(5_000) }).then(() => true, () => false);
 
