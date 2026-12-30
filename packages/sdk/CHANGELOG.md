@@ -92,8 +92,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `withAlto` and `alto({ server })`: a route may take longer than a minute before it answers. After 60 s the page's
   request got a 504 ("Alto: the app's page did not answer."), though the handler ran on to its end: a model answer that
   isn't streamed, an export, an import, or a link with `download` to such a route. Now only the browser sets the limit
-  for the page's own requests. Chrome allows five minutes. Firefox allows about a minute if the page makes no other
-  request. For a link with `download`, Alto stops waiting after five minutes in every browser.
+  for the page's own requests. In Firefox, either a page request or a link with `download` can fail after about a
+  minute if the page makes no other request. Chrome allows five minutes for both. In every browser, Alto reports a
+  failed download after five minutes without a reply from the service worker.
 - `alto({ server })`: a server that imports React, or anything else that reads `process.env`, now also works where the
   app's page runs it: on a site that embeds the app, and in a tab of its own. Every route answered 502 there.
   `fetch(request, env)` gets an empty `env` on a page, so your answer for a missing setting is sent. It was `undefined`.

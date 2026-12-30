@@ -37,7 +37,8 @@ export function watchDownloads(reserved: string, notSaved: string, handed: strin
         port1.close();
         resolve(answer);
       };
-      // The browser ends a worker's event after five minutes; it says nothing then.
+      // Firefox can end the worker's message event after about a minute if the page makes no other request.
+      // Chrome allows five minutes. In every browser, Alto reports a failed download after five minutes without a reply.
       const timer = setTimeout(() => done({ error: "it took too long" }), 300_000);
       port1.onmessage = (e) => done(e.data as T);
       worker?.postMessage(message, [port2]);
