@@ -134,7 +134,7 @@ export function Layout() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Alto Desktop's own part is over this tab, the corner Alto's face is in too: it is in the header there.
+  // Alto Desktop's own part is over this tab, the corner Alto's eyes are in too: the assistant's button is in the header there.
   const thisMac = onThisMac(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -143,7 +143,7 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  // The sidebar is the person's assistant, which its face opens, in the corner of the shell's pages.
+  // The sidebar is the person's assistant, which Alto's eyes open, in the corner of the shell's pages.
   const assistant = useAssistant();
   const sidebar = useSidebar();
   const picked = pickedApp(assistant);
