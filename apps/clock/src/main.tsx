@@ -4,7 +4,7 @@ import "./styles.css";
 import { Add01Icon, ArrowDown01Icon, Cancel01Icon, Moon02Icon, Sun03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectItemText, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 /** The cities on offer, by IANA time zone. */
@@ -77,19 +77,97 @@ function apart(there: number, here: number): string {
 /** Whether it is day at a wall time: 6 in the morning to 6 at night. */
 const day = (at: Date) => at.getUTCHours() >= 6 && at.getUTCHours() < 18;
 
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
+/** The cities, which change by the minute, or as `here`, the offset of the time here, does. */
+const Cities = memo(function Cities({ minute, here }: { minute: number; here: number }) {
+  const now = minute * 60_000;
   const [zones, setZones] = useState(load);
   const left = Object.keys(CITIES).filter((z) => !zones.includes(z));
   const [pick, setPick] = useState("");
   const choice = left.includes(pick) ? pick : (left[0] ?? "");
   useEffect(() => {
-    const tick = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(tick);
-  }, []);
-  useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(zones));
   }, [zones]);
+
+  return (
+    <section className="cities">
+      <h2>Cities</h2>
+      {zones.length ? (
+        <ul className="city-list">
+          {zones.map((z) => {
+            const there = offset(now, z);
+            const at = wall(now, there);
+            return (
+              <li key={z} className="city">
+                <HugeiconsIcon icon={day(at) ? Sun03Icon : Moon02Icon} size={16} strokeWidth={1.5} />
+                <div className="city-name">
+                  <p>{CITIES[z]}</p>
+                  <p>{apart(there, here)}</p>
+                </div>
+                <span className="city-time">{time.format(at)}</span>
+                <button type="button" className="icon-button" aria-label={`Remove ${CITIES[z]}`} data-tip="Remove city" onClick={() => setZones(zones.filter((x) => x !== z))}>
+                  <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="empty">No cities yet. Add one to see its time.</p>
+      )}
+      {left.length > 0 && (
+        <form
+          className="add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (choice) setZones([...zones, choice]);
+          }}
+        >
+          <Select value={choice} onValueChange={(z) => z && setPick(z)} items={left.map((z) => ({ value: z, label: CITIES[z]! }))}>
+            <SelectTrigger className="select" aria-label="City">
+              <SelectValue />
+              <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.5} />
+            </SelectTrigger>
+            <SelectContent className="select-menu" sideOffset={4} alignItemWithTrigger={false}>
+              {left.map((z) => (
+                <SelectItem key={z} value={z} className="select-item">
+                  <SelectItemText>{CITIES[z]}</SelectItemText>
+                  <SelectItemIndicator>
+                    <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} />
+                  </SelectItemIndicator>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <button type="submit" className="button">
+            <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} />
+            Add city
+          </button>
+        </form>
+      )}
+    </section>
+  );
+});
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // As each second starts, and at once when the page is back. A hidden page waits.
+    const tick = () => {
+      clearTimeout(timer);
+      const at = new Date();
+      setNow(at);
+      if (!document.hidden) timer = setTimeout(tick, 1000 - at.getMilliseconds());
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+    };
+  }, []);
 
   const here = -now.getTimezoneOffset();
   const local = wall(now.getTime(), here);
@@ -104,62 +182,7 @@ function Clock() {
         </h1>
         <p className="now-date">{date.format(local)}</p>
       </header>
-      <section className="cities">
-        <h2>Cities</h2>
-        {zones.length ? (
-          <ul className="city-list">
-            {zones.map((z) => {
-              const there = offset(now.getTime(), z);
-              const at = wall(now.getTime(), there);
-              return (
-                <li key={z} className="city">
-                  <HugeiconsIcon icon={day(at) ? Sun03Icon : Moon02Icon} size={16} strokeWidth={1.5} />
-                  <div className="city-name">
-                    <p>{CITIES[z]}</p>
-                    <p>{apart(there, here)}</p>
-                  </div>
-                  <span className="city-time">{time.format(at)}</span>
-                  <button type="button" className="icon-button" aria-label={`Remove ${CITIES[z]}`} data-tip="Remove city" onClick={() => setZones(zones.filter((x) => x !== z))}>
-                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="empty">No cities yet. Add one to see its time.</p>
-        )}
-        {left.length > 0 && (
-          <form
-            className="add"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (choice) setZones([...zones, choice]);
-            }}
-          >
-            <Select value={choice} onValueChange={(z) => z && setPick(z)} items={left.map((z) => ({ value: z, label: CITIES[z]! }))}>
-              <SelectTrigger className="select" aria-label="City">
-                <SelectValue />
-                <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.5} />
-              </SelectTrigger>
-              <SelectContent className="select-menu" sideOffset={4} alignItemWithTrigger={false}>
-                {left.map((z) => (
-                  <SelectItem key={z} value={z} className="select-item">
-                    <SelectItemText>{CITIES[z]}</SelectItemText>
-                    <SelectItemIndicator>
-                      <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} />
-                    </SelectItemIndicator>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <button type="submit" className="button">
-              <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} />
-              Add city
-            </button>
-          </form>
-        )}
-      </section>
+      <Cities minute={Math.floor(now.getTime() / 60_000)} here={here} />
     </main>
   );
 }
