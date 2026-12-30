@@ -1848,13 +1848,21 @@ function call(name: string, args: Node[], run: Run): Value {
       if (payments instanceof SheetError) return payments;
       if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
       if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
-      // The first payment is a period from now.
       const factor = 1 + rate;
-      const sum = worth(payments, rate)[0];
-      if (Number.isFinite(sum) || Math.abs(factor) < 1) return sum / factor;
-      // A subtotal can overflow before it's discounted. Scale by a power of two to leave room for every payment.
-      const scale = 2 ** Math.ceil(Math.log2(payments.length));
-      return (worth(payments.map((n) => n / scale), rate)[0] / factor) * scale;
+      const x = 1 / factor;
+      let [sum, scale] = [0, 1];
+      for (let i = payments.length - 1; i >= 0; i--) {
+        const payment = payments[i]!;
+        const next = sum * x + payment / scale;
+        // A subtotal can overflow before payments cancel. Scale only while it doesn't fit, so tiny payments survive.
+        if (scale === 1 && !Number.isFinite(next)) {
+          scale = 2 ** Math.ceil(Math.log2(payments.length));
+          sum = (sum / scale) * x + payment / scale;
+        } else sum = next;
+        if (scale > 1 && Number.isFinite(sum * scale)) [sum, scale] = [sum * scale, 1];
+      }
+      // The first payment is a period from now.
+      return (sum / factor) * scale;
     }
     case "IRR": {
       const payments = numbers(args.slice(0, 1), run, true);
