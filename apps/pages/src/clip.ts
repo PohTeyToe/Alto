@@ -177,7 +177,7 @@ export function mediaIn(text: string): Media | undefined {
     return undefined;
   }
 }
-const CELL_BREAK = /\r\n?|\n/g;
+const CELL_BREAK = /\n/g;
 /** Read escapes in one pass so literal break tags and whitespace references stay text. */
 const cellEscape = (direction: "read" | "write") => (part: string, code: string | undefined, at: number, cell: string) => {
   const value = code ? String.fromCodePoint(Number(code)) : "\n";

@@ -62,7 +62,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
+import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, lineBreaks, LISTS, lookOf, MAX, readEdit, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page, type PageLook } from "../shared/doc";
 import { fromText, isPastedQuote, MEDIA_LINE, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -1441,7 +1441,7 @@ export class Editor {
     const data = e instanceof ClipboardEvent ? e.clipboardData : null;
     const s = $getSelection();
     if (!data || !$isRangeSelection(s)) return false;
-    const text = data.getData("text/plain").replace(/\r\n?/g, "\n");
+    const text = lineBreaks(data.getData("text/plain"));
     const href = /^https?:\/\/\S+$/.test(text.trim()) ? linkOf(text.trim()) : undefined;
     const row = this.#row(s.anchor.getNode());
     if ($isCodeNode(row)) return false;
