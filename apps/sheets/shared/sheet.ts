@@ -1083,6 +1083,24 @@ const areaOf = (n: Node): Range | undefined => (n.k === "range" ? n.g : n.k === 
 /** A sheet's computed values: every cell's, by address (nothing for an empty one). */
 export type Values = (key: string) => Value;
 
+/** A kept result must not retain the evaluator's temporary ranges and text caches. */
+function valuesOf(known: Value[], inputs: (string | undefined)[]) {
+  const valueAt = (r: number, c: number): Value => {
+    if (r < 0 || r >= MAX_ROWS || c < 0 || c >= MAX_COLS) return offSheet(r, c);
+    const i = r * MAX_COLS + c;
+    const v = known[i];
+    if (v !== undefined) return v;
+    const input = inputs[i];
+    // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
+    return input === undefined ? null : (known[i] = literal(input));
+  };
+  const byKey: Values = (key) => {
+    const p = parseAddr(key);
+    return p ? valueAt(p.r, p.c) : null;
+  };
+  return { valueAt, byKey };
+}
+
 /**
  * Computes each formula after the ones it reads, without recursing down long chains. Formulas that read each
  * other in a circle are #REF!, and so is whatever reads them. A range is a step of its own between a formula and
@@ -1114,15 +1132,7 @@ export function evaluate(cells: Cells): Values {
   /** The ranges whose formulas all have their values. */
   const finished = new Set<string>();
 
-  const valueAt = (r: number, c: number): Value => {
-    if (r < 0 || r >= MAX_ROWS || c < 0 || c >= MAX_COLS) return offSheet(r, c);
-    const i = r * MAX_COLS + c;
-    const v = known[i];
-    if (v !== undefined) return v;
-    const input = inputs[i];
-    // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
-    return input === undefined ? null : (known[i] = literal(input));
-  };
+  const { valueAt, byKey } = valuesOf(known, inputs);
   const run: Run = { at: (r, c) => counted(valueAt(r, c), run), uncounted: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), folded: new Map(), branches: new Map(), work: 0 };
 
   const rangeKey = (g: Range) => {
@@ -1212,10 +1222,7 @@ export function evaluate(cells: Cells): Values {
     );
     for (const key of formulas) if (!values.has(key)) settle(key, stopped);
   }
-  return (key: string) => {
-    const p = parseAddr(key);
-    return p ? valueAt(p.r, p.c) : null;
-  };
+  return byKey;
 }
 
 /**
