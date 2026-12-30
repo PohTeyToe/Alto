@@ -93,7 +93,7 @@ import {
   type Values,
 } from "../shared/sheet";
 import { asInput, asText, formatRows, parseRows } from "./csv";
-import { replaying, type Step } from "./history";
+import { createHistory, type Step } from "./history";
 import { TryPanel, useTrying } from "./try";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
@@ -102,8 +102,6 @@ const HEAD_H = 28;
 const HEAD_W = 48;
 /** Rows drawn past the ones in view, each way, so a quick scroll doesn't show them missing. */
 const OVERSCAN = 8;
-/** This person's changes kept to undo. */
-const UNDO_STEPS = 100;
 /** The biggest CSV file an import reads. */
 const MAX_FILE_BYTES = 5_000_000;
 const NONE: Cells = {};
@@ -118,8 +116,6 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-type Outcome = { accepted: boolean; skipped?: boolean; taken?: boolean };
-type UndoPress = Outcome & { cancel: boolean; cancelled?: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; code: string; keyCode: number; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
@@ -284,8 +280,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [view, setView] = useState({ top: 0, height: 800 });
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const undos = useRef<Step[]>([]);
-  const redos = useRef<Step[]>([]);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const copied = useRef<Copied>(undefined);
   /** Where a keyboard move went, for the grid to scroll to. */
@@ -332,18 +326,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   /** The sheet as this page last drew it. */
   const drawn = useRef(state);
   drawn.current = state;
-  /** The changes, undos and redos whose answers are still to come, one behind the other. */
-  const turns = useRef<Promise<unknown>>(Promise.resolve());
-  /** An Undo that finds no step follows the latest unanswered change or Undo. */
-  const pendingOutcome = useRef<Outcome>(undefined);
-  /** Each quick Undo takes one unanswered edit or Redo, even if that change is later refused. */
-  const pendingChanges = useRef<Outcome[]>([]);
-  /** Redo takes the latest unanswered Undo that another Redo hasn't taken. */
-  const pendingUndos = useRef<UndoPress[]>([]);
-  /** Only an immediately following Redo can cancel a cell Undo before it starts. */
-  const queuedUndo = useRef<UndoPress>(undefined);
-  const [refusedSteps] = useState(() => new Set<Step>());
-  const waiting = useRef(0);
 
   /** Whether a restart now would lose something. */
   const unsaved = useRef<() => boolean>(undefined);
@@ -468,44 +450,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     tabFrom.current = undefined;
   };
 
-  /**
-   * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
-   * the file accepted, in the order it did: a change it refuses leaves both as they were.
-   */
-  function inTurn(outcome: Outcome, work: () => Promise<unknown> | undefined) {
-    pendingOutcome.current = outcome;
-    if (!("cancel" in outcome)) pendingChanges.current.push(outcome);
-    waiting.current++;
-    turns.current = turns.current
-      .then(work)
-      .catch((e: unknown) => {
-        if (saidInPanel.current.has(e as object)) return;
-        setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
-        dropped.current = false;
-      })
-      .finally(() => {
-        if (pendingOutcome.current === outcome) pendingOutcome.current = undefined;
-        if (pendingChanges.current[0] === outcome) pendingChanges.current.shift();
-        waiting.current--;
-        redraw();
-      });
-    redraw();
-  }
-
-  /** Keeps the step a change sent just now answers, to undo, once the file has accepted it (`sent` is already on its way). */
-  function track(sent: Promise<Step>) {
-    queuedUndo.current = undefined;
-    const change = { accepted: false };
-    sent.catch(() => undefined);
-    inTurn(change, () =>
-      sent.then((step) => {
-        change.accepted = true;
-        undos.current.push(step);
-        if (undos.current.length > UNDO_STEPS) undos.current.shift();
-        redos.current = [];
-      }),
-    );
-  }
+  const [history] = useState(() =>
+    createHistory(redraw, (e) => {
+      if (saidInPanel.current.has(e as object)) return;
+      setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
+      dropped.current = false;
+    }),
+  );
+  const { track } = history;
 
   /** Sends a change of cells, kept to undo, and answers what the file does; nothing when no cell changes. */
   function perform(changes: Changes) {
@@ -528,83 +480,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     return sent;
   }
 
-  /**
-   * Undo (back) or redo the latest step, in its turn: one command (history.ts), and the step changes lists when the
-   * file has accepted it. Refused, it stays where it is, and the file's sentence says why.
-   */
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
-    const undo: UndoPress | undefined = back ? { cancel: false, accepted: false } : undefined;
-    const outcome: Outcome = undo ?? { accepted: false };
-    // A queued Redo may turn out to have no step. Only its answer tells whether to skip it.
-    const pending = back ? pendingChanges.current.slice() : undefined;
-    const previous = pendingOutcome.current;
-    const pair = back ? undefined : pendingUndos.current.pop();
-    if (pair && pair === queuedUndo.current) pair.cancel = true;
-    queuedUndo.current = undo;
-    inTurn(outcome, () => {
-      if (queuedUndo.current === undo) queuedUndo.current = undefined;
-      const target = pending?.findLast((change) => !change.taken && !change.skipped);
-      if (target) {
-        target.taken = true;
-        if (!target.accepted) return undefined;
-      }
-      if (pair && !pair.accepted) {
-        outcome.accepted = !!pair.cancelled;
-        outcome.skipped = !pair.cancelled;
-        return undefined;
-      }
-      const [from, to] = back ? [undos, redos] : [redos, undos];
-      const step = from.current.at(-1);
-      if (undo?.cancel && step?.kind === "cells") {
-        undo.cancelled = true;
-        return undefined;
-      }
-      const sheet = getState();
-      if (!sheet) return undefined;
-      if (!step) {
-        // Let Redo through after an extra Undo, unless the file refused what it followed.
-        outcome.accepted = previous?.accepted ?? true;
-        outcome.skipped = !back;
-        return undefined;
-      }
-      if (refusedSteps.has(step)) return undefined;
-      const plan = replaying(step, back, sheet);
-      if ("problem" in plan) {
-        // Nothing of the step is left to replay, now or later.
-        from.current.pop();
-        setProblem(plan.problem);
-        return undefined;
-      }
-      if (plan.select) selectRange(plan.select);
-      return plan.run(commands).then(
-        (next) => {
-          from.current = from.current.filter((s) => s !== step);
-          if (next) to.current.push(next);
-          outcome.accepted = true;
-        },
-        (e: unknown) => {
-          // A sort or a row move that the file refuses because of what happened since will be refused every time:
-          // the step goes, so the ones under it can still be reached. Any other refusal may pass, and the step stays.
-          const code = e instanceof StatewireSendError && e.failure.fate === "rejected" ? e.failure.code : undefined;
-          if (step.kind === "cells" || (code !== "changed" && code !== "moved")) {
-            // A press already waiting could drop this step as stale on the updated sheet. Leave it for a fresh press.
-            refusedSteps.add(step);
-            void turns.current.then(() => refusedSteps.delete(step));
-            throw e;
-          }
-          from.current = from.current.filter((s) => s !== step);
-          setProblem(`${errorText(e)} That step is off your ${back ? "undo" : "redo"} list; the ones before it are still there.`);
-        },
-      );
-    });
-    if (undo) {
-      pendingUndos.current.push(undo);
-      // Answers arrive in order. An Undo that Redo hasn't already taken is first in line.
-      void turns.current.then(() => {
-        if (pendingUndos.current[0] === undo) pendingUndos.current.shift();
-      });
-    }
+    history.replay(back, { commands, getState, selectRange, setProblem });
   }
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
@@ -1337,8 +1215,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         left={
           canEdit && (
             <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!undos.current.length && !waiting.current} onClick={() => (replay(true), focusGrid())} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!redos.current.length && !waiting.current} onClick={() => (replay(false), focusGrid())} />
+              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!history.canUndo} onClick={() => (replay(true), focusGrid())} />
+              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!history.canRedo} onClick={() => (replay(false), focusGrid())} />
             </div>
           )
         }
