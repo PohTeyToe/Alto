@@ -49,7 +49,7 @@ export async function whatsNewFile(request: Request, env: Env, key: string): Pro
 /** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
 /** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's release). */
-const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(zip|dmg|json))$/;
+const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(zip|dmg|json|blocks))$/;
 
 /**
  * GET or HEAD of those, for anyone: the download people get, and installed apps' updates. <name>-mac.zip is the newest
@@ -60,6 +60,7 @@ export async function macDownload(request: Request, env: Env, pathname: string):
   const notFound = () => Response.json({ error: "not-found" }, { status: 404 });
   const [, folder, name, app, build, kind] = MAC_FILE.exec(pathname) ?? [];
   if (!folder || !name || MAC_APPS[folder] !== app || (build && kind === "json") || !env.DOWNLOADS) return notFound();
+  if (kind === "blocks" && (!build || app !== "Alto")) return notFound();
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   let file = name;
   if (!build && kind !== "json") {
@@ -77,14 +78,14 @@ export async function macDownload(request: Request, env: Env, pathname: string):
   const object = download === undefined ? await env.DOWNLOADS.head(key) : download;
   if (!object) return notFound();
   const headers = new Headers({
-    "Content-Type": object.httpMetadata?.contentType ?? { json: "application/json", zip: "application/zip", dmg: "application/x-apple-diskimage" }[kind!]!,
+    "Content-Type": object.httpMetadata?.contentType ?? { json: "application/json", blocks: "application/octet-stream", zip: "application/zip", dmg: "application/x-apple-diskimage" }[kind!]!,
     "Content-Length": String(object.size),
     ETag: object.httpEtag,
     // A build's own never change; the newest ones and the manifest do.
     "Cache-Control": build ? "public, max-age=31536000, immutable" : "no-cache",
     "X-Content-Type-Options": "nosniff",
   });
-  if (kind !== "json") headers.set("Content-Disposition", `attachment; filename="${app}.${kind}"`);
+  if (kind === "zip" || kind === "dmg") headers.set("Content-Disposition", `attachment; filename="${app}.${kind}"`);
   if (build) {
     if (!download) return immutableFile(request, env, key, object.size, headers, notFound);
     headers.set("Accept-Ranges", "bytes");
