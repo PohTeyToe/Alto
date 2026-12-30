@@ -885,7 +885,7 @@ async function moveCommand(io: Out, sub: "export" | "import" | "compare" | "move
   };
   if (sub === "export") {
     const written = await exportWorkspace(attachedOr(flag(args, "from")), resolve(need(rest[0], "a folder to export into")), say);
-    return written.drift?.length ? 1 : 0;
+    return written.drift?.length || written.missing?.length ? 1 : 0;
   }
   if (sub === "import") return (await importWorkspace(at(need(flag(args, "to"), "--to <the new, empty workspace's URL>")), resolve(need(rest[0], "the export's folder")), say)) ? 0 : 1;
   if (sub === "compare") return (await compareWorkspaces(at(need(rest[0], "a workspace's URL")), at(need(rest[1], "the other workspace's URL")), say)) ? 0 : 1;

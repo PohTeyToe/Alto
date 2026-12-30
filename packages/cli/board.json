@@ -1,6 +1,6 @@
 {
   "board": "assistant-ui/board packages/cli",
-  "commit": "3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3",
+  "commit": "0a9c25e879f5daf182ff542058058decd21f4c3f",
   "files": {
     "docs/board-cli.md": "09606a1c0e1e9043ff4ac0e0422b0a7d4a484634cd21d39fa921cf81d7c7a2dd",
     "docs/antigravity-integration.md": "a62c7bc13debaa9a1b823a1ef1a910521f10c3ae28dc0acba02e80f8c7e60c81",
@@ -18,7 +18,7 @@
     "src/channel-check.ts": "cae5f498210560b02faccb03768b9aa41b21bcc3c2788c587d5c6497fcba7bde",
     "src/channel-gate.ts": "3b3d1a4eb09083f90c90498b1068af0c42ab50caf725a77705e6eaab9304c5ce",
     "src/channel.ts": "cca9574a4e4fcbe82766a56850f6cc365cfec288781376a72c14c442c40a7c13",
-    "src/cli.ts": "82e369f0081ecd1cf402be6e5c454146d9cc45d0d532724afa87280f84755710",
+    "src/cli.ts": "536ab2ae21368b9b1f8c2a631224113db5a731665cf727c7ba5e327ee7a4179b",
     "src/client.ts": "542368c1f2c68d4d31a25e6e8cc5fd57bbada8fbdc7788f804cd72c587cae2e0",
     "src/codex-app-server.ts": "1cc01e107c33ed98f911c26475b9b5d7519742685803b90067277db315f4d7d1",
     "src/codex-toml.ts": "c7257c4e6cc4fcfcbbfa91bd19505a2a46c48b4690712646521dc92214a4f42d",
@@ -63,7 +63,7 @@
     "src/update.ts": "e65c14e841f123ec5479fde49ad884c6d857bef122742627caaae5e9ac6335d0",
     "src/wake.ts": "d34f573f1048cfcc463dd8af1790a9fb7ab25a462e93902da8f67d5d7a1b8914",
     "src/when.ts": "1fb91960a4b1db67fd19525ebc74e7e0bec9362ffc4fcd2fbdbdae19c4cc5e0e",
-    "src/workspace-move.ts": "d019246a049843f1567945c22f08f17b2adc97832d4e62d3efdc66fb665805b7",
+    "src/workspace-move.ts": "00a198d1597f51b44fdb51d451b2f9290c7cd74a326e067baf35e2c5e1ae632c",
     "src/workspace.ts": "e976bd8f1f91a387a926f74ac80d665a12cd2af41fdb24f5514105df5dd6cd52"
   }
 }
