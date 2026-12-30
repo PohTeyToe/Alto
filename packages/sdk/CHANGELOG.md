@@ -75,7 +75,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   that isn't in the bundle. It packed, and the deploy refused it.
 - `withAlto`: a request whose path ends in a slash reaches a route handler with the params Next gives. `/api/a/b/` gave
   `[...slug]` an empty last segment (`["a", "b", ""]`), and a route with `dynamicParams = false` answered 404 for a path
-  it had generated. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
+  it had generated. If Next packed the answer as a file at `/st/a`, the sandbox also serves it at `/st/a/` after
+  checking for `/st/a/index.html`. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
   It was `[""]`.
 - `alto({ server })`: a server that imports React, or anything else that reads `process.env`, now also works where the
   app's page runs it: on a site that embeds the app, and in a tab of its own. Every route answered 502 there.
