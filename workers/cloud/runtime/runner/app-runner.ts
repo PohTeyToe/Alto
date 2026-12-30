@@ -443,15 +443,16 @@ export class AppRunner extends DurableObject<Env> {
   /** Which of `users` said yes to this app knowing who they are (people.ts); kept here once they have. */
   async #agreed(users: string[]): Promise<Set<string>> {
     const kept = () => this.#kv.get<string[]>("agreed") ?? [];
-    const known = [...(this.#kv.get<string[]>("old-people") ?? []), ...kept()];
-    const ask = users.filter((u) => !known.includes(u));
-    if (!ask.length) return new Set(known);
+    const known = new Set([...(this.#kv.get<string[]>("old-people") ?? []), ...kept()]);
+    const ask = users.filter((u) => !known.has(u));
+    if (!ask.length) return known;
     return this.#naming(ask, (async () => {
       // A store that doesn't answer said no yes.
       const got: Record<string, AppPerson> = await this.#store(this.#meta()!.app).peopleOf(ask).catch(() => ({}));
       const now = ask.filter((u) => got[u]?.agreed);
       if (now.length) this.#kv.put("agreed", [...new Set([...kept(), ...now])]);
-      return new Set([...known, ...now]);
+      for (const u of now) known.add(u);
+      return known;
     })());
   }
 
