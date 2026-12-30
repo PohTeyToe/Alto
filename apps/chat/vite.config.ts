@@ -20,4 +20,4 @@ const csp = {
 };
 
 // The kit's files, which every app it makes starts with.
-export default mergeConfig(staticApp(import.meta.dirname, 10077, { backend: "backend", csp }), { plugins: [appKit()] });
+export default mergeConfig(staticApp(import.meta.dirname, 10077, { csp }), { plugins: [appKit()] });
