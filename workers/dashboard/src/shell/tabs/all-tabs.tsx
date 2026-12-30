@@ -431,7 +431,7 @@ function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; fro
         style={{ aspectRatio: "var(--page-shape)" }}
       >
         {/* A new tab's page or a start page is laid over its card without its wallpaper, which stays behind it (the shell's own). */}
-        {isPagePane(id) ? <Wallpaper /> : front ? null : <TabIcon info={info} name={name} id={id} size={44} />}
+        {isPagePane(id) ? <Wallpaper still /> : front ? null : <TabIcon info={info} name={name} id={id} size={44} />}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>
         <TabIcon info={info} name={name} id={id} size={14} />
