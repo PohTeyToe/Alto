@@ -1,16 +1,8 @@
 // A Markdown heading as plain words, for a title: Markdown's and Slides' pages, and Slides' LiveWorker, which has no
 // document to ask.
-import { characterEntities } from "character-entities";
 import { Parser, TextRenderer, type Lexer } from "marked";
-import { fromTable } from "alto-ui/from-table";
+import { named } from "./named";
 
-/** marked leaves character references as written: by the table, since a LiveWorker has no document. */
-const named = (text: string) =>
-  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (as, ten?: string, hex?: string, name?: string) => {
-    if (name) return fromTable(characterEntities, name) ?? as;
-    const code = ten ? Number(ten) : parseInt(hex!, 16);
-    return code && code <= 0x10ffff ? String.fromCodePoint(code) : as;
-  });
 /** A heading's words, without its marks. In code a character's name stays as it is written. */
 class Words extends TextRenderer {
   text({ text }: { text: string }) {
