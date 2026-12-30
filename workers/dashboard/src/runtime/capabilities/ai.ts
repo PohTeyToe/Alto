@@ -78,6 +78,7 @@ async function modelFor(
   hint: string | undefined,
   meter: ReturnType<typeof callMeter>,
   options: Record<string, unknown>,
+  signal: AbortSignal,
 ): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
   const account = await loadAccount();
   if (account.status === "signed-in") return { model: cloudModel(did, hint) };
@@ -97,7 +98,9 @@ async function modelFor(
   withRefusalFallback(options, id);
   // Last: from here the call goes out.
   meter.hold(held.held, id);
-  let ended = false;
+  // Stopped or closed before that, it has ended already: its fetch never leaves the page, so nothing is held or charged.
+  let ended = signal.aborted;
+  if (ended) release();
   return {
     model,
     end: (answered) => {
@@ -142,7 +145,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       if (!(await allowed())) throw new CapabilityError("denied", "AI is turned off for this app. Turn it on in Alto Settings.");
       const options = sanitizeAiOptions(msg.options);
       const meter = callMeter(options);
-      const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter, options);
+      const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter, options, abort.signal);
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.
       let answered = false;
       // The model called, else the app's: what prices the call for the app until the stream names the one that
