@@ -7,7 +7,7 @@ import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport, unstable_keepUnsent } from "@alto-os/sdk/statewire";
 import { CheckListIcon, File01Icon, Idea01Icon, Luggage01Icon, PencilEdit02Icon, TextCheckIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
-import { isBusy, useAssistant } from "alto-ui/assistant";
+import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
 import { useAssistantLook } from "alto-ui/assistant-look";
 import { copyText } from "alto-ui/clipboard";
 import { canDictate, dictate } from "alto-ui/dictate";
@@ -164,10 +164,11 @@ function Notes({ worker }: { worker: LiveWorker }) {
       ),
     );
   };
+  /** What the assistant wrote, to go with a message about it. */
+  const written = (): Given => ({ type: "text", name: flagged.length > 1 ? `${flagged.length} notes` : flagged[0]!.text.replace(/\s+/g, " ").slice(0, 60), about: { changed: "notes you wrote just now", ids: flagged.map((note) => note.id).join(", ") }, data: flagged.map((note) => note.text).join("\n\n") });
   /** Asks the assistant to write it another way: with those notes, which it may have added since the ones it knows. */
   const rewrite = (words: string) => {
-    const [first] = flagged;
-    assistant.send(words, [{ type: "text", name: flagged.length > 1 ? `${flagged.length} notes` : first!.text.replace(/\s+/g, " ").slice(0, 60), about: { changed: "notes you wrote just now", ids: flagged.map((note) => note.id).join(", ") }, data: flagged.map((note) => note.text).join("\n\n") }]);
+    assistant.send(words, [written()]);
     assistant.set({ open: true, news: false });
   };
 
@@ -277,6 +278,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
           onAsk={rewrite}
           onAccept={() => setFlags(new Map())}
           onProblem={(text) => setToasts([{ id: Date.now(), text, problem: true }])}
+          onRestart={(words) => assistant.draft(words, [written()])}
         />
       )}
       {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} more={more} />}

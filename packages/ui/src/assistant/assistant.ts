@@ -4,7 +4,7 @@
 // about as that is then, so one that fails or is stopped leaves nothing but what it changed, and can be sent again.
 import { alto, CloudError, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
 import { useRef, useSyncExternalStore } from "react";
-import { assistantLook } from "./assistant-look";
+import { assistantLook, setAssistantLook } from "./assistant-look";
 import type { Attached } from "./attach";
 import { ownKept, type Follow, type Own } from "../storage/own-kept";
 
@@ -173,6 +173,12 @@ export abstract class Assistant {
     const files = [...this.#state.files, file];
     if (sizeOf(files) > SAID) throw new Error(`${file.name} is too much for one message. Send the rest first, or attach less.`);
     this.set({ files });
+  }
+
+  /** Puts words with what is written, and what is `given` with them, and opens to go on there: closed, as its card. */
+  draft(words: string, given: Given[]) {
+    if (!this.#state.open) setAssistantLook({ panel: false });
+    this.set({ words: [this.#state.words, words].filter(Boolean).join("\n\n"), files: [...this.#state.files, ...given], open: true, slim: false, news: false });
   }
 
   /** Sends what is written with what is attached, or only these words, with what is `given` with them. One message is answered at a time. */

@@ -12,7 +12,7 @@ export type Asked = { quote: string; ids: string[]; range?: Range };
 const MARK = "asked";
 
 /** `label`: what it is for, which it says while it is empty. `style`: its `top`, and `--x`, the middle it is centred on. `busy`: another message is being answered, and this one waits for that. `onClose`: `back` is for the keyboard, which goes back to the page. `onProblem`: why dictation is over, in words. `onRestart`: the page starts again to have the microphone, with these words in the field, which are its `first` when it is back. */
-export function AskField({ about, first = "", label, busy, style, onAsk, onClose, onProblem, onRestart }: { about?: Asked; first?: string; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void; onRestart?: (words: string) => void }) {
+export function AskField({ about, first = "", label, busy, style, onAsk, onClose, onProblem, onRestart }: { about?: Asked; first?: string; label: string; busy: boolean; style: CSSProperties; onAsk: (words: string) => void; onClose: (back?: boolean) => void; onProblem: (why: string) => void; onRestart: (words: string) => void }) {
   const [words, setWords] = useState(first);
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -46,7 +46,7 @@ export function AskField({ about, first = "", label, busy, style, onAsk, onClose
         write: setWords,
         ended: (why) => (setHearing(undefined), why && onProblem(why)),
         mayRestart: () => !answering.current,
-        onRestart: () => void (form.current && onRestart?.(latest.current)),
+        onRestart: () => void (form.current && onRestart(latest.current)),
       }),
     );
   useEffect(() => () => hearing?.stop(), [hearing]);

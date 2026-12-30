@@ -82,7 +82,7 @@ import { listRow } from "alto-ui/in-time";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { AskField, type Asked } from "alto-ui/ask-field";
 import { Flag } from "alto-ui/flag";
-import { isBusy, useAssistant } from "alto-ui/assistant";
+import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
 import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
 import { commitFirst, composing, shortcutKey } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
@@ -1439,11 +1439,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     setAsking({ quote: (whole ? toPlain(picked) : (selection?.toString() ?? "")).trim(), ids: chosen!.ids, range });
   };
   const putAway = () => (setAsking(undefined), void keptAsking());
-  /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
-  const ask = (words: string, { quote, ids }: Asked = asking!) => {
-    const shown = quote.length > QUOTED ? `${cut(quote, QUOTED)}…` : quote;
+  /** The words a message is about, to go with it. */
+  const quoted = ({ quote, ids }: Asked): Given => {
     const line = quote.replace(/\s+/g, " ");
-    assistant.send(words, [{ type: "text", name: line.length > 60 ? `${cut(line, 60)}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: shown }]);
+    return { type: "text", name: line.length > 60 ? `${cut(line, 60)}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: quote.length > QUOTED ? `${cut(quote, QUOTED)}…` : quote };
+  };
+  /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
+  const ask = (words: string, about: Asked = asking!) => {
+    assistant.send(words, [quoted(about)]);
     // Closed, it opens as its card, as from its button.
     if (!assistant.state.open) setAssistantLook({ panel: false });
     assistant.set({ open: true, news: false });
@@ -1856,6 +1859,11 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const gripped = grip && blocks.find((b) => b.id === grip.id);
   /** What the page is called where a file of it is saved. */
   const named = state.title || "Untitled";
+  /** What the assistant changed and the person hasn't seen to, to ask about: its words, or with none the page's name. */
+  const changed = (): Asked => {
+    const ids = flagged!.runs.flat();
+    return { quote: blocks.flatMap((b) => (ids.includes(b.id) && !SOLIDS.includes(b.kind) ? (CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text))) : [])).join("\n").trim() || named, ids };
+  };
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
   const markdown = (title = named) => {
     const front =
@@ -2526,7 +2534,8 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           }}
           onUndo={() => editor!.refuse()}
           onAccept={() => editor!.accept()}
-          onAsk={(words) => ask(words, { quote: blocks.flatMap((b) => (flagged.runs.flat().includes(b.id) && !SOLIDS.includes(b.kind) ? (CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text))) : [])).join("\n").trim() || named, ids: flagged.runs.flat() })}
+          onAsk={(words) => ask(words, changed())}
+          onRestart={(words) => assistant.draft(words, [quoted(changed())])}
           onProblem={(why) => say(why, true)}
         />
       )}
