@@ -549,7 +549,7 @@ function SeenByRow({ handle, email }: { handle: string; email: string }) {
   const [seen, setSeen] = useState<Awaited<ReturnType<typeof personByHandle>>>();
   useEffect(() => {
     let stale = false;
-    personByHandle(handle).then((p) => !stale && setSeen(p), () => {});
+    personByHandle(`@${handle}`).then((p) => !stale && setSeen(p), () => {});
     return () => void (stale = true);
   }, [handle]);
   if (seen?.handle !== handle) return null;

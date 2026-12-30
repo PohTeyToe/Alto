@@ -19,7 +19,7 @@ import { platformFields } from "../../../../packages/app-bundle/src/swbn/platfor
 import { bundleMcpListingError } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { cleanHandle, HandleError } from "../../../../packages/protocol/src/handles";
+import { cleanHandle, HandleError, typedHandle } from "../../../../packages/protocol/src/handles";
 
 export interface MintEnv extends SealingEnv {
   /** Alto's shell origins (platform/config.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
@@ -340,7 +340,7 @@ async function heldCall(exports: CloudExports, user: string, op: string, i: Reco
     case "key-unshare": {
       let handle: string;
       try {
-        handle = cleanHandle(i.member);
+        handle = typedHandle(i.member);
       } catch {
         throw new MintError("no-person", `Name the person by their handle (@name), not ${JSON.stringify(i.member)}.`, 400);
       }
