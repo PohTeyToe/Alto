@@ -4632,6 +4632,15 @@ export class AppRunner extends DurableObject<Env> {
     return { role, alone };
   }
 
+  /**
+   * Whether nothing here can be another's words: it is `user`'s, theirs alone and always was, and nothing outside sends
+   * into it (a hook's address, a connection). What an app of its own takes in from outside Alto can't know.
+   */
+  async platformAlone(user: string): Promise<boolean> {
+    const others = Object.keys(this.#ever()).some((who) => who !== user);
+    return !others && (await this.platformAssistantLook(user))?.alone === true && this.#kv.get("hook") === undefined && !Object.keys(this.#boundConnections()).length;
+  }
+
   async platformMembers() {
     this.#budget.charge();
     const [owner, roles] = await Promise.all([this.#idOf(this.#meta()!.owner), this.#keyedAsApp(this.#grants().grants)]);

@@ -193,6 +193,8 @@ export interface HostSession {
   writer?: string;
   /** Its agent also uses, or is about to use, a session on its person's own server. */
   placed?: true;
+  /** Its conversation may hold what it read there: nothing of it is sent here any more, for good. */
+  private?: true;
   at: number;
 }
 /**
@@ -700,40 +702,41 @@ export class AgentbaseHost extends DurableObject<Env> {
   #commandAll(ws: WebSocket, id: string) {
     if (this.#sessions()[id]?.state !== "starting") for (const c of this.commands(id)) if (!c.answer || c.answer.state === "waits") this.#command(ws, id, c);
   }
-  /** Has a session's agent leave the server it is on beside Alto's (its person's own): now, or on the host's next connect. It only takes away, so nobody signs it. */
-  leave(owner: string, id: string) {
+  /**
+   * Has a session's agent leave the server it is on beside Alto's (its person's own): now, or on the host's next connect. It
+   * only takes away, so nobody signs it. `mark`: the session's own (setApart); an agent that is on none and never was gives it back.
+   */
+  leave(owner: string, id: string, mark: string) {
     const h = this.#host();
     if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return;
-    this.#kv.put(`apart:${id}`, true);
-    // It is on none: the session was left apart by a word that never got here.
-    if (!this.#mayBePlaced(id)) return this.#backFrom(id);
+    this.#kv.put(`apart:${id}`, mark);
+    if (!this.#mayBePlaced(id)) return this.#notApart(id);
     this.#kv.put(`leave:${id}`, true);
     const ws = this.#socket();
     if (ws) this.#send(ws, { t: "session.unplace", id });
   }
+  /** On its person's own server, or a word that puts it there is on its way. */
   #mayBePlaced(id: string): boolean {
     return !!this.#sessions()[id]?.placed || this.commands(id).some((c) => c.event === PLACE && c.answer?.state !== "received" && c.answer?.state !== "refused");
   }
-  /** The computer said that a session's agent is on no other server, and no word that puts it there is on its way: the session is apart no more. */
-  #backFrom(id: string) {
+  /** Its agent is on no other server, and its conversation saw nothing of one (the computer calls such a one private, for good): the session is apart no more. */
+  #notApart(id: string) {
     const owner = this.#host()?.owner;
-    if (!owner || !this.#kv.get(`apart:${id}`)) return;
-    if (this.#mayBePlaced(id)) return;
+    const mark = this.#kv.get<string>(`apart:${id}`);
+    if (!owner || mark === undefined || this.#mayBePlaced(id) || this.#sessions()[id]?.private) return;
     this.ctx.waitUntil(
       this.ctx.exports.AgentSession.getByName(id)
-        .setApart(owner, false)
+        .notApart(owner, mark)
         .then(() => {
-          // Asked for again meanwhile: that one's own word ends it.
-          if (this.#mayBePlaced(id)) return;
-          this.#kv.delete(`apart:${id}`);
-          this.#kv.delete(`leave:${id}`);
+          // Another `place` since has a mark of its own.
+          if (this.#kv.get(`apart:${id}`) === mark) this.#kv.delete(`apart:${id}`);
         })
         .catch((e: unknown) => log("session-apart-failed", { error: errorKind(e) })),
     );
   }
 
-  /** Takes a command for a session's agent and passes it on: now, once the agent has started, or on the host's next connect. The same one again goes again. */
-  command(owner: string, id: string, c: Pick<SessionCommand, "command" | "event" | "data" | "signature">): boolean | "full" {
+  /** Takes a command for a session's agent (`mark`: a PLACE's, the session's own) and passes it on: now, once the agent has started, or on the host's next connect. The same one again goes again. */
+  command(owner: string, id: string, c: Pick<SessionCommand, "command" | "event" | "data" | "signature">, mark?: string): boolean | "full" {
     const h = this.#host();
     if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return false;
     const all = this.commands(id);
@@ -743,8 +746,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     const kept = (had ? all.map((o) => (o === had ? one : o)) : [...all, one]).slice(-COMMANDS_KEPT);
     if (new TextEncoder().encode(JSON.stringify(kept)).length > COMMANDS_MAX) return "full";
     this.#kv.put(`commands:${id}`, kept);
-    if (c.event === PLACE) {
-      this.#kv.put(`apart:${id}`, true);
+    if (mark !== undefined) {
+      this.#kv.put(`apart:${id}`, mark);
       this.#kv.delete(`leave:${id}`);
     }
     const ws = this.#socket();
@@ -905,7 +908,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       for (const id of Object.keys(this.#sessions())) {
         this.#commandAll(ws, id);
         if (this.#kv.get(`leave:${id}`)) this.#send(ws, { t: "session.unplace", id });
-        this.#backFrom(id);
+        this.#notApart(id);
       }
       ws.serializeAttachment({ hello: true });
       this.#hideAgain.clear();
@@ -920,7 +923,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       if (this.#state(m)) this.#changed();
       // Told to leave before it was there: once more.
       if (m.placed === true && this.#kv.get(`leave:${String(m.id)}`)) this.#send(ws, { t: "session.unplace", id: String(m.id) });
-      this.#backFrom(String(m.id));
+      this.#notApart(String(m.id));
       if (before === "starting") this.#commandAll(ws, String(m.id));
     }
     if (m.t === "session.command") {
@@ -932,7 +935,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       all[at] = answer.state === "waits" ? { ...all[at]!, answer } : { command, event, at: sentAt, answer };
       this.#kv.put(`commands:${id}`, all);
       // Refused, nothing else tells of it: a taken one is told of by the state after it.
-      if (event === PLACE && answer.state === "refused") this.#backFrom(id);
+      if (event === PLACE && answer.state === "refused") this.#notApart(id);
       this.#changed();
     }
     if (m.t === "session.question") {
@@ -1068,7 +1071,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const error = str(m.error, 300);
       const waitsUntil = Date.parse(str(m.waitsUntil, 32) ?? "");
       const writer = str(m.writer, 200);
-      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), ...(writer ? { writer } : {}), ...(m.placed === true ? { placed: true as const } : {}), at: s.at };
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), ...(writer ? { writer } : {}), ...(m.placed === true ? { placed: true as const } : {}), ...(m.private === true ? { private: true as const } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
     return state !== "ended";

@@ -81,9 +81,9 @@ export class AgentSession extends DurableObject<Env> {
         ended: (f, session) => ended(exports, f, session.id),
         turnEnded: (f, session, turn) => turnEnded(exports, f, session, turn),
         alone: (f, owner) => alone(exports, f, owner),
-        leave: async ({ id, owner }) => {
+        leave: async ({ id, owner }, mark) => {
           const placed = await exports.AgentTrace.getByName(id).placement(owner);
-          if (placed) await exports.AgentbaseHost.getByName(placed.host).leave(owner, id);
+          if (placed) await exports.AgentbaseHost.getByName(placed.host).leave(owner, id, mark);
         },
       },
     };
@@ -139,8 +139,11 @@ export class AgentSession extends DurableObject<Env> {
   setPair(user: string, pair: SessionPair | null) {
     return this.#core.setPair(user, pair);
   }
-  setApart(user: string, on: boolean) {
-    return this.#core.setApart(user, on);
+  setApart(user: string, mark: string) {
+    return this.#core.setApart(user, mark);
+  }
+  notApart(user: string, mark: string) {
+    return this.#core.notApart(user, mark);
   }
   setPinned(user: string, on: boolean) {
     return this.#core.setPinned(user, on);
@@ -389,11 +392,11 @@ async function turnEnded(exports: CloudExports, f: OpenFile, session: { id: stri
   await tellRunner(exports, f, (runner) => runner.turnEnded(session.owner, event));
 }
 
-/** Whether `f` is `owner`'s, and nobody else is in it, asked to it, or can open it (AppRunner.platformAssistantLook). */
+/** Whether `f` is `owner`'s, and nobody else is in it, asked to it, can open it or sends words into it (AppRunner.platformAlone). */
 async function alone(exports: CloudExports, f: OpenFile, owner: string): Promise<boolean> {
   const ref = parseLiveWorkerId(f.lw);
   if (!ref || ref.host !== "cloud") return false;
-  return (await twice(() => appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).platformAssistantLook(owner)))?.alone === true;
+  return (await twice(() => appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).platformAlone(owner))) === true;
 }
 
 /** The id `f`'s app knows session `id` by. */
