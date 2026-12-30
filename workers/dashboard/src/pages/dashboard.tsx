@@ -834,15 +834,21 @@ export function Dashboard() {
       {/* The files shown as widgets, themselves: each frame over its widget's card. */}
       <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
       {/* Only with no icon on the page, as aiellie.apps' Apps says it: how one gets
-          here, what makes one, and Browse, which has what was taken off Home. It says an app file
+          here, the store, what makes one, and Browse, which has what was taken off Home. It says an app file
           can be dropped here: the tips' Drop an app file points at it, so it is there for that tip too. */}
       {apps && !waiting && (onPage === 0 || tipShows === "drop") && (
-        // Home with no apps: a line, "Drop an app file here", and Create and Browse under it, in the middle of the
+        // Home with no apps: a line, and the store, Create and Browse under it, in the middle of the
         // whole pane, over it, whatever the grid above takes. Only the row of buttons takes a press, so the ground
         // under the rest is still Home's (a drop, a right-click, the band).
         <div className="home-empty absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center pointer-events-none [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] [&_p]:m-0 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-center [&>div]:gap-2 [&>div]:pointer-events-auto motion-reduce:[animation:none]!">
-          <p>Drop an app file here</p>
+          <p>
+            Add an app<span className="pointer-coarse:hidden">, or drop an app file here</span>
+          </p>
           <div>
+            {/* Where a guest, whose Home starts empty, finds the first one. */}
+            <Button className="min-h-9" onClick={() => navigate(STORE_PATH)}>
+              {storePlace.name}
+            </Button>
             {/* As high as the kit's outline button (.outline-btn). */}
             <Button outlined className={emptyButton} onClick={add.start}>
               Create
