@@ -89,7 +89,7 @@ import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { nameMatch } from "alto-ui/find";
 import { shownInside } from "alto-ui/here";
-import { Avatar, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Notice, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, commenting, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Notice, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import "alto-ui/kit/mark-space";
 import { BgChoice } from "alto-ui/kit/bg-choice";
@@ -409,10 +409,6 @@ function openKept(): Open {
 
 /** A question being written in the Ask AI line, over a start of the page for the microphone. This tab alone has it, until it is read once or the line closes. */
 type KeptAsking = { file: string; first: string; quote: string; ids: string[]; at?: Stretch };
-// A comment being written is only in its field: Alto looks for itself.
-const commenting = () => [...document.querySelectorAll<HTMLTextAreaElement>(".talk-field textarea")].some((field) => field.value.trim());
-/** Before the page starts again for the microphone, which nobody looks at as Alto does before an update: the page's word (Page), and no comment half written. */
-const mayDictate = () => (commenting() ? false : mayRestart());
 const ASKING = "pages.asking";
 /** Keeps it, or with none answers what is kept and drops it. */
 function keptAsking(put?: KeptAsking): KeptAsking | undefined {
@@ -2250,7 +2246,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         placeholder={canEdit ? "Work with this page" : "Ask about this page"}
         useOffers={offers}
         more={more}
-        mayRestart={mayDictate}
+        mayRestart={mayRestart}
       />
       <header className="bar">
         <div className="bar-side">
@@ -2515,14 +2511,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           onUndo={() => editor!.refuse()}
           onAccept={() => editor!.accept()}
           onAsk={(words) => ask(words, changed())}
-          mayRestart={mayDictate}
+          mayRestart={mayRestart}
           onRestart={(words) => assistant.draft(words, [quoted(changed())])}
           onProblem={(why) => say(why, true)}
         />
       )}
 
       <Float show={!!asking && !!askedBox}>
-        {() => <AskField about={asking!} first={asking!.first} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} mayRestart={mayDictate} onRestart={keepAsking} />}
+        {() => <AskField about={asking!} first={asking!.first} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} mayRestart={mayRestart} onRestart={keepAsking} />}
       </Float>
 
       <CalendarPop at={dating} onChange={(day) => held.current?.redate(dating!.anchor, day, sayDay(day))} onClose={() => setDating(undefined)} refocus={() => root.current} />
@@ -2775,6 +2771,7 @@ export function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?:
       const held = b.kind === "media" && files.get(mediaIn(b.text)?.id ?? "");
       return held && held.blob && (held.share !== undefined || held.problem);
     });
+  // A comment being written is only in its field: Alto looks for itself.
   useEffect(() => onRestart(() => (unsent.current || unsaved.size || busy.current || uploading() ? false : commenting() ? undefined : true)), []);
 
   const settled = !!state || connection.degraded;

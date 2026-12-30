@@ -9,6 +9,7 @@ import { Confirm } from "./dialog";
 import { TooLong } from "./field";
 import { IconButton } from "./icon-button";
 import { Item, Menu, Pop } from "./menu";
+import { TALK_FIELD } from "./commenting";
 import "./comments.css";
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -61,7 +62,7 @@ export function CommentField({ label, was = "", focus, most, onSend, onCancel }:
     setText("");
   };
   return (
-    <form className="talk-field" onSubmit={send}>
+    <form className={TALK_FIELD} onSubmit={send}>
       <textarea
         ref={field}
         rows={1}

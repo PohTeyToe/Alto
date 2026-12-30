@@ -11,6 +11,7 @@ import { AntigravityLogo, ClaudeCodeLogo, ClaudeLogo, CodexLogo, OpenaiLogo } fr
 import { fromTable } from "alto-ui/from-table";
 import { useBoxOf } from "./mine";
 import { useDictation } from "./dictation";
+import type { MayRestart } from "alto-ui/dictate";
 import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -83,8 +84,8 @@ const Wait = () => (
 export const Silent = ({ host }: { host: Host }) => <Notice tone="warning" title={`${host.name} can't be read right now`} action={{ label: "Try again", run: askRefusedAgain }}>It is online, but doesn't answer Chat.</Notice>;
 
 /** A conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
-export const Watch = ({ host, thread, onProblem, mayRestart, ...rest }: { host: Host; thread: string } & Elsewhere & Asking) => (
-  <Watched host={host} now={useThread(host.id, thread)} box={useBox({ host, thread, onProblem, mayRestart })} onProblem={onProblem} {...rest} />
+export const Watch = ({ host, thread, onProblem, mayRestart, answering, ...rest }: { host: Host; thread: string } & Elsewhere & Asking) => (
+  <Watched host={host} now={useThread(host.id, thread)} box={useBox({ host, thread, onProblem, mayRestart, answering })} onProblem={onProblem} {...rest} />
 );
 
 /** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
@@ -98,8 +99,8 @@ export const starIcon = (f: Favorite): AnyIcon => (f.place === BROWSER.id ? (f.p
 
 /** Says what went wrong, in words for the person. */
 type Told = (problem: string) => void;
-/** `mayRestart`: whether the page may start again now, as the first dictation has it do. */
-type Asking = { onProblem: Told; mayRestart: () => boolean };
+/** `mayRestart`, `answering`: the kit's dictate's, for the start of the page its first yes to the microphone takes. */
+type Asking = { onProblem: Told; mayRestart: MayRestart; answering: () => boolean };
 
 /** An agent's mark: its own where the kit has it. */
 const MARKS: Record<string, AnyIcon> = { "claude-code": ClaudeCodeLogo, codex: CodexLogo, "antigravity-cli": AntigravityLogo };

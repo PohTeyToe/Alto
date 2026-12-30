@@ -29,6 +29,7 @@ import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { leaves, look, mine, mineIs } from "./mine";
 import { keptOver } from "./over-restart";
 import { useDictation } from "./dictation";
+import type { MayRestart } from "alto-ui/dictate";
 import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { addKey, askForKey, KEYS_PAGE, useKeyNeeded } from "./key";
@@ -911,10 +912,11 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     return { ...(!loading && { chats: state.chats.filter((c) => !c.archived).map(({ id, title, at, pinned, forked }) => ({ id, title, at, ...(pinned && { pinned }), ...(forked && { forked }), ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
-  /** Whether the page may start again now: no answer is being written, and no file waits in a box. */
-  const mayRestart = () => !Object.keys(now.current.runs).length && !holdsFiles();
+  /** Before the page starts again for the microphone: an answer being written is cut by it, and a file in a box is only here until it is sent or taken out. */
+  const midAnswer = () => Object.keys(now.current.runs).length > 0;
+  const mayRestart = () => (holdsFiles() ? ("unsent" as const) : undefined);
   const composer = canEdit && !reading && (
-    <Composer known={known} key={`${boxes} ${backs[fresh ? "new" : open!]} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={mayRestart} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
+    <Composer known={known} key={`${boxes} ${backs[fresh ? "new" : open!]} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={mayRestart} answering={midAnswer} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
   );
   return (
     <>
@@ -925,7 +927,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {watching && watched ? (
-            <Watch key={`${watching.id} ${watched.thread}`} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} mayRestart={mayRestart} {...stars} />
+            <Watch key={`${watching.id} ${watched.thread}`} host={watching} thread={watched.thread} hosts={hosts.length > 0 ? hosts : undefined} onElsewhere={hosts.length > 0 ? startOn : undefined} onProblem={told} mayRestart={mayRestart} answering={midAnswer} {...stars} />
           ) : reading ? (
             <>
               <Thread
@@ -1627,7 +1629,7 @@ function atEnd(box: TagBox) {
 /** What this browser has to pick from: Claude's models, and ChatGPT's while an app holds the AI gateway role (models.ts). */
 const ownModels = (gateway: boolean | undefined): Provider[] => [{ id: "claude", name: "Claude", icon: ClaudeLogo, models: CLAUDE_MODELS.map((m) => ({ ...m, about: m.description })) }, ...(gateway ? [{ id: "openai", name: "ChatGPT, with AI Gateway", icon: OpenaiLogo, models: GPT_MODELS.map((m) => ({ ...m, about: "With AI Gateway" })) }] : [])];
 
-function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, needsKey, onBefore, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor, offers }: Stars & {
+function Composer({ known, chat, empty, onWriting, running, waiting, model, gateway, onModel, needsKey, onBefore, onSend, onStop, onProblem, mayRestart, answering, quote, onQuoted, about, chats, read, places, onPlace, onElsewhere, host, onStarted, onTold, favorites, onFavor, offers }: Stars & {
   /** The computer a new conversation is to run on, in place of this browser: the same box starts an agent there, with the words in it alone. */
   host?: Host;
   onStarted: (thread: string) => void;
@@ -1658,7 +1660,8 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   onStop: () => void;
   onProblem: (e: unknown) => void;
   /** Whether the page may start again now: no answer is being written. */
-  mayRestart: () => boolean;
+  mayRestart: MayRestart;
+  answering: () => boolean;
   /** What is selected in the app in front; it goes along with a message, unless the person takes it off. */
   quote: EmbeddedSelection | null;
   /** It went along or was taken off, or is back as the message couldn't be kept. */
@@ -1731,7 +1734,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
     name([{ name: own, link }, ...named.filter((n) => n.name !== own)]);
     sign.put(`${own} `);
   };
-  const { listening, onDictate, drop: hush } = useDictation({ into: () => box.current!, write: type, at: () => ({ host: host?.id, pick: hostPick }), mayRestart, onProblem: (problem) => onProblem(new Error(problem)) });
+  const { listening, onDictate, drop: hush } = useDictation({ into: () => box.current!, write: type, at: () => ({ host: host?.id, pick: hostPick }), mayRestart, answering, onProblem: (problem) => onProblem(new Error(problem)) });
   /** The conversations that are linked are being read, or Alto asks for the AI key. The box keeps its words until that is done, and can't be changed. */
   const [reading, setReading] = useState(false);
   const refocus = useRef(false);

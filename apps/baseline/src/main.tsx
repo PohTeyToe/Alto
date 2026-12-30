@@ -11,7 +11,7 @@ import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
 import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
 import { useAssistantLook } from "alto-ui/assistant-look";
 import { copyText } from "alto-ui/clipboard";
-import { canDictate, dictate, type MayRestart } from "alto-ui/dictate";
+import { canDictate, dictate } from "alto-ui/dictate";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Flag } from "alto-ui/flag";
 import { useHere, useProfiles } from "alto-ui/here";
@@ -200,14 +200,14 @@ function Notes({ worker }: { worker: LiveWorker }) {
       setHearing(undefined);
       if (why) setToasts([{ id: Date.now(), text: why, problem: true }]);
     };
-    setHearing(dictate({ into, write, ended, mayRestart }));
+    setHearing(dictate({ into, write, ended, mayRestart, answering: () => assistant.busy }));
   };
 
   /** The picks on their way. */
   const sending = useRef(new Set<string>()).current;
   // A picture on its way is only here (a change the file hasn't taken is kept, unstable_keepUnsent): Alto waits with a
   // new build, and Dictate with the restart its first yes to the microphone takes.
-  const mayRestart = useRef<MayRestart>(() => (sending.size || putting.size ? false : undefined)).current;
+  const mayRestart = useRef(() => (sending.size || putting.size ? false : undefined)).current;
   useEffect(() => alto.onRestart(mayRestart), []);
   /**
    * A new note for each picture of a pick, with nothing said on it yet: what one alone says is written next. The same pick
