@@ -22,14 +22,14 @@ const asking = new Set<string>();
 const listed = (names: string[], more: string) => (names.length === 1 ? names[0]! : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} more ${more}`);
 
 /**
- * What the question says. `unsent`: the tabs, by name, whose page sent something that no host has taken yet. `notNow`:
- * the apps that say "not now" and have nothing unsent, which says nothing of what is saved.
+ * What the question says, each tab by name. `unsent`: those whose page sent something that no host has taken yet.
+ * `notNow`: those whose app says "not now" and that have nothing unsent, which says nothing of what is saved.
  */
 function question(unsent: string[], notNow: string[]): Parameters<typeof askSure>[0] {
   const one = unsent.length + notNow.length === 1;
   const text = [
     unsent.length > 0 && `Your last changes in ${listed(unsent, "tabs")} aren't saved yet. If you close ${unsent.length === 1 ? "it" : "them"} now, they may be lost.`,
-    notNow.length > 0 && `${listed(notNow, "apps")} ${notNow.length === 1 ? "isn't" : "aren't"} finished yet.`,
+    notNow.length > 0 && `${listed(notNow, "tabs")} ${notNow.length === 1 ? "isn't" : "aren't"} finished yet.`,
   ];
   const title = unsent.length ? (one ? `Close ${unsent[0]} without saving?` : "Close without saving?") : one ? `Close ${notNow[0]} now?` : "Close these tabs now?";
   return { title, text: text.filter(Boolean).join(" "), action: "Close anyway" };
@@ -42,9 +42,9 @@ export async function mayClose(ids: readonly string[]): Promise<string[]> {
   try {
     const work = await Promise.all(mine.map((id) => Promise.all((framesOf.get(id)?.() ?? []).map((f) => workOfPage(f, CLOSE_MS)))));
     const unsent = mine.filter((_, i) => work[i]!.some((w) => w.unsent)).map((id) => getTabInfo(id)?.name ?? "a tab");
-    const notNow = mine.filter((_, i) => !work[i]!.some((w) => w.unsent) && work[i]!.some((w) => w.notNow)).map((id) => getTabInfo(id)?.app?.name ?? getTabInfo(id)?.name ?? "An app");
+    const notNow = mine.filter((_, i) => !work[i]!.some((w) => w.unsent) && work[i]!.some((w) => w.notNow)).map((id) => getTabInfo(id)?.name ?? "A tab");
     if (!unsent.length && !notNow.length) return mine;
-    return (await askSure(question(unsent, [...new Set(notNow)]))) ? mine : [];
+    return (await askSure(question(unsent, notNow))) ? mine : [];
   } catch {
     // The look itself failed: nothing holds a tab.
     return mine;
