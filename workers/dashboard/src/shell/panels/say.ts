@@ -2,18 +2,39 @@
 export const SAY = "alto:say";
 
 type Word = { text: string; problem: boolean };
-/** The last one nobody heard: said as the page starts, before its toasts are there (said.tsx), which take it as they come. The one place that holds it, for an app by itself too (mini/wanted.ts). */
-let unheard: Word | undefined;
-export const takeUnheard = (): Word | undefined => {
-  const it = unheard;
-  unheard = undefined;
-  return it;
-};
+/**
+ * What nobody heard yet, said before the page's toasts are there (said.tsx): the last word, and what is going on. The one place
+ * that holds it, for an app by itself too (mini/wanted.ts).
+ */
+let word: Word | undefined;
+let goings: Going[] = [];
+/** Tells `type` to who listens (hearSaid). False: nobody does yet. */
+const heard = (type: string, detail: Word | Going): boolean => !window.dispatchEvent(new CustomEvent(type, { detail, cancelable: true }));
 
 export function say(text: string, problem = false): void {
-  const word: Word = { text, problem };
-  // The toasts prevent it: heard.
-  if (window.dispatchEvent(new CustomEvent(SAY, { detail: word, cancelable: true }))) unheard = word;
+  const it: Word = { text, problem };
+  if (!heard(SAY, it)) word = it;
+}
+
+/** The toasts hear each word from here on, and each thing that goes on until it is over (`onGoing` answers how its toast goes), with what waited for them. Answers how to stop. */
+export function hearSaid(onWord: (it: Word) => void, onGoing: (it: Going) => () => void): () => void {
+  const begin = (it: Going) => {
+    // Over before anybody saw it.
+    if (it.signal.aborted) return;
+    it.signal.addEventListener("abort", onGoing(it));
+  };
+  const said = (e: Event) => (e.preventDefault(), onWord((e as CustomEvent<Word>).detail));
+  const goes = (e: Event) => (e.preventDefault(), begin((e as CustomEvent<Going>).detail));
+  window.addEventListener(SAY, said);
+  window.addEventListener(SAY_WHILE, goes);
+  if (word) onWord(word);
+  goings.forEach(begin);
+  word = undefined;
+  goings = [];
+  return () => {
+    window.removeEventListener(SAY, said);
+    window.removeEventListener(SAY_WHILE, goes);
+  };
 }
 
 /** Says what went wrong. */
@@ -29,6 +50,7 @@ export interface Going {
 
 export function sayWhile(text: string, cancel?: () => void): () => void {
   const over = new AbortController();
-  window.dispatchEvent(new CustomEvent<Going>(SAY_WHILE, { detail: { text, cancel, signal: over.signal } }));
+  const it: Going = { text, cancel, signal: over.signal };
+  if (!heard(SAY_WHILE, it)) goings.push(it);
   return () => over.abort();
 }
