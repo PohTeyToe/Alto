@@ -198,21 +198,51 @@ function answerUnsaved(): void {
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
 const OTHERS_MS = 5_000;
+/** Kept in this tab as it signs out by another's press with something unsaved: the next page says so, and not whose or what. */
+const LOST = "alto-signed-out-unsaved";
+const lost = (is?: boolean): boolean => {
+  try {
+    if (is) sessionStorage.setItem(LOST, "1");
+    else if (is === false) sessionStorage.removeItem(LOST);
+    return sessionStorage.getItem(LOST) !== null;
+  } catch {
+    return false;
+  }
+};
 /** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. */
 export function watchSignOut(): void {
   keepAhead();
   answerUnsaved();
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let before = lost();
+  // Another tab's sign-out is due, and this one's follows: until then what the apps here hold may still be saved.
+  let last: object | undefined;
+  const callLast = () => {
+    if (last) return;
+    const mine = (last = {});
+    lost(true);
+    void import("./left-in-apps").then((m) => m.lastCall(() => leaves || last !== mine, (all) => lost(!all))).catch(() => {});
+  };
   const look = () => {
     clearTimeout(timer);
     const now = personNow();
     const it = signOutNoted();
+    // The page before this one, in this tab, signed out so. Somebody who is signed in by now doesn't hear of it.
+    if (before && now !== undefined && (now ? it?.user !== now : document.visibilityState === "visible")) {
+      before = false;
+      lost(false);
+      if (!now) say("You were signed out while changes in an open app weren't saved. They may be lost.", true);
+    }
+    // Taken back, or this page wasn't the one to go: what is here still is.
+    if (last && !leaves && it?.user !== now) (last = undefined), lost(false);
     if (!it || now === undefined) return;
     // They are signed out, or somebody else is here.
     if (it.user !== now) return void (accountNow().status !== "unavailable" && noteSigningOut(undefined));
     const left = it.by + (notedHere() || it.by <= began ? 0 : OTHERS_MS) - Date.now();
-    if (left > 0) return void (timer = setTimeout(look, left));
+    const due = it.by - Date.now();
+    if (left > 0 && due <= 0) callLast();
+    if (left > 0) return void (timer = setTimeout(look, due > 0 ? due : left));
     if (accountNow().status === "signed-in" && !leaves) signOut();
   };
   look();
