@@ -33,7 +33,7 @@ const MAX_ON_DEMAND = 4;
 const FOLLOW_MS = 30_000;
 const NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
-export interface ServeOptions {
+interface ServeOptions {
   port: number;
   /** The agents' stores. */
   stores: Stores;

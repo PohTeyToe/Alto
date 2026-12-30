@@ -113,7 +113,7 @@ export function traceHandler(trace: Trace, { viewer, fonts, allowedOrigins }: { 
 }
 
 /** Only this machine's names for `port` pass (DNS rebinding), and only its own pages' origins. */
-export function localOnly(port: number, handler: (request: Request) => Promise<Response>) {
+function localOnly(port: number, handler: (request: Request) => Promise<Response>) {
   const origins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   return {
@@ -135,7 +135,7 @@ export async function listenLocal(port: number, handler: (request: Request) => P
   return { url: local.origins[0]!, origins: local.origins, close: listening.close };
 }
 
-export interface Listening {
+interface Listening {
   url: string;
   token: string;
   close(): Promise<void>;

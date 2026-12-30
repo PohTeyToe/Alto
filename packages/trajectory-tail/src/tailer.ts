@@ -23,7 +23,7 @@ const PARALLEL = 4;
 const BACKOFF = 1000;
 const BACKOFF_MAX = 60_000;
 
-export interface TailerOptions {
+interface TailerOptions {
   /** The host's URL, and its bearer token for POST /files. */
   url: string;
   token: string;
