@@ -94,7 +94,8 @@ After a space, only proper fractions with no leading zeros and a denominator of 
 join the preceding number. For example, `365 24/7` gives `365` and `24/7`.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
-It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
+The same hyphens work in timestamps and phone numbers such as `+44 20 7946‐0958`.
+It keeps a timestamp such as `2026‑12‑20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
 In `800‐1 500 €` and `1 200‑1 500 €`, both amounts and the currency symbol form one item.
