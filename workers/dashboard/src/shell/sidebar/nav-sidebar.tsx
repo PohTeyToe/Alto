@@ -262,7 +262,7 @@ function NavMenu({ onHome, onClose, onNew, onPage }: { onHome: boolean; onClose:
         </a>
         {pages.first.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href, () => onPage(p.href))}>
-            {p.name}
+            <FileName name={p.name} ours={!p.picked} />
           </a>
         ))}
         {/* What a fold has is the kit's sidebar rows, at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu, or folds rows, isn't one, nor is Show more, which keeps its press to itself. */}
@@ -346,7 +346,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
           </SidebarItem>
           {pages.first.map((p) => (
             <SidebarItem key={p.href} media={p.media} selected={p.selected} preview={rowPicture(p)} {...to(p.href, () => onPage(p.href))}>
-              {p.name}
+              <FileName name={p.name} ours={!p.picked} />
             </SidebarItem>
           ))}
         </>
