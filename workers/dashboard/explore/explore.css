@@ -155,7 +155,7 @@ main {
   flex-direction: column;
   gap: var(--space-32);
   width: 100%;
-  max-width: 1008px;
+  max-width: 1152px;
   margin: 0 auto;
   padding: var(--space-48) var(--space-24) 96px;
   color: var(--ink);

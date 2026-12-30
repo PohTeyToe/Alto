@@ -1,0 +1,745 @@
+/* The cards at Explore's top, in the kit's tokens. Of the kit's page styles, which .ex-today has as if it were a page, it is only a row here. */
+.ex-explore > .ex-today {
+  --pad: var(--ex-pad);
+  --gap: 16px;
+  --card: 304px;
+  --spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  container-type: inline-size;
+  position: relative;
+  height: auto;
+  overflow: visible;
+  background: none;
+  color-scheme: light;
+}
+[data-theme="dark"] .ex-explore > .ex-today {
+  color-scheme: dark;
+}
+/* It runs past the page's column to the window's edges (--room is what there is between them), where the cards at the sides
+   fade out. Where all three fit they fill the column. */
+.ex-today > .today-row.is-x {
+  --edge: calc((var(--room, 100cqw) - 100cqw) / 2);
+  margin: -16px calc((100% - var(--room, 100%)) / 2) -24px;
+  scroll-snap-type: x mandatory;
+  mask-image: linear-gradient(to right, transparent, #000 calc(var(--before, 0px) * var(--fade, 1)), #000 calc(100% - var(--after, 0px) * var(--fade, 1)), transparent);
+}
+.ex-today > .today-row.is-x > div {
+  gap: var(--gap);
+  box-sizing: border-box;
+  width: max(100%, calc(3 * var(--card) + 2 * var(--gap) + 2 * var(--edge)));
+  padding: 16px var(--edge) 24px;
+}
+/* Its buttons, each there only while it leads somewhere. */
+.ex-today > .today-step {
+  position: absolute;
+  top: calc(50% - 20px);
+  left: calc((100% - var(--room, 100%)) / 2 + 20px);
+  z-index: 2;
+  transition: opacity 150ms ease-out, visibility 150ms;
+}
+.ex-today > .today-step.is-next {
+  right: calc((100% - var(--room, 100%)) / 2 + 20px);
+  left: auto;
+}
+.ex-today > .today-step.is-off {
+  visibility: hidden;
+  opacity: 0;
+}
+.ex-today > .today-step > .ib {
+  width: 40px;
+  height: 40px;
+  border-radius: inherit;
+  background: none;
+}
+/* A finger swipes. */
+@media (hover: none) {
+  .ex-today > .today-step {
+    display: none;
+  }
+}
+
+/* A card: a picture, a line about it, and a foot with its button at the end. All three have the same heights, and what is
+   on them stands 20px from the sides. */
+.today-card {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 var(--card);
+  overflow: hidden;
+  box-sizing: border-box;
+  height: 358px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  scroll-snap-align: center;
+}
+.today-card .today-press {
+  position: absolute;
+  inset: 0;
+  transition: background-color 150ms ease-out;
+}
+.today-card .today-press:focus-visible {
+  background: var(--hover);
+}
+/* The picture lets a press through to the card, but for what works in it. */
+.today-art {
+  position: absolute;
+  inset: 0 0 128px;
+  pointer-events: none;
+}
+.today-art :is(button, input) {
+  pointer-events: auto;
+}
+.today-words {
+  position: absolute;
+  inset: auto 20px 66px;
+  pointer-events: none;
+}
+.today-words > span {
+  color: var(--ink-2);
+}
+.today-words > h2 {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: -0.4px;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: today-in 350ms var(--ease);
+}
+.today-card > footer {
+  position: absolute;
+  inset: auto 20px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  pointer-events: none;
+}
+.today-card > footer > div:not(.today-glass) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.today-card > footer > div:not(.today-glass) > * {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-card > footer > div:not(.today-glass) > small {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* The kit's glass, as Registry has it, with blue on it. */
+.today-glass {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+}
+.today-glass > span {
+  position: absolute;
+  z-index: -1;
+  top: -12px;
+  right: -9px;
+  width: 34px;
+  height: 34px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.today-card .today-open {
+  display: block;
+  padding: 5px 14px;
+  border-radius: inherit;
+  background: none;
+  color: light-dark(#0066cc, #6cb6ff);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.today-card .today-open:disabled {
+  opacity: 0.5;
+}
+
+/* App of the day: a small look at the app on a quiet ground, and what was asked of it over its corner, within it. */
+.today-ground {
+  overflow: hidden;
+  height: 222px;
+  margin: 8px 8px 0;
+  border-radius: 16px;
+  background: var(--hover);
+}
+.today-app {
+  overflow: hidden;
+  width: min(230px, 100% - 14px);
+  height: 180px;
+  margin: 9.6px 0 0 9.6px;
+  zoom: 1.25;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px light-dark(#00000014, #ffffff2e), 0 6px 20px light-dark(#00000014, #00000066);
+  animation: today-lands 600ms var(--spring) backwards;
+}
+.today-app > header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px 0 8px;
+  border-bottom: 0.5px solid var(--line-2);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+}
+.today-app > header > i {
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: 9px;
+  font-style: normal;
+}
+.today-app > div {
+  position: relative;
+  height: 154px;
+}
+.today-front {
+  position: absolute;
+  right: 16.7px;
+  bottom: 10px;
+  zoom: 1.2;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 172px;
+  min-height: 62px;
+  padding: 9px 8px 8px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px light-dark(#00000018, #ffffff2e), 0 8px 24px light-dark(#0000001f, #00000066);
+  font-size: 11.5px;
+  line-height: 15px;
+  animation: today-lands 600ms 120ms var(--spring) backwards;
+}
+.today-front > p {
+  flex: 1;
+  align-self: flex-start;
+}
+.today-front > p > * {
+  animation: today-fade 200ms calc(300ms + var(--i) * 45ms) ease-out backwards;
+}
+.today-front > p > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+.today-card .today-front > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  transition: scale 300ms var(--spring);
+}
+.today-card .today-front > button:is(:hover, :focus-visible) {
+  scale: 1.1;
+}
+.today-card .today-front > button:active {
+  scale: 0.9;
+}
+
+/* Canvas. Its paper is as light in the dark. */
+.today-board {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--line-2) 0.7px, transparent 1px) 0 0 / 11px 11px;
+}
+.today-board > span {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  box-sizing: border-box;
+  width: 48px;
+  height: 44px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #ffeea5;
+  color: #171717;
+  font-size: 9.5px;
+  line-height: 12px;
+  animation: today-pop 400ms 650ms var(--spring) backwards;
+}
+.today-board > span:nth-child(2) {
+  top: 6px;
+  left: 116px;
+  background: #c4e3fb;
+  animation-delay: 850ms;
+}
+.today-board > span:nth-child(3) {
+  top: 64px;
+  left: 28px;
+  background: #cdeccf;
+  animation-delay: 1050ms;
+}
+.today-board > svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 220px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2;
+  animation: today-fade 400ms 1250ms ease-out backwards;
+}
+
+/* Pages. */
+.today-page {
+  display: grid;
+  justify-items: start;
+  padding: 9px 12px;
+}
+.today-page > strong {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+  line-height: 18px;
+}
+.today-card .today-page > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 19px;
+  font-size: 10.5px;
+  line-height: 14px;
+}
+.today-page > * {
+  animation: today-in 350ms 650ms var(--ease) backwards;
+}
+.today-page > :nth-child(2) {
+  animation-delay: 770ms;
+}
+.today-page > :nth-child(3) {
+  animation-delay: 890ms;
+}
+.today-page > :nth-child(4) {
+  animation-delay: 1010ms;
+}
+.today-page > button > i {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink-3);
+  border-radius: 4px;
+}
+.today-page > button[aria-checked="true"] {
+  color: var(--ink-2);
+}
+.today-page > button[aria-checked="true"] > i {
+  border-color: var(--color);
+  background: var(--color);
+  color: #ffffff;
+}
+
+/* Images: it comes into focus, as one does there. */
+.today-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 57%;
+  animation: today-focus 900ms 650ms ease-out backwards;
+}
+
+/* Sheets: its numbers follow the slider. */
+.today-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+}
+.today-sheet :is(th, td) {
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 6px;
+  border: 0.5px solid var(--line-2);
+  border-inline-start: 0;
+  font-weight: 400;
+  text-align: end;
+}
+.today-sheet td:nth-child(2) {
+  text-align: start;
+}
+.today-sheet th {
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 8.5px;
+  text-align: center;
+}
+.today-sheet thead th {
+  height: 12px;
+  border-top: 0;
+}
+.today-sheet th:first-child {
+  width: 20px;
+}
+.today-sheet tbody tr:is(:first-child, :last-child) td {
+  font-weight: 400;
+}
+.today-sheet tr:last-child td:last-child {
+  outline: 1.5px solid var(--color);
+  outline-offset: -1px;
+}
+/* Under the totals it changes. */
+.today-front:has(.today-try) {
+  min-height: 46px;
+  padding-block: 5px;
+}
+.today-try {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  gap: 1px 6px;
+  align-self: center;
+  padding-inline-end: 4px;
+}
+.today-try > output {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.today-try > input {
+  grid-column: span 2;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  outline: none;
+  background: linear-gradient(to right, var(--color) calc(9px + (100% - 18px) * var(--at)), var(--press) 0) center / 100% 6px no-repeat;
+  border-radius: 999px;
+  appearance: none;
+  cursor: grab;
+  touch-action: none;
+}
+.today-try > input::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #00000026, 0 2px 6px #00000033;
+  appearance: none;
+}
+.today-try > input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #00000026, 0 2px 6px #00000033;
+}
+
+/* Design: two artboards, one with something selected. */
+.today-boards {
+  position: absolute;
+  inset: 0;
+  background: var(--hover);
+}
+.today-boards > div {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  box-sizing: border-box;
+  width: 80px;
+  height: 130px;
+  padding: 9px 8px;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #171717;
+  box-shadow: 0 1px 4px #0000001a;
+  animation: today-pop 400ms 650ms var(--spring) backwards;
+}
+.today-boards > div:last-child {
+  left: 110px;
+  animation-delay: 850ms;
+}
+.today-boards strong {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 12px;
+}
+.today-boards > div:first-child > strong {
+  outline: 1px solid #1f8ae6;
+  outline-offset: 2px;
+}
+.today-boards i {
+  height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f7c98b, #e08a4f);
+}
+.today-boards > div:last-child > i {
+  height: 13px;
+  background: #f3f3f3;
+}
+.today-boards b {
+  padding: 3px 0;
+  border-radius: 999px;
+  background: var(--color);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 12px;
+  text-align: center;
+}
+
+/* What is Alto: a moving cover, and on it what the words say. */
+.today-cover {
+  position: relative;
+  overflow: hidden;
+  height: 222px;
+  margin: 8px 8px 0;
+  border-radius: 16px;
+  background: var(--hover);
+}
+/* Its colors only as a tint. */
+.today-cover > :first-child {
+  opacity: 0.3;
+}
+.today-cover > * {
+  animation: today-fade 450ms ease-out;
+}
+.today-cover > div:last-child {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  zoom: 1.12;
+  animation: today-pop 500ms 100ms var(--spring) backwards;
+}
+.today-chip,
+.today-window {
+  background: var(--surface);
+  box-shadow: 0 6px 20px #00000024;
+}
+.today-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.today-window {
+  overflow: hidden;
+  border-radius: 14px;
+}
+/* Its bar, with a tab. */
+.today-window > i {
+  display: block;
+  width: 44px;
+  height: 6px;
+  margin: 10px 12px 0;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.today-window > p {
+  display: flex;
+  gap: 14px;
+  padding: 14px 18px 18px;
+}
+
+/* Make your own: what was asked for, and the small app it became, which works, behind it. It is
+   in grays, with one blue for what is picked. */
+.today-made {
+  --color: light-dark(#5b93d6, #5b8fcc);
+}
+.today-made .today-front {
+  width: 200px;
+}
+.today-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  animation: today-in 350ms 650ms var(--ease) backwards;
+}
+.today-side {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.today-side > small {
+  color: var(--ink-2);
+  font-size: 9.5px;
+  line-height: 12px;
+}
+.today-side > strong {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+}
+.today-side > div {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.today-card .today-side > div > button {
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: 9.5px;
+  font-weight: 400;
+  line-height: 19px;
+  transition: background-color 200ms ease-out, opacity 200ms ease-out;
+}
+.today-card .today-side > div > button:is(:hover, :focus-visible) {
+  background: var(--press);
+}
+.today-card .today-side > div > button[aria-pressed="false"] {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+.today-ring {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  rotate: -90deg;
+}
+.today-ring > circle {
+  fill: none;
+  stroke: var(--hover);
+  stroke-width: 9;
+}
+.today-ring > circle + circle {
+  stroke: color-mix(in srgb, var(--ink) var(--much), var(--surface));
+  transition: stroke-dasharray 400ms var(--ease), stroke-dashoffset 400ms var(--ease), opacity 200ms ease-out;
+}
+.today-ring > circle:nth-child(2) {
+  stroke: var(--color);
+}
+.today-poll,
+.today-habits {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+/* A place, on as much of its color as it has of the votes. */
+.today-card .today-poll > button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--hover);
+  font-size: 9.5px;
+  line-height: 12px;
+}
+.today-poll > button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--press);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 400ms var(--ease), background-color 200ms ease-out;
+}
+.today-poll > button[aria-pressed="true"]::before {
+  background: color-mix(in srgb, var(--color) 34%, var(--surface));
+}
+.today-poll > button > b {
+  margin-inline-start: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.today-habits > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 12px;
+}
+.today-habits > div > span {
+  flex: 1;
+}
+.today-card .today-habits button {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: var(--hover);
+  color: #ffffff;
+  transition: background-color 150ms ease-out;
+}
+.today-card .today-habits button:is(:hover, :focus-visible) {
+  background: var(--press);
+}
+.today-card .today-habits button[aria-checked="true"] {
+  background: var(--color);
+}
+
+@keyframes today-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 6px;
+  }
+}
+@keyframes today-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes today-pop {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes today-focus {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+  }
+}
+@keyframes today-lands {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-today * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
