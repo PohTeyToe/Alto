@@ -460,8 +460,9 @@ export async function land({ name, check, landed, argv = process.argv.slice(2), 
   /**
    * Pushes commit `sha`, rebased onto `base`, to main: "landed", "moved" (main moved first: try again), or throws.
    * Git says itself when main moved, but only if the push gets that far: a pre-push hook that needs the remote's main
-   * here (TraceHub's) refuses first, in its own words. So after any other refusal main is fetched once: no longer
-   * `base`, it moved, whatever was said; still `base`, the refusal is what it says.
+   * here (TraceHub's) refuses first, in its own words. So after any other failure main is fetched once: with `sha` on
+   * it, the push got there and only its answer was lost (landed, also with somebody else's work on top since); no longer
+   * `base`, it moved, whatever was said; still `base`, the failure is what it says.
    */
   async function push(sha, base) {
     step = "push";
@@ -472,7 +473,8 @@ export async function land({ name, check, landed, argv = process.argv.slice(2), 
       return "landed";
     }
     if (/\[rejected\].*\((fetch first|non-fast-forward)\)|\[remote rejected\].*(cannot lock|incorrect old value|failed to update ref)/.test(r.out)) return "moved";
-    if ((await fetchMain().catch(() => base)) !== base) return "moved";
+    const now = await fetchMain().catch(() => base);
+    if (now !== base) return (await run("git", ["merge-base", "--is-ancestor", sha, now])).code === 0 ? "landed" : "moved";
     throw new Error(`git push failed:\n${r.out.trim()}`);
   }
 
