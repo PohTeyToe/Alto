@@ -32,7 +32,7 @@ pnpm install
 pnpm app:stub <name>                                                             # the page, live, at the address it prints
 ```
 
-`app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools, updates and Ask Alto,
+`app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools, updates and an assistant of its own ("Ask" and the app's name; "Ask Alto" is Alto's own button),
 on a page drawn with the kit. Read the files below before you change them, then replace its notes with your app. Mint makes and holds the app's signing key (sign in first: `node apps/mint/cli/mint.ts login`); no key file is made.
 
 | File | Holds |
@@ -40,7 +40,7 @@ on a page drawn with the kit. Read the files below before you change them, then 
 | `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
 | `backend/src/index.ts` | the LiveWorker. It rarely changes |
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
-| `src/assistant.ts` | Ask Alto: what it is told about the file, and the tools it changes it with, over the page's commands. A tool that changes something says what with `change`, and `loses` where that can't be had back: Permissions, in the chat's options, holds it until the person approves. What it changed that the person hasn't read is marked on the page, with Undo, Ask for change and Accept (`alto-ui/flag`) |
+| `src/assistant.ts` | The app's assistant (`alto-ui/ask-alto` shows it under the app's name, "Ask Baseline"): what it is told about the file, and the tools it changes it with, over the page's commands. A tool that changes something says what with `change`, and `loses` where that can't be had back: Permissions, in the chat's options, holds it until the person approves. What it changed that the person hasn't read is marked on the page, with Undo, Ask for change and Accept (`alto-ui/flag`) |
 | `src/note.tsx` | a note's card, with its small picture |
 | `src/moves.ts`, `shared/order.ts` | dragging a note to another place on the wall |
 | `src/bar.tsx` | the bar (`alto-ui/file-bar`): the file's name with its menu, who is here, Share. Here are the app's own items in that menu. A `--single` app has one file, so give it a bar of its own, without New, Open, Rename and Delete |
