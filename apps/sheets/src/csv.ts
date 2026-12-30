@@ -18,9 +18,8 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
   let field = "";
   // Remember the opening row until the field closes, even across line breaks.
   let quoted: number | undefined;
-  // A byte order mark (Excel's UTF-8 CSV starts with one) isn't text.
-  let rowStart = text.startsWith("﻿") ? 1 : 0;
-  for (let i = rowStart; i < text.length; i++) {
+  let rowStart = 0;
+  for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
     if (quoted) {
       if (ch !== '"') {
@@ -76,11 +75,13 @@ export const asInput = (field: string) =>
 
 /** `rows` as text, separated by `separator`, a line each, CSV's way: "\r\n" between lines. */
 export function formatRows(rows: string[][], separator: "," | "\t"): string {
-  const quote = (field: string, first: boolean) =>
-    field.includes(separator) || /["\r\n]/.test(field) || (separator === "," && /^\s|\s$/.test(field)) || (first && field.startsWith("\uFEFF"))
+  const quote = (field: string) =>
+    field.includes(separator) ||
+    /["\r\n]/.test(field) ||
+    (separator === "," && /^\s|\s$/.test(field))
       ? `"${field.replaceAll('"', '""')}"`
       : field;
   return rows
-    .map((row, i) => (row.length === 1 && row[0] === "" ? '""' : row.map((field, j) => quote(field, i === 0 && j === 0)).join(separator)))
+    .map((row) => (row.length === 1 && row[0] === "" ? '""' : row.map(quote).join(separator)))
     .join(separator === "," ? "\r\n" : "\n");
 }
