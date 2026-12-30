@@ -111,7 +111,7 @@ import { isSeen, type Named, type Seen } from "../shared/named";
 import { GLYPHS } from "../shared/glyphs";
 import { wordList } from "./words";
 import { assistantOf } from "./assistant";
-import { filesOf, fromText, gridIn, mediaIn, rowsOf, toDocument, toPlain, toText } from "./clip";
+import { blockWords, filesOf, fromText, gridIn, mediaIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
 import { IconPicker } from "./icon-picker";
@@ -1217,7 +1217,7 @@ const PeopleList = ({ name, people }: { name: string; people: Person[] }) =>
 
 /** What Settings says about a page: how long it is, and who made it when. */
 function factsOf(page: State, blocks: Block[], author: { name?: string; me: boolean } | undefined): [string, string][] {
-  const words = toPlain(blocks).trim();
+  const words = blockWords(blocks).trim();
   const n = wordList(words).length;
   const said = (count: number) => count.toLocaleString();
   return [
@@ -1412,7 +1412,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   const askAbout = () => {
     const selection = getSelection();
     const range = !whole && selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
-    setAsking({ quote: (whole ? toPlain(picked) : (selection?.toString() ?? "")).trim(), ids: chosen!.ids, range });
+    setAsking({ quote: (whole ? blockWords(picked) : (selection?.toString() ?? "")).trim(), ids: chosen!.ids, range });
   };
   const putAway = () => (setAsking(undefined), void keptAsking());
   /** The words a message is about, to go with it. */
