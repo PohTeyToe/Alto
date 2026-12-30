@@ -73,7 +73,11 @@ export const asText = (text: string) => (/^['=+\-@\t\r]/.test(text) ? `'${text}`
 
 /** `rows` as text, separated by `separator`, a line each, CSV's way: "\r\n" between lines. */
 export function formatRows(rows: string[][], separator: "," | "\t"): string {
-  const quote = (field: string) =>
-    field.includes(separator) || /["\r\n]/.test(field) || (separator === "," && /^\s|\s$/.test(field)) ? `"${field.replaceAll('"', '""')}"` : field;
-  return rows.map((row) => (row.length === 1 && row[0] === "" ? '""' : row.map(quote).join(separator))).join(separator === "," ? "\r\n" : "\n");
+  const quote = (field: string, first: boolean) =>
+    field.includes(separator) || /["\r\n]/.test(field) || (separator === "," && /^\s|\s$/.test(field)) || (first && field.startsWith("\uFEFF"))
+      ? `"${field.replaceAll('"', '""')}"`
+      : field;
+  return rows
+    .map((row, i) => (row.length === 1 && row[0] === "" ? '""' : row.map((field, j) => quote(field, i === 0 && j === 0)).join(separator)))
+    .join(separator === "," ? "\r\n" : "\n");
 }
