@@ -3,6 +3,7 @@
 // icon set gains sun-03 and moon-02 for the theme button, and the SearchDialog has a search glyph before its field and, given `preview`, a second side that shows
 // the active item (CommandPalette's `icon` and `preview`; .hs-palette-split), and its dialogs over the page (search, cookies) go in the element marked
 // data-ds-root where there is one, not <body>: in Alto's shell that is Explore's own, whose styles reach no further. Its dark colours are the page's own.
+// Of its components, bundle.js and types.d.ts keep the ones named below and what those draw with; the others are cut (bundle.css still has their styles).
 // Its styles (tokens.css, bundle.css) are imported by the page that uses it: the landing page as they are, the shell's page scoped to itself.
 import { host } from "./react-global.ts";
 import "./bundle.js";
