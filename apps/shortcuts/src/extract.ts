@@ -207,7 +207,9 @@ const properFractions = [2, 3, 4, 5, 6, 8, 16]
 // A second slash keeps the date in “12 2/3/2026” separate from the 12.
 const mixed = String.raw`${numberStart}\d+\p{Zs}+(?:${properFractions})(?![\d/\u2044])`;
 const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+)`;
-const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
+const exponent = String.raw`[eE][+−-]?\d+`;
+const endsInExponent = new RegExp(`${exponent}$`);
+const numberSuffix = String.raw`(?:${exponent}|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d${space}(?!${isoDate})(?:\d{3}${localSeparator})?\d{4}`;
 // The fraction belongs to the range in “1–2 1/2”, but follows the date in “2026-02-12 1/2”.
@@ -246,12 +248,25 @@ const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.
 function phonesAndAmounts(text: string) {
   const found: [at: number, value: string][] = [];
   let rest = text;
+  let start = 0;
+  function collectAmounts(end: number) {
+    for (const match of rest.slice(start, end).matchAll(amounts)) found.push([start + match.index, match[0]]);
+  }
   phoneOrAmount.lastIndex = 0;
-  for (let match; (match = phoneOrAmount.exec(text)); ) {
-    if (!match.groups!.phone) continue;
-    const at = match.index;
+  for (let match; (match = phoneOrAmount.exec(text.slice(start))); ) {
+    if (!match.groups!.phone) {
+      // A comma after an exponent separates values even without a space, as in “1e5,2e3”.
+      const end = start + phoneOrAmount.lastIndex;
+      if (text[end] === "," && endsInExponent.test(match[0])) {
+        collectAmounts(end);
+        start = end + 1;
+        phoneOrAmount.lastIndex = 0;
+      }
+      continue;
+    }
+    const at = start + match.index;
     // What is no phone number after all is read again from its second character on, for one inside it.
-    phoneOrAmount.lastIndex = at + 1;
+    phoneOrAmount.lastIndex = match.index + 1;
     if (withCents.test(match[0] + (centsAfter.exec(text.slice(at + match[0].length))?.[0] ?? ""))) continue;
     let value = match[0];
     for (let last; value && (last = lastGroup.exec(value)); ) {
@@ -277,11 +292,11 @@ function phonesAndAmounts(text: string) {
     }
     if (!value) continue;
     found.push([at, value]);
-    phoneOrAmount.lastIndex = at + value.length;
+    phoneOrAmount.lastIndex = match.index + value.length;
     // Where it stood, a word stands for the amounts: a − after it is no sign.
     rest = rest.slice(0, at) + "x".repeat(value.length) + rest.slice(at + value.length);
   }
-  for (const match of rest.matchAll(amounts)) found.push([match.index, match[0]]);
+  collectAmounts(rest.length);
   return found.sort((a, b) => a[0] - b[0]).map(([, value]) => value);
 }
 

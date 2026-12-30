@@ -94,6 +94,7 @@ It keeps a range such as `1 1/2–2 1/2` as one item.
 After a space, only proper fractions with no leading zeros and a denominator of 2, 3, 4, 5, 6, 8 or 16
 join the preceding number. For example, `365 24/7` gives `365` and `24/7`.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
+In `1e5,2e3`, it returns `1e5` and `2e3`. A decimal comma in `1,5e3` stays in the number.
 Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
 The same hyphens work in timestamps and phone numbers such as `+44 20 7946‐0958`.
 It keeps a timestamp such as `2026‑12‑20T14:35:20Z`
