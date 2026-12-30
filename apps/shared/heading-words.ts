@@ -1,5 +1,4 @@
-// A Markdown heading as plain words, for a title: Markdown's and Slides' pages, and Slides' LiveWorker, which has no
-// document to ask.
+// Markdown and Slides read headings as plain words on the page and in their LiveWorkers, which have no document to ask.
 import { Parser, TextRenderer, type Lexer } from "marked";
 import { cutUntrimmed } from "../../packages/protocol/src/cut";
 import { named } from "./named";

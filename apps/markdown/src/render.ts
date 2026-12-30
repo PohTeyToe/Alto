@@ -2,12 +2,12 @@
 // HTML shows as text and only http(s), mailto and #anchor links stay links.
 // A remote image would tell its host who read the document and when, so it
 // shows as a link to it; only data: images show inline.
-import { Lexer, Marked, type Token, type Tokens } from "marked";
-import { htmlTooMuch, isQuick } from "alto-ui/markdown-limits";
-import { withoutPictures } from "alto-ui/markdown-pictures";
+import { Marked, type Token } from "marked";
+import { htmlTooMuch } from "alto-ui/markdown-limits";
 import { withoutBom } from "../../shared/bom";
 import { headingIds } from "../../shared/heading-id";
-import { cutHeading, headingWords } from "../../shared/heading-words";
+
+export { titleOf } from "../shared/title";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -67,27 +67,6 @@ export function render(source: string): string | undefined {
     return htmlTooMuch(html) ? undefined : html;
   } catch {
     // marked ran out of stack.
-    return undefined;
-  }
-}
-
-/** The document's title: the first H1 it begins with or soon has, as plain text, if it has one. Only that heading's text is read inline. */
-export function titleOf(source: string): string | undefined {
-  // Read as the document is typed, on the page: only as much of it as is quick to read.
-  const { text } = withoutPictures(withoutBom(source));
-  let read = text;
-  for (const length of [10_000, 4000, 1000]) {
-    if (isQuick(read)) break;
-    // To a line's end, or a title would be cut.
-    const end = text.lastIndexOf("\n", length) + 1;
-    read = end ? text.slice(0, end) : cutHeading(text, length);
-  }
-  try {
-    const lexer = new Lexer({ gfm: true });
-    const h1 = lexer.blockTokens(read.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-    const title = h1 && headingWords(lexer, h1.text);
-    return title || undefined;
-  } catch {
     return undefined;
   }
 }
