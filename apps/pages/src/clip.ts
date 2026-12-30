@@ -419,6 +419,7 @@ export function toText(blocks: Loose[]): string {
           (_, line: string) =>
             `\n${indent}${b.kind === "number" ? "   " : "  "}${endsItem(line) ? "\\" : ""}${line}`,
         );
+        if (b.kind !== "todo") text = text.replace(/^([^\S\n]*)(\[[ xX]\])(?=\s|$)/, "$1\\$2");
         if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
       } else if (b.kind === "h1" || b.kind === "h2" || b.kind === "h3") {
         text = protectNumber(text);

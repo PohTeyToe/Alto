@@ -31,7 +31,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   belongs to the item's text. A date like `2026. 12. 29.` on its own stays
   plain text, also with words or a time after it. When a numbered item starts with a number and a dot, Pages
   escapes that dot (`1. 2026\. 12. 29.`) and removes the backslash on import
-  or paste. Every line of a quote starts with `> `.
+  or paste. If a bullet or numbered item starts with `[ ]`, `[x]` or `[X]`,
+  Pages escapes the opening bracket (`1. \[x] Draft`) so the item keeps
+  its bullet or number on import. Every line of a quote starts with `> `.
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text. When you copy or download
