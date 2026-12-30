@@ -5,9 +5,11 @@
 // After a landing that changed what the shell is built from, it runs on the landed commit (check-landed-shell.mjs); no
 // landing waits.
 //
-// The app shows when its own page says it drew: alto:painted, which the sandbox's script in the app's page sends at the
-// page's first contentful paint. (Not alto:hello: the first one is that script's own, before any code of the app runs.)
-// Text in the app's frame is no sign of it: the boot page that comes before the app is in that frame too, and says
+// The app shows when its own page has something to see, words or a picture (infra/health/browser.mjs `drew`), looked for
+// once the sandbox's script in that page says it painted (alto:painted). Neither alto:painted nor alto:hello alone is the
+// app: that script sends both for a page whose own scripts never ran. The browser is one people have: Playwright's own
+// would give an app's frame storage nobody's browser gives it (`asPeopleHaveIt`, there too).
+// Text in the app's frame before that is no sign of it: the boot page that comes before the app is in that frame too, and says
 // "Checking signature…" (till Dec 29 that counted as the app, and with service workers blocked, as they were, no app ever
 // got past it). So the app's own service worker runs here, as it does for people; the shell's is kept from registering,
 // as it would answer with the live site's shell. An error the boot page tells the shell (alto:error) ends the wait.
@@ -20,8 +22,9 @@
 //   0   an app's tab opened.
 //   3   the shell's fault, and only this suggests taking a landing back: every request got through, and the shell's page
 //       threw, the tab crashed, the shell reported an error of its own, or neither this app nor another one opened.
-//   4   not clear, nothing suggested: the tab didn't open (or the shell threw), and a request to anything but the build's
-//       own files didn't get through or was answered 5xx, again at a second try. It says which hosts, and what else it saw.
+//   4   not clear, nothing suggested: the tab didn't open (or the shell threw), and a request hadn't got a whole answer
+//       below 500 by the end of the look, again at a second try: refused, answered 5xx, or still waiting for its answer
+//       or the rest of it. It says which hosts, and what else it saw.
 //   5   the app's own release: every request got through, this app doesn't open and another one does, in the same shell.
 //       The health check (infra/health) is what says an app is broken.
 //   1   it couldn't look at all (nothing built, no browser; also Node's own for a script that crashes).
@@ -31,6 +34,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { chromium } from "playwright";
+import { asPeopleHaveIt, drew } from "../../infra/health/browser.mjs";
 
 const SITE = "https://alto-os.com";
 /** Apps of Alto's own that open for anyone, on a file of this device: the one looked at, and the one that says whether it is the shell when that doesn't open. */
@@ -50,13 +54,14 @@ const within = (ms, promise) => Promise.race([promise.catch(() => undefined), wa
 
 /**
  * One app's tab in the built shell, in a context of its own. `shown`: its page drew, and nothing broke. `shell`: what
- * the shell itself did wrong. `problems`: what went wrong with the app. `away`: the hosts whose requests didn't get
- * through or that answered 5xx, when it didn't show.
+ * the shell itself did wrong. `problems`: what went wrong with the app. `away`: the hosts with a request that hadn't
+ * got a whole answer below 500 by the end of the look, when it didn't show.
  */
 async function open(browser, dist, app, timeoutMs) {
   const shell = [];
   const problems = [];
-  const away = new Map();
+  /** Every request without a whole answer below 500 yet, with why: none while it still waits. Only what leaves it is fine, so no way of failing is missed. */
+  const open = new Map();
   const context = await browser.newContext({ reducedMotion: "reduce" });
   try {
     await context.route(`${SITE}/**`, (route) => {
@@ -72,9 +77,15 @@ async function open(browser, dist, app, timeoutMs) {
       if (file) return route.fulfill({ status: 200, contentType: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
       return request.method() === "GET" ? route.continue() : route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"check","message":"Nothing is written from this check."}' });
     });
-    // Everything that isn't answered above is outside the shell. An aborted request is the page's own doing.
-    context.on("requestfailed", (r) => r.failure()?.errorText !== "net::ERR_ABORTED" && away.set(new URL(r.url()).host, r.failure()?.errorText ?? "no answer"));
-    context.on("response", (r) => r.status() >= 500 && away.set(new URL(r.url()).host, `answered ${r.status()}`));
+    const answered = async (r, failed) => {
+      const status = (await r.response().catch(() => null))?.status();
+      // The page gives up some requests itself once it has their answer (the start of a bundle): that is its own doing.
+      if (status < 500 && (!failed || failed === "net::ERR_ABORTED")) open.delete(r);
+      else open.set(r, status >= 500 ? `answered ${status}` : (failed ?? "no answer"));
+    };
+    context.on("request", (r) => open.set(r, undefined));
+    context.on("requestfinished", (r) => answered(r));
+    context.on("requestfailed", (r) => answered(r, r.failure()?.errorText ?? "no answer"));
     // What throws, and where: the shell's own page, or the app's.
     await context.exposeBinding("checkThrew", ({ frame }, message) => (frame.parentFrame() ? problems : shell).push(`${frame.parentFrame() ? `${app.name}'s page` : "the shell"} threw: ${String(message).split("\n")[0].slice(0, 200)}`));
     await context.addInitScript(() => {
@@ -100,20 +111,27 @@ async function open(browser, dist, app, timeoutMs) {
     }, [SITE, APPS.source]);
     const from = Date.now();
     page.goto(SITE + app.path, { waitUntil: "commit", timeout: timeoutMs }).catch(() => {});
+    /** The app's own page, once the boot page has made way for it. */
+    const own = () => page.frames().find((f) => APPS.test(new URL(f.url() || "about:blank", SITE).hostname) && new URL(f.url()).pathname !== BOOT);
     let said = {};
-    while (!said.painted && !said.error && !shell.length && !problems.length && Date.now() - from < timeoutMs) {
+    let drawn = false;
+    while (!drawn && !said.error && !shell.length && !problems.length && Date.now() - from < timeoutMs) {
       said = (await within(3000, page.evaluate(() => window.appSaid ?? {}))) ?? {};
-      if (!said.painted && !said.error) await wait(100);
+      drawn = !!said.painted && !!(await within(3000, own()?.evaluate(drew) ?? Promise.resolve(false)));
+      if (!drawn && !said.error) await wait(100);
     }
     const ms = Date.now() - from;
     // What it draws next may still throw.
-    if (said.painted) await wait(400);
-    if (said.painted && !shell.length && !problems.length) return { shown: true, shell, problems, ms };
-    if (!said.painted && !shell.length && !problems.length) {
-      const opened = page.frames().some((f) => APPS.test(new URL(f.url() || "about:blank", SITE).hostname) && new URL(f.url()).pathname !== BOOT);
+    if (drawn) await wait(400);
+    if (drawn && !shell.length && !problems.length) return { shown: true, shell, problems, ms };
+    // It didn't open: what is still on its way gets the rest of the time to arrive, before anybody is blamed.
+    while ([...open.values()].includes(undefined) && Date.now() - from < timeoutMs) await wait(100);
+    if (!drawn && !shell.length && !problems.length) {
+      const opened = !!own();
       const root = async () => (await within(3000, page.evaluate(() => document.querySelector("#root")?.innerText.trim().replace(/\s+/g, " ").slice(0, 160)))) || "nothing";
       problems.push(said.error ? `${app.name} didn't start: its boot page says ${said.error}` : opened ? `${app.name}'s page opened and drew nothing in ${timeoutMs / 1000} s` : `${app.name}'s tab didn't show in ${timeoutMs / 1000} s; the page said: ${await root()}`);
     }
+    const away = new Map([...open].map(([r, why]) => [new URL(r.url()).host, why ?? `no whole answer in ${timeoutMs / 1000} s`]));
     return { shown: false, shell, problems, away: [...away].map(([host, why]) => `${host}: ${why}`).join(", ") || undefined, ms };
   } finally {
     await within(5000, context.close());
@@ -128,7 +146,7 @@ async function open(browser, dist, app, timeoutMs) {
 export async function checkShellLoad(dist = "workers/dashboard/dist", { timeoutMs = 15_000 } = {}) {
   dist = resolve(dist);
   if (!existsSync(join(dist, "index.html"))) throw new Error(`${dist} has no index.html: build the shell first (pnpm dashboard:build:shell)`);
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(await asPeopleHaveIt(chromium));
   const unclear = (look) => ({ problems: [], network: `${[...look.shell, ...look.problems].join("; ")}. Requests outside the shell failed (${look.away}), so this says nothing against the shell`, ms: look.ms });
   try {
     let first = await open(browser, dist, APP, timeoutMs);

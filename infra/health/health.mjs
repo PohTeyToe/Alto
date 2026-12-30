@@ -12,18 +12,19 @@
 // stopped container) the file gets old, and the deploy runner's watchdog on the Mac says so.
 // `node health.mjs --once` runs one round and says what it saw.
 //
-// Which browser sees what. The visitor is an ordinary one: third-party cookies allowed, which each look's profile says
-// itself, since a browser's own default differs (Chrome allows them; Debian's Chromium, which this container has, and
-// Chrome's Incognito block them). For that visitor an app shows when its page draws (alto:painted, sent at its first
-// contentful paint): the boot page before it in the same frame, with its "Checking signature…" or "Could not load app: …",
-// is no app. One more look blocks third-party cookies, as many people do. There the browser refuses the app's frame its
-// storage and no app opens (AUI-1458): for now that look expects the boot page's error (alto:error with a code, not its
-// words) and only prints "known: AUI-1458". An app that opens there is as good; nothing at all is broken, as for the others.
-// Once apps open there, take `known` off and it is a look like the others.
+// Which browser sees what. Each look says in its own profile what it allows, since a browser's own default differs
+// (Chrome allows third-party cookies; Debian's Chromium, which this container has, and Chrome's Incognito block them),
+// and it is started as people have it, with third-party storage partitioned, which Playwright turns off by itself
+// (browser.mjs `asPeopleHaveIt`). The app is looked at twice: by the ordinary visitor, who allows third-party cookies,
+// and by one who blocks them, as many people do. For both it shows when its own page has something to see, once the
+// sandbox's script in it says it painted (browser.mjs `drew`): the boot page before it in the same frame, with its
+// "Checking signature…" or "Could not load app: …", is no app. (Dec 29: with partitioning off, no app opened for the
+// one who blocks them, which looked like a fault of Alto's and was the test browser's.)
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { asPeopleHaveIt, drew as showsSomething } from "./browser.mjs";
 
 const SITE = process.env.SITE ?? "https://alto-os.com";
 const LOGS = process.env.LOG_DIR ?? "/logs";
@@ -32,16 +33,19 @@ const AGAIN_MS = Number(process.env.AGAIN_MS ?? 60_000);
 const SHOWN_MS = Number(process.env.SHOWN_MS ?? 20_000);
 /** The shell drew: Home in the page itself is there without it, and does nothing. */
 const shell = (tab) => tab.evaluate(() => !!document.querySelector("#root")?.innerText.trim());
-/** What the app's frame told the shell (heard below): that its page drew, or its boot page's error. */
-const drew = (tab) => tab.evaluate(() => !!window.appSaid?.painted);
-const refused = (tab) => tab.evaluate(() => window.appSaid?.error?.code);
+/** The app's own page said it painted (heard below) and has something to see. */
+const drew = async (tab) => {
+  if (!(await tab.evaluate(() => !!window.appSaid?.painted))) return false;
+  const app = tab.frames().find((f) => /^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname) && !new URL(f.url()).pathname.startsWith("/__alto/"));
+  return !!app && (await app.evaluate(showsSomething));
+};
 const APP = "/a/did:web:alto-os.com:apps:canvas";
-/** Each page a visitor opens, and whether it shows. `blocked`: with third-party cookies blocked. `known`: what it does instead for now, and where that is written down. */
+/** Each page a visitor opens, and whether it shows. `blocked`: with third-party cookies blocked. */
 const PAGES = {
   Home: { path: "/", shows: shell },
   "a docs page": { path: "/docs/what-is-alto", shows: (tab) => tab.evaluate(() => document.body.innerText.trim().length > 200) },
   "an app": { path: APP, shows: drew },
-  "an app with third-party cookies blocked": { path: APP, blocked: true, shows: drew, known: { as: "AUI-1458", is: refused } },
+  "an app with third-party cookies blocked": { path: APP, blocked: true, shows: drew },
 };
 const once = process.argv.includes("--once");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,11 +56,11 @@ const within = (ms, promise) => Promise.race([promise.catch(() => undefined), wa
 async function look(names) {
   const found = await Promise.all(
     names.map(async (name) => {
-      const { path, shows, blocked, known } = PAGES[name];
+      const { path, shows, blocked } = PAGES[name];
       const profile = mkdtempSync(join(tmpdir(), "alto-health-"));
       mkdirSync(join(profile, "Default"));
       writeFileSync(join(profile, "Default/Preferences"), JSON.stringify({ profile: { cookie_controls_mode: blocked ? 1 : 0, block_third_party_cookies: !!blocked } }));
-      const context = await chromium.launchPersistentContext(profile, { executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium", timeout: 30_000, reducedMotion: "reduce" });
+      const context = await chromium.launchPersistentContext(profile, await asPeopleHaveIt(chromium, { executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium", timeout: 30_000, reducedMotion: "reduce" }));
       try {
         // The shell's own error report would count this as a visitor.
         await context.route("**/api/guest-error-reports", (route) => route.fulfill({ status: 202 }));
@@ -67,7 +71,6 @@ async function look(names) {
             // Not the frame the shell keeps warm for the next app, which is a boot page and no app.
             if (!/^(?!appos-keep\.).+\.apps\.auiusercontent\.com$/.test(new URL(e.origin).hostname)) return;
             if (e.data?.type === "alto:painted") window.appSaid.painted = true;
-            if (e.data?.type === "alto:error") window.appSaid.error = { code: String(e.data.code) };
           });
         });
         const tab = await context.newPage();
@@ -75,14 +78,8 @@ async function look(names) {
         let status;
         tab.goto(SITE + path, { waitUntil: "commit", timeout: SHOWN_MS }).then((r) => (status = r?.status()), () => {});
         while (Date.now() - from < SHOWN_MS) {
-          const after = () => `after ${((Date.now() - from) / 1000).toFixed(1)} s`;
           if (await within(3_000, shows(tab))) {
-            if (once) console.log(`${name}: shows ${after()}`);
-            return [];
-          }
-          const code = known && (await within(3_000, known.is(tab)));
-          if (code) {
-            console.log(`${new Date().toISOString()} ${name}: known: ${known.as} (it doesn't open: the boot page's error "${code}" ${after()})`);
+            if (once) console.log(`${name}: shows after ${((Date.now() - from) / 1000).toFixed(1)} s`);
             return [];
           }
           await wait(200);
