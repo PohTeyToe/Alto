@@ -47,8 +47,7 @@ import {
   WalTooBig,
   boxDatabaseBytes,
   boxEndsShort,
-  hasWalHeader,
-  headerOf,
+  commitsOf,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
@@ -139,21 +138,6 @@ async function checkBoxPages(
       "is cut short, and its -journal or -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
     );
   }
-}
-
-/** Read the box's commit counter without locking its database. */
-function commitsOf(path: string) {
-  let header: Buffer | undefined;
-  try {
-    header = headerOf(path);
-  } catch (e) {
-    // Before the box first starts, it hasn't made the database yet.
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-  }
-  // A reader can keep the box in WAL at startup. A later checkpoint can move the main counter without a commit.
-  if (hasWalHeader(header)) return { wal: walChange(path) };
-  // The first page the box writes in a new database isn't a change.
-  return header?.readUInt32BE(24) ?? 1;
 }
 
 /**

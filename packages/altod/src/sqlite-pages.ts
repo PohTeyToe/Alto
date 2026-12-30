@@ -26,7 +26,7 @@ export const NEW_DB_BYTES = 1;
  * process has open in SQLite: closing the file here would drop the locks SQLite holds on it. An app may have put
  * something else in its database's place; opening a pipe would wait for ever.
  */
-export function headerOf(path: string): Buffer | undefined {
+function headerOf(path: string): Buffer | undefined {
   return readHeader(path, 28);
 }
 
@@ -108,8 +108,23 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
 const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
+/** Read the box's commit counter without locking its database. */
+export function commitsOf(path: string) {
+  let header: Buffer | undefined;
+  try {
+    header = headerOf(path);
+  } catch (e) {
+    // Before the box first starts, it hasn't made the database yet.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  // A reader can keep the box in WAL at startup. A later checkpoint can move the main counter without a commit.
+  if (hasWalHeader(header)) return { wal: walChange(path) };
+  // The first page the box writes in a new database isn't a change.
+  return header?.readUInt32BE(24) ?? 1;
+}
+
 /** A clean close can remove both sidecars. The database still says it reads and writes in WAL mode. */
-export function hasWalHeader(header: Buffer | undefined): boolean {
+function hasWalHeader(header: Buffer | undefined): boolean {
   return header?.[18] === 2 && header[19] === 2 && hasSqliteHeader(header);
 }
 
