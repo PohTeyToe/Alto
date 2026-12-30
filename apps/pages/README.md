@@ -45,8 +45,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   belongs to the item's text. A date like `2026. 12. 29.` on its own stays
   plain text, also with words or a time after it. When a numbered item starts
   with a number and a dot, even after whitespace, Pages escapes the dot
-  (`1.  12\. Draft`). Import and paste remove the backslash and keep the
-  leading whitespace. On import or multiline plain-text paste, `- [ ]` on a line by
+  (`1.  12\. Draft`). Import and paste read this as a numbered item with
+  the text `12. Draft`. Spaces after the marker are padding. Unicode line
+  and paragraph separators stay in the text.
+  On import or multiline plain-text paste, `- [ ]` on a line by
   itself makes an empty to-do. `- [x]` and `- [X]` make checked ones.
   If a bullet or numbered item starts with `[ ]`, `[x]` or `[X]`,
   Pages escapes the opening bracket (`1. \[x] Draft`) so the item keeps

@@ -109,7 +109,6 @@ const openingNumber = (dot: RegExp) => new RegExp(String.raw`^([^\S\n]*\d+)${dot
 export const OPENING_NUMBER = openingNumber(/\./);
 /** Only a block read from Markdown treats the dot in "1986\. A year" as escaped. Stored words keep the backslash. */
 export const ESCAPED_NUMBER = openingNumber(/\\\./);
-export const PROTECTED_NUMBER = openingNumber(/\\+\./);
 type NumberEscapes = "first" | "each";
 
 function tokens(md: string, numbers?: NumberEscapes): Token[] {
