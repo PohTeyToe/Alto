@@ -11,8 +11,8 @@ import { chainOf, copyKey, labelInChain } from "../../../../../packages/app-bund
 export interface StoreBoot {
   iframe: HTMLIFrameElement;
   frame: SandboxFrame;
-  /** Transfer the same controller, including an in-flight navigation or an already received alto:ready. */
-  attach(options: SandboxFrameOptions, sameOrigin: boolean): boolean;
+  /** Transfer the handlers. Resume an in-flight boot or replay its ready signal only when reusing that page. */
+  attach(options: SandboxFrameOptions, reuseBoot: boolean): boolean;
 }
 
 const waiting = new Map<string, { cancel(): void; boot?: StoreBoot }>();
@@ -56,10 +56,10 @@ export function startStoreBoot(did: string): () => void {
     const frame = createSandboxFrame(iframe, handlers);
     item.boot = {
       iframe, frame,
-      attach(options, sameOrigin) {
+      attach(options, reuseBoot) {
         clearTimeout(expiry);
         Object.assign(handlers, options);
-        if (failed || !sameOrigin) return false;
+        if (failed || !reuseBoot) return false;
         if (ready) options.onBootReady(frame.post);
         return true;
       },

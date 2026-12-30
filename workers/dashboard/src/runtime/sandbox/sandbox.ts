@@ -1277,6 +1277,7 @@ export function launch(
       (!app.bundleHash || known.bundleHash === app.bundleHash) &&
       isPrivateOrigin(origin, runsOn(app))
     ) {
+      early?.attach(handlers, false);
       path = "direct";
       // The service worker opens the page only if it serves the build the boot page last checked (quickOpen), and
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
