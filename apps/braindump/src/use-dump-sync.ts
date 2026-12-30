@@ -2,19 +2,29 @@
 import { carriedOut, errorText } from "alto-ui/error-text";
 import { lay } from "alto-ui/lay";
 import { onPageAway } from "alto-ui/on-page-away";
+import { ownKept } from "alto-ui/own-kept";
 import { useCallback, useEffect, useRef, useState, type CompositionEvent } from "react";
 import type { State, Wrote } from "../backend/src/host";
 import { MAX_CHARS, type Source } from "./local";
+
+/** A text too long to be saved, and the file's it was changed from: this browser has it meanwhile, for its person alone, so a new page has it again. */
+type Long = { text: string; from: string; rev?: number };
+let known = () => {};
+let left = () => {};
+const own = ownKept({ known: () => known(), left: () => left() });
 
 /** How long after the last change the dump is saved. */
 const SAVE_AFTER_MS = 500;
 
 /** Keeps the textarea in sync with the file (`lay` over remote edits) and saves changes after a short pause. */
 export function useDumpSync({
+  file,
   state,
   commands,
   onProblem,
 }: {
+  /** Names the file in this browser. */
+  file: string;
   state: State | undefined;
   commands: Source["commands"];
   onProblem: (problem: string | undefined) => void;
@@ -79,6 +89,33 @@ export function useDumpSync({
     hear(now.text, now.rev);
   }, [hear]);
   useEffect(hearNewest, [state, hearNewest]);
+
+  // A text too long to be saved, as a page before this one left it: over the file's as it is now, once nothing else is typed.
+  const longKey = `long:${file}`;
+  const keeps = useRef(false);
+  useEffect(() => {
+    known = () => {
+      const was = own.kept<Long>(longKey);
+      if (!was || latest.current !== base.current.text) return;
+      keeps.current = true;
+      base.current = { text: was.from, rev: was.rev };
+      fill(was.text);
+      hearNewest();
+    };
+    // Signed out: it goes with its person.
+    left = () => {
+      if (!keeps.current) return;
+      keeps.current = false;
+      fill(base.current.text);
+    };
+    if (state) known();
+    return () => void (known = left = () => {});
+  }, [!state, longKey, fill, hearNewest]);
+  useEffect(() => {
+    const long = text.length > MAX_CHARS;
+    if (long || keeps.current) own.keep(longKey, long ? ({ text, from: base.current.text, rev: base.current.rev } satisfies Long) : undefined);
+    keeps.current = long;
+  }, [text, state?.rev, longKey]);
 
   /** Saves a moment from now; one that waits already isn't put off by what others write, only by more typing (change). */
   const soon = useRef(() => {});
