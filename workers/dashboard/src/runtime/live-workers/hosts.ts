@@ -35,6 +35,8 @@ export interface LiveWorkerEntry {
   folder?: string;
   /** Its address on its host: /<owner's handle>/<folders>/<name>, URL-encoded. */
   path?: string;
+  /** A shared file was listed, but its name or just its address could not be read. */
+  nameGap?: "title" | "path";
   /** Unsaved draft: exists on its host, not placed in Drive yet. */
   draft?: true;
   /** When it last changed (ms), to the minute, when its host keeps that (the Alto cloud does). */

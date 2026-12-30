@@ -8,7 +8,7 @@ import { getLiveFile, hiddenLiveWorkers, listLiveFiles } from "../livefile/recor
 import { wentFromHere } from "../livefile/remove";
 import { SO_FAR_MS } from "./partial-results";
 import type { FileHost } from "../location";
-import { type HomeFile, homeFiles, lastOpenedFirst, type HostFolder } from "./entries";
+import { type HomeFile, homeFiles, keepingNames, lastOpenedFirst, type HostFolder } from "./entries";
 import { type TrashFile, trashFiles } from "../trash/entries";
 import { type Listed, type CloudListed, askCloud, cloudWith, listHost, together, roundOf, goingRound, currentRound } from "./hosts";
 import { filesUnread } from "./unread";
@@ -99,11 +99,13 @@ const unanswered = (tree: Missing, host: FileHost, did: string): boolean => tree
  * and in its folder, until its host says otherwise, unless it went from here since. What this device knows of it is the newer.
  */
 export function keepingFiles(next: FileTree, was: FileTree | undefined): FileTree {
+  const shown = keepingNames(next.files, was?.files);
+  if (shown !== next.files) next = { ...next, files: shown };
   const now = new Map(next.files.map((f) => [f.key, f]));
   const files = (was?.files ?? []).flatMap((f): HomeFile[] => {
     const did = f.app.bundleId;
     const here = now.get(f.key);
-    if ((here && !here.unplaced) || wentFromHere(f.liveWorker) || !(stillComing(next, f.host, did) || unanswered(next, f.host, did))) return [];
+    if ((here && (!here.unplaced || here.nameGap)) || wentFromHere(f.liveWorker) || !(stillComing(next, f.host, did) || unanswered(next, f.host, did))) return [];
     return [here ? { ...f, app: here.app, install: here.install, liveFile: here.liveFile, at: here.at } : f];
   });
   const folders = (was?.folders ?? []).filter((d) => ["loading", "unreachable"].includes(next.states.get(d.host) ?? "") && !(d.host === CLOUD && next.late));
