@@ -366,8 +366,8 @@ function wrap(Base, name) {
     /**
      * After a WebSocket's message: rows written since the last look are a change to the file, which no request tells the
      * supervisor of. It hears so (platform.changed) at once, then at most every TELL_CHANGED_MS while they go on, with
-     * the file's size, and answers what holds for the file now (__altoFull, __altoMost): it needn't call back into the
-     * facet that called it, and one that slept hasn't attached it.
+     * the file's size, so it needn't call back into the facet that called it. Its answer isn't used: what holds for the
+     * file comes by the supervisor's own calls alone (__altoFull, __altoMost).
      */
     #wrote() {
       const state = this.#state;
@@ -385,23 +385,12 @@ function wrap(Base, name) {
         state.toldHeard = state.heard;
         state.toldBilled = state.billed;
         const p = state.platform;
-        if (p && typeof p.changed === "function") void this.#tellChanged(p);
+        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed, state.nth, this.#size()).catch(() => {});
       };
       const wait = (state.told ?? 0) + (guest ? TELL_GUEST_MS : TELL_CHANGED_MS) - Date.now();
       if (wait <= 0 || burst) return tell();
       state.telling = true;
       setTimeout(tell, wait);
-    }
-    async #tellChanged(platform) {
-      const state = this.#state;
-      try {
-        const now = await platform.changed(state.writes, state.heard, state.billed, state.nth, this.#size());
-        // None from a supervisor on the build before.
-        if (typeof now !== "object" || now === null) return;
-        state.full = own(now, "full");
-        const most = own(now, "most");
-        if (state.most !== undefined && typeof most === "number") state.most = most;
-      } catch {}
     }
     /** Hears the messages of the sockets the app accepted itself while it answered the request store is of. */
     #hear(store) {

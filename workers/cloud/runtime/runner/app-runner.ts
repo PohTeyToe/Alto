@@ -2410,6 +2410,50 @@ export class AppRunner extends DurableObject<Env> {
     return { hash: running.bundleHash, at: Date.now(), read };
   }
 
+  /** Ends the running facet when it is near its subrequest cap or its secrets were set again: the next call starts one. */
+  async #restartDue() {
+    if (!this.#attached) return;
+    if (this.#budget.restartDue(this.#busy)) {
+      // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
+      log("facet-restarted", { app: this.#meta()!.app, calls: this.#budget.calls });
+      this.#endFacet(FACET_RESTARTED);
+    } else if (this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
+      const now = (this.#secretsChecked = Date.now());
+      const store = this.#store(this.#meta()!.app);
+      if (this.#secretsRev < 0) {
+        // Secrets that didn't open are read again here, the facet left running: only once they open does a new facet
+        // start with them. Their revision is compared every minute, and secrets set again (the fix for ones that
+        // can't open) are tried at once; the same ones again only after a wait that doubles each time, up to an hour.
+        const rev: number | undefined = await store.secretsRev().catch(() => undefined);
+        const moved = rev !== undefined && rev !== this.#secretsTriedRev;
+        if (moved || now >= this.#secretsRetryAt) {
+          const opened = await store.secrets().then(() => true, () => false);
+          if (opened && this.#attached && this.#secretsRev < 0) {
+            log("facet-restarted", { app: this.#meta()!.app, why: "secrets" });
+            this.#endFacet(FACET_RESTARTED);
+          } else if (!opened) {
+            if (moved) this.#secretsTriedRev = rev;
+            this.#secretsRetryWait = moved ? SECRETS_RECHECK_MS : Math.min(this.#secretsRetryWait * 2, SECRETS_RETRY_MAX_MS);
+            this.#secretsRetryAt = now + this.#secretsRetryWait;
+          }
+        }
+      } else {
+        // The publisher set new secrets (`alto secrets`): a new facet, with them, within a minute.
+        const rev = await store.secretsRev().catch(() => this.#secretsRev);
+        if (rev !== this.#secretsRev && this.#attached) {
+          log("facet-restarted", { app: this.#meta()!.app, why: "secrets" });
+          this.#endFacet(FACET_RESTARTED);
+        }
+      }
+    }
+  }
+
+  /** What a running facet has to meet, without a call into it: its build's keys hold, and no restart is due. One that doesn't is ended. */
+  async #runsOn(running: Deployed) {
+    await this.#keysHold(running);
+    await this.#restartDue();
+  }
+
   async #facetWith(early: EarlySecrets): Promise<FacetStub> {
     // A fork or a download is reading this file's database (#asCopier): the app starts again once it is done.
     while (this.#copying) await this.#copying.catch(() => {});
@@ -2436,39 +2480,7 @@ export class AppRunner extends DurableObject<Env> {
     const build = `${configVersion(config(""))}:${running.bundleHash}`;
     if (this.#facetBuild && this.#facetBuild !== build) {
       this.#endFacet(FACET_UPGRADED);
-    } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
-      // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
-      log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
-      this.#endFacet(FACET_RESTARTED);
-    } else if (this.#attached && this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
-      const now = (this.#secretsChecked = Date.now());
-      const store = this.#store(this.#meta()!.app);
-      if (this.#secretsRev < 0) {
-        // Secrets that didn't open are read again here, the facet left running: only once they open does a new facet
-        // start with them. Their revision is compared every minute, and secrets set again (the fix for ones that
-        // can't open) are tried at once; the same ones again only after a wait that doubles each time, up to an hour.
-        const rev: number | undefined = await store.secretsRev().catch(() => undefined);
-        const moved = rev !== undefined && rev !== this.#secretsTriedRev;
-        if (moved || now >= this.#secretsRetryAt) {
-          const opened = await store.secrets().then(() => true, () => false);
-          if (opened && this.#attached && this.#secretsRev < 0) {
-            log("facet-restarted", { app: meta.app, why: "secrets" });
-            this.#endFacet(FACET_RESTARTED);
-          } else if (!opened) {
-            if (moved) this.#secretsTriedRev = rev;
-            this.#secretsRetryWait = moved ? SECRETS_RECHECK_MS : Math.min(this.#secretsRetryWait * 2, SECRETS_RETRY_MAX_MS);
-            this.#secretsRetryAt = now + this.#secretsRetryWait;
-          }
-        }
-      } else {
-        // The publisher set new secrets (`alto secrets`): a new facet, with them, within a minute.
-        const rev = await store.secretsRev().catch(() => this.#secretsRev);
-        if (rev !== this.#secretsRev && this.#attached) {
-          log("facet-restarted", { app: meta.app, why: "secrets" });
-          this.#endFacet(FACET_RESTARTED);
-        }
-      }
-    }
+    } else await this.#restartDue();
     // Again after the waits above: the file may have gone to Trash meanwhile, or the copier may have started.
     this.#mayRun();
     if (this.#copying) return this.#facet();
@@ -2626,6 +2638,7 @@ export class AppRunner extends DurableObject<Env> {
           if (this.#ended !== ended) return;
         }
         this.#attached = true;
+        this.#limitsHeard(this.#limits(info));
         this.#budget.reset();
       })();
       const done = () => {
@@ -2880,23 +2893,52 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * The facet's own word that its WebSockets' messages wrote rows, `writes` in all since it started (#wrote): no request
-   * of theirs passes here. Answers how big it may get now. Its build's keys are asked about here too: only the instance
-   * that opened a stream watches them (#watchKeys).
+   * of theirs passes here. What a running facet has to meet is looked at here as at a call into it (#runsOn), and what
+   * changed of its limits is said once this is answered (#sayLimits): the facet that calls is never called back meanwhile.
    */
-  async platformChanged(writes: unknown, heard?: unknown, billed?: unknown, nth?: unknown, size?: unknown): Promise<{ full?: string; most?: number } | undefined> {
-    if (typeof writes !== "number" || !this.#deliverable()) return undefined;
+  async platformChanged(writes: unknown, heard?: unknown, billed?: unknown, nth?: unknown, size?: unknown): Promise<void> {
+    if (typeof writes !== "number" || !this.#deliverable()) return;
     this.#guestWrote(nth, writes, typeof heard === "number" ? heard : undefined, typeof billed === "number" ? billed : undefined);
     this.#changes = writes;
     this.#changedAt = Date.now();
     this.#tellUpdated();
+    this.#reports++;
     try {
-      await this.#keysHold(this.#mayRun().running);
-    } catch (e) {
-      // Ended (#keysHold). Couldn't ask: again at the next word.
-      if (e instanceof BuildRefused) return undefined;
+      const ended = this.#ended;
+      // Couldn't ask: again at the next word.
+      await this.#runsOn(this.#mayRun().running).catch(() => {});
+      if (this.#ended !== ended) return;
+      // A size that shrank would make room: then the facet is asked, not believed.
+      const shrank = typeof size === "number" && size < (this.#kv.get<number>("size") ?? 0) && this.#kv.get("stored-full") !== undefined;
+      await this.#measure(typeof size === "number" && !shrank ? size : undefined);
+    } finally {
+      this.#reports--;
     }
-    await this.#measure(typeof size === "number" ? size : undefined);
-    return { full: this.#kv.get<string>("stored-full"), most: this.#kv.get<number>("guest-most") };
+    this.#sayLimits();
+  }
+
+  /** Reports of the facet being answered (platformChanged). */
+  #reports = 0;
+  #limitsTimer?: ReturnType<typeof setTimeout>;
+  /** How big the file may get, as the facet is told it: its owner's storage full, and a guest's most. */
+  #limits(info?: { full?: string; most?: number }): string {
+    const { full, most } = info ?? { full: this.#kv.get<string>("stored-full"), most: this.#kv.get<number>("guest-most") };
+    return JSON.stringify([full ?? null, most ?? null]);
+  }
+  #limitsHeard(limits: string) {
+    if (limits !== (this.#kv.get("limits-heard") ?? this.#limits({}))) this.#kv.put("limits-heard", limits);
+  }
+  /** Tells the running facet its limits, by a call of its own, if it hasn't heard these; when that fails, the next word of the facet's brings it. */
+  #sayLimits() {
+    if (this.#limitsTimer !== undefined || this.#limits() === (this.#kv.get("limits-heard") ?? this.#limits({}))) return;
+    this.#limitsTimer = setTimeout(() => {
+      this.#limitsTimer = undefined;
+      const [limits, full, most] = [this.#limits(), this.#kv.get<string>("stored-full"), this.#kv.get<number>("guest-most")];
+      this.#withFacet(async (facet) => {
+        await facet.__altoFull(full);
+        if (most !== undefined) await facet.__altoMost(most);
+      }).then(() => this.#limitsHeard(limits), () => {});
+    }, 0);
   }
 
   /** Before a call that may write, the first since this runner started: how many rows the facet wrote, so the call's own writes count. */
@@ -2993,7 +3035,7 @@ export class AppRunner extends DurableObject<Env> {
         const most = Math.max(limit - used + (this.#kv.get<number>("size") ?? 0), GUEST.floorBytes);
         if (this.#meta()?.owner !== meta.owner || most === this.#kv.get("guest-most")) return undefined;
         this.#kv.put("guest-most", most);
-        if (this.#attached) await this.#withFacet((facet) => facet.__altoMost(most)).catch(() => {});
+        if (this.#attached && !this.#reports) this.#sayLimits();
         return undefined;
       }
       const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(meta), bytes, ask > 0);
@@ -3007,7 +3049,7 @@ export class AppRunner extends DurableObject<Env> {
           this.#fileStorage.saved("attachment", "database");
         }
         // Not while it starts: its attach says it (#attach).
-        if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
+        if (this.#attached && !this.#reports) this.#sayLimits();
       }
       if (!use.ok) return OWNER_FULL;
       this.#storedTold = bytes;
