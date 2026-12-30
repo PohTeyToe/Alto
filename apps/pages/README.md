@@ -14,7 +14,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
 - **Line breaks.** In paragraphs, headings, list items, quotes, callouts and
   table cells, Pages reads and saves each CR, CRLF or LF as one line break
   (`\n`), even on older pages. Code blocks and sandbox files keep their
-  original line endings.
+  original line endings. When you import Markdown or paste plain text,
+  Unicode line and paragraph separators (U+2028 and U+2029) in headings
+  and list items stay in the text of the same block.
 - **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
   markers at the start of any line in a paragraph. For example, `1. FC Köln`
   becomes `1\. FC Köln` even after a line break. Pages also writes `--- | ---`

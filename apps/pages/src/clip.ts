@@ -217,7 +217,8 @@ function cellsOf(line: string): string[] {
 /** Whether a line is the one under a Markdown table's headings: |---|:--:|. */
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
-const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
+// A Unicode line or paragraph separator belongs to the words, even just after the space following a marker.
+const ROW = /^([^\S\u2028\u2029]*)(?:([-*+])|(\d+)[.)])[^\S\u2028\u2029]+(?:\[([ xX])\][^\S\u2028\u2029]+)?([^\r\n]*)$/;
 /**
  * A dotted date would lose its first number as a list item, also with words or a time after it ("2026. 12. 29. 14:00").
  * A whole date after the marker belongs to the item ("1. 2026. 12. 29.", "1. 29. 12. 2026"): it has its year in full,
@@ -226,7 +227,7 @@ const ROW = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
 const dated = (row: RegExpExecArray) =>
   /^\s*\d+\.\s+\d+\.(\s|$)/.test(row[0]) && (row[3]!.length === 4 || !/^(?:\d{4}\.\s+\d+\.\s+\d+|\d{1,2}\.\s+\d{1,2}\.\s+\d{4})\b/.test(row[5]!));
 const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
-const HEAD = /^(#{1,6})\s+(.*)$/;
+const HEAD = /^(#{1,6})[^\S\u2028\u2029]+([^\r\n]*)$/;
 const EQUATION = /^\s*\$\$(.+)\$\$\s*$/;
 const MATH_FENCE = /^\s*\$\$\s*$/;
 /** Escape a closing $$ inside math, including a literal backslash already before it. */
@@ -256,7 +257,7 @@ function held(kind: Kind, lines: string[], rest: Kind, more?: { checked?: boolea
 }
 
 /** A picture, or another file on the page, as a line of Markdown: an image whose address is the page's own, with what a media block says of it. */
-export const MEDIA_LINE = /^!\[((?:[^\]\\]|\\.)*)\]\(media:([A-Za-z0-9-]+)\?([^)\s]*)\)\s*$/m;
+export const MEDIA_LINE = /(?:^|[\r\n])!\[((?:[^\]\\\r\n]|\\[^\r\n])*)\]\(media:([A-Za-z0-9-]+)\?([^)\s]*)\)[^\S\r\n]*(?=$|[\r\n])/;
 function mediaMarkdown(text: string): string {
   const m = mediaIn(text);
   if (!m) return "";
