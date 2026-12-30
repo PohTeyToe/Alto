@@ -57,7 +57,7 @@ import { SESSION_APP } from "../../agents/sessions/session-client";
 import { ConfirmDialog } from "../../components/home-sheets";
 import { findTokens, panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../../components/looks";
 import { useCloudSignIn } from "../../account/identity/host-accounts";
-import { AppName, Name } from "../../components/file-name";
+import { AppName, FileName, Name } from "../../components/file-name";
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
 
@@ -264,23 +264,23 @@ function ConnectionsPane() {
   );
 }
 
-/** One of a few, by name: a pill that opens the shell's menu, the one chosen checked. Never the system's own list. */
-function Choice<T extends string>({ label, value, choices, disabled, onPick }: { label: string; value: T; choices: { value: T; label: string }[]; disabled?: boolean; onPick: (value: T) => void }) {
+/** One of a few, by name: a pill that opens the shell's menu, the one chosen checked. Never the system's own list. `app`: its label is an app's name, which a translated page leaves as it is. */
+function Choice<T extends string>({ label, value, choices, disabled, onPick }: { label: string; value: T; choices: { value: T; label: string; app?: boolean }[]; disabled?: boolean; onPick: (value: T) => void }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const chosen = choices.find((c) => c.value === value)?.label;
+  const chosen = choices.find((c) => c.value === value);
   return (
     <>
       {/* One of a few: an outlined pill that opens a menu. */}
       <button ref={trigger} type="button" className={`${ghostButton} settings-choice [&.ghost]:flex-none [&.ghost]:gap-1 [&.ghost]:max-w-[60%] [&.ghost]:py-0 [&.ghost]:pr-1.5 [&.ghost]:pl-3 [&.ghost]:border-(color:--dialog-line) [&.ghost]:text-ink [&.ghost]:text-[length:inherit] [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap`} aria-haspopup="menu" aria-expanded={open} aria-label={chosen ? `${label}: ${chosen}` : label} disabled={disabled} onClick={() => setOpen(!open)}>
-        <span>{chosen}</span>
+        <span>{chosen && <FileName name={chosen.label} ours={!chosen.app} />}</span>
         <Icon name="arrow-down-01" size={14} />
       </button>
       {open && (
         <Menu label={label} anchor={trigger.current} align="end" onClose={() => setOpen(false)}>
           {choices.map((c) => (
             <MenuItem key={c.value} checked={c.value === value} onClick={() => c.value !== value && onPick(c.value)}>
-              {c.label}
+              <FileName name={c.label} ours={!c.app} />
             </MenuItem>
           ))}
         </Menu>
@@ -498,7 +498,7 @@ function RolesSection() {
                   label={ROLES[role].title}
                   value={value}
                   disabled={!armed}
-                  choices={[{ value: "", label: own ? `${own.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value, label: shown }] : [])]}
+                  choices={[{ value: "", label: own ? `${own.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name, app: true })), ...(shown ? [{ value, label: shown, app: !!held }] : [])]}
                   onPick={(to) => {
                     const app = offered.find((a) => a.bundleId === to);
                     if (app && role in QUESTIONS) setAsking({ role: role as Asked, app });
