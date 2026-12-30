@@ -14,6 +14,7 @@ export interface OAuthClient {
   token: string;
   /** Its revocation URL (RFC 7009), called on sign-out. On the token URL's origin: one on another host is never called. */
   revoke?: string;
+  /** The scopes the app needs. If you ask GitHub for both `user` and `user:email`, Alto accepts `user` alone because it covers both. */
   scopes: readonly string[];
   /** Extra authorize parameters ({ access_type: "offline" }). */
   params?: Readonly<Record<string, string>>;

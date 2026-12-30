@@ -71,6 +71,18 @@ const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replac
 const unb64url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
+// GitHub omits scopes already covered by a wider grant. These relationships hold only for its own answers.
+// https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#normalized-scopes
+function includeGitHubScopes(got: Set<string>) {
+  if (got.has("user")) for (const scope of ["read:user", "user:email", "user:follow"]) got.add(scope);
+  if (got.has("repo")) for (const scope of ["public_repo", "repo:status", "repo_deployment", "repo:invite", "security_events", "admin:repo_hook"]) got.add(scope);
+  if (got.has("project")) got.add("read:project");
+  for (const resource of ["repo_hook", "org", "public_key", "gpg_key"]) {
+    if (got.has(`admin:${resource}`)) got.add(`write:${resource}`);
+    if (got.has(`write:${resource}`)) got.add(`read:${resource}`);
+  }
+}
+
 class Refused extends Error {}
 
 export type KeptSignIns = ReturnType<typeof keptSignIns>;
@@ -292,8 +304,9 @@ export function keptSignIns(host: SignInHost) {
       // email and profile. Both sides are split alike: an app may hold a comma list in one entry, as Slack wants it.
       if (typeof answer.scope === "string") {
         const scopesIn = (text: string) => text.toLowerCase().split(/[ ,]/);
-        const got = scopesIn(answer.scope + (answer.refresh_token ? " offline_access" : ""));
-        if (!scopesIn(def.scopes.join(" ")).every((s) => !s || got.includes(s) || got.includes(`https://www.googleapis.com/auth/userinfo.${s}`))) return fail("scope");
+        const got = new Set(scopesIn(answer.scope + (answer.refresh_token ? " offline_access" : "")));
+        if (def.token === "https://github.com/login/oauth/access_token") includeGitHubScopes(got);
+        if (!scopesIn(def.scopes.join(" ")).every((s) => !s || got.has(s) || got.has(`https://www.googleapis.com/auth/userinfo.${s}`))) return fail("scope");
       }
       await put(`tokens:${keyOf(def)}`, {
         access: answer.access_token,
