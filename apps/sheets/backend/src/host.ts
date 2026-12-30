@@ -70,6 +70,7 @@ import {
   type Range,
   type RowMove,
   type Snapshot,
+  type Values,
 } from "../../shared/sheet";
 
 /** `moves`: the row moves the sheet has had (sheet.ts Moves), which every command that names cells says it saw. */
@@ -226,31 +227,42 @@ function refused<T>(work: () => T): T {
 }
 
 /**
+ * What a read needs of the whole sheet: the range its cells are in, the cells of each row in column order, and every
+ * computed value. It names cells and doesn't hold them, and is right until one changes: commit() drops the host's.
+ */
+type Reading = { all: Range | undefined; rows: { key: string; c: number }[][]; values: Values };
+
+function readingOf(cells: Cells): Reading {
+  const rows: Reading["rows"] = [];
+  for (const key of Object.keys(cells)) {
+    const p = parseAddr(key);
+    if (p) (rows[p.r] ??= []).push({ key, c: p.c });
+  }
+  for (const row of rows) row?.sort((a, b) => a.c - b.c);
+  return { all: used(cells), rows, values: evaluate(cells) };
+}
+
+/**
  * The cells in `range` (every used one when left out) as an agent reads them: each one's input, its computed value,
  * and the text it shows where that differs; an error's code as its value, and why as `error`. Up to READ_CELLS
  * cells, in whole rows; `next` is the rest of the range.
  */
-export function readCells(cells: Cells, range?: string) {
-  const all = used(cells);
-  const g = range === undefined ? all : refused(() => rangeOf(range));
-  const values = evaluate(cells);
+export function readCells(cells: Cells, range?: string, kept: { reading?: Reading } = {}) {
+  const requested = range === undefined ? undefined : refused(() => rangeOf(range));
+  const { all, rows, values } = (kept.reading ??= readingOf(cells));
+  const g = requested ?? all;
   const out: Record<string, Record<string, unknown>> = {};
   let count = 0;
   let next: Range | undefined;
   if (g) {
-    const keys = Object.keys(cells)
-      .map((key) => ({ key, p: parseAddr(key)! }))
-      .filter(({ p }) => p && p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2)
-      .sort((a, b) => a.p.r - b.p.r || a.p.c - b.p.c);
-    for (let i = 0; i < keys.length;) {
-      const row = keys[i]!.p.r;
-      let j = i;
-      while (j < keys.length && keys[j]!.p.r === row) j++;
-      if (count && count + (j - i) > READ_CELLS) {
-        next = { ...g, r1: row };
+    for (let r = g.r1; r <= g.r2; r++) {
+      const row = rows[r]?.filter(({ c }) => c >= g.c1 && c <= g.c2);
+      if (!row?.length) continue;
+      if (count && count + row.length > READ_CELLS) {
+        next = { ...g, r1: r };
         break;
       }
-      for (const { key } of keys.slice(i, j)) {
+      for (const { key } of row) {
         const cell = cells[key]!;
         const v = values(key);
         const value = v instanceof SheetError ? v.code : v;
@@ -264,8 +276,7 @@ export function readCells(cells: Cells, range?: string) {
           ...(cell.format && { format: cell.format }),
         };
       }
-      count += j - i;
-      i = j;
+      count += row.length;
     }
   }
   return {
@@ -285,6 +296,8 @@ const SheetsHost = resource((file: SheetsFile) => {
   });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
+  /** What the last read worked out, for the next ones until a cell changes. state.cells is the same object after a change, so only commit() can tell. */
+  const [kept] = useState((): { reading?: Reading } => ({}));
 
   /**
    * Every change to the sheet goes through here, as `ctx`'s caller: the plan sheet.ts made of a command (refused
@@ -294,6 +307,8 @@ const SheetsHost = resource((file: SheetsFile) => {
    */
   function commit(ctx: StatewireHost.Ctx, plan: Plan): number {
     const { changes, move } = plan;
+    // Before the cells change, so a commit that fails halfway leaves no reading of the cells as they were.
+    kept.reading = undefined;
     // A change of many cells goes to the pages as one new sheet, not cell by cell: a page applies each cell's change
     // with a pass over all the cells it has, so thousands of them at once held every open page for seconds.
     let done: Record<string, Cell | null>;
@@ -385,7 +400,7 @@ const SheetsHost = resource((file: SheetsFile) => {
         description: `The cells in a range (${RANGE_HELP}; left out, every used cell): each one's input, its computed value, the text it shows where that differs, and an error's reason. At most ${READ_CELLS} cells a read, in whole rows: \`next\` is the rest. \`used\` is the range the sheet's cells are in. \`moves\` counts the times rows were inserted, deleted or sorted: pass it to write, clear, insert_rows and delete_rows, so a change meant for the cells you read isn't made on others.`,
         parameters: { type: "object", properties: { range: { type: "string" } } },
         annotations: { readOnlyHint: true },
-        execute: ({ range }) => ({ ...readCells(state.cells, range), moves: state.moves.n }),
+        execute: ({ range }) => ({ ...readCells(state.cells, range, kept), moves: state.moves.n }),
       }),
       write: tool({
         description: `Sets cells by address. Each is its input (text such as "Name", "12" or "=SUM(B2:B9)"; a number; true or false; "" or null to empty it), or { input?, bold?, format? } where format is ${FORMATS.map((f) => `"${f}"`).join(", ")} or null. Cells not named are left as they are. Answers how many changed, and \`moves\`.`,
