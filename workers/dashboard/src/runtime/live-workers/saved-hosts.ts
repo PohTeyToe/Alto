@@ -91,18 +91,30 @@ const redirectUri = () => `${location.origin}/accounts`;
 /** The saved hosts; none when this browser has no database, or it didn't answer. */
 export const loadHosts = (): Promise<SavedHosts> => readHosts().catch(() => ({ hosts: [], default: CLOUD }));
 
-/** loadHosts, but a read that fails throws. */
-async function readHosts(): Promise<SavedHosts> {
-  const saved = (await req((await store("readonly", META)).get(SAVED_HOSTS))) as Partial<SavedHosts> | undefined;
+/** loadHosts, but a read that fails throws. `s`: the store to read them in, the one a change then writes to. */
+async function readHosts(s?: IDBObjectStore): Promise<SavedHosts> {
+  const saved = (await req((s ?? (await store("readonly", META))).get(SAVED_HOSTS))) as Partial<SavedHosts> | undefined;
   const hosts = Array.isArray(saved?.hosts) ? saved.hosts : [];
   const def = saved?.default && hosts.some((h) => h.id === saved.default) ? saved.default : CLOUD;
   return { hosts, default: def };
 }
 
-async function save(next: SavedHosts) {
-  await committed((await store("readwrite", META)).put(next, SAVED_HOSTS));
-  register(next);
-  for (const fn of listeners) fn();
+/**
+ * Changes the saved hosts, read and written in one transaction: a change at the same time, another tab's too, isn't
+ * undone, and nothing is written when they can't be read. `change` answers undefined to leave them. Once committed, they
+ * are registered again and the listeners told, unless `quiet`. Resolves with the hosts as they were.
+ */
+async function save(change: (saved: SavedHosts) => SavedHosts | undefined, { quiet = false } = {}): Promise<SavedHosts> {
+  const s = await store("readwrite", META);
+  const saved = await readHosts(s);
+  const next = change(saved);
+  if (!next) return saved;
+  await committed(s.put(next, SAVED_HOSTS));
+  if (!quiet) {
+    register(next);
+    for (const fn of listeners) fn();
+  }
+  return saved;
 }
 
 function register({ hosts, default: def }: SavedHosts) {
@@ -136,9 +148,7 @@ function register({ hosts, default: def }: SavedHosts) {
 
 /** Keeps a host's word on its network with it (no re-registration: its client has it already). */
 async function keepLocalNetwork(id: string, on: boolean) {
-  const saved = await loadHosts();
-  const hosts = saved.hosts.map((h) => (h.id === id ? { ...h, localNetwork: on } : h));
-  await committed((await store("readwrite", META)).put({ ...saved, hosts }, SAVED_HOSTS)).catch(() => {});
+  await save((saved) => ({ ...saved, hosts: saved.hosts.map((h) => (h.id === id ? { ...h, localNetwork: on } : h)) }), { quiet: true }).catch(() => {});
 }
 
 /**
@@ -212,9 +222,8 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   const key = altoDesktop()?.hostProof ? "app" : await newDpopKey();
   const { token, account } = await redeemCode(pending.url, { code: q.get("code")!, verifier: pending.verifier, clientId: clientId(), redirectUri: redirectUri(), key: keyOf({ url: pending.url, key }) });
   const host: SavedHost = { id: new URL(pending.url).host, url: pending.url, token, key, ...(account && { account }), addedAt: Date.now(), ...(pending.localNetwork === true && { localNetwork: true }) };
-  const saved = await loadHosts();
-  const old = saved.hosts.find((h) => h.id === host.id);
-  await save({ ...saved, hosts: [...saved.hosts.filter((h) => h.id !== host.id), host] });
+  const { hosts } = await save((saved) => ({ ...saved, hosts: [...saved.hosts.filter((h) => h.id !== host.id), host] }));
+  const old = hosts.find((h) => h.id === host.id);
   if (old) await revokeHostToken(old.url, old.token, keyOf(old)).catch(() => {});
   // Only a page of this shell's own: a file's or an app's link, an agent session.
   return { host, ...(typeof pending.then === "string" && /^\/(apps\/|a\/|agents)/.test(pending.then) && { then: pending.then }) };
@@ -244,18 +253,17 @@ export async function hostKeeping(did: string, to?: string): Promise<string | un
 
 /** Signs out of a host: forgets it here and revokes its token there. If it was the default, the cloud is. */
 export async function removeHost(id: string): Promise<void> {
-  const saved = await loadHosts();
-  const host = saved.hosts.find((h) => h.id === id);
-  if (!host) return;
-  await save({ hosts: saved.hosts.filter((h) => h.id !== id), default: saved.default === id ? CLOUD : saved.default });
-  await revokeHostToken(host.url, host.token, keyOf(host)).catch(() => {});
+  const { hosts } = await save((saved) => {
+    if (!saved.hosts.some((h) => h.id === id)) return undefined;
+    return { hosts: saved.hosts.filter((h) => h.id !== id), default: saved.default === id ? CLOUD : saved.default };
+  });
+  const host = hosts.find((h) => h.id === id);
+  if (host) await revokeHostToken(host.url, host.token, keyOf(host)).catch(() => {});
 }
 
 /** Makes "cloud" or a saved host the one new LiveWorkers go to. */
 export async function setDefaultHost(id: string): Promise<void> {
-  const saved = await loadHosts();
-  if (id !== CLOUD && !saved.hosts.some((h) => h.id === id)) return;
-  await save({ ...saved, default: id });
+  await save((saved) => (id === CLOUD || saved.hosts.some((h) => h.id === id) ? { ...saved, default: id } : undefined));
 }
 
 /** The agents signed in to a saved host by device login, with what each may do and did (Accounts). */
