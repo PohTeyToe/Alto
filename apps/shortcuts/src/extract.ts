@@ -179,15 +179,16 @@ const groupEnd = `[${fractions}]?(?!${digit})`;
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
 const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\(${priceSign}?\p{Sc}?${space}?\d[\d.,'${spaceChars}]*[%‰\p{Sc}]?\))`;
-// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”.
+// Phone numbers: “+44 20 7946 0958”, “(030) 123 4567”, “030 123 4567” and “555-123-4567”.
 const phoneSeparator = `[${spaceChars}()./${hyphenChars}]`;
 const localSeparator = `[${spaceChars}${hyphenChars}]`;
 const phones = [
   String.raw`\+\d(?:${phoneSeparator}{0,2}\d){6,14}`,
   String.raw`\(\d{2,5}\)${space}?\d{2,}(?:${localSeparator}\d{2,})*`,
   String.raw`0\d{2,4}${space}\d{3,}(?:${localSeparator}\d{2,})*`,
+  String.raw`\d{3}[${hyphenChars}]\d{3}[${hyphenChars}]\d{4}`,
 ];
-const phone = String.raw`${notAdding}${phones[0]}(?!\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
+const phone = String.raw`${notAdding}${phones[0]}(?!\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])(?:${phones[2]}|${phones[3]}(?=,\d))`;
 const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
 // Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
 // “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
