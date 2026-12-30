@@ -3,4 +3,4 @@
 // loaded once the page is up (src/map.tsx).
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10039, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10039);
