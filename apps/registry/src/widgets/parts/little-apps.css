@@ -1,0 +1,310 @@
+.little-pancakes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: center;
+}
+.little-pancakes > svg {
+  width: 100%;
+  overflow: visible;
+}
+.little-pancakes-plate {
+  fill: var(--press);
+}
+.little-pancake {
+  animation: little-pancake-in 380ms var(--spring) backwards;
+}
+.little-pancakes-top {
+  transition: transform 380ms var(--spring);
+}
+.little-pancakes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  font-size: 15px;
+}
+.little-pancakes li + li {
+  border-top: 1px solid var(--line);
+}
+.little-pancakes ul {
+  margin-top: 12px;
+}
+.little-pancakes .number-pop {
+  color: var(--color);
+  transition: color 400ms ease-out;
+}
+.little-wheel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  height: 100%;
+}
+.little-wheel > button {
+  position: relative;
+  flex: none;
+  width: 280px;
+}
+.little-wheel > button > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transition: transform 3200ms cubic-bezier(0.12, 0.75, 0.1, 1);
+}
+.little-wheel path {
+  fill: color-mix(in srgb, var(--color) var(--much), var(--surface));
+  stroke: var(--surface);
+  stroke-width: 3;
+  transition:
+    fill 400ms ease-out,
+    scale 400ms var(--spring);
+}
+.little-wheel path[data-wins] {
+  scale: 1.05;
+}
+.little-wheel circle {
+  fill: var(--surface);
+}
+.little-wheel text {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.little-wheel text[data-dark] {
+  fill: #ffffff;
+}
+/* What points at who it is. */
+.little-wheel > button > i {
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 9px);
+  border: 9px solid transparent;
+  border-top: 15px solid var(--ink);
+  border-bottom: 0;
+}
+.little-wheel > div {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  width: 170px;
+}
+.little-wheel p {
+  font-size: 24px;
+  line-height: 30px;
+  text-wrap: balance;
+  animation: little-in 350ms var(--ease);
+}
+.little-do[aria-disabled] {
+  opacity: 0.5;
+}
+.little-do {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--color);
+  color: #ffffff;
+  transition: background-color 400ms ease-out;
+}
+.little-do:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color), #000000 12%);
+}
+.little-weekend {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.little-weekend > div {
+  display: grid;
+  grid-template-rows: auto 1fr 1fr;
+  gap: 8px;
+}
+.little-weekend button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color) 12%, var(--surface));
+  color: color-mix(in oklab, var(--color) 80%, var(--ink));
+  transition:
+    background-color 300ms ease-out,
+    color 300ms ease-out,
+    scale 200ms var(--spring);
+}
+.little-weekend button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color) 18%, var(--surface));
+}
+.little-weekend button:active {
+  scale: 0.97;
+}
+.little-weekend button[aria-pressed="false"] {
+  background: var(--track);
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.little-quiz {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  text-align: center;
+  animation: little-in 350ms var(--ease);
+}
+.little-quiz h4 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 34px;
+  text-wrap: balance;
+}
+.little-quiz > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.little-quiz > div > button {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color) 12%, var(--surface));
+  color: color-mix(in oklab, var(--color) 80%, var(--ink));
+  font-size: 15px;
+  transition:
+    background-color 200ms ease-out,
+    opacity 200ms ease-out,
+    scale 250ms var(--spring);
+}
+.little-quiz > div > button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color) 20%, var(--surface));
+}
+.little-quiz > div > button[data-is="right"] {
+  background: var(--color);
+  color: #ffffff;
+  scale: 1.06;
+}
+.little-quiz > div > button[data-is="wrong"] {
+  animation: little-no 300ms ease-in-out;
+  opacity: 0.45;
+}
+.little-quiz > div > button[data-is="other"] {
+  opacity: 0.45;
+}
+.little-egg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  height: 100%;
+}
+.little-egg > svg {
+  width: 150px;
+  overflow: visible;
+}
+.little-egg-white {
+  fill: light-dark(#fffdf7, #f4efe2);
+  stroke: var(--track);
+  stroke-width: 8;
+}
+.little-egg-line {
+  fill: none;
+  stroke: var(--color);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: var(--done) 1.1;
+  opacity: min(1, var(--done) * 1000);
+  transition: stroke 400ms ease-out;
+}
+.little-egg-yolk {
+  fill: var(--yolk);
+  transition: fill 400ms ease-out;
+}
+.little-egg > div {
+  display: grid;
+  gap: 16px;
+  width: 270px;
+}
+.little-egg-left {
+  font-size: 56px;
+  font-variant-numeric: tabular-nums;
+  line-height: 60px;
+}
+@container app-carousel (max-width: 767px) {
+  .little-pancakes {
+    gap: 12px;
+  }
+  .little-wheel {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .little-wheel > button {
+    width: 210px;
+  }
+  .little-wheel > div {
+    justify-items: center;
+    width: auto;
+    text-align: center;
+  }
+  .little-weekend {
+    gap: 8px;
+  }
+  .little-weekend button {
+    padding: 8px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .little-egg {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .little-egg > svg {
+    width: 84px;
+  }
+  .little-egg > div {
+    justify-items: center;
+    gap: 10px;
+  }
+  .little-egg-left {
+    font-size: 40px;
+    line-height: 44px;
+  }
+  .little-quiz h4 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .little-quiz > div > button {
+    height: 44px;
+    padding: 0 18px;
+  }
+}
+@keyframes little-no {
+  25% {
+    translate: -5px 0;
+  }
+  75% {
+    translate: 5px 0;
+  }
+}
+@keyframes little-pancake-in {
+  from {
+    opacity: 0;
+    translate: 0 -36px;
+  }
+}
+@keyframes little-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 8px;
+  }
+}

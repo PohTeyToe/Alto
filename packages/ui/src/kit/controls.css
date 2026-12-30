@@ -176,6 +176,11 @@ button.pill[aria-disabled="true"] {
 .seg.is-words > button {
   padding: 0 12px;
 }
+.seg-named {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .seg > button[aria-checked="true"] {
   color: var(--kit-ink);
   font-weight: 500;

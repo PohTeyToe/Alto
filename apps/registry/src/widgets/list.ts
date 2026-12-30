@@ -37,4 +37,11 @@ export const WIDGETS: Pieces = [
   ["tic-tac-toe-widget", "Tic-tac-toe", "For the Tic-tac-toe app (apps/tictactoe). A whole game in the card. Here it plays back by itself; in the app it is your agent that moves, through onMove. It keeps nothing itself: onChange gives you each board and the score to keep, and it draws the cells and score you give, so a kept game comes back. The score counts as the app's does."],
   ["shiplog-widget", "Shiplog", "For the Shiplog app (apps/shiplog). What shipped this week against the week before, and the newest commits. Live: it reads any public repository on GitHub, or takes the app's own commits (Commit)."],
   ["pr-summaries-widget", "PR Summaries", "For the PR Summaries app (apps/prsummary). A pile of sheets: read the one on top, then press it to put it at the back. Live: it reads the newest pull requests of any public repository on GitHub, as their authors wrote them, or takes the app's own summaries (Saved)."],
+  ["app-carousel", "App carousel", "To show what an app maker can do. Five cards: on each, a request is typed and turns into a small app that works, and then takes a change of color. The requests are written ahead, nothing is asked of a model. Swipe it, or pick by name.", "page"],
+  ["service-to-file", "Service to file", "Software as a service turns into software as a file. It goes there and back by itself, until somebody takes the slider.", "page"],
+  ["app-sandbox", "App sandbox", "Small apps in a window, to use under Preview and to read under Code, with their files beside it. Here a drum machine, a drawing and a trip's costs. Give APPS your own.", "page"],
+  ["same-file", "Same file", "One file on three people's screens: a board, a list and a calendar. What is ticked on one is ticked on all. A press on a screen at the side brings it to the front.", "page"],
+  ["agent-day", "Agent day", "An agent in the same file as you. Answer it, or drag dinner yourself, and it says what it makes of that. Its words are written ahead.", "page"],
+  ["send-or-share", "Send or share", "What somebody gets with the app, and what with the file: a count of their own, or yours together. Try both and add a few."],
+  ["app-permissions", "App permissions", "What an app may do, one switch each, and at once what it can and can't do. A drawing of it: it never asks for the real microphone."],
 ];

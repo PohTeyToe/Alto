@@ -1,0 +1,321 @@
+/* --p goes from 0, a service, to 1, a file. Each thing has its own part of the way: --out what leaves, --in what comes, --turn the window that becomes the sheet. */
+.widget.service-to-file {
+  width: 100%;
+  max-width: 960px;
+  --out: clamp(0, var(--p) * 2.6, 1);
+  --turn: clamp(0, (var(--p) - 0.18) * 1.7, 1);
+  --in: clamp(0, (var(--p) - 0.6) * 2.5, 1);
+  --file: #2f6fed;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  height: 340px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.service-to-file-words {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 0 28px 32px;
+}
+.service-to-file h2 {
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 40px;
+}
+.service-to-file h2 .text-swap {
+  color: var(--ink-3);
+  transition:
+    width 250ms var(--ease),
+    color 400ms ease-out;
+}
+.service-to-file[data-file] h2 .text-swap {
+  color: var(--file);
+}
+.service-to-file-words > p {
+  display: grid;
+  margin-top: 14px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: balance;
+}
+.service-to-file-words > p > span {
+  grid-area: 1 / 1;
+  transition: opacity 250ms ease-out 200ms;
+}
+.service-to-file-words > p > span[aria-hidden="true"] {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+.service-to-file-slide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+.service-to-file-slide > button {
+  color: var(--ink-3);
+  transition: color 150ms ease-out;
+}
+.service-to-file-slide > button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--ink);
+}
+.service-to-file-art {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+/* 52 by 30em, as large as there is room for. */
+.service-to-file-stage {
+  position: relative;
+  width: 52em;
+  height: 30em;
+  font-size: min(100cqw / 52, 100cqh / 30);
+  cursor: pointer;
+}
+.service-to-file-stage > * {
+  position: absolute;
+}
+.service-to-file-cable {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* It lets go of the window first, and goes back into the server. */
+.service-to-file-cable path {
+  fill: none;
+  stroke: var(--ink-4);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: var(--out);
+  opacity: calc((1 - var(--out)) * 4);
+}
+/* What goes over it, dot after dot, to the server. */
+.service-to-file-cable > .service-to-file-bits {
+  stroke: var(--file);
+  stroke-width: 7;
+  stroke-dasharray: 0.0001 0.4999;
+  stroke-dashoffset: 0;
+  opacity: calc(1 - var(--p) * 14);
+  animation: service-to-file-bits 1.4s linear infinite;
+}
+@keyframes service-to-file-bits {
+  to {
+    stroke-dashoffset: 0.5;
+  }
+}
+.service-to-file-server {
+  top: 9em;
+  left: 2.2em;
+  display: grid;
+  gap: 0.6em;
+  width: 9em;
+  padding: 0.8em;
+  border-radius: 1.4em;
+  background: var(--track);
+  opacity: calc(1 - var(--turn) * 1.6);
+  translate: calc(var(--turn) * -5em) 0;
+}
+.service-to-file-server > p {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  height: 2.8em;
+  padding: 0 0.9em;
+  border-radius: 0.8em;
+  background: var(--surface);
+}
+.service-to-file-server p > i {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 999px;
+  background: var(--file);
+  animation: service-to-file-light 2.1s steps(1) infinite;
+}
+@keyframes service-to-file-light {
+  40%,
+  60% {
+    opacity: 0.25;
+  }
+}
+.service-to-file-server p > span {
+  flex: 1;
+  height: 0.4em;
+  border-radius: 999px;
+  background: var(--press);
+}
+.service-to-file-sheet {
+  top: calc(5em - var(--turn) * 1.6em);
+  left: calc(18.4em - var(--turn) * 9em);
+  width: calc(30em - var(--turn) * 12.4em);
+  height: calc(20.4em + var(--turn) * 2.8em);
+  rotate: calc(var(--in) * -4deg);
+  filter: drop-shadow(0 0 0.6px light-dark(#00000066, #ffffff80)) drop-shadow(0 calc(0.4em + var(--in) * 0.8em) calc(0.7em + var(--in) * 0.8em) light-dark(#0000001a, #00000073));
+}
+.service-to-file-sheet > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(1.5em - var(--turn) * 0.5em);
+  background: light-dark(#ffffff, #303030);
+  /* The corner that is folded. */
+  clip-path: polygon(0 0, calc(100% - var(--in) * 3.6em) 0, 100% calc(var(--in) * 3.6em), 100% 100%, 0 100%);
+}
+.service-to-file-fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(var(--in) * 3.6em);
+  height: calc(var(--in) * 3.6em);
+  border-end-start-radius: 0.8em;
+  background: color-mix(in srgb, var(--file) 26%, light-dark(#ffffff, #303030));
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+.service-to-file-sheet header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5em;
+  height: calc(3em * (1 - var(--turn)));
+  padding: 0 1.2em;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  opacity: calc(1 - var(--turn) * 1.5);
+}
+.service-to-file-sheet header > i {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 999px;
+  background: var(--ink-4);
+}
+.service-to-file-sheet header > span {
+  margin-inline: auto;
+  padding: 0 1.4em;
+  border-radius: 0.6em;
+  background: var(--track);
+  color: var(--ink-3);
+  font-size: 1.05em;
+  line-height: 1.7em;
+  white-space: nowrap;
+}
+/* The file's name, on its top edge. */
+.service-to-file-sheet small {
+  position: absolute;
+  top: 1.2em;
+  left: 1.7em;
+  color: var(--ink-3);
+  font-size: 1.1em;
+  opacity: var(--in);
+}
+.service-to-file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1em;
+  padding: 0 1.8em;
+  filter: blur(calc((1 - var(--turn)) * 0.42em));
+  opacity: calc(0.55 + var(--turn) * 0.45);
+}
+.service-to-file-text > strong {
+  font-size: 1.6em;
+  font-weight: 400;
+  line-height: 1.4em;
+}
+.service-to-file-text > p {
+  display: grid;
+  grid-template-columns: 3.6em 1fr 3.4em;
+  align-items: center;
+  gap: 0.6em;
+  font-size: 1.2em;
+  line-height: 1.5em;
+}
+.service-to-file-text > p > i {
+  height: 0.5em;
+}
+.service-to-file-text b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--file);
+}
+.service-to-file-text > p > :last-child {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.service-to-file-lock {
+  top: 13.8em;
+  left: 33.4em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin: 0 -80px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--solid);
+  color: var(--on-solid);
+  white-space: nowrap;
+  opacity: calc(1 - var(--out) * 1.2);
+  translate: calc(80px - 50%) 0;
+  scale: calc(1 - var(--out) * 0.4);
+}
+/* The price comes off its corner and drops. */
+.service-to-file-price {
+  top: 3.7em;
+  right: 1.4em;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: 0 0 0 3px var(--surface);
+  line-height: 28px;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  opacity: calc(2.2 - var(--out) * 2.2);
+  rotate: calc(4deg + var(--out) * 38deg);
+  translate: 0 calc(var(--out) * var(--out) * 17em);
+}
+.service-to-file-yours {
+  top: 5em;
+  left: 31.5em;
+  display: grid;
+  align-content: center;
+  gap: 2em;
+  height: 20em;
+}
+.service-to-file-yours > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  opacity: var(--in);
+  /* From behind the sheet, one a little after the other. */
+  translate: calc((1 - var(--in)) * (-9em - var(--i) * 2.5em)) 0;
+}
+.service-to-file-yours svg {
+  color: var(--file);
+}
+@media (max-width: 900px) {
+  .widget.service-to-file {
+    grid-template-rows: auto 260px;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .service-to-file-words {
+    padding: 24px 20px 0;
+  }
+  .service-to-file-slide {
+    margin-top: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-to-file :is(.service-to-file-bits, .service-to-file-server i) {
+    animation: none;
+  }
+}

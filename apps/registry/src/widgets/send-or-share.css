@@ -1,0 +1,91 @@
+.send-or-share {
+  width: 440px;
+  padding: 28px;
+}
+.send-or-share h2 {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.send-or-share > h2 + p {
+  margin: 4px 0 24px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+/* Send or share: two doors. */
+.send-or-share-doors {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  margin-bottom: 20px;
+}
+.send-or-share-doors > div {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 208px;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, #2f6fed 9%, var(--surface));
+  transition: background-color 400ms ease-out;
+}
+/* What Jo has of their own is another color, until it is the same file. */
+.send-or-share-doors:not([data-file]) > div:nth-child(2) {
+  background: color-mix(in srgb, #cf5a1c 10%, var(--surface));
+}
+.send-or-share-doors .number-pop {
+  font-size: 56px;
+  line-height: 64px;
+}
+.send-or-share-doors button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #2f6fed;
+  color: #ffffff;
+  transition:
+    background-color 400ms ease-out,
+    scale 200ms var(--spring);
+}
+.send-or-share-doors:not([data-file]) > div:nth-child(2) button {
+  background: #cf5a1c;
+}
+.send-or-share-doors button:is(:hover, :focus-visible) {
+  scale: 1.06;
+}
+.send-or-share-doors button:active {
+  scale: 0.94;
+}
+.send-or-share-doors > i {
+  position: absolute;
+  top: calc(50% - 1.5px);
+  left: calc(50% - 24px);
+  width: 48px;
+  height: 3px;
+  background: #2f6fed;
+  scale: 0 1;
+  transition: scale 400ms var(--ease);
+}
+.send-or-share-doors[data-file] > i {
+  scale: 1 1;
+}
+.send-or-share-says {
+  margin-top: 12px;
+  color: var(--ink-2);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-or-share :is(*, ::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
