@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { BOOT_HASH_PATH, RESERVED_PREFIX, SW_PATH } from "./src/config.ts";
 
 // The service worker ships as one classic (non-module) script so it works in
 // every browser that supports service workers.
@@ -24,11 +25,11 @@ function bootDigests(): Plugin {
         else out[`/${relative(outDir, path).split("\\").join("/")}`] = createHash("sha256").update(readFileSync(path)).digest("hex");
       }
     };
-    walk(join(outDir, "__alto"));
+    walk(join(outDir, RESERVED_PREFIX.slice(1, -1)));
     // The "no app here" page: a companion origin's service worker keeps it for offline opens (companionPage).
     out["/index.html"] = createHash("sha256").update(readFileSync(join(outDir, "index.html"))).digest("hex");
-    delete out["/__alto/sw.js"];
-    delete out["/__alto/boot-hash.txt"];
+    delete out[SW_PATH];
+    delete out[BOOT_HASH_PATH];
     return out;
   };
   return {
@@ -53,7 +54,7 @@ export default defineConfig({
       entry: resolve(root, "src/sw.ts"),
       formats: ["iife"],
       name: "altoSandboxSw",
-      fileName: () => "__alto/sw.js",
+      fileName: () => SW_PATH.slice(1),
     },
   },
 });
