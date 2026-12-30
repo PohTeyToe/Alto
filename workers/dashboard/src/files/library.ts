@@ -49,6 +49,7 @@ import { pictureOf } from "../components/icon-set";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../apps/catalog/publisher";
 import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { PERMISSIONS } from "./permissions-key";
 import { PERMISSIONS as RULES } from "../../../../packages/app-bundle/src/swbn/permissions";
 import { say, sayWhile } from "../shell/panels/say";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
@@ -578,8 +579,6 @@ export async function updatesOf(asked: string): Promise<{ updates: ListedUpdates
   };
 }
 
-/** What Browse's Info panel opens for what an app may use, before what is to be done, a colon and the app's key: "read", "brief" (the same, without what AI spent, which the account is asked for each time), "off=" or "ask=" and a capability, or "limit=" and dollars a day for AI, "none" for no limit. Nothing here allows one: that yes is given in Alto's own prompt or Settings, never through an app's page. `permissions` in alto.files.all() says this shell has it. */
-export const PERMISSIONS = "permissions:";
 /** Something an app may use, as Browse shows it. */
 interface ListedPermission {
   cap: Capability;

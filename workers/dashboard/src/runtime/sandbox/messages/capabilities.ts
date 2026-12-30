@@ -16,7 +16,6 @@ import { CapabilityError } from "../../capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAdd } from "../../../shell/shell-actions";
 import { ConnectionError, addedSince, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
 import { askInstead } from "../../capabilities/ai-instead";
-import { serveAi } from "../../capabilities/ai";
 import type { FramePost } from "../../../../../../packages/shell/src/sandbox-frame";
 import type { Press } from "../../permissions/first-open";
 import type { ShellRequestOpReply as OpReply, ShellRequestReply as Reply } from "../../../../../../packages/sdk/src/page/shell-request-shapes";
@@ -48,11 +47,17 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
     if (!port) return;
     return ports.connect(port, async () => {
       await started();
-      return currentApp();
-    }, (a) => {
+      // How a model is called comes with an app's first call.
+      return Promise.all([currentApp(), waited(import("../../capabilities/ai")).catch(() => undefined)]);
+    }, ([a, model]) => {
+      if (!model) {
+        port.postMessage({ error: { code: "unavailable", message: CHUNK_FAILED } });
+        port.close();
+        return;
+      }
       ports.capability((ended) => {
         const answered = modelAnswers(a.bundleId);
-        const stop = serveAi(port, a.bundleId, {
+        const stop = model.serveAi(port, a.bundleId, {
           allowed: async () => {
             mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
             // Out of sight, as a hover on its tab starts it, it waits also where it is allowed.

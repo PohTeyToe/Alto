@@ -16,7 +16,6 @@ import { liveFileTitle } from "../../../files/livefile/names";
 import { loadTrash } from "../../../files/listing/tree";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "../../../files/app-scope";
 import { accountNeeded, createFile, pickFiles, saveFile } from "../../../files/picker/picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, listedOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } from "../../../files/library";
 import { isBrowseApp, mayListFiles } from "../../../apps/catalog/public-apps";
 import { showFor } from "../../../apps/catalog/store-shown";
 import { askOwner } from "../../permissions/owner-prompts";
@@ -50,6 +49,7 @@ import { beginsInPage, signInFrom } from "../../../files/drafts/guest-files";
 import { moveToHost } from "../../../files/move-to-host";
 import { newOf } from "../../../files/create";
 import { filesUnread } from "../../../files/listing/unread";
+import { waited } from "../../../platform/browser/stale-chunks";
 
 /** Whether `liveWorker` is a file of this app's: the one it runs (`liveFile`), or another of its files the person has. */
 export const ownFile = async (appId: string, liveFile: LiveFile | undefined, liveWorker: string): Promise<boolean> =>
@@ -68,6 +68,9 @@ export function told(e: unknown): { error: string; message: string } {
   if (e instanceof TypeError) return { error, message: "Alto couldn't do that. Try again in a moment." };
   return { error, message: e instanceof Error ? e.message : String(e) };
 }
+
+/** What the Files app's calls, and a change to one of an app's own files, are answered with (src/files/library.ts): read at the first of them, as few apps make one. */
+const library = () => waited(import("../../../files/library"));
 
 /** The app that asks, as Alto's question before something goes names it. */
 const askerOf = (app: InstalledApp) => ({ did: app.bundleId, appName: app.name, icon: app.icon, appKey: app.key, publisher: authorLine(app) });
@@ -298,6 +301,7 @@ export async function cloudRequest(
     case "alto:files-close-open-web": {
       // The Files app only: closes a file it listed (alto.files.all(), openWeb) to the web.
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app closes other apps' files.");
+      const { closeOpenWebOf } = await library();
       if (typeof msg.key !== "string" || !(await closeOpenWebOf(msg.key))) throw new CloudError("no-file", "That file is gone.");
       return {} satisfies Reply<"alto:files-close-open-web">;
     }
@@ -315,6 +319,7 @@ export async function cloudRequest(
         // No `expect`: an app can't know what Delete does to a file, so the shell always asks about its delete (files/library.ts).
         msg = { ...msg, key: file.key, expect: undefined, ...(folder !== undefined ? { folder } : {}) };
       }
+      const { filesChange } = await library();
       return filesChange(did, msg, {
         erase: eraseAppData,
         share: openShare,
@@ -328,6 +333,7 @@ export async function cloudRequest(
     case "alto:files-open-in": {
       // The Files app only: every file's place, never its data (src/files/library.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
+      const { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, listedOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, appSays } = await library();
       if (msg.type === "alto:files-all") return { ...(await allFiles(did, isBrowseApp(did) && (current.build ?? 0) >= BROWSE_ASKS_AGAIN, (current.build ?? 0) >= BROWSE_PARTS)) } satisfies Reply<"alto:files-all">;
       // New › App in Browse.
       if (msg.key === NEW_APP) {

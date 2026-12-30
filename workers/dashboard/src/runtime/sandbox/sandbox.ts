@@ -21,7 +21,7 @@ import { getLiveFile, type LiveFile } from "../../files/livefile/records";
 import { keepsFilesOnHosts } from "../../files/create";
 import { saveTab } from "../../files/drafts/drafts";
 import { noHosts } from "../../files/picker/picker";
-import { PERMISSIONS } from "../../files/library";
+import { PERMISSIONS } from "../../files/permissions-key";
 import { isExploreApp } from "../../apps/catalog/public-apps";
 import { onStoreShown, toldTo } from "../../apps/catalog/store-shown";
 import { assistantNow, closeChat, openChat, toggleChat, type Front } from "../../agents/assistant/assistant";
