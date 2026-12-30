@@ -1589,21 +1589,21 @@ function irr(payments: number[], guess: number, run: Run): number | SheetError {
 function pmt(rate: number, periods: number, pv: number, fv: number, early: boolean): number | SheetError {
   if (periods === 0) return new SheetError("#NUM!", "PMT's second argument, the number of payments, can't be 0.");
   if (rate <= -1) return new SheetError("#NUM!", "PMT's rate is above -100% a period.");
-  const total = pv + fv;
-  if (rate === 0) return Number.isFinite(total) ? -total / periods : -pv / periods - fv / periods;
-  // (1 + rate) ^ periods, and that less 1, exact for a small rate too.
-  const power = periods * Math.log1p(rate);
-  const growth = Math.expm1(power);
-  // Two ways to write the same: the first holds for a growth of any size, the second loses nothing where it is small.
-  const each = growth > 1 ? pv + total / growth : (pv * Math.exp(power) + fv) / growth;
-  const timing = early ? 1 + rate : 1;
-  const payment = (-each * rate) / timing;
-  if (Number.isFinite(payment)) return payment;
-  // The balance or its quotient by growth can overflow even when the payment fits.
-  // Apply the rate to each coefficient first, using exp(x) / expm1(x) = -1 / expm1(-x).
-  const adjusted = rate / timing;
-  const scale = Math.max(Math.abs(pv), Math.abs(fv));
-  return ((pv / scale) * (adjusted / Math.expm1(-power)) - (fv / scale) * (adjusted / growth)) * scale;
+  if (fv === 0 && periods === (early ? 1 : -1)) return -pv * periods;
+  // Reversing the periods exchanges the starting and ending balances.
+  if (periods < 0) [pv, fv] = [-fv, -pv];
+  const adjusted = rate / (early ? 1 + rate : 1);
+  if (pv === -fv) return -pv * adjusted;
+  const scale = Number.isFinite(pv + fv) ? 1 : 2;
+  const n = Math.abs(periods);
+  const power = n * Math.log1p(rate);
+  if (power === 0) return (-(pv / scale + fv / scale) / n) * scale;
+  // Combine the amounts before dividing, at whichever end keeps the balances from growing.
+  const factor = 1 + rate - 1 === rate ? (1 + rate) ** n : Math.exp(power);
+  const balance = rate > 0 ? pv / scale + fv / scale / factor : -((pv / scale) * factor + fv / scale);
+  const growth = Math.expm1(-Math.abs(power));
+  // Divide the smaller factor first, so the quotient fits even at a tiny rate or payment count.
+  return (Math.abs(balance) < Math.abs(adjusted) ? (balance / growth) * adjusted : balance * (adjusted / growth)) * scale;
 }
 
 /** The branch an IF takes, worked out once a run: walk() asks for it, and so does each IF whose condition this one is in. */
