@@ -30,7 +30,7 @@ columns past the text around the block stays inside it; where the opening fence 
 count from the opening fence.
 
 **Save links** finds HTTP(S) links separated by just a comma, semicolon or zero-width space.
-For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
+For example, `https://a.test/?utm_source=foo&#top,HTTPS://b.test/` gives `https://a.test/#top` and
 `HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
 query parameters and fragments. A link ends at either mark in a non-ASCII bracket pair such as
 `（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.

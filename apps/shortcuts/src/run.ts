@@ -22,7 +22,7 @@ function cleanLink(link: string) {
   const parts = address.slice(query + 1).split("&");
   const kept = parts.filter((part) => !tracking.test(new URLSearchParams(part).keys().next().value ?? ""));
   if (kept.length === parts.length) return link;
-  return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
+  return address.slice(0, query) + (kept.some(Boolean) ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
 /**
