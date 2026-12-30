@@ -105,6 +105,8 @@ CREATE TABLE row_moves (n INTEGER PRIMARY KEY, move TEXT NOT NULL);
 - `bold` is 1 or 0. `format` is `number`, `percent`, `currency` or NULL. Two-decimal formats round ties away from zero, like `ROUND`. Currency displays `2.675` as `$2.68` and formulas still use `2.675`. Very large percentages use scientific notation.
 - `columns` holds widths in pixels from 32 to 800. A column starts at 100.
 - `moves` holds the count of row moves. `row_moves` holds the last 256 of them by their number, each as JSON: `{"at":4,"count":2}` for two rows inserted before row 5, a negative `count` for rows deleted, `{"at":1,"to":8}` for rows 2 to 9 sorted, and `back` with the number of the move it undoes. Rows are counted from 0 here.
-- A cell input holds up to 5000 characters and a sheet up to 1,000,000 input characters. A write with an invalid address or an input over either limit is refused in full. CSV imports accept files up to 5 MB.
+- A cell input holds up to 5000 characters and a sheet up to 1,000,000 input characters. A write with an invalid address or an input over either limit is refused in full.
+- Sheets counts Unicode code points for these limits, for text joined by `&`, `CONCAT` or `CONCATENATE`, and for `COUNTIF` and `SUMIF` criteria. The grinning face (`U+1F600`) counts as one character. An emoji made of two code points counts as two.
+- CSV imports accept files up to 5 MB.
 
 Sheets has no charts, pivots, additional tabs, scripts or comments.

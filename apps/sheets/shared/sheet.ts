@@ -118,6 +118,18 @@ export function bounds(keys: Iterable<string>): Range | undefined {
 
 // --- Changes -----------------------------------------------------------------------------------------------------
 
+const codePointWidth = (code: number) => (code > 0xffff ? 2 : 1);
+
+/** Count Unicode code points without making an array of a whole input, which may be too long. */
+function characters(text: string): number {
+  if (text.length < 2) return text.length;
+  const first = text.search(/[\uD800-\uDBFF]/);
+  if (first < 0) return text.length;
+  let count = first;
+  for (let i = first; i < text.length; i += codePointWidth(text.codePointAt(i)!)) count++;
+  return count;
+}
+
 /** The cell a change leaves, or undefined when it leaves nothing (no input, no bold, no format). */
 export function merged(cell: Cell | undefined, change: Change): Cell | undefined {
   const input = change.input ?? cell?.input ?? "";
@@ -145,6 +157,7 @@ export function checkChanges(cells: Cells, raw: unknown, expected?: Snapshot): {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { changes, problems: ['Send the cells as an object by address: { "A1": "Name", "B2": "=SUM(B3:B9)" }.'] };
   }
+  let total = 0;
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     const p = parseAddr(key);
     if (!p) {
@@ -189,13 +202,24 @@ export function checkChanges(cells: Cells, raw: unknown, expected?: Snapshot): {
       problems.push(`${at}: write a cell as its input (text, a number, true or false) or as { input, bold, format }.`);
       continue;
     }
-    if (change.input !== undefined && change.input.length > MAX_INPUT) problems.push(`${at}: a cell holds at most ${MAX_INPUT} characters; this is ${change.input.length}.`);
+    if (change.input !== undefined) {
+      const length = characters(change.input);
+      if (length > MAX_INPUT)
+        problems.push(`${at}: a cell holds at most ${MAX_INPUT} characters; this is ${length}.`);
+      // Two keys in one write (A1 and $A$1) can name the same cell.
+      total += length - characters(changes[at]?.input ?? "");
+    }
     changes[at] = { ...changes[at], ...change };
   }
-  let total = 0;
-  for (const [key, cell] of Object.entries(cells)) total += (changes[key]?.input ?? cell.input).length;
-  for (const [key, change] of Object.entries(changes)) if (!cells[key]) total += change.input?.length ?? 0;
-  if (total > MAX_CHARS) problems.push(`A sheet holds at most ${MAX_CHARS} characters in all its cells; this would make it ${total}. Clear some cells first.`);
+  // Each code point takes at least one UTF-16 unit. Most writes needn't scan the text already on the sheet.
+  const kept = Object.keys(cells).filter((key) => changes[key]?.input === undefined);
+  if (kept.reduce((size, key) => size + cells[key]!.input.length, total) > MAX_CHARS) {
+    for (const key of kept) total += characters(cells[key]!.input);
+    if (total > MAX_CHARS)
+      problems.push(
+        `A sheet holds at most ${MAX_CHARS} characters in all its cells; this would make it ${total}. Clear some cells first.`,
+      );
+  }
   return { changes, problems };
 }
 
@@ -689,17 +713,20 @@ export function movingRows(cells: Cells, at: number, count: number): { changes: 
   }
   const what = count > 0 ? `insert ${count === 1 ? "the row" : "the rows"}` : `delete ${count === -1 ? "the row" : "the rows"}`;
   const next: Cells = {};
+  let total = 0;
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
     if (!p || (count < 0 && p.r >= at && p.r < at - count)) continue;
     const input = rowsMoved(cell.input, at, count);
     // A formula gets longer when its references do (B9 to B10, a deleted cell to #REF!): said here, as what stops the rows.
-    if (input.length > MAX_INPUT)
-      return { problem: `Can't ${what}: the formula in ${key} would grow to ${input.length} characters as its references move, and a cell holds at most ${MAX_INPUT}. Shorten that formula first.` };
+    const length = characters(input);
+    if (length > MAX_INPUT)
+      return {
+        problem: `Can't ${what}: the formula in ${key} would grow to ${length} characters as its references move, and a cell holds at most ${MAX_INPUT}. Shorten that formula first.`,
+      };
+    total += length;
     next[addr(p.r >= at ? p.r + count : p.r, p.c)] = { ...cell, input };
   }
-  let total = 0;
-  for (const cell of Object.values(next)) total += cell.input.length;
   if (total > MAX_CHARS)
     return { problem: `Can't ${what}: with the formulas' references moved the sheet would hold ${total} characters, and it holds at most ${MAX_CHARS}. Clear some cells first.` };
   const changes: Changes = {};
@@ -1339,15 +1366,19 @@ function scalar(n: Node, run: Run): Value {
   }
 }
 
-function joinText(a: string, b: string): string | SheetError {
-  if (a.length + b.length > MAX_INPUT) return new SheetError("#VALUE!", `A text result can have at most ${MAX_INPUT} characters. Join fewer cells.`);
-  return a + b;
-}
+const textTooLong = () =>
+  new SheetError(
+    "#VALUE!",
+    `A text result can have at most ${MAX_INPUT} characters. Join fewer cells.`,
+  );
 
 function binary(op: string, a: Value, b: Value): Value {
   if (a instanceof SheetError) return a;
   if (b instanceof SheetError) return b;
-  if (op === "&") return joinText(textOf(a), textOf(b));
+  if (op === "&") {
+    const text = textOf(a) + textOf(b);
+    return text.length > MAX_INPUT && characters(text) > MAX_INPUT ? textTooLong() : text;
+  }
   if (BINARY[op] === 1) {
     const d = compare(a, b);
     return op === "=" ? d === 0 : op === "<>" ? d !== 0 : op === "<" ? d < 0 : op === ">" ? d > 0 : op === "<=" ? d <= 0 : d >= 0;
@@ -1578,7 +1609,7 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
   let op = "=";
   let operand: Exclude<Value, SheetError> = want ?? 0;
   if (typeof want === "string") {
-    const length = [...want].length;
+    const length = characters(want);
     if (length > MAX_CRITERION) return new SheetError("#VALUE!", `A criterion has at most ${MAX_CRITERION} characters; this one has ${length}.`);
     const m = /^(<=|>=|<>|=|<|>)?([\s\S]*)$/.exec(want)!;
     op = m[1] ?? "=";
@@ -1616,8 +1647,6 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
 /** Negative numbers distinguish the two wildcards from literal code points, even for ~* and ~?. */
 const STAR = -1;
 const ANY_CHAR = -2;
-
-const codePointWidth = (code: number) => (code > 0xffff ? 2 : 1);
 
 function wildcards(text: string): number[] {
   const out: number[] = [];
@@ -1821,14 +1850,18 @@ function call(name: string, args: Node[], run: Run): Value {
     }
     default: {
       let text = "";
+      let length = 0;
       const stopped = eachArg(
         args,
         run,
         (v) => {
           if (v instanceof SheetError) return v;
-          const joined = joinText(text, textOf(v));
-          if (joined instanceof SheetError) return joined;
-          text = joined;
+          const part = textOf(v);
+          length += characters(part);
+          // A surrogate pair split across arguments becomes one character in the result.
+          if (/^[\uDC00-\uDFFF]/.test(part) && /[\uD800-\uDBFF]$/.test(text)) length--;
+          if (length > MAX_INPUT) return textTooLong();
+          text += part;
         },
         { byRow: true },
       );
