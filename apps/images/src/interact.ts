@@ -143,14 +143,17 @@ export function markEditing(tools: Tools, marks: readonly Mark[], unit: number, 
     setHand({ color });
     if (chosen && chosen.color !== color) onMark({ ...chosen, color });
   };
-  /** The slider at a size, or its end there: kept if `done`, else back at the size it had. The mark drawn for the drag goes at either end. */
+  /** The slider at a size, or its `end` there. With a mark picked the drag shows on a copy of it, which goes at the end; the mark, and the pen with it, take a size that is kept. */
   const resize = (to: number, end?: { done: boolean }) => {
-    const words = (chosen?.kind ?? pen.hand) === "text";
-    if (!end || !chosen) setHand(words ? { letters: to } : { size: to });
-    if (!chosen) return;
+    const hold = () => setHand((chosen?.kind ?? pen.hand) === "text" ? { letters: to } : { size: to });
+    if (end) setLive(undefined);
+    if (!chosen) return end ? undefined : hold();
     const next = { ...chosen, size: to * unit };
-    setLive(end ? undefined : next);
-    if (end?.done) onMark(next);
+    if (!end) setLive(next);
+    else if (end.done) {
+      hold();
+      onMark(next);
+    }
   };
   const sizeNow = live && live.id === picked ? live.size / unit : chosen ? chosen.size / unit : pen.hand === "text" ? pen.letters : pen.size;
   return { chosen, wrote, recolor, resize, sizeNow };
