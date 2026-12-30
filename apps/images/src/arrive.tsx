@@ -190,7 +190,7 @@ export const Empty = ({ canEdit, busy, onMake, onFiles, start, onStart }: { canE
           <Icon name={Upload04Icon} size={16} />
           <span>Upload a picture</span>
         </button>
-        or drop or paste one
+        <span className="by-mouse">or drop or paste one</span>
       </div>
       <Templates onUse={(template) => onStart(startOf(template))} />
     </main>

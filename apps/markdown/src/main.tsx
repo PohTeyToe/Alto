@@ -132,7 +132,7 @@ function Markdown() {
               defaultValue={v.text}
               spellCheck
               aria-label="Markdown"
-              placeholder={"# Title\n\nWrite or paste Markdown here, or drop a .md file."}
+              placeholder={`# Title\n\nWrite or paste Markdown here${matchMedia("(pointer: coarse)").matches ? "" : ", or drop a .md file"}.`}
               onInput={(e) => typed(e.currentTarget.value)}
             />
           ) : (
