@@ -132,6 +132,7 @@ function today(now = new Date()) {
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const selector = String.raw`[\ufe0e\ufe0f]`;
 
 // A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
@@ -144,7 +145,7 @@ const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
-const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
+const box = new RegExp(String.raw`^\s*(?:\[[ xX]\]\s+|[☐☑☒]${selector}?\s*)`, "u");
 
 function withoutMarkers(items: string[]) {
   // One number alone ("1. FC Köln") or a few among other lines ("5. Etage links") say something themselves.
@@ -284,7 +285,6 @@ function numbers(text: string) {
  * The marks that belong to the letter or number before them ("हि" is ह with a vowel sign). The two selectors, U+FE0E
  * (as text) and U+FE0F (as emoji), are none of them: they say how the symbol before them is drawn ("☎︎", "❤️", "1️⃣").
  */
-const selector = String.raw`[\ufe0e\ufe0f]`;
 const marks = String.raw`(?:(?!${selector})\p{M})*`;
 /** One letter or number, or one of `also`, with its marks: what emails, tags and mentions are made of. */
 const letter = (also = "") => String.raw`[\p{L}\p{N}${also}]${marks}`;
