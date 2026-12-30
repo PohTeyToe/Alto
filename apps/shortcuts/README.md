@@ -66,7 +66,8 @@ In **Extract details**, **Email addresses** keeps addresses such as `नमस�
 with a dot or contains `..`. The same applies if a combining mark starts the address or follows
 punctuation. Hyphens can appear inside a domain label, as in `lee@daily-report.com`, but a hyphen
 at either end of a label rules out the whole address, as in `ann@good.co-.com` or `ann@good.co.-bad.com`.
-It leaves out a sentence’s final period and any trailing dashes. For example, `ann@example.org-`,
+It skips addresses with two or more dots between domain labels, as in `ann@good.co..bad.com`.
+It leaves out a sentence’s final period, ellipsis or trailing dashes. For example, `ann@example.org-`,
 `ann@example.org- note`, `ann@example.org-- note` and `(ann@example.org-)` all give `ann@example.org`,
 even after **Split text** by lines.
 It skips addresses with a second `@` or unsupported endings such as `person@example.com7`

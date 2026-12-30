@@ -303,9 +303,9 @@ const emailLocal = String.raw`${emailStart}(?!\.)${emailPart}(?:['’]${emailPar
 const punycodePrefix = "[Xx][Nn]--";
 const emailSuffix = String.raw`(?:(?!${punycodePrefix})(?:\p{L}${marks}){2,}|${punycodePrefix}[A-Za-z0-9-]*[A-Za-z0-9])`;
 const emailDomain = String.raw`(?:${letter()}(?:-*${letter()})*\.)+${emailSuffix}`;
-// A period, Markdown underscores and trailing dashes can end an address. Look past them so
-// good.co-.com and good.co.-bad.com never yield just good.co.
-const emailEnd = String.raw`(?!_*(?:\._*)?(?:-[._-]*)?[\p{L}\p{M}\p{N}@])`;
+// Periods, Markdown underscores and trailing dashes can end an address. Look past them so
+// good.co..bad.com, good.co-.com and good.co.-bad.com never yield just good.co.
+const emailEnd = String.raw`(?!_*(?:\.+_*)?(?:-[._-]*)?[\p{L}\p{M}\p{N}@])`;
 const mentionName = String.raw`${notAfter("_.@/")}@${letter("_")}(?:[.-]*${letter("_")})*`;
 const mentionLabel = String.raw`(?:${letter()}|-)+`;
 const patterns = {
