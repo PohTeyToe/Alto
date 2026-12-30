@@ -183,6 +183,10 @@ export function mediaIn(text: string): Media | undefined {
     return undefined;
   }
 }
+const BREAK_TAG = /<br[^\S\r\n]*\/?>/i;
+const CELL_REFERENCE = String.raw`${BREAK_TAG.source}|&#(\d{1,5});`;
+const CELL_WRITE = new RegExp(String.raw`[\\|]|${CELL_REFERENCE}`, "gi");
+const CELL_READ = new RegExp(String.raw`\\[\\|]|\\?(?:${CELL_REFERENCE})`, "gi");
 const CELL_BREAK = /\n/g;
 /** Read escapes in one pass so literal break tags and whitespace references stay text. */
 const cellEscape = (direction: "read" | "write") => (part: string, code: string | undefined, at: number, cell: string) => {
@@ -194,13 +198,10 @@ const cellEscape = (direction: "read" | "write") => (part: string, code: string 
 /** Protect just the outermost whitespace on each side from trim(). */
 const toCell = (words: string) =>
   words
-    .replace(/[\\|]|<br[^\S\r\n]*\/?>|&#(\d{1,5});/gi, cellEscape("write"))
+    .replace(CELL_WRITE, cellEscape("write"))
     .replace(CELL_BREAK, "<br>")
     .replace(/^\s|\s$/g, (space) => "&#" + space.charCodeAt(0) + ";");
-const fromCell = (cell: string) =>
-  cell
-    .trim()
-    .replace(/\\[\\|]|\\?(?:<br\s*\/?>|&#(\d{1,5});)/gi, cellEscape("read"));
+const fromCell = (cell: string) => cell.trim().replace(CELL_READ, cellEscape("read"));
 /** A line of a Markdown table as its cells: split at the bars that aren't escaped, without the bars at its ends. */
 function cellsOf(line: string): string[] {
   const row = line.trim();
@@ -235,8 +236,8 @@ const MATH_FENCE = /^\s*\$\$\s*$/;
 
 /** A heading has one Markdown line. A break tag in code or a link's address is already literal. */
 function headingText(text: string, direction: "read" | "write"): string {
-  if (!text.includes("<br>") && !text.includes("\n")) return text;
-  const marks = /\\[\\`<\]]|`(?:[^`\\]|\\[\s\S])*`|\]\(|<br>|\\?\n/g;
+  if (!BREAK_TAG.test(text) && !text.includes("\n")) return text;
+  const marks = new RegExp(/\\[\\`<\]]|`(?:[^`\\]|\\[\s\S])*`|\]\(|\\?\n/.source + "|" + BREAK_TAG.source, "gi");
   let out = "";
   let start = 0;
   for (let match; (match = marks.exec(text)); ) {
@@ -247,7 +248,7 @@ function headingText(text: string, direction: "read" | "write"): string {
       continue;
     }
     out += text.slice(start, match.index);
-    if (part === "<br>") out += direction === "write" ? "\\<br>" : "\n";
+    if (part.startsWith("<")) out += direction === "write" ? "\\" + part : "\n";
     else if (part.startsWith("`") && part.includes("\n")) {
       // Keep the breaks outside the code spans so the tags don't become code.
       out += part.slice(1, -1).split("\n").map((line) => line && "`" + line + "`").join("<br>");

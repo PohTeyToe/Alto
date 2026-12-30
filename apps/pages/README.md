@@ -28,8 +28,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   nonblank line as a separate paragraph.
 - **Markdown headings.** Pages writes a line break inside a heading as `<br>`.
   Import and multiline plain-text paste read `# Team<br>- Preview` as one
-  heading on two lines. Write `\<br>` for the literal tag. In inline code
-  and link addresses, `<br>` already stays text.
+  heading on two lines. `<br/>`, `<br />` and `<BR>` work too. Escape a
+  literal tag with a backslash, as in `\<br/>`. In inline code and link
+  addresses, the tags already stay text.
 - **Escaped numbers.** Import and multiline plain-text paste read
   `1986\. A year` as `1986. A year` and `2026\. 12. 29.` as `2026. 12. 29.`.
   This works at the start of a paragraph, heading, list item or to-do, and
