@@ -279,13 +279,17 @@ export function shiftDecimal(n: number, places: number): number {
   return Number(`${mantissa}e${Number(exponent) + places}`);
 }
 
+// Scale before conversion so 1e+310% fits as 1e+308 and long decimals round only once.
+function percentage(mantissa: string, exponent?: string): number {
+  return Number(`${mantissa}e${BigInt(exponent?.slice(1) ?? 0) - 2n}`);
+}
+
 /** A number as people type it: 12, -1.5, 1,234.5, 1e3, 12%, $5. Undefined for text that isn't one. */
 export function parseNumber(text: string): number | undefined {
   const m = /^([+-]?)(\$?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?(%?)$/.exec(text.trim());
   if (!m) return undefined;
-  // Apply the percent scale before conversion so 1e+310% fits as 1e+308.
-  const exponent = m[5] ? `e${BigInt(m[4]?.slice(1) ?? 0) - 2n}` : (m[4] ?? "");
-  const n = Number(m[3]!.replaceAll(",", "") + exponent);
+  const mantissa = m[3]!.replaceAll(",", "");
+  const n = m[5] ? percentage(mantissa, m[4]) : Number(mantissa + (m[4] ?? ""));
   if (!Number.isFinite(n)) return undefined;
   return m[1] === "-" ? -n : n;
 }
@@ -391,9 +395,10 @@ function tokenize(src: string): Token[] {
       i += rows[0].length;
       continue;
     }
-    const num = /^(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?/.exec(rest);
+    const num = /^(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?(\s*%)?/.exec(rest);
     if (num) {
-      out.push({ t: "num", v: Number(num[0]), s: i, e: i + num[0].length });
+      const v = num[3] ? percentage(num[1]!, num[2]) : Number(num[0]);
+      out.push({ t: "num", v, s: i, e: i + num[0].length });
       i += num[0].length;
       continue;
     }
