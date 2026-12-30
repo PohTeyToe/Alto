@@ -101,6 +101,8 @@ export async function migrateRangeCache(): Promise<void> {
  * once its bytes are checked again. A script a new build didn't change keeps its entry, and its compiled code.
  */
 const SCRIPTS_CACHE = "appos-scripts"; // stored under its name from before the Alto rename, so it stays
+/** Cache.keys() exposes the signed file key without reading the script or changing its response URL. */
+const SCRIPT_KEY = "X-Alto-File-Key";
 
 /** A file the page runs as script: JavaScript. Until it is read (its headers are in the file), by its name. */
 export function isScript(e: FileEntry): boolean {
@@ -116,20 +118,19 @@ export function isScript(e: FileEntry): boolean {
 export async function primeScripts(head: RangeHead): Promise<void> {
   if (!navigator.serviceWorker?.controller || !(await caches.has(FILES_CACHE))) return;
   const scripts = await caches.open(SCRIPTS_CACHE);
-  const present = new Set((await scripts.keys()).map((request) => request.url));
+  const present = new Map((await scripts.keys()).map((request) => [request.url, request.headers.get(SCRIPT_KEY)]));
   let files: Set<string> | undefined;
-  const urls: string[] = [];
+  const requests = new Map<string, Request>();
   for (const [path, e] of head.list.files) {
     if (!isScript(e)) continue;
-    const url = new URL(path, location.origin).href;
-    if (present.has(url)) continue;
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin || requests.has(url.href)) continue;
+    const key = fileKey(e);
+    if (present.get(url.href) === key) continue;
     files ??= new Set((await (await caches.open(FILES_CACHE)).keys()).map((request) => request.url));
-    if (files.has(cacheUrl(fileKey(e)))) {
-      present.add(url);
-      urls.push(url);
-    }
+    if (files.has(cacheUrl(key))) requests.set(url.href, new Request(url, { headers: { [SCRIPT_KEY]: key } }));
   }
-  if (urls.length) await scripts.addAll(urls);
+  if (requests.size) await scripts.addAll([...requests.values()]);
 }
 
 /**
