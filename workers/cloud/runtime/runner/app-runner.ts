@@ -197,7 +197,7 @@ export interface Meta {
   /** Its deletion for good has begun (#purge): it can't be restored, only the deletion finished. */
   purging?: true;
   /**
-   * A fork still being copied from that file (#forkCall): not a file yet. Nothing reaches it but the copy, no list
+   * A fork still being copied from that file (RunnerFork.call): not a file yet. Nothing reaches it but the copy, no list
    * names it, and one left unfinished a day is deleted (alarm). `blobs`: how far the blobs' copy is, `part` parts into `of`.
    */
   forking?: { from: FileName; started: number; blobs?: { after?: { at: number; key: string }; part?: number; of?: { at: number; key: string } } };
@@ -566,7 +566,7 @@ export class AppRunner extends DurableObject<Env> {
     const shut = this.#shut();
     const restoring = () => fail("restoring", new FileRestoring().message, 503);
     const hook = request.headers.get("x-alto-hook");
-    if (hook !== null) return (await shut) ? restoring() : this.#webhook(request, hook);
+    if (hook !== null) return (await shut) ? restoring() : this.#noSignIn.webhook(request, hook);
     let asked: Call;
     try {
       asked = JSON.parse(request.headers.get("x-alto-call") ?? "");
@@ -619,8 +619,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   async #handle(request: Request, call: KeptCall, hold: Hold): Promise<Response> {
-    if (call.open) return this.#openWebRequest(request, call);
-    if (call.signed) return this.#signedRequest(request, call);
+    if (call.open) return this.#noSignIn.openWebRequest(request, call);
+    if (call.signed) return this.#noSignIn.signedRequest(request, call);
     const { target, user } = call;
     let meta = this.#meta();
     // A share link's two calls, what it gives and joining by it, come before everything that says whether there is a file:
@@ -803,23 +803,23 @@ export class AppRunner extends DurableObject<Env> {
       case "_openweb":
         return this.#openWebCall(request, meta, call, user, isOwner);
       case "_storage":
-        return this.#storageCall(request, meta, call, isOwner);
+        return this.#blobApi.storageCall(request, meta, call, isOwner);
       case "_agents":
         return this.#agentsCall(request, call, user, isOwner);
       case "_upgrade":
-        return this.#upgradeCall(request, meta, isOwner);
+        return this.#upgrades.upgradeCall(request, meta, isOwner);
       case "_fork":
-        return this.#forkCall(request, meta, call, isOwner);
+        return this.#fork.call(request, meta, call, isOwner);
       case "_export":
-        return this.#exportCall(request, meta, isOwner);
+        return this.#fileExport.download(request, meta, isOwner);
       case "_blank":
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ blank: await this.#blank(meta).catch(() => false) });
     }
 
     // Any request (a CLI's too) that finds the LiveWorker behind its feed moves it first.
-    await this.#followFeeds(call.app);
-    const refused = await this.#gate(call, isOwner);
+    await this.#upgrades.followFeeds(call.app);
+    const refused = await this.#upgrades.gate(call, isOwner);
     if (refused) return refused;
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
@@ -841,11 +841,11 @@ export class AppRunner extends DurableObject<Env> {
 
     // What changed in who may come in, and what agent sessions told the file, reach the app before this request does.
     await this.#deliverAccess();
-    await this.#deliverSessionEvents();
+    await this.#events.deliver();
     const me = await this.#idOf(user);
     const via = agent ? agent.via : call.session || call.beside ? "mcp" : call.from ? "file" : call.via;
-    if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
-    if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
+    if (request.method !== "GET" && request.method !== "HEAD") await this.#fileStorage.measure();
+    if (target.call === "_oauth") return this.#oauth.call(request, meta, call, isOwner);
     // Asked again as the app is about to get the call, and once it has answered (#track): a call can wait long between the
     // check above and the app, for a body or while the platform reads the database (#asCopier). One of somebody taken off
     // meanwhile would still write under their name, after their rows went (#forgetPrivate).
@@ -1811,12 +1811,12 @@ export class AppRunner extends DurableObject<Env> {
     if (!record.carried) throw new Error(`Restore ${id} has no rows to put back.`);
     this.ctx.storage.transactionSync(() => {
       // What agent sessions told since the restore began was told to this object as it is now.
-      const told = this.#sessionEvents().filter((e) => (e.since ?? 0) >= startedAt(id));
+      const told = this.#events.read().filter((e) => (e.since ?? 0) >= startedAt(id));
       const was = this.#grants().grants;
       for (const k of [...KEPT_ROWS, ...[...kv.list({ prefix: AGENT_PREFIX })].map(([k]) => k)]) kv.delete(k);
       for (const [k, v] of record.carried!) kv.put(k, v);
-      const waiting = this.#sessionEvents();
-      this.#keepSessionEvents([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
+      const waiting = this.#events.read();
+      this.#events.keep([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
       const now = this.#grants().grants;
       // Somebody whose account went since: telling the app of them would have the file, and the app's store, know them anew.
       const ids = this.#appIds();
@@ -1973,7 +1973,7 @@ export class AppRunner extends DurableObject<Env> {
 
   async #info(meta: Meta, user: string, cap?: Role) {
     const running = this.#running();
-    const pending = this.#pending();
+    const pending = this.#upgrades.pending();
     const isOwner = meta.owner === user && !cap;
     const g = this.#grants();
     const address = await this.#addressOf(meta);
@@ -2011,14 +2011,6 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- Version gate and upgrades
 
-  #gate(call: KeptCall, isOwner: boolean) {
-    return this.#upgrades.gate(call, isOwner);
-  }
-
-  #followFeeds(app: StorageDid) {
-    return this.#upgrades.followFeeds(app);
-  }
-
   /** The bundles this LiveWorker runs or waits on its owner to approve: the app's store never prunes them (AppBuilds.#makeRoom). */
   platformBundlesInUse(): string[] {
     return this.#upgrades.platformBundlesInUse();
@@ -2031,14 +2023,6 @@ export class AppRunner extends DurableObject<Env> {
    */
   platformFeedCheck(): Promise<"upgraded" | "current" | "idle"> {
     return this.#upgrades.platformFeedCheck();
-  }
-
-  #pending() {
-    return this.#upgrades.pending();
-  }
-
-  #upgradeCall(request: Request, meta: Meta, isOwner: boolean) {
-    return this.#upgrades.upgradeCall(request, meta, isOwner);
   }
 
   // --- Fork: a copy of this file as a new one (fork.ts, fork-copy.ts)
@@ -2092,7 +2076,7 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in #forkCall (did-alias.ts). */
+  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in RunnerFork.call (did-alias.ts). */
   #runner(file: FileName & { app: StorageDid }) {
     return appRunner(this.ctx.exports, file.app, file);
   }
@@ -2115,10 +2099,6 @@ export class AppRunner extends DurableObject<Env> {
     named: (meta) => this.#named(meta),
   });
 
-  #forkCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    return this.#fork.call(request, meta, call, isOwner);
-  }
-
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
   async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, size?: number): Promise<boolean> {
     if (this.#meta() || this.#gone) return false;
@@ -2128,7 +2108,7 @@ export class AppRunner extends DurableObject<Env> {
     // app its owner alone (people.ts).
     this.#kv.put("ids", ids);
     this.#kv.put("old-people", []);
-    // The forking runner mapped it (#forkCall); mapped again here, as any DID this runner is handed.
+    // The forking runner mapped it (RunnerFork.call); mapped again here, as any DID this runner is handed.
     this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);
     this.#kv.put("running", record);
     // The build its data last ran on: the fork's first call runs the app's onUpgrade from there, as an update would.
@@ -2218,10 +2198,6 @@ export class AppRunner extends DurableObject<Env> {
     if (home) await store.setHome(meta.owner, meta.className, meta.name).catch(() => {});
     await this.ctx.exports.Inbox.getByName(meta.owner).noteApp(meta.app).catch(() => {});
     return { title: named.name };
-  }
-
-  #exportCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
-    return this.#fileExport.download(request, meta, isOwner);
   }
 
   // --- The facet
@@ -2808,7 +2784,7 @@ export class AppRunner extends DurableObject<Env> {
       if (this.#ended !== ended) return;
       // A size that shrank would make room: then the facet is asked, not believed.
       const shrank = typeof size === "number" && size < (this.#kv.get<number>("size") ?? 0) && this.#kv.get("stored-full") !== undefined;
-      await this.#measure(typeof size === "number" && !shrank ? size : undefined);
+      await this.#fileStorage.measure(typeof size === "number" && !shrank ? size : undefined);
     } finally {
       this.#reports--;
     }
@@ -2899,10 +2875,6 @@ export class AppRunner extends DurableObject<Env> {
     drive: (user) => this.ctx.exports.Drive.getByName(user),
     waitUntil: (work) => this.ctx.waitUntil(work),
   });
-
-  #measure(size?: number) {
-    return this.#fileStorage.measure(size);
-  }
 
   // --- What it counts for in its owner's storage (person-storage.ts)
 
@@ -4335,25 +4307,13 @@ export class AppRunner extends DurableObject<Env> {
     within,
   });
 
-  #sessionEvents() {
-    return this.#events.read();
-  }
-
-  #keepSessionEvents(events: SessionEvent[]) {
-    return this.#events.keep(events);
-  }
-
   /** Queues what an agent session told the file, and gives the app all it can take. The same event again, while it waits, is one. */
   async #tell(event: SessionEvent) {
     // No file here (never made, or purged): nothing to tell, and nothing is written.
     if (!SESSION_ID.test(event.session) || !this.#meta()) return;
-    const waiting = this.#sessionEvents();
-    if (!waiting.some((e) => sameEvent(e, event))) this.#keepSessionEvents([...waiting, { ...event, since: Date.now() }]);
-    await this.#orEnd(this.#deliverSessionEvents());
-  }
-
-  #deliverSessionEvents() {
-    return this.#events.deliver();
+    const waiting = this.#events.read();
+    if (!waiting.some((e) => sameEvent(e, event))) this.#events.keep([...waiting, { ...event, since: Date.now() }]);
+    await this.#orEnd(this.#events.deliver());
   }
 
   /**
@@ -4438,10 +4398,6 @@ export class AppRunner extends DurableObject<Env> {
     saved: () => this.#fileStorage.saved("attachment"),
     tellStored: () => this.#tellStored(),
   });
-
-  #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    return this.#blobApi.storageCall(request, meta, call, isOwner);
-  }
 
   platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
     return this.#blobApi.put(key, bytes, options);
@@ -4791,10 +4747,6 @@ export class AppRunner extends DurableObject<Env> {
     storageDid: (app) => storageDid(this.ctx.exports, app),
   });
 
-  #oauthCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    return this.#oauth.call(request, meta, call, isOwner);
-  }
-
   oauthPage(input: { user: string; app: string; flow: string }): Promise<string | undefined> {
     return this.#oauth.oauthPage(input);
   }
@@ -4903,27 +4855,15 @@ export class AppRunner extends DurableObject<Env> {
     openWebGrant: () => this.#openWebGrant(),
     over: (key, ms, limit) => this.#over(key, ms, limit),
     deliverAccess: () => this.#deliverAccess(),
-    deliverSessionEvents: () => this.#deliverSessionEvents(),
+    deliverSessionEvents: () => this.#events.deliver(),
     fetch: (request) => this.#withFacet((facet) => facet.fetch(request())),
     webAnswer: (res, at, until) => this.#webAnswer(res, at, until),
-    measure: () => this.#measure(),
+    measure: () => this.#fileStorage.measure(),
     streamIn: (request, limit) => this.#streamIn(request, limit),
     changesFirst: () => this.#changesFirst(),
     fetchIn: (url, method, headers, body) => this.#fetchIn(url, method, headers, body),
     noteChange: () => this.#noteChange(),
   });
-
-  #signedRequest(request: Request, call: Call): Promise<Response> {
-    return this.#noSignIn.signedRequest(request, call);
-  }
-
-  #webhook(request: Request, key: string): Promise<Response> {
-    return this.#noSignIn.webhook(request, key);
-  }
-
-  #openWebRequest(request: Request, call: Call): Promise<Response> {
-    return this.#noSignIn.openWebRequest(request, call);
-  }
 
   // --- Open to the web
 
@@ -5251,7 +5191,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** What else the file woke for. */
   async #woken(): Promise<void> {
-    // A fork that was never finished (#forkCall): deleted after a day, nothing else runs for it.
+    // A fork that was never finished (RunnerFork.call): deleted after a day, nothing else runs for it.
     const forking = this.#meta()?.forking;
     if (forking) {
       if (Date.now() - forking.started >= FORK_ABANDONED_MS) await this.platformForkAbandon(forking.from);
