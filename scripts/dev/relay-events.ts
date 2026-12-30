@@ -53,9 +53,10 @@ export function createRelayEvents() {
       send(client, event, data);
     });
 
+  const askPush = (push: StoredPush) => ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
+
   async function handlePush(req: IncomingMessage, res: ServerResponse, url: URL) {
-    const body = await readBody(req);
-    const bundle = body;
+    const bundle = await readBody(req);
     const slot = url.searchParams.get("slot") ?? undefined;
     if (!slot) throw new Error("slot missing: name the app with ?slot=<name>");
     const push: StoredPush = { id: randomUUID(), slot: slot.slice(0, 200), bundle };
@@ -68,7 +69,7 @@ export function createRelayEvents() {
       });
       return;
     }
-    const reply = await ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
+    const reply = await askPush(push);
     if (reply.ok) json(res, 200, reply.result);
     else if (reply.error === "timeout") {
       json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
@@ -87,7 +88,7 @@ export function createRelayEvents() {
     // Deliver pushes that came in while no dashboard was open.
     for (const push of queued.splice(0)) {
       keep(push);
-      void ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
+      void askPush(push);
     }
   }
 
