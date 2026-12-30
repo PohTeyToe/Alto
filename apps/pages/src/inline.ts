@@ -105,8 +105,11 @@ const space = (ch: string | undefined) => ch === undefined || /\s/.test(ch);
 /** A color's tag at the start of what is given: its start, with one of the names, or its end. */
 const TAG = new RegExp(`^<(?:(/)(color|bg)|(?:(color|bg) (${COLORS.join("|")})))>`);
 
+const openingNumber = (dot: RegExp) => new RegExp(String.raw`^([^\S\n]*\d+)${dot.source}(?=\s|$)`);
+export const OPENING_NUMBER = openingNumber(/\./);
 /** Only a block read from Markdown treats the dot in "1986\. A year" as escaped. Stored words keep the backslash. */
-export const ESCAPED_NUMBER = /^([^\S\n]*\d+)\\\.(?=\s|$)/;
+export const ESCAPED_NUMBER = openingNumber(/\\\./);
+export const PROTECTED_NUMBER = openingNumber(/\\+\./);
 type NumberEscapes = "first" | "each";
 
 function tokens(md: string, numbers?: NumberEscapes): Token[] {

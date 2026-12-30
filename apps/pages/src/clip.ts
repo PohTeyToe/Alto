@@ -8,7 +8,7 @@ import {
   type SandboxFile,
 } from "../../shared/sandbox/files";
 import { appPage, block, CODES, GRID, gridRows, gridText, inlineText, lineBreaks, linkEnd, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
-import { BIT, ESCAPED_NUMBER, fromMarkdown, isTag, linkOf, plain, toMarkdown, type Color, type Run } from "./inline";
+import { BIT, ESCAPED_NUMBER, fromMarkdown, isTag, linkOf, OPENING_NUMBER, plain, PROTECTED_NUMBER, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
 export type Loose = Omit<Block, "id">;
@@ -387,11 +387,14 @@ export function fromText(text: string): Loose[] {
     else if (row) {
       const kind = row[4] ? "todo" : row[3] ? "number" : "bullet";
       const indent = spaces(row[1]!);
-      const words = [row[5]!];
       // Its other lines stand under its text: two spaces in after "- ", three after "1. ", or a tab.
-      const prefix = indent + " ".repeat(row[3] ? row[3].length + 2 : 2);
+      const width = row[3] ? row[3].length + 2 : 2;
+      const prefix = indent + " ".repeat(width);
+      // Before an escaped number or a literal backslash, only the first space belongs to the marker.
+      const protectedNumber = kind === "number" && PROTECTED_NUMBER.test(row[5]!);
+      const words = [protectedNumber ? line.slice(row[1]!.length + width) : row[5]!];
       // Some write up to four spaces after the marker, and the other lines as far in.
-      const gap = /^\s*(?:[-*+]|\d+[.)])( {2,4})(?! )/.exec(line)?.[1]!.length ?? 1;
+      const gap = protectedNumber ? 1 : /^\s*(?:[-*+]|\d+[.)])( {2,4})(?! )/.exec(line)?.[1]!.length ?? 1;
       let j = i + 1;
       for (; j < lines.length; j++) {
         const raw = lines[j]!;
@@ -483,7 +486,7 @@ export function toText(blocks: Loose[]): string {
             `\n${indent}${b.kind === "number" ? "   " : "  "}${endsItem(line) ? "\\" : ""}${line}`,
         );
         if (b.kind !== "todo") text = text.replace(/^([^\S\n]*)(\[[ xX]\])(?=\s|$)/, "$1\\$2");
-        if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
+        if (b.kind === "number") text = text.replace(OPENING_NUMBER, "$1\\.");
       } else if (b.kind === "h1" || b.kind === "h2" || b.kind === "h3") {
         text = headingText(protectNumber(text), "write");
       } else if (b.kind === "text") {

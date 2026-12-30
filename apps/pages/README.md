@@ -41,9 +41,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   item. A new list marker starts another item, even when nested. A blank line
   ends the item. Pages adds a backslash before a blank line or list marker that
   belongs to the item's text. A date like `2026. 12. 29.` on its own stays
-  plain text, also with words or a time after it. When a numbered item starts with a number and a dot, Pages
-  escapes that dot (`1. 2026\. 12. 29.`) and removes the backslash on import
-  or paste. On import or multiline plain-text paste, `- [ ]` on a line by
+  plain text, also with words or a time after it. When a numbered item starts
+  with a number and a dot, even after whitespace, Pages escapes the dot
+  (`1.  12\. Draft`). Import and paste remove the backslash and keep the
+  leading whitespace. On import or multiline plain-text paste, `- [ ]` on a line by
   itself makes an empty to-do. `- [x]` and `- [X]` make checked ones.
   If a bullet or numbered item starts with `[ ]`, `[x]` or `[X]`,
   Pages escapes the opening bracket (`1. \[x] Draft`) so the item keeps
