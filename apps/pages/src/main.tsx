@@ -501,6 +501,10 @@ const lists = (() => {
   let now: { pages?: Listed[]; order?: Listed[]; failed?: string } = {};
   let finishFrame: (() => void) | undefined;
   let pending: Promise<Listed[]> | undefined;
+  /** The pages still to be asked what they are, by their files: every one while it is undefined. What a dropped read didn't hear, the next asks. */
+  let due: Set<string> | undefined;
+  /** Whether the read under way started as one of every page, not as the one after an edit. */
+  let everyone = false;
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
   let lost = false;
@@ -510,11 +514,18 @@ const lists = (() => {
     for (const fn of showing) fn();
   };
   const reload = () => {
-    if (pending) return;
+    if (pending && everyone) return;
+    finishFrame?.();
+    everyone = true;
+    due = undefined;
+    read();
+  };
+  /** Lists the files, and asks the pages that are due and those no list has had. */
+  const read = () => {
     asked = true;
     const answers = new Map<string, Listed>();
     const publish = () => {
-      if (pending !== read || !now.pages || !answers.size) return;
+      if (pending !== reading || !now.pages || !answers.size) return;
       const pages = now.pages.map((p) => {
         const reply = p.file.actor && answers.get(p.file.actor);
         if (!reply) return p;
@@ -529,9 +540,11 @@ const lists = (() => {
       frame.stop();
       publish();
     };
-    const read = listPages(
+    const reading = listPages(
+      () => new Map(now.pages?.filter((p) => p.file.actor && due?.has(p.file.actor) === false).map((p) => [p.file.actor, p])),
       (files) => {
-        if (pending !== read) return;
+        if (pending !== reading) return;
+        due = new Set(files.flatMap((p) => (p.byName === "waiting" ? [p.file.actor!] : [])));
         const pages = asLast(files, now.pages);
         // Read again before the last read was done, as an edit has it: the rows stay where they are held.
         const held = new Map(now.order?.map((p) => [p.file.actor, p]));
@@ -540,15 +553,16 @@ const lists = (() => {
         return pages;
       },
       (page) => {
-        if (pending !== read) return;
+        if (pending !== reading) return;
+        due?.delete(page.file.actor!);
         answers.set(page.file.actor!, page);
         frame.soon();
       },
     );
-    pending = read;
-    read.then(
+    pending = reading;
+    reading.then(
       (asked) => {
-        if (pending !== read) return;
+        if (pending !== reading) return;
         pending = undefined;
         frame.stop();
         finishFrame = undefined;
@@ -557,7 +571,7 @@ const lists = (() => {
         show({ pages });
       },
       (e: unknown) => {
-        if (pending !== read) return;
+        if (pending !== reading) return;
         pending = undefined;
         frame.stop();
         finishFrame = undefined;
@@ -566,8 +580,10 @@ const lists = (() => {
       },
     );
   };
+  /** After an edit a page took, only that page is asked again, with those still due. */
   const changed = (actor?: string, edit?: Pick<Edit, "parent" | "pinned"> | null) => {
     finishFrame?.();
+    if (!pending) everyone = !due;
     pending = undefined;
     if (actor && edit !== undefined && now.pages) {
       const after = (list: Listed[]) => (edit === null ? list.filter((p) => p.file.actor !== actor) : list.map((p) => (p.file.actor === actor ? edited(p, edit) : p)));
@@ -575,11 +591,14 @@ const lists = (() => {
       if (!now.order) own.keep(LISTED, pages);
       show({ pages, order: now.order && after(now.order) });
     }
-    reload();
+    if (!actor || !edit) return reload();
+    due?.add(actor);
+    read();
   };
   const own = ownKept({
     left() {
       pending = undefined;
+      due = undefined;
       lost = asked;
       finishFrame?.();
       finishFrame = undefined;
@@ -633,20 +652,23 @@ function inOrder(pages: Listed[]): Listed[] {
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
 }
 /**
- * The person's pages, each asked what it is. `ready` returns their display order, and `settled` hears of
+ * The person's pages, each asked what it is, but for those `known` has the row of. `ready` returns their display order, and `settled` hears of
  * each page as it answers, or won't. The list waits for each page and is read once at a time, so each has only so long
  * (alto-ui/in-time).
  */
-async function listPages(ready: (names: Listed[]) => Listed[] | undefined, settled: (page: Listed) => void): Promise<Listed[]> {
+async function listPages(known: () => Map<string | undefined, Listed>, ready: (names: Listed[]) => Listed[] | undefined, settled: (page: Listed) => void): Promise<Listed[]> {
   const files = await alto.files.list();
-  const names: Listed[] = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
-  for (const named of names) if (named.file.actor) named.byName = "waiting";
+  const had = known();
+  const names = files.map((file): Listed => {
+    const was = had.get(file.actor);
+    return was ? { ...was, file } : { file, title: file.name, icon: "", pinned: false, parent: "", ...(file.actor && { byName: "waiting" as const }) };
+  });
   const rows = ready(names);
   if (!rows) return [];
   await Promise.all(
     visibleFirst(names, rows).map(async (i) => {
       const file = files[i]!;
-      if (!file.actor) return;
+      if (!file.actor || names[i]!.byName !== "waiting") return;
       // One that can't be asked, or doesn't answer, is still listed (asLast).
       try {
         // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
