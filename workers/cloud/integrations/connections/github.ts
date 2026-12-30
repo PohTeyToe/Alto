@@ -238,8 +238,11 @@ async function tokenCall(app: OAuthApp, form: Record<string, string>, unanswered
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "Alto" },
       body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...form }),
+      // Never on to where a redirect points: it would get the body, and such an answer is none.
+      redirect: "manual",
       signal: AbortSignal.timeout(SIGN_IN_MS),
     });
+    if (res.status >= 300 && res.status < 400) throw new Error("redirected");
     text = await res.text();
   } catch {
     throw refusal("unavailable", unanswered);
@@ -272,6 +275,7 @@ async function revokeGrant(app: OAuthApp, access: string, signal: AbortSignal): 
       "user-agent": "Alto",
     },
     body: JSON.stringify({ access_token: access }),
+    redirect: "manual",
     signal,
   }).catch(() => undefined);
   if (!res) return "unreachable";
@@ -282,7 +286,7 @@ async function revokeGrant(app: OAuthApp, access: string, signal: AbortSignal): 
 /** Who the token signs in as: their login, id and avatar (never an email). */
 async function whoIs(_app: OAuthApp, access: string): Promise<{ login: string; id: number; avatar?: string }> {
   const headers = withCredential(new URL(`${GITHUB_API}/user`), HOSTS, outgoingHeaders({}), access);
-  const res = await fetch(`${GITHUB_API}/user`, { headers, signal: AbortSignal.timeout(SIGN_IN_MS) }).catch(() => undefined);
+  const res = await fetch(`${GITHUB_API}/user`, { headers, redirect: "manual", signal: AbortSignal.timeout(SIGN_IN_MS) }).catch(() => undefined);
   if (!res?.ok) throw refusal(res?.status === 401 ? "reconnect" : "unavailable");
   const u = (await res.json().catch(() => null)) as { login?: unknown; id?: unknown; avatar_url?: unknown } | null;
   if (typeof u?.login !== "string" || typeof u.id !== "number") throw refusal("unavailable");
