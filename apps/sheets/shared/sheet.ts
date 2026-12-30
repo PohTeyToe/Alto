@@ -976,6 +976,9 @@ function toBool(v: Value): boolean | SheetError {
   return new SheetError("#VALUE!", `“${v}” is text, where TRUE or FALSE goes.`);
 }
 
+/** Lowercasing Σ can produce either ς or σ depending on its position in a word. */
+const caseKey = (text: string) => text.toLowerCase().replaceAll("ς", "σ");
+
 /** Comparison as spreadsheets do it: numbers before text before TRUE and FALSE; text case aside; nothing as 0 or "". */
 function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): number {
   const blank = (other: Exclude<Value, SheetError>) => (typeof other === "string" ? "" : typeof other === "boolean" ? false : 0);
@@ -984,7 +987,7 @@ function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): 
   const rank = (v: number | string | boolean) => (typeof v === "number" ? 0 : typeof v === "string" ? 1 : 2);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
   if (typeof x === "string") {
-    const [p, q] = [x.toLowerCase(), (y as string).toLowerCase()];
+    const [p, q] = [caseKey(x), caseKey(y as string)];
     return p < q ? -1 : p > q ? 1 : 0;
   }
   return Number(x) - Number(y);
@@ -1527,14 +1530,15 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
     const n = Number(operand);
     return (v) => (typeof v === kind ? holds(Number(v) - n) : op === "<>");
   }
-  const text = operand.toLowerCase();
   if (op === "=" || op === "<>") {
+    const text = caseKey(operand);
     if (text === "") return (v) => (v === null || v === "") === (op === "=");
     const pattern = /[*?~]/.test(text) ? wildcards(text) : undefined;
     const equal = (v: Value) => {
       if (typeof v !== "string") return false;
-      if (!pattern) return v.toLowerCase() === text;
-      const [matched, steps] = matches(pattern, v.toLowerCase());
+      const key = caseKey(v);
+      if (!pattern) return key === text;
+      const [matched, steps] = matches(pattern, key);
       spend(run, Math.ceil(steps / 32));
       return matched;
     };
