@@ -11,6 +11,10 @@ both changed the same words both versions stand, one below the other
 (`alto-ui/lay-blocks`). An agent's edit replaces the block. The editor is Lexical (`src/editor.ts`); a
 block's words are inline Markdown (`shared/doc.ts` says how).
 
+- **Line breaks.** In paragraphs, headings, list items, quotes, callouts and
+  table cells, Pages reads and saves each CR, CRLF or LF as one line break
+  (`\n`), even on older pages. Code blocks and sandbox files keep their
+  original line endings.
 - **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
   markers at the start of any line in a paragraph. For example, `1. FC Köln`
   becomes `1\. FC Köln` even after a line break. Pages also writes `--- | ---`

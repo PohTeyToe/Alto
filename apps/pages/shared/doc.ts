@@ -40,10 +40,14 @@ export const CODES: readonly Kind[] = ["code", "math"];
 /** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
 export const SOLIDS: readonly Kind[] = ["table", "sandbox", "app", "grid", "example", "media", "divider"];
 
+/** A line break in inline Markdown or a table cell counts as one character. */
+export const lineBreaks = (text: string) => text.replace(/\r\n?/g, "\n");
+export const inlineText = (kind: Kind, text: string) => (CODES.includes(kind) || SOLIDS.includes(kind) ? text : lineBreaks(text));
+
 /** A table's text for these rows: every row as wide as the widest, and at least one cell. A block's text, so MAX.text bounds it too. */
 export function tableText(rows: readonly (readonly string[])[]): string {
   const wide = Math.max(1, ...rows.map((r) => r.length));
-  return JSON.stringify((rows.length ? rows : [[]]).map((r) => Array.from({ length: wide }, (_, i) => r[i] ?? "")));
+  return JSON.stringify((rows.length ? rows : [[]]).map((r) => Array.from({ length: wide }, (_, i) => lineBreaks(r[i] ?? ""))));
 }
 /** A table's rows from its text, as tableText writes them. Throws an Error that says what is wrong with it. */
 export function tableRows(text: string): string[][] {
@@ -433,7 +437,7 @@ export function block(input: unknown): Block {
   if (kind === "app" && !appPage(given)) throw new Error("An app block's text is an app's DID and the path of a page in it: did:web:alto-os.com:apps:kit/components.");
   // A table is kept as tableText writes it, so two that hold the same are the same text. One with no text is one cell.
   // A sandbox is kept as sandboxText writes it, the same way: HTML alone becomes its one page.
-  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : kind === "grid" ? gridText(given ? gridRows(given) : []) : kind === "media" ? mediaText(mediaOf(given)) : given;
+  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : kind === "grid" ? gridText(given ? gridRows(given) : []) : kind === "media" ? mediaText(mediaOf(given)) : inlineText(kind, given);
   // What is kept can be longer than what was sent: JSON's quotes and escapes.
   if (text.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
   const indent = LISTS.includes(kind) && Number.isInteger(b.indent) ? Math.min(Math.max(b.indent as number, 0), MAX.indent) : 0;
@@ -441,6 +445,20 @@ export function block(input: unknown): Block {
   const ink = kind === "callout" ? COLORS.find((c) => c === b.ink) : undefined;
   const icon = kind === "callout" && typeof b.icon === "string" && (EMOJI.test(b.icon) || GLYPH.test(b.icon)) ? b.icon : undefined;
   return { id: id(b.id), kind, text, ...(kind === "todo" && b.checked === true && { checked: true as const }), ...(indent > 0 && { indent }), ...(color && { color }), ...(ink && { ink }), ...(icon && { icon }) };
+}
+
+/** A block kept by an older page, also when sent back as the base of an edit. */
+export function keptBlock(b: Block): Block {
+  if (b.kind === "table" && b.text.includes("\\r")) {
+    try {
+      return { ...b, text: tableText(tableRows(b.text)) };
+    } catch {
+      // A table from before today's limits can still be read and replaced.
+      return b;
+    }
+  }
+  const text = inlineText(b.kind, b.text);
+  return text === b.text ? b : { ...b, text };
 }
 
 /** A callout's look, of a block or on its own. */
@@ -589,7 +607,7 @@ export function readEdit(input: unknown, page: Page): Edit {
   // Only compared with, never kept: one that is no block is as good as none.
   const named = new Set([...put.map((b) => b.id), ...remove]);
   const from = (Array.isArray(e.from) ? (e.from as (Block | null)[]) : []).filter((b): b is Block => !!b && named.has(b.id) && KINDS.includes(b.kind) && typeof b.text === "string" && b.text.length <= MAX.text);
-  if (from.length) edit.from = from;
+  if (from.length) edit.from = from.map(keptBlock);
   const over = overfills(page, edit, BLOCKS, (b) => b.text.length, MAX.chars);
   if (over) throw new Error(over === "blocks" ? full : `A page holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another page for the rest.`);
   return edit;

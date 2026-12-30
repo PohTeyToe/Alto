@@ -21,7 +21,7 @@ import { Here, type OpenIn } from "alto-ui/here-host";
 import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { addComment, apply, editComment, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, mediaOf, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
+import { addComment, apply, editComment, keptBlock, MAX, metadataOf, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, fileRevs, mediaOf, revOf, revsOf, unreadIn, type Block, type Comment, type CommentInput, type Edit, type Page, type PageLook, type Where } from "../../shared/doc";
 import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "../../shared/tools";
 import { notDone } from "alto-ui/as-seen";
 import { isOneLine, oneLine } from "alto-ui/one-line";
@@ -98,7 +98,7 @@ export class Store {
 
   read(): Page {
     const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, look, ids FROM page`);
-    const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
+    const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), keptBlock(JSON.parse(String(r.data)) as Block)]));
     const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
     return { title: oneLine(String(row?.title ?? "")), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, look: JSON.parse(String(row?.look ?? "{}")) as PageLook, tags: [...new Set((JSON.parse(String(row?.tags ?? "[]")) as string[]).map(oneLine))], skill: typeof row?.skill === "string" ? oneLine(row.skill) : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
   }

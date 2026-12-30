@@ -6,7 +6,7 @@ import {
   SANDBOX as SANDBOX_LIMITS,
   type SandboxFile,
 } from "../../shared/sandbox/files";
-import { appPage, block, CODES, GRID, gridRows, gridText, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
+import { appPage, block, CODES, GRID, gridRows, gridText, inlineText, lineBreaks, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
 import { BIT, ESCAPED_NUMBER, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
@@ -292,7 +292,7 @@ export function fromText(text: string): Loose[] {
     }
     out.push(made);
   };
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const lines = lineBreaks(text).split("\n");
   const startsTable = (i: number) => lines[i]!.includes("|") && ruled(lines[i + 1] ?? "");
   let previous: { row: RegExpExecArray; end: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
@@ -441,7 +441,7 @@ export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
       const indent = indents[i]!;
-      let text = b.text;
+      let text = inlineText(b.kind, b.text);
       if (b.kind === "quote" || b.kind === "callout") {
         if (b.kind === "quote" && noteAt(text)?.kind === "callout") text = "\\" + text;
         text = text.split("\n").map(protectNumber).join("\n> ");
