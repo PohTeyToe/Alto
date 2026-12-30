@@ -86,7 +86,7 @@ import { urlKey } from "../../identity/keys";
 import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
 import { RunnerNoSignIn } from "./runner-no-sign-in";
-import { RunnerFork } from "./runner-fork";
+import { forkFile, type ForkSource } from "./runner-fork";
 import { copyForkBlobs } from "./runner-fork-blobs";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
@@ -204,7 +204,7 @@ export interface Meta {
   /** Its deletion for good has begun (#purge): it can't be restored, only the deletion finished. */
   purging?: true;
   /**
-   * A fork still being copied from that file (RunnerFork.call): not a file yet. Nothing reaches it but the copy, no list
+   * A fork still being copied from that file (forkFile): not a file yet. Nothing reaches it but the copy, no list
    * names it, and one left unfinished a day is deleted (alarm). `blobs`: how far the blobs' copy is, `part` parts into `of`.
    */
   forking?: { from: FileName; started: number; blobs?: { after?: { at: number; key: string }; part?: number; of?: { at: number; key: string } } };
@@ -808,7 +808,7 @@ export class AppRunner extends DurableObject<Env> {
       case "_upgrade":
         return this.#upgrades.upgradeCall(request, meta, isOwner);
       case "_fork":
-        return this.#fork.call(request, meta, call, isOwner);
+        return forkFile(this.#forkSource(), request, meta, call, isOwner);
       case "_export":
         return this.#fileExport.download(request, meta, isOwner);
       case "_blank":
@@ -2078,28 +2078,30 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in RunnerFork.call (did-alias.ts). */
+  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in forkFile (did-alias.ts). */
   #runner(file: FileName & { app: StorageDid }) {
     return appRunner(this.ctx.exports, file.app, file);
   }
 
-  readonly #fork = new RunnerFork({
-    storageDid: (did) => storageDid(this.ctx.exports, did),
-    running: () => this.#running(),
-    store: (app) => this.#store(app),
-    overFiles: (owner) => overFiles(this.ctx.exports, owner),
-    workspace: (owner) => this.ctx.exports.Workspace.getByName(owner),
-    stored: () => this.#stored(),
-    target: (file) => this.#runner(file),
-    idsOf: (users) => this.#idsOf(users),
-    ever: () => this.#ever(),
-    oldPeople: () => this.#kv.get<string[]>("old-people"),
-    ran: () => this.#kv.get<Ran>("ran"),
-    blobs: () => this.#blobs(),
-    size: () => this.#kv.get<number>("size"),
-    copy: (sink) => this.#asCopier((mine) => copyDatabase(mine, sink)),
-    named: (meta) => this.#named(meta),
-  });
+  #forkSource(): ForkSource {
+    return {
+      storageDid: (did) => storageDid(this.ctx.exports, did),
+      running: () => this.#running(),
+      store: (app) => this.#store(app),
+      overFiles: (owner) => overFiles(this.ctx.exports, owner),
+      workspace: (owner) => this.ctx.exports.Workspace.getByName(owner),
+      stored: () => this.#stored(),
+      target: (file) => this.#runner(file),
+      idsOf: (users) => this.#idsOf(users),
+      ever: () => this.#ever(),
+      oldPeople: () => this.#kv.get<string[]>("old-people"),
+      ran: () => this.#kv.get<Ran>("ran"),
+      blobs: () => this.#blobs(),
+      size: () => this.#kv.get<number>("size"),
+      copy: (sink) => this.#asCopier((mine) => copyDatabase(mine, sink)),
+      named: (meta) => this.#named(meta),
+    };
+  }
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
   async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, size?: number): Promise<boolean> {
@@ -2110,7 +2112,7 @@ export class AppRunner extends DurableObject<Env> {
     // app its owner alone (people.ts).
     this.#kv.put("ids", ids);
     this.#kv.put("old-people", []);
-    // The forking runner mapped it (RunnerFork.call); mapped again here, as any DID this runner is handed.
+    // The forking runner mapped it (forkFile); mapped again here, as any DID this runner is handed.
     this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);
     this.#kv.put("running", record);
     // The build its data last ran on: the fork's first call runs the app's onUpgrade from there, as an update would.
@@ -5255,7 +5257,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** What else the file woke for. */
   async #woken(): Promise<void> {
-    // A fork that was never finished (RunnerFork.call): deleted after a day, nothing else runs for it.
+    // A fork that was never finished (forkFile): deleted after a day, nothing else runs for it.
     const forking = this.#meta()?.forking;
     if (forking) {
       if (Date.now() - forking.started >= FORK_ABANDONED_MS) await this.platformForkAbandon(forking.from);
