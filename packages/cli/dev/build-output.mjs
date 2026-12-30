@@ -81,6 +81,17 @@ export function build(dir, repo) {
 /** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
 const BUILT = ["node_modules/.alto/dist", "dist", "build", "out"];
 
+/** Folders and files a change in which is not a source change. */
+const OUTPUT = new Set(["node_modules", "dist", "build", "out", ".git"]);
+
+/** Whether a changed path (relative to the app folder) should trigger a rebuild. */
+export function isSourceChange(rel) {
+  if (!rel) return true;
+  const parts = rel.split(/[\\/]/);
+  if (parts.some((p) => OUTPUT.has(p) || (p.startsWith(".") && p.length > 1))) return false;
+  return !/\.(s?wbn|tsbuildinfo|swp|tmp)$/i.test(rel) && !rel.endsWith("~");
+}
+
 /**
  * The built app in `dir`, or undefined: for a Next app, only the folder its last build for Alto named
  * (node_modules/.alto/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the

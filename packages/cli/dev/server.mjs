@@ -2,17 +2,6 @@ import { createServer } from "node:http";
 import { sameSecret } from "./loopback.mjs";
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 
-/** Folders and files a change in which is not a source change. */
-const OUTPUT = new Set(["node_modules", "dist", "build", "out", ".git"]);
-
-/** Whether a changed path (relative to the app folder) should trigger a rebuild. */
-export function isSourceChange(rel) {
-  if (!rel) return true;
-  const parts = rel.split(/[\\/]/);
-  if (parts.some((p) => OUTPUT.has(p) || (p.startsWith(".") && p.length > 1))) return false;
-  return !/\.(s?wbn|tsbuildinfo|swp|tmp)$/i.test(rel) && !rel.endsWith("~");
-}
-
 /**
  * Runs `task` `ms` after the last `trigger()`. Never runs two at once: a
  * trigger during a run starts one more run after it.

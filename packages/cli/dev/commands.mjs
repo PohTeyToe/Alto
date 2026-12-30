@@ -33,12 +33,12 @@ import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn, 
 import { devKey, devKeyFile, keygen, multikey, publicKeyOf, readKey, resolveDid, signBundle } from "./keys.mjs";
 import { checkBuilds, checkDidCors, checkDidFloor, declaredDid, feedUrls, isBuild, nextFromFeeds, readManifest, signFor, stamped, wbnManifest } from "./releases.mjs";
 import { feedsIn, innerHash, keepCount, label, promote, prune, pruneFeeds, readFeed, sameEntry, sortEntries, writeFeed } from "./feeds.mjs";
-import { appRoot, build, pack, slotFor } from "./build-output.mjs";
+import { appRoot, build, isSourceChange, pack, slotFor } from "./build-output.mjs";
 import { secrets } from "./server-env.mjs";
 import { gitCredential } from "./git-credential.mjs";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
-import { coalesce, devServer, isSourceChange } from "./server.mjs";
+import { coalesce, devServer } from "./server.mjs";
 import { installedDir } from "../src/edition.ts";
 import { printable } from "../src/remote.ts";
 import { DEFAULT_SITE, OLD_SITE, siteOf } from "../src/site.ts";
