@@ -4,7 +4,7 @@
 // The words in the box under an agent's conversation are nowhere else: whatever changes them does it here, and every box of
 // that conversation shows what is here, in this window and in the others.
 import type { Own } from "alto-ui/own-kept";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export let mine!: Own;
 export const mineIs = (own: Own) => void (mine = own);
@@ -50,7 +50,7 @@ export function boxOf(host: string, thread: string) {
 }
 /** That box, as it is now. */
 export function useBoxOf(host: string, thread: string) {
-  const box = useCallback(() => boxOf(host, thread), [host, thread])();
+  const box = boxOf(host, thread);
   return { ...box, text: useSyncExternalStore(listen, box.read), going: useSyncExternalStore(listen, box.isGoing) };
 }
 
