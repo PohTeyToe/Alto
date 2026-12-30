@@ -11,6 +11,11 @@ moves the file to the person's host the next time it opens signed in, and
 its text goes into it. New makes a file; Import
 or a dropped .md fills an empty one, else opens as a new file; Share opens
 Alto's Share sheet, which takes an account.
+
+Markdown reads character references once in link and image addresses and titles.
+`[Find](https&#58;//example.org/?a=1&amp;b=2)` opens `https://example.org/?a=1&b=2`.
+An autolink such as `<https://example.org/?a=1&amp;b=2>` keeps the address as written.
+
 Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.wbn`.
 Release: `pnpm app publish markdown` has Mint sign the next build and uploads it to the App Store.
 
