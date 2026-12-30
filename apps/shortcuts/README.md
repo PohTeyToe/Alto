@@ -29,13 +29,19 @@ and fenced code, including examples inside list items and quotes. A fence indent
 columns past the text around the block stays inside it; where the opening fence is that deep itself,
 count from the opening fence.
 
-**Save links** finds HTTP(S) links even when only a comma or semicolon separates them.
-For example, `https://a.test/?utm_source=foo,HTTPS://b.test/` gives `https://a.test/` and
+**Save links** keeps punctuation in paths such as `https://a.test/p—q`. It finds HTTP(S) links
+separated by just a comma, semicolon, em dash (`—`), en dash (`–`) or ellipsis (`…`).
+A doubled dash or ellipsis (`——`, `––` or `……`) also separates links.
+For example, `https://a.test/?utm_source=foo&#top,HTTPS://b.test/` gives `https://a.test/#top` and
 `HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
 query parameters and fragments. A link ends at either mark in a non-ASCII bracket pair such as
 `（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
 Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
 Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
+Curly single quotes can enclose a link or a whole sentence. Both `见‘https://a.test/O’Reilly’中文`
+and `‘https://a.test/O’Reilly is worth reading’` give `https://a.test/O’Reilly`.
+A zero-width space, word joiner or bidirectional control ends a link. Zero-width joiners and
+non-joiners stay in the link, as do percent escapes such as `%E2%80%8E`.
 Review links before sharing. They can still contain private information.
 
 ## Make your own
@@ -47,10 +53,14 @@ right panel holds the actions and result.
 
 | Group | Actions |
 |---|---|
-| Text & lists | **Split text** (“1,5 l” and “1,200” stay whole; in a list of numbers, put a space after each comma), **Clean up items** (drops bullets, a list’s numbers and checkboxes, but keeps days such as “3. Oktober” and “3. OCT”), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
+| Text & lists | **Split text** (“1,5 l” and “1,200” stay whole; in a list of numbers, put a space after each comma), **Clean up items** (drops bullets, a list’s numbers and checkboxes, but keeps dates such as “3. Oktober”, “3. OCT”, “29. 12. 2026” and “2026. 12. 29. meeting”), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
 | Filter & change | **Filter items** (keep or remove matches), **Replace text** (plain text, any case), **Format each item** (`Buy {item}`, with `{n}` for its number and `{date}` for the day) |
 | Extract | **Get unchecked tasks**, **Clean links**, **Extract details** (email addresses, `#tags`, `@mentions`, or numbers and prices) |
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
+
+**Clean up items** turns `▪️ ☑️ Milk` into `Milk`. A `▪️` inside the text stays as written.
+It keeps dotted dates intact even before punctuation. In a numbered list, `2. 29. 12. 2026: dentist`
+becomes `29. 12. 2026: dentist`.
 
 **Remove duplicates** and **Count repeats** treat `é` and `e` followed by a combining acute accent
 as the same letter, even after **Replace text** or **Format each item**. Both keep the first spelling
@@ -66,7 +76,8 @@ In **Extract details**, **Email addresses** keeps addresses such as `नमस�
 with a dot or contains `..`. The same applies if a combining mark starts the address or follows
 punctuation. Hyphens can appear inside a domain label, as in `lee@daily-report.com`, but a hyphen
 at either end of a label rules out the whole address, as in `ann@good.co-.com` or `ann@good.co.-bad.com`.
-It leaves out a sentence’s final period and any trailing dashes. For example, `ann@example.org-`,
+It skips addresses with two or more dots between domain labels, as in `ann@good.co..bad.com`.
+It leaves out a sentence’s final period, ellipsis or trailing dashes. For example, `ann@example.org-`,
 `ann@example.org- note`, `ann@example.org-- note` and `(ann@example.org-)` all give `ann@example.org`,
 even after **Split text** by lines.
 It skips addresses with a second `@` or unsupported endings such as `person@example.com7`
@@ -76,14 +87,17 @@ or `person@example.xn--`.
 `@মিতা` and `@ana@भारत.भारत`.
 
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
-It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`) as written.
+It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`, `1 1/2`, `-4 3⁄4`) as written.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
+Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
 Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
+It keeps `+1 234 567,50` whole when nonbreaking or narrow nonbreaking spaces separate groups of three.
 With an ordinary space and no currency symbol, `1 200` gives two items.
 
+Phone numbers keep ordinary, nonbreaking and narrow nonbreaking spaces as written.
 In `+34 612 345 678,42`, the last group of three stays with the phone number and `42` is a
 separate item. In `+45 12 34 56 78 12,50`, the phone number ends at `78` and the next item is
 `12,50`. If the grouping is ambiguous, include the currency symbol, as in `12,50 €`.

@@ -82,8 +82,9 @@ Board module as before.
 
 ## Your files
 
-`alto drive ls` lists your folders and the files you own in the Alto cloud, each by its path and id (`--all`: those
-in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
+`alto drive ls` lists your folders and the files you own in the Alto cloud, each by its path (an unsaved draft: its
+name) and id (`--all`: those in Trash too; `--json`).
+`alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
 plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
 lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`alto
@@ -143,8 +144,7 @@ integration notes) and its README
 (`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
 Board CLI's, so in the Alto edition read it with these changes: the config folder is `~/.config/alto`
 (`ALTO_CONFIG_DIR`), updates come from the Alto site (above, Install; not npm), a session follows the attached boards
-from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
-Board commit it was copied at, and `board.json` has the commit and each file's SHA-256. Where the two CLIs differ (the
+from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each copy names its source path. `board.json` records the Board commit and each file's SHA-256. Where the two CLIs differ (the
 config folder, updates, every session following the boards, the agent inbox's Stop hold, the replay), the code asks
 `src/edition.ts`.
 

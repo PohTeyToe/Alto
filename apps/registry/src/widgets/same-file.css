@@ -1,0 +1,217 @@
+.same-file {
+  container: same-file / inline-size;
+  width: 100%;
+  max-width: 960px;
+  overflow-x: clip;
+}
+/* One file, three screens: the one that is used is in front, and a press brings another there. */
+.same-file-screens {
+  position: relative;
+  height: 424px;
+}
+.same-file-screen {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 150px);
+  z-index: 1;
+  width: 300px;
+  height: 344px;
+  padding: 18px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transition: transform 600ms cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.same-file-screen[data-place="1"] {
+  z-index: 3;
+}
+.same-file-screen[data-place="0"] {
+  transform: translate(-102%, 18px) rotate(-3deg) scale(0.94);
+}
+.same-file-screen[data-place="2"] {
+  transform: translate(102%, 18px) rotate(3deg) scale(0.94);
+}
+.same-file-open {
+  position: absolute;
+  inset: 0;
+}
+.same-file-screen[data-place="0"]:has(> .same-file-open:is(:hover, :focus-visible)) {
+  transform: translate(-100%, 8px) rotate(-2deg) scale(0.96);
+}
+.same-file-screen[data-place="2"]:has(> .same-file-open:is(:hover, :focus-visible)) {
+  transform: translate(100%, 8px) rotate(2deg) scale(0.96);
+}
+.same-file-screen > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.same-file-screen .avatar {
+  background: var(--color);
+  color: #ffffff;
+}
+.same-file-screen > header > svg {
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+.same-file-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 16px);
+  height: 46px;
+  margin-inline: -8px;
+  padding: 0 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  transition:
+    background-color 80ms ease-out,
+    color 300ms ease-out;
+}
+.same-file-task:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.same-file-task > i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1.5px var(--ink-4);
+  color: #ffffff;
+  transition:
+    background-color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+.same-file-task > i > svg {
+  scale: 0;
+  transition: scale 300ms var(--spring) 80ms;
+}
+.same-file-task[aria-pressed="true"] {
+  color: var(--ink-3);
+}
+.same-file-task[aria-pressed="true"] > i {
+  background: var(--color);
+  box-shadow: none;
+}
+.same-file-task[aria-pressed="true"] > i > svg {
+  scale: 1;
+}
+.same-file-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.same-file-board > button {
+  position: absolute;
+  top: calc(24px + var(--i) * 50px);
+  left: calc(var(--side) * 50% + var(--side) * 4px);
+  width: calc(50% - 4px);
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color) 13%, var(--surface));
+  font-size: 12px;
+  line-height: 15px;
+  transition:
+    top 500ms var(--ease),
+    left 500ms var(--ease),
+    background-color 80ms ease-out;
+}
+.same-file-board > button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color) 22%, var(--surface));
+}
+.same-file-month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+  gap: 6px 4px;
+}
+.same-file-month > :is(span, button) {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  transition:
+    background-color 300ms ease-out,
+    color 300ms ease-out,
+    scale 200ms var(--spring);
+}
+.same-file-month > button {
+  background: color-mix(in srgb, var(--color) 14%, var(--surface));
+  color: var(--color);
+}
+.same-file-month > button:is(:hover, :focus-visible) {
+  scale: 1.1;
+}
+.same-file-month > button[aria-pressed="true"] {
+  background: var(--color);
+  color: #ffffff;
+}
+.same-file-file {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 170px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 340px;
+  padding: 12px 20px 12px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  font-size: 15px;
+}
+.same-file-file > svg {
+  color: var(--icon);
+}
+.same-file-file > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.same-file-file strong {
+  font-weight: 500;
+  line-height: 20px;
+}
+@container same-file (max-width: 900px) {
+  /* The others look out from behind it. */
+  .same-file-screens {
+    overflow-x: clip;
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+  .same-file-screen {
+    left: calc(50% - 140px);
+    width: 280px;
+  }
+  .same-file-screen[data-place="0"] {
+    transform: translate(-90%, 18px) rotate(-3deg) scale(0.94);
+  }
+  .same-file-screen[data-place="2"] {
+    transform: translate(90%, 18px) rotate(3deg) scale(0.94);
+  }
+  .same-file-file {
+    left: 24px;
+    width: calc(100% - 48px);
+  }
+}
+@container same-file (max-width: 767px) {
+  .same-file-month > :is(span, button) {
+    width: 31px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .same-file :is(*, ::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

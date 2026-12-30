@@ -33,7 +33,7 @@ import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
 import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
-import { cleanHandle } from "../dashboard/src/lib/handles";
+import { cleanHandle } from "../../packages/protocol/src/handles";
 import { errorReports, perfReports, shellTimings } from "./platform/reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
@@ -48,7 +48,7 @@ import { agentbaseHostRoute, linesOn, named, registerHost } from "./agents/sessi
 import { pushRoute } from "./push-routes";
 import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./apps/store/offers";
-import type { Drive, DriveOp } from "./files/drive/owner";
+import type { DriveOp } from "./files/drive/owner";
 import { type Env, shellOrigins } from "./platform/config";
 import type { Profile } from "./files/sharing/inbox";
 import { bundleKey, getPublicWith } from "./apps/store/bundles";
@@ -510,7 +510,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const drive = this.ctx.exports.Drive.getByName(user);
     if (path === "/drive" && request.method === "GET") {
       // Drive keeps the DID each file was made under; devices know its app by its newest (did-alias.ts).
-      const listed = (await drive.list()) as ReturnType<Drive["list"]>;
+      const listed = await drive.list();
       return json({ ...listed, files: await this.#newest(listed.files) });
     }
     const body = request.method === "POST" ? ((await jsonBody(request)) as Record<string, unknown> | null) : null;
@@ -518,7 +518,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const op = driveOp(body);
       if (!op) return fail("bad-request", "Send { op: rename | move | save | mkdir | folder | rmdir, … }.", 400);
       if ("app" in op && typeof op.app === "string") op.app = await storageDid(this.ctx.exports, op.app);
-      const r: ReturnType<Drive["change"]> = await drive.change(op);
+      const r = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
     }
     return fail("not-found", "Not found", 404);

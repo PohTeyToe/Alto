@@ -19,7 +19,7 @@ export const X = "https://x.com/assistantui";
 export const AI_BILLING_DOCS = `${DOCS}/ai-and-voice#control-spending`;
 /** The guide opened from Build with agents in a new tab and in Developer. */
 export const AGENTS_DOCS = `${DOCS}/build-with-agents`;
-/** Alto's video, in the welcome window, first in Explore and under Help, from the bucket alto-downloads (the Worker's siteVideo). */
+/** Alto's video, in the welcome window, at the foot of Explore and under Help, from the bucket alto-downloads (the Worker's siteVideo). */
 export const ALTO_VIDEO = "/static/video/welcome-4fb516014492.mp4";
 /** Its first picture, in public/static/, and how long it is. Only the picture loads before the press. */
 export const ALTO_VIDEO_POSTER = "/static/welcome-960.webp";

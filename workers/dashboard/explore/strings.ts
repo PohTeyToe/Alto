@@ -1,5 +1,6 @@
 // The explore page's words, per language. The choice is kept in localStorage; with none, the browser's languages pick.
 import { CATEGORIES, OTHER_CATEGORY } from "./categories.ts";
+import { EXPLORE_THEME_KEY as THEME } from "../startup.ts";
 
 const en = {
   logIn: "Log in",
@@ -16,13 +17,12 @@ const en = {
   search: "Search languages",
   dark: "Dark theme",
   light: "Light theme",
-  exploreText: "Apps for Alto. Each one is a screen over data you own.",
+  today: "Today",
   searchAlto: "Search Alto",
   apps: "Apps",
   noMatch: "Nothing matches",
   add: "Add",
   added: "Added",
-  featured: "Featured",
   create: "Create",
   by: "By",
   info: "Information",
@@ -52,6 +52,9 @@ const en = {
   apiInstall: "Installing apps",
   apiSignIn: "Sign-in",
   apiNotifications: "Notifications",
+  apiAgents: "Agents",
+  apiDrafts: "Making apps",
+  apiFileFetch: "Its other files",
 };
 export type Strings = typeof en;
 
@@ -76,13 +79,12 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       search: "Sprachen suchen",
       dark: "Dunkles Design",
       light: "Helles Design",
-      exploreText: "Apps für Alto. Jede ist eine Oberfläche über Daten, die dir gehören.",
+      today: "Heute",
       searchAlto: "Alto durchsuchen",
       apps: "Apps",
       noMatch: "Keine Treffer",
       add: "Hinzufügen:",
       added: "Hinzugefügt",
-      featured: "Empfohlen",
       create: "Erstellen",
       by: "Von",
       info: "Informationen",
@@ -119,6 +121,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Apps installieren",
       apiSignIn: "Anmeldung",
       apiNotifications: "Mitteilungen",
+      apiAgents: "Agenten",
+      apiDrafts: "Apps erstellen",
+      apiFileFetch: "Andere Dateien der App",
     },
   },
   {
@@ -140,13 +145,12 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       search: "Buscar idiomas",
       dark: "Tema oscuro",
       light: "Tema claro",
-      exploreText: "Apps para Alto. Cada una es una pantalla sobre datos que son tuyos.",
+      today: "Hoy",
       searchAlto: "Buscar en Alto",
       apps: "Apps",
       noMatch: "Sin resultados",
       add: "Añadir",
       added: "Añadida",
-      featured: "Destacadas",
       create: "Crear",
       by: "De",
       info: "Información",
@@ -183,6 +187,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Instalar apps",
       apiSignIn: "Inicio de sesión",
       apiNotifications: "Notificaciones",
+      apiAgents: "Agentes",
+      apiDrafts: "Crear apps",
+      apiFileFetch: "Sus otros archivos",
     },
   },
   {
@@ -204,13 +211,12 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       search: "Rechercher une langue",
       dark: "Thème sombre",
       light: "Thème clair",
-      exploreText: "Des apps pour Alto. Chacune est un écran sur des données qui vous appartiennent.",
+      today: "Aujourd’hui",
       searchAlto: "Rechercher dans Alto",
       apps: "Apps",
       noMatch: "Aucun résultat",
       add: "Ajouter",
       added: "Ajoutée",
-      featured: "À la une",
       create: "Créer",
       by: "Par",
       info: "Informations",
@@ -247,6 +253,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "Installation d’apps",
       apiSignIn: "Connexion",
       apiNotifications: "Notifications",
+      apiAgents: "Agents",
+      apiDrafts: "Création d’apps",
+      apiFileFetch: "Ses autres fichiers",
     },
   },
   {
@@ -268,13 +277,12 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       search: "言語を検索",
       dark: "ダークテーマ",
       light: "ライトテーマ",
-      exploreText: "Alto のアプリ。どれも、あなたが所有するデータの上の画面です。",
+      today: "今日",
       searchAlto: "Altoを検索",
       apps: "アプリ",
       noMatch: "一致するものはありません",
       add: "追加:",
       added: "追加済み",
-      featured: "おすすめ",
       create: "作成",
       by: "提供:",
       info: "情報",
@@ -311,6 +319,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "アプリのインストール",
       apiSignIn: "サインイン",
       apiNotifications: "通知",
+      apiAgents: "エージェント",
+      apiDrafts: "アプリの作成",
+      apiFileFetch: "このアプリの他のファイル",
     },
   },
   {
@@ -332,13 +343,12 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       search: "搜索语言",
       dark: "深色主题",
       light: "浅色主题",
-      exploreText: "Alto 的应用。每个应用都是你自己数据之上的一个界面。",
+      today: "今天",
       searchAlto: "搜索 Alto",
       apps: "应用",
       noMatch: "没有匹配项",
       add: "添加",
       added: "已添加",
-      featured: "精选",
       create: "创建",
       by: "来自",
       info: "信息",
@@ -375,6 +385,9 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       apiInstall: "安装应用",
       apiSignIn: "登录",
       apiNotifications: "通知",
+      apiAgents: "智能体",
+      apiDrafts: "创建应用",
+      apiFileFetch: "此应用的其他文件",
     },
   },
 ];
@@ -400,7 +413,6 @@ export function choose(code: string): void {
   } catch {}
 }
 
-const THEME = "alto:explore-theme";
 export type Theme = "light" | "dark";
 
 /** The theme picked here before, else the system's. */

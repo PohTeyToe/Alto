@@ -1,13 +1,11 @@
 // Pure text, rule, reason, note and code-binding validators for Blueprints, and the Refusal error they throw.
 import { cut } from "../../../../packages/protocol/src/cut";
+import { MAX_NOTE, MAX_RULE } from "../../shared/limits";
 
 /** Technical caps, so a runaway agent can't fill the file. A blueprint is meant to be short; this is far past that. */
 const MAX_TEXT = 100_000;
 const MAX_REASON = 200;
-const MAX_NOTE = 4_000;
 const MAX_BY = 60;
-/** A constraint is one rule in a line. */
-export const MAX_RULE = 500;
 const MAX_REPOS = 10;
 const MAX_PATHS = 50;
 

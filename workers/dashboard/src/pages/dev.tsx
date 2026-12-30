@@ -21,7 +21,7 @@ import { openBrowse } from "../files/browser/open-browse";
 import { useOpenApp } from "../files/opening/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { devLook } from "../components/looks";
-import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./dev-workspace";
+import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "../developer/workspace/dev-workspace";
 import { downloadApp } from "../apps/install/bundle-file";
 import { openHomeFile } from "../files/opening/open-file";
 
@@ -145,27 +145,19 @@ export function Dev() {
     if (!app) throw new Error("The app is no longer here.");
     return newFile(app);
   };
-  /**
-   * Fork, in Developer: the app's newest build becomes a draft (forkToDraft), opened to edit unless the person went
-   * elsewhere meanwhile. Nothing is added to Home, and the store's app stays as it is.
-   */
-  const forkInto = (name: string, build: () => Promise<Parameters<typeof forkToDraft>>) => {
+  const homeFork = async (app: AppSummary) => {
     const at = window.location.href;
-    setStatus(`Forking ${name}…`);
-    void build()
-      .then((from) => forkToDraft(...from))
-      .then(
-        (draft) => (window.location.href === at ? navigate(`/dev/${draft.id}`) : setStatus(`Forked ${name} into App drafts`)),
-        (e: unknown) => setStatus(`Could not fork ${name}: ${e instanceof Error ? e.message : String(e)}`),
-      );
-  };
-  /** The same for an app here: the build it runs becomes the draft. */
-  const homeFork = (a: AppSummary) =>
-    forkInto(a.name, async () => {
-      const whole = await getApp(a.id);
+    setStatus(`Forking ${app.name}…`);
+    try {
+      const whole = await getApp(app.id);
       if (!whole) throw new Error("The app is no longer here.");
-      return [await appBytes(whole), { did: a.bundleId, name: a.name, version: a.version, build: a.build }];
-    });
+      const draft = await forkToDraft(await appBytes(whole), { did: app.bundleId, name: app.name, version: app.version, build: app.build });
+      if (window.location.href === at) navigate(`/dev/${draft.id}`);
+      else setStatus(`Forked ${app.name} into App drafts`);
+    } catch (e) {
+      setStatus(`Could not fork ${app.name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
   const infoApp = info && homeApps.find((a) => a.id === info);
 
   const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "home"; id: string }) =>
@@ -250,7 +242,7 @@ export function Dev() {
           <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
             <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
             <MenuItem icon="information-circle" onClick={() => setInfo(menuHome.id)}>App info</MenuItem>
-            <AppFileItems app={menuHome} fork="Fork to App drafts" onDownload={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))} onFork={() => homeFork(menuHome)} />
+            <AppFileItems app={menuHome} fork="Fork to App drafts" onDownload={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))} onFork={() => void homeFork(menuHome)} />
           </Menu>
         )}
         {infoApp && (
@@ -301,5 +293,5 @@ function DevGoo({ onOpen, onAdd }: { onOpen: () => void; onAdd: (anchor: HTMLEle
     { icon: "add-01", label: "Add", onClick: (plus) => plus && onAdd(plus) },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
   ];
-  return /* In the app's panel, beside the assistant's face or icon while its panel is closed. */ <GooeyPlus className="dev-goo [&.dev-goo]:absolute right-16 bottom-[calc(30px_+_var(--safe-bottom))] z-30" label="Developer menu" actions={actions} onOpen={onOpen} />;
+  return /* In the app's panel, beside the assistant's eyes or icon while its panel is closed. */ <GooeyPlus className="dev-goo [&.dev-goo]:absolute right-16 bottom-[calc(30px_+_var(--safe-bottom))] z-30" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }

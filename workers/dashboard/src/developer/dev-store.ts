@@ -50,7 +50,7 @@ export async function deleteDraftText({ id, releaseKey }: Pick<DevApp, "id" | "r
   return state === "missing" ? text : `${text} After this, you can't update the app any more for anyone who has it${state === "savable" ? ", unless you have saved its release key as a file" : ""}.`;
 }
 
-/** Where an app's code panel is kept as it was left (useKept's key; dev-workspace.tsx DevCode): forgotten with a dev app. */
+/** Where an app's code panel is kept as it was left (useKept's key; DevCode): forgotten with a dev app. */
 export const codeKey = (id: string) => `alto:dev-code:${id}`;
 
 /** A new dev app's id. Create app makes it first, so the letter it previews has the colour the app will have. */

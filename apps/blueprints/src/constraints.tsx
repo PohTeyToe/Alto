@@ -2,6 +2,7 @@
 import { Button, confirm, Textarea } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { MAX_RULE } from "../shared/limits";
 import { inline } from "./markdown";
 import { isOwner, post } from "./page";
 import { blueprintShown, type BlueprintShown } from "./routes";
@@ -48,7 +49,7 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
 
 function RuleForm({ s }: { s: BlueprintShown }) {
   const rule = s.rule!;
-  const ready = !s.busy && !!rule.text.trim() && rule.text.trim().length <= 500;
+  const ready = !s.busy && !!rule.text.trim() && rule.text.trim().length <= MAX_RULE;
   const label = "One hard rule, in a line. Only you make one.";
   return (
     <form
@@ -76,7 +77,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
           }
         }}
       />
-      <TooLong text={rule.text} most={500} />
+      <TooLong text={rule.text} most={MAX_RULE} />
       {s.failed && <p className="text-sm text-destructive">{s.failed}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!ready} className="max-sm:flex-1">

@@ -33,6 +33,7 @@ import {
   type Provider,
   type ProviderSession,
   type RefusalCode,
+  type Refused,
   type SessionStore,
   type Who,
   type ConnectionPolicy,
@@ -74,8 +75,6 @@ interface Caller {
 }
 
 export type { CustomInput } from "./custom";
-
-type Refused = { refused: RefusalCode; message: string };
 
 export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   /** The person's custom connections (connections/custom.ts), over this account's rows, its seal and #egress. */

@@ -5,11 +5,6 @@ import { createContext, useContext } from "react";
 /** An app's picture in Alto's own set of icons: the shell's page gives it, and by itself each app has its logo. */
 export const PictureOf = createContext<(did: string, icon?: string) => string | undefined>((_, icon) => icon);
 
-/** An app's picture alone, as the art has it. */
-export function AppImage({ app }: { app: { did: string; icon?: string } }) {
-  return <img src={useContext(PictureOf)(app.did, app.icon)} alt="" draggable={false} />;
-}
-
 /** `did`: the app's, for its picture in Alto's own set of icons. `size`: its width and height in pixels. It says nothing to a screen reader: the app's name is beside it. */
 export function AppIcon({ did, name, icon: given, size = 40 }: { did?: string; name: string; icon?: string; size?: number }) {
   const picture = useContext(PictureOf);

@@ -10,7 +10,7 @@ type Phone = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 const ON_PHONE = typeof HTMLVideoElement !== "undefined" && "webkitEnterFullscreen" in HTMLVideoElement.prototype && !document.documentElement.requestFullscreen;
 
 /** Whether `video` is in the browser's small window, over every other. */
-export const inWindow = (video: Element | null) => !!video && document.pictureInPictureElement === video;
+const inWindow = (video: Element | null) => !!video && document.pictureInPictureElement === video;
 
 /**
  * Its player is gone (the page changed, the dialog closed), and its small window goes on: it stays in the document, out
@@ -25,7 +25,7 @@ function outlive(video: HTMLVideoElement) {
 }
 
 /**
- * How Alto's own video player works, as Film draws it in Help's dialog, Explore's first card
+ * How Alto's own video player works, as Film draws it in Help's dialog, Explore's video card
  * and Welcome. It plays as it is drawn: the press that opened it lets it play with its sound. Playing, it has a
  * bar, there while the pointer moved a moment ago (not `resting`) or the keyboard is in it. Paused,
  * one round Play is in the middle. What isn't there is to be inert.

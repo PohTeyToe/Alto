@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -17,6 +17,15 @@ export const unmarked = (text: string): string => {
 
 /** The board's Inbox: the conversation that is no task's. */
 export const INBOX = "INBOX";
+
+/** How many messages one call tells of, and how many at most: older ones were answered long ago. */
+const GIVEN_AT_ONCE = 100;
+const GIVEN_MOST = 300;
+/** The board's reads (`conversations/:key?given=…`) that say an agent was given these messages: people's own, the newest first. One at least: it read the conversation as it was, so what comes next still waits. */
+export function givenPaths(key: string, messages: readonly Message[]): string[] {
+  const ids = messages.flatMap((m) => (m.by === "board" || m.by.agent || !/^[A-Za-z0-9_-]{1,100}$/.test(m.id) ? [] : [m.id])).slice(-GIVEN_MOST).reverse();
+  return Array.from({ length: Math.max(1, Math.ceil(ids.length / GIVEN_AT_ONCE)) }, (_, i) => `conversations/${encodeURIComponent(key)}?given=${ids.slice(i * GIVEN_AT_ONCE, (i + 1) * GIVEN_AT_ONCE).join(",")}`);
+}
 
 /** A text on one line, cut to `max` characters and "…" (what was pasted in it stays marked whole: pasted.ts). */
 export const clip = (text: string, max: number) => {

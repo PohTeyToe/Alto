@@ -10,7 +10,7 @@ import { signIn } from "../account/sign-in/sign-in";
 import { handleAt, isAddress } from "../shell/shell-paths";
 import { splitAddress, tabAt } from "../shell/tabs/navigation/addresses";
 import { cleanAppPath, withParam } from "../shell/tabs/navigation/location";
-import { AppRoute } from "./app-view";
+import { AppRoute } from "../shell/tabs/app-route";
 import { Person } from "./person";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";

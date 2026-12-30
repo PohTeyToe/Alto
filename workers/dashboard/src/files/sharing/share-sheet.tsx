@@ -11,7 +11,7 @@
 // to press, and what to do first, which signed out is Sign in.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton, SkeletonWait } from "../../components/skeleton-reveal";
-import { typedSegments } from "../../lib/address";
+import { typedSegments } from "../../../../../packages/protocol/src/address";
 import { getApp } from "../../apps/records/store";
 import type { AppSummary } from "../../apps/records/model";
 import { shareCall } from "../../runtime/live-workers/sharing";

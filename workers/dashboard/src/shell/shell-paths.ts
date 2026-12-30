@@ -1,8 +1,9 @@
 // Which addresses of the shell name something, for the shell and the worker that answers the
 // others with a 404 (the Worker's shellFile). Pure.
-import { cleanHandle } from "../lib/handles.ts";
+import { cleanHandle } from "../../../../packages/protocol/src/handles.ts";
+import { LINKED, PAGE_NAMES } from "../../../../packages/protocol/src/shell-pages.ts";
 import { miniAt } from "../mini/apps.ts";
-import { GUEST_PAGES, LINKED, PAGE_NAMES } from "./pages.ts";
+import { GUEST_PAGES } from "./pages.ts";
 
 /** Whether a path is one of GUEST_PAGES, or under it. */
 export const isGuestPage = (pathname: string): boolean => GUEST_PAGES.includes(pathname.split("/").find(Boolean)?.toLowerCase() ?? "");

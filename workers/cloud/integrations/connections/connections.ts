@@ -40,7 +40,8 @@ export interface ConnectionAnswer {
   body: string;
 }
 
-export type ConnectionResult = { ok: ConnectionAnswer } | { refused: RefusalCode; message: string };
+export type Refused = { refused: RefusalCode; message: string };
+export type ConnectionResult = { ok: ConnectionAnswer } | Refused;
 
 /** A connection as an app may know it: never a credential. */
 export interface ConnectionInfo {
@@ -144,7 +145,7 @@ export const noAnswer = (method: string | undefined): Refusal =>
   new Refusal("unavailable", method === "GET" || method === "HEAD" ? "The full answer never arrived. Try again." : "The full answer never arrived. The call may have gone through: check before you try again.");
 
 /** A refusal as a result; anything else is rethrown. */
-export const asRefused = (e: unknown): { refused: RefusalCode; message: string } => {
+export const asRefused = (e: unknown): Refused => {
   if (e instanceof Refusal) return { refused: e.code, message: e.message };
   throw e;
 };
@@ -236,7 +237,7 @@ export interface StreamedAnswer {
   body: ReadableStream<Uint8Array> | null;
 }
 
-export type StreamedResult = { ok: StreamedAnswer } | { refused: RefusalCode; message: string };
+export type StreamedResult = { ok: StreamedAnswer } | Refused;
 
 /**
  * A service's answer to a `method` call, to pass on: its status, the headers `keep` lets through (never Set-Cookie), and its body as it
@@ -338,7 +339,7 @@ export async function readAnswer(res: Response, method: unknown): Promise<Connec
   try {
     const text = await res.text();
     const end = text.indexOf("\n");
-    return end < 0 ? { ok: JSON.parse(text) as ConnectionAnswer } : (JSON.parse(text.slice(end)) as { refused: RefusalCode; message: string });
+    return end < 0 ? { ok: JSON.parse(text) as ConnectionAnswer } : (JSON.parse(text.slice(end)) as Refused);
   } catch {
     return asRefused(noAnswer(typeof method === "string" ? method.toUpperCase() : undefined));
   }

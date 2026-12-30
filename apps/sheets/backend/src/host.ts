@@ -47,6 +47,7 @@ import {
   MAX_INPUT,
   MAX_ROWS,
   MAX_WIDTH,
+  merged,
   MIN_WIDTH,
   noteMove,
   parseAddr,
@@ -70,6 +71,7 @@ import {
   type Range,
   type RowMove,
   type Snapshot,
+  type Values,
 } from "../../shared/sheet";
 
 /** `moves`: the row moves the sheet has had (sheet.ts Moves), which every command that names cells says it saw. */
@@ -226,31 +228,42 @@ function refused<T>(work: () => T): T {
 }
 
 /**
+ * What a read needs of the whole sheet: the range its cells are in, the cells of each row in column order, and every
+ * computed value. It names cells and doesn't hold them, and is right until one changes: commit() drops the host's.
+ */
+type Reading = { all: Range | undefined; rows: { key: string; c: number }[][]; values: Values };
+
+function readingOf(cells: Cells): Reading {
+  const rows: Reading["rows"] = [];
+  for (const key of Object.keys(cells)) {
+    const p = parseAddr(key);
+    if (p) (rows[p.r] ??= []).push({ key, c: p.c });
+  }
+  for (const row of rows) row?.sort((a, b) => a.c - b.c);
+  return { all: used(cells), rows, values: evaluate(cells) };
+}
+
+/**
  * The cells in `range` (every used one when left out) as an agent reads them: each one's input, its computed value,
  * and the text it shows where that differs; an error's code as its value, and why as `error`. Up to READ_CELLS
  * cells, in whole rows; `next` is the rest of the range.
  */
-export function readCells(cells: Cells, range?: string) {
-  const all = used(cells);
-  const g = range === undefined ? all : refused(() => rangeOf(range));
-  const values = evaluate(cells);
+export function readCells(cells: Cells, range?: string, kept: { reading?: Reading } = {}) {
+  const requested = range === undefined ? undefined : refused(() => rangeOf(range));
+  const { all, rows, values } = (kept.reading ??= readingOf(cells));
+  const g = requested ?? all;
   const out: Record<string, Record<string, unknown>> = {};
   let count = 0;
   let next: Range | undefined;
   if (g) {
-    const keys = Object.keys(cells)
-      .map((key) => ({ key, p: parseAddr(key)! }))
-      .filter(({ p }) => p && p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2)
-      .sort((a, b) => a.p.r - b.p.r || a.p.c - b.p.c);
-    for (let i = 0; i < keys.length;) {
-      const row = keys[i]!.p.r;
-      let j = i;
-      while (j < keys.length && keys[j]!.p.r === row) j++;
-      if (count && count + (j - i) > READ_CELLS) {
-        next = { ...g, r1: row };
+    for (let r = g.r1; r <= g.r2; r++) {
+      const row = rows[r]?.filter(({ c }) => c >= g.c1 && c <= g.c2);
+      if (!row?.length) continue;
+      if (count && count + row.length > READ_CELLS) {
+        next = { ...g, r1: r };
         break;
       }
-      for (const { key } of keys.slice(i, j)) {
+      for (const { key } of row) {
         const cell = cells[key]!;
         const v = values(key);
         const value = v instanceof SheetError ? v.code : v;
@@ -264,8 +277,7 @@ export function readCells(cells: Cells, range?: string) {
           ...(cell.format && { format: cell.format }),
         };
       }
-      count += j - i;
-      i = j;
+      count += row.length;
     }
   }
   return {
@@ -285,6 +297,8 @@ const SheetsHost = resource((file: SheetsFile) => {
   });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
+  /** What the last read worked out, for the next ones until a cell changes. state.cells is the same object after a change, so only commit() can tell. */
+  const [kept] = useState((): { reading?: Reading } => ({}));
 
   /**
    * Every change to the sheet goes through here, as `ctx`'s caller: the plan sheet.ts made of a command (refused
@@ -294,10 +308,16 @@ const SheetsHost = resource((file: SheetsFile) => {
    */
   function commit(ctx: StatewireHost.Ctx, plan: Plan): number {
     const { changes, move } = plan;
+    // Before the cells change, so a commit that fails halfway leaves no reading of the cells as they were.
+    const keysChanged = Object.keys(changes);
+    if (kept.reading && (move || keysChanged.some((key) => {
+      const cell = state.cells[key];
+      return cell?.input !== merged(cell, changes[key]!)?.input;
+    }))) kept.reading = undefined;
     // A change of many cells goes to the pages as one new sheet, not cell by cell: a page applies each cell's change
     // with a pass over all the cells it has, so thousands of them at once held every open page for seconds.
     let done: Record<string, Cell | null>;
-    const count = Object.keys(changes).length;
+    const count = keysChanged.length;
     if (count * (Object.keys(state.cells).length + count) > WHOLE_SHEET) {
       const next = { ...state.cells };
       done = applyChanges(next, changes);
@@ -379,13 +399,13 @@ const SheetsHost = resource((file: SheetsFile) => {
 
   const mcp = useMcpServer({
     name: "sheets",
-    instructions: `A spreadsheet: rows 1 to ${MAX_ROWS}, columns A to ${colName(MAX_COLS - 1)}. A cell holds an input: a number (12, 1,234.5, 12%), text, TRUE or FALSE, or a formula starting with =. Formulas use references (B3, $B$3), ranges (A1:B9, A:A, 2:5), + - * / ^ & and = <> < > <= >=, and SUM, AVERAGE, MIN, MAX, COUNT, SUMIF, COUNTIF (criteria such as ">10", "<>done", "a*"), IF, AND, OR, NOT, ABS, ROUND, NPV, IRR, PMT and CONCAT. An error shows in its cell: #REF! (off the sheet, or circular), #DIV/0!, #NAME?, #VALUE!, #NUM!, #N/A, #ERROR!, #CALC! (the sheet's formulas read too many cells at once: use smaller ranges). read gives each cell's input and what it computes to, as people see it, and \`moves\`, how many times rows have been inserted, deleted or sorted. write sets cells by address and leaves the others as they are, so people can edit other cells meanwhile; clear empties a range; insert_rows and delete_rows move the rows under them, and formulas' references follow. People move rows while you work, and then B7 is another cell than the one you read: pass each of those four the \`moves\` your last read answered, and it is made where your cells are now, or refused with a sentence if they can't be followed (read again then). Each answers the \`moves\` after it, for your next call. A cell holds at most ${MAX_INPUT} characters, and the sheet ${MAX_CHARS} in all. wait_for_events waits for changed.`,
+    instructions: `A spreadsheet: rows 1 to ${MAX_ROWS}, columns A to ${colName(MAX_COLS - 1)}. A cell holds an input: a number (12, 1,234.5, 12%), text, TRUE or FALSE, or a formula starting with =. Formulas use references (B3, $B$3), ranges (A1:B9, A:A, 2:5), + - * / ^ & and = <> < > <= >=, and SUM, AVERAGE, MIN, MAX, COUNT, SUMIF, COUNTIF (criteria such as ">10", "<>done", "a*"), IF, AND, OR, NOT, ABS, ROUND, NPV, IRR, PMT and CONCAT. An error shows in its cell: #REF! (off the sheet, or circular), #DIV/0!, #NAME?, #VALUE!, #NUM!, #N/A, #ERROR!, #CALC! (the sheet's formulas read too many cells, or too much long text, at once: use smaller ranges). read gives each cell's input and what it computes to, as people see it, and \`moves\`, how many times rows have been inserted, deleted or sorted. write sets cells by address and leaves the others as they are, so people can edit other cells meanwhile; clear empties a range; insert_rows and delete_rows move the rows under them, and formulas' references follow. People move rows while you work, and then B7 is another cell than the one you read: pass each of those four the \`moves\` your last read answered, and it is made where your cells are now, or refused with a sentence if they can't be followed (read again then). Each answers the \`moves\` after it, for your next call. A cell holds at most ${MAX_INPUT} characters, and the sheet ${MAX_CHARS} in all. wait_for_events waits for changed.`,
     tools: {
       read: tool({
         description: `The cells in a range (${RANGE_HELP}; left out, every used cell): each one's input, its computed value, the text it shows where that differs, and an error's reason. At most ${READ_CELLS} cells a read, in whole rows: \`next\` is the rest. \`used\` is the range the sheet's cells are in. \`moves\` counts the times rows were inserted, deleted or sorted: pass it to write, clear, insert_rows and delete_rows, so a change meant for the cells you read isn't made on others.`,
         parameters: { type: "object", properties: { range: { type: "string" } } },
         annotations: { readOnlyHint: true },
-        execute: ({ range }) => ({ ...readCells(state.cells, range), moves: state.moves.n }),
+        execute: ({ range }) => ({ ...readCells(state.cells, range, kept), moves: state.moves.n }),
       }),
       write: tool({
         description: `Sets cells by address. Each is its input (text such as "Name", "12" or "=SUM(B2:B9)"; a number; true or false; "" or null to empty it), or { input?, bold?, format? } where format is ${FORMATS.map((f) => `"${f}"`).join(", ")} or null. Cells not named are left as they are. Answers how many changed, and \`moves\`.`,

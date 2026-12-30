@@ -3,9 +3,9 @@ import { homeIn, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, typ
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
+import { listingCurrent } from "../../runtime/live-workers/cache";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
-import { personHere } from "../../account/person-here";
 import { claimFiles, noteListed } from "../livefile/records";
 import { noteHostApps, rememberHomes } from "../livefile/hosts";
 import { withoutTryFiles } from "../trying/try-list";
@@ -24,6 +24,7 @@ export interface Listed {
   host: FileHost;
 }
 export interface CloudListed extends Listed {
+  namesUnread?: boolean;
   trash: (readonly [string, TrashEntry[]])[];
   trashElsewhere: CloudTrashed[];
   sessions: TrashedSession[] | null;
@@ -92,6 +93,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       trash,
       trashElsewhere: said.trash.filter((t) => !installed.has(t.app.did)),
       sessions: said.sessions,
+      namesUnread: said.namesUnread,
       folders: said.folders.map((f) => ({ ...f, host: CLOUD })),
       late,
       // None of it is known then, whatever the apps' stores said.
@@ -162,17 +164,20 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
   ]).then(() => {
     over = true;
     const all = now()!;
-    if (homes.size && drops === cloudTreeDrops()) void rememberHomes(CLOUD, homes).catch(() => {});
+    if (drops !== cloudTreeDrops()) return all;
     if (listedTo) {
       const user = listedTo;
+      const current = listingCurrent(user);
+      if (!current()) return all;
+      if (homes.size) void rememberHomes(CLOUD, homes, current).catch(() => {});
       const listed = new Map([...all.files, ...all.actors.flatMap(([, list]) => list)].map((f) => [f.id, f.role !== "owner"]));
-      void claimFiles(user, new Set(listed.keys()))
+      void claimFiles(user, new Set(listed.keys()), current)
         .then(() => {
           // Read in part, from before a change, or as they signed out: a file missing from it says nothing.
-          if (all.unread || drops !== cloudTreeDrops() || personHere() !== user) return;
+          if (all.unread || !current()) return;
           // The person's own Trash: theirs still.
           for (const id of [...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)]) listed.set(id, false);
-          return noteListed(user, listed, new Set(all.actors.flatMap(([app]) => (unasked.has(app) ? [] : [app]))));
+          return noteListed(user, listed, new Set(all.actors.flatMap(([app]) => (unasked.has(app) ? [] : [app]))), current);
         })
         .catch(() => {});
     }
@@ -197,23 +202,27 @@ export function cloudWith(keys: readonly string[], apps: AppSummary[]): Promise<
 
 /** A host that doesn't answer lists nothing, and one that doesn't for one app isn't all read; one that predates GET /files still lists each app's. */
 export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promise<Listed> {
+  const current = listingCurrent(host);
   const stop = new AbortController();
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
+  const known = new Map<string, boolean>();
+  let complete = true;
   // Each app is asked for, beside GET /files: that one can't say an app has no files there (host-client.ts, the wire).
   const asked = eachApp(apps, async (a) => {
     const list = await host.list({ did: a.bundleId }, stop.signal).catch((e: unknown) => {
-      // A refusal is an answer (its status); no answer isn't.
-      unread ||= typeof (e as { status?: unknown }).status !== "number";
-      return [];
+      complete = false;
+      const status = (e as { status?: number } | null)?.status;
+      unread ||= !status || status >= 500 || status === 408 || status === 429;
     });
-    actors.push([a.id, list]);
+    if (list) known.set(a.bundleId, list.length > 0);
+    actors.push([a.id, list ?? []]);
   });
   try {
     const files = await host.files(stop.signal);
     await asked;
-    const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
-    await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
+    for (const file of files) known.set(file.app.did, true);
+    await noteHostApps(host.id, known, complete, current).catch(() => {});
     return { files, actors, unread, host: host.id };
   } catch (e) {
     if ((e as { status?: unknown }).status === 404) {

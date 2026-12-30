@@ -1,7 +1,7 @@
 import type { CloudExports } from "../../platform/rpc";
 import { randomId } from "../../b64";
-import { typedSegments } from "../../../dashboard/src/lib/address";
-import { cleanHandle } from "../../../dashboard/src/lib/handles";
+import { typedSegments } from "../../../../packages/protocol/src/address";
+import { cleanHandle } from "../../../../packages/protocol/src/handles";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../../../../packages/protocol/src/live-workers";
 import { keptForm, nameKey, wholeCharacters } from "../../../../packages/protocol/src/file-names";

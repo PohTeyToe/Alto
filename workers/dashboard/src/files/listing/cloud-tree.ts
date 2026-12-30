@@ -39,6 +39,8 @@ export interface CloudTreeSoFar extends CloudTree {
   apps: ReadonlySet<string>;
   /** Each DID those have had, to the one in `apps`: an app in none has no files here. Unset where the cloud didn't say. */
   dids?: ReadonlyMap<string, string>;
+  /** The files arrived, but some shared titles or addresses may be missing. */
+  namesUnread?: boolean;
   /** The ones still being asked. */
   waiting: ReadonlySet<string>;
   /** The ones whose store didn't answer: what is there isn't known. */
@@ -60,7 +62,7 @@ export interface TreeRead {
 }
 
 /** A line of GET /actors?parts (workers/cloud/files/drive/list.ts): the first has the folders, the agent sessions in Trash (null: unread) and the apps, each other one an app's files. */
-type TreeLine = { folders: CloudFolder[]; trashedSessions: TrashedSession[] | null; apps: string[]; dids?: Record<string, string[]> } | { app: string; files: HostFile[]; trash: CloudTrashed[] } | { app: string; silent: true };
+type TreeLine = { folders: CloudFolder[]; trashedSessions: TrashedSession[] | null; apps: string[]; dids?: Record<string, string[]> } | { app: string; files: HostFile[]; trash: CloudTrashed[]; namesUnread?: true } | { app: string; silent: true };
 /** The cloud gives up on a store before this: with nothing heard for so long, the connection is gone. */
 const TREE_QUIET_MS = 20_000;
 
@@ -84,7 +86,7 @@ async function readTree(got: (tree: CloudTreeSoFar) => void): Promise<void> {
     else if (tree) {
       const waiting = new Set(tree.waiting);
       waiting.delete(line.app);
-      tree = "silent" in line ? { ...tree, waiting, silent: new Set([...tree.silent, line.app]) } : { ...tree, waiting, files: [...tree.files, ...line.files.map(abs)], trash: [...tree.trash, ...line.trash.map(abs)] };
+      tree = "silent" in line ? { ...tree, waiting, silent: new Set([...tree.silent, line.app]) } : { ...tree, waiting, namesUnread: tree.namesUnread || line.namesUnread, files: [...tree.files, ...line.files.map(abs)], trash: [...tree.trash, ...line.trash.map(abs)] };
     }
   };
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

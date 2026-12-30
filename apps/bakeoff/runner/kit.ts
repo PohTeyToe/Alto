@@ -32,6 +32,7 @@ const KIT_FILES = import.meta.glob(
     "!**/node_modules/**",
     "!./apps/**/dist/**",
     "./apps/static-app.vite.ts",
+    "./scripts/apps/page-policy.ts",
     "./apps/bakeoff/runner/kit/README.md",
     // App authors get the developer guides and reference. Keep the user manual and screenshots out of this CLI.
     "./apps/examples/gallery/docs/*.md",

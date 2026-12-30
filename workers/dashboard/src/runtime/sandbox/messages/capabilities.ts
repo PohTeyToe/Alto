@@ -9,8 +9,9 @@ import { modelAnswers } from "../../../apps/drafts/draft-writes";
 import { PROVIDER_REFUSALS } from "../../../../../cloud/integrations/connections/connections";
 import { UNREACHABLE } from "../../capabilities/ai-budget";
 import { whose } from "../../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../../permissions/permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, declaredBy, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../../permissions/permissions";
 import { notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
+import { PERMISSIONS } from "../../../../../../packages/app-bundle/src/swbn/permissions";
 import { CapabilityError } from "../../capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAdd } from "../../../shell/shell-actions";
 import { ConnectionError, addedSince, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "../../../account/connections/connections-account";
@@ -226,7 +227,7 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
       post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
     // Notifications are Alto's to ask about (as the app opens, or from its notice in Notifications), and agent
     // sessions alto.agents' to, and names alto.files.links()'s (cloudRequest): the frame can neither ask for them here nor read them.
-    if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents" || msg.cap === "names") {
+    if (!isCapability(msg.cap) || PERMISSIONS[msg.cap].asks !== "frame") {
       reply({ error: "bad-request", message: "Unknown capability." });
       return;
     }
@@ -239,15 +240,15 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
       return;
     }
     // A provider only for an app whose signed manifest declares it, signed in to Alto.
-    const noProvider = isProvider(msg.cap) && (!a.connections?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
-    // The clipboard only for an app whose manifest declares it, in a frame Alto can relaunch for it.
-    const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !canRestart);
-    // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
-    const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !canRestart);
+    const noProvider = isProvider(msg.cap) && (!declaredBy(a, msg.cap) || a.remote || (await loadAccount()).status !== "signed-in");
+    // A browser feature (the clipboard, the local network) only for an app whose manifest declares it, in a frame Alto can
+    // relaunch for it. The local network is also asked about as the app opens (AppView).
+    const row = PERMISSIONS[msg.cap];
+    const noFeature = row.field === "permissions" && (!declaredBy(a, msg.cap) || !canRestart);
     const releaseHold = msg.request ? hold?.() : undefined;
     try {
       const asks = msg.request && msg.cap === "ai" && (await grantsOf(a.bundleId)).ai !== "granted";
-      const state = noProvider || noClipboard || noNetwork
+      const state = noProvider || noFeature
         ? "denied"
         : msg.request
           ? (await ask(a, msg.cap)) ? "granted" : "denied"

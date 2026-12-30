@@ -5,7 +5,7 @@ import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "../../shared
 import { formatSegments } from "../format.ts";
 import { modelCall } from "./pricing.ts";
 import type { Session } from "./session.ts";
-import { editTools, type LanguageModelStep } from "./edit-tools.ts";
+import { editTools } from "./edit-tools.ts";
 import { SUBJECTS_PATH } from "./subjects-file.ts";
 
 type Effort = "low" | "medium" | "high";
@@ -57,7 +57,7 @@ How this conversation works:
 - Each user message is the transcript that arrived since the previous one, so most need little or nothing. Nobody reads your replies.
 - Mostly the transcript is conversation to map. But when the person running the session talks to the map itself ("merge the last two points", "delete the struck-through points", "that's Sam Altman, not Lab Lee"), do what they ask with your tools, across the whole map if it takes that, and do not record the request as a point.
 - The file starts out as given in the first message, and from then on changes only through your own tool calls. If anything else changes it, the next message includes the current contents.
-- Each of your responses is applied as a whole: if any call in it fails, all of its edits are rolled back and you get the errors. Then send a corrected response with every edit again.
+- Each of your responses is applied as a whole: if any call in it fails, all of its edits are rolled back and you get the errors. Then send a corrected response with every edit again. Only a call that was cut off is different: the other edits of its response stand, so send just that call again.
 - When the file already reflects the transcript, call stop right away. When you edit, send all your edits and the stop call together in one response, so no further round trip is needed. Respond only with tool calls, never with text.`;
 
 /** The most one model call writes, thinking included. */
@@ -70,7 +70,6 @@ const stopTool = (description: string): LanguageModelTool => ({
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   execute: () => "Stopped, unless another call in this response failed; then fix it and call stop again.",
 });
-const calledStop = (step: LanguageModelStep) => step.calls.some((call) => call.name === "stop");
 
 /** The new transcript, with the words still being spoken marked as such. */
 function formatNew(pending: Segment[], partial: Utterance | null) {
@@ -194,7 +193,7 @@ export class Updater {
     const done = follow(session, runId, next, modelId, "updater");
     let lastInput: number;
     try {
-      await next.prompt(parts.join("\n\n"), { stopWhen: edits.stopWhen((step) => step.index + 1 >= 12 || calledStop(step)) });
+      await next.prompt(parts.join("\n\n"), { stopWhen: edits.stopWhen(12) });
       edits.assertApplied();
       done.assertWhole();
     } catch (error) {
@@ -297,7 +296,7 @@ export async function runReorganize(session: Session, runId: string, reason: str
           ],
         },
       ],
-      { stopWhen: edits.stopWhen((step) => step.index + 1 >= (instruction ? 16 : 8) || calledStop(step)) },
+      { stopWhen: edits.stopWhen(instruction ? 16 : 8) },
     );
     done.assertWhole();
   } finally {

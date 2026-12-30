@@ -8,7 +8,7 @@ import { getLiveFile, hiddenLiveWorkers, listLiveFiles } from "../livefile/recor
 import { wentFromHere } from "../livefile/remove";
 import { SO_FAR_MS } from "./partial-results";
 import type { FileHost } from "../location";
-import { type HomeFile, homeFiles, lastOpenedFirst, type HostFolder } from "./entries";
+import { type HomeFile, homeFiles, keepingNames, lastOpenedFirst, type HostFolder } from "./entries";
 import { type TrashFile, trashFiles } from "../trash/entries";
 import { type Listed, type CloudListed, askCloud, cloudWith, listHost, together, roundOf, goingRound, currentRound } from "./hosts";
 import { filesUnread } from "./unread";
@@ -18,6 +18,7 @@ export type ListingState = "loading" | "unreachable" | "signed-out";
 
 /** What a listing doesn't have. */
 interface Missing {
+  namesUnread?: boolean;
   /** The hosts whose files aren't all in it: unreachable, or still being asked (filesSoFar). */
   states: ReadonlyMap<FileHost, ListingState>;
   /** Of the cloud's, only these apps' files aren't in it, by DID: still being asked, or (`silent`) their store didn't answer. Unset while none of the cloud's are. */
@@ -38,12 +39,12 @@ export interface FileTree extends Missing {
 function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; over?: boolean }[], cloud: CloudListed | undefined): Missing {
   const states = new Map<FileHost, ListingState>();
   for (const { host, value, over } of parts) if (!over || !value || value.unread) states.set(host, !over ? "loading" : signedOutOf(host) ? "signed-out" : "unreachable");
-  if (!cloud || !states.has(CLOUD) || (states.get(CLOUD) === "unreachable" && !cloud.silent.size)) return { states };
+  if (!cloud || !states.has(CLOUD) || (states.get(CLOUD) === "unreachable" && !cloud.silent.size)) return { states, namesUnread: cloud?.namesUnread };
   const names = apps.filter((a) => cloud.silent.has(a.bundleId)).map((a) => a.name);
   // The cloud keeps no names of apps that aren't here.
   const others = [...cloud.silent].filter((did) => !apps.some((a) => a.bundleId === did)).length;
   const words = [...names, ...(others ? [`${others} ${names.length ? "other " : ""}${others > 1 ? "apps" : "app"}`] : [])];
-  return { states, late: cloud.late, silent: cloud.silent, ...(words.length ? { silentApps: new Intl.ListFormat("en").format(words) } : {}) };
+  return { states, namesUnread: cloud.namesUnread, late: cloud.late, silent: cloud.silent, ...(words.length ? { silentApps: new Intl.ListFormat("en").format(words) } : {}) };
 }
 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
@@ -98,11 +99,13 @@ const unanswered = (tree: Missing, host: FileHost, did: string): boolean => tree
  * and in its folder, until its host says otherwise, unless it went from here since. What this device knows of it is the newer.
  */
 export function keepingFiles(next: FileTree, was: FileTree | undefined): FileTree {
+  const shown = keepingNames(next.files, was?.files);
+  if (shown !== next.files) next = { ...next, files: shown };
   const now = new Map(next.files.map((f) => [f.key, f]));
   const files = (was?.files ?? []).flatMap((f): HomeFile[] => {
     const did = f.app.bundleId;
     const here = now.get(f.key);
-    if ((here && !here.unplaced) || wentFromHere(f.liveWorker) || !(stillComing(next, f.host, did) || unanswered(next, f.host, did))) return [];
+    if ((here && (!here.unplaced || here.nameGap)) || wentFromHere(f.liveWorker) || !(stillComing(next, f.host, did) || unanswered(next, f.host, did))) return [];
     return [here ? { ...f, app: here.app, install: here.install, liveFile: here.liveFile, at: here.at } : f];
   });
   const folders = (was?.folders ?? []).filter((d) => ["loading", "unreachable"].includes(next.states.get(d.host) ?? "") && !(d.host === CLOUD && next.late));

@@ -5,7 +5,7 @@ import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-worker
 import { BodyTooBig, objectBody } from "../../platform/bodies";
 import { aiKeysSecret } from "../../ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./account";
-import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
+import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type CustomSummary, type RefusalCode, type Refused } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { decidedAt, decidedBy } from "../../decided";
@@ -52,7 +52,7 @@ const REFUSAL_STATUS: Record<RefusalCode, number> = {
 export async function connectionsRoute(request: Request, path: string, user: string, env: Env, exports: CloudExports): Promise<Response> {
   const account = exports.GithubAccount.getByName(user);
   const body = () => objectBody(request, 2 * 1024 * 1024);
-  const refused = (r: { refused: RefusalCode; message: string }) => fail(r.refused, r.message, REFUSAL_STATUS[r.refused] ?? 403);
+  const refused = (r: Refused) => fail(r.refused, r.message, REFUSAL_STATUS[r.refused] ?? 403);
   // A provider's sign-in and a custom server's both send the browser back to the page that asked: one of the shell's
   // own origins (the dashboard forwards the request at its own URL, and only writes from that origin).
   const origin = new URL(request.url).origin;
@@ -78,7 +78,7 @@ export async function connectionsRoute(request: Request, path: string, user: str
     if (liveWorker !== undefined) {
       const file = typeof liveWorker === "string" ? await runnerOf(app, liveWorker) : undefined;
       if (!file) return fail("bad-request", "liveWorker is the id of one of the app's files in the Alto cloud.", 400);
-      const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app: file.app, className: file.ref.name, user });
+      const no = await file.stub.platformConnectionRefusal({ app: file.app, className: file.ref.name, user });
       if (no) return fail(no.error, no.message, 403);
     }
     return { app: await batch.storageDid(app), url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
@@ -86,11 +86,11 @@ export async function connectionsRoute(request: Request, path: string, user: str
   /** A custom or shared connection, its app named by its newest DID. */
   const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await batch.publicDid(c.app) });
   /** The connection, added: the file it is for keeps its id (AppRunner platformConnectionBind), or it is taken back. */
-  const added = async (c: CustomSummary | { refused: RefusalCode; message: string }, via: string): Promise<Response> => {
+  const added = async (c: CustomSummary | Refused, via: string): Promise<Response> => {
     if ("refused" in c) return refused(c);
     if (c.liveWorker) {
       const file = (await runnerOf(c.app, c.liveWorker))!;
-      const bound: { ok: true } | { error: string; message: string } = await file.stub.platformConnectionBind({ app: file.app, className: file.ref.name, user, id: c.id, label: c.label, url: c.url });
+      const bound = await file.stub.platformConnectionBind({ app: file.app, className: file.ref.name, user, id: c.id, label: c.label, url: c.url });
       if ("error" in bound) {
         await account.removeCustom(c.id);
         return fail(bound.error, bound.message, 403);
@@ -101,7 +101,7 @@ export async function connectionsRoute(request: Request, path: string, user: str
   };
   try {
     if (path === "/connections" && request.method === "GET") {
-      const s = (await account.summary()) as ConnectionsSummary;
+      const s = await account.summary();
       // Uses name only the file's members now; who left is a count (membersOnly).
       const custom = await Promise.all(
         s.custom.map(async (c) => {
@@ -120,7 +120,7 @@ export async function connectionsRoute(request: Request, path: string, user: str
       const { app, declared, id, request: call } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
       const provider = typeof id === "string" ? providerOf(id) : undefined;
-      const r: StreamedResult | ConnectionResult = await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call, true);
+      const r = await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call, true);
       const said = (what: { status: number } | { refused: RefusalCode }) => log("connection", { app, provider: provider?.id ?? "custom", via: "shell", ...what });
       if ("refused" in r) {
         said({ refused: r.refused });
@@ -138,7 +138,7 @@ export async function connectionsRoute(request: Request, path: string, user: str
       // The same checks as adding, first: the dialog opens only for a connection this person may add.
       const input = await customInput(await body());
       if (input instanceof Response) return input;
-      const r: { oauth: boolean; signIn?: string } | { refused: RefusalCode; message: string } = await account.probeCustom(input.url);
+      const r = await account.probeCustom(input.url);
       return "refused" in r ? refused(r) : json(r);
     }
     if (path === "/connections/custom" && request.method === "POST") {
@@ -155,12 +155,12 @@ export async function connectionsRoute(request: Request, path: string, user: str
         // Signing in again, for a connection of the person's agent sessions.
         if (b.renew !== undefined) {
           if (typeof b.renew !== "string" || !CUSTOM_ID.test(b.renew)) return fail("not-found", "No such connection.", 404);
-          const r: { url: string } | { refused: RefusalCode; message: string } = await account.renewCustom(user, b.renew, SESSION_APP, `${origin}/settings/connections`);
+          const r = await account.renewCustom(user, b.renew, SESSION_APP, `${origin}/settings/connections`);
           return "refused" in r ? refused(r) : json(r);
         }
         const input = await customInput(b);
         if (input instanceof Response) return input;
-        const r: { url: string } | { refused: RefusalCode; message: string } = await account.startCustom(user, input, `${origin}/settings/connections`, typeof b.signIn === "string" ? b.signIn.slice(0, 253) : undefined);
+        const r = await account.startCustom(user, input, `${origin}/settings/connections`, typeof b.signIn === "string" ? b.signIn.slice(0, 253) : undefined);
         return "refused" in r ? refused(r) : json(r);
       }
       const { code, state, iss } = b;
@@ -177,7 +177,7 @@ export async function connectionsRoute(request: Request, path: string, user: str
       if (gone.removed) log("connection-removed", { app: gone.app });
       if (gone.removed || app !== undefined) return json({ removed: gone.removed });
       // Not theirs: one somebody else added for a file of theirs, which its owner takes off the file (Settings).
-      const shared = ((await account.summary()) as ConnectionsSummary).shared.find((c) => c.id === id);
+      const shared = (await account.summary()).shared.find((c) => c.id === id);
       if (!shared) return json({ removed: false });
       const off: { removed: boolean } = (await (await runnerOf(shared.app, shared.liveWorker))?.stub.platformConnectionUnbind({ id, user })) ?? { removed: false };
       // The file is gone, or no longer lists it: nothing left to show.
@@ -199,11 +199,11 @@ export async function connectionsRoute(request: Request, path: string, user: str
       const { code, state, iss, account: as } = await body();
       if (code === undefined && state === undefined) {
         if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from Alto's own page.`, 403);
-        const r: { url: string } | { refused: RefusalCode; message: string } = await account.startConnect(user, provider.id, `${origin}/settings/${provider.id}`, typeof as === "string" ? as.slice(0, 600) : undefined);
+        const r = await account.startConnect(user, provider.id, `${origin}/settings/${provider.id}`, typeof as === "string" ? as.slice(0, 600) : undefined);
         return "refused" in r ? refused(r) : json(r);
       }
       if (typeof code !== "string" || typeof state !== "string" || code.length > 512 || state.length > 128) return fail("bad-request", "Send { code, state }.", 400);
-      const r: { login: string } | { refused: RefusalCode; message: string } = await account.finishConnect(user, provider.id, code, state, typeof iss === "string" ? iss.slice(0, 2048) : undefined);
+      const r = await account.finishConnect(user, provider.id, code, state, typeof iss === "string" ? iss.slice(0, 2048) : undefined);
       if ("refused" in r) return refused(r);
       log("connection-connected", { provider: provider.id });
       return json(r);

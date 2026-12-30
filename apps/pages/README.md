@@ -31,10 +31,16 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   belongs to the item's text. A date like `2026. 12. 29.` on its own stays
   plain text, also with words or a time after it. When a numbered item starts with a number and a dot, Pages
   escapes that dot (`1. 2026\. 12. 29.`) and removes the backslash on import
-  or paste. Every line of a quote starts with `> `.
+  or paste. If a bullet or numbered item starts with `[ ]`, `[x]` or `[X]`,
+  Pages escapes the opening bracket (`1. \[x] Draft`) so the item keeps
+  its bullet or number on import. Every line of a quote starts with `> `.
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
-  labels, like `[!DRAFT]`, stay in the quoted text.
+  labels, like `[!DRAFT]`, stay in the quoted text. When you copy or download
+  a quote that starts with a literal callout label, Pages escapes the opening
+  bracket (`> \[!TIP]`) so the quote keeps its label on import. A link like
+  `> [!note](https://github.com/assistant-ui/alto)` keeps both its text and
+  its address when you copy, download, import or paste it.
 - **List indentation.** In Markdown copies, cuts and downloads, Pages removes
   the indentation shared by each group of consecutive list rows. Copy two
   sibling bullets without their parent and both start at the left edge.
@@ -42,11 +48,19 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   Markdown readers keep the rows separate and out of code blocks. A direct
   child of a numbered item gets a leading tab, which Pages reads as one level.
   HTML on the clipboard and in web page downloads keeps each row's exact depth.
+- **Markdown math.** Inside a math block, Pages writes a line containing only
+  `$$` as `\$$` and a literal `\$$` as `\\$$`. Import and plain-text paste
+  remove one backslash and keep the spaces around the line.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
   The same goes for any block over 20,000 characters, as the page's file counts
   them: a table with the quotes around its cells, a sandbox with all its files.
+  When you copy or download Markdown, Pages writes a space or tab at either
+  end of a cell as `&#32;` or `&#9;`. Import and plain-text paste trim the
+  padding around each cell before restoring those characters. Markdown and
+  HTML exports write each line break in a cell (CR, CRLF or LF) as `<br>`.
+  A literal `<br>` stays text.
 - **HTML grids.** In Markdown, adjacent `html grid` fences form columns in one
   row. One blank line starts a new row. Two or more start a new grid.
   If the name after `html grid` exceeds 80 UTF-16 code units,

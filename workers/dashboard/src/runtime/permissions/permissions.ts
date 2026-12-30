@@ -6,7 +6,7 @@
 //
 // Unset means "ask": the first request shows the shell's own prompt
 // (PermissionPrompts). Grants are revoked in Settings and
-// App info. Camera and location slot in as more entries of CAPABILITIES.
+// App info. Camera and location slot in as more rows of PERMISSIONS.
 //
 // "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (messages/capabilities.ts). Alto asks
 // as an app that lists it in alto.apis opens, or from its notice in Notifications, and only signed in: the
@@ -18,6 +18,7 @@
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
+import type { Capability as AppCapability } from "@alto-os/sdk";
 import { authorLine, type PublisherOf } from "../../apps/catalog/publisher";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
 import { META, committed, done, req, store } from "../../platform/storage/db";
@@ -29,13 +30,16 @@ import { loadAccount } from "../../account/session";
 import { signedIn } from "../../account/account-resource";
 import { notice } from "../../platform/browser/stale-chunks";
 import { BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../../packages/app-bundle/src/swbn/manifest";
-import type { Capability as AppCapability } from "@alto-os/sdk";
-/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
-export type Capability = AppCapability | "notifications" | "agents" | "names";
+import { PERMISSIONS } from "../../../../../packages/app-bundle/src/swbn/permissions";
+type WithFrameRows<T extends Record<AppCapability, { asks: "frame" }>> = T;
+type Rows = WithFrameRows<typeof PERMISSIONS>;
+type Named<T> = { [K in keyof Rows]: Rows[K] extends T ? K : never }[keyof Rows];
+/** Every permission that is asked about: the SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
+export type Capability = Named<{ asks: "frame" | "shell" }>;
 import { promptQueue } from "./prompt-queue";
 import { cloudWord } from "../live-workers/hosts";
 /** The capabilities that are a provider's connection (src/account/connections/connections-account.ts): the decision lives in the account. */
-export type ProviderCapability = "github" | "atproto";
+export type ProviderCapability = Named<{ field: "connections" }>;
 export type Grant = "granted" | "denied";
 /** What is kept of an app's answers, by capability: none for one never asked. */
 export type Kept = Partial<Record<Capability, Grant>>;
@@ -130,7 +134,7 @@ export const AI_GATEWAY_DETAIL = "It can send text and files to your AI gateway 
 
 // Own keys only: `in` is also true for what every object inherits ("toString", "constructor").
 export const isCapability = (v: unknown): v is Capability => typeof v === "string" && Object.hasOwn(CAPABILITIES, v);
-export const isProvider = (v: unknown): v is ProviderCapability => v === "github" || v === "atproto";
+export const isProvider = (v: unknown): v is ProviderCapability => isCapability(v) && PERMISSIONS[v].field === "connections";
 
 const KEY = "permissions";
 
@@ -140,9 +144,9 @@ const KEY = "permissions";
  * through the outbox (src/runtime/permissions/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
  * used signed out; what was made signed out moves into the outbox at the next sign-in (moveSignedOutGrants).
  */
-export const inAccount = (cap: Capability): boolean => cap === "ai" || cap === "notifications" || isProvider(cap);
+export const inAccount = (cap: Capability): cap is AccountCap => isCapability(cap) && PERMISSIONS[cap].kept === "account";
 
-const ACCOUNT_CAPS = ["ai", "github", "atproto", "notifications"] as const satisfies readonly AccountCap[];
+const ACCOUNT_CAPS = (Object.keys(CAPABILITIES) as Capability[]).filter(inAccount);
 
 /** This device's grants, as it keeps them (all of them signed out; signed in, the ones the account doesn't hold). */
 export async function deviceGrants(): Promise<Record<string, Kept>> {
@@ -178,7 +182,7 @@ async function readAll(force = false): Promise<AllAnswers> {
     if (refusal) return refusal.kind === "no" ? "denied" : undefined;
     const own = mine[did]?.[cap];
     if (!view || !inAccount(cap)) return own;
-    const p = view[cap as AccountCap].of(did);
+    const p = view[cap].of(did);
     if (p === "unread") return (outOfReach && own) || "unread";
     return p && (p.allowed ? "granted" : "denied");
   };
@@ -188,7 +192,7 @@ async function readAll(force = false): Promise<AllAnswers> {
       return a ? [[cap, a]] : [];
     }));
   if (view)
-    for (const cap of ["github", "atproto"] as const)
+    for (const cap of Object.keys(PROVIDERS) as ProviderCapability[])
       for (const [did, p] of view[cap].known) if (p.allowed) (scopes[did] ??= {})[cap] = p.scopes;
   const known: Record<string, Kept> = {};
   for (const did of new Set([...Object.keys(mine), ...[...refused.values()].map((d) => d.did), ...(view ? ACCOUNT_CAPS.flatMap((cap) => view[cap].known.map(([d]) => d)) : [])]))
@@ -313,7 +317,8 @@ setKeeper(async (d) => {
           : c === "notifications"
             ? // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
               { allowed, ...(allowed && { name: await appNameOf(did) }) }
-            : { allowed, scopes: (d.kind === "yes" && d.scopes) || [] };
+            : // A provider's. A new kind the account keeps gets a branch of its own here: it is no provider's by default.
+              (c satisfies ProviderCapability, { allowed, scopes: (d.kind === "yes" && d.scopes) || [] });
       await enqueue(id, { kind: "set", did, cap: c, at, seq, policy });
     }
   }
@@ -453,7 +458,30 @@ const changed = prompts.changed;
 /** `${did} ${cap}` whose prompt the user dismissed (Escape) in this page: a no, not asked again till they decide. */
 const dismissed = new Set<string>();
 
-type Asker = PublisherOf & { name: string; icon?: string; key: string; connections?: ConnectionsInfo; apis?: Api[] };
+/** What an app's manifest declares, as far as a permission asks: its alto.apis, alto.permissions and alto.connections. */
+export type Declared = { apis?: readonly Api[]; permissions?: readonly FramePermission[]; connections?: ConnectionsInfo };
+type Asker = PublisherOf & Declared & { name: string; icon?: string; key: string };
+
+/**
+ * Whether the app's manifest declares `cap`, by the field its row names (PERMISSIONS): alto.apis (declares),
+ * alto.permissions by the row's manifest name, alto.connections by the provider, and what one API's call asks for
+ * (names, of alto.files.links()) by that API's entry. The manifest is the ceiling: what it doesn't declare is never
+ * asked about, and a name with no row is refused.
+ */
+export function declaredBy(app: Declared, cap: Capability): boolean {
+  if (!isCapability(cap)) return false;
+  const row = PERMISSIONS[cap];
+  switch (row.field) {
+    case "apis":
+      return declares(app.apis, cap as Capability & Api);
+    case "permissions":
+      return !!app.permissions?.includes(row.name);
+    case "connections":
+      return !!app.connections?.[cap as ProviderCapability];
+    case "api":
+      return declares(app.apis, row.api as Api);
+  }
+}
 
 /**
  * Whether the app may use `cap`, asking the user if it never has. One question per app
@@ -465,8 +493,8 @@ type Asker = PublisherOf & { name: string; icon?: string; key: string; connectio
  * (grant-outbox.ts settled), so a call made on it isn't refused for arriving first.
  */
 export function requestPermission(app: Asker, cap: Capability, again = false): Promise<boolean> {
-  // An API the app's manifest doesn't list (alto.apis) is never asked about: the manifest is the ceiling.
-  if (!mayAsk(app.apis, cap)) return Promise.resolve(false);
+  // What the app's manifest doesn't declare is never asked about: the manifest is the ceiling (declaredBy).
+  if (!declaredBy(app, cap)) return Promise.resolve(false);
   const did = app.bundleId;
   const k = `${did} ${cap}`;
   const inflight = pending.get(k);
@@ -484,7 +512,7 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
     if (grant === "denied") return false;
     // A yes is answered once the account has it: the account checks the call that comes next.
     const allowed = async () => {
-      if (inAccount(cap)) await settled(did, cap as AccountCap);
+      if (inAccount(cap)) await settled(did, cap);
       return true;
     };
     if (grant === "granted" && !again && covered) return allowed();
@@ -511,15 +539,20 @@ export function requestPermission(app: Asker, cap: Capability, again = false): P
  * "notifications" are among them, and "notifications" only where listed (declares).
  */
 export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boolean => {
-  if (!Object.hasOwn(API_OF, cap)) return false;
-  const api = API_OF[cap];
-  return api === null || declares(apis, api);
+  if (!isCapability(cap)) return false;
+  return !inApis(cap) || declares(apis, cap);
 };
 /**
- * The alto.apis entry that declares each capability. Null: another field of the manifest declares it
- * (alto.connections, alto.permissions), or none has to (names). Every capability has its row; a name without one is refused.
+ * Whether the capability is an entry of alto.apis itself. Otherwise another field of the manifest declares it
+ * (alto.connections, alto.permissions), or another API's entry does (names).
  */
-const API_OF: { [C in Capability]: C extends Api ? C : null } = { ai: "ai", microphone: "microphone", notifications: "notifications", agents: "agents", github: null, atproto: null, clipboard: null, "local-network": null, names: null };
+const inApis = (cap: Capability): cap is Capability & Api => PERMISSIONS[cap].field === "apis";
+
+/** The APIs whose row names an allow feature for the frame (the microphone), each with it. */
+const API_ALLOWS = (Object.keys(CAPABILITIES) as Capability[]).flatMap((cap): [Capability, string][] => {
+  const row: { field: string; allow?: string } = PERMISSIONS[cap];
+  return row.field === "apis" && row.allow ? [[cap, row.allow]] : [];
+});
 
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted (and
@@ -530,7 +563,7 @@ const API_OF: { [C in Capability]: C extends Api ? C : null } = { ai: "ai", micr
  */
 export function frameAllowFor(declared: readonly FramePermission[] | undefined, grants: Grants, apis?: readonly Api[]): string {
   const granted = (cap: Capability) => grants[cap] === "granted";
-  return [...BASE_FRAME_ALLOW, ...(granted("microphone") && mayAsk(apis, "microphone") ? ["microphone"] : []), ...frameAllow(declared, granted)].join("; ");
+  return [...BASE_FRAME_ALLOW, ...API_ALLOWS.flatMap(([cap, allow]) => (granted(cap) && mayAsk(apis, cap) ? [allow] : [])), ...frameAllow(declared, granted)].join("; ");
 }
 
 /**
@@ -542,8 +575,9 @@ export function frameAllowFor(declared: readonly FramePermission[] | undefined, 
  * never one on an Alto cloud file or none (AUI-942: Simon chose this over a public endpoint for those calls).
  */
 export function withFileNetwork(allow: string, onLocalNetwork: boolean): string {
-  if (!onLocalNetwork || allow.split(";").some((f) => f.trim() === "local-network-access")) return allow;
-  return allow ? `${allow}; local-network-access` : "local-network-access";
+  const network = PERMISSIONS["local-network"].allow;
+  if (!onLocalNetwork || allow.split(";").some((f) => f.trim() === network)) return allow;
+  return allow ? `${allow}; ${network}` : network;
 }
 
 /** The prompt's answer; called by PermissionPrompts. */

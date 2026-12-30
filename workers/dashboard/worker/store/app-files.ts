@@ -1,6 +1,6 @@
 import { normalize, STORE_PAGE } from "../../store";
 import { isLandingPage } from "../../members-only";
-import { PAGE_NAMES } from "../../src/shell/pages";
+import { PAGE_NAMES } from "../../../../packages/protocol/src/shell-pages";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "../../app-moves";
 import { appFileAt, mayListNone, uploadsFeed, type Upload } from "../../store-uploads";
 import { bundleUrl } from "../../../../packages/protocol/src/bundle-url";

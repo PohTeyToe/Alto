@@ -4,6 +4,8 @@
 //
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (wasAway), nor one the computer slept through (waited).
+import type { FirstContent } from "../../../../../packages/protocol/src/perf-reports";
+import type { OpenTiming } from "../../runtime/sandbox/sandbox";
 import { composing } from "alto-ui/keys";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { SHELL_PAGES } from "../../shell/pages";
@@ -41,7 +43,7 @@ let away: (start: number, end: number) => boolean = () => true;
 const drift = () => Date.now() - performance.timeOrigin - performance.now();
 
 /** The person's last act that may open something, and the drift then. */
-type Act = { at: number; drift: number };
+type Act = { at: number; drift: number; lookup?: number };
 let act: Act | undefined;
 /** An act this long ago opened nothing: what opens now opens by itself, or was looked up (looksUp). */
 const ACT_MS = 1000;
@@ -64,35 +66,60 @@ export function looksUp(): <T extends string | undefined>(id: T) => T {
 function actFor(where: string): Act | undefined {
   const found = lookedUp.get(where);
   lookedUp.delete(where);
-  const by = found && performance.now() - found.at < ACT_MS ? found.by : lastAct();
+  const by = found && performance.now() - found.at < ACT_MS ? { ...found.by, lookup: found.at - found.by.at } : lastAct();
   act = undefined;
   return by;
 }
 
 /**
- * The open under way: where to (an app's tab, or a path), since when, and whether it is over. `last`: when it was last seen
- * waiting, each second; a longer gap than GAP_MS is a computer that slept while the page's clock ran on.
+ * The open under way: where to (an app's tab, or a path), since when, and whether it is over: it showed, or won't. `last`: when
+ * it was last seen waiting, each second; a longer gap than GAP_MS is a computer that slept while the page's clock ran on.
+ * `awaits`: its frame showed, and its content may still come, until `till`; it is seen waiting as long.
  */
-let open: { where: string; start: number; drift: number; last: number; over: boolean } | undefined;
+let open: { where: string; start: number; drift: number; last: number; over: boolean; lookup?: number; resumed?: true; awaits?: { stages: OpenStages; place: string; till: number } } | undefined;
 let beat: ReturnType<typeof setInterval> | undefined;
 const GAP_MS = 10_000;
-const waiting = (start: number, from: number, where: string) => {
-  open = { where, start, drift: from, last: performance.now(), over: false };
+/** How long after its frame showed an app's content is waited for: what comes later isn't counted. */
+const CONTENT_MS = 2 * 60_000;
+const beats = () => {
+  if (open) open.last = performance.now();
   clearInterval(beat);
   beat = setInterval(() => {
-    if (!open || open.over) return clearInterval(beat);
-    if (performance.now() - open.last > GAP_MS) end();
-    else open.last = performance.now();
+    if (!open) return;
+    const now = performance.now();
+    if (now - open.last > GAP_MS) return end();
+    open.last = now;
+    if (open.awaits && now >= open.awaits.till) pending(open.awaits.till, "timeout");
   }, 1000);
 };
+const waiting = (start: number, from: number, where: string, by?: { lookup?: number; resumed?: true }) => {
+  open = { where, start, ...by, drift: from, last: performance.now(), over: false };
+  beats();
+};
 const end = () => {
-  if (open) open.over = true;
+  if (open) {
+    open.over = true;
+    open.awaits = undefined;
+  }
   clearInterval(beat);
 };
 /** The open's wait till `now`, or undefined when it wasn't the person's. */
 const waited = (o: NonNullable<typeof open>, now: number) => (away(o.start, now) || now - o.last > GAP_MS || Math.abs(drift() - o.drift) > 1000 ? undefined : now - o.start);
+/** The wait for a shown app's content ends at `now`: what is still to come counts as pending, for as long as they waited. */
+const pending = (now: number, reason: "left" | "timeout" | "failed") => {
+  if (!open?.awaits) return;
+  const { stages, place } = open.awaits;
+  const ms = waited(open, now);
+  if (ms !== undefined) {
+    for (const part of expected(place, stages)) {
+      if (!stages[part]) rows.add(part === "listed" ? "list-pending" : "content-pending", place, reason, ms);
+    }
+  }
+  end();
+};
 const leave = (now = performance.now()) => {
-  if (!open || open.over) return;
+  if (!open) return;
+  if (open.over) return pending(now, "left");
   // An app's only: a link's page may be asking them something (to sign in, to add the app), which is no wait.
   const ms = open.where.startsWith("/") ? undefined : waited(open, now);
   if (ms !== undefined) rows.add("left", tabPlace(open.where), undefined, ms);
@@ -110,7 +137,7 @@ export function asked(id: string): void {
   if (open && !open.over && open.where === id) return;
   if (!by) return;
   leave(by.at);
-  waiting(by.at, by.drift, id);
+  waiting(by.at, by.drift, id, { lookup: by.lookup });
 }
 
 /**
@@ -122,9 +149,13 @@ function begins(where: string): void {
   const by = actFor(where);
   if (by) {
     leave(by.at);
-    waiting(by.at, by.drift, where);
+    waiting(by.at, by.drift, where, { lookup: by.lookup });
   } else if (open && !open.over) open.where = where;
-  else open = { where, start: 0, drift: 0, last: 0, over: true };
+  else {
+    // It went on by itself: nobody left the content still to come there.
+    end();
+    open = { where, start: 0, drift: 0, last: 0, over: true };
+  }
 }
 
 /** The page of `where` is drawn, or on its way. False once the address went on elsewhere, while that page is still to come. */
@@ -135,8 +166,53 @@ export function going(where: string): boolean {
   return true;
 }
 
+/** One launch of an app's frame: when each stage of it was, how it opened, and which content its page has told of. */
+export interface OpenStages {
+  reading?: number;
+  record?: number;
+  prepared?: number;
+  launch?: number;
+  path?: OpenTiming["path"];
+  hasFile?: boolean;
+  content?: FirstContent;
+  listed?: boolean;
+}
+
+/** Artifacts reports only on its start page. Other apps may never send a content message. */
+function expected(place: string, stages: OpenStages): ("content" | "listed")[] {
+  if (place === "app:browse") return ["content", "listed"];
+  if (place === "app:pages" || (place === "app:artifacts" && !stages.hasFile)) return ["content"];
+  return [];
+}
+
+/** A frame can report its content before its tab comes forward, or after the shell has shown it: each kind counts once a launch. */
+export function contentShown(stages: OpenStages, content: FirstContent) {
+  const now = performance.now();
+  if (open?.awaits?.stages === stages && now >= open.awaits.till) return pending(open.awaits.till, "timeout");
+  if (content === "listed") {
+    if (stages.listed) return;
+    stages.listed = true;
+  } else {
+    if (stages.content) return;
+    stages.content = content;
+  }
+  if (!open?.awaits || open.awaits.stages !== stages || open.where !== here()) return;
+  const ms = waited(open, now);
+  if (ms === undefined) return end();
+  rows.add(content === "listed" ? "list-complete" : "open-content", open.awaits.place, content, ms);
+  if (expected(open.awaits.place, stages).every((part) => stages[part])) end();
+}
+
+/** The frame of `stages` goes: at a press (its tab closed, an update) the content still to come was left, else nobody waited for it. */
+export function frameGone(stages: OpenStages): void {
+  if (open?.awaits?.stages !== stages) return;
+  const by = lastAct();
+  if (by) pending(by.at, "left");
+  else end();
+}
+
 /** What `where` opened is there, drawn with the next paint. An app's `ready`: when it was ready to show, before the press for one that was open already. */
-export function shown(where: string, app?: { did: string; ready: number }): void {
+export function shown(where: string, app?: { did: string; ready: number; stages: OpenStages }): void {
   if (!going(where)) return;
   const o = open!;
   // An address still being looked up: what it goes on to shows.
@@ -148,8 +224,27 @@ export function shown(where: string, app?: { did: string; ready: number }): void
       end();
       // A page of the shell's that the browser loaded at: its load is the paints'.
       if (ms === undefined || (!o.start && !app)) return;
-      if (app) rows.add(!o.start ? "open-load" : app.ready < o.start ? "switch" : "open", appPlace(app.did), undefined, ms);
-      else rows.add("page", where.startsWith("/") ? placeOf(where) : tabPlace(where), undefined, ms);
+      if (!app) return rows.add("page", where.startsWith("/") ? placeOf(where) : tabPlace(where), undefined, ms);
+      const place = appPlace(app.did);
+      const kind = !o.start ? "open-load" : app.ready < o.start ? "switch" : "open";
+      rows.add(kind, place, undefined, ms);
+      if (kind === "switch" && !o.resumed) return;
+      const { reading, record, prepared, launch, path } = app.stages;
+      if (o.lookup !== undefined) rows.add("open-lookup", place, undefined, o.lookup);
+      // A hover can start the pane before the press. Count only the part the person waited for.
+      const span = (what: What, from?: number, to?: number) => {
+        if (from !== undefined && to !== undefined && to >= o.start) rows.add(what, place, path, to - Math.max(o.start, from));
+      };
+      span("open-record", reading, record);
+      span("open-prepare", record, prepared);
+      span("open-frame", launch, app.ready);
+      if (place.startsWith("app:")) {
+        if (app.stages.content) rows.add("open-content", place, app.stages.content, ms);
+        if (app.stages.listed) rows.add("list-complete", place, "listed", ms);
+        if (expected(place, app.stages).every((part) => app.stages[part])) return;
+        o.awaits = { stages: app.stages, place, till: performance.now() + CONTENT_MS };
+        beats();
+      }
     }),
   );
 }
@@ -162,9 +257,22 @@ export function pageShown(where: string): void {
   else shown(where);
 }
 
-/** What `where` was to open can't: there is no time to tell (the shell's error filing tells of the failure). */
-export function refused(where: string): void {
-  if (going(where)) end();
+/**
+ * The wait until an opening failed or, with `asks`, until it asked the person to sign in or to press Open first, which is no
+ * failure. Separate from pages that showed: of those, only the content still to come ends, pending where the app failed.
+ */
+export function refused(where: string, asks?: "sign-in" | "press"): void {
+  if (!going(where) || !open) return;
+  const now = performance.now();
+  if (open.over) return asks ? end() : pending(now, "failed");
+  const ms = waited(open, now);
+  if (ms !== undefined && !where.startsWith("/")) rows.add(asks ? "open-asks" : "open-refused", tabPlace(where), asks, ms);
+  end();
+}
+
+/** Pressing Open after a prompt starts a new wait on the same tab. */
+export function resumeOpen(where: string): void {
+  if (open?.where === where && open.over && !open.awaits && where === here()) waiting(performance.now(), drift(), where, { resumed: true });
 }
 
 /** An input this long is a clock that ran on (MAX_FRAME_MS). */

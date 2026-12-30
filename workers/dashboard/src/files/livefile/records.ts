@@ -13,6 +13,7 @@ import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/l
 import { onPersonHere, onlyPersonHere, personHere, personKnown } from "../../account/person-here";
 import { signingIn } from "../../account/sign-in/sign-in";
 import { tabMemo } from "../../shell/tabs/tab-memo";
+import { listingCurrent } from "../../runtime/live-workers/cache";
 import { cloudTree, WHOLE } from "../listing/cloud-tree";
 
 export interface LiveFile {
@@ -57,7 +58,7 @@ export interface LiveFile {
   folder?: string;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
-  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/app-view.tsx). */
+  /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (AppPane). */
   theirs?: boolean;
   /** Someone else's (`theirs`) that the cloud no longer lists to the person: its owner put it in Trash, or they are off it. In no list of files until it is listed again (noteListed). */
   unlisted?: true;
@@ -160,8 +161,11 @@ export async function filesOfOthers(): Promise<Set<string>> {
 async function askWhose(): Promise<void> {
   const user = personHere();
   if (!user || listed.has(user)) return;
+  const current = listingCurrent(user);
   const { files, trash } = await cloudTree(user, WHOLE);
-  await claimFiles(user, new Set([...files, ...trash].map((f) => f.id)));
+  if (!current()) return;
+  await claimFiles(user, new Set([...files, ...trash].map((f) => f.id)), current);
+  if (!current()) return;
   listed.add(user);
   liveFilesMemo.tell();
 }
@@ -190,11 +194,13 @@ export function owned({ unread: _, ...g }: LiveFile): LiveFile {
 }
 
 /** The cloud lists these LiveWorkers to `user`: the ones here that nobody had are theirs. */
-export async function claimFiles(user: string, listed: ReadonlySet<string>): Promise<void> {
+export async function claimFiles(user: string, listed: ReadonlySet<string>, current: () => boolean): Promise<void> {
   const free = (g: LiveFile) => !g.of && inCloud(g) && [g.actor, ...(g.actors ?? [])].every((id) => !id || listed.has(id) || parseLiveWorkerId(id)?.host !== CLOUD);
   if (!(await allLiveFiles()).some(free)) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user, unread: undefined, guest: undefined });
+  const rows = (await req(files.getAll())) as LiveFile[];
+  if (!current()) return;
+  for (const g of rows.filter(free)) files.put({ ...g, of: user, unread: undefined, guest: undefined });
   await done(files.transaction);
   notifyLiveFilesChanged();
 }
@@ -204,7 +210,7 @@ export async function claimFiles(user: string, listed: ReadonlySet<string>): Pro
  * listed before and doesn't now is `unlisted`, until it is listed again; nothing of it is erased. Only for a list read whole.
  * A file it never listed (one opened by its address alone) and what began on this device say nothing here.
  */
-export async function noteListed(user: string, listed: ReadonlyMap<string, boolean>, apps: ReadonlySet<string>): Promise<void> {
+export async function noteListed(user: string, listed: ReadonlyMap<string, boolean>, apps: ReadonlySet<string>, current: () => boolean): Promise<void> {
   const now = (g: LiveFile): LiveFile => {
     if (g.of !== user || !g.actor || !inCloud(g) || !apps.has(g.app) || g.guest || g.drafted || g.unmade) return g;
     const theirs = listed.get(g.actor) ?? !!g.theirs;
@@ -213,7 +219,9 @@ export async function noteListed(user: string, listed: ReadonlyMap<string, boole
   };
   if ((await allLiveFiles()).every((g) => now(g) === g)) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const g of (await req(files.getAll())) as LiveFile[]) if (now(g) !== g) files.put(now(g));
+  const rows = (await req(files.getAll())) as LiveFile[];
+  if (!current()) return;
+  for (const g of rows) if (now(g) !== g) files.put(now(g));
   await done(files.transaction);
   notifyLiveFilesChanged();
 }

@@ -1,81 +1,60 @@
-// The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: arguments.mjs,
-// `alto push --help`, the one list of them and their flags): sign apps, push them to a running Alto or serve them to
-// one in dev mode. The CLI runs them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this
-// file from source, with the app's own signing code (packages/app-bundle/src/swbn). Machines without this repo get the whole CLI as one file with that
-// code built in and no dependencies (bundleCli):
+// The Alto CLI's developer commands sign apps, push them to a running Alto or serve them in dev mode.
+// `alto push --help` lists the commands and their flags. runDevTool chooses which copy runs. In an Alto
+// checkout it runs devCommand from source with the app's own signing code. Elsewhere bundleCli supplies
+// the whole CLI in one file with that code built in and no dependencies.
 //   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the Alto repo), then dist/ (or build/, out/,
-// or the folder itself) is packed into a .wbn and signed in its own sections (swbn/integrity.ts signBundle).
+// or the folder itself) is packed into a .wbn and signed in its own sections (signBundle).
 // An app's identity is a DID: the key's own did:key by default, or a
 // did:web / did:plc whose DID document lists the key. `push` signs with a
 // key kept per folder in ~/.config/alto/keys/, so the app keeps its
 // did:key, origin and data across pushes.
 //
-// Every bundle signed here has a build (alto.build; packages/app-bundle/src/swbn/release.ts): a copy runs no build
+// Every bundle signed here has a build (alto.build). A copy runs no build
 // below its floor, and a build number names one bundle. A manifest's own build stays; one without gets the next:
 // publish takes 1 + the highest its live feeds and --out list, sign the same from the feeds the manifest names (else
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { manifestRewriter, packFiles, withBuild } from "../../app-bundle/src/pack.ts";
-import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts";
-import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/build/pack-walk.ts";
-import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
-import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
-import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
-import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
-import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
-import { bundleModulesError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
+import { manifestRewriter } from "../../app-bundle/src/pack.ts";
+import { readWbn } from "../../app-bundle/src/swbn/wbn.ts";
+import { isBuildOutput } from "../../app-bundle/src/pack-walk.ts";
+import { didKeyFor, labelIn, parseDid } from "../../app-bundle/src/swbn/identity.ts";
+import { isSigned } from "../../app-bundle/src/swbn/integrity.ts";
+import { packedBundleError, CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
-import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
-import { developerCommands, misuse } from "./arguments.mjs";
+import { developerCommands, die, keepWatchingOnError, misuse, pathArg, typedIn, serverLine } from "./arguments.mjs";
+import { devKey, devKeyFile, keygen, multikey, publicKeyOf, readKey, resolveDid, signBundle } from "./keys.mjs";
+import { checkBuilds, checkDidCors, checkDidFloor, declaredDid, feedUrls, isBuild, nextFromFeeds, readManifest, signFor, stamped, wbnManifest } from "./releases.mjs";
+import { feedsIn, innerHash, keepCount, label, promote, prune, pruneFeeds, readFeed, sameEntry, sortEntries, writeFeed } from "./feeds.mjs";
+import { appRoot, build, isSourceChange, pack, slotFor } from "./build-output.mjs";
+import { secrets } from "./server-env.mjs";
 import { gitCredential } from "./git-credential.mjs";
-import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser, sameSecret } from "./loopback.mjs";
+import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser } from "./loopback.mjs";
 import { readJson, writePrivate } from "./private-files.mjs";
-import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
-import { SignedOut } from "../src/auth.ts";
-import { configDir } from "../src/config.ts";
+import { coalesce, devServer } from "./server.mjs";
 import { installedDir } from "../src/edition.ts";
 import { printable } from "../src/remote.ts";
-import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
-import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../app-bundle/src/swbn/release.ts";
+import { DEFAULT_SITE, OLD_SITE, siteOf } from "../src/site.ts";
+import { isDisplayVersion, MAX_BUILD } from "../../app-bundle/src/swbn/release.ts";
 
 /**
- * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
- * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout),
- * this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
- * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
- * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
- * there, and the token comes from the flag, $ALTO_TOKEN or the folder the command runs in (findToken).
+ * The Alto repo these commands look in for .alto-token, Vite and the Next adapter. When devCommand runs
+ * from source (an Alto checkout), the repo is three folders up.
+ * The one-file CLI looks one folder up from its own directory. In an install this keeps the search inside
+ * the install. If there's no repo there, findToken still checks the flag, $ALTO_TOKEN and the working folder.
  */
 const repo = (() => {
   const file = fileURLToPath(import.meta.url);
   const fromSource = file.split(sep).slice(-4).join("/") === "packages/cli/dev/commands.mjs";
   return resolve(dirname(file), fromSource ? "../../.." : "..");
 })();
-/** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
-const typedIn = process.env.INIT_CWD ?? process.cwd();
-/** A path argument, as typed in that folder. */
-const pathArg = (path) => resolve(typedIn, path);
-/** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
-let keepAlive = false;
-
-function die(message) {
-  if (keepAlive) throw new Error(message);
-  console.error(printable(message));
-  process.exit(1);
-}
-
-function serverLine(text) {
-  console.log(process.stdout.isTTY && typeof text === "string" ? printable(text) : text);
-}
 
 function findToken(flag) {
   if (flag) return flag;
@@ -85,356 +64,6 @@ function findToken(flag) {
     if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
   die("No token. Pass --token, set ALTO_TOKEN, or put it in .alto-token in this folder (Alto's dev server writes one at its repo's root).");
-}
-
-function run(cmd, args, cwd, env) {
-  console.error(`$ ${[cmd, ...args].join(" ")}`);
-  execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
-}
-
-/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/. */
-function isNext(dir, pkg) {
-  return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
-}
-
-let adapterPath;
-/**
- * @alto-os/sdk's Next.js adapter for the app in `dir`: in an Alto checkout, built from its source first (once a
- * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
- */
-function nextAdapter(dir) {
-  if (existsSync(resolve(repo, "packages/sdk/src/next/adapter.ts"))) {
-    if (!adapterPath) {
-      run("pnpm", ["client:build"], repo);
-      adapterPath = resolve(repo, "packages/sdk/dist/next.js");
-    }
-    return adapterPath;
-  }
-  try {
-    return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
-  } catch {
-    die(`${dir} has no @alto-os/sdk to build it for Alto with: add it (npm i -D @alto-os/sdk).`);
-  }
-}
-
-/** The app folder the last Next build for Alto in `dir` named (node_modules/.alto/next.json), if it is still there. */
-function nextBuilt(dir) {
-  try {
-    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.alto/next.json"), "utf8"));
-    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
-function build(dir) {
-  const pkgPath = join(dir, "package.json");
-  if (existsSync(pkgPath)) {
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-    if (isNext(dir, pkg)) {
-      const bin = join(dir, "node_modules/.bin/next");
-      const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
-      // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), ALTO_OUT: join(dir, "node_modules/.alto/next.wbn") });
-      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.alto/next.json).`);
-    }
-    if (pkg.scripts?.build) {
-      const pm = existsSync(join(dir, "pnpm-lock.yaml"))
-        ? "pnpm"
-        : existsSync(join(dir, "yarn.lock"))
-          ? "yarn"
-          : existsSync(join(dir, "bun.lockb")) || existsSync(join(dir, "bun.lock"))
-            ? "bun"
-            : "npm";
-      run(pm, ["run", "build"], dir);
-      return;
-    }
-  }
-  // Example apps in the Alto repo have a vite.config.ts and use the repo's Vite.
-  const config = ["vite.config.ts", "vite.config.js", "vite.config.mjs"]
-    .map((f) => join(dir, f))
-    .find(existsSync);
-  const vite = resolve(repo, "node_modules/vite/bin/vite.js");
-  if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
-}
-
-/** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
-const BUILT = ["node_modules/.alto/dist", "dist", "build", "out"];
-
-/**
- * The built app in `dir`, or undefined: for a Next app, only the folder its last build for Alto named
- * (node_modules/.alto/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
- * last build's (an app that dropped the alto() plugin, or took it up, leaves the other behind). The one place a command
- * finds a build (appRoot, secrets).
- */
-function findBuilt(dir) {
-  const pkgPath = join(dir, "package.json");
-  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : undefined;
-  if (isNext(dir, pkg)) return nextBuilt(dir);
-  const built = BUILT.map((d) => join(dir, d)).filter((d) => existsSync(join(d, "index.html")));
-  return built.map((d) => ({ d, at: lastWrite(d) })).sort((a, b) => b.at - a.at)[0]?.d;
-}
-
-/**
- * When any file in `dir` (its bundles aside) was last written: a build that rewrites only what changed may leave
- * index.html as it was.
- * ctime, not mtime: a copy that keeps its source's times (cp -p, cpSync's preserveTimestamps) is still the newest write.
- */
-function lastWrite(dir) {
-  let at = 0;
-  for (const e of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-    // A bundle packed beside the app (dist/app.wbn) is no write of the app's build.
-    if (e.isFile() && !/\.wbn$/i.test(e.name)) at = Math.max(at, statSync(join(e.parentPath, e.name)).ctimeMs);
-  }
-  return at;
-}
-
-/** Whether the page in `root` is unbuilt source: its index.html loads a script Vite would compile (/src/main.tsx). */
-function isSource(root) {
-  const html = new TextDecoder().decode(readPage(join(root, "index.html")));
-  return /<script\b[^>]*\bsrc\s*=\s*["']?[^"'\s>]+\.(?:tsx?|jsx|mts|cts)(?:[?#][^"'\s>]*)?["'\s>]/i.test(html);
-}
-
-/** The built app in `dir`: findBuilt's, else `dir` itself with an index.html. */
-function appRoot(dir) {
-  const root = findBuilt(dir) ?? (existsSync(join(dir, "index.html")) ? dir : undefined);
-  if (root && isSource(root)) die(`${join(root, "index.html")} loads unbuilt source (a .ts, .tsx or .jsx script): build the app first, or name its build's folder.`);
-  if (root) return root;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for Alto names its folder in node_modules/.alto/next.json).`);
-}
-
-function slotFor(dir, manifest) {
-  const m = manifest?.json;
-  return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
-}
-
-/** manifest.alto.did of a manifest wbnManifest found, if set. */
-function declaredDid(manifest) {
-  const did = platformFields(manifest?.json)?.did;
-  if (did === undefined) return undefined;
-  if (typeof did !== "string") die(`${manifest.path}: alto.did must be a string.`);
-  return did;
-}
-
-// --- Signed bundles: packages/app-bundle/src/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
-// (imported above)
-
-/** Extracts Alto's PublicKey ({ type: "p384" | "ed25519", raw }) from a Node private key. */
-function publicKeyOf(privateKey) {
-  if (privateKey.asymmetricKeyType === "ec") {
-    const jwk = crypto.createPublicKey(privateKey).export({ format: "jwk" });
-    if (jwk.crv !== "P-384") die(`Unsupported EC curve "${jwk.crv}"; use P-384.`);
-    const uncompressed = new Uint8Array(97);
-    uncompressed[0] = 0x04;
-    uncompressed.set(Buffer.from(jwk.x, "base64url"), 1);
-    uncompressed.set(Buffer.from(jwk.y, "base64url"), 49);
-    return { type: "p384", raw: compressP384(uncompressed) };
-  }
-  if (privateKey.asymmetricKeyType === "ed25519") {
-    return { type: "ed25519", raw: new Uint8Array(Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url")) };
-  }
-  die(`Unsupported key type "${privateKey.asymmetricKeyType}"; use a P-384 private key.`);
-}
-
-const multikey = (pub) => toMultikey(pub);
-
-function readKey(file) {
-  if (!existsSync(file)) die(`No key file at ${file}. Make one with: alto keygen ${file}`);
-  const key = crypto.createPrivateKey(readFileSync(file));
-  publicKeyOf(key);
-  return key;
-}
-
-function writeKey(file) {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" });
-  writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
-  return privateKey;
-}
-
-/**
- * Signs a .wbn as `id` with the app's signBundle (packages/app-bundle/src/swbn/integrity.ts): every file hashed in
- * the bundle, so it loads by range from any static host that answers Range requests.
- */
-async function signBundle(wbn, privateKey, id) {
-  if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
-  const key = publicKeyOf(privateKey);
-  const signer = {
-    key,
-    sign: async (data) =>
-      key.type === "p384"
-        ? new Uint8Array(crypto.sign("sha384", data, { key: privateKey, dsaEncoding: "ieee-p1363" }))
-        : new Uint8Array(crypto.sign(null, data, privateKey)),
-  };
-  try {
-    return Buffer.from(await signApp(wbn, id, [signer]));
-  } catch (error) {
-    die(error instanceof Error ? error.message : String(error));
-  }
-}
-
-/** --did, else the manifest's alto.did, else the key's own did:key. */
-function resolveDid(flag, privateKey, declared) {
-  const pub = publicKeyOf(privateKey);
-  const own = didKeyFor(pub);
-  if (flag && declared && flag !== declared) {
-    die(`The manifest's alto.did is ${declared} but --did is ${flag}; Alto refuses bundles where they differ.`);
-  }
-  const did = flag ?? declared ?? own;
-  if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
-  if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
-  return did;
-}
-
-/** Where push and dev keep the keys they make, and their build counters: ~/.config/alto/keys. */
-function keysDir() {
-  return join(configDir(), "keys");
-}
-
-/**
- * The stable dev key for a folder or file: ~/.config/alto/keys/<name>-<hash>.pem.
- * `alto dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
- * separate app, with its own origin and data, from what `alto push` installs.
- */
-function devKeyFile(path, variant = "") {
-  const dir = keysDir();
-  const tag = crypto.createHash("sha256").update(resolve(path)).digest("hex").slice(0, 12);
-  const name = basename(path).replace(/\.wbn$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 40) || "app";
-  return join(dir, `${name}${variant}-${tag}.pem`);
-}
-
-function devKey(path, variant) {
-  const file = devKeyFile(path, variant);
-  // An Ed25519 key made before Dec 19, 2026 stays: it is the app's did:key, so a new key would be another app, with
-  // none of its data. New keys are P-384 (writeKey).
-  if (existsSync(file)) return readKey(file);
-  console.error(`New signing key for ${basename(path)}: ${file}`);
-  return writeKey(file);
-}
-
-// --- Builds: every bundle signed here has one (alto.build)
-
-/**
- * The manifest of a .wbn, as { path, json }: the file its primary page links (boot-manifest.ts manifestPath), the only
- * place Alto reads a new build's manifest from. Without one Alto can read, { why }: what a command that needs it says.
- */
-function readManifest(wbn) {
-  const wbnRead = readWbn(wbn);
-  const { primary } = wbnRead;
-  const read = wbnText(wbnRead);
-  const html = read(primary ?? "/") ?? read("/index.html");
-  if (html === undefined) return { why: "The app has no index.html, whose link names its web app manifest." };
-  const path = manifestPath(html, primary ?? "/");
-  if (!path) {
-    return { why: 'The app\'s index.html links no web app manifest. Put <link rel="manifest" href="/manifest.webmanifest"> in its <head> and that file beside it, then build or pack the app again. (alto-sdk pack adds the link since @alto-os/sdk 0.0.11.)' };
-  }
-  const text = read(path);
-  if (text === undefined) return { why: `The app's index.html links the web app manifest ${path}, but that file isn't in the app. Add it, or link the one the app has.` };
-  try {
-    const json = JSON.parse(text);
-    return json && typeof json === "object" && !Array.isArray(json) ? { path, json } : { why: `The app's web app manifest ${path} isn't a JSON object ({ "name": … }).` };
-  } catch (e) {
-    return { why: `The app's web app manifest ${path} isn't valid JSON: ${e.message}` };
-  }
-}
-
-/** readManifest's { path, json }, or undefined. */
-function wbnManifest(wbn) {
-  const found = readManifest(wbn);
-  return found.why === undefined ? found : undefined;
-}
-
-/**
- * Refuses a manifest whose alto.build or alto.minimumBuild Alto would refuse (release.ts): before anything is
- * signed, as the sandbox would after.
- */
-function checkBuilds(json, where) {
-  const build = platformFields(json)?.build;
-  if (build !== undefined && !isBuild(build)) die(`${where}: alto.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(build)}.`);
-  const problem = minimumBuildError(platformFields(json)?.minimumBuild, build);
-  if (problem) die(`${where}: ${problem}`);
-}
-
-/** The .wbn `wbn`, which has a manifest, with its alto.build set to `build` (pack.ts withBuild); dies for one alto didn't pack. */
-function stamped(wbn, build) {
-  const out = withBuild(wbn, build);
-  if (!out) die("This .wbn wasn't packed by alto, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
-  const found = wbnManifest(out);
-  checkBuilds(found.json, found.path);
-  return Buffer.from(out);
-}
-
-/** The highest build a feed at `url` lists; 0 when nothing is served there yet (404). Dies when it can't be read. */
-async function liveFeedTop(url, what) {
-  let res;
-  try {
-    res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
-  } catch (e) {
-    die(`Could not read ${what} (${url}): ${e instanceof Error ? e.message : e}. The next build goes above the builds it lists, so it must be readable.`);
-  }
-  if (res.status === 404) {
-    await res.body?.cancel().catch(() => {});
-    console.error(`Note: nothing is served at ${what} (${url}) yet.`);
-    return 0;
-  }
-  if (!res.ok) die(`${what} (${url}) answered ${res.status}. The next build goes above the builds it lists, so it must be readable.`);
-  let list;
-  try {
-    list = await res.json();
-  } catch {
-    die(`${what} (${url}) is not JSON.`);
-  }
-  if (!list || !Array.isArray(list.versions)) die(`${what} (${url}) is not { "versions": [...] }.`);
-  return Math.max(0, ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
-}
-
-/** The feeds a manifest names (alto.update, alto.channels), as [what, url]. */
-function feedUrls(json) {
-  const alto = platformFields(json);
-  const channels = alto?.channels && typeof alto.channels === "object" ? alto.channels : {};
-  return [["alto.update", alto?.update], ...Object.entries(channels).map(([n, u]) => [`alto.channels.${n}`, u])].filter(([, u]) => typeof u === "string");
-}
-
-/** 1 + the highest build the manifest's live feeds list (and `local`, more already known), or undefined when it names none. */
-async function nextFromFeeds(json, local = 0) {
-  const feeds = feedUrls(json);
-  if (!feeds.length && !local) return undefined;
-  const tops = await Promise.all(feeds.map(([what, url]) => liveFeedTop(url, what)));
-  const next = Math.max(local, ...tops) + 1;
-  if (next > MAX_BUILD) die(`The next build would be ${next}, above ${MAX_BUILD}.`);
-  return next;
-}
-
-/**
- * push and dev's build counter for an app (its DID), beside the signing keys: each signing takes the next. A copy
- * refuses another bundle under a build number it ran, and dev signs every save anew, so its saves can't share one.
- */
-function counterBuild(did, own) {
-  const dir = join(keysDir(), "builds");
-  const file = join(dir, `${crypto.createHash("sha256").update(did).digest("hex").slice(0, 16)}.json`);
-  // None yet: above the manifest's own build, which an earlier push may have signed already.
-  let last = own ?? 0;
-  try {
-    last = parseBuild(JSON.parse(readFileSync(file, "utf8")).build) ?? last;
-  } catch {
-    // None yet.
-  }
-  const build = Math.max(last + 1, own ?? 1);
-  if (build > MAX_BUILD) die(`${did}'s next build would be ${build}, above ${MAX_BUILD}.`);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeFileSync(`${file}.part`, `${JSON.stringify({ did, build })}\n`);
-  renameSync(`${file}.part`, file);
-  return build;
-}
-
-// --- Packing folders into .wbn
-
-/** Packs a folder into a .wbn with the app's own packer (packages/app-bundle/src/pack.ts). `built`: `root` is a build's output (appRoot). */
-function pack(root, built) {
-  const files = packedFolder(root, built);
-  console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
-  return Buffer.from(packFiles(files));
 }
 
 function appUrl(opts) {
@@ -452,12 +81,13 @@ async function load(target, opts) {
     const manifest = isSigned(bytes) ? undefined : wbnManifest(bytes);
     return { path, bytes, slot: basename(path).replace(/\.wbn$/i, ""), declared: declaredDid(manifest), manifest };
   }
-  const root = (opts.build && build(path)) || appRoot(path);
+  const root = (opts.build && build(path, repo)) || appRoot(path);
   const bytes = pack(root, isBuildOutput(root, path));
   // Here and not in pack: `alto secrets` packs a build only to read its DID.
-  const wrong = bundleModulesError(bytes) ?? bundleMcpListingError(bytes);
+  const reader = readWbn(bytes);
+  const wrong = packedBundleError(reader);
   if (wrong) die(wrong);
-  const manifest = wbnManifest(bytes);
+  const manifest = wbnManifest(bytes, reader);
   return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }
 
@@ -510,40 +140,9 @@ async function packCmd(target, opts) {
   console.log(`Packed → ${relative(typedIn, out) || out} (${bytes.length} bytes, unsigned)`);
 }
 
-// --- Publishing updates (see packages/app-bundle/src/swbn/updates.ts for the format)
-
-// packages/app-bundle/src/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
-// orders them.
-
-const isBuild = (v) => parseBuild(v) !== undefined;
-const label = (e) => releaseLabel(asRelease(e));
-
-/** Newest first. */
-const sortEntries = (list) => [...list].sort((a, b) => compareReleases(asRelease(b), asRelease(a)));
-
-const sameEntry = (v, r) => sameRelease(asRelease(v), r);
-
-/**
- * Every build any feed in `dir` lists: each .json there that is { "versions": [...] }, since publish and promote name a
- * feed after its URL (stable.json). Other JSON (a DID document) is no feed; a file that isn't JSON at all could be a
- * broken one, so readFeed stops on it.
- */
-function feedsIn(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => /\.json$/i.test(f))
-    .map((f) => join(dir, f))
-    .filter((file) => {
-      if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
-      const json = readJson(file);
-      return json === undefined || Array.isArray(json?.versions);
-    })
-    .map((file) => ({ file, list: readFeed(file) }));
-}
-
 /**
  * What publish says when the built manifest has no version: the file to put it in. A manifest the source lacks is the
- * build's own (packages/sdk/src/build/default-manifest.ts: the alto() Vite plugin's or withAlto's), which the next build writes
+ * build's own (defaultManifest in the alto() Vite plugin or withAlto), which the next build writes
  * again, so there the app gets one to edit: public/manifest.webmanifest, which both take instead.
  */
 function noVersion(dir, { path, json }) {
@@ -600,19 +199,21 @@ async function publish(target, opts) {
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
   const { floor, feeds = [] } = (await checkDidCors(did)) ?? {};
-  // Copies follow the DID document's feed (identity.ts followedFeed): alto.update only when it names none.
+  // Copies follow the DID document's feed (followedFeed). They use alto.update only when it names none.
   if (feeds.length && update !== undefined && feeds[0] !== update) {
     console.error(printable(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`));
   }
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = pathArg(opts.out);
   mkdirSync(outDir, { recursive: true });
-  const listFile = opts.feed
-    ? resolve(outDir, opts.feed)
-    : join(outDir, typeof feedUrl === "string" && /\.json$/.test(new URL(feedUrl).pathname)
-        ? feedName(outDir, feedUrl)
-        : channel === "stable" ? "updates.json" : `updates-${channel}.json`);
-  const list = existsSync(listFile) ? readFeed(listFile) : { versions: [] };
+  const urlName = opts.feed || (typeof feedUrl === "string" && /\.json$/.test(new URL(feedUrl).pathname)
+    ? basename(new URL(feedUrl).pathname)
+    : channel === "stable" ? "updates.json" : `updates-${channel}.json`);
+  // An older CLI left the feed under the URL's escaped name: its versions go on in listFile.
+  const oldFile = resolve(outDir, urlName);
+  const listFile = opts.feed ? oldFile : join(outDir, feedName(urlName));
+  const source = !existsSync(listFile) && existsSync(oldFile) ? oldFile : listFile;
+  const list = existsSync(source) ? readFeed(source) : { versions: [] };
   if (build === undefined) {
     // The next build: 1 + the highest any live feed of the app lists, and any feed in --out.
     const local = Math.max(0, ...feedsIn(outDir).flatMap((f) => f.list.versions.map((v) => (isBuild(v?.build) ? v.build : 0))), ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
@@ -623,8 +224,8 @@ async function publish(target, opts) {
   }
   checkDidFloor(did, floor, build);
   const top = sortEntries(list.versions.filter((v) => isBuild(v?.build)))[0];
-  if (top && top.build > build) die(`${basename(listFile)} already has build ${top.build}. Builds only go up: use ${top.build + 1} or more.`);
-  if (top && top.build === build) die(`${basename(listFile)} already has build ${build}: a build number names one bundle. Use ${build + 1}.`);
+  if (top && top.build > build) die(`${basename(source)} already has build ${top.build}. Builds only go up: use ${top.build + 1} or more.`);
+  if (top && top.build === build) die(`${basename(source)} already has build ${build}: a build number names one bundle. Use ${build + 1}.`);
   for (const feed of feedsIn(outDir)) {
     if (feed.file === listFile) continue;
     const other = feed.list.versions.find((v) => v?.build === build);
@@ -638,13 +239,14 @@ async function publish(target, opts) {
   writeFileSync(out, signed);
 
   list.versions = sortEntries([
-    // hash: the bundle's hash (verify.ts bundleHash), so the Alto cloud can use a copy it holds.
+    // hash: the bundle's hash (bundleHash), so the Alto cloud can use a copy it holds.
     { version, build, src: file, hash: await innerHash(signed) },
     ...list.versions.filter((v) => !sameEntry(v, { version, build })),
   ]);
   writeFeed(listFile, list);
   console.log(`Signed ${name} ${label({ version, build })} as ${did} → ${relative(typedIn, out) || out}`);
   console.log(`${basename(listFile)} lists ${list.versions.length} version${list.versions.length === 1 ? "" : "s"}: ${list.versions.map(label).join(", ")}`);
+  if (source !== listFile) console.log(`${basename(listFile)} takes over from ${basename(source)}, which stays as it was: a server looks for the decoded name.`);
   if (keep !== undefined) pruneFeeds([listFile], keep);
   if (typeof feedUrl === "string") {
     console.log(`Upload ${relative(typedIn, outDir) || outDir}/ so that ${feedUrl} is its ${basename(listFile)}.`);
@@ -652,235 +254,15 @@ async function publish(target, opts) {
 }
 
 /**
- * The file in `dir` that `url` names once the folder is uploaded: a server decodes the URL's % escapes to find it. A name
- * stays as the URL has it when it can't be decoded, when that gives a character some system has in no file name, or when
- * `dir` has only a feed under it.
+ * The file a server looks for when a URL ends in `name`: it decodes the % escapes. A name stays as the URL has it when it
+ * can't be decoded, or when that gives a character some system has in no file name.
  */
-function feedName(dir, url) {
-  const name = basename(new URL(url).pathname);
+function feedName(name) {
   try {
     const plain = decodeURIComponent(name);
-    if (/[/\\:*?"<>|\0-\x1f]/.test(plain)) return name;
-    return existsSync(join(dir, name)) && !existsSync(join(dir, plain)) ? name : plain;
+    return /[/\\:*?"<>|\0-\x1f]/.test(plain) ? name : plain;
   } catch {
     return name;
-  }
-}
-
-function keepCount(value) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < 1) die(`--keep must be a whole number from 1, got ${value}.`);
-  return n;
-}
-
-/**
- * Keeps each feed to its newest `keep` entries plus any marked
- * `"pinned": true` (set by hand, for a build something still needs from
- * this folder), and deletes the bundles of the entries it drops, unless a
- * feed in the same folder still lists them (promote shares bundles across
- * channels). Only bundles in the feed's own folder are deleted. Clients only
- * ever take a build above the one they run, but an app its host serves
- * (workers/dashboard/src/apps/bundles/hosted.ts) reads its build's file by range: a session open as a
- * new build lands, or an app whose updates are ask or off, can't read what it
- * hadn't cached once its build's file is gone. The publish scripts keep 2.
- */
-function pruneFeeds(files, keep) {
-  const removed = [];
-  const listed = new Set();
-  const srcs = (dir, versions) => versions.filter((v) => typeof v?.src === "string").map((v) => resolve(dir, v.src));
-  for (const file of files) {
-    const list = readFeed(file);
-    const sorted = sortEntries(list.versions);
-    const kept = sorted.filter((v, i) => i < keep || v?.pinned === true);
-    for (const f of srcs(dirname(file), kept)) listed.add(f);
-    if (kept.length === sorted.length) continue;
-    const dropped = sorted.filter((v) => !kept.includes(v));
-    list.versions = kept;
-    writeFeed(file, list);
-    console.log(`${basename(file)} keeps ${kept.map(label).join(", ")}; dropped ${dropped.map(label).join(", ")}`);
-    const dir = dirname(file);
-    for (const v of dropped) {
-      if (typeof v?.src !== "string" || /^[a-z][a-z0-9+.-]*:/i.test(v.src)) continue;
-      const bundle = resolve(dir, v.src);
-      if (dirname(bundle) === dir) removed.push(bundle);
-    }
-  }
-  for (const dir of new Set(removed.map(dirname))) {
-    for (const feed of feedsIn(dir)) for (const f of srcs(dir, feed.list.versions)) listed.add(f);
-  }
-  const gone = [...new Set(removed)].filter((f) => !listed.has(f) && existsSync(f));
-  for (const f of gone) rmSync(f);
-  if (gone.length) console.log(`Deleted ${gone.length} bundle${gone.length === 1 ? "" : "s"}: ${gone.map((f) => basename(f)).join(", ")}`);
-  return gone;
-}
-
-function prune(target, opts) {
-  if (opts.keep === undefined) die("alto prune needs --keep <n> (how many of the newest builds each feed keeps).");
-  const keep = keepCount(opts.keep);
-  const path = pathArg(target);
-  if (!existsSync(path)) die(`No feed or folder at ${path}.`);
-  const files = statSync(path).isDirectory() ? feedsIn(path).map((f) => f.file) : [path];
-  if (files.length === 0) die(`${path} has no .json feed.`);
-  if (pruneFeeds(files, keep).length === 0) console.log("Nothing to delete.");
-}
-
-/**
- * Copies a build's entry from one feed to another, as signed: promoting a
- * beta build to stable. `from`/`to` are channel names (files in <dir>:
- * stable is updates.json, beta is updates-beta.json) or paths to .json
- * feeds. A bundle the target feed's folder lacks is copied next to it.
- */
-async function promote(dir, opts) {
-  if (!opts.from || !opts.to) die("alto promote needs --from <channel|feed.json> and --to <channel|feed.json>.");
-  const root = pathArg(dir);
-  const fromFile = feedFile(root, opts.from);
-  const toFile = feedFile(root, opts.to);
-  if (fromFile === toFile) die("--from and --to are the same feed.");
-  if (!existsSync(fromFile)) die(`No feed at ${fromFile}.`);
-  const from = readFeed(fromFile);
-  const builds = from.versions.filter((v) => isBuild(v?.build));
-  let entry;
-  if (opts.buildNumber !== undefined) {
-    const want = Number(opts.buildNumber);
-    if (!isBuild(want)) die(`--build must be a whole number from 1 to ${MAX_BUILD}, got ${opts.buildNumber}.`);
-    entry = builds.find((v) => v.build === want);
-    if (!entry) die(`${basename(fromFile)} lists no build ${want}.`);
-  } else {
-    entry = sortEntries(builds)[0];
-    if (!entry) die(`${basename(fromFile)} lists no builds.`);
-  }
-  if (typeof entry.src !== "string") die(`Build ${entry.build} has no src.`);
-  const to = existsSync(toFile) ? readFeed(toFile) : { versions: [] };
-  const same = to.versions.find((v) => v?.build === entry.build);
-  if (same && same.hash !== entry.hash) die(`${basename(toFile)} already lists build ${entry.build} with another bundle.`);
-  const absolute = /^[a-z][a-z0-9+.-]*:/i.test(entry.src);
-  let copy = { ...entry };
-  if (!absolute) {
-    const source = resolve(dirname(fromFile), entry.src);
-    if (!existsSync(source)) die(`${source} is missing; it is the bundle build ${entry.build} lists.`);
-    const bytes = readFileSync(source);
-    const hash = await innerHash(bytes);
-    if (entry.hash && entry.hash !== hash) die(`${source} does not match the hash ${basename(fromFile)} lists for it.`);
-    copy.hash = hash;
-    const target = resolve(dirname(toFile), entry.src);
-    if (target !== source) {
-      if (existsSync(target) && !readFileSync(target).equals(bytes)) die(`${target} exists with other bytes.`);
-      mkdirSync(dirname(target), { recursive: true });
-      if (!existsSync(target)) writeFileSync(target, bytes);
-    }
-  }
-  if (same) {
-    console.log(`${basename(toFile)} already lists ${label(entry)}.`);
-    return;
-  }
-  to.versions = sortEntries([copy, ...to.versions]);
-  writeFeed(toFile, to);
-  console.log(`Promoted ${label(entry)} from ${basename(fromFile)} to ${basename(toFile)} (not re-signed).`);
-  const top = sortEntries(to.versions.filter((v) => isBuild(v?.build)))[0];
-  if (top && top.build > entry.build) {
-    console.log(`Note: ${basename(toFile)} already has build ${top.build}, so nobody on it moves to ${entry.build}.`);
-  }
-}
-
-/** A feed file: a channel name in `root`, or a .json path from the current directory. */
-function feedFile(root, value) {
-  if (/\.json$/i.test(value)) return pathArg(value);
-  if (!CHANNEL_NAME.test(value)) die(`"${value}" is not a channel name (like beta) or a .json feed.`);
-  return join(root, value === "stable" ? "updates.json" : `updates-${value}.json`);
-}
-
-function readFeed(file) {
-  let list;
-  try {
-    list = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    die(`${file} is not valid JSON; fix or remove it.`);
-  }
-  if (!list || typeof list !== "object" || !Array.isArray(list.versions)) die(`${file} is not { "versions": [...] }.`);
-  return list;
-}
-
-function writeFeed(file, list) {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
-}
-
-/** A signed bundle's hash (what feeds list as `hash`): its build hash. */
-function innerHash(signed) {
-  if (!isSigned(signed)) die("Not a signed bundle.");
-  return bytesHash(signed);
-}
-
-function keygen(target, opts) {
-  const file = pathArg(target ?? "alto-signing.key");
-  if (existsSync(file)) die(`${file} exists; not overwriting it.`);
-  const did = opts.did ?? "did:web:example.com";
-  const web = parseDid(did);
-  if (web?.method !== "web") die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
-  const key = writeKey(file);
-  const pub = publicKeyOf(key);
-  console.log(`Private key: ${file} (mode 600). Keep it secret.`);
-  console.log(`did:key:     ${didKeyFor(pub)}`);
-  console.log(`Multikey:    ${multikey(pub)}`);
-  console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
-  console.log(`To publish it as ${did}, serve this at ${web.url}`);
-  console.log(`(HTTPS, no redirects to other hosts):\n`);
-  const vm = `${did}#alto`;
-  console.log(
-    JSON.stringify(
-      {
-        "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
-        id: did,
-        verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey(pub) }],
-        assertionMethod: [vm],
-      },
-      null,
-      2,
-    ),
-  );
-  console.log(`\nThen: alto sign <dir> --key ${relative(typedIn, file) || file} --did ${did}`);
-}
-
-/**
- * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
- * host, so no server of Alto's learns which app runs (packages/app-bundle/src/swbn/did-fetch.ts). Refuses a host that doesn't send
- * the header; warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
- * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
- */
-async function checkDidCors(did) {
-  const parsed = parseDid(did);
-  if (!parsed || parsed.method === "key") return;
-  const header = "Access-Control-Allow-Origin: *";
-  let res;
-  try {
-    res = await fetch(parsed.url, {
-      headers: { origin: "https://check.apps.auiusercontent.com", accept: "application/did+json, application/json" },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (e) {
-    die(`Could not read ${parsed.url} (${e instanceof Error ? e.message : e}). Alto reads it from the browser: it must be reachable over https, with no redirects, and send\n\n  ${header}\n`);
-  }
-  if (res.status === 404) {
-    await res.body?.cancel().catch(() => {});
-    console.error(`Warning: nothing is served at ${parsed.url} yet. Serve ${did}'s DID document there, with the header\n\n  ${header}\n`);
-    return undefined;
-  }
-  if (res.headers.get("access-control-allow-origin") !== "*") {
-    await res.body?.cancel().catch(() => {});
-    die(`${parsed.url} must send the header\n\n  ${header}\n\nThe app's sandbox reads it from the browser to check who may sign ${did}: without it, the app doesn't install.`);
-  }
-  const doc = await res.json().catch(() => undefined);
-  return { floor: buildFloorFromDidDocument(doc, did), feeds: updateFeedsFromDidDocument(doc, did) };
-}
-
-/**
- * Refuses build `build` of `did` below its DID document's floor (checkDidCors): every copy would refuse it, and while no
- * build at or above the floor is published, the app opens nowhere. A floor goes in the document only after such a build.
- */
-function checkDidFloor(did, floor, build) {
-  if (floor !== undefined && (build ?? 0) < floor) {
-    die(`${did}'s DID document sets minimumBuild ${floor}, above this build (${build ?? "none"}): every copy would refuse it. Publish build ${floor} or higher, or lower the floor in the document.`);
   }
 }
 
@@ -917,30 +299,6 @@ async function upload(bytes, slot, opts) {
   return { status: res.status, out };
 }
 
-async function signFor(path, bytes, declared, opts, variant) {
-  if (isSigned(bytes)) return bytes;
-  const key = opts.key ? readKey(pathArg(opts.key)) : devKey(path, variant);
-  const did = resolveDid(opts.did, key, declared);
-  if (!corsChecked.has(did)) corsChecked.set(did, await checkDidCors(did));
-  const manifest = wbnManifest(bytes);
-  checkBuilds(manifest?.json, manifest?.path ?? path);
-  const own = platformFields(manifest?.json)?.build;
-  // The next build from the counter: when the manifest has none, and with the dev key on every signing (its saves
-  // would share the manifest's own otherwise, and a copy refuses a second bundle under a build it ran).
-  if (manifest && (own === undefined || !opts.key)) {
-    const build = counterBuild(did, own);
-    bytes = stamped(bytes, build);
-    checkDidFloor(did, corsChecked.get(did)?.floor, build);
-    console.error(`Signed as ${did}, build ${build}`);
-  } else {
-    if (manifest) checkDidFloor(did, corsChecked.get(did)?.floor, own);
-    console.error(`Signed as ${did}`);
-  }
-  return signBundle(bytes, key, did);
-}
-/** DIDs whose document's host checkDidCors found readable (alto dev signs on every change), with their floors and feeds. */
-const corsChecked = new Map();
-
 async function push(target, opts) {
   const url = appUrl(opts);
   findToken(opts.token);
@@ -956,49 +314,6 @@ async function push(target, opts) {
 }
 
 // --- alto dev: push, open, then rebuild and push again on every change
-
-/** Folders and files a change in which is not a source change. */
-const OUTPUT = new Set(["node_modules", "dist", "build", "out", ".git"]);
-
-/** Whether a changed path (relative to the app folder) should trigger a rebuild. */
-function isSourceChange(rel) {
-  if (!rel) return true;
-  const parts = rel.split(/[\\/]/);
-  if (parts.some((p) => OUTPUT.has(p) || (p.startsWith(".") && p.length > 1))) return false;
-  return !/\.(s?wbn|tsbuildinfo|swp|tmp)$/i.test(rel) && !rel.endsWith("~");
-}
-
-/**
- * Runs `task` `ms` after the last `trigger()`. Never runs two at once: a
- * trigger during a run starts one more run after it.
- */
-function coalesce(task, ms) {
-  let timer;
-  let running = false;
-  let again = false;
-  const fire = async () => {
-    timer = undefined;
-    if (running) {
-      again = true;
-      return;
-    }
-    running = true;
-    try {
-      await task();
-    } finally {
-      running = false;
-      if (again) {
-        again = false;
-        trigger();
-      }
-    }
-  };
-  const trigger = () => {
-    clearTimeout(timer);
-    timer = setTimeout(fire, ms);
-  };
-  return { trigger, cancel: () => clearTimeout(timer) };
-}
 
 /**
  * The port and key of a folder's dev link, kept beside its dev key (0600): the same folder gets the same link every
@@ -1020,93 +335,6 @@ async function devLink(dir) {
   const made = { port, key: crypto.randomBytes(32).toString("base64url") };
   writePrivate(file, `${JSON.stringify(made)}\n`);
   return made;
-}
-
-/**
- * Serves the newest good build on 127.0.0.1:`port` to the shell's dev page (/dev/run): GET /bundle.wbn is the build,
- * GET /events a stream that names each new build (and each failed one). Both need the key as a bearer token; a wrong or
- * missing one gets 401. The page fetches them straight from its own origin, so they answer CORS for the shell origins
- * in `origins` only (with Chrome's private network preflight). A Host other than this computer's name for the port is
- * refused (DNS rebinding). Safari can't fetch them from an https page: it gets safari-bridge.mjs's window instead.
- */
-function devServer(port, key, origins) {
-  const clients = new Set();
-  let current;
-  let failure;
-  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
-  const send = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
-  const server = createServer((req, res) => {
-    const base = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", vary: "origin" };
-    // Its own origin's requests (the Safari bridge's) may carry an Origin too; a cross-origin one answers only a shell's.
-    const origin = req.headers.origin === `http://${req.headers.host}` ? undefined : req.headers.origin;
-    if (!hosts.has(req.headers.host ?? "") || (origin !== undefined && !origins.includes(origin))) {
-      res.writeHead(403, base);
-      return res.end();
-    }
-    const cors = origin
-      ? { ...base, "access-control-allow-origin": origin, "access-control-allow-headers": "authorization", "access-control-allow-methods": "GET", "access-control-allow-private-network": "true", "access-control-max-age": "600" }
-      : base;
-    if (req.method === "OPTIONS" && origin) {
-      res.writeHead(204, cors);
-      return res.end();
-    }
-    if (req.method !== "GET") {
-      res.writeHead(405, base);
-      return res.end();
-    }
-    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-    if (path === SAFARI_BRIDGE_PATH) return serveSafariBridge(res, origins);
-    const auth = req.headers.authorization ?? "";
-    if (!sameSecret(auth.startsWith("Bearer ") ? auth.slice(7) : undefined, key)) {
-      res.writeHead(401, cors);
-      return res.end();
-    }
-    if (path === "/bundle.wbn" && current) {
-      res.writeHead(200, { ...cors, "content-type": "application/webbundle" });
-      return res.end(current.bytes);
-    }
-    if (path === "/events") {
-      res.writeHead(200, { ...cors, "content-type": "text/event-stream" });
-      // In one message: a hash without an error says no failure is left.
-      if (current || failure) send(res, { hash: current?.hash, error: failure });
-      clients.add(res);
-      const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
-      req.on("close", () => {
-        clearInterval(ping);
-        clients.delete(res);
-      });
-      return;
-    }
-    res.writeHead(404, cors);
-    res.end();
-  });
-  return {
-    listen: () =>
-      new Promise((done, fail) => {
-        server.once("error", fail);
-        server.listen(port, "127.0.0.1", done);
-      }),
-    build(bytes, hash) {
-      current = { bytes, hash };
-      failure = undefined;
-      for (const c of clients) send(c, { hash });
-    },
-    fail(message) {
-      failure = message;
-      for (const c of clients) send(c, { error: message });
-    },
-    /** The current build is the newest again, after a failed one: its hash, or undefined where none failed. */
-    recover() {
-      if (!failure) return undefined;
-      failure = undefined;
-      for (const c of clients) send(c, { hash: current.hash });
-      return current.hash;
-    },
-    close() {
-      for (const c of clients) c.end();
-      server.close();
-    },
-  };
 }
 
 /**
@@ -1135,7 +363,7 @@ async function dev(target, opts) {
     die(e.code === "EADDRINUSE" ? `Port ${port} is in use: is alto dev already running for this folder? Stop it, or pass --port <port>.` : `Couldn't serve on 127.0.0.1:${port}: ${e.message}`),
   );
   const link = `${shellOrigin}/dev/run#${port}.${kept.key}`;
-  keepAlive = true;
+  keepWatchingOnError();
 
   let lastHash;
   let first = true;
@@ -1143,7 +371,7 @@ async function dev(target, opts) {
     const started = Date.now();
     try {
       if (!first) console.error(`\nChange in ${relative(typedIn, dir) || "."}: rebuilding…`);
-      let { bytes: wbn, declared } = await load(dir, opts);
+      let { bytes: wbn, declared, manifest } = await load(dir, opts);
       const hash = crypto.createHash("sha256").update(wbn).digest("hex");
       if (hash === lastHash) {
         console.error("No change in the built app.");
@@ -1153,7 +381,7 @@ async function dev(target, opts) {
       }
       // A dev build follows no feed, whatever its manifest names: the published app's lists builds the dev key didn't
       // sign, and an app that isn't published yet has none to read.
-      if (feedUrls(wbnManifest(wbn)?.json).length) {
+      if (feedUrls((manifest ?? wbnManifest(wbn))?.json).length) {
         const rewrite = manifestRewriter(wbn);
         if (!rewrite) die("The manifest names an update feed, which a dev build can't follow, and it can't be changed in this bundle.");
         wbn = Buffer.from(rewrite((manifest) => {
@@ -1203,138 +431,6 @@ async function dev(target, opts) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-}
-
-// --- Server secrets (workers/cloud/apps/deployment/secrets.ts)
-
-/**
- * The server env of a Next.js app's .env files (all but NEXT_PUBLIC_*), read with the app's own @next/env, the loader
- * `next build` reads them with: the same files, lines and values (the shell's value for a name they hold wins, as in
- * Next). `file`: only that file.
- */
-function serverEnv(dir, file) {
-  let nextEnv;
-  try {
-    const require = createRequire(join(dir, "package.json"));
-    nextEnv = createRequire(require.resolve("next/package.json"))("@next/env");
-  } catch {
-    // Not a Next app: its .env file (or `file`), read as dotenv lines.
-    return dotenv(file ?? join(dir, ".env"));
-  }
-  // @next/env parses nothing in a process whose env a Next already loaded.
-  delete process.env.__NEXT_PROCESSED_ENV;
-  let files;
-  if (file) {
-    if (!existsSync(file)) die(`No such file: ${file}`);
-    files = [{ path: file, contents: readFileSync(file, "utf8"), env: {} }];
-    nextEnv.processEnv(files, dir, console, true);
-  } else files = nextEnv.loadEnvConfig(dir, false).loadedEnvFiles;
-  // Highest priority first, as Next applies them.
-  const values = {};
-  for (const { env } of files) {
-    for (const [k, v] of Object.entries(env)) if (!k.startsWith("NEXT_PUBLIC_") && !(k in values)) values[k] = v;
-  }
-  return values;
-}
-
-/**
- * A .env file's values, for an app without Next.js: NAME=value lines, `export ` before the name allowed, a value in
- * single or double quotes as written (double quotes read \n as a newline), # comments and blank lines skipped.
- */
-function dotenv(file) {
-  if (!existsSync(file)) die(`No such file: ${file}. alto secrets reads the app's .env, or the file --env names.`);
-  const values = {};
-  for (const [i, raw] of readFileSync(file, "utf8").split(/\r?\n/).entries()) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(?:\s+#.*|\s*(.*))$/.exec(line);
-    if (!m) die(`${file}:${i + 1}: not NAME=value.`);
-    let value = m[2] ?? "";
-    // A # after a closing quote and a space starts a comment; one inside the quotes is the value's own.
-    value = value.replace(/^("(?:\\.|[^"\\])*"|'[^']*')\s+#.*$/, "$1");
-    if (/^"(.*)"$/.test(value)) value = value.slice(1, -1).replace(/\\n/g, "\n");
-    else if (/^'(.*)'$/.test(value)) value = value.slice(1, -1);
-    else value = value.replace(/\s+#.*$/, "");
-    if (!m[1].startsWith("NEXT_PUBLIC_")) values[m[1]] = value;
-  }
-  return values;
-}
-
-/**
- * Uploads the app server's env (workers/cloud/apps/deployment/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
- * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
- * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the Alto cloud;
- * for any other host (a personal one) name it. The cloud replaces what it had and answers which names that removed.
- * An env with no secret in it (a wrong file, only NEXT_PUBLIC_* names) is refused: --clear empties the set.
- */
-async function secrets(target, opts) {
-  const dir = pathArg(target);
-  if (opts.clear && opts.env) misuse("--clear sends no secret, so it takes no --env.", "secrets");
-  const values = opts.clear ? {} : serverEnv(dir, opts.env && resolve(dir, opts.env));
-  const key = opts.key && readKey(pathArg(opts.key));
-  if (key && opts.mint) die("alto secrets signs with --key or through --mint, not both.");
-  // The secrets are for the app's DID, its manifest's: never the key's by default when there is no build to read it from.
-  const built = findBuilt(dir);
-  if (!built && !(opts.did)) die(`alto secrets found no build of ${dir} to read the app's DID from its manifest: build it (alto pack ${target}), or name the DID with --did.`);
-  const declared = built ? declaredDid(wbnManifest(pack(built, true))) : undefined;
-  if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's alto.did is ${declared} but --did is ${opts.did}.`);
-  const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
-  if (!key && !parseDid(did)) die(`"${did}" is not a supported DID.`);
-  const cloud = (opts.cloud ?? signedInSite()).replace(/\/+$/, "");
-  const names = Object.keys(values);
-  if (!names.length && !opts.clear) {
-    die(`No secret to send for ${did}: ${opts.env ?? "the app's .env"} names none (NEXT_PUBLIC_* ones are public, so they are never sent). Each upload replaces the whole set, so this would remove every secret the app has at ${cloud}. Nothing was changed. To remove them all, pass --clear.`);
-  }
-  const mint = key ? undefined : mintFor(opts.mint, cloud);
-  const b64 = (b) => Buffer.from(b).toString("base64url");
-  const text = Buffer.from(JSON.stringify(values));
-  const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), sha256: crypto.createHash("sha256").update(text).digest("hex") }));
-  const sig = key
-    ? b64(key.asymmetricKeyType === "ec" ? crypto.sign("sha384", payload, { key, dsaEncoding: "ieee-p1363" }) : crypto.sign(null, payload, key))
-    : await mintSecretsSig(payload, mint);
-  const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ payload: b64(payload), sig, values: b64(text) }),
-  }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
-  const answer = (await res.json().catch(() => null)) ?? {};
-  if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${answer.message ?? answer.error ?? ""}`);
-  serverLine(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
-  if (!Array.isArray(answer.removed)) console.log(`${cloud} doesn't say which secrets this removed: any it had that isn't set above is gone.`);
-  else if (answer.removed.length) serverLine(`Removed: ${answer.removed.join(", ")}.`);
-}
-
-/** The Alto cloud's two addresses. */
-const ALTO_CLOUD = [DEFAULT_SITE, OLD_SITE];
-
-/**
- * The Mint that signs: --mint (https, or http on this machine), else the Alto cloud's own when the secrets go there.
- * Never one inferred from another host: the sign-in goes to it.
- */
-function mintFor(flag, cloud) {
-  if (flag) {
-    const u = URL.parse(flag);
-    if (!u || !(u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)))) die(`--mint is an https origin, not ${flag}.`);
-    return u.origin;
-  }
-  const origin = URL.parse(cloud)?.origin;
-  if (ALTO_CLOUD.includes(origin)) {
-    // MINT_TOKEN goes to MINT_HOST alone (sign-client.ts), the same Mint at either address.
-    const token = process.env.MINT_TOKEN && URL.parse(MINT_HOST)?.origin;
-    return ALTO_CLOUD.includes(token) ? token : origin;
-  }
-  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the Alto cloud's is ${DEFAULT_SITE}).`);
-}
-
-/** The secrets' signature from the Mint at `mint`, with the key it holds for the app (apps/mint/cli/sign-client.ts). */
-async function mintSecretsSig(payload, mint) {
-  try {
-    return await signSecretsWithMint(payload, mint);
-  } catch (e) {
-    if (e instanceof SignedOut) die(`alto secrets without --key signs through Mint at ${mint}: sign in there first (alto login ${mint}), or pass --key.`);
-    if (e instanceof MintRefused && e.code === "not-held") die(`${e.message} Pass --key <keyfile> to sign with your own.`);
-    die(`Mint at ${mint} didn't sign the secrets: ${e.message}`);
-  }
 }
 
 const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -1415,8 +511,8 @@ function gitSetupFor(raw) {
   }
   if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_SITE}.`);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to Alto over https (or http to this machine).");
-  // The CLI that runs now, as git will run it: the script node started (this file is a module of it), by the install's
-  // own path, which every update keeps, not the folder of the release it is now (edition.ts), which a later one deletes.
+  // Give git the path to the CLI that Node started. installedDir finds the stable install path
+  // because a later update can delete the current release folder.
   const cli = installedDir(realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url)));
   const helper = `!${shellQuote(nodePath())} ${shellQuote(cli)} git-credential --origin ${shellQuote(u.origin)}`;
   const key = `credential.${u.origin}`;
@@ -1478,16 +574,43 @@ function gitSetup(target) {
 }
 
 export const devCommand = developerCommands({
-  push,
-  dev,
-  sign,
-  pack: packCmd,
-  publish,
-  promote,
-  prune,
-  keygen,
-  origin,
-  secrets,
-  "git-credential": gitCredential,
-  "git-setup": gitSetup,
+  push: [push, `<dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]
+             [--url <alto-url>] [--token <token>] [--no-build]`],
+  dev: [dev, `<dir> [--url <alto-url>] [--port <port>] [--no-build] [--no-open] [--json]
+             serve the app on this computer in dev mode, open the link it prints (Alto's /dev/run), and
+             rebuild on every change; the link is the only way a dev build opens, and only while this runs.
+             A manifest's did:web or did:plc runs as the dev key's did:key. --url: the Alto the link names
+             ($ALTO_URL, default https://alto-os.com). --port: another port than the folder's own.
+             --json: one JSON line per event ({"link"}, {"build"}, {"error"})`],
+  sign: [sign, `<dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn> | --in-place]
+             [--build <n>] [--no-build]
+             prints the file it wrote: <dir>.wbn for a folder; for app.wbn a second file beside it, app.signed.wbn,
+             app.wbn staying as it is (before Dec 27, 2026 it was overwritten). --in-place: overwrite it. --out:
+             the file to write
+             --build: the build, for a manifest with no alto.build and no update feed`],
+  pack: [packCmd, `<dir> [--out <file.wbn>] [--no-build]
+             an unsigned .wbn, for a site that embeds it (@alto-os/sdk)`],
+  publish: [publish, `<dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]
+                [--keep <n>] [--no-build]
+             a manifest without alto.build gets 1 + the highest build its feeds list`],
+  prune: [prune, `<dir|feed.json> --keep <n>
+             a feed keeps its newest n builds and those marked "pinned": true; the others' bundles go
+             unless another .json feed in the folder lists them`],
+  promote: [promote, `<dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]`],
+  keygen: [keygen, `[<keyfile>] [--did did:web:<host>[:path]]`],
+  origin: [origin, `<did> --parent <origin> [--sandbox <origin template>]
+             the app's origin in the page at <origin> that embeds it. A page that adds a salt (Alto does)
+             runs it on an origin only it knows: in Alto, App info shows it`],
+  secrets: [secrets, `<dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file> | --clear] [--cloud <Alto origin>]
+             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the Alto
+             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest
+             with the key it holds for the app (alto login): the Alto cloud's, or --mint's for another host.
+             Each upload replaces the app's whole set: a secret it doesn't name is removed. It says which
+             names it set and removed, never a value. With no secret to send it stops, and changes nothing;
+             --clear removes them all, reading no .env`],
+  "git-setup": [gitSetup, `[<Alto origin>]
+             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential:
+             sets credential.<Alto origin>.helper and .useHttpPath in your global Git config, nothing else`],
+  "git-credential": [gitCredential, `--origin <Alto origin> <get|store|erase>
+             git's credential helper (git runs it)`],
 });

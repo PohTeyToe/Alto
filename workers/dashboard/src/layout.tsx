@@ -60,7 +60,7 @@ import { accountNow, guestOf, useAccount } from "./account/session";
 import { useBrought } from "./apps/records/brought";
 import { isBrowseApp, isExploreApp } from "./apps/catalog/public-apps";
 import { storeRole } from "./apps/catalog/store-role";
-import { AppHost } from "./pages/app-view";
+import { AppHost } from "./shell/tabs/app-host";
 import { markOpened } from "./files/opening/pane-record";
 import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { withParam } from "./shell/tabs/navigation/location";
@@ -134,7 +134,7 @@ export function Layout() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Alto Desktop's own part is over this tab, the corner Alto's face is in too: it is in the header there.
+  // Alto Desktop's own part is over this tab, the corner Alto's eyes are in too: the assistant's button is in the header there.
   const thisMac = onThisMac(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -143,7 +143,7 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  // The sidebar is the person's assistant, which its face opens, in the corner of the shell's pages.
+  // The sidebar is the person's assistant, which Alto's eyes open, in the corner of the shell's pages.
   const assistant = useAssistant();
   const sidebar = useSidebar();
   const picked = pickedApp(assistant);
@@ -471,7 +471,7 @@ export function Layout() {
         {/* The sidebar that goes places is the window's start, from its top to its foot. The header is the top of what is beside it, over the page and the panels that open at its end, the assistant's last. */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
-        {/* What a phone's open menu covers (`nav.sheet`) is inert, all of it: these tabs, the page and its panels, the chat and its face. The header isn't: its button closes the menu. */}
+        {/* What a phone's open menu covers (`nav.sheet`) is inert, all of it: these tabs, the page and its panels, the chat and Alto's eyes. The header isn't: its button closes the menu. */}
         <div className="contents" inert={nav.sheet}>
           {allTabs && <AllTabs ref={zoom} tabs={tabs} front={active} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
         </div>

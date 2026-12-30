@@ -4,22 +4,22 @@ import { movePin } from "../../shell/sidebar/pinned";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, listLiveFiles, owned, putLiveFile, getLiveFile } from "./records";
 
 /** Keeps which of an app's files here is its home file on `host`, as the host just said (`home`: its LiveWorker; none there when undefined). */
-export const rememberHome = (did: string, host: string, home: string | undefined) => rememberHomes(host, new Map([[did, home]]));
+export const rememberHome = (did: string, host: string, home: string | undefined, current?: () => boolean) => rememberHomes(host, new Map([[did, home]]), current);
 
-export async function rememberHomes(host: string, homes: ReadonlyMap<string, string | undefined>): Promise<void> {
+export async function rememberHomes(host: string, homes: ReadonlyMap<string, string | undefined>, current = () => true): Promise<void> {
   const changed = (g: LiveFile) => homes.has(g.did) && !!g.actor && parseLiveWorkerId(g.actor)?.host === host && !!g.home !== (g.actor === homes.get(g.did));
   const changes = (await listLiveFiles()).filter(changed);
-  if (!changes.length) return;
+  if (!changes.length || !current()) return;
   const files = await store("readwrite", LIVE_FILES);
-  await Promise.all([
-    done(files.transaction),
-    ...changes.map(async (was) => {
-      const g = (await req(files.get(was.id))) as LiveFile | undefined;
-      if (!g || g.actor !== was.actor || g.did !== was.did || g.of !== was.of || !changed(g)) return;
-      const { home: _was, ...rest } = g;
-      files.put(g.actor === homes.get(g.did) ? { ...rest, home: true } : rest);
-    }),
-  ]);
+  const rows = await Promise.all(changes.map((g) => req(files.get(g.id)) as Promise<LiveFile | undefined>));
+  if (!current()) return;
+  for (const [i, g] of rows.entries()) {
+    const was = changes[i]!;
+    if (!g || g.actor !== was.actor || g.did !== was.did || g.of !== was.of || !changed(g)) continue;
+    const { home: _was, ...rest } = g;
+    files.put(g.actor === homes.get(g.did) ? { ...rest, home: true } : rest);
+  }
+  await done(files.transaction);
   invalidateLiveFilesCache();
 }
 
@@ -27,15 +27,19 @@ export async function rememberHomes(host: string, homes: ReadonlyMap<string, str
 const HOST_APPS = "host-apps";
 export const appsOnHosts = async () => ((await req((await store("readonly", META)).get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
 
-/** Keeps what `host` just listed: every app with files there, or (`did`) whether that one has any, on a host that listed them all before. */
-export async function noteHostApps(host: string, listed: Iterable<string> | { did: string; any: boolean }): Promise<void> {
+/** An incomplete listing cannot establish which other apps have no files here. */
+export async function noteHostApps(host: string, known: ReadonlyMap<string, boolean>, complete: boolean, current: () => boolean): Promise<void> {
   const s = await store("readwrite", META);
   const all = ((await req(s.get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
   const had = all[host];
-  let now: string[] | undefined;
-  if (!("did" in listed)) now = [...new Set(listed)].sort();
-  else if (had && had.includes(listed.did) !== listed.any) now = listed.any ? [...had, listed.did].sort() : had.filter((d) => d !== listed.did);
-  if (now && now.join() !== had?.join()) await committed(s.put({ ...all, [host]: now }, HOST_APPS));
+  if (!current() || (!complete && !had)) return;
+  const apps = new Set(complete ? [] : had);
+  for (const [did, any] of known) {
+    if (any) apps.add(did);
+    else apps.delete(did);
+  }
+  const now = [...apps].sort();
+  if (now.join() !== had?.join()) await committed(s.put({ ...all, [host]: now }, HOST_APPS));
 }
 
 /**

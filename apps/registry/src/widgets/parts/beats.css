@@ -1,0 +1,117 @@
+.beats {
+  --beat: #f2603c;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  padding: 24px 28px;
+}
+.beats > header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.beats h3 {
+  flex: 1;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.beats-grid {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 6px;
+  min-height: 0;
+  touch-action: pan-y;
+  user-select: none;
+}
+.beats-grid > div {
+  display: grid;
+  grid-template-columns: 56px repeat(16, minmax(0, 1fr));
+  gap: 6px;
+}
+.beats-grid span {
+  align-self: center;
+  color: var(--ink-2);
+}
+.beats-grid button {
+  border-radius: 10px;
+  background: var(--track);
+  transition:
+    background-color 200ms ease-out,
+    scale 260ms cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+/* The first of each four, a little darker: where the beat is. */
+.beats-grid button:nth-of-type(4n + 1) {
+  background: var(--press);
+}
+.beats-grid button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--beat) 22%, var(--track));
+}
+.beats-grid button[data-now] {
+  background: color-mix(in srgb, var(--ink) 16%, var(--track));
+}
+.beats-grid button[aria-pressed="true"] {
+  background: var(--beat);
+}
+.beats-grid button[aria-pressed="true"][data-now] {
+  background: color-mix(in srgb, var(--beat), #ffffff 34%);
+  scale: 1.1;
+  transition-duration: 0ms;
+}
+.beats > footer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.beats-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--beat);
+  color: #ffffff;
+  transition: scale 150ms ease-out;
+}
+.beats-play:is(:hover, :focus-visible) {
+  scale: 1.06;
+}
+.beats-wave {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  color: var(--ink-4);
+}
+.beats-wave[data-on] {
+  color: var(--beat);
+}
+.beats-tempo {
+  flex: 0 1 220px;
+}
+@container (max-width: 700px) {
+  .beats {
+    gap: 16px;
+    padding: 18px 16px;
+  }
+  .beats-grid > div {
+    grid-template-rows: 18px minmax(0, 1fr);
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .beats-grid span {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+  .beats-grid button {
+    border-radius: 5px;
+  }
+  .beats > footer {
+    gap: 12px;
+  }
+  .beats-tempo {
+    flex: 0 0 132px;
+  }
+}

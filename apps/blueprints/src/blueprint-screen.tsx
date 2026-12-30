@@ -7,6 +7,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { History } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
+import { MAX_NOTE } from "../shared/limits";
 import type { Proposal } from "../backend/src/schema";
 import { Constraints } from "./constraints";
 import { render } from "./markdown";
@@ -87,7 +88,7 @@ const reject = (p: Proposal, note: string) => act(p, "reject", { revision: p.rev
 
 function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolean }) {
   const label = field.kind === "comment" ? `What should change? It goes back to ${p.by}.` : "Why not? (optional)";
-  const ready = !busy && field.text.trim().length <= 4000 && (field.kind === "reject" || !!field.text.trim());
+  const ready = !busy && field.text.trim().length <= MAX_NOTE && (field.kind === "reject" || !!field.text.trim());
   return (
     <form
       className="flex basis-full flex-col gap-2"
@@ -113,7 +114,7 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !commitFirst(e)) e.currentTarget.form?.requestSubmit();
         }}
       />
-      <TooLong text={field.text} most={4000} to="send it" />
+      <TooLong text={field.text} most={MAX_NOTE} to="send it" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={!ready} className="max-sm:flex-1">
           {busy ? (field.kind === "comment" ? "Sending back" : "Rejecting") : field.kind === "comment" ? "Send back" : "Reject"}

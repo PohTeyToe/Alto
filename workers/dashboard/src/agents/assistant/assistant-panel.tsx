@@ -222,7 +222,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     };
   }, [app?.id, signedOut, front, turn]);
 
-  // Asked as a tab's app is, as it comes into view (app-view.tsx).
+  // Asked as a tab's app is, as it comes into view (AppPane).
   useEffect(() => {
     if (open && app?.apis?.includes("notifications")) void requestPermission(app, "notifications");
     // eslint-disable-next-line react-hooks/exhaustive-deps

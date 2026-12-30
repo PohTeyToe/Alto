@@ -13,14 +13,17 @@ import type { ConnectionPolicy } from "../../../../cloud/integrations/connection
 import type { PushPolicy } from "../../../../cloud/push";
 import { resourceLoaded, type Clicked } from "../../account/account-resource";
 import { background } from "../../platform/browser/stale-chunks";
+import type { PERMISSIONS } from "../../../../../packages/app-bundle/src/swbn/permissions";
 
-export type AccountCap = "ai" | "github" | "atproto" | "notifications";
+type Rows = typeof PERMISSIONS;
+/** The permissions whose answers the account keeps. */
+export type AccountCap = { [K in keyof Rows]: Rows[K] extends { kept: "account" } ? K : never }[keyof Rows];
 type Policy = AiDecision | ConnectionPolicy | PushPolicy;
 
 /**
  * `at`: when the person made the change, on this device's clock. It goes with this device's clock as it is sent, and
  * the cloud compares times only on its own clock: the change's age on this one, taken from the cloud's now
- * (workers/cloud/shell-entry.ts decidedAt). So a clock that runs ahead or behind doesn't change which decision wins.
+ * by `decidedAt`. So a clock that runs ahead or behind doesn't change which decision wins.
  * `error`: why the last try failed; `refused`: the account answered it with a no, rather than being out of reach.
  */
 export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; /** Its place among this device's decisions. */ seq?: number; error?: string; refused?: boolean } & (
@@ -122,6 +125,7 @@ async function accountPart(cap: AccountCap): Promise<{
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
+  // A provider's. A new kind the account keeps gets a part of its own above: takePolicy and pushPolicy take providers alone.
   const m = await import("../../account/connections/connections-account");
   return {
     take: (did, policy, as) => m.takePolicy(as, cap, did, policy as ConnectionPolicy | null),

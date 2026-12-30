@@ -30,16 +30,19 @@ import type { R2BucketLike } from "../../platform/config";
 /** Runs one statement and returns its rows (empty for a write). */
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 
+type MigratingBlob = Pick<BlobInfo, "key" | "parts" | "size">;
+
 /** Where the bytes go: named objects, written whole. The host scopes the names to one LiveWorker. */
 export interface BlobObjects {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
   /**
-   * Optional: moves bytes kept in an older layout, given every blob the index holds. Blobs runs it before its first
-   * use of the store, and again on the next use if it threw.
+   * Moves bytes from an older layout before the store's first use. Blobs passes only blobs whose current first
+   * part is `<key>/0`, leaving out replacements that use another name. It passes an empty list when none qualify
+   * so the store can still clean up. If `migrate` throws, Blobs retries on the next use.
    */
-  migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
+  migrate?(blobs: MigratingBlob[]): Promise<void>;
 }
 
 export const BLOB_LIMITS = {
@@ -242,7 +245,12 @@ export class Blobs {
   #readied?: Promise<void>;
   #ready(): Promise<void> {
     this.#readied ??= (async () => {
-      await this.#objects.migrate?.(this.#exec(`SELECT key, parts, size FROM blobs`) as { key: string; parts: number; size: number }[]);
+      if (this.#objects.migrate) {
+        const blobs = this.#exec(
+          `SELECT key, parts, size FROM blobs LEFT JOIN blob_first USING (key, at) WHERE name IS NULL OR name = key || '/0'`,
+        ) as MigratingBlob[];
+        await this.#objects.migrate(blobs);
+      }
       this.#atomic(() => {
         for (const f of this.#exec(`SELECT f.key, f.name ${STALE_FIRSTS}`)) {
           this.#trash(f.key as string, [f.name as string]);

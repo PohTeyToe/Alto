@@ -1,7 +1,7 @@
 import { ROLE_HEADER, isPlatformHeader, isProxyHeader } from "../../../packages/protocol/src/cloud-headers";
 import type { InstanceTarget } from "../routing";
 import { parseLiveWorkerId, type Role } from "../../../packages/protocol/src/live-workers";
-import { readJson, readRequestCapped } from "../platform/bodies";
+import { cappedStream, readJson, readRequestCapped } from "../platform/bodies";
 import type { RoleName } from "../../../packages/app-bundle/src/app-roles";
 import { fail } from "../answers";
 import { AGENT_REFUSED } from "../names";
@@ -43,6 +43,38 @@ export function zone(tz: unknown): string | undefined {
 export async function bodyBytes(request: Request): Promise<BodyInit | null | undefined> {
   if (request.body === null) return null;
   return await readRequestCapped(request, LIMITS.requestBytes);
+}
+
+/**
+ * A body to stream into the facet, cut at `limit` by cappedStream. Returns "over" if Content-Length already
+ * exceeds it. Attach the facet before sending the stream because a retry cannot send the same stream twice.
+ */
+export async function bodyStream(request: Request, limit: number, attach: () => Promise<unknown>): Promise<ReturnType<typeof cappedStream> | null | "over"> {
+  if (Number(request.headers.get("content-length")) > limit) return "over";
+  if (!request.body) return null;
+  const capped = cappedStream(request.body, limit);
+  await attach();
+  return capped;
+}
+
+/** Send bytes or a stream to the facet. If the stream exceeded its limit, drain the rest and return "over". */
+export async function fetchWithBody(body: BodyInit | ReturnType<typeof cappedStream> | null, send: (init: BodyInit | null) => Promise<Response>): Promise<Response | "over"> {
+  const capped = body && typeof body === "object" && "over" in body ? body : undefined;
+  const init = capped ? capped.stream : (body as BodyInit | null);
+  let res: Response;
+  try {
+    res = appAnswer(await send(init));
+  } catch (e) {
+    await capped?.rest();
+    if (capped?.over()) return "over";
+    throw e;
+  }
+  if (capped?.over()) {
+    await res.body?.cancel().catch(() => {});
+    await capped.rest();
+    return "over";
+  }
+  return res;
 }
 
 /** What AppEntry tells the supervisor about a request it verified. */

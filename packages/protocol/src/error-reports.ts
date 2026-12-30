@@ -74,7 +74,7 @@ const OLD_SHELL_APP = "appos-shell";
 export const urlAppReportId = (base: string, label: string): string => `${new URL(base).origin}#${label}`;
 const URL_APP_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?#[a-z2-7]{52}$/;
 /** True for an app as a report may name it: a DID, an app from a URL's urlAppReportId, or SHELL_APP. */
-export const isReportApp = (app: unknown): app is string =>
+const isReportApp = (app: unknown): app is string =>
   typeof app === "string" && (app === SHELL_APP || app === OLD_SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
 export const MAX_REPORTS = 20;
 const MAX_CODE = 60;
@@ -178,6 +178,20 @@ export function readErrorReports(body: unknown): ErrorReport[] | undefined {
 
 type Refused = { refused: { code: string; message: string; status: number } };
 
+const refuse = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
+
+export function reportBody(raw: Uint8Array, guest = false): { app: unknown; body: unknown; version: unknown } | Refused {
+  let body: { app?: unknown; version?: unknown } | null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
+  } catch {
+    return refuse("bad-request", "Send JSON.");
+  }
+  const app = body?.app;
+  if (guest ? app !== SHELL_APP : !isReportApp(app)) return refuse("bad-app", guest ? `Signed out, only "${SHELL_APP}" reports.` : `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`);
+  return { app, body, version: body?.version };
+}
+
 /**
  * A POST of error reports (`raw`: its body, undefined past MAX_REPORTS_BYTES), checked: one client-error line's fields
  * per report, or why it's refused. The cloud's /api/cloud/error-reports (signed in) and the alto Worker's guest path
@@ -185,23 +199,17 @@ type Refused = { refused: { code: string; message: string; status: number } };
  * error's name of ERROR_NAMES or its word of ERROR_WORDS (each else "other"), the shell's build and a count, and marks it guest) both log these.
  */
 export function errorReportLines(raw: Uint8Array | undefined, guest = false): { lines: Record<string, unknown>[] } | Refused {
-  const no = (code: string, message: string, status = 400): Refused => ({ refused: { code, message, status } });
-  if (!raw) return no("too-big", `Error reports are capped at ${MAX_REPORTS_BYTES / 1024} KB a request.`, 413);
-  let body: { app?: unknown; version?: unknown } | null;
-  try {
-    body = JSON.parse(new TextDecoder().decode(raw)) as typeof body;
-  } catch {
-    return no("bad-request", "Send JSON.");
-  }
-  const app = body?.app;
-  if (guest ? app !== SHELL_APP : !isReportApp(app)) return no("bad-app", guest ? `Signed out, only "${SHELL_APP}" reports.` : `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`);
+  if (!raw) return refuse("too-big", `Error reports are capped at ${MAX_REPORTS_BYTES / 1024} KB a request.`, 413);
+  const result = reportBody(raw, guest);
+  if ("refused" in result) return result;
+  const { app, body, version: rawVersion } = result;
   const reports = readErrorReports(body);
-  if (!reports) return no("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`);
-  const version = reportVersion(body?.version);
+  if (!reports) return refuse("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`);
+  const version = reportVersion(rawVersion);
   // A guest's are anyone's to send: a code, an error's name and a count only, no text and no path, so nothing of theirs
   // is read as words. A tab from before guestReport sends the whole message: only the name is taken from it.
   if (guest) {
-    const build = typeof body?.version === "string" && SHELL_BUILD.test(body.version) ? body.version : undefined;
+    const build = typeof rawVersion === "string" && SHELL_BUILD.test(rawVersion) ? rawVersion : undefined;
     return { lines: reports.map((r) => ({ app, ...(build && { version: build }), guest: true, code: isShellCode(r.code) ? r.code : "other", name: nameIn(r.message), count: r.count })) };
   }
   return { lines: reports.map((r) => ({ app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count })) };

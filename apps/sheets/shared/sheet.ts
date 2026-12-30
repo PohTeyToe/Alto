@@ -118,6 +118,21 @@ export function bounds(keys: Iterable<string>): Range | undefined {
 
 // --- Changes -----------------------------------------------------------------------------------------------------
 
+const codePointWidth = (code: number) => (code > 0xffff ? 2 : 1);
+
+/**
+ * Count Unicode code points without making an array of a whole input, which may be too long. A formula's function counts
+ * only a text that is charged to its run: one it was given (Run's `at`), or one it made, through counted().
+ */
+function characters(text: string): number {
+  if (text.length < 2) return text.length;
+  const first = text.search(/[\uD800-\uDBFF]/);
+  if (first < 0) return text.length;
+  let count = first;
+  for (let i = first; i < text.length; i += codePointWidth(text.codePointAt(i)!)) count++;
+  return count;
+}
+
 /** The cell a change leaves, or undefined when it leaves nothing (no input, no bold, no format). */
 export function merged(cell: Cell | undefined, change: Change): Cell | undefined {
   const input = change.input ?? cell?.input ?? "";
@@ -145,6 +160,7 @@ export function checkChanges(cells: Cells, raw: unknown, expected?: Snapshot): {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { changes, problems: ['Send the cells as an object by address: { "A1": "Name", "B2": "=SUM(B3:B9)" }.'] };
   }
+  let total = 0;
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     const p = parseAddr(key);
     if (!p) {
@@ -189,13 +205,24 @@ export function checkChanges(cells: Cells, raw: unknown, expected?: Snapshot): {
       problems.push(`${at}: write a cell as its input (text, a number, true or false) or as { input, bold, format }.`);
       continue;
     }
-    if (change.input !== undefined && change.input.length > MAX_INPUT) problems.push(`${at}: a cell holds at most ${MAX_INPUT} characters; this is ${change.input.length}.`);
+    if (change.input !== undefined) {
+      const length = characters(change.input);
+      if (length > MAX_INPUT)
+        problems.push(`${at}: a cell holds at most ${MAX_INPUT} characters; this is ${length}.`);
+      // Two keys in one write (A1 and $A$1) can name the same cell.
+      total += length - characters(changes[at]?.input ?? "");
+    }
     changes[at] = { ...changes[at], ...change };
   }
-  let total = 0;
-  for (const [key, cell] of Object.entries(cells)) total += (changes[key]?.input ?? cell.input).length;
-  for (const [key, change] of Object.entries(changes)) if (!cells[key]) total += change.input?.length ?? 0;
-  if (total > MAX_CHARS) problems.push(`A sheet holds at most ${MAX_CHARS} characters in all its cells; this would make it ${total}. Clear some cells first.`);
+  // Each code point takes at least one UTF-16 unit. Most writes needn't scan the text already on the sheet.
+  const kept = Object.keys(cells).filter((key) => changes[key]?.input === undefined);
+  if (kept.reduce((size, key) => size + cells[key]!.input.length, total) > MAX_CHARS) {
+    for (const key of kept) total += characters(cells[key]!.input);
+    if (total > MAX_CHARS)
+      problems.push(
+        `A sheet holds at most ${MAX_CHARS} characters in all its cells; this would make it ${total}. Clear some cells first.`,
+      );
+  }
   return { changes, problems };
 }
 
@@ -256,9 +283,10 @@ export function shiftDecimal(n: number, places: number): number {
 export function parseNumber(text: string): number | undefined {
   const m = /^([+-]?)(\$?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?(%?)$/.exec(text.trim());
   if (!m) return undefined;
-  let n = Number(m[3]!.replaceAll(",", "") + (m[4] ?? ""));
+  // Apply the percent scale before conversion so 1e+310% fits as 1e+308.
+  const exponent = m[5] ? `e${BigInt(m[4]?.slice(1) ?? 0) - 2n}` : (m[4] ?? "");
+  const n = Number(m[3]!.replaceAll(",", "") + exponent);
   if (!Number.isFinite(n)) return undefined;
-  if (m[5]) n = shiftDecimal(n, -2);
   return m[1] === "-" ? -n : n;
 }
 
@@ -688,17 +716,20 @@ export function movingRows(cells: Cells, at: number, count: number): { changes: 
   }
   const what = count > 0 ? `insert ${count === 1 ? "the row" : "the rows"}` : `delete ${count === -1 ? "the row" : "the rows"}`;
   const next: Cells = {};
+  let total = 0;
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
     if (!p || (count < 0 && p.r >= at && p.r < at - count)) continue;
     const input = rowsMoved(cell.input, at, count);
     // A formula gets longer when its references do (B9 to B10, a deleted cell to #REF!): said here, as what stops the rows.
-    if (input.length > MAX_INPUT)
-      return { problem: `Can't ${what}: the formula in ${key} would grow to ${input.length} characters as its references move, and a cell holds at most ${MAX_INPUT}. Shorten that formula first.` };
+    const length = characters(input);
+    if (length > MAX_INPUT)
+      return {
+        problem: `Can't ${what}: the formula in ${key} would grow to ${length} characters as its references move, and a cell holds at most ${MAX_INPUT}. Shorten that formula first.`,
+      };
+    total += length;
     next[addr(p.r >= at ? p.r + count : p.r, p.c)] = { ...cell, input };
   }
-  let total = 0;
-  for (const cell of Object.values(next)) total += cell.input.length;
   if (total > MAX_CHARS)
     return { problem: `Can't ${what}: with the formulas' references moved the sheet would hold ${total} characters, and it holds at most ${MAX_CHARS}. Clear some cells first.` };
   const changes: Changes = {};
@@ -975,6 +1006,20 @@ function toBool(v: Value): boolean | SheetError {
   return new SheetError("#VALUE!", `“${v}” is text, where TRUE or FALSE goes.`);
 }
 
+/**
+ * The lowercase letters that share a one-letter uppercase with another one, each with that other: µ with μ, ς with σ.
+ * They are all of those (Unicode 18), but for ı, which stays apart from i. A letter whose uppercase is several letters
+ * (ß, U+0390) stays apart from any other with that uppercase.
+ */
+const FOLDS = [..."µſ\u0345ςϐϑϕϖϰϱϵ\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88ẛ\u1fbe"].map((letter) => [letter, letter.toUpperCase().toLowerCase()] as const);
+const FOLDABLE = new RegExp(`[${FOLDS.map(([letter]) => letter).join("")}]`);
+
+/** `text` as comparisons see it, case aside. ß isn't SS. In native passes over the whole text: MAX_WORK's price for text counts on it. */
+function caseKey(text: string) {
+  const lower = text.toLowerCase();
+  return FOLDABLE.test(lower) ? FOLDS.reduce((key, [letter, fold]) => key.replaceAll(letter, fold), lower) : lower;
+}
+
 /** Comparison as spreadsheets do it: numbers before text before TRUE and FALSE; text case aside; nothing as 0 or "". */
 function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): number {
   const blank = (other: Exclude<Value, SheetError>) => (typeof other === "string" ? "" : typeof other === "boolean" ? false : 0);
@@ -983,7 +1028,7 @@ function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): 
   const rank = (v: number | string | boolean) => (typeof v === "number" ? 0 : typeof v === "string" ? 1 : 2);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
   if (typeof x === "string") {
-    const [p, q] = [x.toLowerCase(), (y as string).toLowerCase()];
+    const [p, q] = [caseKey(x), caseKey(y as string)];
     return p < q ? -1 : p > q ? 1 : 0;
   }
   return Number(x) - Number(y);
@@ -1026,20 +1071,33 @@ const ARITY: Record<string, [number, number]> = {
 
 /**
  * The work one evaluate() does at most: a step for each cell a function reads in a range, and for each formula a
- * range holds when it works out what reads what. Past it, the formulas still to compute show #CALC!, so a sheet of
- * many big ranges can't keep the page or the LiveWorker busy. The same function over the same range (=SUM(A:F) in
- * every row) counts once: its result is kept for the rest of the run.
+ * range holds when it works out what reads what, and one for each 32 characters of the texts formulas take and
+ * criteria go through. Past it, the formulas still to compute show #CALC!, so a sheet of many big ranges or long texts
+ * can't keep the page or the LiveWorker busy. The same function over the same range (=SUM(A:F) in every row) counts
+ * once: its result is kept for the rest of the run. So is each text as criteria compare it (folded()).
  */
 export const MAX_WORK = 2_000_000;
 
 class Exhausted extends Error {}
 
-/** One evaluate(): each cell's value so far, where the cells are, the results kept, and the work done. */
-type Run = { at: (r: number, c: number) => Value; rows: Columns; kept: Map<string, Value>; work: number };
+type Read = (r: number, c: number) => Value;
+
+/**
+ * One evaluate(): each cell's value so far, read by `at`, which counts the text it gives, or by `uncounted`, only for a
+ * function that passes over cells' text or counts it itself (folded()); where the cells are, the results kept, the texts
+ * criteria read (folded()), the branch each IF takes (ifBranch()), and the work done.
+ */
+type Run = { at: Read; uncounted: Read; rows: Columns; kept: Map<string, Value>; folded: Map<string, Folded>; branches: Map<Node[], Node>; work: number };
 
 function spend(run: Run, steps = 1) {
   run.work += steps;
   if (run.work > MAX_WORK) throw new Exhausted();
+}
+
+/** Counts going through `v` once, if it is text, and answers it. A short text costs nothing beside the step for its cell. */
+function counted<T extends Value>(v: T, run: Run): T {
+  if (typeof v === "string") spend(run, Math.floor(v.length / 32));
+  return v;
 }
 
 /** SUMIF's cells to add: as many as it looks in, from the top left of the ones it's given (as other spreadsheets do). */
@@ -1056,24 +1114,57 @@ const areaOf = (n: Node): Range | undefined => (n.k === "range" ? n.g : n.k === 
 /** A sheet's computed values: every cell's, by address (nothing for an empty one). */
 export type Values = (key: string) => Value;
 
+/** A kept result must not retain the evaluator's temporary ranges and text caches. */
+function valuesOf(known: Value[], inputs: (string | undefined)[]) {
+  const valueAt = (r: number, c: number): Value => {
+    if (r < 0 || r >= MAX_ROWS || c < 0 || c >= MAX_COLS) return offSheet(r, c);
+    const i = r * MAX_COLS + c;
+    const v = known[i];
+    if (v !== undefined) return v;
+    const input = inputs[i];
+    // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
+    return input === undefined || isFormula(input) ? null : (known[i] = literal(input));
+  };
+  const byKey: Values = (key) => {
+    const p = parseAddr(key);
+    return p ? valueAt(p.r, p.c) : null;
+  };
+  return { valueAt, byKey };
+}
+
 /**
  * Computes each formula after the ones it reads, without recursing down long chains. Formulas that read each
  * other in a circle are #REF!, and so is whatever reads them. A range is a step of its own between a formula and
  * the formulas in it, so a range many formulas read is gone through once. At MAX_WORK it stops: what's left is #CALC!.
  */
 export function evaluate(cells: Cells): Values {
-  const values = new Map<string, Value>();
-  /** Each cell's value by its place (row × MAX_COLS + column) once known, and the inputs that aren't formulas, read when first asked. */
-  const known: Value[] = Array.from({ length: MAX_ROWS * MAX_COLS });
-  const inputs: (string | undefined)[] = Array.from({ length: MAX_ROWS * MAX_COLS });
+  return calculate(cells).byKey;
+}
+
+type Calculation = { byKey: Values; inputs: (string | undefined)[]; count: number };
+
+/** Reuse the result of the last set of inputs. A blank formatted cell still counts toward range work. */
+export function calculator() {
+  let last: Calculation | undefined;
+  return (cells: Cells) => (last = calculate(cells, last)).byKey;
+}
+
+function calculate(cells: Cells, previous?: Calculation): Calculation {
+  const inputs: (string | undefined)[] = [];
   const formulaAt: string[] = [];
+  let count = 0;
   for (const [key, cell] of Object.entries(cells)) {
     const p = parseAddr(key);
     if (!p) continue;
     const i = p.r * MAX_COLS + p.c;
+    if (previous && previous.inputs[i] !== cell.input) previous = undefined;
+    inputs[i] = cell.input;
+    count++;
     if (isFormula(cell.input)) formulaAt[i] = key;
-    else inputs[i] = cell.input;
   }
+  if (previous && count === previous.count) return previous;
+  const values = new Map<string, Value>();
+  const known: Value[] = Array.from({ length: MAX_ROWS * MAX_COLS });
   // Start in row order so write order can't change which formulas get #CALC!.
   const formulas = formulaAt.filter(Boolean);
   const withFormulas = new Columns(formulas);
@@ -1087,16 +1178,8 @@ export function evaluate(cells: Cells): Values {
   /** The ranges whose formulas all have their values. */
   const finished = new Set<string>();
 
-  const valueAt = (r: number, c: number): Value => {
-    if (r < 0 || r >= MAX_ROWS || c < 0 || c >= MAX_COLS) return offSheet(r, c);
-    const i = r * MAX_COLS + c;
-    const v = known[i];
-    if (v !== undefined) return v;
-    const input = inputs[i];
-    // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
-    return input === undefined ? null : (known[i] = literal(input));
-  };
-  const run: Run = { at: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), work: 0 };
+  const { valueAt, byKey } = valuesOf(known, inputs);
+  const run: Run = { at: (r, c) => counted(valueAt(r, c), run), uncounted: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), folded: new Map(), branches: new Map(), work: 0 };
 
   const rangeKey = (g: Range) => {
     const key = `:${g.r1},${g.c1},${g.r2},${g.c2}`;
@@ -1181,14 +1264,11 @@ export function evaluate(cells: Cells): Values {
     if (!(e instanceof Exhausted)) throw e;
     const stopped = new SheetError(
       "#CALC!",
-      `Sheets stopped calculating: this sheet's formulas read more than ${grouped(MAX_WORK, 0)} cells. Read smaller ranges (A2:A200, not A:A), or fewer.`,
+      `Sheets stopped calculating: this sheet's formulas read more than ${grouped(MAX_WORK, 0)} cells, or too much long text. Read smaller ranges (A2:A200, not A:A) or shorter texts, or fewer.`,
     );
     for (const key of formulas) if (!values.has(key)) settle(key, stopped);
   }
-  return (key: string) => {
-    const p = parseAddr(key);
-    return p ? valueAt(p.r, p.c) : null;
-  };
+  return { byKey, inputs, count };
 }
 
 /**
@@ -1293,11 +1373,11 @@ function scalar(n: Node, run: Run): Value {
       return v instanceof SheetError ? v : shiftDecimal(v, -2);
     }
     case "bin":
-      return binary(n.op, scalar(n.a, run), scalar(n.b, run));
+      return binary(n.op, scalar(n.a, run), scalar(n.b, run), run);
     case "call": {
       // Every cell it reads has its value by now (evaluate computes them first), so its result stands for the run.
       const key = keyOf(n);
-      if (key !== null && run.kept.has(key)) return run.kept.get(key)!;
+      if (key !== null && run.kept.has(key)) return counted(run.kept.get(key)!, run);
       const v = checkedResult(call(n.name, n.args, run));
       if (key !== null) run.kept.set(key, v);
       return v;
@@ -1305,15 +1385,19 @@ function scalar(n: Node, run: Run): Value {
   }
 }
 
-function joinText(a: string, b: string): string | SheetError {
-  if (a.length + b.length > MAX_INPUT) return new SheetError("#VALUE!", `A text result can have at most ${MAX_INPUT} characters. Join fewer cells.`);
-  return a + b;
-}
+const textTooLong = () =>
+  new SheetError(
+    "#VALUE!",
+    `A text result can have at most ${MAX_INPUT} characters. Join fewer cells.`,
+  );
 
-function binary(op: string, a: Value, b: Value): Value {
+function binary(op: string, a: Value, b: Value, run: Run): Value {
   if (a instanceof SheetError) return a;
   if (b instanceof SheetError) return b;
-  if (op === "&") return joinText(textOf(a), textOf(b));
+  if (op === "&") {
+    const text = textOf(a) + textOf(b);
+    return text.length > MAX_INPUT && characters(counted(text, run)) > MAX_INPUT ? textTooLong() : text;
+  }
   if (BINARY[op] === 1) {
     const d = compare(a, b);
     return op === "=" ? d === 0 : op === "<>" ? d !== 0 : op === "<" ? d < 0 : op === ">" ? d > 0 : op === "<=" ? d <= 0 : d >= 0;
@@ -1331,9 +1415,10 @@ function binary(op: string, a: Value, b: Value): Value {
 /**
  * Calls `see` with the values of an aggregate's arguments, until it answers an error: a valid reference's (a cell, a range)
  * as they are (`ref`), its empty cells left out, column by column or (`byRow`, as text joins them) row by row; any
- * other argument's, as computed. Answers the error that stopped it.
+ * other argument's, as computed. Answers the error that stopped it. `read` is run.uncounted for a `see` that passes
+ * over cells' text.
  */
-function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetError | void, byRow = false): SheetError | void {
+function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetError | void, { byRow = false, read = run.at } = {}): SheetError | void {
   for (const n of args) {
     let out: SheetError | void = undefined;
     if (n.k === "range") {
@@ -1342,13 +1427,13 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
       else if (!byRow)
         out = run.rows.each(g, (r, c) => {
           spend(run);
-          return see(run.at(r, c), true);
+          return see(read(r, c), true);
         });
       else {
         // Putting the cells in rows is work on all of them, even when the text is full after a few.
         const cells = run.rows.inRows(g);
         spend(run, cells.length);
-        for (const [r, c] of cells) if ((out = see(run.at(r, c), true))) break;
+        for (const [r, c] of cells) if ((out = see(read(r, c), true))) break;
       }
     } else out = see(scalar(n, run), n.k === "ref" && inRange(SHEET, n.r, n.c));
     if (out) return out;
@@ -1371,8 +1456,25 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
     const n = toNumber(v);
     if (n instanceof SheetError) return n;
     out.push(n);
-  }, byRow);
+  }, { byRow, read: run.uncounted });
   return stopped ?? out;
+}
+
+/** Neumaier summation keeps small amounts that would be rounded away before larger ones cancel. */
+class Sum {
+  #sum = 0;
+  #correction = 0;
+
+  add(n: number) {
+    const s = this.#sum;
+    const next = s + n;
+    if (Number.isFinite(next)) this.#correction += Math.abs(s) >= Math.abs(n) ? s - next + n : n - next + s;
+    this.#sum = next;
+  }
+
+  get value() {
+    return this.#sum + this.#correction;
+  }
 }
 
 /** What `payments`, one a period, are worth at `rate` a period, the first of them now; and how fast that changes with the rate. */
@@ -1487,19 +1589,31 @@ function irr(payments: number[], guess: number, run: Run): number | SheetError {
 function pmt(rate: number, periods: number, pv: number, fv: number, early: boolean): number | SheetError {
   if (periods === 0) return new SheetError("#NUM!", "PMT's second argument, the number of payments, can't be 0.");
   if (rate <= -1) return new SheetError("#NUM!", "PMT's rate is above -100% a period.");
-  if (rate === 0) return -(pv + fv) / periods;
+  const total = pv + fv;
+  if (rate === 0) return Number.isFinite(total) ? -total / periods : -pv / periods - fv / periods;
   // (1 + rate) ^ periods, and that less 1, exact for a small rate too.
   const power = periods * Math.log1p(rate);
   const growth = Math.expm1(power);
   // Two ways to write the same: the first holds for a growth of any size, the second loses nothing where it is small.
-  const each = growth > 1 ? pv + (pv + fv) / growth : (pv * Math.exp(power) + fv) / growth;
-  return (-each * rate) / (early ? 1 + rate : 1);
+  const each = growth > 1 ? pv + total / growth : (pv * Math.exp(power) + fv) / growth;
+  const timing = early ? 1 + rate : 1;
+  const payment = (-each * rate) / timing;
+  if (Number.isFinite(payment)) return payment;
+  // The balance or its quotient by growth can overflow even when the payment fits.
+  // Apply the rate to each coefficient first, using exp(x) / expm1(x) = -1 / expm1(-x).
+  const adjusted = rate / timing;
+  const scale = Math.max(Math.abs(pv), Math.abs(fv));
+  return ((pv / scale) * (adjusted / Math.expm1(-power)) - (fv / scale) * (adjusted / growth)) * scale;
 }
 
+/** The branch an IF takes, worked out once a run: walk() asks for it, and so does each IF whose condition this one is in. */
 function ifBranch(args: Node[], run: Run): Node {
+  const had = run.branches.get(args);
+  if (had) return had;
   const test = toBool(scalar(args[0]!, run));
-  if (test instanceof SheetError) return { k: "err", v: test };
-  return test ? args[1]! : (args[2] ?? { k: "bool", v: false });
+  const branch: Node = test instanceof SheetError ? { k: "err", v: test } : test ? args[1]! : (args[2] ?? { k: "bool", v: false });
+  run.branches.set(args, branch);
+  return branch;
 }
 
 /** The longest criterion SUMIF and COUNTIF take, in characters, as in other spreadsheets. */
@@ -1514,7 +1628,8 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
   let op = "=";
   let operand: Exclude<Value, SheetError> = want ?? 0;
   if (typeof want === "string") {
-    if (want.length > MAX_CRITERION) return new SheetError("#VALUE!", `A criterion has at most ${MAX_CRITERION} characters; this one has ${want.length}.`);
+    const length = characters(want);
+    if (length > MAX_CRITERION) return new SheetError("#VALUE!", `A criterion has at most ${MAX_CRITERION} characters; this one has ${length}.`);
     const m = /^(<=|>=|<>|=|<|>)?([\s\S]*)$/.exec(want)!;
     op = m[1] ?? "=";
     const word = m[2]!.trim().toUpperCase();
@@ -1526,27 +1641,31 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
     const n = Number(operand);
     return (v) => (typeof v === kind ? holds(Number(v) - n) : op === "<>");
   }
-  const text = operand.toLowerCase();
   if (op === "=" || op === "<>") {
+    const text = caseKey(operand);
     if (text === "") return (v) => (v === null || v === "") === (op === "=");
     const pattern = /[*?~]/.test(text) ? wildcards(text) : undefined;
     const equal = (v: Value) => {
       if (typeof v !== "string") return false;
-      if (!pattern) return v.toLowerCase() === text;
-      const [matched, steps] = matches(pattern, v.toLowerCase());
+      const cell = folded(v, run);
+      if (!pattern) return cell.key === text;
+      const [matched, steps] = matches(pattern, cell);
       spend(run, Math.ceil(steps / 32));
       return matched;
     };
     return op === "=" ? equal : (v) => !equal(v);
   }
-  return (v) => typeof v === "string" && v !== "" && holds(compare(v, operand));
+  const text = caseKey(operand);
+  return (v) => {
+    if (typeof v !== "string" || v === "") return false;
+    const { key } = folded(v, run);
+    return holds(key < text ? -1 : key > text ? 1 : 0);
+  };
 }
 
 /** Negative numbers distinguish the two wildcards from literal code points, even for ~* and ~?. */
 const STAR = -1;
 const ANY_CHAR = -2;
-
-const codePointWidth = (code: number) => (code > 0xffff ? 2 : 1);
 
 function wildcards(text: string): number[] {
   const out: number[] = [];
@@ -1560,26 +1679,54 @@ function wildcards(text: string): number[] {
   return out;
 }
 
-/** Whether `text` matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
-function matches(pattern: number[], text: string): [boolean, number] {
+/** A text as criteria compare it (caseKey), and where lowercasing changed its length, the width of each source character in `key`. */
+type Folded = { key: string; widths?: Uint8Array };
+
+/** `text` folded, once a run however many criteria read it. */
+function folded(text: string, run: Run): Folded {
+  let out = run.folded.get(text);
+  if (out) return out;
+  const key = caseKey(counted(text, run));
+  // Lowercasing can expand one character (İ becomes i plus a dot). A wildcard can start only at a source character boundary.
+  let widths: Uint8Array | undefined;
+  if (key.length !== text.length) {
+    // Character by character is slower than the pass counted above, and the widths are kept.
+    spend(run, Math.ceil(text.length / 2));
+    widths = new Uint8Array(key.length);
+    let i = 0;
+    for (const ch of text) {
+      const width = caseKey(ch).length;
+      widths[i] = width;
+      i += width;
+    }
+  }
+  out = { key, widths };
+  run.folded.set(text, out);
+  return out;
+}
+
+/** Whether a text matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
+function matches(pattern: number[], { key, widths }: Folded): [boolean, number] {
+  const widthAt = (i: number) => widths?.[i] ?? codePointWidth(key.codePointAt(i)!);
   let [t, p, star, back, steps] = [0, 0, -1, 0, 0];
-  while (t < text.length) {
+  while (t < key.length) {
     steps++;
     if (p < pattern.length) {
       const token = pattern[p]!;
-      if (token === STAR) {
+      if (token === STAR && widthAt(t)) {
         [star, back, p] = [p, t, p + 1];
         continue;
       }
-      const code = text.codePointAt(t)!;
-      if (token === code || token === ANY_CHAR) {
-        t += codePointWidth(code);
+      const code = key.codePointAt(t)!;
+      const width = token === ANY_CHAR ? widthAt(t) : token === code ? codePointWidth(code) : 0;
+      if (width) {
+        t += width;
         p++;
         continue;
       }
     }
     if (star < 0) return [false, steps];
-    back += codePointWidth(text.codePointAt(back)!);
+    back += widthAt(back);
     [p, t] = [star + 1, back];
   }
   while (pattern[p] === STAR) p++;
@@ -1606,8 +1753,16 @@ function call(name: string, args: Node[], run: Run): Value {
     case "MAX": {
       const ns = numbers(args, run);
       if (ns instanceof SheetError) return ns;
-      if (name === "SUM") return ns.reduce((s, n) => s + n, 0);
-      if (name === "AVERAGE") return ns.length ? ns.reduce((s, n) => s + n, 0) / ns.length : new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
+      if (name === "SUM" || name === "AVERAGE") {
+        const sum = new Sum();
+        for (const n of ns) sum.add(n);
+        if (name === "SUM") return sum.value;
+        if (!ns.length) return new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
+        if (Number.isFinite(sum.value)) return sum.value / ns.length;
+        // The sum can overflow even when the mean fits. Scale each number to at most one in magnitude.
+        const scale = ns.reduce((largest, n) => Math.max(largest, Math.abs(n)), 0);
+        return (ns.reduce((s, n) => s + n / scale, 0) / ns.length) * scale;
+      }
       if (!ns.length) return 0;
       return ns.reduce((best, n) => (name === "MIN" ? Math.min(best, n) : Math.max(best, n)));
     }
@@ -1616,7 +1771,7 @@ function call(name: string, args: Node[], run: Run): Value {
       const stopped = eachArg(args, run, (v, ref) => {
         if (!ref && v instanceof SheetError && v.code === "#REF!") return v;
         if (typeof v === "number" || (!ref && typeof v === "boolean") || (!ref && typeof v === "string" && parseNumber(v) !== undefined)) count++;
-      });
+      }, { read: run.uncounted });
       return stopped ?? count;
     }
     case "SUMIF":
@@ -1639,20 +1794,20 @@ function call(name: string, args: Node[], run: Run): Value {
         run.rows.each(looked, (r, c) => {
           spend(run);
           filled++;
-          if (picks(run.at(r, c))) count++;
+          if (picks(run.uncounted(r, c))) count++;
         });
         const empty = (looked.r2 - looked.r1 + 1) * (looked.c2 - looked.c1 + 1) - filled;
         return empty && picks(null) ? count + empty : count;
       }
-      let sum = 0;
+      const sum = new Sum();
       const stopped = run.rows.each(added, (r, c) => {
         spend(run);
-        const v = run.at(r, c);
-        if ((typeof v !== "number" && !(v instanceof SheetError)) || !picks(given ? run.at(r - added.r1 + looked.r1, c - added.c1 + looked.c1) : v)) return;
+        const v = run.uncounted(r, c);
+        if ((typeof v !== "number" && !(v instanceof SheetError)) || !picks(given ? run.uncounted(r - added.r1 + looked.r1, c - added.c1 + looked.c1) : v)) return;
         if (v instanceof SheetError) return v;
-        sum += v;
+        sum.add(v);
       });
-      return stopped ?? sum;
+      return stopped ?? sum.value;
     }
     case "IF":
       return scalar(ifBranch(args, run), run);
@@ -1666,7 +1821,7 @@ function call(name: string, args: Node[], run: Run): Value {
         const b = toBool(v);
         if (b instanceof SheetError) return b;
         [all, any, seen] = [all && b, any || b, true];
-      });
+      }, { read: run.uncounted });
       if (stopped) return stopped;
       if (!seen) return new SheetError("#VALUE!", `${name} has no TRUE or FALSE to go by: its cells are empty, or text.`);
       return name === "AND" ? all : any;
@@ -1694,7 +1849,12 @@ function call(name: string, args: Node[], run: Run): Value {
       if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
       if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
       // The first payment is a period from now.
-      return worth(payments, rate)[0] / (1 + rate);
+      const factor = 1 + rate;
+      const sum = worth(payments, rate)[0];
+      if (Number.isFinite(sum) || Math.abs(factor) < 1) return sum / factor;
+      // A subtotal can overflow before it's discounted. Scale by a power of two to leave room for every payment.
+      const scale = 2 ** Math.ceil(Math.log2(payments.length));
+      return (worth(payments.map((n) => n / scale), rate)[0] / factor) * scale;
     }
     case "IRR": {
       const payments = numbers(args.slice(0, 1), run, true);
@@ -1714,16 +1874,20 @@ function call(name: string, args: Node[], run: Run): Value {
     }
     default: {
       let text = "";
+      let length = 0;
       const stopped = eachArg(
         args,
         run,
         (v) => {
           if (v instanceof SheetError) return v;
-          const joined = joinText(text, textOf(v));
-          if (joined instanceof SheetError) return joined;
-          text = joined;
+          const part = textOf(v);
+          length += characters(part);
+          // A surrogate pair split across arguments becomes one character in the result.
+          if (/^[\uDC00-\uDFFF]/.test(part) && /[\uD800-\uDBFF]$/.test(text)) length--;
+          if (length > MAX_INPUT) return textTooLong();
+          text += part;
         },
-        true,
+        { byRow: true },
       );
       return stopped ?? text;
     }

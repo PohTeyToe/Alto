@@ -101,6 +101,8 @@ export async function migrateRangeCache(): Promise<void> {
  * once its bytes are checked again. A script a new build didn't change keeps its entry, and its compiled code.
  */
 const SCRIPTS_CACHE = "appos-scripts"; // stored under its name from before the Alto rename, so it stays
+/** Cache.keys() exposes the signed file key without reading the script or changing its response URL. */
+const SCRIPT_KEY = "X-Alto-File-Key";
 
 /** A file the page runs as script: JavaScript. Until it is read (its headers are in the file), by its name. */
 export function isScript(e: FileEntry): boolean {
@@ -110,25 +112,25 @@ export function isScript(e: FileEntry): boolean {
 }
 
 /**
- * Puts the build's scripts this origin has checked bytes of (FILES_CACHE) in SCRIPTS_CACHE, those that aren't there
- * already with the same bytes. Only from a page this origin's service worker controls: its answer is the entry.
+ * Puts the build's locally available scripts in SCRIPTS_CACHE. Only from a page this origin's service worker
+ * controls: its answer is the entry, and cachedScript checks the bytes again on use.
  */
 export async function primeScripts(head: RangeHead): Promise<void> {
-  if (!navigator.serviceWorker?.controller) return;
+  if (!navigator.serviceWorker?.controller || !(await caches.has(FILES_CACHE))) return;
   const scripts = await caches.open(SCRIPTS_CACHE);
-  const files = cacheStorageBytes();
-  const urls: string[] = [];
-  const seen = new Set<string>();
+  const present = new Map((await scripts.keys()).map((request) => [request.url, request.headers.get(SCRIPT_KEY)]));
+  let files: Set<string> | undefined;
+  const requests = new Map<string, Request>();
   for (const [path, e] of head.list.files) {
-    if (!isScript(e) || seen.has(path)) continue;
-    seen.add(path);
-    const url = new URL(path, location.origin).href;
-    const hit = await scripts.match(url);
-    // A file's hash covers its headers and body: its entry is checked when it is used (cachedScript).
-    if (hit) continue;
-    if (await files.get(fileKey(e))) urls.push(url);
+    if (!isScript(e)) continue;
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin || requests.has(url.href)) continue;
+    const key = fileKey(e);
+    if (present.get(url.href) === key) continue;
+    files ??= new Set((await (await caches.open(FILES_CACHE)).keys()).map((request) => request.url));
+    if (files.has(cacheUrl(key))) requests.set(url.href, new Request(url, { headers: { [SCRIPT_KEY]: key } }));
   }
-  if (urls.length) await scripts.addAll(urls);
+  if (requests.size) await scripts.addAll([...requests.values()]);
 }
 
 /**

@@ -292,7 +292,7 @@ function cachedRoutes(hash: string, manifest: () => Promise<ManifestJson | undef
 /** The verified bundle's alto.server routes, as matchers ([] without a server). */
 async function routesOf(database: IDBDatabase): Promise<((path: string) => unknown)[]> {
   const meta = await servedMeta(database, false);
-  const bundle = await rangeApp(database, false, meta);
+  const bundle = await rangeApp(false, meta);
   if (bundle && ranged) return cachedRoutes(ranged.hash, () => rangeManifest(bundle));
   const verified = await verifiedBundle(database, meta);
   if (!verified) return [];
@@ -330,7 +330,7 @@ async function inBundle(path: string): Promise<boolean> {
   try {
     const database = await getDb();
     const meta = await servedMeta(database, false);
-    const bundle = await rangeApp(database, false, meta);
+    const bundle = await rangeApp(false, meta);
     if (bundle) return !!bundle.find(path, false);
     // Only whether a file is there: serveApp checks the row itself, and refuses one changed since the bundle was verified.
     if (!(await verifiedBundle(database, meta))) return false;
@@ -532,7 +532,7 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
       }
-      if ((await remoteApp(meta)) || (await rangeApp(database, true, meta)) || (await verifiedBundle(database, meta))) reason = "other-build";
+      if ((await remoteApp(meta)) || (await rangeApp(true, meta)) || (await verifiedBundle(database, meta))) reason = "other-build";
       else reason = meta.range || meta.urlBundle ? "unverified" : "none";
     } else reason = "unreadable";
   } catch {
@@ -549,7 +549,7 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
 async function servedBuild(database: IDBDatabase, meta: OriginMeta, keys: string[]): Promise<string | undefined> {
   const app = await remoteApp(meta);
   if (app) return `remote:${app.base}`;
-  const bundle = await rangeApp(database, true, meta);
+  const bundle = await rangeApp(true, meta);
   if (bundle) return bundle.head.signed.signatures.some((sig) => keys.includes(formatKey(sig.key))) ? hex(bundle.head.list.hash) : undefined;
   return (await verifiedBundle(database, meta))?.bundleHash;
 }
@@ -572,7 +572,7 @@ async function serveApp(event: Asker, url: URL, save = false): Promise<Response>
           event.waitUntil(p);
         } catch {}
       };
-      const bundle = APP_ORIGIN ? (await verifiedBundle(database, meta))?.range : await rangeApp(database, navigate, meta, waitUntil);
+      const bundle = APP_ORIGIN ? (await verifiedBundle(database, meta))?.range : await rangeApp(navigate, meta, waitUntil);
       if (navigate && !APP_ORIGIN) waitUntil(routesOf(database).catch(() => {}));
       if (bundle) return await serveRange(bundle, event.request, url, parent, waitUntil, save);
       // A companion's navigation is a page of the bundle by its own path, never the app's page in its place.
@@ -609,7 +609,7 @@ async function companionBundle(url: URL): Promise<Response> {
     // files from the bundle's URL as this origin does.
     const meta = await servedMeta(database, false);
     const range = meta.range;
-    const ranged = range && (await rangeApp(database, false, meta));
+    const ranged = range && (await rangeApp(false, meta));
     if (range && ranged) {
       if (!(await rangeCompanionPages(ranged)).length) return none();
       if (!range.url) return text(404, "Alto: companion pages require a URL-served bundle.");
@@ -723,7 +723,7 @@ self.addEventListener("message", (event) => {
             return;
           }
           // A new build the boot page just stored: read again, so the scripts it puts in are this build's (primeScripts).
-          const bundle = await rangeApp(database, true, meta);
+          const bundle = await rangeApp(true, meta);
           if (!bundle || ranged?.hash !== hash) {
             port?.postMessage(false);
             return;

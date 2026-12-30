@@ -95,7 +95,7 @@ written under it.
 | pick a day, or the first and last of a few with `range` | `DatePicker` in a field; `Calendar` where the month stays on the page |
 | pick a color | `ColorPicker`, with `alpha` where it can be see-through |
 | find what the app can do, or where to go, by typing (⌘K) | `Command` |
-| look through things side by side, a few at a time | `Carousel`; big cards, as at the top of Explore, with `large` |
+| look through things side by side, a few at a time | `Carousel`; big cards with `large` |
 | type more, or anything else | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
 | take words that may be too many, as a message | no `maxLength`, which cuts a long paste without a word: the field takes it all, `TooLong` under it says how much to take out, and Send or Save waits. For a short name `maxLength` will do |
 | list things on the page | rows in a `.card` |
@@ -147,7 +147,7 @@ written under it.
 | show a site, with its tabs and address | `WebPreview`, with `picture` for All tabs; a tab beside it for an app's code, `CodeOf` from `alto-ui/kit/sandbox` |
 | let people try an app, and read its code | `Sandbox` from `alto-ui/kit/sandbox`, with the app's `icon` and its `files`. Code that isn't trusted runs in an iframe with a `sandbox` of its own |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
-| say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`, with one action, or two where each is a way on. One at a time where you can. For text a file refused, `Unsaved` (`alto-ui/unsaved`) |
+| say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can. For text a file refused, `Unsaved` (`alto-ui/unsaved`) |
 | show a list whose newest is at its foot (a chat, a log, words that stream in) | `useFoot` (`alto-ui/use-foot`): it goes along with what comes until the person goes up, and again once they are back down |
 | draw what other people wrote (a file, a README, a row of theirs) | `Boundary` (`alto-ui/boundary`) round each, with what converts it inside, too: one that can't be drawn says so in its place, and the page stays. Without one, React takes the whole page away. It catches only what is thrown while drawing: things read together each need a catch of their own. Code and names from others go through `showMarks` (`alto-ui/hidden-marks`) |
 | take a title, a name, a tag or a search: what is one line | `oneLine` (`alto-ui/one-line`) over what is typed, pasted or read from a file, and `isOneLine` where a value is checked; a paste brings U+2028 and U+2029, which end a line too |

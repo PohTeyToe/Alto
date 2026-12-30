@@ -1,6 +1,7 @@
 // The host database for one file holds its schedules, build notes and attachment index.
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { FilesOptions } from "./files.ts";
@@ -8,7 +9,78 @@ import { Blobs, Schedules, fileBlobObjects, releaseLess, releaseOf, type Deploye
 import { isDisplayVersion, parseBuild, releaseLabel } from "../../app-bundle/src/swbn/release.ts";
 import { SQLITE_BUSY, transaction } from "./sqlite.ts";
 import type { FileRow, Store } from "./store.ts";
-import { checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
+import { MIN_PAGE_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
+
+export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
+export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
+/** What the host keeps for a file, in the host's folder for it. */
+export const HOST_DATABASE = "host.sqlite";
+/** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
+export const SEAL_KEY = "seal-key";
+/** Its 32 bytes in base64url. */
+const SEAL_KEY_BYTES = 43;
+/** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
+export const BOX_DATABASE = "liveworker.sqlite";
+
+/** Identifies a file's database or sealing key so we can tell when it's been replaced. */
+export function dataAt(path: string): string | undefined {
+  const s = statSync(path, { throwIfNoEntry: false });
+  if (!s?.isFile()) return;
+  // Each database must hold at least one page.
+  if (basename(path) === SEAL_KEY ? s.size !== SEAL_KEY_BYTES : s.size < MIN_PAGE_BYTES) return;
+  return `${s.dev}:${s.ino}`;
+}
+
+/** Even if the catalogue predates the first start, the host wrote its first page before the box could write its own. */
+export function expectsHostDb(dataDir: string, { id, ran }: FileRow) {
+  return !!ran || !!dataAt(join(boxDir(dataDir, id), BOX_DATABASE));
+}
+
+/**
+ * Makes a file's sealing key before its first start, where it has none, or one an altod from before Dec 26, 2026 was cut
+ * off writing. Only while nothing else was ever kept for the file: whatever else is there may be sealed with the key it
+ * had, which a new one could never read, so checkData refuses it.
+ */
+export function makeSealKey(dataDir: string, id: string) {
+  const own = hostDir(dataDir, id);
+  const path = join(own, SEAL_KEY);
+  const tmp = `${path}.tmp`;
+  const inside = (dir: string) => (lstatSync(dir, { throwIfNoEntry: false }) ? readdirSync(dir) : []);
+  const key = lstatSync(path, { throwIfNoEntry: false });
+  if (key && !(key.isFile() && key.size < SEAL_KEY_BYTES)) return;
+  if (inside(boxDir(dataDir, id)).length || inside(own).some((name) => name !== SEAL_KEY && name !== basename(tmp))) return;
+  mkdirSync(own, { recursive: true, mode: 0o700 });
+  // Whole at its name or not there: altod may be killed at any moment.
+  writeFileSync(tmp, randomBytes(32).toString("base64url"), { mode: 0o600, flush: true });
+  renameSync(tmp, path);
+}
+
+/**
+ * At startup, settle the build before arming the next wake. Setting a wake cancels the read retry,
+ * and a stale build can fail the class check before the wake opens the file.
+ */
+export async function armSchedules(
+  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores">,
+  file: FileRow,
+  timeoutMs?: number,
+): Promise<void> {
+  const { id } = file;
+  const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
+  // As in checkData, don't let SQLite create a new database here.
+  if (!dataAt(path)) {
+    if (!expectsHostDb(o.dataDir, file)) return;
+    throw new Error(
+      `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${HOST_DATABASE}. Schedules wait until the file's data is restored.`,
+    );
+  }
+  const db = openHostDb(path, timeoutMs);
+  try {
+    settleBuild(db, o, file);
+    await schedulesIn(() => db, id, o).arm();
+  } finally {
+    db.close();
+  }
+}
 
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;

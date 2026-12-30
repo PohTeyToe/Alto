@@ -12,7 +12,7 @@ import { openAt } from "../shell/tabs/opening";
 import { addRoleApp } from "../apps/catalog/catalog";
 import { EXPLORE_ENTRY, isExploreApp } from "../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../apps/catalog/store-role";
-import { StoreInstead } from "./app-view";
+import { StoreInstead } from "../shell/tabs/pane-notices";
 import { Explore } from "./explore";
 
 export function StoreOpen() {

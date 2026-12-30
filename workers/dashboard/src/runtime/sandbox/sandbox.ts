@@ -12,6 +12,7 @@ import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount, onSignIn } from "../../account/session";
+import { isFirstContent, type FirstContent } from "../../../../../packages/protocol/src/perf-reports";
 import { fileHost } from "../../../../../packages/protocol/src/file-host.ts";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHost } from "../live-workers/hosts";
@@ -43,7 +44,7 @@ import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell
 import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../shell/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, READY_TIMEOUT_MS, watchBoot, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
 import type { StoreBoot } from "../../apps/install/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
@@ -131,6 +132,7 @@ export interface LaunchHandlers {
   onError: (message: string, code?: string) => void;
   /** The app's own document has loaded; safe to show the frame. */
   onAppLoaded: (timing: OpenTiming) => void;
+  onContent?: (content: FirstContent) => void;
   /** The frame must be hidden again (a direct open fell back to booting). */
   onHide: () => void;
   /**
@@ -249,6 +251,33 @@ const BADGE_MS = 250;
 /** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
 const movesGoing = new Map<string, Promise<boolean>>();
 
+const installing = new Map<string, Promise<void>>();
+
+/** The shell owns the lock, so an app navigating away from its boot page cannot leave the next frame waiting. */
+async function firstCopy(key: string, signal: AbortSignal, start: () => Promise<void>) {
+  if (navigator.locks) {
+    let entered = false;
+    try {
+      return await navigator.locks.request(key, { signal }, () => {
+        entered = true;
+        return start();
+      });
+    } catch (error) {
+      if (entered || signal.aborted) throw error;
+    }
+  }
+  const previous = installing.get(key);
+  const current = Promise.resolve(previous).catch(() => {}).then(() => {
+    if (!signal.aborted) return start();
+  });
+  installing.set(key, current);
+  try {
+    await current;
+  } finally {
+    if (installing.get(key) === current) installing.delete(key);
+  }
+}
+
 /** Each running launch's way to hear and answer its app no more, but for its open files, where the app's last words go. */
 const quiets = new Set<() => void>();
 /** Alto stopped: no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
@@ -267,7 +296,7 @@ export const quietApps = (): void => quiets.forEach((quiet) => quiet());
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onContent, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
   { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known, markSpace, keptCopy }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -282,6 +311,8 @@ export function launch(
   void awaited?.then((theirs) => theirs && (awaited = undefined));
   /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
   const keeps = persist || picture;
+  let installed: (() => void) | undefined;
+  let stopSilent: (() => void) | undefined;
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one.
   const waiting = unpressed(app);
@@ -372,6 +403,7 @@ export function launch(
   const shownYet = () => seen.then(() => true, () => false);
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
+    installed?.();
     reportOpenRefusal(app, code, message, liveFile?.actor);
     shown(message, code);
   };
@@ -598,7 +630,7 @@ export function launch(
         ...(trust ? { trust } : {}),
         // Another tab may have updated the app since this frame began to load.
       }, { when: (saved) => saved.hash === loadedApp.hash || saved.hash === check.hash });
-    })();
+    })().finally(installed);
   };
 
   /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
@@ -614,6 +646,7 @@ export function launch(
   };
 
   const handleBootError = async (data: BootErrorData) => {
+    installed?.();
     bootGen++;
     // A stale boot page's refusal never gets here: the frame opens it once more (staleBootPage).
     let moved = false;
@@ -868,6 +901,9 @@ export function launch(
     if (type === "alto:hello" && data.preflight === true) (capabilities.newPage(), offers?.newPage());
     if (sdkRequest(type)) return answerSdk(event, post);
     switch (type) {
+      case "alto:content":
+        if (isFirstContent(data.content)) onContent?.(data.content);
+        break;
       case "alto:painted":
         visibility.painted(isExploreApp(app.bundleId) ? undefined : onDrawn);
         break;
@@ -1146,6 +1182,7 @@ export function launch(
     // The shell's theme: a choice is the frame's; System, the device's, as the shell's color scheme takes "system".
     colorScheme: theme(),
     onBootReady: () => {
+      stopSilent?.();
       const gen = ++bootGen;
       void answerReady(gen);
     },
@@ -1210,6 +1247,7 @@ export function launch(
   const offShown = isExploreApp(app.bundleId) && !embed ? onStoreShown(tellShown) : undefined;
   const offTheme = onThemeChanged(() => frame.setColorScheme(theme()));
 
+  /** True on a direct open. Otherwise the boot page reports when the copy is ready. */
   const open = (placed: InstalledApp, initialBootUrl?: string, initialKey?: string) => {
     if (disposed) return;
     app = placed;
@@ -1241,6 +1279,7 @@ export function launch(
       (!app.bundleHash || known.bundleHash === app.bundleHash) &&
       isPrivateOrigin(origin, runsOn(app))
     ) {
+      early?.attach(handlers, false);
       path = "direct";
       // The service worker opens the page only if it serves the build the boot page last checked (quickOpen), and
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
@@ -1255,9 +1294,50 @@ export function launch(
           if (!disposed && res.status === "changed") void updateApp(id, { sandbox: undefined });
         });
       }
-    } else if (!early?.attach(handlers, sameOrigin)) {
-      boot(false, initialBootUrl);
+      return true;
     }
+    if (!early?.attach(handlers, sameOrigin)) boot(false, initialBootUrl);
+  };
+  const startPlaced = async ({ app: placed, url, key, origin }: Awaited<ReturnType<typeof bootTarget<InstalledApp>>>) => {
+    const build = placed.bundleHash ?? placed.hash;
+    if (disposed) return;
+    if (!keeps || placed.remote || placed.sandbox || !build || !isPrivateOrigin(origin, runsOn(placed))) return void open(placed, url, key);
+    const lock = `alto:install:${JSON.stringify([origin, placed.id, placed.bundleId, build])}`;
+    const wait = new AbortController();
+    const stop = () => wait.abort();
+    abort.signal.addEventListener("abort", stop, { once: true });
+    const stopWaiting = watchBoot(120_000, stop);
+    let started = false;
+    try {
+      await firstCopy(lock, wait.signal, async () => {
+        if (wait.signal.aborted) return;
+        stopSilent = watchBoot(READY_TIMEOUT_MS, () => {
+          stop();
+          if (!started || disposed) return;
+          frame.clear("about:blank");
+          void handleBootError({ code: "unavailable", message: "The app's boot page didn't answer. Open it again." });
+        });
+        const done = new Promise<void>((resolve) => {
+          installed = resolve;
+          wait.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        const saved = await Promise.race([getApp(placed.id).catch(() => undefined), done]);
+        if (wait.signal.aborted || disposed) return;
+        started = true;
+        // Reuse only the persisted copy and trust for the same build. The usual direct-open checks still decide.
+        const same = saved?.sandbox && saved.bundleId === placed.bundleId && saved.hash === placed.hash && saved.bundleHash === placed.bundleHash && runsOn(saved) === runsOn(placed);
+        const current = same ? { ...placed, sandbox: saved.sandbox, trust: saved.trust } : placed;
+        if (!open(current, url, key)) await done;
+      });
+    } catch (error) {
+      if (!wait.signal.aborted) throw error;
+    } finally {
+      installed = undefined;
+      stopSilent?.();
+      stopWaiting();
+      abort.signal.removeEventListener("abort", stop);
+    }
+    if (!started && !disposed) onError("The app didn't finish installing. Open it again.");
   };
   // Placed first, as every boot of an installed app is (bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
@@ -1265,10 +1345,8 @@ export function launch(
   void import("../../apps/moves/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
-    .then(
-    ({ app: placed, url, key }) => open(placed, url, key),
-    (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
-  );
+    .then(startPlaced)
+    .catch((error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)));
 
   if (persist) noteOpen(app.id, abort.signal);
   const unmark = markRunning(app.id);

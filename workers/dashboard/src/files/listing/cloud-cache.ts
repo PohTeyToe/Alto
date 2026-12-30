@@ -7,25 +7,32 @@ let treeRead: TreeRead | undefined;
 
 /** Counts the drops below: a listing kept from before the last one is no longer how things are (files/listing/hosts.ts currentRound). */
 let treeDrops = 0;
-export const cloudTreeDrops = () => treeDrops;
+let allApps = 0;
+const appDrops = new Map<string, number>();
+export const cloudTreeDrops = (did?: string) => did === undefined ? treeDrops : appDrops.get(did) ?? allApps;
 
 /** What a file or a folder is called, or where it is, was changed, in any window (driveChange): what goes by the tree reads it again. */
 export const DRIVE_CHANGED = "alto:drive-changed";
 const treeChannel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("alto-cloud-tree");
-function dropTree() {
+function dropTree(did?: string) {
   treeDrops++;
+  if (did) appDrops.set(did, treeDrops);
+  else {
+    appDrops.clear();
+    allApps = treeDrops;
+  }
   treeRead = undefined;
 }
-treeChannel?.addEventListener("message", (e: MessageEvent<{ changed: boolean }>) => {
-  dropTree();
+treeChannel?.addEventListener("message", (e: MessageEvent<{ changed: boolean; did?: string }>) => {
+  dropTree(e.data.did);
   // A hidden window reads it once it is looked at (drive-entry.ts).
   if (e.data.changed && document.visibilityState === "visible") window.dispatchEvent(new Event(DRIVE_CHANGED));
 });
 
 /** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change, in every window. */
-export function dropCloudTreeCache(): void {
-  dropTree();
-  treeChannel?.postMessage({ changed: false });
+export function dropCloudTreeCache(did?: string): void {
+  dropTree(did);
+  treeChannel?.postMessage({ changed: false, did });
 }
 
 export function recentTree(user: string): TreeRead | undefined {

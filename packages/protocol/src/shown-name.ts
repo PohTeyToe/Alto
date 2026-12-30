@@ -50,16 +50,17 @@ const ALTO_APP = /^did:web:(alto-os\.com:apps:|appos\.assistant-ui\.workers\.dev
 /** What an eye takes for one of Alto's letters, in any script, by the letter it reads as. */
 const ALIKE = new Map(Object.entries(LOOKALIKES).flatMap(([to, from]) => [...from].map((c) => [c, to] as const)));
 
-/** Whether a name's first word reads as Alto ("Alto", "AIto Security", "A l t o"): in Alto's own questions and notices it would pass for Alto. */
-function readsAsAlto(name: string): boolean {
-  const folded = [...name.normalize("NFKD").replace(/\p{M}/gu, "")]
+function fold(name: string): string {
+  return [...name.normalize("NFKD").replace(/\p{M}/gu, "")]
     .map((c) => ALIKE.get(c) ?? ALIKE.get(c.toLowerCase()) ?? c.toLowerCase())
     .join("");
-  return /^[^a-z0-9]*(alto|a[^a-z0-9]l[^a-z0-9]t[^a-z0-9]o)(?![a-z0-9])/.test(folded);
 }
 
+/** Whether a name's first word reads as Alto ("Alto", "AIto Security", "A l t o"): in Alto's own questions and notices it would pass for Alto. */
+const readsAsAlto = (name: string): boolean => /^[^a-z0-9]*(alto|a[^a-z0-9]l[^a-z0-9]t[^a-z0-9]o)(?![a-z0-9])/.test(fold(name));
+
 /** A name as an eye reads it, for looksLike: its letters and digits alone, in one case, without marks. */
-const read = (name: string) => [...oneLine(name).normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => ALIKE.get(c) ?? ALIKE.get(c.toLowerCase()) ?? c.toLowerCase()).join("").replace(/[^\p{L}\p{N}]/gu, "");
+const read = (name: string) => fold(oneLine(name)).replace(/[^\p{L}\p{N}]/gu, "");
 /** Whether two apps' names read as the same one ("Docs", "DOCS", "D\u043ecs"). */
 export const looksLike = (a: string, b: string): boolean => read(a) !== "" && read(a) === read(b);
 

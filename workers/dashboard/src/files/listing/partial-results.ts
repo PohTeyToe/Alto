@@ -23,7 +23,7 @@ const AGAIN_MS = 5_000;
 const AGAIN_TIMES = 5;
 
 /** Only the subscriber's retries are cancelled. Other pages may still need the same host request. */
-export function watchListing<T extends Pick<FileTree, "states" | "silent">>(read: () => Promise<T>, got: (now: T) => void, failed?: (error: unknown) => void) {
+export function watchListing<T extends Pick<FileTree, "states" | "silent" | "namesUnread">>(read: () => Promise<T>, got: (now: T) => void, failed?: (error: unknown) => void) {
   let run = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
@@ -43,7 +43,7 @@ export function watchListing<T extends Pick<FileTree, "states" | "silent">>(read
           // During a retry the previous listing stays until the replacement is complete.
           if (!loading || !tries) got(now);
           if (loading) continue;
-          if (mine === run && now.silent?.size && tries < AGAIN_TIMES) timer = setTimeout(poll, AGAIN_MS * 2 ** tries++);
+          if (mine === run && (now.silent?.size || now.namesUnread) && tries < AGAIN_TIMES) timer = setTimeout(poll, AGAIN_MS * 2 ** tries++);
           return;
         }
       } catch (e) {

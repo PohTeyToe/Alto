@@ -45,17 +45,22 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   the Templates tab of the app's start page. A press makes a file and opens it at `path`, where the app fills it in.
 - `alto.files.folders.delete`: a folder that isn't empty is no longer refused. Alto asks the person which of its files go
   to Trash with it, and moves the others to where the folder was. A no is a CloudError "cancelled".
+- `alto.onRestart`: in a page with several listeners, a `false` (not now) counts though another one throws or takes too
+  long to save. Before, it was lost, and Alto could restart the page over work the app had said isn't saved.
 - `statewireFile`: a page that falls far behind its file loads the file afresh, by itself, instead of working through all it
   missed. What it hadn't sent yet goes out once it is back, each command once.
 - `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to
   the Alto cloud it threw a TypeError.
-- Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
+- `alto.LanguageModel`: a tool call cut off at the output limit, before its input was complete, doesn't run any more. It ran
+  with `{}` as its input. Now the model is told to send it again with less in it, and `stopWhen` finds it in `calls` with an
+  `error`. The answer's other calls run as before.
+- Install `statewire` 0.38.7 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
   leave one there twice and lose another. An element of a list that has moved or gone can't be written to any more: read
   it again after changing the list. Pages and hosts on 0.38.1 and 0.38.3 work with each other.
 - `cloudTransport`: what was sent before the connection stopped ("Disconnected") isn't given up any more. It goes out once
   connected again, each command once, and its promise stays open until then, so say on the page that it is disconnected.
   Turn it off with `keepCommandsOnStop: false` where a command sets a whole text that somebody else may have changed
-  meanwhile. It needs a statewire after 0.38.5: until then such a command fails with "lost", as before.
+  meanwhile. It needs a statewire after 0.38.5, as 0.38.7 is: until then such a command fails with "lost", as before.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
   outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
 - `alto()` and `withAlto`: a comment that names an Alto API is no call of it any more. The build added the API to the
@@ -63,6 +68,19 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   add for a comment alone can go.
 - `alto-sdk pack`, `pack()` and the builds that pack refuse an app whose `alto.actors` or `alto.server` names a `main`
   that isn't in the bundle. It packed, and the deploy refused it.
+- `withAlto`: a request whose path ends in a slash reaches a route handler with the params Next gives. `/api/a/b/` gave
+  `[...slug]` an empty last segment (`["a", "b", ""]`), and a route with `dynamicParams = false` answered 404 for a path
+  it had generated. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
+  It was `[""]`.
+- `alto({ server })`: a server that imports React, or anything else that reads `process.env`, now also works where the
+  app's page runs it: on a site that embeds the app, and in a tab of its own. Every route answered 502 there.
+  `fetch(request, env)` gets an empty `env` on a page, so your answer for a missing setting is sent. It was `undefined`.
+  In the built server `process.env.NODE_ENV` is now `"production"`, unless your Vite config defines it. In the Alto cloud
+  it was unset, and React ran its development build.
+- `liveWorker.oauth`: when the person allowed all your scopes at GitHub, Microsoft or Google, the file is signed in, however
+  the provider writes them back: `repo,gist`, `User.Read` for `user.read`, a refresh token for `offline_access`, a URL for
+  `email` and `profile`. It ended in `error: "scope"`, on every try. A scope they didn't allow still ends in that error.
+  This holds for every app, whatever version it is built with.
 
 ## 0.0.12
 

@@ -6,21 +6,11 @@
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { hash, randomBytes } from "node:crypto";
-import {
-  accessSync,
-  constants,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { hash } from "node:crypto";
+import { accessSync, constants, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { finished } from "node:stream";
 import { ReadableStream } from "node:stream/web";
 import { pinned, type Pinboard } from "@assistant-ui/pinboard";
@@ -30,18 +20,35 @@ import { codePath, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, FILE_STORAGE_BYTES, NoMethodError, NotReached, boxModules, boxPlatform, boxedLiveWorker, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime, type Schedules } from "./kit.ts";
-import { FileError, fileBlobs, makeUpdateRoom, noteData, noted, openHostDb, schedulesIn, setDeleteJournal, settleBuild } from "./file-database.ts";
+import {
+  BOX_DATABASE,
+  HOST_DATABASE,
+  SEAL_KEY,
+  FileError,
+  boxDir,
+  dataAt,
+  expectsHostDb,
+  fileBlobs,
+  hostDir,
+  makeSealKey,
+  makeUpdateRoom,
+  noteData,
+  noted,
+  openHostDb,
+  schedulesIn,
+  setDeleteJournal,
+  settleBuild,
+} from "./file-database.ts";
 import { AGENT_HEADER, REFUSAL_HEADER } from "./http.ts";
+import type { FileLog } from "./log.ts";
 import { noRoomToOpen } from "./sqlite.ts";
 import type { FileRow, Store } from "./store.ts";
 import {
   LinkedBoxDatabase,
-  MIN_PAGE_BYTES,
   WalTooBig,
   boxDatabaseBytes,
   boxEndsShort,
-  hasWalHeader,
-  headerOf,
+  commitsOf,
   rollsBack,
   shortPageError,
   shortWithoutRecovery,
@@ -75,11 +82,11 @@ export interface FilesOptions {
   storageBytes: number;
   lookup?: Lookup;
   /** altod's own lines about a file. */
-  onLog?: (file: string, line: string) => void;
+  onLog?: FileLog;
   /** Each line the file's app prints, and each error of its box (boxLog). */
-  onAppLog?: (file: string, line: string) => void;
+  onAppLog?: FileLog;
   /** Each try of a schedule that failed, with the app's error. */
-  onScheduleError?: (file: string, line: string) => void;
+  onScheduleError?: FileLog;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
   /** A wake began, its box started: the next one comes no sooner than the wake gap after it, even if this one fails. */
@@ -98,16 +105,6 @@ export interface FilesOptions {
   appOrigins?: (did: string) => readonly string[];
 }
 
-export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
-export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
-/** What the host keeps for a file, in the host's folder for it. */
-const HOST_DATABASE = "host.sqlite";
-/** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
-const SEAL_KEY = "seal-key";
-/** Its 32 bytes in base64url. */
-const SEAL_KEY_BYTES = 43;
-/** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
-const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */
 export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
@@ -141,81 +138,6 @@ async function checkBoxPages(
     throw boxRefused(
       "is cut short, and its -journal or -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
     );
-  }
-}
-
-/** Read the box's commit counter without locking its database. */
-function commitsOf(path: string) {
-  let header: Buffer | undefined;
-  try {
-    header = headerOf(path);
-  } catch (e) {
-    // Before the box first starts, it hasn't made the database yet.
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-  }
-  // A reader can keep the box in WAL at startup. A later checkpoint can move the main counter without a commit.
-  if (hasWalHeader(header)) return { wal: walChange(path) };
-  // The first page the box writes in a new database isn't a change.
-  return header?.readUInt32BE(24) ?? 1;
-}
-
-/** Identifies a file's database or sealing key so we can tell when it's been replaced. */
-function dataAt(path: string): string | undefined {
-  const s = statSync(path, { throwIfNoEntry: false });
-  if (!s?.isFile()) return;
-  // Each database must hold at least one page.
-  if (basename(path) === SEAL_KEY ? s.size !== SEAL_KEY_BYTES : s.size < MIN_PAGE_BYTES) return;
-  return `${s.dev}:${s.ino}`;
-}
-
-/** Even if the catalogue predates the first start, the host wrote its first page before the box could write its own. */
-function expectsHostDb(dataDir: string, { id, ran }: FileRow) {
-  return !!ran || !!dataAt(join(boxDir(dataDir, id), BOX_DATABASE));
-}
-
-/**
- * Makes a file's sealing key before its first start, where it has none, or one an altod from before Dec 26, 2026 was cut
- * off writing. Only while nothing else was ever kept for the file: whatever else is there may be sealed with the key it
- * had, which a new one could never read, so checkData refuses it.
- */
-function makeSealKey(dataDir: string, id: string) {
-  const own = hostDir(dataDir, id);
-  const path = join(own, SEAL_KEY);
-  const tmp = `${path}.tmp`;
-  const inside = (dir: string) => (lstatSync(dir, { throwIfNoEntry: false }) ? readdirSync(dir) : []);
-  const key = lstatSync(path, { throwIfNoEntry: false });
-  if (key && !(key.isFile() && key.size < SEAL_KEY_BYTES)) return;
-  if (inside(boxDir(dataDir, id)).length || inside(own).some((name) => name !== SEAL_KEY && name !== basename(tmp))) return;
-  mkdirSync(own, { recursive: true, mode: 0o700 });
-  // Whole at its name or not there: altod may be killed at any moment.
-  writeFileSync(tmp, randomBytes(32).toString("base64url"), { mode: 0o600, flush: true });
-  renameSync(tmp, path);
-}
-
-/**
- * At startup, settle the build before arming the next wake. Setting a wake cancels the read retry,
- * and a stale build can fail the class check before the wake opens the file.
- */
-export async function armSchedules(
-  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores">,
-  file: FileRow,
-  timeoutMs?: number,
-): Promise<void> {
-  const { id } = file;
-  const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
-  // As in checkData, don't let SQLite create a new database here.
-  if (!dataAt(path)) {
-    if (!expectsHostDb(o.dataDir, file)) return;
-    throw new Error(
-      `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${HOST_DATABASE}. Schedules wait until the file's data is restored.`,
-    );
-  }
-  const db = openHostDb(path, timeoutMs);
-  try {
-    settleBuild(db, o, file);
-    await schedulesIn(() => db, id, o).arm();
-  } finally {
-    db.close();
   }
 }
 
@@ -268,7 +190,7 @@ function logFailure(wake: WakeDetail | undefined, reason: string, log: () => voi
  * after makeSealKey had a chance to create it. A file whose databases differ from the ones in `open` must reopen.
  */
 function checkData(
-  o: Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">,
+  o: OpenOptions,
   file: FileRow,
   open?: DatabaseIdentities,
 ) {

@@ -7,9 +7,7 @@ import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } 
 import { SESSION_ID } from "../../agents/sessions/protocol";
 import { randomId } from "../../b64";
 import { firstSecret } from "../../ai-keys";
-import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
-import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../apps/deployment/deploy";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
@@ -32,16 +30,16 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
 import { RunnerCallerLinks } from "./runner-caller-links";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
+import { type cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
-import { OWNER_FULL, amount, fileKey, ownerFull, type StorageUse } from "../../files/storage/person-storage";
+import { OWNER_FULL, amount, fileKey, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
 import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "../../integrations/connections/connections";
 import { providerOf } from "../../integrations/connections/providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
-import { addressPath } from "../../../dashboard/src/lib/address";
+import { addressPath } from "../../../../packages/protocol/src/address";
 import { appSealKey } from "../../apps/deployment/seal-key";
 import type { Flow, KeptClient } from "../../identity/oauth/sign-in";
 import { RunnerOAuth } from "./runner-oauth";
@@ -49,7 +47,6 @@ import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../ide
 import { drop, endable, isLongLived } from "../../platform/streams";
 import { cleanImage, cleanName } from "../../identity/auth/token";
 import { fail, json } from "../../answers";
-import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { FileGone } from "./runner-errors";
@@ -65,8 +62,9 @@ import { getPublic, readFeeds, trustedFeeds } from "../../apps/store/bundles";
 import {
   CALLER_TICKET_MS,
   agentRefused,
-  appAnswer,
   bodyBytes,
+  bodyStream,
+  fetchWithBody,
   fromRefused,
   isAgentCall,
   isMcpPath,
@@ -86,6 +84,8 @@ import { urlKey } from "../../identity/keys";
 import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
 import { RunnerNoSignIn } from "./runner-no-sign-in";
+import { RunnerFork } from "./runner-fork";
+import { RunnerForkBlobs } from "./runner-fork-blobs";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
@@ -166,7 +166,7 @@ type NotStarted = { tries: number; until: number };
 const NOT_STARTED_SAID = 10;
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
-type Ran = { bundleHash: string; version: string; build?: number };
+export type Ran = { bundleHash: string; version: string; build?: number };
 
 /** What a call notes for its end (#handle): it counts among the owner's (#ownerCalls). */
 type Hold = { owner?: true };
@@ -197,10 +197,10 @@ export interface Meta {
   /** Its deletion for good has begun (#purge): it can't be restored, only the deletion finished. */
   purging?: true;
   /**
-   * A fork still being copied from that file (#forkCall): not a file yet. Nothing reaches it but the copy, no list
-   * names it, and one left unfinished a day is deleted (alarm). `blobs`: how far the blobs' copy is.
+   * A fork still being copied from that file (RunnerFork.call): not a file yet. Nothing reaches it but the copy, no list
+   * names it, and one left unfinished a day is deleted (alarm). `blobs`: how far the blobs' copy is, `part` parts into `of`.
    */
-  forking?: { from: FileName; started: number; blobs?: { after?: { at: number; key: string }; part?: number } };
+  forking?: { from: FileName; started: number; blobs?: { after?: { at: number; key: string }; part?: number; of?: { at: number; key: string } } };
 }
 
 /** A file by its app, class and key. */
@@ -227,8 +227,6 @@ export interface Purged {
   stays?: string;
 }
 
-/** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
-const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
@@ -262,6 +260,10 @@ const GUEST_ANSWER_MS = 5_000;
 const today = () => Math.floor(Date.now() / 86_400_000);
 /** A guest's use of their draft is written down this often at most. */
 const GUEST_SEEN_MS = 10 * 60_000;
+
+function canUseConnections(role: Role | null | undefined): boolean {
+  return role === "owner" || role === "editor";
+}
 
 /**
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
@@ -329,7 +331,7 @@ export class AppRunner extends DurableObject<Env> {
     charge: () => this.#budget.charge(),
     meta: () => this.#meta(),
     running: () => this.#running(),
-    ticket: (id) => this.#callerTickets.get(id),
+    ticket: (id) => this.#liveTicket(id),
     id: (meta) => this.#id(meta),
     runner: (app, target) => appRunner(this.ctx.exports, app, target),
   });
@@ -433,23 +435,25 @@ export class AppRunner extends DurableObject<Env> {
   async #userOf(id: unknown): Promise<string | undefined> {
     if (typeof id !== "string") return undefined;
     const g = this.#grants();
-    const users = [...new Set([g.owner, ...Object.keys(g.grants), ...Object.keys(this.#ever())])];
+    const users = [g.owner, ...Object.keys(g.grants), ...Object.keys(this.#ever())];
     const ids = await this.#idsOf(users);
-    return users.find((u) => ids[u] === id.trim());
+    const target = id.trim();
+    return users.find((u) => ids[u] === target);
   }
 
   /** Which of `users` said yes to this app knowing who they are (people.ts); kept here once they have. */
   async #agreed(users: string[]): Promise<Set<string>> {
     const kept = () => this.#kv.get<string[]>("agreed") ?? [];
-    const known = [...(this.#kv.get<string[]>("old-people") ?? []), ...kept()];
-    const ask = users.filter((u) => !known.includes(u));
-    if (!ask.length) return new Set(known);
+    const known = new Set([...(this.#kv.get<string[]>("old-people") ?? []), ...kept()]);
+    const ask = users.filter((u) => !known.has(u));
+    if (!ask.length) return known;
     return this.#naming(ask, (async () => {
       // A store that doesn't answer said no yes.
       const got: Record<string, AppPerson> = await this.#store(this.#meta()!.app).peopleOf(ask).catch(() => ({}));
       const now = ask.filter((u) => got[u]?.agreed);
       if (now.length) this.#kv.put("agreed", [...new Set([...kept(), ...now])]);
-      return new Set([...known, ...now]);
+      for (const u of now) known.add(u);
+      return known;
     })());
   }
 
@@ -562,7 +566,7 @@ export class AppRunner extends DurableObject<Env> {
     const shut = this.#shut();
     const restoring = () => fail("restoring", new FileRestoring().message, 503);
     const hook = request.headers.get("x-alto-hook");
-    if (hook !== null) return (await shut) ? restoring() : this.#webhook(request, hook);
+    if (hook !== null) return (await shut) ? restoring() : this.#noSignIn.webhook(request, hook);
     let asked: Call;
     try {
       asked = JSON.parse(request.headers.get("x-alto-call") ?? "");
@@ -615,8 +619,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   async #handle(request: Request, call: KeptCall, hold: Hold): Promise<Response> {
-    if (call.open) return this.#openWebRequest(request, call);
-    if (call.signed) return this.#signedRequest(request, call);
+    if (call.open) return this.#noSignIn.openWebRequest(request, call);
+    if (call.signed) return this.#noSignIn.signedRequest(request, call);
     const { target, user } = call;
     let meta = this.#meta();
     // A share link's two calls, what it gives and joining by it, come before everything that says whether there is a file:
@@ -799,23 +803,23 @@ export class AppRunner extends DurableObject<Env> {
       case "_openweb":
         return this.#openWebCall(request, meta, call, user, isOwner);
       case "_storage":
-        return this.#storageCall(request, meta, call, isOwner);
+        return this.#blobApi.storageCall(request, meta, call, isOwner);
       case "_agents":
         return this.#agentsCall(request, call, user, isOwner);
       case "_upgrade":
-        return this.#upgradeCall(request, meta, isOwner);
+        return this.#upgrades.upgradeCall(request, meta, isOwner);
       case "_fork":
-        return this.#forkCall(request, meta, call, isOwner);
+        return this.#fork.call(request, meta, call, isOwner);
       case "_export":
-        return this.#exportCall(request, meta, isOwner);
+        return this.#fileExport.download(request, meta, isOwner);
       case "_blank":
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ blank: await this.#blank(meta).catch(() => false) });
     }
 
     // Any request (a CLI's too) that finds the LiveWorker behind its feed moves it first.
-    await this.#followFeeds(call.app);
-    const refused = await this.#gate(call, isOwner);
+    await this.#upgrades.followFeeds(call.app);
+    const refused = await this.#upgrades.gate(call, isOwner);
     if (refused) return refused;
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
@@ -837,11 +841,11 @@ export class AppRunner extends DurableObject<Env> {
 
     // What changed in who may come in, and what agent sessions told the file, reach the app before this request does.
     await this.#deliverAccess();
-    await this.#deliverSessionEvents();
+    await this.#events.deliver();
     const me = await this.#idOf(user);
     const via = agent ? agent.via : call.session || call.beside ? "mcp" : call.from ? "file" : call.via;
-    if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
-    if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
+    if (request.method !== "GET" && request.method !== "HEAD") await this.#fileStorage.measure();
+    if (target.call === "_oauth") return this.#oauth.call(request, meta, call, isOwner);
     // Asked again as the app is about to get the call, and once it has answered (#track): a call can wait long between the
     // check above and the app, for a body or while the platform reads the database (#asCopier). One of somebody taken off
     // meanwhile would still write under their name, after their rows went (#forgetPrivate).
@@ -963,41 +967,15 @@ export class AppRunner extends DurableObject<Env> {
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
-  /**
-   * A body to stream into the facet, cut at `limit` (workers/cloud/platform/bodies.ts), for #fetchIn; "over" when its
-   * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's retries never
-   * need it again.
-   */
-  async #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
-    if (Number(request.headers.get("content-length")) > limit) return "over";
-    if (!request.body) return null;
-    const capped = cappedStream(request.body, limit);
-    await this.#withFacet((facet) => facet.__altoSize());
-    return capped;
+  #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
+    return bodyStream(request, limit, () => this.#withFacet((facet) => facet.__altoSize()));
   }
 
-  /** The facet's answer to a request with this body (bytes, or #streamIn's stream); "over" when the stream passed its limit, its rest read. */
-  async #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null, before?: () => void): Promise<Response | "over"> {
-    const capped = body && typeof body === "object" && "over" in body ? body : undefined;
-    const init = capped ? capped.stream : (body as BodyInit | null);
-    let res: Response;
-    try {
-      const ask = (facet: FacetStub) => {
-        before?.();
-        return facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }));
-      };
-      res = appAnswer(await this.#withFacet(ask));
-    } catch (e) {
-      await capped?.rest();
-      if (capped?.over()) return "over";
-      throw e;
-    }
-    if (capped?.over()) {
-      await res.body?.cancel().catch(() => {});
-      await capped.rest();
-      return "over";
-    }
-    return res;
+  #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null, before?: () => void): Promise<Response | "over"> {
+    return fetchWithBody(body, (init) => this.#withFacet((facet) => {
+      before?.();
+      return facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }));
+    }));
   }
 
   /** The shell's Delete, Restore and Delete forever, and a CLI's Delete and Restore (alto drive rm, restore). Only the owner; shared people remove it from their Home instead. */
@@ -1833,12 +1811,12 @@ export class AppRunner extends DurableObject<Env> {
     if (!record.carried) throw new Error(`Restore ${id} has no rows to put back.`);
     this.ctx.storage.transactionSync(() => {
       // What agent sessions told since the restore began was told to this object as it is now.
-      const told = this.#sessionEvents().filter((e) => (e.since ?? 0) >= startedAt(id));
+      const told = this.#events.read().filter((e) => (e.since ?? 0) >= startedAt(id));
       const was = this.#grants().grants;
       for (const k of [...KEPT_ROWS, ...[...kv.list({ prefix: AGENT_PREFIX })].map(([k]) => k)]) kv.delete(k);
       for (const [k, v] of record.carried!) kv.put(k, v);
-      const waiting = this.#sessionEvents();
-      this.#keepSessionEvents([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
+      const waiting = this.#events.read();
+      this.#events.keep([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
       const now = this.#grants().grants;
       // Somebody whose account went since: telling the app of them would have the file, and the app's store, know them anew.
       const ids = this.#appIds();
@@ -1995,7 +1973,7 @@ export class AppRunner extends DurableObject<Env> {
 
   async #info(meta: Meta, user: string, cap?: Role) {
     const running = this.#running();
-    const pending = this.#pending();
+    const pending = this.#upgrades.pending();
     const isOwner = meta.owner === user && !cap;
     const g = this.#grants();
     const address = await this.#addressOf(meta);
@@ -2033,14 +2011,6 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- Version gate and upgrades
 
-  #gate(call: KeptCall, isOwner: boolean) {
-    return this.#upgrades.gate(call, isOwner);
-  }
-
-  #followFeeds(app: StorageDid) {
-    return this.#upgrades.followFeeds(app);
-  }
-
   /** The bundles this LiveWorker runs or waits on its owner to approve: the app's store never prunes them (AppBuilds.#makeRoom). */
   platformBundlesInUse(): string[] {
     return this.#upgrades.platformBundlesInUse();
@@ -2053,14 +2023,6 @@ export class AppRunner extends DurableObject<Env> {
    */
   platformFeedCheck(): Promise<"upgraded" | "current" | "idle"> {
     return this.#upgrades.platformFeedCheck();
-  }
-
-  #pending() {
-    return this.#upgrades.pending();
-  }
-
-  #upgradeCall(request: Request, meta: Meta, isOwner: boolean) {
-    return this.#upgrades.upgradeCall(request, meta, isOwner);
   }
 
   // --- Fork: a copy of this file as a new one (fork.ts, fork-copy.ts)
@@ -2114,85 +2076,28 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in #forkCall (did-alias.ts). */
+  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in RunnerFork.call (did-alias.ts). */
   #runner(file: FileName & { app: StorageDid }) {
     return appRunner(this.ctx.exports, file.app, file);
   }
 
-  /**
-   * POST _fork (fork.ts): a copy of this file as a new one its owner owns, under this app or a fork of it. The first
-   * call makes the new file's runner, copies the database in one go and starts on the blobs; while blobs are left it
-   * answers 202 { fork }, and the same call with that `fork` goes on. 201 with the new file once it is whole: only
-   * then is it in the owner's files. This file is only read.
-   */
-  async #forkCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    const refused = forkCaller(request.method, isOwner);
-    if (refused) return fail(refused.code, refused.message, refused.status);
-    const body = await jsonBody(request);
-    if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
-    const ask = forkAsk(body);
-    if (!ask) return fail("bad-request", "Send { app?, hash? }, or { app?, fork } to go on with one.", 400);
-    const from: FileName & { app: StorageDid } = { app: meta.app, className: meta.className, name: meta.name };
-    if (ask.app !== undefined && !parseDid(ask.app)) return fail("bad-request", "app is the DID of the app the copy belongs to.", 400);
-    // The DID the copy's data is kept under (did-alias.ts), as for any file.
-    const app = ask.app === undefined ? meta.app : await storageDid(this.ctx.exports, ask.app);
-    let to: FileName & { app: StorageDid };
-    if (ask.fork) {
-      const ref = parseLiveWorkerId(ask.fork);
-      if (!ref || ref.host !== "cloud" || ref.name !== meta.className) return fail("no-fork", "No such fork is under way.", 404);
-      to = { app, className: meta.className, name: ref.key };
-    } else {
-      const hash = app === meta.app ? (this.#running()?.bundleHash ?? call.client.hash) : ask.hash;
-      const record: Deployed | null = hash && BUNDLE_HASH.test(hash) ? await this.#store(app).get(hash) : null;
-      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: hash ?? "" });
-      // By the DID each keeps its files under: a build made since the app moved names its new one (did-alias.ts).
-      const kept = (did: string) => storageDid(this.ctx.exports, did);
-      const asKept = { backend: record.backend, did: await kept(record.did), heritage: await Promise.all((record.heritage ?? []).map(async (h) => ({ ...h, did: await kept(h.did) }))) };
-      const no = forkTarget(meta.app, meta.className, asKept);
-      if (no) return fail(no.code, no.message, no.status);
-      const over = await overFiles(this.ctx.exports, meta.owner);
-      if (over) return over;
-      to = { app, className: meta.className, name: randomId(16) };
-      // The copy's whole size at once, before anything is copied.
-      const use: (StorageUse & { ok: boolean }) | undefined = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(to), await this.#stored(), true).catch(() => undefined);
-      if (use && !use.ok) return fail("quota", ownerFull(use), 507);
-      const target = this.#runner(to);
-      const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
-      // Another app gets the owner's id alone (people.ts), before anything there is about them.
-      const own = named[meta.owner]!;
-      const ids = app === meta.app ? named : { [meta.owner]: own };
-      if (app !== meta.app) await this.#store(app).adoptPerson(meta.owner, own);
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids, this.#kv.get<number>("size"));
-      if (!began) return fail("exists", "This live file exists already.", 409);
-      try {
-        const sink: CopySink = {
-          create: (...args) => target.platformForkCopy(from, "create", args),
-          write: (...args) => target.platformForkCopy(from, "write", args),
-          put: (...args) => target.platformForkCopy(from, "put", args),
-          finish: (...args) => target.platformForkCopy(from, "finish", args),
-        };
-        const copied = await this.#asCopier((mine) => copyDatabase(mine, sink));
-        log("fork-copied", { app: meta.app, to: app, class: meta.className, ...copied });
-      } catch (e) {
-        log("fork-failed", { app: meta.app, to: app, message: e instanceof Error ? e.message : String(e) });
-        await target.platformForkAbandon(from).catch(() => {});
-        return fail("fork-failed", "Couldn't copy this file. Nothing was made. Try again.", 500);
-      }
-    }
-    const target = this.#runner(to);
-    const id = liveWorkerId({ host: "cloud", name: to.className, key: to.name });
-    const blobs: { done: boolean } | null = await target.platformForkBlobs(from, FORK_PARTS);
-    if (!blobs) return fail("no-fork", "No such fork is under way.", 404);
-    if (!blobs.done) return json({ fork: id }, 202);
-    const named = await this.#named(meta);
-    // A fork of the app takes over where the person was: their home file's copy is the fork's home file.
-    const home = app !== meta.app && (await this.#store(meta.app).homeOf(meta.owner).catch(() => null))?.name === meta.name;
-    const made: { title: string } | { error: string; message: string; status: number; hash?: string } | null = await target.platformForkFinish(from, named?.name ?? meta.className, named?.folder, home);
-    if (!made) return fail("no-fork", "No such fork is under way.", 404);
-    if ("error" in made) return fail(made.error, made.message, made.status, { hash: made.hash });
-    log("forked", { app: meta.app, to: app, class: meta.className });
-    return json({ id, name: to.className, app, role: "owner", title: made.title }, 201);
-  }
+  readonly #fork = new RunnerFork({
+    storageDid: (did) => storageDid(this.ctx.exports, did),
+    running: () => this.#running(),
+    store: (app) => this.#store(app),
+    overFiles: (owner) => overFiles(this.ctx.exports, owner),
+    workspace: (owner) => this.ctx.exports.Workspace.getByName(owner),
+    stored: () => this.#stored(),
+    target: (file) => this.#runner(file),
+    idsOf: (users) => this.#idsOf(users),
+    ever: () => this.#ever(),
+    oldPeople: () => this.#kv.get<string[]>("old-people"),
+    ran: () => this.#kv.get<Ran>("ran"),
+    blobs: () => this.#blobs(),
+    size: () => this.#kv.get<number>("size"),
+    copy: (sink) => this.#asCopier((mine) => copyDatabase(mine, sink)),
+    named: (meta) => this.#named(meta),
+  });
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
   async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, size?: number): Promise<boolean> {
@@ -2203,7 +2108,7 @@ export class AppRunner extends DurableObject<Env> {
     // app its owner alone (people.ts).
     this.#kv.put("ids", ids);
     this.#kv.put("old-people", []);
-    // The forking runner mapped it (#forkCall); mapped again here, as any DID this runner is handed.
+    // The forking runner mapped it (RunnerFork.call); mapped again here, as any DID this runner is handed.
     this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);
     this.#kv.put("running", record);
     // The build its data last ran on: the fork's first call runs the app's onUpgrade from there, as an update would.
@@ -2246,46 +2151,18 @@ export class AppRunner extends DurableObject<Env> {
     return blobs.list({ after, limit }).map((info) => ({ ...info, first: blobs.partName(info, 0) }));
   }
 
-  /**
-   * Copies up to `budget` parts of the blobs of the file this fork is of, from where the last call stopped: each
-   * blob's parts, then its row. A blob that went from that file meanwhile is left out. `done` once none is left.
-   */
-  async platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
-    const meta = this.#forking(from);
-    if (!meta) return null;
-    // The file this is a fork of, as the forking runner named it: mapped, as any DID this runner is handed.
-    const file = { ...from, app: await storageDid(this.ctx.exports, from.app) };
-    const source = this.#runner(file);
-    const theirs = r2Objects(this.env.BLOBS, await sha256Hex(new TextEncoder().encode(instanceName(file.app, file))));
-    const mine = await this.#blobs();
-    let { after, part = 0 } = meta.forking!.blobs ?? {};
-    const keep = () => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part } : {}) } } });
-    for (;;) {
-      const page: (BlobInfo & { first?: string })[] = await source.platformForkBlobIndex(after, 50);
-      if (!page.length) return { done: true };
-      for (const info of page) {
-        let gone = false;
-        for (; part < info.parts; part++) {
-          if (budget-- <= 0) {
-            keep();
-            return { done: false };
-          }
-          const bytes = await theirs.get(part === 0 && info.first ? info.first : `${info.key}/${part}`);
-          if (!bytes) {
-            gone = true;
-            break;
-          }
-          // Given up meanwhile (#purge).
-          if (!this.#forking(from) || this.#meta()!.purging) return null;
-          await mine.adoptPart(info.key, part, bytes);
-        }
-        if (gone) await mine.dropParts(info.key, part);
-        else mine.adopt(info);
-        after = { at: info.at, key: info.key };
-        part = 0;
-        keep();
-      }
-    }
+  readonly #forkBlobs = new RunnerForkBlobs({
+    forking: (from) => this.#forking(from),
+    storageDid: (did) => storageDid(this.ctx.exports, did),
+    source: (file) => this.#runner(file),
+    bucket: () => this.env.BLOBS,
+    blobs: () => this.#blobs(),
+    keep: (meta, after, part, of) => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part, of } : {}) } } }),
+    purging: () => this.#meta()!.purging,
+  });
+
+  platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
+    return this.#forkBlobs.copy(from, budget);
   }
 
   /**
@@ -2321,10 +2198,6 @@ export class AppRunner extends DurableObject<Env> {
     if (home) await store.setHome(meta.owner, meta.className, meta.name).catch(() => {});
     await this.ctx.exports.Inbox.getByName(meta.owner).noteApp(meta.app).catch(() => {});
     return { title: named.name };
-  }
-
-  #exportCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
-    return this.#fileExport.download(request, meta, isOwner);
   }
 
   // --- The facet
@@ -2681,9 +2554,11 @@ export class AppRunner extends DurableObject<Env> {
   async #upgraded(facet: FacetStub, running: Deployed): Promise<void> {
     // Another build's hook (an older facet's call that began first) finishes before this one starts.
     while (this.#upgrading && this.#upgrading.bundleHash !== running.bundleHash) await this.#upgrading.run.catch(() => {});
-    if (this.#kv.get<Ran>("ran")?.bundleHash === running.bundleHash) return;
+    // Nothing waits from here through #updateDue. After any new wait, read "ran" again before deciding to run onUpgrade.
+    const ran = this.#kv.get<Ran>("ran");
+    if (ran?.bundleHash === running.bundleHash) return;
     if (!this.#upgrading) {
-      const run = this.#upgrade(facet, running);
+      const run = this.#upgrade(facet, running, ran);
       const upgrading = { bundleHash: running.bundleHash, run };
       this.#upgrading = upgrading;
       const done = () => {
@@ -2695,12 +2570,10 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** `running`: the build `facet` runs, which may be older than the running one by now; its hook and "ran" are that build's. */
-  async #upgrade(facet: FacetStub, running: Deployed): Promise<void> {
-    const ran = this.#kv.get<Ran>("ran");
-    if (ran?.bundleHash === running.bundleHash) return;
+  async #upgrade(facet: FacetStub, running: Deployed, ran: Ran | undefined): Promise<void> {
     // A newer build's hook ran first: "ran" never goes back.
     if (ran && releaseLess(releaseOf(running), releaseOf(ran))) return;
-    if (ran && this.#updateDue(running)) {
+    if (ran && this.#updateDue(running, ran)) {
       let answer: unknown;
       const ended = this.#ended;
       try {
@@ -2722,8 +2595,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Whether the file is still to be updated to `running`: the build that last ran here is an older release. */
-  #updateDue(running: Deployed): boolean {
-    const ran = this.#kv.get<Ran>("ran");
+  #updateDue(running: Deployed, ran = this.#kv.get<Ran>("ran")): boolean {
     return !!ran && releaseLess(releaseOf(ran), releaseOf(running));
   }
 
@@ -2912,7 +2784,7 @@ export class AppRunner extends DurableObject<Env> {
       if (this.#ended !== ended) return;
       // A size that shrank would make room: then the facet is asked, not believed.
       const shrank = typeof size === "number" && size < (this.#kv.get<number>("size") ?? 0) && this.#kv.get("stored-full") !== undefined;
-      await this.#measure(typeof size === "number" && !shrank ? size : undefined);
+      await this.#fileStorage.measure(typeof size === "number" && !shrank ? size : undefined);
     } finally {
       this.#reports--;
     }
@@ -3003,10 +2875,6 @@ export class AppRunner extends DurableObject<Env> {
     drive: (user) => this.ctx.exports.Drive.getByName(user),
     waitUntil: (work) => this.ctx.waitUntil(work),
   });
-
-  #measure(size?: number) {
-    return this.#fileStorage.measure(size);
-  }
 
   // --- What it counts for in its owner's storage (person-storage.ts)
 
@@ -4439,25 +4307,13 @@ export class AppRunner extends DurableObject<Env> {
     within,
   });
 
-  #sessionEvents() {
-    return this.#events.read();
-  }
-
-  #keepSessionEvents(events: SessionEvent[]) {
-    return this.#events.keep(events);
-  }
-
   /** Queues what an agent session told the file, and gives the app all it can take. The same event again, while it waits, is one. */
   async #tell(event: SessionEvent) {
     // No file here (never made, or purged): nothing to tell, and nothing is written.
     if (!SESSION_ID.test(event.session) || !this.#meta()) return;
-    const waiting = this.#sessionEvents();
-    if (!waiting.some((e) => sameEvent(e, event))) this.#keepSessionEvents([...waiting, { ...event, since: Date.now() }]);
-    await this.#orEnd(this.#deliverSessionEvents());
-  }
-
-  #deliverSessionEvents() {
-    return this.#events.deliver();
+    const waiting = this.#events.read();
+    if (!waiting.some((e) => sameEvent(e, event))) this.#events.keep([...waiting, { ...event, since: Date.now() }]);
+    await this.#orEnd(this.#events.deliver());
   }
 
   /**
@@ -4542,10 +4398,6 @@ export class AppRunner extends DurableObject<Env> {
     saved: () => this.#fileStorage.saved("attachment"),
     tellStored: () => this.#tellStored(),
   });
-
-  #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    return this.#blobApi.storageCall(request, meta, call, isOwner);
-  }
 
   platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
     return this.#blobApi.put(key, bytes, options);
@@ -4677,6 +4529,11 @@ export class AppRunner extends DurableObject<Env> {
     return ticket;
   }
 
+  #liveTicket(id: string): CallerTicket | undefined {
+    const held = this.#callerTickets.get(id);
+    return !held || held.exp < Date.now() ? undefined : held;
+  }
+
   platformFileFetch(ticket: unknown, file: unknown, path: unknown, init: unknown): Promise<Response | { refused: string; message: string }> {
     return this.#callerLinks.fileFetch(ticket, file, path, init);
   }
@@ -4693,19 +4550,29 @@ export class AppRunner extends DurableObject<Env> {
     return this.ctx.exports.GithubAccount.getByName(user);
   }
 
+  #checkedConnections(meta?: Meta) {
+    const entries = Object.entries(this.#boundConnections());
+    const kept: [string, string][] = [];
+    const stale: string[] = [];
+    if (entries.length) {
+      const show = meta && meta.deleted === undefined;
+      const grants = this.#grants();
+      for (const entry of entries) {
+        const [id, user] = entry;
+        if (!canUseConnections(rolesOf(grants, user)[0] ?? null)) stale.push(id);
+        else if (show) kept.push(entry);
+      }
+    }
+    return { now: Object.fromEntries(kept), stale };
+  }
+
   /**
    * The bound connections the file may use now: those whose adder is its owner or an editor at this moment. The role
    * is read on every use, not kept from when the connection was added, and never while the file is in Trash. The
    * others are taken off (#dropConnections), in case the sweep when their adder's role changed didn't finish.
    */
   #connectionsNow(meta: Meta): Record<string, string> {
-    const bound = this.#boundConnections();
-    const ok = (user: string) => {
-      const role = this.#roleNow(user);
-      return role === "owner" || role === "editor";
-    };
-    const now = Object.fromEntries(Object.entries(bound).filter(([, user]) => meta.deleted === undefined && ok(user)));
-    const stale = Object.keys(bound).filter((id) => !ok(bound[id]!));
+    const { now, stale } = this.#checkedConnections(meta);
     if (stale.length) this.ctx.waitUntil(this.#dropConnections(meta, stale));
     return now;
   }
@@ -4747,11 +4614,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Someone's role here changed or ended: the connections they added go with their write access. */
   async #sweepConnections(meta: Meta) {
-    const bound = this.#boundConnections();
-    const stale = Object.keys(bound).filter((id) => {
-      const role = this.#roleNow(bound[id]!);
-      return role !== "owner" && role !== "editor";
-    });
+    const { stale } = this.#checkedConnections();
     await this.#dropConnections(meta, stale);
   }
 
@@ -4778,7 +4641,7 @@ export class AppRunner extends DurableObject<Env> {
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     const role = meta && meta.deleted === undefined && meta.app === input.app && meta.className === input.className ? this.#roleNow(input.user) : undefined;
-    if (role !== "owner" && role !== "editor") return { error: "no-file", message: "Only a file's owner and editors add connections for it." };
+    if (!canUseConnections(role)) return { error: "no-file", message: "Only a file's owner and editors add connections for it." };
     if (Object.keys(this.#boundConnections()).length >= MAX_CUSTOM_PER_FILE) return { error: "too-many", message: `A file uses at most ${MAX_CUSTOM_PER_FILE} connections.` };
     return null;
   }
@@ -4817,8 +4680,8 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta();
     const declared = this.#running()?.connections;
     if (!meta || !declared) return refused("not-declared", "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
-    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
-    if (!held || held.exp < Date.now()) return refused("no-caller");
+    const held = typeof ticket === "string" ? this.#liveTicket(ticket) : undefined;
+    if (!held) return refused("no-caller");
     const liveWorker = this.#id(meta);
     const account = (user: string) => this.#connectionsAccount(user);
     const i = (input ?? {}) as { id?: unknown; request?: unknown };
@@ -4830,7 +4693,7 @@ export class AppRunner extends DurableObject<Env> {
     // is there for a caller who doesn't write to it either: the lower of the request's role and theirs now.
     const roleNow = this.#roleNow(held.user);
     const callerRole = roleNow && capRole(held.role, roleNow);
-    const bound = callerRole === "owner" || callerRole === "editor" ? this.#connectionsNow(meta) : {};
+    const bound = canUseConnections(callerRole) ? this.#connectionsNow(meta) : {};
     if (op === "list") {
       const mine: ConnectionInfo[] = await account(held.user).list({ app: meta.app, declared }, "providers");
       const owners = [...new Set(Object.values(bound))];
@@ -4860,8 +4723,8 @@ export class AppRunner extends DurableObject<Env> {
     this.#budget.charge();
     const meta = this.#meta();
     if (!meta || !this.#isMint(meta.app) || name !== "mint") return { refused: { code: "no-service", message: "This host offers no such service." } };
-    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
-    if (!held || held.exp < Date.now()) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
+    const held = typeof ticket === "string" ? this.#liveTicket(ticket) : undefined;
+    if (!held) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
     // Mint acts on the person's whole store: an agent's grant on this file, or a session's relay, reaches none of it.
     if (held.agent) return { refused: { code: "agent-grant", message: "Mint acts only for the person themselves, never for an agent on their file." } };
     const p = (payload ?? {}) as { op?: unknown; input?: unknown };
@@ -4883,10 +4746,6 @@ export class AppRunner extends DurableObject<Env> {
     id: (meta) => this.#id(meta),
     storageDid: (app) => storageDid(this.ctx.exports, app),
   });
-
-  #oauthCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    return this.#oauth.call(request, meta, call, isOwner);
-  }
 
   oauthPage(input: { user: string; app: string; flow: string }): Promise<string | undefined> {
     return this.#oauth.oauthPage(input);
@@ -4996,27 +4855,15 @@ export class AppRunner extends DurableObject<Env> {
     openWebGrant: () => this.#openWebGrant(),
     over: (key, ms, limit) => this.#over(key, ms, limit),
     deliverAccess: () => this.#deliverAccess(),
-    deliverSessionEvents: () => this.#deliverSessionEvents(),
+    deliverSessionEvents: () => this.#events.deliver(),
     fetch: (request) => this.#withFacet((facet) => facet.fetch(request())),
     webAnswer: (res, at, until) => this.#webAnswer(res, at, until),
-    measure: () => this.#measure(),
+    measure: () => this.#fileStorage.measure(),
     streamIn: (request, limit) => this.#streamIn(request, limit),
     changesFirst: () => this.#changesFirst(),
     fetchIn: (url, method, headers, body) => this.#fetchIn(url, method, headers, body),
     noteChange: () => this.#noteChange(),
   });
-
-  #signedRequest(request: Request, call: Call): Promise<Response> {
-    return this.#noSignIn.signedRequest(request, call);
-  }
-
-  #webhook(request: Request, key: string): Promise<Response> {
-    return this.#noSignIn.webhook(request, key);
-  }
-
-  #openWebRequest(request: Request, call: Call): Promise<Response> {
-    return this.#noSignIn.openWebRequest(request, call);
-  }
 
   // --- Open to the web
 
@@ -5245,9 +5092,10 @@ export class AppRunner extends DurableObject<Env> {
     if (!profile) return;
     const all = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
     const prev = all[user];
-    const next: Profile = { ...(cleanName(profile.name) ? { name: cleanName(profile.name) } : {}), ...(cleanImage(profile.image) ? { image: cleanImage(profile.image) } : {}) };
-    if (prev && prev.name === next.name && prev.image === next.image) return;
-    this.#kv.put("profiles", { ...all, [user]: next });
+    const name = cleanName(profile.name);
+    const image = cleanImage(profile.image);
+    if (prev && prev.name === name && prev.image === image) return;
+    this.#kv.put("profiles", { ...all, [user]: { ...(name ? { name } : {}), ...(image ? { image } : {}) } });
   }
 
   /**
@@ -5343,7 +5191,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** What else the file woke for. */
   async #woken(): Promise<void> {
-    // A fork that was never finished (#forkCall): deleted after a day, nothing else runs for it.
+    // A fork that was never finished (RunnerFork.call): deleted after a day, nothing else runs for it.
     const forking = this.#meta()?.forking;
     if (forking) {
       if (Date.now() - forking.started >= FORK_ABANDONED_MS) await this.platformForkAbandon(forking.from);

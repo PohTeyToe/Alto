@@ -105,7 +105,8 @@ if (final) {
     .filter(Boolean)
     .map((line) => line.split("\t"))
     .filter(([, , parents]) => parents) // not the start
-    .map(([sha, author, , subject]) => ({ sha, subject: subject.slice(0, 300), by: author === "Bakeoff runner" ? "runner" : "agent" }));
+    // Far more than a run keeps: the runner redacts the subject, then cuts it (report.ts).
+    .map(([sha, author, , subject]) => ({ sha, subject: subject.slice(0, 10_000), by: author === "Bakeoff runner" ? "runner" : "agent" }));
 } else {
   const env = { ...process.env, GIT_INDEX_FILE: ".git/bakeoff-index" };
   git(["add", "-A"], { env });

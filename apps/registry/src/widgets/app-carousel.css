@@ -1,0 +1,178 @@
+.app-carousel {
+  container: app-carousel / inline-size;
+  width: 100%;
+  max-width: 960px;
+}
+.app-carousel .layers {
+  max-width: none;
+}
+/* Make: a card for each app that is asked for, on its own color. */
+.app-carousel-row .carousel-view {
+  cursor: pointer;
+}
+.app-carousel-card {
+  height: 100%;
+  padding: 28px;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--color) 13%, var(--ground, transparent));
+  cursor: auto;
+  transition: background-color 400ms ease-out;
+}
+.app-carousel-card:not([data-on]) .app-carousel-ask > p > span {
+  animation-play-state: paused;
+}
+.app-carousel-names {
+  max-width: 580px;
+  margin: 16px auto 0;
+}
+@container app-carousel (min-width: 768px) {
+  .app-carousel .layers:has(.app-carousel-ask) > :first-child {
+    width: calc(100% - 276px);
+  }
+  .app-carousel .layers:has(.app-carousel-ask) > :last-child {
+    width: 312px;
+  }
+  .layers .app-carousel-made {
+    padding-inline-start: 56px;
+  }
+}
+.app-carousel-ask {
+  display: flex;
+  flex-direction: column;
+  min-height: 168px;
+  padding: 16px 12px 12px 18px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+.app-carousel-ask > p {
+  flex: 1;
+  font-size: 15px;
+  line-height: 24px;
+}
+.app-carousel-ask > p > span {
+  animation: app-carousel-word 220ms ease-out calc(var(--i) * 70ms + 150ms) backwards;
+}
+.app-carousel-ask > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  margin-inline-start: -6px;
+}
+.app-carousel-ask .app-carousel-send {
+  margin-inline-start: auto;
+  color: var(--on-solid);
+  transition: scale 200ms var(--spring);
+}
+.app-carousel-ask[data-step="makes"] .app-carousel-send {
+  scale: 0.85;
+}
+.app-carousel-made {
+  height: 400px;
+  padding: 24px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.app-carousel-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  animation: app-carousel-in 500ms var(--ease);
+  transition: opacity 250ms ease-out;
+}
+.app-carousel-made[data-busy] > .app-carousel-app {
+  opacity: 0.4;
+}
+.app-carousel-app > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 22px;
+  line-height: 28px;
+}
+.app-carousel-app > header > p {
+  color: var(--color);
+  transition: color 400ms ease-out;
+}
+.app-carousel-wait {
+  display: grid;
+  grid-template-rows: 28px 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  height: 100%;
+}
+.app-carousel-wait > i {
+  border-radius: 14px;
+  background: var(--track);
+  opacity: 0.55;
+}
+.app-carousel-wait > i:first-child {
+  grid-column: 1 / -1;
+  width: 180px;
+}
+.app-carousel-wait > i:nth-child(2) {
+  grid-column: span 2;
+}
+.app-carousel-wait[data-on] > i {
+  animation: app-carousel-wait 700ms ease-in-out infinite alternate;
+}
+.app-carousel-wait > i:nth-child(even) {
+  animation-delay: 200ms;
+}
+@container app-carousel (max-width: 767px) {
+  .app-carousel .layers > :first-child {
+    width: 100%;
+    padding: 0;
+  }
+  .app-carousel .layers > :last-child {
+    grid-row: 2;
+    width: min(88%, 420px);
+    margin-top: -20px;
+  }
+  /* The next one shows at the edge, for a finger. */
+  .app-carousel-row .is-large > .carousel-view > .carousel-row > .carousel-item {
+    flex-basis: calc(100% - 20px);
+  }
+  .app-carousel-row .is-large > .carousel-view > .carousel-row {
+    gap: 10px;
+  }
+  .app-carousel-card {
+    padding: 10px 10px 14px;
+  }
+  .app-carousel-names .seg-named > span {
+    display: none;
+  }
+  .app-carousel-names .seg.is-words > button {
+    padding: 0 4px;
+  }
+  .app-carousel-made {
+    padding: 18px 18px 40px;
+  }
+}
+@keyframes app-carousel-word {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes app-carousel-wait {
+  to {
+    background: var(--press);
+    opacity: 1;
+  }
+}
+@keyframes app-carousel-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-carousel :is(*, ::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

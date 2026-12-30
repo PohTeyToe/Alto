@@ -1,6 +1,6 @@
 // What a new dev app starts as (dev-apps.ts templateFiles, the html template): a welcome page that says how a dev app
 // works and what the Developer page does with it, written so that every part is something to read, try or delete.
-// What it claims is what the workspace does (pages/dev-workspace.tsx, pages/dev.tsx): change one, change the other.
+// What it claims is what the workspace does (Developer's workspace, pages/dev.tsx): change one, change the other.
 
 /** The welcome page's files. `title` is the app's name, already safe to put in HTML. */
 export function starterFiles(title: string): Record<string, string> {

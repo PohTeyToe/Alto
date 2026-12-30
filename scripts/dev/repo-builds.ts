@@ -4,12 +4,15 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { json } from "./relay-requests.ts";
 
+/** The apps Developer's sidebar lists, for now: these folders of apps/. */
+const REPO_SHOWN = new Set(["braindump", "browse", "clock", "draw", "files", "frame", "kit", "pages", "slides"]);
+
 /** How long an app's first build from source may take: Code's is minutes. */
 const REPO_BUILD_TIMEOUT_MS = 600_000;
 const REPO = join(import.meta.dirname, "../..");
 const REPO_APPS = join(REPO, "apps");
 
-export function createRepoApps(REPO_SHOWN: ReadonlySet<string>) {
+export function createRepoApps() {
   /** The repository apps running from source (`alto dev`), by folder: the process, the link it printed, what it last said. */
   const repoRuns = new Map<string, { child: ChildProcess; link?: string; said: string; exited: boolean; waiters: Set<() => void> }>();
 

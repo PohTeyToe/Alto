@@ -58,7 +58,7 @@ import {
   colName,
   DEFAULT_WIDTH,
   display,
-  evaluate,
+  calculator,
   MAX_COLS,
   MAX_ROWS,
   MAX_WIDTH,
@@ -92,7 +92,7 @@ import {
   type Snapshot,
   type Values,
 } from "../shared/sheet";
-import { asText, formatRows, parseRows } from "./csv";
+import { asInput, asText, formatRows, parseRows } from "./csv";
 import { replaying, type Step } from "./history";
 import { TryPanel, useTrying } from "./try";
 
@@ -118,8 +118,8 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-type Outcome = { accepted: boolean };
-type UndoPress = Outcome & { cancel: boolean };
+type Outcome = { accepted: boolean; skipped?: boolean; taken?: boolean };
+type UndoPress = Outcome & { cancel: boolean; cancelled?: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; code: string; keyCode: number; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
@@ -255,7 +255,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const cells = state?.cells ?? NONE;
   const widths = state?.widths;
   const moves = state?.moves ?? NO_MOVES;
-  const values = useMemo(() => evaluate(cells), [cells]);
+  const [calculate] = useState(calculator);
+  const values = useMemo(() => calculate(cells), [calculate, cells]);
   /** Refusals that the panel for trying numbers shows. */
   const saidInPanel = useRef(new WeakSet<object>());
   /** The numbers being tried (try.tsx), and the sheet with them in it: what is drawn. Changes, undo and the file go by `cells`. */
@@ -335,6 +336,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const turns = useRef<Promise<unknown>>(Promise.resolve());
   /** An Undo that finds no step follows the latest unanswered change or Undo. */
   const pendingOutcome = useRef<Outcome>(undefined);
+  /** Each quick Undo takes one unanswered edit or Redo, even if that change is later refused. */
+  const pendingChanges = useRef<Outcome[]>([]);
   /** Redo takes the latest unanswered Undo that another Redo hasn't taken. */
   const pendingUndos = useRef<UndoPress[]>([]);
   /** Only an immediately following Redo can cancel a cell Undo before it starts. */
@@ -469,8 +472,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    * Runs `work` once the file has answered everything sent before it, so the undo and redo lists change only by what
    * the file accepted, in the order it did: a change it refuses leaves both as they were.
    */
-  function inTurn(outcome: Outcome | undefined, work: () => Promise<unknown> | undefined) {
-    if (outcome) pendingOutcome.current = outcome;
+  function inTurn(outcome: Outcome, work: () => Promise<unknown> | undefined) {
+    pendingOutcome.current = outcome;
+    if (!("cancel" in outcome)) pendingChanges.current.push(outcome);
     waiting.current++;
     turns.current = turns.current
       .then(work)
@@ -481,6 +485,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       })
       .finally(() => {
         if (pendingOutcome.current === outcome) pendingOutcome.current = undefined;
+        if (pendingChanges.current[0] === outcome) pendingChanges.current.shift();
         waiting.current--;
         redraw();
       });
@@ -529,22 +534,38 @@ function Sheet({ worker }: { worker: LiveWorker }) {
    */
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
-    const undo = back ? { cancel: false, accepted: false } : undefined;
+    const undo: UndoPress | undefined = back ? { cancel: false, accepted: false } : undefined;
+    const outcome: Outcome = undo ?? { accepted: false };
+    // A queued Redo may turn out to have no step. Only its answer tells whether to skip it.
+    const pending = back ? pendingChanges.current.slice() : undefined;
     const previous = pendingOutcome.current;
     const pair = back ? undefined : pendingUndos.current.pop();
     if (pair && pair === queuedUndo.current) pair.cancel = true;
     queuedUndo.current = undo;
-    inTurn(undo, () => {
+    inTurn(outcome, () => {
       if (queuedUndo.current === undo) queuedUndo.current = undefined;
-      if (pair && !pair.accepted) return undefined;
+      const target = pending?.findLast((change) => !change.taken && !change.skipped);
+      if (target) {
+        target.taken = true;
+        if (!target.accepted) return undefined;
+      }
+      if (pair && !pair.accepted) {
+        outcome.accepted = !!pair.cancelled;
+        outcome.skipped = !pair.cancelled;
+        return undefined;
+      }
       const [from, to] = back ? [undos, redos] : [redos, undos];
       const step = from.current.at(-1);
-      if (undo?.cancel && step?.kind === "cells") return undefined;
+      if (undo?.cancel && step?.kind === "cells") {
+        undo.cancelled = true;
+        return undefined;
+      }
       const sheet = getState();
       if (!sheet) return undefined;
       if (!step) {
         // Let Redo through after an extra Undo, unless the file refused what it followed.
-        if (undo) undo.accepted = previous?.accepted ?? true;
+        outcome.accepted = previous?.accepted ?? true;
+        outcome.skipped = !back;
         return undefined;
       }
       if (refusedSteps.has(step)) return undefined;
@@ -560,7 +581,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         (next) => {
           from.current = from.current.filter((s) => s !== step);
           if (next) to.current.push(next);
-          if (undo) undo.accepted = true;
+          outcome.accepted = true;
         },
         (e: unknown) => {
           // A sort or a row move that the file refuses because of what happened since will be refused every time:
@@ -906,8 +927,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         const moved = from && { ...from, input: mine.cut ? from.input : shift(from.input, p.r - (mine.g.r1 + i), p.c - (mine.g.c1 + j)) };
         changes[addr(p.r, p.c)] = asChange(moved);
       } else {
-        const input = rows![i]![j];
-        if (input !== undefined) changes[addr(p.r, p.c)] = { input };
+        const field = rows![i]![j];
+        if (field !== undefined) changes[addr(p.r, p.c)] = { input: asInput(field) };
       }
     }
     const [problem] = checkChanges(cells, changes).problems;
@@ -934,7 +955,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     const changes: Changes = {};
     rows.forEach((row, i) => {
-      for (let j = 0; j < row.length; j++) changes[addr(at.r + i, at.c + j)] = { input: row[j]! };
+      for (let j = 0; j < row.length; j++)
+        changes[addr(at.r + i, at.c + j)] = { input: asInput(row[j]!) };
     });
     const [problem] = checkChanges(cells, changes).problems;
     if (problem) return setProblem(problem);

@@ -42,7 +42,7 @@ export function RowChoice({ label, media, text, disabled, children }: { label: s
 }
 
 /** `text`: what is chosen, with its picture; undefined while the choices load. `children`: the menu's rows. */
-export function ChoiceField({ label, media, text, children }: { label: string; media?: ReactNode; text: string | undefined; children: ReactNode }) {
+export function ChoiceField({ label, media, text, children }: { label: string; media?: ReactNode; text: ReactNode | undefined; children: ReactNode }) {
   const id = useId();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   return (

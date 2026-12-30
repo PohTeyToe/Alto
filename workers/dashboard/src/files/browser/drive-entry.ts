@@ -1,4 +1,5 @@
 // What the cloud's listing says of a tab's file: its name, its address, whether it is a draft.
+import { onPageBack } from "alto-ui/on-page-away";
 import { ownCloudFile } from "../listing/own-cloud";
 import type { HostFile } from "../../runtime/live-workers/hosts";
 import { DRIVE_CHANGED } from "../listing/cloud-cache";
@@ -24,19 +25,15 @@ export function followEntry(liveWorker: string, asks: () => (entry: HostFile | u
       else got(file);
     });
   };
-  // Back in this browser tab the focus may go to the app's frame, which this window doesn't hear of.
-  const shown = () => document.visibilityState === "visible" && read();
   read();
-  window.addEventListener("focus", read);
-  document.addEventListener("visibilitychange", shown);
+  const stopBack = onPageBack(read);
   window.addEventListener(DRIVE_CHANGED, read);
   return {
     read,
     stop() {
       turn++;
       clearTimeout(again);
-      window.removeEventListener("focus", read);
-      document.removeEventListener("visibilitychange", shown);
+      stopBack();
       window.removeEventListener(DRIVE_CHANGED, read);
     },
   };

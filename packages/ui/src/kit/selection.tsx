@@ -4,10 +4,11 @@ import { useInField, useName } from "./field";
 import { Icon, type AnyIcon } from "./icons";
 import { cx } from "./cx";
 import { keep } from "./keep";
+import type { ReactNode } from "react";
 import { Tip } from "./tip";
 
-/** One choice of a few, on a grey track: its icons, or its words where it has none. One stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
-export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon?: AnyIcon }[]; onChange: (value: T) => void }) {
+/** One choice of a few, on a grey track: its icons, or its words where it has none, with `media`, a small picture, before them. One stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon?: AnyIcon; media?: ReactNode }[]; onChange: (value: T) => void }) {
   return (
     <SegmentedControl className={cx("seg", options.some((o) => !o.icon) && "is-words")} aria-label={label} value={value ?? null} onValueChange={(to: T | null) => to !== null && onChange(to)}>
       <SegmentedControlIndicator className="seg-thumb" />
@@ -20,7 +21,14 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
           </Tip>
         ) : (
           <SegmentedControlItem key={o.value} value={o.value} onMouseDown={keep}>
-            {o.label}
+            {o.media ? (
+              <span className="seg-named">
+                {o.media}
+                {o.label}
+              </span>
+            ) : (
+              o.label
+            )}
           </SegmentedControlItem>
         ),
       )}

@@ -4,7 +4,7 @@
 // end in \n: both make them so where a text comes in (lf).
 
 import { markOf } from "alto-ui/as-seen";
-import { tooMuch } from "alto-ui/markdown-limits";
+import { isQuick, tooMuch } from "alto-ui/markdown-limits";
 import { Lexer, type Token, type Tokens } from "marked";
 import { headingWords } from "../../shared/heading-words";
 
@@ -57,16 +57,15 @@ function fenceAfter(fence: Fence | undefined, line: string, item = 0): Fence | u
 }
 
 /**
- * Whether `mark`'s code block, open at a break in a list item whose text starts at `item`, is closed after it (from line
- * `at`): its next fence is a bare one, indented as the item's text is. Another list's start left of that text says that
- * the item, and so the block, is over.
+ * Whether the fence open at a break closes in the same list item. A new item or fence to the left of the
+ * outermost item's text ends the search. An indented fence with a language tag is still code.
  */
-function closesIn(item: number, mark: string, lines: readonly string[], at: number): boolean {
+function closesIn(item: number, fence: Fence, lines: readonly string[], at: number): boolean {
   for (let i = at; i < lines.length; i++) {
     const text = columns(lines[i]!);
     const start = text.search(/[^ ]/);
-    if (start < item && ITEM.test(text)) return false;
-    if (text.startsWith(mark, start)) return start >= item && CLOSE.test(text);
+    if (start < item && (ITEM.test(text) || OPEN.test(text))) return false;
+    if (!fenceAfter(fence, text)) return start >= item;
   }
   return false;
 }
@@ -109,7 +108,7 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
     }
     // A break ends a list, and with it the code block somebody left open in its item.
     const item = items[0];
-    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, all, i + 1))))) {
+    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence, all, i + 1))))) {
       fence = undefined;
       items.length = 0;
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
@@ -183,14 +182,38 @@ export function titleOf(slide: string): string | undefined {
   return title.replace(/[\ud800-\udbff]$/, "").trimEnd() || undefined;
 }
 
+const FOOTNOTE = /^ {0,3}(\[\^[^\s[\]]+\]):/gm;
+
 /**
  * A title slide: an h1, then at most two more lines of plain text (a subtitle, a name, a date), and nothing else. The
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  const [heading, ...body] = blocksOf(slide).blocks.filter((block) => block.type !== "space");
+  const { reader, blocks } = blocksOf(slide);
+  const [heading, ...body] = blocks.filter((block) => block.type !== "space" && block.type !== "def");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
-  if (body.some((block) => block.type !== "paragraph")) return false;
-  const lines = body.flatMap((block) => block.raw.trimEnd().split("\n"));
-  return lines.length <= 2 && lines.every((line) => !/^ {0,3}(?:\||!\[)/.test(line));
+  // Marked reads a footnote as a link definition or a paragraph. The page draws it only when the slide refers to it.
+  const notes = new Set<string>();
+  if (slide.includes("[^")) for (const [, label] of slide.matchAll(FOOTNOTE)) notes.add(label.toLowerCase());
+  const refers = (token: Token): boolean => {
+    if (token.type === "text" || (token.type === "link" && (token.raw.startsWith("[^") || token.raw.endsWith("]")))) {
+      for (const [label] of token.raw.matchAll(/\[\^[^\s[\]]+\]/g)) if (notes.has(label.toLowerCase())) return true;
+    }
+    return "tokens" in token && !!token.tokens?.some(refers);
+  };
+  const hasFootnote = (text: string) => notes.size > 0 && text.includes("[^") && (!isQuick(text) || reader.inlineTokens(text).some(refers));
+  if (hasFootnote(heading.text)) return false;
+  const hasImage = (token: Token): boolean => token.type === "image" || ("tokens" in token && !!token.tokens?.some(hasImage));
+  let lines = 0;
+  for (const block of body) {
+    if (block.type !== "paragraph") return false;
+    const text = (notes.size ? block.raw.split(FOOTNOTE, 1)[0] : block.raw).trimEnd();
+    if (!text) continue;
+    for (const line of text.split("\n")) {
+      if (++lines > 2 || /^ {0,3}\|/.test(line)) return false;
+    }
+    if (hasFootnote(text)) return false;
+    if (block.text.includes("![") && (!isQuick(block.text) || reader.inlineTokens(block.text).some(hasImage))) return false;
+  }
+  return true;
 }

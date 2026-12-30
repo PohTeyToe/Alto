@@ -1,6 +1,7 @@
 // One app's details, in a sheet along the right edge of the explore page (AppSheet): its icon, name and who it is by, a button to add it (or
 // a Coming soon badge, for an app not in the store yet), what it is for, a preview of it where there is one, an
 // Information table, and the tools its files serve agents.
+import { fromTable } from "alto-ui/from-table";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import apps from "virtual:store-apps";
 import { AppIcon } from "./app-icon";
@@ -8,6 +9,7 @@ import { Button, IconButton } from "./ds";
 import { picture } from "./picture";
 import type { Strings } from "./strings";
 import { besideDialog } from "../src/components/beside-dialog";
+import type { Api } from "../../../packages/app-bundle/src/swbn/manifest";
 
 export type App = (typeof apps)[number];
 /** A tool an app's files serve agents. */
@@ -25,7 +27,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
   const shot = picture(app.name);
   const document = didDocument(app.did);
   // What the manifest lists, in the person's words; a name this page doesn't know is shown as written.
-  const names: Record<string, string> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications };
+  const names: Record<Api, string> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications, agents: t.apiAgents, drafts: t.apiDrafts, "file-fetch": t.apiFileFetch };
   return (
     <article className="ex-app" aria-labelledby="ex-app-name">
       <header className="ex-app-head">
@@ -66,7 +68,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           {app.apis ? (
             <div>
               <dt>{t.mayUse}</dt>
-              <dd>{app.apis.length ? app.apis.map((api) => names[api] ?? api).join(", ") : t.none}</dd>
+              <dd>{app.apis.length ? app.apis.map((api) => fromTable(names, api) ?? api).join(", ") : t.none}</dd>
             </div>
           ) : null}
           <div>

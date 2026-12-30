@@ -27,7 +27,7 @@ const own = ownKept({
   known(before, now) {
     if (!file) return;
     const typed = now.get(key()) as Drafts | undefined;
-    if (typed) own.keep(key(), joined(before<Drafts>(key()) ?? {}, typed));
+    if (typed) own.change<Drafts>(key(), (_, there) => joined(there ?? before<Drafts>(key()) ?? {}, typed));
     drafts = own.kept<Drafts>(key()) ?? {};
     if (person) olderDrafts(person);
     changed();
@@ -128,7 +128,7 @@ export function keepDrafts(): boolean {
   const written = Object.entries(drafts).filter(([, text]) => text.trim());
   if (!written.length) return true;
   // At once, and looked for: it isn't kept while it isn't known whose it is, nor where storage is full or blocked.
-  own.keep(key(), joined(own.kept<Drafts>(key()) ?? {}, drafts), "now");
+  own.change<Drafts>(key(), (was) => joined(was ?? {}, drafts), "now");
   try {
     return Object.keys(localStorage).some((k) => {
       if (!k.startsWith(KEPT + OWN) || !k.endsWith(` ${key()}`)) return false;

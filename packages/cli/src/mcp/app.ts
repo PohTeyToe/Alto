@@ -28,9 +28,9 @@ import { ToolError, tool, toolResult, type McpToolResult } from "toolport";
 import { Usage } from "../args.ts";
 import { SignedOut, bearer, forgetToken, isLoopback } from "../auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "../config.ts";
+import type { Out } from "../host.ts";
 import type { FileEntry } from "../surface.ts";
 
-type Out = { out: (text: string) => void; err: (text: string) => void };
 type Tool = { name: string; title?: string; description?: string; inputSchema: { type?: string; properties?: Record<string, unknown>; required?: string[] }; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> };
 type Content = { type: string; text?: string; uri?: string; name?: string; mimeType?: string; _meta?: Record<string, unknown>; resource?: { uri?: string; mimeType?: string; blob?: string; _meta?: Record<string, unknown> } };
 type Result = { content?: Content[]; structuredContent?: unknown; isError?: boolean; _meta?: Record<string, unknown> };
@@ -315,9 +315,12 @@ async function spanTools(span: Span, o: SpanOptions, fresh = false): Promise<{ t
   }
   // A tool both have (attachment.get) routes as the files' says (alto/across), the root's description and schema kept.
   const names = new Set(rootTools.map((t) => t.name));
-  const hints = (name: string) => partTools.find((t) => t.name === name)?._meta;
+  const roots = rootTools.map((t) => {
+    const hints = partTools.find((part) => part.name === t.name)?._meta;
+    return hints ? { ...t, _meta: { ...t._meta, ...hints } } : t;
+  });
   // A hook's tools (`alto/hook`: the Board module's hooks call them) are no command of the app's.
-  const tools = [...rootTools.map((t) => (hints(t.name) ? { ...t, _meta: { ...t._meta, ...hints(t.name) } } : t)), ...partTools.filter((t) => !names.has(t.name))].filter((t) => t._meta?.["alto/hook"] === undefined);
+  const tools = [...roots, ...partTools.filter((t) => !names.has(t.name))].filter((t) => t._meta?.["alto/hook"] === undefined);
   return { tools, rootTools: names, parts, ...(flag && { flag }), ...(instructions !== undefined && { instructions }) };
 }
 
@@ -345,8 +348,10 @@ export async function runSpan(command: string, span: Span, given: readonly strin
   let parts = first.parts;
   let refreshed = listing || !span.root;
   const byName = async (n: string) => {
-    const find = () => parts.find((p) => p.name.toUpperCase() === n.toUpperCase());
-    if (find() || refreshed) return find();
+    const wanted = n.toUpperCase();
+    const find = () => parts.find((p) => p.name.toUpperCase() === wanted);
+    const part = find();
+    if (part || refreshed) return part;
     refreshed = true;
     parts = (await spanTools(span, o, true)).parts;
     return find();

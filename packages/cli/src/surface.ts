@@ -31,6 +31,11 @@ const filesFile = () => join(configDir(), "files.json");
 export const files = (): Record<string, FileEntry> => readJson<{ files?: Record<string, FileEntry> }>(filesFile(), {}).files ?? {};
 export const saveFiles = (all: Record<string, FileEntry>) => writeJson(filesFile(), { files: all });
 
+export function fileNamed(name: string): FileEntry | undefined {
+  const all = files();
+  return Object.hasOwn(all, name) ? all[name] : undefined;
+}
+
 const NOTHING_THERE = "No file at that address you can open.";
 
 /** A file's app and CLI URL, from its CLI URL, the page's URL Alto opened it at, or its address (looked up as you). */

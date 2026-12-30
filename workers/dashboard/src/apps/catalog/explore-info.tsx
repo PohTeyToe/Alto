@@ -40,6 +40,7 @@ import { OPEN_FORK, type ForkAsk } from "../../shell/shell-actions";
 import { hostLabel } from "../../files/location";
 import type { HomeFile } from "../../files/listing/entries";
 import { openHomeFile } from "../../files/opening/open-file";
+import type { Api } from "../../../../../packages/app-bundle/src/swbn/manifest";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);
@@ -159,8 +160,8 @@ function Live({ app }: { app: string }) {
   );
 }
 
-/** What it needs and may use, in words, for whoever Alto can't say its permissions to. */
-const USES: Record<string, string> = { ai: "AI", microphone: "Microphone", files: "Your files", install: "Installing apps", "sign-in": "Your sign-in", notifications: "Notifications" };
+/** What it needs and may use, in words, for whoever Alto can't say its permissions to. A name this Alto doesn't know is shown as written. */
+const USES: Record<Api, string> = { ai: "AI", microphone: "Microphone", files: "Your files", install: "Installing apps", "sign-in": "Your sign-in", notifications: "Notifications", agents: "Your agents", drafts: "Making apps", "file-fetch": "Its other files" };
 
 interface Asked {
   title: string;

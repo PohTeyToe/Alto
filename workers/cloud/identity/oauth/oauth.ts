@@ -9,7 +9,7 @@
 import { nameKey } from "../../../../packages/protocol/src/file-names.ts";
 import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
 import { randomId } from "../../b64.ts";
-import { cleanHandle } from "../../../dashboard/src/lib/handles.ts";
+import { cleanHandle } from "../../../../packages/protocol/src/handles.ts";
 import { isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { fromBase64, toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 import { isRole, type Role } from "../../../../packages/protocol/src/live-workers.ts";

@@ -11,7 +11,9 @@ import {
   releaseOf,
   type DbatSql,
   type Deployed,
+  type ErrorReport,
 } from "./kit.ts";
+import type { FileLog } from "./log.ts";
 import { signInRecords } from "./signin-records.ts";
 import { SQLITE_BUSY, diskFull, openingFailed, transaction } from "./sqlite.ts";
 import { MIN_PAGE_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
@@ -40,19 +42,11 @@ export interface BuildRow {
   kept: number;
 }
 
-interface ReportRow {
-  code: string;
-  message: string;
-  route?: string;
-  count: number;
-}
-
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
 const STORE_LOCK_MS = 1_000;
 
 export type Store = ReturnType<typeof openStore>;
-type FileLog = (id: string, line: string) => void;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
@@ -369,14 +363,14 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       db.prepare("DELETE FROM file_deletions WHERE id = ?").run(id);
     },
 
-    addReports(did: string, at: number, reports: ReportRow[]) {
+    addReports(did: string, at: number, reports: ErrorReport[]) {
       transaction(db, () => {
         const insert = db.prepare("INSERT INTO reports (did, at, code, message, route, count) VALUES (?, ?, ?, ?, ?, ?)");
         for (const r of reports) insert.run(did, at, r.code, r.message, r.route ?? null, r.count);
         db.prepare("DELETE FROM reports WHERE did = ? AND n NOT IN (SELECT n FROM reports WHERE did = ? ORDER BY n DESC LIMIT ?)").run(did, did, REPORTS_PER_APP);
       });
     },
-    reports(did: string): (ReportRow & { at: number })[] {
+    reports(did: string): (ErrorReport & { at: number })[] {
       return db
         .prepare("SELECT at, code, message, route, count FROM reports WHERE did = ? ORDER BY n DESC")
         .all(did)

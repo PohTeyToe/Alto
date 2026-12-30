@@ -1,6 +1,4 @@
-// A file's address: its owner's handle, then its folders and its name, on its
-// host's origin. Pure; the cloud (workers/cloud/worker.ts) and the dashboard worker (git at an address) share it.
-import { cleanHandle } from "./handles";
+import { cleanHandle } from "./handles.ts";
 
 /** The most folders deep an address goes, plus the name. */
 const MAX_SEGMENTS = 65;

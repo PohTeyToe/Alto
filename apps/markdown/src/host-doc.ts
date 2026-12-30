@@ -5,6 +5,7 @@ import { errorText } from "alto-ui/error-text";
 import { keys } from "alto-ui/kit/tip";
 import { type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { onPageBack } from "alto-ui/on-page-away";
+import { layDocument } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { isRetryable } from "alto-ui/retry";
 import { SentSaves } from "alto-ui/saves";
@@ -27,7 +28,7 @@ export interface HostPage {
   id: () => string;
   text: () => string;
   setText: (next: string) => void;
-  applyText: (next: string) => void;
+  applyText: (next: string, base: string, theirs: string) => void;
   setEditing: (on: boolean) => void;
   say: (next: string, ms?: number) => void;
   waits: () => boolean;
@@ -93,7 +94,7 @@ export function createHostDoc(page: HostPage) {
     rev = doc.rev;
     saved = merged.lost ? base : doc.text;
     held = !!merged.lost;
-    if (!merged.lost && merged.text !== text) page.applyText(merged.text);
+    if (!merged.lost && merged.text !== text) page.applyText(text === base ? doc.text : layDocument(base, text, doc.text), base, doc.text);
     if (held) return page.say(HELD, 0), false;
     if (page.text() !== saved) return saveAgain();
     page.synced();

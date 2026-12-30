@@ -69,7 +69,7 @@ import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { homeGrid, homeLook, marqueeBand, pageGrows } from "../components/looks";
 import { downloadApp } from "../apps/install/bundle-file";
 import { fileLocation, hostLabel } from "../files/location";
-import { homeFiles, type HomeFile, type HostFolder, type HostName } from "../files/listing/entries";
+import { homeFiles, keepingNames, type HomeFile, type HostFolder, type HostName } from "../files/listing/entries";
 import { fileShown, openHomeFile } from "../files/opening/open-file";
 import { newFile } from "../files/create";
 import { trashFiles } from "../files/trash/entries";
@@ -150,7 +150,7 @@ export function Dashboard() {
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
   const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
-  const [named, setNamed] = useState<Map<string, HostName>>(new Map());
+  const [{ named, filesFor }, setNamed] = useState<{ named: Map<string, HostName>; filesFor?: string }>({ named: new Map() });
   /** The files and folders on Home (HomePin), and the hosts' folders, for a folder's name and what it holds. */
   const [pins, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
@@ -215,6 +215,7 @@ export function Dashboard() {
   }, [wantsStore]);
   const read = useAccount();
   const account = read.status;
+  const user = read.status === "signed-in" ? read.user.id : undefined;
   // Whose Home it is, known before the sign-in is read where this browser knew it last.
   const person = account === "signed-in" ? undefined : personHere();
   /** Back from a sign-in, and not read yet whose. */
@@ -327,7 +328,7 @@ export function Dashboard() {
       setTrash(m.trash);
       setTrashElsewhere(m.trashElsewhere);
       setOthers(m.others);
-      setNamed(m.named);
+      setNamed({ named: m.named, filesFor: user });
       setFolders(m.folders);
       setUnlistedHosts(states);
     });
@@ -338,13 +339,17 @@ export function Dashboard() {
       offApps();
       offHosts();
     };
-  }, [account, relist, idleReady]);
+  }, [account, user, relist, idleReady]);
 
   const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash, trashElsewhere), [apps, trash, trashElsewhere]);
-  const files = useMemo(
-    () => homeFiles([...(apps?.values() ?? [])], liveFiles, liveWorkers, { hidden, trashed: new Set(trashed.map((t) => t.key)) }, others, named),
-    [apps, liveFiles, liveWorkers, hidden, trashed, others, named],
-  );
+  const previous = useRef<{ user: string; files: HomeFile[] }>(undefined);
+  const files = useMemo(() => {
+    const next = homeFiles([...(apps?.values() ?? [])], liveFiles, liveWorkers, { hidden, trashed: new Set(trashed.map((t) => t.key)) }, others, named);
+    return keepingNames(next, filesFor === user && previous.current?.user === user ? previous.current?.files : undefined);
+  }, [apps, liveFiles, liveWorkers, hidden, trashed, others, named, filesFor, user]);
+  useEffect(() => {
+    previous.current = user && user === filesFor ? { user, files } : undefined;
+  }, [user, filesFor, files]);
 
   // What needs the person's account says so, with the way to it; anything else says what happened.
   const fail = (e: unknown) =>

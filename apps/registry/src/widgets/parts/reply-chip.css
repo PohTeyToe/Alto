@@ -1,0 +1,24 @@
+.reply-chip {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--track);
+  white-space: nowrap;
+  transition: background-color 80ms ease-out;
+  animation: reply-chip-in 300ms var(--spring) backwards;
+}
+.reply-chip:nth-of-type(2) {
+  animation-delay: 60ms;
+}
+.reply-chip:nth-of-type(3) {
+  animation-delay: 120ms;
+}
+.reply-chip:is(:hover, :focus-visible) {
+  background: var(--press);
+}
+@keyframes reply-chip-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}

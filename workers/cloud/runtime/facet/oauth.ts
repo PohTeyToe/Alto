@@ -179,9 +179,14 @@ function makeOAuth(state, later) {
       if (!client || client.id !== flow.client) return fail("failed");
       const { ok, answer } = await exchange(def, client, { grant_type: "authorization_code", code: input.code, redirect_uri: flow.redirect, code_verifier: flow.verifier });
       if (!ok || typeof answer.access_token !== "string") return fail("failed");
+      // Not compared as written, because each provider writes what it gave in its own way: GitHub with commas between,
+      // Microsoft in its own capitals and without offline_access (a refresh token says it was given), Google with URLs for
+      // email and profile. Both sides are split alike: an app may hold a comma list in one entry, as Slack wants it.
       if (typeof answer.scope === "string") {
-        const got = answer.scope.split(" ");
-        for (let i = 0; i < def.scopes.length; i++) if (got.indexOf(def.scopes[i]) < 0) return fail("scope");
+        const scopesIn = (text) => apply(STRING_SPLIT, text.toLowerCase(), [/[ ,]/]);
+        const got = scopesIn(answer.scope + (answer.refresh_token ? " offline_access" : ""));
+        const asked = scopesIn(def.scopes.join(" "));
+        for (let i = 0; i < asked.length; i++) if (asked[i] && got.indexOf(asked[i]) < 0 && got.indexOf("https://www.googleapis.com/auth/userinfo." + asked[i]) < 0) return fail("scope");
       }
       await put("tokens:" + keyOf(def), {
         access: answer.access_token,

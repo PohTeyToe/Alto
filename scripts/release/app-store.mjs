@@ -106,7 +106,7 @@ function pack(app, stdout) {
  */
 export async function signed(did, app, file, { who, automatic = false }) {
   // Only here: a deploy and the pre-push hook read builds' numbers from this file, and need none of Mint.
-  const { MintRefused, signWithMint } = await import("../../apps/mint/cli/sign-client.ts");
+  const { MintRefused, signWithMint } = await import("../../packages/cli/dev/mint-client.ts");
   const { SignedOut } = await import("../../packages/cli/src/auth.ts");
   const bytes = pack(app, "inherit");
   let bundle;
@@ -136,8 +136,8 @@ const packedHash = (app) => hex(parseAppBundle(pack(app, "ignore")).buildHash);
 
 /**
  * Uploads a signed build (.wbn): live once it answers. Uploading the same file again answers the same. One over
- * 32 MB goes up in parts, read from the file a part at a time (packages/app-bundle/src/swbn/parts.ts). `proof` is the
- * proof Mint made with the key it holds when it signed the build (apps/mint/cli/sign-client.ts), good for 5 minutes:
+ * 32 MB goes up in parts, read from the file a part at a time (uploadParts). `proof` is the
+ * proof Mint made with the key it holds when it signed the build (signWithMint), good for 5 minutes:
  * the store takes an upload only from a holder of the app's key.
  */
 async function upload(did, file, { proof }) {

@@ -1,14 +1,15 @@
 // Pure principle matching and input validation for hunch reviews.
+import { undrawn } from "../../../../packages/protocol/src/shown-name";
 import { ID, REPO, Refusal, oneLine } from "./validate";
 import { classifyName, SECURE_LINE } from "./security";
 import { MAX_EVIDENCE, MAX_HUNCHES, STATES, UNWRITTEN, VERDICTS, type Evidence, type Hunch, type Judged, type Subject, type Verdict } from "./reviews-schema";
 
 /** Technical caps, so a runaway agent can't fill the file. A good review is far shorter. */
 export const MAX_MISSES = 20;
-export const MAX_ANSWER_NOTE = 300;
 export const MAX_BODY = 100_000;
 
-const PATH = /^[\w.@+\-/[\]()]{1,300}$/;
+/** A file's path, in any script: no space at its ends, and no character that draws nothing (\p{L} and \p{M} have some). */
+const PATH = /^(?! )(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}\p{M}_.@+\-/[\]() $&]+(?<! )$/u;
 const SHA = /^[0-9a-f]{7,40}$/;
 const RANGE = /^[0-9a-f]{7,40}(?:\.\.[0-9a-f]{7,40})?$/;
 const HUNCH_ID = /^h\d{1,3}$/;
@@ -16,7 +17,8 @@ const HUNCH_ID = /^h\d{1,3}$/;
 export const badReview = (code: string, message: string): never => {
   throw new Refusal(400, code, message);
 };
-const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === "\n" ? "\n" : " "));
+/** Control and format characters become spaces, except line breaks and those an emoji or a word (a Persian one) is written with. */
+const clean = (s: string) => undrawn(s, (c) => (c !== "\n" && /[\p{Cc}\p{Cf}]/u.test(c) ? " " : c));
 
 export function reviewText(v: unknown, what: string, max: number, o: { optional?: boolean; line?: boolean } = {}): string | undefined {
   if (v === undefined || v === null || v === "") {
@@ -114,7 +116,7 @@ function evidenceOf(v: unknown, at: string): Evidence {
   const out: Evidence = { text: reviewText(e.text, `${at}.text`, 300, { line: true })! };
   if (e.path !== undefined) {
     const path = typeof e.path === "string" ? e.path.replace(/^\.?\//, "") : "";
-    if (!PATH.test(path) || path.split("/").includes("..")) badReview("bad-review", `${at}.path is a file from the repo's root.`);
+    if (path.length > 300 || !PATH.test(path) || path.split("/").includes("..")) badReview("bad-review", `${at}.path is a file from the repo's root.`);
     out.path = path;
   }
   if (e.line !== undefined) {

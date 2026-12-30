@@ -17,7 +17,7 @@ import { authorLine, publisherLabel, type PublisherOf } from "../catalog/publish
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { looksLike, shownName } from "../../../../../packages/protocol/src/shown-name";
 import { isSigned } from "../../../../../packages/app-bundle/src/swbn/integrity";
-import { declares, type AskedApi, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { declares, type AskedApi, type FramePermission, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest";
 import { hostsText } from "../../../../../packages/app-bundle/src/swbn/network";
 import { compareReleases, releaseLabel } from "../../../../../packages/app-bundle/src/swbn/release";
 import { appNamed, committedMoves } from "../updates/identities";
@@ -58,7 +58,7 @@ export const onAddPrompts = prompts.on;
 export const answerAddPrompt = prompts.answer;
 
 const ASKED: Record<AskedApi, string> = { ai: "AI", microphone: "your microphone", notifications: "sending you notifications", agents: "your agent sessions" };
-const FRAME: Record<string, string> = { "clipboard-read": "your clipboard", "local-network": "your local network" };
+const FRAME: Record<FramePermission, string> = { "clipboard-read": "your clipboard", "local-network": "your local network" };
 /** What the app may ask the person for, in their words, and what its server may reach. */
 function usesOf(m: ManifestInfo): string[] {
   const asks = [...(Object.keys(ASKED) as AskedApi[]).filter((api) => declares(m.apis, api)).map((api) => ASKED[api]), ...(m.permissions ?? []).map((p) => FRAME[p]), m.connections && "access to accounts you connect"].filter((w): w is string => !!w);

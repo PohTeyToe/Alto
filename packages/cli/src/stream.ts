@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -42,6 +42,7 @@ import { lostPluginClaim, markStream, pluginKey, unmarkStream } from "./listenin
 import { ALIVE_MS, MISSED_MAX, alive, logLine, recapLine, startLog, writeRecap } from "./replay.ts";
 import { inboxOf, itemLine, unreadWhy } from "./agent-inbox.ts";
 import { showPaired } from "./pairing.ts";
+import { printable } from "./remote.ts";
 
 const DEBOUNCE_MS = 200;
 /** A reader's own ping (`board ping`): proof it hears the lane, never news for an agent. */
@@ -331,7 +332,7 @@ export async function stream(
   // The person's own Inbox (inbox.ts) is one more lane, under its own name: its new entries, whole, for their agent.
   const lanesOf = ({ boards, inbox }: Lanes): Attached[] => [...boards, ...(inbox ? [{ prefix: INBOX_LANE, entry: inbox.entry, client: inbox }] : [])];
   const given = lanesOf({ boards, ...(options.inbox && { inbox: options.inbox }) });
-  const print = options.write ?? ((line: string) => void process.stdout.write(`${line}\n`));
+  const print = options.write ?? ((line: string) => void process.stdout.write(`${process.stdout.isTTY ? printable(line) : line}\n`));
   // A session's own stream keeps what it prints (replay.ts); one that ran before in the session is a restart.
   const replaying = options.json ? undefined : options.replay;
   const restarted = replaying ? startLog(replaying) : undefined;
@@ -346,7 +347,7 @@ export async function stream(
   // The output, in order. A step that fails is said on stderr and the next one still runs: one brief that throws never
   // stops every later line (its positions aren't saved, so its events come again at the next start).
   const queue = (step: () => Promise<void>) => {
-    out = out.then(step).catch((error: unknown) => void process.stderr.write(`${cmd("stream")}: a brief failed: ${error instanceof Error ? error.message : String(error)}\n`));
+    out = out.then(step).catch((error: unknown) => void process.stderr.write(`${cmd("stream")}: a brief failed: ${printable(error instanceof Error ? error.message : String(error))}\n`));
   };
   let timer: NodeJS.Timeout | undefined;
   // How far each lane's lines went out, and under which agent its position is kept.

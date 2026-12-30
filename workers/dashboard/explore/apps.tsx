@@ -1,15 +1,19 @@
-// The explore page's directory, after the design system's Explore and Catalog: a title, what Alto is for on wide cards, then every app the store lists
-// by name, as catalog rows under their categories. A press on one opens its details in a
-// sheet. Search is in the bar above.
-import { KindIcon } from "alto-ui/kit/file-kind";
-import { useRef, type ReactNode } from "react";
+// The explore page's directory, after the design system's Explore and Catalog: "Today" and the date, three cards (./today.tsx),
+// then every app the store lists by name, as catalog rows under their categories, and Alto's video at the end. A press on
+// an app's row opens its details in a sheet. Search is in the bar above.
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { App } from "./app-details";
 import { AppIcon } from "./app-icon";
 import { IconButton, ListRow, Tooltip } from "./ds";
-import { Featured, type LinkTo } from "./featured";
 import type { Strings } from "./strings";
-import { STORE_NAME } from "../src/name";
+import { Today } from "./today";
+import { VideoCard } from "./video-card";
 import { newDid } from "../app-moves";
+
+export type Catalog = { href: string; icon: ReactNode };
+
+/** A link to one of Alto's pages by its path: a page of the shell's or the landing page's own, or, in the Explore app, a tab of the browser. */
+export type LinkTo = (path: string) => { href: string; onClick?: (e: MouseEvent) => void; target?: "_blank" };
 
 /** An app's menu, where there is one: `open` is whose is up, by its DID, and `show` opens it under the row's button. */
 export interface AppMenu {
@@ -23,10 +27,9 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the Explore app has its search there).
  * `catalog`: where the list itself is, as data, for whoever may read it: the last row under Coding.
- * `link`: a link to one of Alto's pages: the cards', and the docs', a row under Coding.
+ * `link`: a link to one of Alto's pages: the docs', a row under Coding. `lang`: the language `t` is in, for the date.
  */
-export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string; link: LinkTo }) {
-  const list = useRef<HTMLDivElement>(null);
+export function Apps({ apps, lang, end, catalog, link, ...shows }: Shows & { apps: App[]; lang: string; end?: ReactNode; catalog?: Catalog; link: LinkTo }) {
   const { t } = shows;
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
   const shelves = [
@@ -36,24 +39,32 @@ export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App
   return (
     <div className="ex-explore">
       <header className="ex-explore-head">
-        <div className="ex-explore-intro">
-          <h1>{STORE_NAME}</h1>
-          <p>{t.exploreText}</p>
-        </div>
+        <h1>{t.today}</h1>
+        <p>{useDate(lang)}</p>
         {end}
       </header>
-      <Featured apps={apps} t={t} link={link} onDetails={shows.onDetails} shelves={() => list.current?.scrollIntoView({ block: "start" })} />
-        <div ref={list} className="ex-explore-shelves">
-          {shelves.map(({ key, ...shelf }) => (
-            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} {...(key === "coding" && { docs: link("/docs"), catalog })} />
-          ))}
-        </div>
+      <Today apps={apps} open={shows.open} added={shows.added} adding={shows.adding} link={link} />
+      {shelves.map(({ key, ...shelf }) => (
+        <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} {...(key === "coding" && { docs: link("/docs"), catalog })} />
+      ))}
+      <VideoCard site={link("/explore").href} />
     </div>
   );
 }
 
+/** Today's date in `lang`, as the browser's own region writes it. It turns with the day while the page is open. */
+function useDate(lang: string): string {
+  const [day, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const timer = setInterval(() => setDay(new Date().toDateString()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const locale = navigator.languages.find((l) => l.toLowerCase().split("-")[0] === lang) ?? lang;
+  return new Date(day).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" });
+}
+
 /** Apps under a heading. */
-function Rows({ id, label, apps, docs, catalog, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: ReturnType<LinkTo>; catalog?: string }) {
+function Rows({ id, label, apps, docs, catalog, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: ReturnType<LinkTo>; catalog?: Catalog }) {
   return (
     <section className="ex-explore-section" aria-labelledby={id}>
       <h2 id={id}>{label}</h2>
@@ -70,8 +81,8 @@ function Rows({ id, label, apps, docs, catalog, ...shows }: Shows & { id: string
         {/* The list itself, as the file Alto reads it from. */}
         {catalog && (
           <li className="ex-row">
-            <a className="ex-row-open" aria-label="catalog.json" href={catalog} target="_blank" rel="noreferrer" />
-            <ListRow title={<span translate="no">catalog.json</span>} description={shows.t.catalogText} media={<span className="ex-fileicon"><KindIcon path="catalog.json" /></span>} />
+            <a className="ex-row-open" aria-label="catalog.json" href={catalog.href} target="_blank" rel="noreferrer" />
+            <ListRow title={<span translate="no">catalog.json</span>} description={shows.t.catalogText} media={<span className="ex-fileicon">{catalog.icon}</span>} />
           </li>
         )}
       </ul>

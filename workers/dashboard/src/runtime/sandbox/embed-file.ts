@@ -6,7 +6,7 @@
 // another app can't lay a file's editor under the person's pointer and have a click change it. The app that shows it
 // learns none of this. A file that won't open is a refusal, in words for the person, shown in the slot.
 import { splitAddress } from "../../shell/tabs/navigation/addresses";
-import { cleanHandle } from "../../lib/handles";
+import { cleanHandle } from "../../../../../packages/protocol/src/handles";
 import { cloudWord } from "../live-workers/hosts";
 
 /** The cloud's answer for an address (resolvePath): the file's app (DID), its LiveWorker, the person's role. */

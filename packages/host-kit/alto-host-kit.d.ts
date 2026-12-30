@@ -714,7 +714,11 @@ export interface BlobObjects {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
-  /** Optional: moves bytes kept in an older layout, given every blob the index holds; run before the store's first use. */
+  /**
+   * Moves bytes from an older layout before the store's first use. Since kit 74, Blobs passes only blobs whose
+   * current first part is `<key>/0`, leaving out replacements that use another name. It passes an empty list when
+   * none qualify so the store can still clean up. If `migrate` throws, Blobs retries on the next use.
+   */
   migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
 }
 /** Trash Blobs couldn't delete (kept for the next sweep): fixed codes and counts, once per sweep. */
@@ -765,7 +769,10 @@ export declare class Blobs {
   partName(info: Pick<BlobInfo, "key" | "at">, n: number): string;
 }
 export declare function memoryBlobObjects(): BlobObjects & { names(): string[] };
-/** Blob objects as plain files under `dir` (one folder per actor). Node only. */
+/**
+ * Blob objects as plain files under `dir` (one folder per actor). Node only.
+ * With Blobs, migrates old key folders only for attachments whose current first part is `<key>/0`.
+ */
 export declare function fileBlobObjects(dir: string): BlobObjects;
 
 /** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */

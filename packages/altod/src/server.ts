@@ -16,17 +16,15 @@ import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
 import {
   DEFAULT_STORAGE_MB,
-  boxDir,
   boxLog,
   checkColdData,
   fileObject,
-  hostDir,
   wakeDetail,
   type ActiveFile,
   type BoxLimits,
   type FilesOptions,
 } from "./files.ts";
-import { FileError } from "./file-database.ts";
+import { FileError, boxDir, hostDir } from "./file-database.ts";
 import { CAPACITY_REFUSAL, REFUSAL_HEADER, atOrigin, cors, fail, json, preflight, readBytes } from "./http.ts";
 import {
   APP_HEADER,
@@ -50,7 +48,7 @@ import {
   withAppCors,
   type DbatClaims,
 } from "./kit.ts";
-import { createAppLog, printable, printableError } from "./log.ts";
+import { createAppLog, printable, printableError, type FileLog } from "./log.ts";
 import { AUTHORIZE_PATH, DEVICE_PATH, statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
@@ -82,10 +80,11 @@ interface AltodOptions {
   now?: () => number;
   /** The most files whose boxes run at once; past it a call to another file stops the one idle longest, or gets 503 host-busy when none is idle. */
   maxBoxes?: number;
-  onLog?: (file: string, line: string) => void;
+  onLog?: FileLog;
   log?: (line: string) => void;
 }
 
+export const DEFAULT_MAX_BOXES = 32;
 /** callMs: over the 25 seconds an agent's wait_for_events may take, as a call past it stops the file's box for everyone on it. */
 export const DEFAULT_LIMITS: BoxLimits = { callMs: 30_000, memoryMb: 384 };
 /** The cloud's cap on an RPC's body. */
@@ -158,7 +157,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const onAppLog = options.onLog ?? appLog.line;
   // Apart from what the app prints, which would hide why its schedules failed.
   const scheduleError = (id: string, line: string) => appLog.line(`schedule error in ${id}`, line);
-  const maxBoxes = options.maxBoxes ?? 32;
+  const maxBoxes = options.maxBoxes ?? DEFAULT_MAX_BOXES;
   const { dataDir } = options;
   const noOwner = new Error(
     `altod has no owner in ${dataDir}. Run: ${altodCommand("init", dataDir)}`,

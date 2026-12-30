@@ -14,10 +14,11 @@ import "./app.css";
 import { moreRows, onShown, showInfo, stopped, toolsOf } from "./shell";
 import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/app-details";
 import { Apps } from "../../../workers/dashboard/explore/apps";
-import { AppIcon } from "../../../workers/dashboard/explore/app-icon";
+import { AppIcon, PictureOf } from "../../../workers/dashboard/explore/app-icon";
 import { Button, IconButton, SearchDialog } from "../../../workers/dashboard/explore/ds";
 import { AppPreview } from "../../../workers/dashboard/explore/app-preview";
 import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings";
+import { usePictureOf } from "../../../workers/dashboard/src/components/icon-set";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 
 const LIST = "https://alto-os.com/explore/list.json";
@@ -100,12 +101,12 @@ function Explore() {
           )}
         </p>
       )}
-      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} link={link} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+      <Apps apps={apps} t={t} lang={detected} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} link={link} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
       <SearchDialog
         label={t.searchAlto}
         placeholder={t.searchAlto}
         emptyLabel={t.noMatch}
-        groups={[{ label: t.apps, items: apps.map((app) => ({ id: `app-${app.did}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) }]}
+        groups={[{ label: t.apps, items: apps.map((app) => ({ id: `app-${app.did}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) }]}
         preview={(item: { id?: string }) => (found(item) ? <AppPreview app={found(item)!} t={t} /> : null)}
         onSelect={(item: { id?: string }) => found(item) && void show(found(item)!)}
         open={finding}
@@ -118,6 +119,13 @@ function Explore() {
   );
 }
 
+/** Alto's apps in its own set of icons, as Alto draws them. */
+const Pictured = () => (
+  <PictureOf value={usePictureOf()}>
+    <Explore />
+  </PictureOf>
+);
+
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const paint = () => (document.documentElement.dataset.theme = dark.matches ? "dark" : "light");
 paint();
@@ -129,6 +137,6 @@ const onUncaughtError = (error: unknown) => {
 };
 createRoot(document.getElementById("root")!, { onUncaughtError }).render(
   <StrictMode>
-    <Explore />
+    <Pictured />
   </StrictMode>,
 );

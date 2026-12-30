@@ -1,38 +1,59 @@
-import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
-import type { LiveWorkerEntry } from "./hosts";
+import { personChanges, personNow, signOutUnderWay } from "../../account/session";
+import { cloudTreeDrops, dropCloudTreeCache } from "../../files/listing/cloud-cache";
+import { liveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost } from "./hosts";
 
 const LIVE_WORKERS_TTL_MS = 5_000;
-/** Each host's own answer for an app, by host and app (the cloud's by person too): one that didn't answer isn't kept, and the others' are. */
-const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
-const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[] | undefined>>();
+
+type Reading = {
+  current: () => boolean;
+  answer: Promise<LiveWorkerEntry[] | undefined>;
+  ended?: number;
+};
+const listings = new Map<string, Reading>();
 
 /** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
 export function dropLiveWorkersCache(did: string) {
-  dropCloudTreeCache();
-  for (const key of [...cachedLiveWorkers.keys(), ...pendingLiveWorkers.keys()]) {
-    if (key.endsWith(`\0${did}`)) {
-      cachedLiveWorkers.delete(key);
-      pendingLiveWorkers.delete(key);
-    }
-  }
+  dropCloudTreeCache(did);
+  for (const key of listings.keys()) if (key.endsWith(`\0${did}`)) listings.delete(key);
 }
 
-/** A host's answer for an app, from the last few seconds or one on its way, else asked now. */
-export async function cachedHostList(key: string, ask: () => Promise<LiveWorkerEntry[] | undefined>): Promise<LiveWorkerEntry[] | undefined> {
-  const hit = cachedLiveWorkers.get(key);
-  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return hit.entries.slice();
-  let run = pendingLiveWorkers.get(key);
-  if (!run) {
-    const mine: Promise<LiveWorkerEntry[] | undefined> = ask()
-      .then((entries) => {
-        // Only an answer nothing changed under: a drop while it ran forgot it.
-        if (entries && pendingLiveWorkers.get(key) === mine) cachedLiveWorkers.set(key, { at: Date.now(), entries });
-        return entries;
-      })
-      .finally(() => {
-        if (pendingLiveWorkers.get(key) === mine) pendingLiveWorkers.delete(key);
-      });
-    pendingLiveWorkers.set(key, (run = mine));
+/** A write in any window, a new sign-in or a replacement host ends the reading, even while it waits for storage. */
+export function listingCurrent(source: LiveWorkerHost | string, did?: string): () => boolean {
+  const drops = cloudTreeDrops(did);
+  if (typeof source !== "string") return () => drops === cloudTreeDrops(did) && liveWorkerHost(source.id) === source;
+  const changes = personChanges();
+  return () => drops === cloudTreeDrops(did) && changes === personChanges() && personNow() === source && !signOutUnderWay();
+}
+
+/** A host's answer for an app, by cloud user or registered host, until it changes or expires. */
+export async function cachedHostList(
+  source: LiveWorkerHost | string,
+  did: string,
+  ask: () => Promise<LiveWorkerEntry[] | undefined>,
+  keep: (entries: LiveWorkerEntry[], current: () => boolean) => Promise<void>,
+): Promise<LiveWorkerEntry[] | undefined> {
+  const key = `${typeof source === "string" ? source + "\0cloud" : source.id}\0${did}`;
+  const changes = personChanges();
+  // Join or start one fresh read after a write. Repeated writes cannot keep the caller waiting forever.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (typeof source === "string" && changes !== personChanges()) return;
+    const here = listingCurrent(source, did);
+    if (!here()) return;
+    let read = listings.get(key);
+    if (!read || !read.current() || (read.ended !== undefined && Date.now() - read.ended >= LIVE_WORKERS_TTL_MS)) {
+      const mine: Reading = {
+        current: here,
+        answer: ask().then(async (entries) => {
+          if (entries && here()) await keep(entries, here);
+          if (entries && here()) mine.ended = Date.now();
+          return entries;
+        }).finally(() => {
+          if (mine.ended === undefined && listings.get(key) === mine) listings.delete(key);
+        }),
+      };
+      listings.set(key, (read = mine));
+    }
+    const entries = await read.answer;
+    if (here()) return entries?.slice();
   }
-  return (await run)?.slice();
 }

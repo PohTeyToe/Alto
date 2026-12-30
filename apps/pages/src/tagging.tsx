@@ -75,7 +75,7 @@ export function useTags(typed: string | undefined, { file, self, members, onMemb
     })),
     // Until the person was asked, what opening one of their tabs does.
     ...(linkable?.ask && (!typed || outside) ? [{ kind: "names", label: "Show your files, apps and chats", icon: FolderLibraryIcon, about: "Alto asks once", group: outside ? tab : "Files" } satisfies Tag] : []),
-    ...(listed.pages ?? []).filter((p) => p.file.actor !== file && has(p.title || "Untitled")).map((p): Tag => ({ kind: "tag", label: p.title || "Untitled", icon: <PageMark icon={p.icon} />, group: "Pages", text: p.title || "Untitled", href: `page:${p.file.actor}`, page: p })),
+    ...(listed.pages ?? []).filter((p) => !p.byName && p.file.actor !== file && has(p.title || "Untitled")).map((p): Tag => ({ kind: "tag", label: p.title || "Untitled", icon: <PageMark icon={p.icon} />, group: "Pages", text: p.title || "Untitled", href: `page:${p.file.actor}`, page: p })),
   ];
   const few = typed ? 6 : 3;
   const found = tab === "All" ? offers.filter((o, i) => o.group === "People" || i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab || (tab === "Files" && !o.group));
@@ -104,7 +104,7 @@ export function useTags(typed: string | undefined, { file, self, members, onMemb
     /** There is something to show: a tab may be empty while another isn't. */
     any: offers.length > 0,
     /** Its names are on their way: the menu waits for them. */
-    waiting: typed !== undefined && (!members || (!listed.pages && !listed.failed) || !linkable),
+    waiting: typed !== undefined && (!members || (!listed.failed && (!listed.pages || listed.pages.some((p) => p.byName === "waiting"))) || !linkable),
     /** What a tab says for the rows it hasn't. */
     note: outside && linkable?.problem ? linkable.problem : found.length ? undefined : tab === "People" ? "Nobody on this page with that name" : outside && !linkable ? "Loading…" : `No ${tab.toLowerCase()} ${typed ? "with that name" : "yet"}`,
   };

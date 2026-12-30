@@ -6,17 +6,36 @@ import type { CloudExports } from "../../platform/rpc";
 import { errorKind, twice } from "../../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
 import { ROOT, type DriveFile } from "./tree";
-import { addressPath } from "../../../dashboard/src/lib/address";
+import { addressPath } from "../../../../packages/protocol/src/address";
 import { bundleUrl } from "../../../../packages/protocol/src/bundle-url";
 import { log } from "../../platform/log";
 
 /** How long an app's store may take before the listing goes without its files. */
 const STORE_MS = 15_000;
+const OPTIONAL_MS = 2_000;
 /** A store that takes this long counts as late in the log. */
 const LATE_MS = 1_000;
 
 /** One app's part. `silent`: its store didn't answer, so what is there isn't known. */
-type AppFiles = { app: string; files: object[]; trash: object[] } | { app: string; silent: true };
+type AppFiles = { app: string; files: object[]; trash: object[]; namesUnread?: true } | { app: string; silent: true };
+
+/** A late RPC can still settle. Check before starting another call on its behalf. */
+async function within<T>(ms: number, work: (check: () => void) => Promise<T>): Promise<T> {
+  const until = Date.now() + ms;
+  const timeout = new Error("The listing deadline passed.");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done = false;
+  const over = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(timeout), ms)));
+  const check = () => {
+    if (done || Date.now() >= until) throw timeout;
+  };
+  try {
+    return await Promise.race([work(check), over]);
+  } finally {
+    clearTimeout(timer);
+    done = true;
+  }
+}
 
 /** The person's folders, trashed agent sessions and the apps they have files of, at once, and each app's files as its store answers. No part rejects. */
 export async function listFiles(exports: CloudExports, user: string, accountHandle: string | undefined) {
@@ -27,12 +46,14 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
   const aliases = exports.Inbox.getByName(user).apps().then((noted) =>
     Promise.all(noted.map(async (kept) => [kept, await batch.allDids(keptDid(kept))] as const)),
   );
-  const [names, mine, handle, trashedSessions] = await Promise.all([
+  const sessions = within(OPTIONAL_MS, (check) => twice(async () => {
+    check();
+    return exports.Workspace.getByName(user).trashedSessions();
+  })).catch((e: unknown) => (log("sessions-trash-unread", { error: errorKind(e) }), null));
+  const [names, mine, handle] = await Promise.all([
     aliases,
     exports.Drive.getByName(user).list(),
     directory.claim(user, accountHandle),
-    // Null: they couldn't be read, which Trash says (loadTrash). The files don't wait or fail for it.
-    twice(() => exports.Workspace.getByName(user).trashedSessions()).catch((e: unknown) => (log("sessions-trash-unread", { error: errorKind(e) }), null)),
   ]);
   // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts), which two may share.
   const apps = new Map<string, string[]>();
@@ -64,16 +85,49 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     named.set(`${d.app} ${d.id}`, { title: d.name, ...(d.named ? { named: true as const } : {}), ...(d.draft ? { draft: true as const } : { ...(d.folder !== ROOT ? { folder: d.folder } : {}), ...(path ? { path } : {}) }) });
   }
 
-  const others = new Set<string>();
-  const read = async (kept: string, did: string) => {
-    const store = appStore(exports, keptDid(kept));
-    const listed = await store.fileList(user);
+  const handles = new Map<string, Promise<string | null | undefined> | undefined>();
+  const slowest = { storeMs: 0, namesMs: 0, handleMs: 0 };
+  const reads = { storeMs: 0, namesMs: 0, handleMs: 0 };
+  type Call = { part: keyof typeof slowest; start: number };
+  const unanswered = new Set<Call>();
+  const count = ({ part, start }: Call) => {
+    slowest[part] = Math.max(slowest[part], Date.now() - start);
+  };
+  const timed = async <T>(part: Call["part"], ask: () => PromiseLike<T>): Promise<T> => {
+    const call = { part, start: Date.now() };
+    reads[part]++;
+    unanswered.add(call);
+    try {
+      return await ask();
+    } finally {
+      unanswered.delete(call);
+      count(call);
+    }
+  };
+  const handleOf = (owner: string) => {
+    let reading = handles.get(owner);
+    if (!reading) {
+      reading = within(OPTIONAL_MS, () => timed("handleMs", () => directory.handleOf(owner))).catch(() => {
+        handles.set(owner, undefined);
+        return undefined;
+      });
+      handles.set(owner, reading);
+    }
+    return reading;
+  };
+  const read = async (kept: string, did: string, check: () => void) => {
+    const listed = await twice(async () => {
+      check();
+      return timed("storeMs", () => appStore(exports, keptDid(kept)).fileList(user));
+    });
+    check();
     if (!listed) return { files: [], trash: [] };
     // The app's newest build here, for a device without it.
     const { liveWorkers, trashed } = listed;
     const app = { did, src: bundleUrl(listed.did, listed.hash) };
     // Someone else's: its name and its address; which of their folders it is in stays theirs.
-    const theirs = new Map<string, { title: string; path?: string }>();
+    let namesUnread = false;
+    const theirs = new Map<string, { title?: string; path?: string; nameGap?: "title" | "path" }>();
     const owners = new Map<string, { app: string; id: string }[]>();
     for (const { owner, id } of liveWorkers) {
       if (!owner || owner === user) continue;
@@ -83,18 +137,23 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     }
     await Promise.all(
       [...owners].map(async ([owner, ids]) => {
-        others.add(owner);
         const [got, theirHandle] = await Promise.all([
-          exports.Drive.getByName(owner).names(ids).catch(() => []),
-          directory.handleOf(owner),
+          within(OPTIONAL_MS, () => timed("namesMs", () => exports.Drive.getByName(owner).names(ids))).catch(() => undefined),
+          handleOf(owner),
         ]);
+        if (got === undefined || theirHandle === undefined) namesUnread = true;
+        if (!got) {
+          for (const { id } of ids) theirs.set(id, { nameGap: "title" });
+          return;
+        }
         for (const d of got) {
-          const path = d && pathOf(theirHandle, d.path);
-          if (d) theirs.set(d.id, { title: d.name, ...(path ? { path } : {}) });
+          const path = d && pathOf(theirHandle ?? null, d.path);
+          if (d) theirs.set(d.id, { title: d.name, ...(path ? { path } : {}), ...(theirHandle === undefined && { nameGap: "path" as const }) });
         }
       }),
     );
     return {
+      namesUnread,
       // Who is in the shared ones is /actors/people.
       files: liveWorkers.map(({ owner, ...f }) => ({ ...f, app, ...(owner && owner !== user ? theirs.get(f.id) : named.get(`${kept} ${f.id}`)) })),
       // In every app, so a device without an app still lists (and restores) its deleted files.
@@ -102,29 +161,36 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     };
   };
 
-  const headMs = Date.now() - began;
   let firstFileMs: number | undefined;
   const took: number[] = [];
   const parts = [...apps].map(async ([app, kept]): Promise<AppFiles> => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const over = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error("The app's store didn't answer in time.")), STORE_MS)));
     try {
-      // Asked again at once where it failed: a store that restarts for a deploy fails what it was doing.
-      const all = await Promise.race([Promise.all(kept.map((k) => read(k, app).catch(() => read(k, app)))), over]);
+      const all = await within(STORE_MS, (check) => Promise.all(kept.map((k) => read(k, app, check))));
       if (all.some((part) => part.files.length)) firstFileMs ??= Date.now() - began;
-      return { app, files: all.flatMap((a) => a.files), trash: all.flatMap((a) => a.trash) };
+      return { app, files: all.flatMap((a) => a.files), trash: all.flatMap((a) => a.trash), ...(all.some((a) => a.namesUnread) && { namesUnread: true as const }) };
     } catch (e) {
       log("files-store-silent", { app, ms: Date.now() - began, message: e instanceof Error ? e.message.slice(0, 200) : String(e) });
       return { app, silent: true };
     } finally {
-      clearTimeout(timer);
       took.push(Date.now() - began);
     }
   });
-  /** Logs how long it took, once every app is in: `most` is when all but the slowest were. */
+  const trashedSessions = await sessions;
+  const headMs = Date.now() - began;
+  /** Logs how long it took, once every app is in or given up on: `most` is when all but the slowest were. */
   const logged = Promise.all(parts).then((all) => {
+    const pending = { storeMs: 0, namesMs: 0, handleMs: 0 };
+    for (const call of unanswered) {
+      count(call);
+      pending[call.part]++;
+    }
     const files = all.reduce((n, p) => n + ("files" in p ? p.files.length : 0), 0);
-    log("files-listed", { ms: Date.now() - began, headMs, firstFileMs, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: others.size });
+    log("files-listed", {
+      ms: Date.now() - began, headMs, firstFileMs: firstFileMs === undefined ? undefined : Math.max(headMs, firstFileMs),
+      most: took.length < 2 ? 0 : Math.max(headMs, took.at(-2)!), late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: handles.size,
+      handleReads: reads.handleMs, nameReads: reads.namesMs, storeReads: reads.storeMs, ...slowest,
+      handlePending: pending.handleMs, namesPending: pending.namesMs, storePending: pending.storeMs,
+    });
   });
   return { head: { handle, folders: mine.folders, trashedSessions, apps: [...apps.keys()], dids }, parts, logged };
 }

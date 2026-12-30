@@ -8,7 +8,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "alto-ui";
+import { keptForm } from "../../../packages/protocol/src/file-names";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
+import { type Entry } from "../shared/git";
 import { beside, same } from "../shared/versions";
 import { showMarks } from "alto-ui/hidden-marks";
 import { changes, draftSoon, message, put, setMessage } from "./changes";
@@ -65,13 +67,34 @@ async function copyPath(p: string, taken: Map<string, Uint8Array>): Promise<stri
   return beside(p, "copy", { has: (next) => taken.has(next) || changes.get(next) != null || there.has(baseName(next)) });
 }
 
+/** Where the uploaded `p` goes in `into`: each file or folder on it under the name the repository has, the uploaded form first, then the composed one, then any other; a new one composed. */
+async function placeOf(p: string, into: string): Promise<string> {
+  const names = p.split("/");
+  let at = into;
+  for (const [i, name] of names.entries()) {
+    const kept = keptForm(name);
+    const there = /[^\0-\x7f]/.test(name) ? await committed(at) : undefined;
+    const fits = (e?: Entry) => e?.type === (i < names.length - 1 ? "tree" : "blob");
+    const had = there && (fits(there.get(name)) ? name : fits(there.get(kept)) ? kept : [...there.values()].find((e) => fits(e) && keptForm(e.name) === kept)?.name);
+    at = `${at ? `${at}/` : ""}${had ?? kept}`;
+  }
+  return at;
+}
+
 /** Stages uploaded files; a file with changes not committed yet is replaced only once the person says so. False: cancelled. */
 async function stageFiles(files: Map<string, Uint8Array>, into: string, label: string): Promise<boolean> {
   if (!files.size) {
     say("There were no files to add.");
     return false;
   }
-  const at = new Map([...files].map(([p, data]) => [into ? `${into}/${p}` : p, data]));
+  let placed = await Promise.all([...files].map(async ([p, data]) => ({ p, to: await placeOf(p, into), data })));
+  // Those that would be one file keep the names they came with: their own, and where their folders' differ too, those as well.
+  for (const own of [(p: string, to: string) => to.slice(0, to.lastIndexOf("/") + 1) + baseName(p), (p: string) => (into ? `${into}/${p}` : p)]) {
+    const count = new Map<string, number>();
+    for (const { to } of placed) count.set(to, (count.get(to) ?? 0) + 1);
+    placed = placed.map((f) => (count.get(f.to) === 1 ? f : { ...f, to: own(f.p, f.to) }));
+  }
+  const at = new Map(placed.map(({ to, data }) => [to, data]));
   const clash = [...at].filter(([p, data]) => {
     const had = changes.get(p);
     return had != null && !same(had, data);

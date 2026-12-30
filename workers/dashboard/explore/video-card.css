@@ -1,0 +1,108 @@
+/* Alto's video at Explore's foot, in the kit's tokens. Of the kit's page styles, which .explore-video has as if it were a page, it is only a row here. */
+.ex-explore > .explore-video {
+  height: auto;
+  overflow: visible;
+  background: none;
+}
+.story {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  box-sizing: border-box;
+  height: 340px;
+  overflow: hidden;
+  border-radius: 20px;
+  color: #fff;
+}
+/* All of the card. */
+.story > .story-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  outline: none;
+  cursor: pointer;
+}
+/* The video keeps its own shape, so none of it is cut off, and the words have the rest. */
+.story-words {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 232px;
+  padding: 32px 24px 24px;
+  background: rgb(0 0 0 / 0.24);
+  transition: background-color 150ms ease-out;
+}
+.story-open:is(:hover, :focus-visible) + .story-words {
+  background: rgb(0 0 0 / 0.12);
+}
+.story-words > span {
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  line-height: 20px;
+}
+.story-words > h2 {
+  margin: 4px 0 0;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.6px;
+  line-height: 30px;
+  text-wrap: balance;
+}
+.story-words > p {
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+.story-video {
+  position: relative;
+  flex: 0 1 auto;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+}
+.story-video > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.story-length {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--kit-surface);
+  color: var(--kit-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+/* Not wide enough for the words beside a whole video: while it plays it has the card. */
+@container (640px < width < 836px) {
+  .story:has(video) > .story-words {
+    display: none;
+  }
+  .story > .story-video:has(video) {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+}
+/* Narrow: the picture over the words. */
+@container (max-width: 640px) {
+  .story {
+    flex-direction: column-reverse;
+    height: 432px;
+  }
+  .story-words {
+    padding: 18px 20px;
+  }
+  /* Under the face, not on it. */
+  .film-round {
+    width: 44px;
+    height: 44px;
+  }
+}

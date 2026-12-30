@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import type { Plugin } from "vite";
-import { DEPENDENCIES_PATH, type Dependency } from "../../workers/dashboard/src/apps/bundles/dependency-list.ts";
+import { DEPENDENCIES_PATH, type Dependency } from "../../packages/app-bundle/src/swbn/dependency-list.ts";
 
 /** The package a resolved module is part of: the nearest package.json with a name and a version. */
 function packageOf(file: string): Dependency | undefined {

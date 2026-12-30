@@ -1,6 +1,6 @@
 // The apps that open by themselves, without Alto's window: /app/<name>/ (src/mini/main.tsx). Alto's own alone: whoever installs
 // one gets its name and icon on their screen, and no one else's app may choose those. Pure: the page, the worker and the
-// build (scripts/build/mini.ts) read it. "app" is a reserved handle (src/lib/handles.ts), so no file's address is under it.
+// build (scripts/build/mini.ts) read it. "app" is a reserved handle (packages/protocol/src/handles.ts), so no file's address is under it.
 import { firstPartyDids } from "../../app-moves.ts";
 
 export interface MiniApp {

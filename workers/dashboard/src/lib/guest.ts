@@ -30,7 +30,7 @@ export const isGuestApp = (did: string): boolean => did === CANVAS_ENTRY.id || d
 export const DRAFT_LASTS = "Deleted 24 hours after it was last open. Anyone using this browser can open it.";
 export const DRAFT_GONE = "Drafts made without an account are deleted 24 hours after they were last open.";
 
-/** Why the cloud made no draft, by the live file it was for: said over its page (app-view.tsx), with Sign in, until it is made. */
+/** Why the cloud made no draft, by the live file it was for: said over its page (AppPane), with Sign in, until it is made. */
 export const GUEST_REFUSED = "alto:guest-refused";
 export interface Refused {
   code: string;

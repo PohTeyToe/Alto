@@ -286,7 +286,7 @@ export interface Claude {
 /** Runs one claimed craft run to its end, reporting as it goes; without `claude`, fails it at once. */
 export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Claude | undefined, { open = (dir, env) => dockerSandbox(run, dir, { ...env, BAKEOFF_PROXY_PORT: String(claude!.proxy.port) }), timeoutMs = TIMEOUT_MS }: CraftOptions = {}): Promise<void> {
   if (!claude) {
-    await file.call("finish", { id: run.id, status: "failed", commits: [], error: NO_KEY });
+    await output(file, run.id, (text) => text).finish({ status: "failed", commits: [], error: NO_KEY });
     return void say(`Run ${run.id}: ${NO_KEY}`);
   }
   const craft = run.craft!;
@@ -297,7 +297,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
   const redact = redactor({ ANTHROPIC_API_KEY: key, ANTHROPIC_AUTH_TOKEN: token });
   const dir = runDir(run);
   mkdirSync(dir, { recursive: true });
-  const { pending, flush } = output(file, run.id, redact);
+  const { pending, flush, last, finish } = output(file, run.id, redact);
   const ticker = setInterval(() => void flush(), FLUSH_MS);
   const client = new Client({ name: "bakeoff-runner", version: pkg.version });
   let sandbox: Sandbox | undefined;
@@ -441,14 +441,14 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
     try {
       const built = await box.built();
       if (built.more) pending.push({ kind: "note", text: `The app has ${built.more} more files than Bakeoff keeps (${LIMITS.files}).` });
-      await sendFiles(file, run.id, built.files, built.removed, redact);
-      commits = built.commits.map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+      await sendFiles(last, run.id, built.files, built.removed, redact);
+      commits = built.commits;
     } catch (e) {
       pending.push({ kind: "note", text: `Bakeoff couldn't read the app's files: ${e instanceof Error ? e.message : String(e)}` });
     }
     if (!failed) {
       try {
-        const app = await box.sign(file, run.id, shown?.name || "App", redact);
+        const app = await box.sign(last, run.id, shown?.name || "App", redact);
         pending.push({ kind: "note", text: `Packed and signed ${app.name} as ${app.did}, with a key made for this run and thrown away after.` });
       } catch (e) {
         failed = cut(`Bakeoff couldn't pack the app: ${e instanceof Error ? e.message : String(e)}`, LIMITS.error);
@@ -464,9 +464,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
     await client.close().catch(() => {});
     sandbox?.stop();
     proxy.revoke(token);
-    await flush();
-    await file.call("finish", { id: run.id, status: failed ? "failed" : "done", commits, ...(failed && { error: cut(redact(failed), LIMITS.error) }) }).catch((e: unknown) => void say(`Run ${run.id}: couldn't finish: ${e instanceof Error ? e.message : String(e)}`));
-    say(`Run ${run.id}: ${failed ?? "done"}.`);
+    if (await finish({ status: failed ? "failed" : "done", commits, ...(failed && { error: cut(redact(failed), LIMITS.error) }) })) say(`Run ${run.id}: ${failed ?? "done"}.`);
     live.delete(dir);
     rmSync(dir, { recursive: true, force: true });
   }

@@ -17,6 +17,7 @@ import { createRoot } from "react-dom/client";
 import { Asking } from "./asking";
 import { Bar } from "./bar";
 import { BrowseContext, WIDE, type Browse } from "./browse-context";
+import { useFirstContent } from "../../shared/first-content";
 import { awaited, trashUnread, unlisted } from "./files";
 import { Pane } from "./pane";
 import { PathBar } from "./path-bar";
@@ -51,6 +52,8 @@ function App() {
   const { index, trash, binned, failed } = idx;
   const { place, inTrash, query, entries, selected, several } = nav;
   const short = !index || (inTrash && !binned) || awaited(index, place, query.trim()).length ? "waiting" : (inTrash && (binned === "failed" || trashUnread(trash))) || unlisted(index, place, query.trim()) ? "unread" : undefined;
+  useFirstContent(failed ? "failed" : entries.length ? "ready" : short === "waiting" ? undefined : short === "unread" ? "degraded" : "empty");
+  useFirstContent(index && !failed && !short ? "listed" : undefined);
   // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
   const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
   const keeps = own?.folders ? own : index?.hosts.find((h) => h.folders);

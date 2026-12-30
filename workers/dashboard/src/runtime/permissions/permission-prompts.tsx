@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { LazyPart } from "../../components/error-boundary";
 import { AppIcon } from "../../components/app-icon";
@@ -92,7 +92,6 @@ const CHOICES: Record<string, Record<"agent-models" | "agent-efforts", string[]>
  * offline) shows here, to try again. Escape or Cancel: the app's call answers null.
  */
 function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
   const [hosts, setHosts] = useState<AgentbaseHostView[]>();
   const [mayAdd, setMayAdd] = useState<boolean>();
@@ -117,11 +116,6 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
   }, []);
-  const answer: typeof answerAgentStartPrompt = (id, session) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerAgentStartPrompt(id, session);
-  };
   const setUp = useSetUpWords(mayAdd);
   const online = hosts?.filter((h) => h.online) ?? [];
   const picked = online.find((h) => h.id === host);
@@ -136,7 +130,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
     setError(undefined);
     setUnconfirmed(false);
     prompt.start({ host: picked, asksThere, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
-      (session) => answer(prompt.id, session),
+      (session) => answerAgentStartPrompt(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
         setUnconfirmed(e instanceof NotConfirmed);
@@ -146,7 +140,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   };
   return (
     <Dialog
-      onClose={() => answer(prompt.id, null)}
+      onClose={() => answerAgentStartPrompt(prompt.id, null)}
       heading={`${prompt.appName} wants to start an agent`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
@@ -227,7 +221,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             </p>
           )}
           <div className={dialogActions}>
-            <button type="button" className="ghost" onClick={() => answer(prompt.id, null)}>
+            <button type="button" className="ghost" onClick={() => answerAgentStartPrompt(prompt.id, null)}>
               Cancel
             </button>
             {unconfirmed && picked && (
@@ -249,7 +243,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             </p>
           )}
           <div className={dialogActions}>
-            <button type="button" className="ghost" autoFocus onClick={() => answer(prompt.id, null)}>
+            <button type="button" className="ghost" autoFocus onClick={() => answerAgentStartPrompt(prompt.id, null)}>
               Cancel
             </button>
           </div>
@@ -269,22 +263,16 @@ const SESSION_STATE: Record<AgentAttachPrompt["sessions"][number]["state"], stri
  * the app's call answers null.
  */
 function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
   const [picked, setPicked] = useState(() => prompt.sessions.find((s) => s.id === prompt.picked)?.id ?? prompt.sessions[0]?.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const answer: typeof answerAgentAttachPrompt = (id, session) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerAgentAttachPrompt(id, session);
-  };
   const join = () => {
     if (!picked) return;
     setBusy(true);
     setError(undefined);
     prompt.attach(picked).then(
-      (session) => answer(prompt.id, session),
+      (session) => answerAgentAttachPrompt(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
         setBusy(false);
@@ -294,7 +282,7 @@ function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
   const none = !prompt.sessions.length;
   return (
     <Dialog
-      onClose={() => answer(prompt.id, null)}
+      onClose={() => answerAgentAttachPrompt(prompt.id, null)}
       heading={`${prompt.appName} wants to join an agent session`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
@@ -328,7 +316,7 @@ function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
           </p>
         )}
         <div className={dialogActions}>
-          <button type="button" className="ghost" autoFocus={none} onClick={() => answer(prompt.id, null)}>
+          <button type="button" className="ghost" autoFocus={none} onClick={() => answerAgentAttachPrompt(prompt.id, null)}>
             Cancel
           </button>
           {!none && (

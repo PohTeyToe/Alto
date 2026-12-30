@@ -170,7 +170,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const [shows, setShows] = useKept("alto:new-tab-parts", PARTS);
   const part = (key: keyof typeof PARTS, label: string): Part => ({ label, on: shows[key], onChange: (on) => setShows((was) => ({ ...was, [key]: on })) });
   const parts = [
-    part("face", "Alto’s face"),
+    part("face", "Alto’s eyes"),
     ...(pinned.length ? [part("pinned", "Pinned")] : []),
     ...(recents.length ? [part("recents", "Recents")] : []),
   ];

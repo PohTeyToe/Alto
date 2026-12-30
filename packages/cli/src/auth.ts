@@ -80,24 +80,41 @@ export function tokenRoute(url: string): string {
   return `${at >= 0 ? url.slice(0, at) : hostOf(url)}${CLI_PATH}token`;
 }
 
-/** The issuer a host names (RFC 9728), or the host itself when it names none. Checked again at each sign-in. */
-export async function discoverIssuer(host: string, fetcher: typeof fetch = fetch): Promise<string> {
-  let issuer = host;
-  try {
-    const response = await fetcher(`${host}/.well-known/oauth-protected-resource`, { headers: { accept: "application/json" } });
-    if (response.ok && (response.headers.get("content-type") ?? "").includes("json")) {
-      const named = ((await response.json()) as { authorization_servers?: unknown }).authorization_servers;
-      const first = Array.isArray(named) && typeof named[0] === "string" ? new URL(named[0]) : undefined;
-      if (first && (first.protocol === "https:" || (first.protocol === "http:" && isLoopback(first.href)))) issuer = first.origin;
+/** Whether a server gave no answer: a rejected fetch, or a status that says nothing of what was asked (a 5xx, 408, 425 or 429). */
+const noAnswer = (response: Error | Response): response is Error | (Response & { ok: false }) =>
+  response instanceof Error || response.status >= 500 || [408, 425, 429].includes(response.status);
+
+/**
+ * The issuer a host names (RFC 9728), or the host itself when it names none. Checked again at each sign-in, which stops
+ * after two tries without an answer. For a sign-in already kept (`signingIn` false) it tries once, and then takes the
+ * host for this call alone. A body that isn't JSON after all (cut off on the way, or empty) is no answer here either. A
+ * 403 still means the host itself, for a personal host behind a proxy that refuses this path.
+ */
+export async function discoverIssuer(host: string, fetcher: typeof fetch = fetch, signingIn = true): Promise<string> {
+  const ask = async (): Promise<string | Error | Response> => {
+    try {
+      const response = await fetcher(`${host}/.well-known/oauth-protected-resource`, { headers: { accept: "application/json" } });
+      if (noAnswer(response)) return response;
+      if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return host;
+      const named = ((await response.json()) as { authorization_servers?: unknown } | null)?.authorization_servers;
+      const first = Array.isArray(named) && typeof named[0] === "string" && URL.canParse(named[0]) ? new URL(named[0]) : undefined;
+      return first && (first.protocol === "https:" || (first.protocol === "http:" && isLoopback(first.href))) ? first.origin : host;
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error));
     }
-  } catch {
-    // No answer, or not JSON: the host is its own provider.
+  };
+  let issuer = await ask();
+  if (typeof issuer !== "string") {
+    if (!signingIn) return host;
+    await pause(REFRESH_RETRY_MS);
+    issuer = await ask();
+    if (typeof issuer !== "string") throw new Error(`No answer from ${host} about who signs people in (${lostWhy(issuer)}), so no sign-in was started. Try again.`);
   }
   saveHostIssuer(host, issuer);
   return issuer;
 }
 
-/** How long a renewal that got no answer waits before its one retry. */
+/** How long a renewal, or a sign-in's `discoverIssuer`, that got no answer waits before its one retry. */
 const REFRESH_RETRY_MS = 1000;
 /** The token endpoint's answers that end a login: the refresh token itself was refused. */
 const REFUSALS = new Set(["invalid_grant", "invalid_token", "access_denied"]);
@@ -131,7 +148,7 @@ export function guardRefresh(host: string, fetcher: typeof fetch = fetch, sleep:
     }
     if (response instanceof Error) throw response;
     if (response.ok) refusedHosts.delete(host);
-    if (response.ok || response.status >= 500 || [408, 425, 429].includes(response.status)) return response;
+    if (response.ok || noAnswer(response)) return response;
     const code = ((await response.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
     if ((response.status === 400 || response.status === 401) && typeof code === "string" && REFUSALS.has(code)) {
       refusedHosts.add(host);
@@ -166,13 +183,12 @@ function lostWhy(lost: Error | Response): string {
 
 /**
  * Whether a token endpoint's answer to a poll got lost on the way: no answer at all (a reset, a TLS handshake cut, a
- * timeout), a 5xx, 408 or 429, or a 4xx that isn't an OAuth answer (a proxy's page, a route lost in a deploy). Only an
+ * timeout, a 5xx: `noAnswer`), or a 4xx that isn't an OAuth answer (a proxy's page, a route lost in a deploy). Only an
  * OAuth answer (pending, slow down, denied, expired, invalid) says where the sign-in stands.
  */
 async function lostOnTheWay(response: Error | Response): Promise<boolean> {
-  if (response instanceof Error) return true;
+  if (noAnswer(response)) return true;
   if (response.ok) return false;
-  if (response.status >= 500 || [408, 425, 429].includes(response.status)) return true;
   const code = ((await response.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
   return typeof code !== "string";
 }
@@ -206,7 +222,7 @@ export function guardSignIn(host: string, fetcher: typeof fetch = fetch, sleep: 
     for (let pace = 1000; ; pace = Math.min(pace * 2, POLL_RETRY_MAX_MS)) {
       // Each try gets its own time: the signal the caller passed may have run out on the last one.
       const response = await once(input, { ...init, signal: AbortSignal.timeout(10_000) });
-      if (!(response instanceof Error) && !(response.status >= 500 || response.status === 429)) return response;
+      if (!noAnswer(response)) return response;
       if (Date.now() + pace > end) {
         if (response instanceof Error) throw response;
         return response;
@@ -242,7 +258,7 @@ export function keptSignIn(options: Parameters<typeof cli>[0]): ReturnType<typeo
  */
 export async function auth(url: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>, notice?: (line: string) => void) {
   const host = hostOf(url);
-  const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
+  const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher, false));
   const options = { issuer, clientId: host, app: host, fetch: signInFetch(host, fetcher, sleep, notice), ...(sleep && { sleep }) };
   if (issuer !== host) return keptSignIn({ ...options, audience: host });
   // A personal host: its own provider, one sign-in per app.

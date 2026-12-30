@@ -23,7 +23,8 @@ import type { Store } from "./store";
 import { Refusal } from "./validate";
 import { answerOf, initReviewsSchema, missOf, reviewOf, type Answer, type Body, type Miss, type Review, type ReviewSummary, type Trust } from "./reviews-schema";
 import { computeTrust } from "./reviews-trust";
-import { MAX_ANSWER_NOTE, MAX_BODY, MAX_MISSES, badReview, hunchesOf, judgedOf, principlesOf, reviewText, subjectOf } from "./reviews-validate";
+import { MAX_ANSWER_NOTE } from "../../shared/limits";
+import { MAX_BODY, MAX_MISSES, badReview, hunchesOf, judgedOf, principlesOf, reviewText, subjectOf } from "./reviews-validate";
 
 const LIST_LIMIT = 200;
 
@@ -215,7 +216,7 @@ export class Reviews {
   miss(id: number, o: { text: unknown; principle?: unknown; by: string }): Miss {
     const now = Date.now();
     const review = this.get(id) ?? fail404();
-    const line = reviewText(o.text, "The hunch", 300, { line: true })!;
+    const line = reviewText(o.text, "The hunch", MAX_ANSWER_NOTE, { line: true })!;
     const principle = reviewText(o.principle, "Its principle", 160, { optional: true, line: true })?.replace(/\.$/, "");
     if (this.misses(id).length >= MAX_MISSES) throw new Refusal(429, "too-many", `A review keeps at most ${MAX_MISSES} missed hunches.`);
     const n = Number(this.#sql(`SELECT coalesce(max(n), 0) AS n FROM (SELECT n FROM review_misses WHERE review = ? UNION ALL SELECT n FROM review_misses_taken WHERE review = ?)`, id, id)[0]?.n ?? 0) + 1;

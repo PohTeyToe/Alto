@@ -51,15 +51,10 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
 
 /** "Use Google instead?": the person's AI gateway app has no key for the provider an app asks for, and another would answer, or Alto's built-in Claude. Escape: no answer. */
 function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
   const { appName, gateway, question } = prompt;
   const { name, asked, unknown } = question;
-  const answer = (ok: boolean | undefined) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerInsteadPrompt(prompt.id, ok);
-  };
+  const answer = (ok: boolean | undefined) => answerInsteadPrompt(prompt.id, ok);
   return (
     <Dialog
       onClose={() => answer(undefined)}

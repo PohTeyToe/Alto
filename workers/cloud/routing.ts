@@ -19,7 +19,7 @@
 // _info, _upgrade, _oauth (the app's own sign-in, oauth/sign-in.ts); the shell's _delete, _restore, _purge, _openweb, _agents, _storage,
 // _fork (a copy of the file, fork.ts), _export (a copy to download, export.ts), _blank (whether New may hand this draft out again); a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
-//                                      its owner opened it (workers/dashboard/src/lib/address.ts)
+//                                      its owner opened it (packages/protocol/src/address.ts)
 import { labelForId } from "../../packages/app-bundle/src/swbn/identity";
 import { CLASS_RE, KEY_RE, parseLiveWorkerId } from "../../packages/protocol/src/live-workers";
 /** Alto's own hosts: backends never fetch these by URL, even when listed. */

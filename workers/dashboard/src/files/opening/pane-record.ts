@@ -2,7 +2,7 @@
 import { APPS, LIVE_FILES, META, transaction } from "../../platform/storage/db";
 import { primeSalt } from "../../runtime/sandbox/origins";
 import type { InstalledApp } from "../../apps/records/model";
-import { grantsOf, requestPermission, type Grants } from "../../runtime/permissions/permissions";
+import { declaredBy, grantsOf, requestPermission, type Grants } from "../../runtime/permissions/permissions";
 import { getLiveFile, shownHere, updateLiveFile, type LiveFile } from "../livefile/records";
 import { isBuiltinId } from "../../shell/tabs/tab-ids";
 
@@ -54,7 +54,7 @@ export async function readPaneRecord(id: string): Promise<{
 
 /** The grants `app` launches with, `read` being those of the build that was here (`was`): an update's signer has its own. An app that declares the local network is asked about here, before it runs. */
 export async function grantsToOpen(app: InstalledApp, was: InstalledApp, read: Grants): Promise<Grants> {
-  if (app.permissions?.includes("local-network")) {
+  if (declaredBy(app, "local-network")) {
     await requestPermission(app, "local-network");
     return grantsOf(app.bundleId);
   }

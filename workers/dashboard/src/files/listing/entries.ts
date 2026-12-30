@@ -45,6 +45,8 @@ export interface HomeFile {
   unplaced?: true;
   /** Its address on its host, /<owner's handle>/<folders>/<name>. */
   path?: string;
+  /** A cloud listing lacked the shared name or just its address. */
+  nameGap?: "title" | "path";
   /** Unsaved draft: exists on its host, not placed in Drive yet. */
   draft?: true;
   /** The user's own cloud file: somebody gave it that name, not its app's title or Alto's number. */
@@ -125,12 +127,26 @@ export function homeFiles(
   // Known here alone, and not the person's to open any more; in the cloud's Trash, or someone else's removed from Files here. A device may have a mark of the person's own from before: it counts no more.
   return [...out.values()].filter((f) => !f.liveWorker || (!(f.liveFile?.unlisted && !f.role) && !inWorkspace.has(f.liveWorker) && !trashed?.has(f.liveWorker) && (f.role === "owner" || !hidden?.has(f.liveWorker)))).sort(lastOpenedFirst);
 }
+/** Carry only display data from a confirmed shared row. Roles and membership always come from the new list. */
+export function keepingNames(files: HomeFile[], before: HomeFile[] | undefined): HomeFile[] {
+  if (!before || !files.some((f) => f.nameGap)) return files;
+  const known = new Map(before.map((f) => [f.key, f]));
+  return files.map((f) => {
+    if (!f.nameGap || f.host !== CLOUD || !f.shared || !f.role || f.role === "owner") return f;
+    const old = known.get(f.key);
+    if (!old?.shared || old.host !== f.host || old.app.bundleId !== f.app.bundleId || old.role === "owner" || !old.saved) return f;
+    if (f.nameGap === "path" && f.saved !== old.saved) return f;
+    return { ...f, title: old.title, saved: old.saved, path: f.path ?? old.path };
+  }).sort(lastOpenedFirst);
+}
+
 /** A file's name, as it shows and as it is. */
 export const titled = (saved: string | undefined, app: Pick<AppSummary, "name">, none = app.name): Pick<HomeFile, "title" | "saved"> => ({ title: fileName(saved) ?? none, ...(saved ? { saved } : {}) });
 export const lastOpenedFirst = (a: HomeFile, b: HomeFile) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key);
 
 /** What a host says of a file's storage, sharing and changes, whether or not its app is on this device. */
-const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "size" | "openWeb" | "storage" | "shared" | "updated"> => ({
+const hostFacts = (e: LiveWorkerEntry): Pick<HomeFile, "nameGap" | "size" | "openWeb" | "storage" | "shared" | "updated"> => ({
+  ...("nameGap" in e && (e.nameGap === "title" || e.nameGap === "path") && { nameGap: e.nameGap }),
   ...(typeof e.size === "number" ? { size: e.size } : {}),
   ...(e.openWeb ? { openWeb: true as const } : {}),
   ...(typeof e.storage === "number" ? { storage: e.storage } : {}),

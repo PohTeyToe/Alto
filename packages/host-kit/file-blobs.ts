@@ -72,7 +72,8 @@ export function fileBlobObjects(dir: string): BlobObjects {
 
     /**
      * Moves the blobs kept in folders named as their key into their encoded folders.
-     * The index says which parts each key has and how big the blob is: a key's parts are copied only when they add up
+     * Blobs leaves out replacements using /0b or /staged. Those were written in encoded folders, so only another
+     * key that differs in case might need the old folder. A key's parts are copied only when they add up
      * to its size. On a disk that ignores case, two keys that differ only by case shared one old folder, holding
      * whichever was written last; the one whose size matches is copied, the other's bytes were lost when the old
      * layout overwrote them (if both match, both get the same bytes: the old folder can't say whose they are). A

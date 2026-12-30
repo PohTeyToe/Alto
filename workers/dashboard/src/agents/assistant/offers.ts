@@ -52,6 +52,10 @@ export class OfferError extends Error {
     super(message);
   }
 }
+/** A conversation that worked in files, where nobody can be asked about them any more. */
+const NOT_ASKED = "This conversation has worked in the person's files, and Alto can't ask them about those here any more. It can't make or change an app. A new conversation can.";
+/** One conversation's words can't go into another while what either read in files can't be written down. */
+const NOT_KEPT = "One of these conversations has worked in the person's files, and Alto can't keep track of that here any more. It can't be copied or linked.";
 const GONE = () => new OfferError("gone", "The person has something else in front now, so nothing more can be done there. What was under way may have happened: it isn't known.");
 
 /** What the app of a tab offers now. */
@@ -286,10 +290,11 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
     }
   };
   /** What a conversation goes on to: `does` answers why not. */
-  const other = async (id: string, does: (signal: AbortSignal) => Promise<string | undefined>) => {
+  /** `off`: what to answer where the assistant doesn't work in files for this person: nothing to ask there, unless the conversation read some while it did. */
+  const other = async (id: string, does: (signal: AbortSignal) => Promise<string | undefined>, off?: string) => {
     const stop = new AbortController();
     others.set(id, stop);
-    const no = app.bundleId === OWN_ASSISTANT ? await worksInFiles().then((works) => (works ? does(stop.signal) : undefined)).catch(() => CANT_CHECK) : CANT_CHECK;
+    const no = app.bundleId === OWN_ASSISTANT ? await worksInFiles().then((works) => (works ? does(stop.signal) : off)).catch(() => CANT_CHECK) : CANT_CHECK;
     others.delete(id);
     say(no ? { done: id, error: { code: "denied", message: no } } : { done: id });
   };
@@ -308,8 +313,8 @@ export function frameUses(front: Front | undefined, app: InstalledApp, post: (m:
         turn = { id, now };
         void now.then((t) => say({ begun: id, ok: !!t }));
       }
-      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, saidFor(m.message), signal));
-      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true, m.toWorked === true));
+      else if ("making" in m && typeof m.making === "string") void other(m.making, (signal) => mayMake(String(m.chat), m.worked === true, saidFor(m.message), signal), m.worked === true ? NOT_ASKED : undefined);
+      else if ("copied" in m && typeof m.copied === "string") void other(m.copied, () => noteCopy(String(m.from), String(m.to), m.worked === true, m.toWorked === true), m.worked === true || m.toWorked === true ? NOT_KEPT : undefined);
       else if ("ask" in m && typeof m.ask === "string" && !calls.has(m.ask)) void call(m.ask, m.turn, m.tool, m.input);
     },
     /** Alto asks for the AI key before the message of the turn that just began goes off. */

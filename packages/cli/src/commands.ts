@@ -6,7 +6,7 @@ import { main as board } from "./cli.ts";
 import { ITEM_ID, dismiss } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
 import { boardCommand } from "./mcp/board-app.ts";
-import { files } from "./surface.ts";
+import { fileNamed, files } from "./surface.ts";
 import { HOST_HELP, hostCommand, hostsCommand, type Out } from "./host.ts";
 import { agentHostCommand } from "./agent-host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
@@ -59,7 +59,7 @@ async function headersCommand(argv: string[], io: Out): Promise<number> {
   // Every word but the name, flags before it too (--board AUI board): the name is the first word no flag takes as its value.
   const at = argv.findIndex((word, i) => word === name && !(i > 0 && argv[i - 1] === "--board"));
   if (APPS.has(name)) return board(["mcp-headers", ...argv.filter((_, i) => i !== at)], io);
-  const file = Object.hasOwn(files(), name) ? files()[name] : undefined;
+  const file = fileNamed(name);
   if (!file) throw new Usage(`Nothing is attached here as ${name} (alto files lists them).`);
   const entry: BoardEntry = { url: file.url, name };
   // A harness names its agent (BOARD_AGENT) on its own connection; on a host whose sign-in is an agent's, under it.

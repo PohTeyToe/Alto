@@ -1,4 +1,4 @@
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent } from "../../../packages/protocol/src/error-reports";
+import { MAX_REPORTS_BYTES, errorReportLines, reportBody, reportEvent } from "../../../packages/protocol/src/error-reports";
 import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../../dashboard/src/platform/telemetry/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../../packages/protocol/src/perf-reports";
 import { fail, json } from "../answers";
@@ -26,17 +26,12 @@ export async function errorReports(request: Request): Promise<Response> {
 export async function perfReports(request: Request): Promise<Response> {
   const raw = await readRequestCapped(request, MAX_PERF_BYTES);
   if (!raw) return fail("too-big", `Perf reports are capped at ${MAX_PERF_BYTES / 1024} KB a request.`, 413);
-  let body: { app?: unknown; version?: unknown } | null;
-  try {
-    body = JSON.parse(new TextDecoder().decode(raw)) as { app?: unknown; version?: unknown } | null;
-  } catch {
-    return fail("bad-request", "Send JSON.", 400);
-  }
-  const app = body?.app;
-  if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
+  const result = reportBody(raw);
+  if ("refused" in result) return fail(result.refused.code, result.refused.message, result.refused.status);
+  const { app, body, version: rawVersion } = result;
   const reports = readPerfReports(body);
   if (!reports) return fail("bad-request", `Send { app, version?, reports }, at most ${MAX_PERF} reports.`, 400);
-  const version = reportVersion(body?.version);
+  const version = reportVersion(rawVersion);
   for (const report of reports) log("client-perf", { app, ...(version && { version }), report });
   return json({ kept: reports.length }, 202);
 }

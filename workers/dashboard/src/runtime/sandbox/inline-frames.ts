@@ -222,7 +222,8 @@ export function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShe
 }
 
 let starting = 0;
-const toStart: { box: HTMLElement; go(): void }[] = [];
+const firsts = new Set<string>();
+const toStart: { box: HTMLElement; cold?: string; go(): void }[] = [];
 /** How far `box` is above or below what is in sight of the page it is on (px): 0 in sight. */
 const farOf = (box: HTMLElement) => {
   const [at, page] = [box.getBoundingClientRect(), box.parentElement!.getBoundingClientRect()];
@@ -231,16 +232,19 @@ const farOf = (box: HTMLElement) => {
 /** The one nearest to what the person looks at is next. */
 const startNext = () => {
   while (starting < PICTURES_STARTING && toStart.length) {
-    const far = toStart.map((next) => farOf(next.box));
+    const far = toStart.map((next) => next.cold && firsts.has(next.cold) ? Infinity : farOf(next.box));
+    if (!far.some(Number.isFinite)) return;
     toStart.splice(far.indexOf(Math.min(...far)), 1)[0]!.go();
   }
 };
 /** Runs `start`, for the picture in `box`, in its turn, after this. `done`, once it has started or isn't wanted any more, lets the next one start. */
-function inTurn(box: HTMLElement, start: () => void): { done(): void } {
+function inTurn(box: HTMLElement, start: () => void, cold?: string): { done(shown?: boolean): void } {
   let state: "waiting" | "starting" | "done" = "waiting";
   const next = {
     box,
+    cold,
     go() {
+      if (next.cold) firsts.add(next.cold);
       state = "starting";
       starting++;
       start();
@@ -249,30 +253,19 @@ function inTurn(box: HTMLElement, start: () => void): { done(): void } {
   toStart.push(next);
   queueMicrotask(startNext);
   return {
-    done() {
-      if (state === "starting") starting--;
-      else if (state === "waiting") toStart.splice(toStart.indexOf(next), 1);
+    done(shown = false) {
+      if (state === "done") return;
+      if (state === "starting") {
+        starting--;
+        if (next.cold) {
+          firsts.delete(next.cold);
+          if (shown) for (const queued of toStart) if (queued.cold === next.cold) queued.cold = undefined;
+        }
+      } else toStart.splice(toStart.indexOf(next), 1);
       state = "done";
       startNext();
     },
   };
-}
-
-/** The apps whose first picture is starting, with no checked copy kept yet (InstalledApp.sandbox), by id. */
-const firsts = new Map<string, Promise<void>>();
-/** How long the app's other pictures wait for that at most, and how often they look: keeping it is told to nobody (onAppsChanged). */
-const FIRST_MS = 3000;
-const LOOK_MS = 50;
-/** Settles at once for the first picture of an app that hasn't run here, and for the others once its copy is kept: together, each would check and write the same copy, and find another's half done. */
-async function afterFirst(appId: string): Promise<void> {
-  const kept = async () => !!(await getApp(appId))?.sandbox;
-  if (await kept()) return;
-  const first = firsts.get(appId);
-  if (first) return first;
-  const look = async () => {
-    for (const until = performance.now() + FIRST_MS; performance.now() < until && !(await kept()); ) await new Promise((r) => setTimeout(r, LOOK_MS));
-  };
-  firsts.set(appId, look().finally(() => firsts.delete(appId)));
 }
 
 /** How long a picture goes on out of front, so that a look at another tab doesn't start them all again. */
@@ -325,7 +318,7 @@ function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): voi
     let stop: (() => void) | undefined;
     const say = (shown: boolean) => {
       if (gone) return;
-      if (shown) turn.done();
+      if (shown) turn.done(true);
       // One that failed can still draw its page, which says why in the app's place.
       if (failed) on.none();
       else on.loaded(shown);
@@ -338,15 +331,25 @@ function pictureIn(box: HTMLElement, key: string, on: { loaded(on: boolean): voi
       if (!f) return fail();
       const { appId, liveFile } = await fileShown(f);
       if (gone) return;
-      await afterFirst(appId);
+      const app = await getApp(appId);
       if (gone) return;
-      const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
-      if (gone) off();
-      else stop = off;
+      const draw = async () => {
+        const off = await showFileIn(page, appId, liveFile, { loaded: say, fail });
+        if (gone) off();
+        else stop = off;
+      };
+      if (app?.sandbox || !app) return draw();
+      // Only the first cold picture needs a starting place until its app has opened.
+      clearTimeout(late);
+      turn.done();
+      turn = inTurn(box, () => {
+        late = setTimeout(() => turn.done(), 8000);
+        void draw().catch(fail);
+      }, JSON.stringify([appId, app.bundleHash ?? app.hash]));
     };
     // One that says nothing for long doesn't hold up the rest.
     let late: ReturnType<typeof setTimeout> | undefined;
-    const turn = inTurn(box, () => {
+    let turn = inTurn(box, () => {
       late = setTimeout(() => turn.done(), 8000);
       void start().catch(fail);
     });
@@ -411,4 +414,3 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
   box.inert = true;
   return frameIn(box, app, embed, on, { liveFile, startPath: path, persist: false, picture: true, untouched: true });
 }
-

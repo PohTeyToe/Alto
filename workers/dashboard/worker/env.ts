@@ -1,3 +1,4 @@
+import type { RateLimitBinding } from "../../cloud/platform/config";
 import { type Upload } from "../store-uploads";
 import { type DbatCloud } from "./dbat/dbat";
 import { type GuestCloud } from "../guest";
@@ -43,9 +44,9 @@ export interface Env {
   ALTO_TEST_MEMBERS?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   /** The token and revocation endpoints, per address: far above what the agents behind one address ask. */
-  TOKEN_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  GUEST_REPORT_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  TOKEN_LIMIT?: RateLimitBinding;
+  REGISTER_LIMIT?: RateLimitBinding;
+  GUEST_REPORT_LIMIT?: RateLimitBinding;
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves. */
   ALTO_SANDBOXES?: string;
   /** The bucket alto-built-files: every deploy's hashed files (keptFile). */

@@ -6,7 +6,7 @@
 // Its skills (how an app looks, how its icon is drawn) are in the shell's lib. A new draft starts with the kit's stylesheet
 // and icons (scripts/apps/app-kit.ts), which the first of them says how to use.
 import KIT from "virtual:app-kit";
-import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
+import { aiCall, alto, CloudError } from "@alto-os/sdk";
 import type { AssistantTool } from "../../../packages/sdk/src/experimental-assistant.ts";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";
 import { SKILLS } from "../../../workers/dashboard/src/lib/dev-skills.ts";
@@ -299,20 +299,6 @@ function toWire(messages: readonly Message[], here?: InFile): LoopMessage[] {
   return wire;
 }
 
-/** A stream's parts (not every browser iterates a ReadableStream). */
-async function* parts(stream: ReadableStream<StreamPart>): AsyncGenerator<StreamPart> {
-  const reader = stream.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      yield value;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 /** What an answer is so far. `doing`: the tool being called now, whose input may still be on its way. `stepped`: a step just ended. */
 export interface Progress {
   parts: Part[];
@@ -329,7 +315,7 @@ export async function answer({ chat, turn, messages, model, work, front, file, s
   const say = (stepped?: true) => tell({ parts: [...now], ...(doing && { doing }), ...(answered && { model: answered }), ...(stepped && { stepped }) });
   const about = work.made ? `The app this conversation is about is "${work.made.name}".` : "There is no app in this conversation yet.";
   await runToolLoop({
-    call: (options, signal) => parts(aiCall(options, model, signal)),
+    call: (options, signal) => aiCall(options, model, signal),
     options: { maxOutputTokens: 16_000 },
     messages: [{ role: "system", content: [SYSTEM, about, file ? aboutFile(file) : front, file && movedFrom(lastFile(messages), file)].filter(Boolean).join("\n\n") }, ...toWire(messages, file)],
     tools: allTools(work, file, chat, turn, workedInFiles(messages), signal),

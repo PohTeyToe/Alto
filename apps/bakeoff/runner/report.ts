@@ -2,8 +2,8 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut } from "../../../packages/cli/src/auth.ts";
 import { connect } from "../../../packages/cli/src/mcp/app.ts";
-import { LIMITS, type Detail, type Entry, type File, type Run, type TracePart } from "../shared/runs.ts";
-import { BATCH_BYTES, KIT_MOUNT, live, runDir, say, script, type TraceRead, type Traced } from "./docker.ts";
+import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type TracePart } from "../shared/runs.ts";
+import { BATCH_BYTES, KIT_MOUNT, live, runDir, say, script, sleep, type TraceRead, type Traced } from "./docker.ts";
 import { ensureKit } from "./kit.ts";
 import pkg from "./package.json" with { type: "json" };
 import sign from "./sign.mjs?raw";
@@ -11,6 +11,8 @@ import { cut, plural } from "./stream-parse.ts";
 
 /** How often the output goes to the file while the agent (or Craft Anything) runs. */
 export const FLUSH_MS = 2_000;
+/** How long a run that is over waits for a file that doesn't answer, to take what is left to send and its end. */
+const END_MS = 2 * 60_000;
 /** One piece of a trace file, in UTF-8 bytes as JSON: a batch of one stays under the cap. */
 const TRACE_PIECE_BYTES = 600 * 1024;
 
@@ -34,6 +36,7 @@ export class Bakeoff {
       } catch (error) {
         if (error instanceof Refused || error instanceof SignedOut || attempt > 0) throw error;
         await this.close();
+        if (name === "finish") throw error;
       }
     }
   }
@@ -167,11 +170,24 @@ export async function sendTrace(file: Pick<Bakeoff, "call">, id: number, reads: 
   });
 }
 
+/** Errors the file itself writes when ending a run (cancel, or a runner's next claim abandoning it). */
+const SERVER_STOP_ERRORS = new Set(["Stopped.", "Cancelled.", "The runner stopped during this run."]);
+const sameCommits = (a: readonly Commit[] | undefined, b: readonly Commit[]) =>
+  Array.isArray(a) && a.length === b.length && a.every((c, i) => c.sha === b[i]?.sha && c.subject === b[i]?.subject && c.by === b[i]?.by);
+const matchesEnd = (run: Run, kept: readonly Commit[] | undefined, end: { status: "done" | "failed"; error?: string }, commits: readonly Commit[]) => {
+  if (run.status !== end.status || run.error !== end.error || !sameCommits(kept, commits)) return false;
+  // On a legacy host without finish tickets, a failure with no commits and a server-stop error (or no error)
+  // cannot be told apart from a concurrent cancel or abandon.
+  if (end.status === "failed" && !commits.length && (!end.error || SERVER_STOP_ERRORS.has(end.error))) return false;
+  return true;
+};
+
 /**
  * A run's output on its way to the file: entries pushed to `pending` go at each `flush`, one send at a time, in order,
  * each redacted (its text, title and call) and cut to what an entry holds, up to what a run keeps (with the model the
  * agent said it runs on, set with `model`, redacted too). What the file refuses is told on the run in a note; what
- * couldn't be sent for another reason (the connection) goes back to be sent at the next one.
+ * couldn't be sent for another reason (the connection) goes back to be sent at the next one. `finish` ends the run, once
+ * all of it is sent: the file takes no output after that.
  */
 export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: string) => string) {
   const pending: Sent[] = [];
@@ -179,6 +195,8 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
   let sent = 0;
   /** A chunk whose send failed without an answer, with its ticket: sent first at the next flush, as the same call. */
   let unsure: { chunk: Sent[]; ticket: string } | undefined;
+  /** The last send failed for the sign-in, so waiting doesn't help. */
+  let signedOut = false;
   let sending = Promise.resolve();
   const flush = () =>
     (sending = sending.then(async () => {
@@ -197,6 +215,7 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
           why ??= result.why;
         } catch (e) {
           unsure = chunks[n];
+          signedOut = e instanceof SignedOut;
           pending.unshift(...chunks.slice(n + 1).flatMap((c) => c.chunk));
           say(`Run ${id}: couldn't send output, again at the next send: ${e instanceof Error ? e.message : String(e)}`);
           break;
@@ -207,7 +226,75 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
         await file.call("log", { id, entries: [{ kind: "note", text: cut(redact(`${lost} ${lost === 1 ? "entry" : "entries"} of the agent's output didn't reach this run: the file refused ${lost === 1 ? "it" : "them"} (${why}).`), LIMITS.entry) }], ticket: randomUUID() }).catch(() => {});
       }
     }).catch((e: unknown) => void say(`Run ${id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
-  return { pending, flush, model: (said: string) => void (model = said) };
+  /** Until when `last` and `finish` wait for a file that doesn't answer: one time for both, until the file answers `last`. */
+  let until: number | undefined;
+  /** `file` for what goes to it once the agent has ended: a call that gets no answer is sent again, until `until`. */
+  const last: Pick<Bakeoff, "call"> = {
+    async call<T>(name: string, args: Record<string, unknown>) {
+      for (;; await sleep(FLUSH_MS)) {
+        try {
+          const answer = await file.call<T>(name, args);
+          until = undefined;
+          return answer;
+        } catch (error) {
+          if (error instanceof Refused) until = undefined;
+          if (error instanceof Refused || error instanceof SignedOut) throw error;
+          until ??= Date.now() + END_MS;
+          if (Date.now() > until) throw error;
+          say(`Run ${id}: ${name} got no answer, again in ${FLUSH_MS} ms: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    },
+  };
+  /** Whether the file took the end. */
+  const finish = async (end: { status: "done" | "failed"; commits: Commit[]; error?: string }): Promise<boolean> => {
+    const omitted = end.commits.length - LIMITS.commits;
+    if (omitted > 0) {
+      const text = `Kept the last ${LIMITS.commits} commits. Omitted ${plural(omitted, "earlier commit")}.`;
+      say(`Run ${id}: ${text}`);
+      pending.push({ kind: "note", text });
+    }
+    let commits = end.commits.slice(-LIMITS.commits).map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+    let ticket: string | undefined = randomUUID();
+    /** A previous finish attempt failed without an answer: a legacy host without finish tickets may already have taken it. */
+    let uncertain = false;
+    /** The last finish attempt was refused: check whether the run is still running (for ticket/commit fallback) or ended. */
+    let refused: Refused | undefined;
+    for (until ??= Date.now() + END_MS; ; await sleep(FLUSH_MS)) {
+      await flush();
+      const late = Date.now() > until;
+      if ((unsure || pending.length) && !late && !signedOut) continue;
+      try {
+        if (refused) {
+          const { run, commits: kept } = await file.call<{ run: Run; commits?: Commit[] }>("get", { id, include: ["commits"] });
+          if (run.status !== "running") return uncertain && matchesEnd(run, kept, end, commits);
+          uncertain = false;
+          const reason = refused;
+          refused = undefined;
+          if (ticket && (/\bticket\b/i.test(reason.message) || !commits.length)) {
+            ticket = undefined;
+          } else if (commits.length) {
+            pending.push({ kind: "note", text: `The file refused the end with its ${plural(commits.length, "commit")}. Finishing without them.` });
+            commits = [];
+            if (ticket) ticket = randomUUID();
+            await flush();
+          } else {
+            return false;
+          }
+        }
+        await file.call("finish", { id, ...end, commits, ...(ticket && { ticket }) });
+        return true;
+      } catch (error) {
+        const retryableRefusal = error instanceof Refused && !refused && (uncertain || commits.length > 0 || ticket !== undefined);
+        const over = late || error instanceof SignedOut || (error instanceof Refused && !retryableRefusal);
+        say(`Run ${id}: couldn't finish (${end.error ?? end.status})${over ? "" : `, again in ${FLUSH_MS} ms`}: ${error instanceof Error ? error.message : String(error)}`);
+        if (over) return false;
+        if (error instanceof Refused) refused = error;
+        else if (!refused) uncertain = true;
+      }
+    }
+  };
+  return { pending, flush, last, finish, model: (said: string) => void (model = said) };
 }
 
 /**
@@ -304,16 +391,16 @@ export async function copyRuns(
     // trace isn't in get's default; a file from before traces answers none, and one from before include answers all.
     const { run, log, files, commits, trace = [] } = await from.call<{ run: Run } & Partial<Detail> & Omit<Detail, "trace">>("get", { id: listed.id, include: ["log", "files", "commits", "trace"] });
     await to.call("copy", { id: run.id, run, commits });
-    await inBatches(log, (batch) => to.call("copy", { id: run.id, log: batch }));
+    await inBatches(log, (batch) => to.call("copy", { id: run.id, log: batch, ticket: randomUUID() }));
     await inBatches(files, (batch) => to.call("copy", { id: run.id, files: batch }));
-    await inBatches(trace, (batch) => to.call("copy", { id: run.id, trace: batch }));
+    await inBatches(trace, (batch) => to.call("copy", { id: run.id, trace: batch, ticket: randomUUID() }));
     if (run.app) {
       const data = Buffer.from(await appOf(run.id)).toString("base64");
       for (let part = 0; part * LIMITS.appPart < data.length; part++) {
         await to.call("copy", { id: run.id, app: { part, data: data.slice(part * LIMITS.appPart, (part + 1) * LIMITS.appPart) } });
       }
     }
-    await to.call("copy", { id: run.id, end: true });
+    await to.call("copy", { id: run.id, end: true, ticket: randomUUID() });
     copied.push(run.id);
     tell(`Run ${run.id}: copied (${plural(log.length, "entry")}, ${plural(files.length, "file")}${run.app ? `, its app` : ""}).`);
   }

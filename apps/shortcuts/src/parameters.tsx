@@ -1,5 +1,5 @@
 import { ChoiceField, NumberField, useDraft } from "alto-ui/kit";
-import type { Shortcut, Step } from "../shared/model";
+import { MAX_ITEMS, type Shortcut, type Step } from "../shared/model";
 import { actions } from "./actions";
 
 export type Change = (values: Partial<Shortcut>) => void;
@@ -127,7 +127,7 @@ export function Parameter({
             change={(from) => change({ ...step, from })}
           />
           {editable ? (
-            <NumberField label="Number of items" min={1} max={1000} value={step.count} onChange={(n) => change({ ...step, count: Math.round(n) })} />
+            <NumberField label="Number of items" min={1} max={MAX_ITEMS} value={step.count} onChange={(n) => change({ ...step, count: Math.round(n) })} />
           ) : (
             <span>{step.count}</span>
           )}

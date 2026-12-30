@@ -14,11 +14,11 @@ export function pasteList(text: string, above?: Block["type"]): Block[] | undefi
     if (items[0] === "") items.shift();
   }
   if (items.at(-1) === "") items.pop();
-  if (!items.length || items.length >= MAX.blocks) return;
+  if (!items.length) return;
 
   const list: Block[] = [];
   for (const line of items) {
-    const match = /^(?:- (?:\[([ xX])\] )?|(\d+)\. )(.+)$/.exec(line);
+    const match = /^(?:-[ \t](?:\[([ xX])\][ \t])?|(\d+)\.[ \t])(.*)$/.exec(line);
     if (!match) return;
     const [, check, number, words] = match;
     if (!words?.trim()) return;

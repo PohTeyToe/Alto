@@ -46,6 +46,30 @@ export function directOpenUrl(origin: string, bundleHash: string, path: string, 
 
 const warmedOrigins = new Set<string>();
 
+/** How long the boot page has to say it is ready. */
+export const READY_TIMEOUT_MS = 15_000;
+
+/** A backgrounded phone can suspend a frame. Give it a full turn in view when the page returns. */
+export function watchBoot(ms: number, silent: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", arm);
+  };
+  const arm = () => {
+    clearTimeout(timer);
+    if (document.visibilityState === "hidden") return;
+    timer = setTimeout(() => {
+      if (document.visibilityState === "hidden") return;
+      stop();
+      silent();
+    }, ms);
+  };
+  document.addEventListener("visibilitychange", arm);
+  arm();
+  return stop;
+}
+
 /**
  * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the browser's subframe socket partition.
  * Because `*.auiusercontent.com` is on the Public Suffix List, each `<label>.apps.auiusercontent.com` is its own site,

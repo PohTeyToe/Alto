@@ -10,14 +10,16 @@ import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes, type BoxLimits } from "./files.ts";
 import { printable } from "./log.ts";
-import { closeAfterFailure, createAltod, DEFAULT_LIMITS } from "./server.ts";
+import { closeAfterFailure, createAltod, DEFAULT_LIMITS, DEFAULT_MAX_BOXES } from "./server.ts";
 import { openStore } from "./store.ts";
 import { checkDataLink, checkPlace, databaseExists, defaultData, storePath, waitForCreation } from "./data-folder.ts";
 import { cleanText } from "../../protocol/src/shown-name.ts";
 import { when } from "../../cli/src/when.ts";
 
+const DEFAULT_PORT = "8787";
+const DEFAULT_LISTEN = "127.0.0.1";
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
-const LISTEN_USAGE = "--listen cannot be blank. Omit it to use the default (127.0.0.1).";
+const LISTEN_USAGE = `--listen cannot be blank. Omit it to use the default (${DEFAULT_LISTEN}).`;
 
 const USAGE = `altod: an Alto host on this machine; each live file runs walled off in a box of its own.
 Run it as: ${ALTOD} <command>
@@ -25,8 +27,8 @@ Run it as: ${ALTOD} <command>
   init [--name <your name>] [--password-stdin] [--data <dir>]
       Makes this host's owner, and asks for the password that approves Alto on it.
       With --password-stdin, also pass --name.
-  start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
-        [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
+  start [--port ${DEFAULT_PORT}] [--listen ${DEFAULT_LISTEN}] [--origin <url>] [--data <dir>]
+        [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes ${DEFAULT_MAX_BOXES}]
         [--storage-mb ${DEFAULT_STORAGE_MB}]
       Serves the host. ${PORT_USAGE}
       ${LISTEN_USAGE}
@@ -79,7 +81,7 @@ async function main(argv: string[]): Promise<number> {
       data: { type: "string" },
       name: { type: "string" },
       "password-stdin": { type: "boolean" },
-      port: { type: "string", default: "8787" },
+      port: { type: "string", default: DEFAULT_PORT },
       listen: { type: "string" },
       origin: { type: "string" },
       "always-on": { type: "boolean" },
@@ -203,7 +205,7 @@ async function main(argv: string[]): Promise<number> {
     const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
     const callMs = Number(values["call-ms"] ?? DEFAULT_LIMITS.callMs);
     const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
-    const maxBoxes = int(values["max-boxes"], "--max-boxes", 32);
+    const maxBoxes = int(values["max-boxes"], "--max-boxes", DEFAULT_MAX_BOXES);
     const storageMb = int(values["storage-mb"], "--storage-mb", DEFAULT_STORAGE_MB);
     const host = await createAltod({
       dataDir,
@@ -217,13 +219,13 @@ async function main(argv: string[]): Promise<number> {
     });
     const server = await listenFetch(
       { fetch: host.fetch },
-      { port, host: values.listen ?? "127.0.0.1", log: host.log },
+      { port, host: values.listen ?? DEFAULT_LISTEN, log: host.log },
     ).catch(async (e: unknown) => {
       await closeAfterFailure(() => host.close());
       throw e;
     });
     host.start();
-    console.error(`[altod] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
+    console.error(`[altod] listening on ${values.listen ?? DEFAULT_LISTEN}:${server.port}, data in ${dataDir}`);
     // The shell checks that the host names itself by the address typed, so only this one adds it.
     console.error(`[altod] Add it in Alto (Manage accounts → Add account → Custom) as: ${host.origin}`);
     let closing = false;

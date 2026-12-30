@@ -10,21 +10,45 @@ import { KEPT } from "./kept-names";
 const WAIT_MS = 300;
 const KEEP_DAYS = 30;
 
+/** One change of what is kept: `was` with this page's earlier changes in it, `there` as storage has it. */
+type Change = (was: unknown, there: unknown) => unknown;
 /**
  * What this page kept or read, by key, for as long as it lives: storage that is blocked, full or cleared from outside takes
  * nothing from it. `timer`: it is written once that runs. `refused`: storage didn't take it. It isn't tried again by itself,
  * as another window may have written since: the next change here is. So what was refused is lost with a page that closes
  * without one, even where there is room again by then.
+ *
+ * `changes`: what `change` made of it here that storage doesn't have yet. They are made again as it is written, of what
+ * is there by then, so nothing another window wrote meanwhile goes. `base`: what they were last made of, for where
+ * storage has nothing: cleared from outside, the page's own comes back with them. What another window dropped doesn't.
  */
-const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; refused?: true }>();
+const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; refused?: true; changes?: Change[]; base?: unknown }>();
 const waits = (own: { timer?: unknown; refused?: true }) => own.timer !== undefined || !!own.refused;
 
-function write(key: string, value: unknown) {
+/** What storage has under `key` now; undefined where it has nothing, or can't be read. */
+function read(key: string): unknown {
+  try {
+    const raw = localStorage.getItem(KEPT + key);
+    return raw ? (JSON.parse(raw) as { value: unknown }).value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Writes what waits under `key`, now. */
+function write(key: string) {
+  const own = here.get(key);
+  if (!own) return;
+  clearTimeout(own.timer);
+  const { changes } = own;
+  const base = changes && (read(key) ?? own.base);
+  const value = changes ? changes.reduce((was, to) => to(was, base), base) : own.value;
+  if (value === undefined) return keep(key, undefined);
   try {
     localStorage.setItem(KEPT + key, JSON.stringify({ value, at: Date.now() }));
     here.set(key, { value });
   } catch {
-    here.set(key, { value, refused: true });
+    here.set(key, { value, refused: true, changes, base });
   }
 }
 
@@ -32,19 +56,17 @@ function write(key: string, value: unknown) {
 export function kept<T>(key: string): T | undefined {
   const own = here.get(key);
   if (own && waits(own)) return own.value as T;
-  try {
-    // Another window may have written since.
-    const raw = localStorage.getItem(KEPT + key);
-    if (!raw) return own?.value as T | undefined;
-    const { value } = JSON.parse(raw) as { value: T };
-    here.set(key, { value });
-    return value;
-  } catch {
-    return own?.value as T | undefined;
-  }
+  // Another window may have written since.
+  const value = read(key);
+  if (value === undefined) return own?.value as T | undefined;
+  here.set(key, { value });
+  return value as T;
 }
 
-/** Keeps `value` under `key`, a moment after the last call, or `now`, for what another tab must find; undefined drops it, at once. */
+/**
+ * Keeps `value` under `key`, a moment after the last call, or `now`, for what another tab must find; undefined drops it, at
+ * once. It is written whole, over what is there: a list that several windows add to is kept with `change`.
+ */
 export function keep(key: string, value: unknown, now?: "now") {
   clearTimeout(here.get(key)?.timer);
   here.delete(key);
@@ -56,8 +78,27 @@ export function keep(key: string, value: unknown, now?: "now") {
     }
     return;
   }
-  if (now) return write(key, value);
-  here.set(key, { value, timer: setTimeout(() => write(key, value), WAIT_MS) });
+  here.set(key, { value, timer: setTimeout(() => write(key), WAIT_MS) });
+  if (now) write(key);
+}
+
+/**
+ * Keeps what `to` makes of what is kept under `key`, where several windows each add their own to one list. `to` runs again
+ * as it is written, and after a write that was refused: `was` has what is stored by then, another window's too, with this
+ * page's changes that aren't stored yet. `there` is what is stored alone, for a change that joins all the page has with
+ * it. undefined drops it. `now` as `keep`'s.
+ */
+export function change<T>(key: string, to: (was: T | undefined, there: T | undefined) => T | undefined, now?: "now") {
+  const own = here.get(key);
+  clearTimeout(own?.timer);
+  const waiting = own && waits(own) ? own : undefined;
+  const base = read(key) ?? (waiting ? waiting.base : own?.value);
+  // A whole value that waits is this page's first change: it is over what is there, as it was to be.
+  const changes = [...(waiting ? (waiting.changes ?? [() => waiting.value]) : []), to as Change];
+  const value = changes.reduce((was, next) => next(was, base), base);
+  if (value === undefined) return keep(key, undefined);
+  here.set(key, { value, changes, base, timer: setTimeout(() => write(key), WAIT_MS) });
+  if (now) write(key);
 }
 
 /** The keys that start with `prefix` and have something kept under them, without it. */
@@ -81,12 +122,16 @@ export function forget(is: (key: string) => boolean) {
   }
 }
 
+/** It was dropped elsewhere: what this page has of it from storage goes, and what it changed since stays. */
+function gone(key: string) {
+  const own = here.get(key);
+  if (!own) return;
+  if (waits(own)) delete own.base;
+  else here.delete(key);
+}
+
 function flush() {
-  for (const [key, { value, timer }] of here) {
-    if (timer === undefined) continue;
-    clearTimeout(timer);
-    write(key, value);
-  }
+  for (const [key, { timer }] of here) if (timer !== undefined) write(key);
 }
 
 if (typeof window !== "undefined") {
@@ -95,12 +140,11 @@ if (typeof window !== "undefined") {
   addEventListener("storage", (e) => {
     const { key, newValue } = e as StorageEvent;
     if (!key?.startsWith(KEPT) || newValue !== null) return;
-    const own = here.get(key.slice(KEPT.length));
-    if (own && !waits(own)) here.delete(key.slice(KEPT.length));
+    gone(key.slice(KEPT.length));
   });
   // Back from the browser's back cache, it wasn't told what others dropped.
   addEventListener("pageshow", (e) => {
-    if ((e as PageTransitionEvent).persisted) for (const [key, own] of here) if (!waits(own)) here.delete(key);
+    if ((e as PageTransitionEvent).persisted) for (const key of [...here.keys()]) gone(key);
   });
   try {
     const old = Date.now() - KEEP_DAYS * 86_400_000;

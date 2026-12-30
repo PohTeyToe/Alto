@@ -6,14 +6,12 @@ import { LineCounts } from "alto-ui/diff";
 import { errorText } from "alto-ui/error-text";
 import { escapes } from "alto-ui/keys";
 import { useEffect, useRef, useState } from "react";
+import { MAX_ANSWER_NOTE } from "../shared/limits";
 import type { Answer, Evidence, Hunch, Miss, Review } from "../backend/src/reviews-schema";
 import { inline } from "./markdown";
 import { call, Colophon, Header, isOwner, Lede, Link, plural, post, Row, Screen, Section, Tag, Time } from "./page";
 import { shortRef } from "./review-list";
 import { TooLong } from "./too-long";
-
-/** The most characters of a note, or of a hunch it missed. */
-const MOST = 300;
 
 type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: string[] };
 
@@ -151,7 +149,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (field.text.trim().length <= MOST) void answer(h, field.agree, said, field.text.trim());
+          if (field.text.trim().length <= MAX_ANSWER_NOTE) void answer(h, field.agree, said, field.text.trim());
         }}
       >
         <Input
@@ -164,9 +162,9 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
           onChange={(e) => setNoting({ ...field, text: e.target.value })}
           onKeyDown={(e) => escapes(e) && setNoting(undefined)}
         />
-        <TooLong text={field.text} most={MOST} />
+        <TooLong text={field.text} most={MAX_ANSWER_NOTE} />
         <div className={ACTIONS}>
-          <Button type="submit" disabled={!!sending || field.text.trim().length > MOST}>
+          <Button type="submit" disabled={!!sending || field.text.trim().length > MAX_ANSWER_NOTE}>
             Save note
           </Button>
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => setNoting(undefined)}>
@@ -341,11 +339,11 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
             className="mt-3 flex flex-col gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (missText.trim().length <= MOST) void addMiss();
+              if (missText.trim().length <= MAX_ANSWER_NOTE) void addMiss();
             }}
           >
             <Input aria-label="A hunch you had that it missed" placeholder="A hunch you had that it missed" enterKeyHint="done" value={missText} className="h-control-lg" onChange={(e) => setMissText(e.target.value)} />
-            <TooLong text={missText} most={MOST} />
+            <TooLong text={missText} most={MAX_ANSWER_NOTE} />
             <div className="flex gap-2">
               <Select aria-label="Its principle" value={picked} onChange={(e) => setMissPrinciple(e.target.value)} className="h-control-lg flex-1">
                 <option value="">No principle</option>
@@ -355,7 +353,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
                   </option>
                 ))}
               </Select>
-              <Button type="submit" size="lg" disabled={missBusy || !missText.trim() || missText.trim().length > MOST}>
+              <Button type="submit" size="lg" disabled={missBusy || !missText.trim() || missText.trim().length > MAX_ANSWER_NOTE}>
                 {missBusy ? "Adding" : "Add"}
               </Button>
             </div>

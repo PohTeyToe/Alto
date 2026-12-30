@@ -1,0 +1,64 @@
+.app-sandbox {
+  width: 100%;
+  max-width: 960px;
+  container-type: inline-size;
+}
+.app-sandbox-window {
+  height: 540px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.app-sandbox-run {
+  /* An app is laid out for the room it has here, not the page's. */
+  container-type: inline-size;
+  height: 100%;
+  animation: app-sandbox-in 300ms ease-out;
+}
+.app-sandbox-run[hidden] {
+  display: none;
+}
+@keyframes app-sandbox-in {
+  from {
+    opacity: 0;
+  }
+}
+.app-sandbox-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+}
+.app-sandbox-foot > :first-child {
+  width: 290px;
+}
+.app-sandbox-foot > span {
+  margin-inline-start: auto;
+}
+.app-sandbox-foot > :last-child {
+  width: 170px;
+}
+@container (max-width: 700px) {
+  .app-sandbox-window {
+    height: 500px;
+  }
+  .app-sandbox-foot > :first-child {
+    flex: 1;
+    width: auto;
+  }
+  .app-sandbox-foot > :last-child {
+    width: 132px;
+  }
+  .app-sandbox-foot .seg.is-words > button {
+    padding: 0 6px;
+  }
+  .app-sandbox-foot .seg-named > span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sandbox-run {
+    animation: none;
+  }
+}

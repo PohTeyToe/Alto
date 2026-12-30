@@ -1,3 +1,4 @@
+import { onPageBack } from "alto-ui/on-page-away";
 import { useEffect, useState } from "react";
 import { guestOf, useAccount } from "../../account/session";
 import { KEEP } from "./drafts";
@@ -58,16 +59,14 @@ export function GuestDraft({ id, app, liveFile, shown }: { id: string; app: Inst
     let asked = Date.now();
     let live = true;
     const look = () => {
-      if (document.visibilityState !== "visible" || Date.now() - asked < LOOK_MS) return;
+      if (Date.now() - asked < LOOK_MS) return;
       asked = Date.now();
       void draftGone(id).then((is) => live && setGone(is), () => {});
     };
-    document.addEventListener("visibilitychange", look);
-    window.addEventListener("focus", look);
+    const stop = onPageBack(look);
     return () => {
       live = false;
-      document.removeEventListener("visibilitychange", look);
-      window.removeEventListener("focus", look);
+      stop();
     };
   }, [id, draft, shown]);
   const keep = () => void signInFrom(id);
