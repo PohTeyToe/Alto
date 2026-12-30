@@ -6,8 +6,8 @@ import {
   SANDBOX as SANDBOX_LIMITS,
   type SandboxFile,
 } from "../../shared/sandbox/files";
-import { appPage, block, CODES, GRID, gridRows, gridText, inlineText, lineBreaks, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
-import { BIT, ESCAPED_NUMBER, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
+import { appPage, block, CODES, GRID, gridRows, gridText, inlineText, lineBreaks, linkEnd, LISTS, MAX, mediaOf, mediaText, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind, type Media } from "../shared/doc";
+import { BIT, ESCAPED_NUMBER, fromMarkdown, isTag, linkOf, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
 export type Loose = Omit<Block, "id">;
@@ -230,6 +230,32 @@ const DIVIDER = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const HEAD = /^(#{1,6})[^\S\u2028\u2029]+([^\r\n]*)$/;
 const EQUATION = /^\s*\$\$(.+)\$\$\s*$/;
 const MATH_FENCE = /^\s*\$\$\s*$/;
+
+/** A heading has one Markdown line. A break tag in code or a link's address is already literal. */
+function headingText(text: string, direction: "read" | "write"): string {
+  if (!text.includes("<br>") && !text.includes("\n")) return text;
+  const marks = /\\[\\`<\]]|`(?:[^`\\]|\\[\s\S])*`|\]\(|<br>|\\?\n/g;
+  let out = "";
+  let start = 0;
+  for (let match; (match = marks.exec(text)); ) {
+    const part = match[0];
+    if (part === "](") {
+      const end = linkEnd(text, marks.lastIndex);
+      if (end >= 0 && linkOf(text.slice(marks.lastIndex, end))) marks.lastIndex = end + 1;
+      continue;
+    }
+    out += text.slice(start, match.index);
+    if (part === "<br>") out += direction === "write" ? "\\<br>" : "\n";
+    else if (part.startsWith("`") && part.includes("\n")) {
+      // Keep the breaks outside the code spans so the tags don't become code.
+      out += part.slice(1, -1).split("\n").map((line) => line && "`" + line + "`").join("<br>");
+    } else if (part.endsWith("\n")) out += part === "\n" ? "<br>" : "\\\\<br>";
+    else out += part;
+    start = marks.lastIndex;
+  }
+  return out + text.slice(start);
+}
+
 /** Escape a closing $$ inside math, including a literal backslash already before it. */
 function mathText(text: string, direction: "read" | "write"): string {
   return text.replace(/[^\r\n]+/g, (line) => {
@@ -355,7 +381,7 @@ export function fromText(text: string): Loose[] {
     const row = ROW.exec(line);
     const head = HEAD.exec(line);
     if (DIVIDER.test(line)) add({ kind: "divider", text: "" }, i);
-    else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!, "first")), i);
+    else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(headingText(head[2]!, "read"), "first")), i);
     else if (row) {
       const kind = row[4] ? "todo" : row[3] ? "number" : "bullet";
       const indent = spaces(row[1]!);
@@ -457,7 +483,7 @@ export function toText(blocks: Loose[]): string {
         if (b.kind !== "todo") text = text.replace(/^([^\S\n]*)(\[[ xX]\])(?=\s|$)/, "$1\\$2");
         if (b.kind === "number") text = text.replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
       } else if (b.kind === "h1" || b.kind === "h2" || b.kind === "h3") {
-        text = protectNumber(text);
+        text = headingText(protectNumber(text), "write");
       } else if (b.kind === "text") {
         text = text.replace(/[^\r\n]+/g, (line) => paragraph(line, "write"));
       }
