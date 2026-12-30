@@ -847,7 +847,7 @@ export function Dashboard() {
           <div>
             {/* Where a guest, whose Home starts empty, finds the first one. */}
             <Button className="min-h-9" onClick={() => navigate(STORE_PATH)}>
-              {storePlace.name}
+              <FileName name={storePlace.name} ours={storePlace.ours} />
             </Button>
             {/* As high as the kit's outline button (.outline-btn). */}
             <Button outlined className={emptyButton} onClick={add.start}>
