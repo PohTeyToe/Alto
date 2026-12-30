@@ -13,7 +13,7 @@ import { Constraints } from "./constraints";
 import { render } from "./markdown";
 import { call, Colophon, go, Header, isOwner, Link, post, Quiet, Screen, Time } from "./page";
 import { blueprintShown, type Asking, type BlueprintShown, type Summary, type View } from "./routes";
-import { clearAsk, currentShown, patch, reread, setShown } from "./state";
+import { clearAsk, currentShown, patch, setShown, show } from "./state";
 import { TooLong } from "./too-long";
 
 /** What the change in front is, and where it stands, for the review bar's kicker. */
@@ -156,7 +156,7 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
       <div className={sheet}>
         <p className={kicker}>{`Version ${s.newer} came in while you read this one`}</p>
         <div>
-          <Button size="lg" variant="outline" className="max-sm:w-full" onClick={() => reread()}>
+          <Button size="lg" variant="outline" className="max-sm:w-full" onClick={() => void show()}>
             Read it
           </Button>
         </div>

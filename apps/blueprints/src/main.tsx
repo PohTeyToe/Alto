@@ -23,11 +23,11 @@ import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { BlueprintScreen } from "./blueprint-screen";
 import { HistoryScreen, VersionScreen } from "./history-screen";
-import { Header, liveWorker, onNavigate, Page, plural, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
+import { Header, liveWorker, Page, plural, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
 import { ReviewScreen } from "./review-detail";
 import { ReviewRow, ReviewsScreen } from "./review-list";
-import { load, routeOf, type Listed, type Shown, type Summary } from "./routes";
-import { currentShown, flushMissed, initKept, onShown, refresh, setReread, setShown, withKept } from "./state";
+import type { Listed, Shown, Summary } from "./routes";
+import { currentShown, initKept, onShown, openRoutes, refresh } from "./state";
 
 /** A change's tag in a list: what kind of decision it asks for (an edit, the common case, has none). */
 function tagOf(p: Summary): string | undefined {
@@ -137,28 +137,6 @@ type Live = { head: number };
 
 function App() {
   const s = useSyncExternalStore(onShown, currentShown);
-  const seq = useRef(0);
-  useEffect(() => {
-    async function show() {
-      const n = ++seq.current;
-      const route = routeOf(location);
-      let next: Shown;
-      try {
-        next = withKept(await load(route));
-      } catch (e) {
-        next = { name: "problem", text: errorText(e), ...(route.name !== "list" && { back: "/" }) };
-      }
-      if (n !== seq.current) return;
-      setShown(next);
-      flushMissed();
-    }
-    onNavigate(() => void show());
-    setReread(() => void show());
-    void show();
-    const pop = () => void show();
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, []);
   // Live: each change in the file moves its head, and the page reads in what changed.
   const [transport] = useState(() => cloudTransport<Live>(liveWorker()));
   const { state, connection } = useStatewire<Live | undefined>({ transport });
@@ -224,6 +202,7 @@ async function start() {
   } catch (e) {
     return root.render(<Problem text={errorText(e)} />);
   }
+  openRoutes();
   root.render(<App />);
 }
 

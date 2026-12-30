@@ -1,9 +1,10 @@
-// The screen currently shown in Blueprints, kept reply drafts (alto-ui/own-kept), and live refreshes when the file
-// changes: rows that come in above keep the one you're reading in place (keepPlace), and nothing replaces the screen
+// The screen currently shown in Blueprints and the routes opened onto it, kept reply drafts (alto-ui/own-kept), and live
+// refreshes when the file changes: rows that come in above keep the one you're reading in place (keepPlace), and nothing replaces the screen
 // while you write or an action is on its way.
+import { errorText } from "alto-ui/error-text";
 import { ownKept, type Own } from "alto-ui/own-kept";
-import { keepPlace } from "./page";
-import { liveRead, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Shown } from "./routes";
+import { keepPlace, onNavigate } from "./page";
+import { liveRead, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Shown } from "./routes";
 
 /** The one screen there is: App draws it, and what changes it goes through setShown. */
 let shown: Shown | undefined;
@@ -19,10 +20,31 @@ export function onShown(draw: () => void) {
   return () => void drawn.delete(draw);
 }
 
-let rereadImpl: () => void = () => {};
-export const setReread = (fn: () => void) => void (rereadImpl = fn);
-/** Reads the route on screen again, as a navigation does. */
-export const reread = () => rereadImpl();
+/** Counts the times a route was opened: only the newest one's answer shows. */
+let visit = 0;
+/**
+ * Reads the address's route whole and shows it: at the start, on a step in the page (go), on Back and Forward, and when
+ * you ask for what's newer. What's on screen stays until then.
+ */
+export async function show() {
+  const n = ++visit;
+  const route = routeOf(location);
+  let next: Shown;
+  try {
+    next = withKept(await load(route));
+  } catch (e) {
+    next = { name: "problem", text: errorText(e), ...(route.name !== "list" && { back: "/" }) };
+  }
+  if (n !== visit) return;
+  setShown(next);
+  flushMissed();
+}
+/** Shows the address's route from here on: now, and as it changes. */
+export function openRoutes() {
+  onNavigate(() => void show());
+  window.addEventListener("popstate", () => void show());
+  void show();
+}
 
 /** The file open here, and the person's own (alto-ui/own-kept), for what's kept of a reply, by proposal. */
 let fileId = "";
