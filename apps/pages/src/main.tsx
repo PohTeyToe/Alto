@@ -505,6 +505,7 @@ const lists = (() => {
   let due: Set<string> | undefined;
   /** Whether the read under way started as one of every page, not as the one after an edit. */
   let everyone = false;
+  let moving = new Set<string>();
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
   let lost = false;
@@ -595,10 +596,27 @@ const lists = (() => {
     due?.add(actor);
     read();
   };
+  async function update(page: Listed, edit: Pick<Edit, "parent" | "pinned"> | null, send: () => Promise<unknown>) {
+    const actor = page.file.actor!;
+    const current = moving;
+    if (edit?.parent !== undefined) {
+      const pages = new Map(now.pages?.map((p) => [p.file.actor, p]));
+      const to = pages.get(edit.parent);
+      if (current.has(actor) || (edit.parent && (!to || !canHold(pages, to, page, current)))) throw new Error("The page list changed or a move is still in progress. Choose a parent again.");
+      current.add(actor);
+    }
+    try {
+      await send();
+      if (current === moving) changed(actor, edit);
+    } finally {
+      if (edit?.parent !== undefined) current.delete(actor);
+    }
+  }
   const own = ownKept({
     left() {
       pending = undefined;
       due = undefined;
+      moving = new Set();
       lost = asked;
       finishFrame?.();
       finishFrame = undefined;
@@ -627,7 +645,7 @@ const lists = (() => {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
+  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, update };
 })();
 /** A list as it is kept: each page with its file. */
 const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.every((p) => typeof p?.file?.address === "string");
@@ -838,10 +856,10 @@ const placed = (p: Listed) => !p.byName || p.said?.parent !== undefined;
  * Whether `page` can go under `to` for sure: `to` and every page that one is inside are placed, up to a page of its own, and
  * none of them is `page`. One that isn't placed may be inside `page`. Pages elsewhere don't matter.
  */
-function canHold(pages: Map<string | undefined, Listed>, to: Listed, page: Listed): boolean {
+function canHold(pages: Map<string | undefined, Listed>, to: Listed, page: Listed, moving?: Set<string>): boolean {
   const seen = new Set<Listed>();
   for (let at: Listed | undefined = to; at; at = at.parent && at.parent !== at.file.actor ? pages.get(at.parent) : undefined) {
-    if (at.file.actor === page.file.actor || !placed(at) || seen.has(at)) return false;
+    if (at.file.actor === page.file.actor || !placed(at) || seen.has(at) || moving?.has(at.file.actor!)) return false;
     seen.add(at);
   }
   return true;
@@ -886,7 +904,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
     );
   const problem = (e: unknown) => (e instanceof CloudError && e.code === "cancelled" ? undefined : say(errorText(e), true));
   /** A change to a page's own (its pin, the page it is under), then the list as it is after it. */
-  const change = (p: Listed, edit: Pick<Edit, "parent" | "pinned">) => void onChange(p.file.actor!, edit).then(() => lists.changed(p.file.actor, edit), problem);
+  const change = (p: Listed, edit: Pick<Edit, "parent" | "pinned">) => void lists.update(p, edit, () => onChange(p.file.actor!, edit)).catch(problem);
   const menu = (p: Listed) => (
     <Menu label={p.title || "Untitled"} align="end" width={200} trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
       <Item icon={PinIcon} onSelect={() => change(p, { pinned: !p.pinned })}>
@@ -900,7 +918,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       </Sub>
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
-      <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(() => lists.changed(p.file.actor, null), problem)}>
+      <Item icon={Delete02Icon} danger onSelect={() => void lists.update(p, null, () => alto.files.delete(p.file.address, { from: p.file.name })).catch(problem)}>
         Delete
       </Item>
     </Menu>
