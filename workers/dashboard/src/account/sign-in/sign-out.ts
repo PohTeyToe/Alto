@@ -8,6 +8,7 @@ import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers"
 import { onAnyPrompt, refuseAll } from "../../runtime/permissions/prompt-kinds";
 import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 import { say } from "../../shell/panels/say";
+import type { Work } from "../../apps/updates/build-moves";
 
 /**
  * Signs out of Alto and of assistant-ui, in two steps. First a fetch (endSignIn), a logout of aui-auth's: the worker revokes
@@ -198,15 +199,22 @@ function answerUnsaved(): void {
 let leaves = false;
 /** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
 const OTHERS_MS = 5_000;
-/** Kept in this tab as it signs out by another's press with something unsaved: the next page says so, and not whose or what. */
-const LOST = "alto-signed-out-unsaved";
-const lost = (is?: boolean): boolean => {
+/** Kept in this tab as it signs out by another's press while the work here isn't known to be saved: the next page says so, and not whose or what. */
+const LEFT_WORK = "alto-signed-out-unsaved";
+const keepWork = (work: Work): void => {
   try {
-    if (is) sessionStorage.setItem(LOST, "1");
-    else if (is === false) sessionStorage.removeItem(LOST);
-    return sessionStorage.getItem(LOST) !== null;
+    if (work === "saved") sessionStorage.removeItem(LEFT_WORK);
+    else sessionStorage.setItem(LEFT_WORK, work);
   } catch {
-    return false;
+    // Storage off: the next page says nothing.
+  }
+};
+const keptWork = (): Work => {
+  try {
+    const kept = sessionStorage.getItem(LEFT_WORK);
+    return kept === null ? "saved" : kept === "unsaved" ? "unsaved" : "unknown";
+  } catch {
+    return "saved";
   }
 };
 /** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time. */
@@ -215,27 +223,27 @@ export function watchSignOut(): void {
   answerUnsaved();
   const began = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let before = lost();
+  let before = keptWork();
   // Another tab's sign-out is due, and this one's follows: until then what the apps here hold may still be saved.
   let last: object | undefined;
   const callLast = () => {
     if (last) return;
     const mine = (last = {});
-    lost(true);
-    void import("./left-in-apps").then((m) => m.lastCall(() => leaves || last !== mine, (all) => lost(!all))).catch(() => {});
+    keepWork("unknown");
+    void import("./left-in-apps").then((m) => m.lastCall(() => leaves || last !== mine, keepWork)).catch(() => {});
   };
   const look = () => {
     clearTimeout(timer);
     const now = personNow();
     const it = signOutNoted();
     // The page before this one, in this tab, signed out so. Somebody who is signed in by now doesn't hear of it.
-    if (before && now !== undefined && (now ? it?.user !== now : document.visibilityState === "visible")) {
-      before = false;
-      lost(false);
-      if (!now) say("You were signed out while changes in an open app weren't saved. They may be lost.", true);
+    if (before !== "saved" && now !== undefined && (now ? it?.user !== now : document.visibilityState === "visible")) {
+      if (!now) say(before === "unsaved" ? "You were signed out while changes in an open app weren't saved. They may be lost." : "You were signed out, and Alto couldn't check whether everything in your open apps was saved.", true);
+      before = "saved";
+      keepWork("saved");
     }
     // Taken back, or this page wasn't the one to go: what is here still is.
-    if (last && !leaves && it?.user !== now) (last = undefined), lost(false);
+    if (last && !leaves && it?.user !== now) (last = undefined), keepWork("saved");
     if (!it || now === undefined) return;
     // They are signed out, or somebody else is here.
     if (it.user !== now) return void (accountNow().status !== "unavailable" && noteSigningOut(undefined));

@@ -148,15 +148,16 @@ async function sure(user: string): Promise<boolean> {
 
 /**
  * This window signs out in a moment, as it was pressed in another one: the apps here go on saving till then, and the person
- * hears what goes with it while something isn't saved. Nothing stops it. `over`: it began, or was taken back. `saved` hears
- * each answer, whether nothing here is lost.
+ * hears what goes with it while something isn't saved. Nothing stops it. `over`: it began, or was taken back. `hear`
+ * hears each answer.
  */
-export async function lastCall(over: () => boolean, saved: (all: boolean) => void): Promise<void> {
+export async function lastCall(over: () => boolean, hear: (work: Work) => void): Promise<void> {
   let unsay: (() => void) | undefined;
   for (; !over(); await new Promise((r) => setTimeout(r, 500))) {
     const work = await workHere().catch(() => "unknown" as const);
     if (over()) break;
-    saved(work === "saved");
+    // Said to be unsaved, and no answer since: that still stands.
+    if (work !== "unknown" || !unsay) hear(work);
     if (work === "unsaved") unsay ??= sayWhile("You're about to be signed out, and your last changes here aren't saved yet. What isn't saved by then is lost.");
     else if (work === "saved") unsay = void unsay?.();
   }
