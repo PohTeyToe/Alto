@@ -158,8 +158,12 @@ function noteAt(text: string) {
 
 const isQuotedLine = (line: string) => line.startsWith(">");
 
-/** A single line on the clipboard could be a comparison like ">50%". */
-export const isPastedQuote = (line: string) => /^>[ \t]/.test(line);
+/** A single line can be a comparison like ">50%" even when copied with its final newline. */
+export function isMarkdownPaste(text: string) {
+  const newline = text.indexOf("\n");
+  if (isQuotedLine(text) && (newline === -1 || newline === text.length - 1)) return /^>[ \t]/.test(text);
+  return newline !== -1;
+}
 
 /** A table's rows, or one empty cell where its text can't be read. */
 export function rowsOf(text: string): string[][] {
