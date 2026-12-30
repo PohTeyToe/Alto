@@ -69,7 +69,9 @@ try {
   if (!did) fail("alto keygen made no did:key.");
   cli(["sign", app, "--key", key, "--out", join(tmp, "app.wbn"), "--no-build", "--build", "1"]);
 } catch (e) {
-  fail(`alto couldn't sign the app: ${(e.stderr || e.message || String(e)).toString().trim().split("\n").slice(-5).join(" ")}`);
+  // Node's own report of a crash has its reason in the middle, a stack around it.
+  const said = (e.stderr || e.message || String(e)).toString().trim().split("\n");
+  fail(`alto couldn't sign the app: ${said.find((line) => /^\w*Error\b.*: /.test(line)) ?? said.slice(-5).join(" ")}`);
 } finally {
   rmSync(key, { force: true });
 }

@@ -110,7 +110,8 @@ export type State = { items: Item[]; settings: Settings; peers?: Peer[] };
 export const MAX_ITEMS = 3000;
 export const MAX_POINTS = 2000;
 export const MAX_BOARD_POINTS = 600_000;
-const MAX_CHARS = 4000;
+/** The most characters of one item's words. */
+export const MAX_CHARS = 4000;
 export const MAX_IMAGES = 60;
 /** A picture's data, as a data: URL: a request carries 1 MB at most. */
 export const MAX_IMAGE_CHARS = 800_000;

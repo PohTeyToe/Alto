@@ -16,8 +16,8 @@
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in Alto; the file's address changes.
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
-import { SignedOut, bearer, deviceHeaders, forgetToken } from "./auth.ts";
-import { Refused, hostOrigin, type Out } from "./host.ts";
+import { bearer, deviceHeaders, forgetToken } from "./auth.ts";
+import { Refused, answerOf, hostOrigin, type Out } from "./host.ts";
 import { DEFAULT_SITE, OLD_SITE, signedInSite } from "./site.ts";
 
 const ROUTE = "/api/cloud/cli/drive";
@@ -26,17 +26,6 @@ const ROUTE = "/api/cloud/cli/drive";
 type DriveFolder = { id: string; name: string; parent: string };
 type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
 export type Drive = { folders: DriveFolder[]; files: DriveFile[] };
-
-/** The cloud's answer to a drive call, or why it refused. */
-async function answerOf(host: string, res: Response): Promise<unknown> {
-  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
-  if (!res.ok) {
-    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`, res.status);
-  }
-  return answer;
-}
 
 /** The cloud host: --host, else the Alto site (site.ts). */
 const cloudHost = (given: string | undefined) => hostOrigin(given ?? signedInSite());

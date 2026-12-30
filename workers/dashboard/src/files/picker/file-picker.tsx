@@ -4,6 +4,7 @@ import { AppName, FileName, Name } from "../../components/file-name";
 import { Dialog, dialogActions } from "../../components/dialog";
 import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
+import { hereNow } from "../../apps/catalog/other-apps";
 import { AppIcon } from "../../components/app-icon";
 import { CloudError } from "../../platform/cloud/request";
 import { ChoiceField, field, fieldInput, fieldLabel, fieldProblem, invalid, shake } from "../../components/choice-field";
@@ -135,7 +136,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       () => live && (setTree({ folders: [], named: new Map(), signedIn: false }), setTreeUnread(true)),
     );
     // The Files app's New: the user picks the app too.
-    if (!pick.app) void newableApps().then((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
+    if (!pick.app) void newableApps((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
     return () => {
       live = false;
     };
@@ -253,10 +254,10 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     else ref.current?.focus();
   }, [mode]);
 
-  const answer = (ids: string[] | null, named?: string, made = false, folder?: string) => {
+  const answer = (ids: string[] | null, named?: string, made = false, folder?: string, of = app) => {
     if (answered.current) return;
     answered.current = true;
-    answerPick(pick.id, ids, app, named, made, folder);
+    answerPick(pick.id, ids, of, named, made, folder);
   };
   const remember = (at = place) => {
     if (app && at) rememberPlace(app.bundleId, { host: at.host, folder: keepsFolders(at.host) ? at.folder : "" });
@@ -281,10 +282,13 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     try {
       const folder = keepsFolders(at.host) ? at.folder : "";
       const named = name.trim() || app.name;
-      const id = await newOnHost(app, at.host, kind, { name: named, exact: renamed && !!name.trim(), ...(folder ? { folder } : {}) });
+      // One that only the person's other devices had comes here with its first file.
+      const of = await hereNow(app);
+      if (of !== app) setApp(of);
+      const id = await newOnHost(of, at.host, kind, { name: named, exact: renamed && !!name.trim(), ...(folder ? { folder } : {}) });
       remember(at);
       // The naming rule of where the file was made (Create on server makes it on the server while the device shows).
-      answer([id], at.host === CLOUD ? named : undefined, true);
+      answer([id], at.host === CLOUD ? named : undefined, true, undefined, of);
     } catch (e) {
       if (e instanceof CloudError && e.code === "name-taken") {
         // Where it was to go: the dialog may have moved there as this began (createOnServer).
@@ -465,7 +469,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             {!pick.app && (
               <ChoiceField label="App" media={app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />} text={choices ? (app?.name ?? "No apps yet") : undefined}>
                 {(choices ?? []).map((a) => (
-                  <MenuItem key={a.id} checked={a.id === app?.id} media={<AppIcon name={a.name} icon={a.icon} appKey={a.key} />} onClick={() => setApp(a)}>
+                  <MenuItem key={a.id} checked={a.bundleId === app?.bundleId} media={<AppIcon name={a.name} icon={a.icon} appKey={a.key} />} onClick={() => setApp(a)}>
                     <AppName name={a.name} did={a.bundleId} />
                   </MenuItem>
                 ))}

@@ -8,7 +8,7 @@ import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles.
 export const STICKIES_ENTRY = {
   id: "did:web:alto-os.com:apps:stickies",
   name: "Stickies",
-  category: "notes",
+  category: "planning",
   description: "Sticky notes on one board. Jot one down, give it a color, and it is live for everyone on the board and for their agents.",
   icon: "stickies/icon.svg",
   publisher: "alto-os.com",
@@ -20,7 +20,7 @@ export const STICKIES_ENTRY = {
 export const DRAW_ENTRY = {
   id: "did:web:simonfarshid.com:apps:draw",
   name: "Draw",
-  category: "write",
+  category: "studio",
   description: "Shared whiteboards.",
   needs: "sign-in",
   icon: "draw/icon.svg",

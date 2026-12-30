@@ -1,4 +1,7 @@
 import { isSigned, parseSignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
+import { readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";
+import { compareReleases } from "../../../../../packages/app-bundle/src/swbn/release";
+import { canSaveKey } from "./signing";
 import { createLiveFile } from "../../files/livefile/create";
 import { liveFilesOf } from "../../files/livefile/records";
 import { appBytes } from "../bundles/bytes";
@@ -18,7 +21,7 @@ function appFileName(app: Pick<AppSummary, "name" | "version" | "build">): strin
 /**
  * Saves the app's stored bundle, unchanged: the bundle its origin verified.
  * A did:key app keeps its DID and origin wherever it is installed next. Its author, about to hand it out, hears that only
- * the key here can sign an update of it.
+ * its key can sign an update of it.
  */
 export async function downloadApp(id: string): Promise<void> {
   const app = await getApp(id);
@@ -32,7 +35,7 @@ export async function downloadApp(id: string): Promise<void> {
   document.body.append(a);
   a.click();
   a.remove();
-  if (app.signedHere && canPublish(app)) say("Updates for this app can only come from this browser.");
+  if (app.signedHere && canPublish(app)) say((await canSaveKey(app.signedHere)) ? "To update this app from another computer, save its release key, in its menu." : "Updates for this app can only come from this browser.");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
@@ -41,7 +44,7 @@ export async function downloadApp(id: string): Promise<void> {
  * one here (`added`). A file that brings nothing new (the build that is here, an older one, or one of the DID the app moved
  * from) leaves the app as it is. An app with a problem takes its own file again, which may mend it: replaceBundle still asks its copy.
  */
-export async function installFromFile(file: File): Promise<{ app: AppSummary; added: boolean }> {
+export async function installFromFile(file: File): Promise<{ app: AppSummary; added: boolean; older?: boolean }> {
   if (!/\.wbn$/i.test(file.name)) throw new Error("Only app bundles (.wbn) can be opened.");
   const bytes = await file.arrayBuffer();
   const source: AppSource = { kind: "file", value: file.name };
@@ -52,7 +55,8 @@ export async function installFromFile(file: File): Promise<{ app: AppSummary; ad
   const theirs = async (id: string) => (await import("../../runtime/permissions/first-open")).addedByPerson(id);
   if (here && (moved || !here.problem)) {
     await theirs(here.id);
-    return { app: summarize(here), added: false };
+    const older = isSigned(input) && compareReleases(readManifest(parseSignedBundle(input).bundle), here) < 0;
+    return { app: summarize(here), added: false, older: older && !moved };
   }
   // A file is as good as a link to it: one of an app offered to the team alone is refused the same.
   if (!here && isSigned(input)) await offered(parseSignedBundle(input).did);

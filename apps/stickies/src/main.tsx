@@ -12,19 +12,19 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useLiveBoard } from "../../shared/use-live-board";
 import { AppName } from "alto-ui/app-name";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
-import { Bar, Confirm, Icon, IconButton, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
+import { Bar, Confirm, Icon, IconButton, Toasts, Waiting, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import type { Kept } from "alto-ui/shared-draft";
 import { useKept, useUnkeptNote } from "alto-ui/shared-kept";
 import { useMoveIn } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../shared/board";
+import { MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 import { Sticky } from "./sticky";
 import { BLANK, MOVE_WORDS, QUEUE, boardIn, kept, localSend, movesOf, optimistic, wholeOf, type Send } from "./sync";
 
-type Connection = Parameters<typeof Toasts>[0]["connection"];
+const MOST = MAX_CHARS.toLocaleString("en-US");
 /** A board in this browser has no connection to lose. */
 const HERE: Connection = { reconnect: () => {}, degraded: false };
 
@@ -158,6 +158,7 @@ function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: {
               placed={!listed}
               focus={note.id === fresh}
               onWrite={(text, from) => write(note, text, from)}
+              onFull={(pasted) => setToasts([{ id: 1, text: pasted ? `That doesn't fit: a sticky holds ${MOST} characters, so nothing was pasted. A Canvas board has more room.` : `This sticky has the ${MOST} characters it can hold. Write the rest on a new one.`, problem: true }])}
               onPaint={(next) => {
                 setColor(next);
                 void run(send.paint(note.id, next));

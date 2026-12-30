@@ -13,8 +13,16 @@ block's words are inline Markdown (`shared/doc.ts` says how).
 
 - **Markdown paragraphs.** When you copy or download Markdown, Pages escapes
   markers at the start of any line in a paragraph. For example, `1. FC Köln`
-  becomes `1\. FC Köln` even after a line break. Import and plain-text paste
-  remove the escape and keep each nonblank line as a separate paragraph.
+  becomes `1\. FC Köln` even after a line break. Pages also writes `--- | ---`
+  as `\--- | ---` so a line like `Name | Age` above it stays text.
+  Import and multiline plain-text paste remove the escape and keep each
+  nonblank line as a separate paragraph.
+- **Escaped numbers.** Import and multiline plain-text paste read
+  `1986\. A year` as `1986. A year` and `2026\. 12. 29.` as `2026. 12. 29.`.
+  This works at the start of a paragraph, heading, list item or to-do, and
+  on each line of a quote or callout, including after `[!NOTE]`. To keep a
+  literal backslash, write `1986\\. A year`. Pages does this for you when
+  you copy or download Markdown.
 - **Markdown lists and quotes.** When you copy or download Markdown, Pages
   indents each extra line of a list's item to stand under its text: two spaces
   after `- `, three after `1. `. Import and paste keep those lines in the same
@@ -27,9 +35,13 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text.
-- **HTML lists.** When you copy whole blocks or download a web page, each list
-  row keeps its indentation even if the first row is nested or the list skips
-  a level.
+- **List indentation.** In Markdown copies, cuts and downloads, Pages removes
+  the indentation shared by each group of consecutive list rows. Copy two
+  sibling bullets without their parent and both start at the left edge.
+  If the list starts partway in or skips levels, Pages limits the gap so
+  Markdown readers keep the rows separate and out of code blocks. A direct
+  child of a numbered item gets a leading tab, which Pages reads as one level.
+  HTML on the clipboard and in web page downloads keeps each row's exact depth.
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.

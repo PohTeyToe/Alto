@@ -2,6 +2,7 @@
 // back failed or accounts sent the error. Taken out of the address as the page starts; the shell says it, with Sign in.
 // A link can write any code, so only the words here are ever shown.
 import { backTo, cameBack } from "./sign-in";
+import { fromTable } from "alto-ui/from-table";
 
 const AWAY = "Alto can't reach the sign-in service right now. Try again in a moment.";
 const WORDS: Record<string, string> = {
@@ -33,5 +34,5 @@ export function backFromSignIn() {
   if (code === null) return void (back && !location.hash && history.replaceState(history.state, "", back));
   url.searchParams.delete("error");
   history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-  problem = { text: Object.hasOwn(WORDS, code) ? WORDS[code]! : "That sign-in didn't go through. Sign in again.", back: back ?? "/" };
+  problem = { text: fromTable(WORDS, code) ?? "That sign-in didn't go through. Sign in again.", back: back ?? "/" };
 }

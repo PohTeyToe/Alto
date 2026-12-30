@@ -6,6 +6,7 @@
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
+import { nameKey } from "../../../../packages/protocol/src/file-names.ts";
 import { cleanText } from "../../../../packages/protocol/src/shown-name.ts";
 import { randomId } from "../../b64.ts";
 import { cleanHandle } from "../../../dashboard/src/lib/handles.ts";
@@ -139,11 +140,11 @@ export function parseResourcePath(pathname: string, origin: string): ResourcePat
 
 /**
  * Whether `request` (a ResourcePath's segments, decoded) is `granted`'s resource or under it: segment by segment, so
- * a token for …/notes works at …/notes/mcp and never at …/notes-2. Case doesn't count, as in the Drive's names.
+ * a token for …/notes works at …/notes/mcp and never at …/notes-2. Names are compared as the Drive's are (nameKey).
  */
 export function underResource(granted: readonly string[], request: readonly string[]): boolean {
   if (request.length < granted.length) return false;
-  return granted.every((s, i) => s.toLowerCase() === request[i]!.toLowerCase());
+  return granted.every((s, i) => nameKey(s) === nameKey(request[i]!));
 }
 
 /**

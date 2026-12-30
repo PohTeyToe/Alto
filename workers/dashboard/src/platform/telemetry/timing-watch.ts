@@ -11,6 +11,7 @@ import { OPEN_DRAFT, OPEN_LIVE_FILE, OPEN_AGENT_SESSION } from "../../shell/shel
 import { NEW_TAB_ID, isStartId } from "../../shell/tabs/tab-ids";
 import { getTabInfo } from "../../shell/tabs/tabs";
 import { appPlace, timingRows, type NETS, type Part, type Timing, type What } from "./timings";
+import { fromTable } from "alto-ui/from-table";
 
 const PAGE: Readonly<Record<string, string>> = { "": "home", ...Object.fromEntries(Object.entries(SHELL_PAGES).map(([name, page]) => [name, page.timing])) };
 
@@ -21,7 +22,7 @@ function placeOf(pathname: string): string {
   const id = tabAt(pathname)?.id;
   if (id) return tabPlace(id);
   const first = pathname.split("/").find(Boolean)?.toLowerCase() ?? "";
-  return Object.hasOwn(PAGE, first) ? PAGE[first]! : "link";
+  return fromTable(PAGE, first) ?? "link";
 }
 
 const partOf = (el: EventTarget | null): Part => {

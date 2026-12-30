@@ -6,7 +6,7 @@ import { escapes } from "alto-ui/keys";
 import { Base, lay, type Kept, type Save } from "alto-ui/lay";
 import { onPageAway } from "alto-ui/on-page-away";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Color, Dash, Fill, Font, Item, LineItem, NoteItem, PenItem, ShapeItem, TextItem } from "../shared/board";
+import { MAX_CHARS, type Color, type Dash, type Fill, type Font, type Item, type LineItem, type NoteItem, type PenItem, type ShapeItem, type TextItem } from "../shared/board";
 import { arrowPath, linePath, shapePath, strokePath, type Pt } from "../shared/geometry";
 
 const inkOf = (color: Color) => `var(--c-${color})`;
@@ -29,6 +29,8 @@ export type Wordy = ShapeItem | NoteItem | TextItem;
 type Given = "pause" | "hidden" | "left";
 /** `from`: the board's words these were changed from; `caret`: where the caret is in them. */
 export type OnText = (id: string, text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>;
+/** An item's words are as long as they may be, and what came didn't go in: typed, or `pasted` (`blank`: into an item with no words). */
+export type OnLong = (id: string, pasted?: { text: string; blank: boolean }) => void;
 /** Where the caret goes in an item's words as they are next written in, by its id: all of them are picked else. */
 export const resumeAt = new Map<string, number>();
 /** How long a pause in typing is, before what was typed is given to the board. */
@@ -78,12 +80,12 @@ function setWords(el: HTMLElement, text: string, [start, end]: [number, number])
  * composed. `at` has the words and the board's they were changed from, always both in one step with the element: a key
  * may come before the next draw.
  */
-function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>; onFit: (item: Item, need: number) => void }) {
+function Words({ item, editing, ready, onText, onLong, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string | undefined, need: number, how: Given, from: string, caret: number) => Promise<Kept>; onLong: OnLong; onFit: (item: Item, need: number) => void }) {
   const node = useRef<HTMLDivElement>(null);
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
-  /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. */
-  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, given: undefined as string | undefined, caret: 0, typed: false, composing: false, open: false }));
+  /** `given`: the words as the board last got them from here, or had them; undefined when it didn't take them. `typed`: something was, since the caret came. `fits`: the words as they last were within MAX_CHARS. */
+  const [at] = useState(() => ({ board: item.text, text: item.text, base: new Base(item.text), failed: [] as Save[], waits: undefined as Given | undefined, given: undefined as string | undefined, caret: 0, fits: item.text, typed: false, composing: false, open: false }));
   at.board = item.text;
   const [, drawAgain] = useState(0);
   useLayoutEffect(() => {
@@ -99,10 +101,12 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     const el = node.current;
     if (!el || !at.open || at.composing || at.base.begins || at.board === at.base.from) return;
     const mine = written();
+    // No room for what each of them wrote: these go in an item of their own as they are given (words.ts).
+    if (lay(at.base.from, mine, at.board).text.length > MAX_CHARS) return;
     const { from, later } = at.base.heard(at.board);
     const both = lay(from, mine, at.board, false, later);
     at.given = at.board;
-    at.text = both.text;
+    at.text = at.fits = both.text;
     if (both.text === mine) return;
     const [start, end] = selectionIn(el) ?? [at.caret, at.caret];
     const [to, till] = [both.move(start), both.move(end)];
@@ -116,7 +120,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
       if (!at.base.failed(sent, at.board) || !node.current) continue;
       // The board's words were heard without them, and so these are too by now.
       const again = lay(sent.from, sent.text, written());
-      if (again.text !== at.text) setWords(node.current, (at.text = again.text), [again.text.length, again.text.length]);
+      if (again.text !== at.text) setWords(node.current, (at.text = at.fits = again.text), [again.text.length, again.text.length]);
     }
     if (at.base.begins) return;
     // What came while the first words were on their way.
@@ -125,12 +129,21 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     at.waits = undefined;
     if (how) give(how);
   };
+  /** Takes back what was typed, dropped or composed past what the item holds, and says so. */
+  const cut = () => {
+    const text = written();
+    if (text.length <= MAX_CHARS || text.length <= at.fits.length) return void (at.fits = text);
+    setWords(node.current!, (at.text = at.fits), [at.caret, at.caret]);
+    onLong(item.id);
+  };
   useLayoutEffect(() => settle());
   useLayoutEffect(hear, [item.text]);
   const give = (how: Given) => {
     clearTimeout(pause.current);
     const el = node.current;
     if (!at.open) return;
+    // Past what the item holds while a word is composed: it is looked at once that is done (cut).
+    if (how === "pause" && at.composing && written().length > MAX_CHARS) return;
     if (at.failed.length || at.base.begins) {
       // Until the next draw nobody knows what these words are changed from. As they go from the page nothing waits.
       if (how !== "left" && how !== "hidden") return void (at.waits = how);
@@ -165,7 +178,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     // The same Base: words given before the caret left can still be refused.
     at.base.heard(item.text);
     at.waits = undefined;
-    at.given = at.text = written();
+    at.given = at.text = at.fits = written();
     // Before what else hears the page go, which sends or keeps what the board has by then.
     const offAway = onPageAway(() => latest.current("hidden"), undefined, true);
     el.focus({ preventScroll: true });
@@ -197,6 +210,7 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
         editing
           ? () => {
               at.typed = true;
+              if (!at.composing) cut();
               at.text = written();
               at.caret = selectionIn(node.current!)?.[1] ?? at.text.length;
               clearTimeout(pause.current);
@@ -210,7 +224,22 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
         editing
           ? () => {
               at.composing = false;
+              cut();
               hear();
+              clearTimeout(pause.current);
+              pause.current = setTimeout(() => latest.current("pause"), PAUSE_MS);
+            }
+          : undefined
+      }
+      onPaste={
+        editing
+          ? (e) => {
+              const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+              const now = written();
+              const [start, end] = selectionIn(node.current!) ?? [now.length, now.length];
+              if (now.length - (end - start) + text.length <= MAX_CHARS) return;
+              e.preventDefault();
+              onLong(item.id, { text, blank: !now.trim() });
             }
           : undefined
       }
@@ -277,7 +306,7 @@ function Line({ item, a, b, flat, upTo }: { item: LineItem; a: Pt; b: Pt; flat: 
  * One item where it is. `ax` to `by` and `flat`: a line's ends as they are now, and the way it leaves them
  * (endsOf), so it follows what it is joined to; `upTo`: how much of the line is drawn, 0 to 1. `faint`: the eraser is over it.
  */
-export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, upTo = 1, editing, faint, ready, pictures, onText, onFit }: {
+export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, by = 0, flat = true, upTo = 1, editing, faint, ready, pictures, onText, onLong, onFit }: {
   item: Item;
   ax?: number;
   ay?: number;
@@ -291,10 +320,11 @@ export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, b
   ready: boolean;
   pictures: Pictures;
   onText: OnText;
+  onLong: OnLong;
   onFit: (item: Item, need: number) => void;
 }) {
   const box: CSSProperties = item.kind === "line" ? { left: 0, top: 0 } : { left: item.x, top: item.y, width: item.w, height: item.kind === "text" ? undefined : item.h, minHeight: item.kind === "text" ? item.h : undefined, rotate: item.rot ? `${item.rot}deg` : undefined };
-  const words = item.kind === "shape" || item.kind === "note" || item.kind === "text" ? <Words item={item} editing={editing} ready={ready} onText={(text, need, how, from, caret) => onText(item.id, text, need, how, from, caret)} onFit={onFit} /> : null;
+  const words = item.kind === "shape" || item.kind === "note" || item.kind === "text" ? <Words item={item} editing={editing} ready={ready} onText={(text, need, how, from, caret) => onText(item.id, text, need, how, from, caret)} onLong={onLong} onFit={onFit} /> : null;
   return (
     <div className="cv-item" data-id={item.id} data-kind={item.kind} data-faint={faint || undefined} data-editing={editing || undefined} style={{ ...box, background: item.kind === "note" ? fillOf(item.fill) : undefined }}>
       {item.kind === "shape" && (

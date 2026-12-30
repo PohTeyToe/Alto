@@ -6,7 +6,8 @@
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../../packages/protocol/src/cached-asset";
-import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin } from "./src/config";
+import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin, sealedHost } from "./src/config";
+import { seal } from "./src/sealed";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -101,59 +102,71 @@ self.addEventListener("activate", (event) => {
 `;
 
 export default {
+  /** Every answer on a sealed address carries the seal (src/sealed.ts), whichever way it comes about: it is put on here alone. */
   async fetch(request: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === BOOT_HASH_PATH) {
-      return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
-    }
-    // A companion origin (src/config.ts) has no boot page: nothing is installed, updated or erased there by a parent.
-    if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
-      return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
-    }
-    if (pathname === OLD_SW_PATH) {
-      return new Response(RETIRE_SW, {
-        headers: { "Content-Type": "text/javascript; charset=utf-8", "Service-Worker-Allowed": "/", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" },
-      });
-    }
-    const api = handleApi(request);
-    if (api) return api;
-    // boot.html and sw.js come from isolate memory on warm hits, skipping the per-request env.ASSETS.fetch() subrequest.
-    // Only the source differs: the headers below are the same either way.
-    const cached =
-      (request.method === "GET" || request.method === "HEAD") && (pathname === BOOT_PATH || pathname === SW_PATH)
-        ? // The boot page's hash, read below, loads alongside it.
-          (await Promise.all([loadCachedAsset(env, pathname, request.url), pathname === BOOT_PATH && loadBootHash(env, request.url)]))[0]
-        : undefined;
-    const res = cached ? cachedResponse(cached, request) : await env.ASSETS.fetch(request);
-    // The sandbox's assets and alto-ui's fonts: a name that isn't one (an old hashed name after a deploy) is a 404,
-    // never the "no app here" page in its place, cached for a year.
-    if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
-      return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
-    }
+    if (!sealedHost(new URL(request.url).hostname)) return answer(request, env);
+    const res = await answer(request, env).catch((e: unknown) => {
+      console.error(e);
+      return new Response("The sandbox couldn't answer. Try again.\n", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    });
     const out = new Response(res.body, res);
-    const h = out.headers;
-    h.set("X-Content-Type-Options", "nosniff");
-    h.set("Referrer-Policy", "no-referrer");
-
-    if (pathname === SW_PATH) {
-      // sw.js lives under /__alto/ but controls the whole origin.
-      h.set("Service-Worker-Allowed", "/");
-      h.set("Cache-Control", "no-cache");
-    } else if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && res.ok) {
-      h.set("Cache-Control", "public, max-age=31536000, immutable");
-    } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      const hash = pathname === BOOT_PATH ? await loadBootHash(env, request.url) : undefined;
-      // The boot page's one script is inline: without its hash in the CSP it can't run. A 503 the service worker
-      // doesn't cache (refreshBoot keeps only ok answers), never a dead page it would serve again.
-      if (pathname === BOOT_PATH && (res.ok || res.status === 304) && !hash) {
-        return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
-          status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
-        });
-      }
-      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, pathname === BOOT_PATH, pathname === CARRY_PATH));
-      h.set("Cache-Control", "no-cache");
-    }
+    seal(out.headers, true);
     return out;
   },
 };
+
+async function answer(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (pathname === BOOT_HASH_PATH) {
+    return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+  }
+  // A companion origin (src/config.ts) has no boot page: nothing is installed, updated or erased there by a parent.
+  if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
+    return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  }
+  if (pathname === OLD_SW_PATH) {
+    return new Response(RETIRE_SW, {
+      headers: { "Content-Type": "text/javascript; charset=utf-8", "Service-Worker-Allowed": "/", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+  const api = handleApi(request);
+  if (api) return api;
+  // boot.html and sw.js come from isolate memory on warm hits, skipping the per-request env.ASSETS.fetch() subrequest.
+  // Only the source differs: the headers below are the same either way.
+  const cached =
+    (request.method === "GET" || request.method === "HEAD") && (pathname === BOOT_PATH || pathname === SW_PATH)
+      ? // The boot page's hash, read below, loads alongside it.
+        (await Promise.all([loadCachedAsset(env, pathname, request.url), pathname === BOOT_PATH && loadBootHash(env, request.url)]))[0]
+      : undefined;
+  const res = cached ? cachedResponse(cached, request) : await env.ASSETS.fetch(request);
+  // The sandbox's assets and alto-ui's fonts: a name that isn't one (an old hashed name after a deploy) is a 404,
+  // never the "no app here" page in its place, cached for a year.
+  if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+  }
+  const out = new Response(res.body, res);
+  const h = out.headers;
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "no-referrer");
+
+  if (pathname === SW_PATH) {
+    // sw.js lives under /__alto/ but controls the whole origin.
+    h.set("Service-Worker-Allowed", "/");
+    h.set("Cache-Control", "no-cache");
+  } else if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && res.ok) {
+    h.set("Cache-Control", "public, max-age=31536000, immutable");
+  } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
+    const hash = pathname === BOOT_PATH ? await loadBootHash(env, request.url) : undefined;
+    // The boot page's one script is inline: without its hash in the CSP it can't run. A 503 the service worker
+    // doesn't cache (refreshBoot keeps only ok answers), never a dead page it would serve again.
+    if (pathname === BOOT_PATH && (res.ok || res.status === 304) && !hash) {
+      return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
+      });
+    }
+    h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, pathname === BOOT_PATH, pathname === CARRY_PATH));
+    h.set("Cache-Control", "no-cache");
+  }
+  return out;
+}

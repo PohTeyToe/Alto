@@ -30,7 +30,7 @@ export interface MintEnv extends SealingEnv {
   BLOBS?: R2BucketLike;
 }
 
-/** An app as Mint lists it. */
+/** An app as Mint lists it to its owner: its name and description are production's, the newest deploy's while it was never in production. */
 export interface MintApp {
   slug: string;
   name: string;
@@ -42,6 +42,10 @@ export interface MintApp {
   deployments: number;
   /** When it was unlisted (unlist): off the store's catalog, its feed empty. None while it is listed. */
   unlisted?: number;
+  /** Alto took it down, or the whole store. */
+  down?: true;
+  /** It as visitors of the store see it. None while they don't: never in production, unlisted, or taken down. */
+  shown?: ShownApp;
 }
 
 export interface Links {
@@ -51,7 +55,7 @@ export interface Links {
   open: string;
 }
 
-/** An app as alto.town shows it to anyone: production's own words, the author's, as text to escape. */
+/** An app as its store shows it to anyone: production's own words, the author's, as text to escape. */
 export interface ShownApp {
   slug: string;
   did: string;
@@ -201,6 +205,8 @@ export interface PublishedApp {
   page?: string;
   /** Alto took it down. */
   down?: true;
+  /** The random number of its first publish, so a device that has it and not the DID yet knows its app (release-key.ts). */
+  once?: string;
 }
 
 export async function publishing(exports: CloudExports, user: string): Promise<Publishing> {

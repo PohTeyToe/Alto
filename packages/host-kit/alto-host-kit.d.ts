@@ -587,6 +587,8 @@ export declare const AGENT_SCOPES: {
   readonly "files:create": string;
   /** Kit 34: agent sessions on the host (its /cli/agents calls and a grant on one). */
   readonly "sessions:use": string;
+  /** Kit 73: only a grant on a session whose list the login is on; a host that gives it asks that at each of its calls. */
+  readonly "sessions:join": string;
 };
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
@@ -1089,6 +1091,9 @@ export interface SessionPlace {
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
     /** Tells the file that started the session that its agent ended a turn. Absent: nothing is told. */
     turnEnded?(f: OpenFile, session: { id: string; owner: string }, turn: { turn: string; at: number; status: "completed" | "failed" | "interrupted" }): Promise<void>;
+    /** Kit 73: Alto Cloud's alone, for a session whose agent also uses one on another host. A host leaves both out. */
+    alone?(f: OpenFile, owner: string): Promise<boolean>;
+    leave?(session: { id: string; owner: string }, mark: string): Promise<void>;
   };
 }
 /** Who calls the session's MCP server: the token's person, grant, client and expiry (s), as the host checked it. */

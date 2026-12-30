@@ -52,3 +52,16 @@ export function FormDialog({ title, about, action, ready, width, onClose, onSubm
     </Dialog>
   );
 }
+
+export function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: string[]; onPick: (tags: string[]) => void; label: string }) {
+  if (!tags.length) return null;
+  return (
+    <div className="post-tags" role="group" aria-label={label}>
+      {tags.map((t) => (
+        <button key={t} type="button" className="tag" aria-pressed={picked.includes(t)} onClick={() => onPick(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])}>
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+}

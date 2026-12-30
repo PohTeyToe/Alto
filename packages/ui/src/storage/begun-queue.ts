@@ -100,7 +100,7 @@ interface QueueOf<S> extends Things<S> {
  * that the file can't take yet, or not while the draft is read-only for the day or full, or whose answer was lost, stays
  * first, and goes again; what makes room goes past it. So nothing that was done is dropped without a word, or done out of turn. Any other file's page sends as it always did.
  */
-export class Queue<S> {
+class Queue<S> {
   sent: Sent[];
   /** Counts the changes to it: useStatewire's `materializeKey`. */
   turn = 0;

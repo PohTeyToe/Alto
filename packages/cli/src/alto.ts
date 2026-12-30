@@ -12,6 +12,7 @@ import { OWN } from "./edition.ts";
 import { SignedOut } from "./auth.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
 import { main as board } from "./cli.ts";
+import { printable } from "./remote.ts";
 import { boardCommand } from "./mcp/board-app.ts";
 import { runMcp } from "./mcp/app.ts";
 import { ITEM_ID } from "./agent-inbox.ts";
@@ -30,7 +31,10 @@ import { callDirect, callTool, followOverMcp, readLane, toolCaps } from "./mcp/l
 followLanesWith(followOverMcp);
 callToolsWith({ call: callTool, caps: toolCaps, direct: callDirect, read: readLane });
 
-const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
+const std: Out = {
+  out: (text) => void process.stdout.write(`${process.stdout.isTTY ? printable(String(text)) : text}\n`),
+  err: (text) => void process.stderr.write(`${printable(String(text))}\n`),
+};
 
 export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to Alto apps, the Board first.
 

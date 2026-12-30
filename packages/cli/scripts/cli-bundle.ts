@@ -27,8 +27,8 @@ export async function bundleCli(): Promise<string> {
       rolldownOptions: { output: { format: "es", entryFileNames: "alto.mjs", codeSplitting: false } },
     },
   });
-  const [{ output }] = (Array.isArray(out) ? out : [out]) as Rolldown.RolldownOutput[];
+  const { output } = (Array.isArray(out) ? out[0] : out) as Rolldown.RolldownOutput;
   const chunks = output.filter((o): o is Rolldown.OutputChunk => o.type === "chunk");
   if (chunks.length !== 1) throw new Error(`The CLI built into ${chunks.length} files, not one.`);
-  return `#!/usr/bin/env node\n${chunks[0].code.replace(/^#!.*\n/, "")}`;
+  return `#!/usr/bin/env node\n${chunks[0]!.code.replace(/^#!.*\n/, "")}`;
 }

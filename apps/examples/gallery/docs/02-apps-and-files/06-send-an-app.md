@@ -20,7 +20,7 @@ Both downloads contain code your friend can read and pass on. Check for private 
 
 ## Send a later change
 
-Editing the draft leaves your friend’s copy alone. Use the **original draft**, choose **Update home screen app** and send a fresh download. Have them open the new file the same way. Alto recognizes it as an update. Test a visible change together, such as a new **Undo** button. If you delete the draft, you can’t update the app any more for anyone who has it.
+Editing the draft leaves your friend’s copy alone. Use the **original draft**, choose **Update home screen app** and send a fresh download. Have them open the new file the same way. Alto recognizes it as an update. Test a visible change together, such as a new **Undo** button. If you delete the draft, you can’t update the app any more for anyone who has it, unless you [saved its release key](#update-from-another-computer).
 
 If your friend wants to change the code too, send both downloads. They can keep your app alongside their own version. Your updates reach only your app. Changes to their code stay in theirs.
 
@@ -31,9 +31,26 @@ For automatic updates, you can give people a [public app page](../05-building-ap
 Use this to continue on another computer or give someone their own starting point. If a developer will ship the app from their own editor, [move the code before the first release](../06-developer-tools/02-local-development.md#start-from-an-alto-draft).
 
 1. In the original browser, choose **Library** and open the app. In the editor, choose **Show code**, then **Download zip** above the file list.
-2. Transfer the ZIP. Keep the original draft if you plan to update the app you already gave people.
+2. Transfer the ZIP. To update the app you already gave people from the other computer, [take its release key along](#update-from-another-computer) too.
 3. On the other computer, [open the ZIP in the editor](../05-building-apps/03-fork-an-app.md#start-with-a-zip). Try a small change and check the preview.
 
-The imported draft makes **a new app**, even if you keep the name. **Add to home screen** creates a separate copy. It can’t update the first app or its public page. A ZIP saves your code, but it can’t replace the original draft if you clear the browser or lose the computer.
+On its own, the imported draft makes **a new app**, even if you keep the name. **Add to home screen** creates a separate copy. It can’t update the first app or its public page. A ZIP is safe to give to someone else: it never contains the key.
+
+## Update from another computer
+
+An app’s **release key** proves that an update comes from you. It’s kept in the browser you made the app in. Save it before you replace the computer or clear the browser. Nobody can restore it afterwards.
+
+1. On Home, right-click the app or touch and hold it. Choose **Release key…**. For a draft, it’s in the **More** menu.
+2. Copy the suggested password, or use your own. Choose **Save key file**, then pick the file you saved: Alto checks that it is whole and that the password opens it. Keep the `.altokey` file and the password in separate, private places. Whoever has both can send updates as you, for good: a release key can’t be changed or revoked.
+3. On the other computer, open the draft’s ZIP. In the new draft, choose **More → Release key…**, pick the `.altokey` file and confirm that this is the app’s source. If you only have the `.wbn`, add it to Home first, then open the key file with **New → App file**. Alto makes a draft from the app.
+4. Choose **Add to home screen**. It’s the same app as before. People who open the new `.wbn` get an update. Signed in to the same account, you can also update or take down its public page.
+
+**If you use both computers, carry the ZIP back and forth.** An update replaces the whole app, so start each change from the newest source. After updating the Home copy, download the ZIP. On the other computer, open it as a new draft and choose **More → Release key…**. Alto has the key there already. Go on in that draft and delete the older one. Opening the other computer’s `.wbn` updates your Home copy but doesn’t change your draft.
+
+Alto numbers each version and people keep the highest one. Someone who opens a lower one is told that they already have a newer version.
+
+Anyone who uses the same browser profile can save the key, whichever account is signed in. A key that can be saved can also be copied by anything that runs as Alto in that browser, such as an extension you gave access to it. If somebody gives you a key, they can send updates to that app too.
+
+If Alto says that a key can’t be saved, the app was made before this was possible. Only its original browser can update it.
 
 If you only have the installed app, [fork a copy](../05-building-apps/03-fork-an-app.md) to see what you can edit.

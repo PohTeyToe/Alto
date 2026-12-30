@@ -1,7 +1,7 @@
 import { equal, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { readBundleMeta } from "../../../../../packages/shell/src/bundle-meta";
 import { committed, req, store } from "../../platform/storage/db";
-import { createSigningKey, hasKey, signBuild } from "./signing";
+import { createSigningKey, hasKey, sawBuild, signBuild } from "./signing";
 import { labelForId, parseDid } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "../../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestDid, readManifest } from "../../../../../packages/app-bundle/src/swbn/manifest";
@@ -68,13 +68,17 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
         `This app's manifest says it is ${declared} (alto.did). Install the bundle its publisher signed, or remove alto.did to install it as your own app.`,
       );
     }
-    // Each bundle signed here is the next build of its key (signBuild), as `alto dev` does.
-    signedHere = reuseKey ?? (await createSigningKey());
+    // Each bundle signed here is the next build of its key (signBuild), as `alto dev` does. A fork's author may save it.
+    signedHere = reuseKey ?? (await createSigningKey(true));
     bundle = await signBuild(bytes, signedHere);
   }
   const { inner, identity, manifest } = verified ?? (await verifySigned(bundle));
   // A did:key app whose key this device holds (a promoted dev app).
-  if (!signedHere && identity.method === "key" && (await hasKey(identity.id))) signedHere = identity.id;
+  if (!signedHere && identity.method === "key" && (await hasKey(identity.id))) {
+    signedHere = identity.id;
+    // Maybe signed in another browser with the same key (release-key.ts).
+    if (manifest.build) await sawBuild(identity.id, manifest.build);
+  }
   const data = toBuffer(bundle);
   const { name, icon } = readMetaOrThrow(inner);
   const [key, hash] = await Promise.all([labelForId(identity.id), sha256Hex(data)]);
@@ -204,6 +208,8 @@ export async function replaceBundle(
     // copy staged go in without asking again. One installed before builds (build 0) takes any build.
     if (existing.build !== undefined && source?.kind !== "dev" && !staged) {
       await (await import("../updates/apply")).copyTakes(existing, fields.bundle).catch((error: unknown) => {
+        // Two browsers with the app's release key (release-key.ts) each gave a build this number.
+        if (compareReleases(manifest, existing) === 0) throw new Error(`You have another version of ${existing.name} with this number already, so this file changed nothing. Its author can send it again with a higher one.`);
         throw new Error(`${existing.name} ${releaseLabel(manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
       });
     }
@@ -310,7 +316,8 @@ export async function alreadyHere(bytes: ArrayBuffer): Promise<InstalledApp | un
   const rewrite = buildRewriter(input);
   for (const app of signedHere) {
     // As signBuild packed it for that app.
-    const packed = namedBundle(rewrite && app.build !== undefined ? rewrite(app.build) : input, app.signedHere!);
+    const built = app.build === undefined ? undefined : (rewrite ?? buildRewriter(namedBundle(input, app.signedHere!)))?.(app.build);
+    const packed = namedBundle(built ?? input, app.signedHere!);
     if (!equal(packed, toAppBundle(new Uint8Array(app.bundle)))) continue;
     const here = await appStillHere(app.id);
     if (here) return here;

@@ -1,6 +1,7 @@
 // Google Calendar, read-only (calendar.readonly), through the person's Google account signed in from this file: the
 // sign-in is Alto's apps' one Google sign-in (Mail's too), with Calendar's scope and API
 // (GOOGLE_CALENDAR). Below: the primary calendar's events, as Calendar shows them.
+import { cut } from "../../../../packages/protocol/src/cut";
 import { GoogleError, type GoogleAccount, type GoogleApp } from "../../../shared/google/account";
 import { googleCalendar } from "../../../shared/google/clients";
 
@@ -43,7 +44,7 @@ function toEvent(e: Record<string, any>): CalendarEvent {
     end: String(e.end?.dateTime ?? e.end?.date ?? ""),
     allDay,
     ...(typeof e.location === "string" && { location: e.location }),
-    ...(typeof e.description === "string" && { description: e.description.slice(0, 4000) }),
+    ...(typeof e.description === "string" && { description: e.description.length > 4000 ? `${cut(e.description, 4000)}…\n(The rest is in Google Calendar.)` : e.description }),
     ...(typeof e.htmlLink === "string" && e.htmlLink.startsWith("https://") && { link: e.htmlLink }),
   };
 }

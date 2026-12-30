@@ -1,9 +1,9 @@
 // Alto's kit for a convert run's agent, mounted read-only at /alto (kit/README.md says what is in it): Alto's docs,
-// its SDK built, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
+// its SDK built, two example apps, and its CLI as one file (scripts/alto.mjs), from this runner's own build of the repo.
 // Files only: the agent gets no access to Alto's repositories.
-import kitCliFiles from "virtual:bakeoff-kit-cli";
+import kitCli from "virtual:bakeoff-kit-cli";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, posix, resolve, sep } from "node:path";
 import { portableMarkdown } from "../../examples/gallery/portable.ts";
@@ -40,20 +40,6 @@ const KIT_FILES = import.meta.glob(
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
-/**
- * Alto's CLI's developer commands (the kit's CLI: KIT_CLI runs them) and every file they import from source, found by
- * walking their imports at build time (vite.config.ts, kitCli), so the list can't fall behind the code.
- */
-const CLI_FILES: Record<string, string> = kitCliFiles;
-/**
- * The kit's CLI, scripts/alto.mjs: the Alto CLI's developer commands alone (its whole CLI needs its packages
- * installed, which the kit has none of), as Alto's scripts/alto.mjs ran them before they moved into the CLI.
- */
-const KIT_CLI = `#!/usr/bin/env node
-// Alto's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
-import { devCommand } from "../packages/cli/dev/commands.mjs";
-await devCommand(process.argv.slice(2));
-`;
 /** Each kit file at its path in the kit. */
 function kitFiles(): Record<string, string> {
   const moves: [RegExp, string][] = [
@@ -74,7 +60,7 @@ function kitFiles(): Record<string, string> {
     },
   };
   const files = Object.fromEntries(
-    Object.entries({ ...KIT_FILES, ...CLI_FILES }).map(([path, text]) => {
+    Object.entries(KIT_FILES).map(([path, text]) => {
       const [re, to] = moves.find(([re]) => re.test(path))!;
       const at = path.replace(re, to);
       return [at, rewrites[at]?.(text) ?? text];
@@ -92,7 +78,7 @@ function kitFiles(): Record<string, string> {
       return target ? posix.relative(posix.dirname(path), target) : `https://alto-os.com/docs/${slug}`;
     });
   }
-  return { ...files, "scripts/alto.mjs": KIT_CLI };
+  return { ...files, "scripts/alto.mjs": kitCli };
 }
 /**
  * The kit's folder on this machine, written the first time this version of it is needed. `docs: false` leaves out
@@ -117,8 +103,6 @@ export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promi
     mkdirSync(dirname(at), { recursive: true });
     writeFileSync(at, text);
   }
-  // The packer the image installs (Dockerfile), where Alto's CLI looks for it.
-  symlinkSync("/usr/local/lib/node_modules", join(making, "node_modules"));
   renameSync(making, kit);
   // A kit is a new folder each time the docs or the kit's files change. One last used a day ago is no run's: a run
   // makes or finds (and so touches) its kit as it starts, and runs a day at most.

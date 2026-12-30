@@ -4,6 +4,8 @@
 // Every point is in the original's own pixels, whatever is cropped, turned or resized since: a stroke, a mark or a
 // comment stays on what it was put on. measure() says where that is in the picture as it shows.
 
+import { fromTable } from "alto-ui/from-table";
+
 export type Size = { w: number; h: number };
 export type Rect = Size & { x: number; y: number };
 /** Points one after another: x, y, x, y. */
@@ -56,7 +58,7 @@ export type Ink = keyof typeof INKS;
 
 export const tenth = (n: number): number => Math.round(n * 10) / 10;
 /** A color by its name or as #rrggbb. */
-export const inkOf = (color: string): string => (Object.hasOwn(INKS, color) ? INKS[color as Ink] : color.toLowerCase());
+export const inkOf = (color: string): string => fromTable(INKS, color) ?? color.toLowerCase();
 export const strokeKept = ({ id, kind, size, points }: Stroke): Stroke => ({ id, kind, size: tenth(size), points: points.map(tenth) });
 export function markKept({ id, kind, color, size, points, text }: Mark): Mark {
   const mark = { id, kind, color: inkOf(color), size: tenth(size), points: points.map(tenth) };

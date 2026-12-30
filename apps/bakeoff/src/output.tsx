@@ -7,6 +7,7 @@ import { converters, traceFiles } from "@assistant-ui/trajectory/convert";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
 import { Boundary } from "alto-ui/boundary";
 import { errorText } from "alto-ui/error-text";
+import { fromTable } from "alto-ui/from-table";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENTS, TRACE_CONVERTER, type Entry, type Run, type TraceChunk } from "../shared/runs";
 
@@ -36,7 +37,7 @@ function argumentsOf(name: string, text: string, title: string | undefined): Rec
       // Cut short (an entry keeps 8000 characters): the text as the argument below.
     }
   }
-  return { [(Object.hasOwn(KEPT, name) && KEPT[name]) || (text.startsWith("/") ? "path" : "input")]: text, ...(title && { description: title }) };
+  return { [fromTable(KEPT, name) ?? (text.startsWith("/") ? "path" : "input")]: text, ...(title && { description: title }) };
 }
 
 const iso = (at: number) => new Date(at).toISOString();

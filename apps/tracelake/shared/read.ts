@@ -3,6 +3,7 @@
 import { converters, type Converter } from "@assistant-ui/trajectory/convert";
 import { decompress } from "fzstd";
 import type { Part } from "../backend/src/store";
+import { fromTable } from "alto-ui/from-table";
 
 const decoder = new TextDecoder();
 
@@ -18,7 +19,7 @@ export const isDatabase = (path: string): boolean => /\.db(-wal)?$/.test(path);
  * left out: no converter reads them. Undefined for an agent with no converter.
  */
 export function sessionFiles(agent: string, parts: Part[]): { converter: Converter; first: Part[]; later: Part[] } | undefined {
-  const converter = Object.hasOwn(converters, agent) ? converters[agent] : undefined;
+  const converter = fromTable(converters, agent);
   if (!converter) return undefined;
   const wanted = parts.filter((p) => converter.roleOf(p.path) && !isDatabase(p.path));
   const isLater = (p: Part) => converter.roleOf(p.path)!.role === "part" && converter.roleOf(p.path)!.log;

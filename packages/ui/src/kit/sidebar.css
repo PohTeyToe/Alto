@@ -220,54 +220,19 @@
   padding: 5px 10px 5px calc(var(--sidebar-pad, 10px) + 24px + var(--level, 0) * 14px);
   color: var(--kit-ink-2);
 }
-/* One that folds (SidebarFold): its chevron is by its name, as a section's is, and the rest of the row is still its press. */
-.sidebar-item.has-fold {
-  display: flex;
-  isolation: isolate;
-  align-items: center;
-}
-.sidebar-item.has-fold > :is(a, button) {
-  position: static;
-  width: auto;
-  min-width: 0;
-  padding-right: 0;
-  background: none !important;
-}
-.sidebar-item.has-fold > :is(a, button)::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 14px;
-  content: "";
-  transition: background-color 120ms ease-out;
-}
-.sidebar-item.has-fold:hover > :is(a, button)::before,
-.sidebar-item.has-fold > :is(a, button):focus-visible::before {
-  background: color-mix(in srgb, var(--kit-hover) 70%, transparent);
-}
-.sidebar-item.has-fold > [aria-current]::before {
-  background: var(--kit-hover) !important;
-}
+/* One that folds (SidebarFold): the button that folds it is in its picture's place while the pointer or the keyboard is on it, as far from this end as `end` is from the other, and the rest of the row is still its press. */
 .sidebar-chevron {
-  position: relative;
-  flex: none;
-  margin: 0 34px 0 3px;
+  position: absolute;
+  top: 2px;
+  left: calc(2px + var(--level, 0) * 14px);
+  display: flex;
   transition: opacity 120ms ease-out;
 }
-.sidebar-chevron > button {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--kit-ink-2);
+.sidebar-item.has-fold > :is(a, button) > :first-child {
+  transition: opacity 120ms ease-out;
 }
-.sidebar-chevron > button:is(:hover, :focus-visible) {
-  background: var(--kit-hover);
-  color: var(--kit-ink);
+.sidebar-item.has-fold:has(> .sidebar-chevron > :focus-visible) > :is(a, button) > :first-child {
+  opacity: 0;
 }
 .sidebar-text {
   flex: 1;
@@ -312,11 +277,47 @@
   top: 2px;
   right: 2px;
 }
-/* A finger's. */
+/* See-through on a row, so its circle is seen on a selected one, whose own fill is --kit-hover. */
+.sidebar-item .ib:not([aria-pressed="true"], .is-on, :active):is(:hover, :focus-visible, [data-open]) {
+  background: color-mix(in srgb, var(--kit-ink) 6%, transparent);
+}
+/* A finger's: nothing shows under it before a tap, so the chevron is always there, by the name, and the picture stays. */
 @media (hover: none) {
-  .sidebar-chevron > button {
-    width: 40px;
-    height: 32px;
+  .sidebar-item.has-fold {
+    display: flex;
+    isolation: isolate;
+    align-items: center;
+  }
+  .sidebar-item.has-fold > :is(a, button) {
+    position: static;
+    width: auto;
+    min-width: 0;
+    padding-right: 0;
+    background: none !important;
+  }
+  .sidebar-item.has-fold > :is(a, button)::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 14px;
+    content: "";
+    transition: background-color 120ms ease-out;
+  }
+  .sidebar-item.has-fold:hover > :is(a, button)::before,
+  .sidebar-item.has-fold > :is(a, button):focus-visible::before {
+    background: color-mix(in srgb, var(--kit-hover) 70%, transparent);
+  }
+  .sidebar-item.has-fold > [aria-current]::before {
+    background: var(--kit-hover) !important;
+  }
+  .sidebar-chevron {
+    position: relative;
+    inset: auto;
+    flex: none;
+    margin: 0 34px 0 2px;
+  }
+  .sidebar-item.has-fold > :is(a, button) > :first-child {
+    opacity: 1 !important;
   }
 }
 @media (hover: hover) {
@@ -338,7 +339,10 @@
   .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"], .is-fresh)) {
     opacity: 0;
   }
-  .sidebar-item:not(:hover) > .sidebar-chevron:not(:focus-within) {
+  .sidebar-item:not(:hover) > .sidebar-chevron:not(:has(:focus-visible)) {
+    opacity: 0;
+  }
+  .sidebar-item.has-fold:hover > :is(a, button) > :first-child {
     opacity: 0;
   }
 }

@@ -4,7 +4,7 @@ import type { Toast } from "alto-ui/kit";
 import { lay } from "alto-ui/lay";
 import { rebase } from "alto-ui/rebase";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { Item } from "../shared/board";
+import { MAX_CHARS, type Item } from "../shared/board";
 import type { ById } from "../shared/geometry";
 import type { Send } from "./board";
 import type { Drawing } from "./draw";
@@ -94,6 +94,7 @@ export function useBoardWords({
     if (item.h !== now.set?.h) now.h = item.h;
     const laid = typed === undefined ? { text: item.text, below: undefined } : lay(from, typed, item.text);
     const { text } = laid;
+    if (typed !== undefined && text.length > MAX_CHARS) return keepWords(id, typed, from, how === "left" ? undefined : caret);
     if (item.kind === "text" && !text.trim()) {
       if (now.step) history.dropStep(now.step);
       return history.run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));

@@ -1,7 +1,7 @@
 // The dashboard's IndexedDB ("alto"; "appos" before the Alto rename).
 //   v1  apps   installed apps
 //   v2  meta   small records, such as the home screen order
-//   v3  keys   signing keys for apps made on this device (non-extractable)
+//   v3  keys   signing keys for apps made on this device (signing.ts)
 //   v5  liveFiles  the user's files: app instances that reference app code in `apps` (a v4 store, `grains`, is
 //       left behind: no browser of alto-os.com has one)
 

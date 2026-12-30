@@ -6,7 +6,8 @@ import { rm } from "node:fs/promises";
 import { createWorker } from "@assistant-ui/pinboard";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
-import { createAgents, signInEnded, type AgentCaller } from "./agents.ts";
+import { createAgents, signInEnded } from "./agents.ts";
+import { boxRequests, INTERNAL, SIGN_IN_ENDED, whileValid, type Ended } from "./box-requests.ts";
 import { buildName, bundleForDownload, keepBundle, keptBuild, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { withPlainCookies } from "./cookies.ts";
@@ -14,11 +15,7 @@ import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
 import {
-  AGENT_HEADER,
-  CAPACITY_REFUSAL,
   DEFAULT_STORAGE_MB,
-  REFUSAL_HEADER,
-  armSchedules,
   boxDir,
   boxLog,
   checkColdData,
@@ -30,7 +27,7 @@ import {
   type FilesOptions,
 } from "./files.ts";
 import { FileError } from "./file-database.ts";
-import { atOrigin, cors, preflight, readBytes, withCors } from "./http.ts";
+import { CAPACITY_REFUSAL, REFUSAL_HEADER, atOrigin, cors, fail, json, preflight, readBytes } from "./http.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -49,18 +46,16 @@ import {
   parseLiveWorkerId,
   rangeAnswer,
   readErrorReports,
-  releaseLess,
-  releaseOf,
   shellOnlyCall,
   withAppCors,
   type DbatClaims,
 } from "./kit.ts";
 import { createAppLog, printable, printableError } from "./log.ts";
-import { statusPage } from "./pages.ts";
+import { AUTHORIZE_PATH, DEVICE_PATH, statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
-import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
-import { releaseLabel } from "../../app-bundle/src/swbn/release.ts";
+import { ROLE_CAP_HEADER, roleCapOf } from "../../protocol/src/cloud-headers.ts";
+import { fileBuilds } from "./file-builds.ts";
 import { fileMinute, holdFolder, openStore, type FileRow } from "./store.ts";
 import { checkPlace, storePath } from "./data-folder.ts";
 import { LinkedBoxDatabase } from "./sqlite-pages.ts";
@@ -101,7 +96,6 @@ const REPORTS_BYTES = 256 * 1024;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
 const WAKES_AT_ONCE = 4;
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
-const INTERNAL = "http://altod.internal/file";
 /** The door for an app's own calls, with its app token (the spec: `/api/cloud/app/v1/…` on every host). */
 const APP_API = "/api/cloud/app/v1";
 /** The door for an agent's calls to a file, with its login's app token: the address Alto's CLI gives a file on any host. */
@@ -115,12 +109,6 @@ function isMcpPath(first: string): boolean {
     return false;
   }
 }
-/** What a stream whose sign-in has ended fails with. */
-const SIGN_IN_ENDED = new Error("The sign-in this answer was streaming to has ended.");
-
-/** The refusal for a caller whose sign-in or app token has ended since its request began; undefined while it lasts. */
-type Ended = () => Response | undefined;
-
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
 function nodeTooOld(version = process.versions.node): string | undefined {
   if (Number(version.split(".")[0]) >= 24) return undefined;
@@ -280,20 +268,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   startup.defer(() => worker.close());
   worker.start();
   const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores };
+  const { readSchedules, classGone, settle, settledFile, checkCall } = fileBuilds(scheduleOptions, wakes);
   for (const file of store.files()) {
     unarmed.add(file.id);
     wakes.readEnded(file.id, await readSchedules(file));
-  }
-
-  /** Settles which build a file's data is from and sets its next wake, or says why it couldn't. */
-  async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
-    try {
-      await armSchedules(scheduleOptions, file, timeoutMs);
-    } catch (e) {
-      // SQLite's own words for a folder it may not write are "disk I/O error": the path says where to look.
-      const why = e instanceof Error ? e.message : String(e);
-      return { why: `could not read its schedules in ${hostDir(dataDir, file.id)}: ${why}` };
-    }
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
@@ -343,9 +321,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     return { ...detail, why: message ?? `its box answered ${res.status}.` };
   }
 
-  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });
-  const fail = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) => json({ error, message, ...extra }, status);
-
+  const { toApp, fromBoxes } = boxRequests(maxBoxes, callFile);
   const entry = (f: FileRow) => ({
     id: f.id,
     name: f.className,
@@ -355,93 +331,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   const bundleUrl = (hash: string) => `${origin}/apps/${hash}.wbn`;
   const hostName = new URL(origin).host;
-
-  /**
-   * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
-   * Once a file has run, it never moves to a build older than its own. Only the owner's call moves it (`isOwner`): a
-   * view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves a file, on
-   * anyone's call, to a build its trusted feed lists; altod reads no feeds. `file` is settled (settle), as a row behind
-   * its file's data would be refused for a build the file isn't on.
-   */
-  async function gate(
-    file: FileRow,
-    hash: string | null,
-    isOwner: boolean,
-  ): Promise<Response | undefined> {
-    if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
-    const build = await keptBuild({ store, dataDir }, hash);
-    if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
-    if (hash === file.build) return;
-    const running = store.build(file.build);
-    // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
-    const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
-    if (!newer && running && (await runnableBuild({ store, dataDir }, file.build))) return;
-    // Recovery can take long enough for another call to switch builds or delete the file.
-    const current = store.file(file.id);
-    if (!current) return fail(404, "no-actor", "There's no such live file here.");
-    if (current.build !== file.build) return gate(current, hash, isOwner);
-    // The file's build can't run here (its files are gone). The shell's own build takes over unless it's older and the
-    // file has run: older code never runs on data a newer build's onUpgrade changed, and one that failed or was cut
-    // short may have changed some with file.ran still naming the build before it.
-    if (current.ran && (!running || releaseLess(releaseOf(build.record), releaseOf(running.record))))
-      return fail(409, "build-gone", "This file is on a newer build of the app than this one, and that build's files are gone from this host. Open it from an Alto that runs that build; it sends the build again.", { hash: file.build });
-    if (!isOwner)
-      return fail(409, "upgrade-pending", `This file isn't on version ${releaseLabel(releaseOf(build.record))} of the app yet. Open the file itself to update it.`);
-    store.setBuild(file.id, hash);
-  }
-
-  /** The cloud's check (app-runner.ts): a build whose backend dropped the file's class runs nothing for it. */
-  function classGone(row: FileRow | undefined): Response | undefined {
-    if (!row) return fail(404, "no-actor", "There's no such live file here.");
-    const { id } = row;
-    const record = store.build(row.build)?.record;
-    const restoreError = restores.get(id);
-    if (restoreError && record) {
-      const error = restoreError(record);
-      if (error) return fail(error.status, error.code, error.message);
-      // The owner selected a build at least as new as the missing one.
-      restores.delete(id);
-    }
-    if (record?.backend?.classes.includes(row.className)) return undefined;
-    return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
-  }
-
-  /**
-   * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
-   * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
-   * lock. A file's start calls settleBuild too, in its own database.
-   */
-  async function settle(id: string): Promise<FileRow | undefined> {
-    const file = store.file(id);
-    if (file && unarmed.has(id)) {
-      const failed = await readSchedules(file, 0);
-      if (store.file(id)) wakes.readEnded(id, failed);
-    }
-    return store.file(id);
-  }
-
-  /** The settled file for a caller that can't move it to another build, or why nothing of it can run. */
-  async function settledFile(id: string): Promise<FileRow | Response> {
-    const file = await settle(id);
-    return classGone(file) ?? file!;
-  }
-
-  /** Why the shell's call can't run. The settled build's own refusal comes after gate, which may move the file off it. */
-  async function checkCall(
-    id: string,
-    request: Request,
-    isOwner: boolean,
-  ): Promise<Response | undefined> {
-    const hash = request.headers.get("x-alto-client-hash");
-    const file = await settle(id);
-    const refused = file && (await gate(file, hash, isOwner));
-    if (refused) return refused;
-    const current = store.file(id);
-    // Another call or a retried read may have selected a build that gate hasn't checked.
-    if (file && current && current.build !== file.build && current.build !== hash)
-      return checkCall(id, request, isOwner);
-    return classGone(current);
-  }
 
   async function actor(request: Request, app: string, segments: string[], ended: Ended): Promise<Response> {
     const id = segments[0] ?? "";
@@ -534,84 +423,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   const isUpgrade = (request: Request) => (request.headers.get("upgrade") ?? "").toLowerCase() === "websocket";
   const noSockets = () => fail(501, "no-sockets", "Live sockets to files on this host aren't supported yet.");
-
-  /** A request for the app's own code, at the file's path `rest`, with a body of at most `max` bytes. `agent`: the agent of the owner's it is from. */
-  async function toApp(
-    request: Request,
-    id: string,
-    rest: string[],
-    max: number,
-    ended: Ended,
-    agent?: AgentCaller,
-  ): Promise<Response> {
-    const method = request.method;
-    const bytes = method === "GET" || method === "HEAD" ? null : await readBytes(request, max);
-    if (bytes === undefined)
-      return fail(413, "too-big", `Request bodies to a live file here are capped at ${max / 1024 / 1024} MB.`);
-    // readBytes checks Content-Length even for a missing body, then returns the same bytes as for an empty stream.
-    const body = request.body === null ? null : bytes;
-    // What the caller sent for the host stays with the host: the app never sees its token or proof, nor what a proxy
-    // added about them. Pinboard's own headers (pinboard-epoch tears an instance down) are for this process to set, never
-    // a caller, and so is the agent.
-    const headers = new Headers(request.headers);
-    for (const k of ["authorization", "dpop", "cookie", "host", AGENT_HEADER]) headers.delete(k);
-    for (const k of Array.from(headers.keys())) if (k.startsWith("pinboard-") || k.startsWith("pinned-") || isProxyHeader(k)) headers.delete(k);
-    if (agent) headers.set(AGENT_HEADER, agent.agent);
-    // The file's own path, as the shell sent it (already free of dot segments): never decoded and encoded again, which
-    // would turn %252e%252e into a ".." the internal URL resolves. The URL it makes must stay inside this file.
-    const url = new URL(request.url);
-    const inner = new URL(`${INTERNAL}/${id}/app/${rest.join("/")}${url.search}`);
-    if (!inner.pathname.startsWith(`/file/${id}/app/`) || /\\|%5c/i.test(inner.pathname)) return fail(400, "bad-path", "Not a path of this live file.");
-    return fromBoxes(await callFile(id, new Request(inner, { method, headers, body }), ended));
-  }
-
-  /**
-   * A box's answer for the shell; Pinboard's own refusal when every box slot is taken says so in this host's words.
-   * Pinboard's refusals are recognized by REFUSAL_HEADER, never by their body.
-   */
-  async function fromBoxes(res: Response): Promise<Response> {
-    if (res.headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) {
-      await res.body?.cancel();
-      return json({ error: "host-busy", message: `This host runs at most ${maxBoxes} files at once, and all of them are in use. Try again once one is idle.` }, 503, { "retry-after": "1" });
-    }
-    if (res.headers.has(REFUSAL_HEADER)) res.headers.delete(REFUSAL_HEADER);
-    const answer = withCors(res);
-    // nginx holds an answer back until it has all of it or a buffer full, unless the answer says not to. On every one:
-    // only the app knows which are streams.
-    answer.headers.set("x-accel-buffering", "no");
-    return answer;
-  }
-
-  /**
-   * The app's answer to a `method` call, while the sign-in or app token the call came with lasts (`altod revoke` or
-   * `passwd`, from any process, or the token's expiry). Ended by now, a read gets the refusal. Any other call may have
-   * taken effect, so it gets a 503 that says so, as the cloud's cutAnswer: callers send a refused one (401) again.
-   * Later, the body ends in an error at the first chunk after it.
-   */
-  async function whileValid(res: Response, ended: Ended, method: string): Promise<Response> {
-    const refused = ended();
-    if (refused) {
-      await res.body?.cancel();
-      if (method === "GET" || method === "HEAD") return refused;
-      return fail(503, "access-ended", "The sign-in or app token this call came with ended while it ran. It may have gone through: check before you try again.");
-    }
-    if (res.body === null) return res;
-    const reader = res.body.getReader();
-    const body = new ReadableStream<Uint8Array>(
-      {
-        async pull(c) {
-          const { done, value } = await reader.read();
-          if (done) return c.close();
-          if (!ended()) return c.enqueue(value);
-          c.error(SIGN_IN_ENDED);
-          await reader.cancel(SIGN_IN_ENDED);
-        },
-        cancel: (reason) => reader.cancel(reason),
-      },
-      { highWaterMark: 0 },
-    );
-    return new Response(body, res);
-  }
 
   /**
    * An app's own call to one of its files, from its frame with its app token (@alto-os/sdk directBackend): what
@@ -788,8 +599,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   http.get("/", async (c) => statusPage(store, origin, (await sessions.current(c.req.raw)) !== undefined));
   http.get(DISCOVERY_PATH, () => signIn.discovery());
   http.options(DISCOVERY_PATH, (c) => preflight(c.req.raw));
-  http.get("/authorize", (c) => signIn.authorize(c.req.raw));
-  http.post("/authorize", (c) => signIn.approve(c.req.raw));
+  http.get(AUTHORIZE_PATH, (c) => signIn.authorize(c.req.raw));
+  http.post(AUTHORIZE_PATH, (c) => signIn.approve(c.req.raw));
   http.get("/login", (c) => signIn.login(c.req.raw));
   http.post("/login", (c) => signIn.loginAnswer(c.req.raw));
   http.post("/logout", (c) => signIn.logout(c.req.raw));
@@ -797,10 +608,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   for (const path of ["/.well-known/openid-configuration", "/.well-known/jwks.json", "/dbat/*"])
     http.all(path, async (c) => (await appTokens.route(c.req.raw)) ?? fail(404, "not-found", "Not a route of this host."));
   http.all(`${APP_API}/*`, (c) => door(c.req.raw));
-  // Agents (agents.ts): their sign-in, the page the owner approves one on, and their calls to files.
+  // Agents: their sign-in, the page the owner approves one on, and their calls to files.
   http.all("/api/auth/*", (c) => agents.route(c.req.raw));
-  http.get("/device", (c) => agents.show(c.req.raw));
-  http.post("/device", (c) => agents.approve(c.req.raw));
+  http.get(DEVICE_PATH, (c) => agents.show(c.req.raw));
+  http.post(DEVICE_PATH, (c) => agents.approve(c.req.raw));
   http.post("/api/cloud/cli/token", (c) => agents.token(c.req.raw));
   http.all(`${AGENT_API}/*`, (c) => agentCall(c.req.raw));
   // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names, at the

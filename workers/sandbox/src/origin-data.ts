@@ -125,7 +125,9 @@ export async function clearAppData(): Promise<void> {
     });
   }
   localStorage.clear();
-  const root = (await navigator.storage.getDirectory()) as Directory;
+  const root = (await navigator.storage.getDirectory().catch(() => undefined)) as Directory | undefined;
+  // No OPFS here (a private window): the app has no files in it either.
+  if (!root) return;
   for await (const [name] of root.entries()) await root.removeEntry(name, { recursive: true });
 }
 

@@ -5,6 +5,7 @@ import { canMove, canRename, changeFile, newFileIn } from "../../files/change-fi
 import { deleteAsk, deleteGuards } from "../../files/trash/delete-question";
 import { LazyPart } from "../../components/error-boundary";
 import { folderPicture } from "alto-ui/folder";
+import { shortcutKey } from "alto-ui/keys";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "./pinned";
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarFold, SidebarFolder, SidebarGroup, SidebarItem, SidebarNote, SidebarSection, type RowPreview } from "alto-ui/kit/sidebar";
@@ -117,7 +118,7 @@ export function useNavSidebar(phone: boolean, away = false) {
   }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
+      if (shortcutKey(e) !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       if (document.querySelector("dialog:modal")) return;
       e.preventDefault();
       if (!e.repeat) toggle();
@@ -166,7 +167,7 @@ export function NavToggle({ nav: { phone, open, peek, onRest, sheet, toggle } }:
 // A section's chevron shows while the section is folded, and while the pointer is on it or the keys are on its name.
 const quietChevrons = "can-hover:[&_.sidebar-section:not(:hover)>.sidebar-label>[aria-expanded=true]:not(:focus-visible)>svg]:opacity-0 [&_.sidebar-label>button>svg]:[transition:rotate_200ms_cubic-bezier(0.4,0,0.2,1),opacity_120ms_ease-out]";
 // The kit's sidebar (alto-ui/kit/sidebar.css) in the shell: its type, its hairline, and the shell's own icons and faces at the kit's sizes. A section's button that has its blue dot (a filter is set) shows without the pointer, so the dot is seen.
-const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_.sidebar-end_button:focus-visible]:outline-none! [&_.sidebar-end_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
+const navLook = `${quietChevrons} nav-sidebar flex-1 min-h-0 text-ui leading-ui [--icon:16px] [&_.sidebar-end:has([data-badge=on])]:opacity-100! [&_:is(.sidebar-end,.sidebar-chevron)_button:focus-visible]:outline-none! [&_:is(.sidebar-end,.sidebar-chevron)_button:focus-visible]:bg-kit-hover [&_.sidebar-foot]:[--line:var(--border)] [&_.icon-tile]:rounded-xs [&_.sidebar-account>.avatar]:w-5 [&_.sidebar-account>.avatar]:h-5 [&_.sidebar-account>.avatar]:border-none [&_.sidebar-account>.avatar]:bg-foreground [&_.sidebar-account>.avatar]:text-background [&_.sidebar-account>.avatar]:text-[length:9px]`;
 
 /** Whether the sidebar is there, open or floating, or on a phone the menu that is it, for a page that has the person in its corner: its foot has them then. */
 export const NavOpen = createContext(false);
@@ -583,10 +584,11 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const [listAll, setListAll] = useState(false);
   /** The menu that is open, of which section, and its button. */
   const [menu, setMenu] = useState<{ of: Exclude<SectionId, "pinned">; at: HTMLElement } | null>(null);
-  const [deleting, setDeleting] = useState<DevAppSummary>();
+  const [deleting, setDeleting] = useState<{ draft: DevAppSummary; text: string }>();
   const tab = activeAppId(pathname);
-  // What the person pinned, the newest pin first, and not in Apps or Recents too.
+  // What the person pinned, the newest pin first. What the Pinned section has isn't in Apps or Recents too; with it off, they have it.
   const pins = usePinned();
+  const inPinned = off.includes("pinned") ? none : pins;
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
   // Which of them are an app itself, not a file of it, or its home file as its host says.
   const isApp = useMemo(() => {
@@ -608,7 +610,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   const recents = useMemo(
     (): Recent[] => [
       ...files.flatMap((file): Recent[] => {
-        if (isApp(file) || pins.includes(file.key)) return [];
+        if (isApp(file) || inPinned.includes(file.key)) return [];
         // In one list are all of them, also the ones never opened here.
         if (by === "list") return [{ kind: "file", at: saved(file), used: Math.max(file.at ?? 0, saved(file)), name: file.title, file }];
         return file.at ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [];
@@ -616,7 +618,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       // An app only opened, which isn't in Apps. It has nothing to change, so it stays where it came in: by when it was
       // first opened here. Not one that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {
-        if (pins.includes(appPin(app.id))) return [];
+        if (inPinned.includes(appPin(app.id))) return [];
         if (!app.brought) {
           if (by !== "list" || above(app)) return [];
           const at = added[app.id] ?? app.addedAt;
@@ -629,7 +631,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       }),
       ...drafts.flatMap((draft): Recent[] => (installed && !promotedApp(draft, installed) ? [{ kind: "draft", at: draft.updatedAt, used: draft.updatedAt, name: draft.name, draft }] : [])),
     ],
-    [files, isApp, ran, drafts, installed, pins, apps, opened, by, added, above],
+    [files, isApp, ran, drafts, installed, inPinned, apps, opened, by, added, above],
   );
   /** The types of file there are, for Filter by. The apps and the drafts are after them. */
   const types = useMemo(() => typesOf(files.filter((f) => !isApp(f))), [files, isApp]);
@@ -677,8 +679,8 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
           used: Math.max(opened[app.id]?.last ?? 0, added[app.id] ?? 0, ...its.map((f) => f.at ?? 0)),
         };
       })
-      .filter(({ app, files: its }) => (by === "app" && its.length > 0) || (own.has(app.id) && !pins.includes(appPin(app.id)) && !above(app)));
-  }, [apps, files, isApp, pins, opened, added, above, by]);
+      .filter(({ app, files: its }) => (by === "app" && its.length > 0) || (own.has(app.id) && !inPinned.includes(appPin(app.id)) && !above(app)));
+  }, [apps, files, isApp, inPinned, opened, added, above, by]);
   /** The ones its filter leaves. */
   const own = useMemo(() => {
     // An app all of whose files are of types that are off is left out with them.
@@ -778,8 +780,11 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
   /** An app with its files under it: it opens as any app's row, and the chevron folds them. One with none is its row alone, and so is any while they are elsewhere. */
   const appRows = ({ app, files: its }: (typeof own)[number]) => {
     if (by !== "app" || its.length === 0) return appRow(app);
+    const open = unfolded.includes(foldId(app));
+    // The same button as its More, filled under the pointer alone: a More is filled while its menu is open.
+    const arrow = <IconButton size="md" icon="arrow-right-01" label={`What is in ${app.name}`} aria-expanded={open} className="not-hover:aria-expanded:bg-transparent not-hover:aria-expanded:text-ink-secondary" onClick={() => fold(app)} />;
     return (
-      <SidebarFold key={foldId(app)} label={app.name} open={unfolded.includes(foldId(app))} onFold={() => fold(app)} {...(app.id ? appParts(app) : awayParts(app))}>
+      <SidebarFold key={foldId(app)} label={app.name} open={open} fold={arrow} {...(app.id ? appParts(app) : awayParts(app))}>
         <Files files={its} first={OF_APP} row={fileRow} />
       </SidebarFold>
     );
@@ -827,7 +832,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
               Open
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon="delete-02" danger onClick={() => setDeleting(r.draft)}>
+            <MenuItem icon="delete-02" danger onClick={() => void deleteDraftText(r.draft).then((text) => setDeleting({ draft: r.draft, text }), failed)}>
               Delete
             </MenuItem>
           </More>
@@ -874,7 +879,7 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
     </MenuSub>
   );
   const iconChoice = (
-    <MenuSub icon={PaintBoardIcon} label="Icons">
+    <MenuSub icon={PaintBoardIcon} label="File icons">
       {choices(ICONS, icons, pickIcons)}
     </MenuSub>
   );
@@ -1142,13 +1147,13 @@ function SectionRows({ Section = SidebarSection }: { Section?: (props: { label: 
       )}
       {deleting && (
         <ConfirmDialog
-          key={deleting.id}
-          title={`Delete ${deleting.name}?`}
-          text={deleteDraftText(deleting)}
+          key={deleting.draft.id}
+          title={`Delete ${deleting.draft.name}?`}
+          text={deleting.text}
           action="Delete"
           onClose={() => setDeleting(undefined)}
           onConfirm={() => {
-            const gone = deleting.id;
+            const gone = deleting.draft.id;
             setDeleting(undefined);
             void import("../../developer/dev-apps").then((m) => m.removeDevApp(gone)).then(() => window.location.pathname === `/dev/${gone}` && navigate("/chat"), failed);
           }}

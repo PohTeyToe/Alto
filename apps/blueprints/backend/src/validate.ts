@@ -1,4 +1,5 @@
 // Pure text, rule, reason, note and code-binding validators for Blueprints, and the Refusal error they throw.
+import { cut } from "../../../../packages/protocol/src/cut";
 
 /** Technical caps, so a runaway agent can't fill the file. A blueprint is meant to be short; this is far past that. */
 const MAX_TEXT = 100_000;
@@ -69,7 +70,7 @@ export const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 /** Who an agent says it is: a short name on one line ("gardener", "nom"). */
 export function byOf(v: unknown, fallback: string): string {
   const s = typeof v === "string" ? oneLine(v).replace(/[\p{Cc}\p{Cf}]/gu, "") : "";
-  return (s || fallback).slice(0, MAX_BY);
+  return cut(s || fallback, MAX_BY);
 }
 
 export function textOf(v: unknown): string {
@@ -132,4 +133,4 @@ export function summaryOf(text: string): string {
   return "";
 }
 
-const clip = (line: string) => (line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line);
+const clip = (line: string) => (line.length > 200 ? `${cut(line, 199)}…` : line);

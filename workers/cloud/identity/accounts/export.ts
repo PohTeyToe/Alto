@@ -123,9 +123,9 @@ export class Reader extends DurableObject {
     for (const m of tables) {
       const columns = this.#all("SELECT name, type, pk FROM pragma_table_xinfo(?) WHERE hidden = 0 ORDER BY cid", m.name);
       const names = columns.map((c) => q(c.name));
-      // A row keeps its rowid, unless a column is it.
+      // A row keeps its rowid, unless a column is it (INTEGER PRIMARY KEY, which has no index of its own).
       const key = columns.filter((c) => c.pk);
-      if (!(key.length === 1 && key[0].type.toUpperCase() === "INTEGER")) {
+      if (!(key.length === 1 && key[0].type.toUpperCase() === "INTEGER" && !this.#all("SELECT 1 FROM pragma_index_list(?) WHERE origin = 'pk'", m.name).length)) {
         const rowid = ["rowid", "_rowid_", "oid"].find((n) => !columns.some((c) => c.name.toLowerCase() === n));
         if (rowid && columns.length < 100 && this.#has(m.name, rowid)) names.unshift(rowid);
       }

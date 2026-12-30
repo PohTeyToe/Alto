@@ -7,9 +7,9 @@ const DEFAULT_OUTPUT_TOKENS = 4096;
 export const MAX_OUTPUT_TOKENS = 128_000;
 
 /** Claude models that think adaptively only: thinking counts within max_tokens, and the AI SDK sends a named budget as adaptive. */
-const ADAPTIVE_ONLY = /^claude-(?:(?:opus|sonnet|haiku)-5|fable-5|opus-4-[78])(?!\d)/;
+const ADAPTIVE_ONLY = /^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-5|opus-4-[78])(?!\d)/;
 /** Claude models that think adaptively too: the AI SDK sends `reasoning` there as adaptive thinking and an effort. */
-const ADAPTIVE = /^claude-(?:(?:opus|sonnet|haiku)-5|fable-5|opus-4-[678]|sonnet-4-6)(?!\d)/;
+const ADAPTIVE = /^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-5|opus-4-[678]|sonnet-4-6)(?!\d)/;
 /** The share of a model's most output the AI SDK gives `reasoning` as a thinking budget (mapReasoningToProviderBudget). */
 const REASONING_SHARE = new Map([["minimal", 0.02], ["low", 0.1], ["medium", 0.3], ["high", 0.6], ["xhigh", 0.9], ["max", 0.95]]);
 /** Anthropic's smallest thinking budget, and what the AI SDK gives thinking "enabled" without one. */

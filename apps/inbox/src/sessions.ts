@@ -17,7 +17,7 @@ export const BRIEF =
   "You are answering threads in this person's Inbox, an Alto file open in this session as inbox. Use `session inbox --help`. Start with its threads and answer any message there that has no reply yet. After that, each new message reaches you as an inbox message event naming its thread: answer it with reply { thread, text }.";
 
 /** How long a session Inbox started stays once no thread uses it (to be picked again), before Inbox ends it. */
-export const UNUSED_MS = 2 * 60_000;
+const UNUSED_MS = 2 * 60_000;
 
 /** "Claude Code on Mac mini", or the session's name where it runs on no computer of theirs. */
 export const sessionWords = (s: ThreadSession) => (s.provider && s.host ? `${s.provider} on ${s.host}` : s.name);

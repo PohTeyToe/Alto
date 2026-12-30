@@ -17,10 +17,13 @@
 //   GET /__alto/warm
 //       204 No Content (no document commit, no renderer process): warms the browser's subframe HTTP/2 socket pool on
 //       appos-keep so cross-site app frames coalesce onto it.
+//   GET /__alto/probe.js
+//       A sealed boot page's worker (src/sealed.ts): whether a worker there gets out.
 //   GET <any other path>, unless a page may answer it (src/downloads.ts)
 //       404: a download, or a file asked for where no service worker answers.
 import { mayAnswerPage, notSaved } from "./src/downloads.ts";
-import { CLEAR_PATH, EMBEDDER_SOURCES, WARM_PATH } from "./src/config.ts";
+import { CLEAR_PATH, EMBEDDER_SOURCES, PROBE_PATH, WARM_PATH } from "./src/config.ts";
+import { PROBE } from "./src/sealed.ts";
 
 /**
  * Erases the asking page's origin whole, in the browser's storage partition it asks from: its storage, cookies and
@@ -52,6 +55,9 @@ export function handleApi(request: Request): Promise<Response> | undefined {
         },
       }),
     );
+  }
+  if (url.pathname === PROBE_PATH && request.method === "GET") {
+    return Promise.resolve(new Response(PROBE, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } }));
   }
   if ((request.method === "GET" || request.method === "HEAD") && !mayAnswerPage(request, url.pathname)) return Promise.resolve(notSaved(request));
   return undefined;

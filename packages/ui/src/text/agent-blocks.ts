@@ -1,6 +1,7 @@
 // An agent's edit of a document made of blocks (Docs, Pages, and the assistant in Pages): it goes only over the blocks it
 // read. read gives each block's rev; a block it puts in place of one carries that, and `revs` has it for those it removes.
 import type { Unread } from "../storage/as-seen";
+import { fromTable } from "./from-table";
 
 /** What an agent sends beside the edit itself: the rev each block of `put` was read at, and `revs` for the ids of `remove`. */
 type Sent = { put?: unknown; revs?: unknown } | null | undefined;
@@ -24,7 +25,7 @@ export function unreadBlocks<B extends { id: string }>(
   const to = new Map((edit.put ?? []).map((b) => [b.id, of.revOf(b)]));
   const gone = new Set(edit.remove);
   return [...new Set([...to.keys(), ...gone])].flatMap((id): Unread[] => {
-    const there = Object.hasOwn(blocks, id) ? blocks[id] : undefined;
+    const there = fromTable(blocks, id);
     // It was there as the agent read it: put there now, what somebody has deleted would be back.
     if (!there) return to.has(id) && !gone.has(id) && named[id] !== undefined ? [{ what: `Block ${id}`, named: named[id], text: "", gone: true }] : [];
     const now = of.revOf(there);

@@ -217,7 +217,7 @@ function whenIdle() {
 // back would wait behind it: it only takes it whole if no one holds it now (ifAvailable), checks it still agrees, and
 // then posts SKIP_WAITING; else it tries again in a second. Each agreeing tab then reloads into the new version.
 // Without Web Locks, a tab agrees for itself alone.
-const SHELL_LOCK = "appos-shell"; // cross-tab: tabs on the previous build hold it, so its "appos" stays
+export const SHELL_LOCK = "appos-shell"; // cross-tab: tabs on the previous build hold it, so its "appos" stays
 let shellHeld = false;
 let releaseShell = () => {};
 /** Resolves once this tab's shared hold has gone. */

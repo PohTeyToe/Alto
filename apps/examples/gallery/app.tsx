@@ -1,5 +1,6 @@
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Boundary } from "alto-ui/boundary";
+import { fromTable } from "alto-ui/from-table";
 import { DownloadProject } from "./download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
@@ -45,7 +46,7 @@ const firstSlugOf = (section: DocSection): string =>
 
 export function App() {
   const route = useRoute();
-  const legacyRefSection = Object.hasOwn(REFERENCE_LEGACY_SLUGS, route.slug) ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
+  const legacyRefSection = fromTable(REFERENCE_LEGACY_SLUGS, route.slug);
   const doc = legacyRefSection !== undefined ? REFERENCE_DOC : DOCS.find((d) => d.slug === slugNow(route.slug));
   const docSection = legacyRefSection !== undefined ? (route.file || legacyRefSection || undefined) : route.file;
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];

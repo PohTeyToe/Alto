@@ -43,13 +43,14 @@ import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { installedDir } from "../src/edition.ts";
+import { printable } from "../src/remote.ts";
 import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../app-bundle/src/swbn/release.ts";
 
 /**
  * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
- * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
- * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
+ * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout),
+ * this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
  * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
  * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
  * there, and the token comes from the flag, $ALTO_TOKEN or the folder the command runs in (findToken).
@@ -68,8 +69,12 @@ let keepAlive = false;
 
 function die(message) {
   if (keepAlive) throw new Error(message);
-  console.error(message);
+  console.error(printable(message));
   process.exit(1);
+}
+
+function serverLine(text) {
+  console.log(process.stdout.isTTY && typeof text === "string" ? printable(text) : text);
 }
 
 function findToken(flag) {
@@ -597,7 +602,7 @@ async function publish(target, opts) {
   const { floor, feeds = [] } = (await checkDidCors(did)) ?? {};
   // Copies follow the DID document's feed (identity.ts followedFeed): alto.update only when it names none.
   if (feeds.length && update !== undefined && feeds[0] !== update) {
-    console.error(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`);
+    console.error(printable(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`));
   }
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = pathArg(opts.out);
@@ -605,7 +610,7 @@ async function publish(target, opts) {
   const listFile = opts.feed
     ? resolve(outDir, opts.feed)
     : join(outDir, typeof feedUrl === "string" && /\.json$/.test(new URL(feedUrl).pathname)
-        ? basename(new URL(feedUrl).pathname)
+        ? feedName(outDir, feedUrl)
         : channel === "stable" ? "updates.json" : `updates-${channel}.json`);
   const list = existsSync(listFile) ? readFeed(listFile) : { versions: [] };
   if (build === undefined) {
@@ -643,6 +648,22 @@ async function publish(target, opts) {
   if (keep !== undefined) pruneFeeds([listFile], keep);
   if (typeof feedUrl === "string") {
     console.log(`Upload ${relative(typedIn, outDir) || outDir}/ so that ${feedUrl} is its ${basename(listFile)}.`);
+  }
+}
+
+/**
+ * The file in `dir` that `url` names once the folder is uploaded: a server decodes the URL's % escapes to find it. A name
+ * stays as the URL has it when it can't be decoded, when that gives a character some system has in no file name, or when
+ * `dir` has only a feed under it.
+ */
+function feedName(dir, url) {
+  const name = basename(new URL(url).pathname);
+  try {
+    const plain = decodeURIComponent(name);
+    if (/[/\\:*?"<>|\0-\x1f]/.test(plain)) return name;
+    return existsSync(join(dir, name)) && !existsSync(join(dir, plain)) ? name : plain;
+  } catch {
+    return name;
   }
 }
 
@@ -928,9 +949,9 @@ async function push(target, opts) {
   bytes = await signFor(path, bytes, declared, opts);
   const { status, out } = await upload(bytes, slot, opts);
   if (status === 200) {
-    console.log(`${out.status === "updated" ? "Updated" : "Installed"} ${out.name} → ${url}/apps/${out.appId}`);
+    serverLine(`${out.status === "updated" ? "Updated" : "Installed"} ${out.name} → ${url}/apps/${out.appId}`);
   } else {
-    console.log(out.message);
+    serverLine(out.message);
   }
 }
 
@@ -1149,8 +1170,10 @@ async function dev(target, opts) {
     } catch (error) {
       const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
       server.fail(why);
+      // The same app as before the failure is sent again: only a build clears the error on open dev pages.
+      lastHash = undefined;
       if (json) tell({ error: why });
-      console.error(`\nNot built: ${why}`);
+      console.error(printable(`\nNot built: ${why}`));
       console.error("Open dev pages keep the last good build. Watching for changes…");
     } finally {
       first = false;
@@ -1217,9 +1240,11 @@ function dotenv(file) {
   for (const [i, raw] of readFileSync(file, "utf8").split(/\r?\n/).entries()) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(?:\s+#.*|\s*(.*))$/.exec(line);
     if (!m) die(`${file}:${i + 1}: not NAME=value.`);
-    let value = m[2];
+    let value = m[2] ?? "";
+    // A # after a closing quote and a space starts a comment; one inside the quotes is the value's own.
+    value = value.replace(/^("(?:\\.|[^"\\])*"|'[^']*')\s+#.*$/, "$1");
     if (/^"(.*)"$/.test(value)) value = value.slice(1, -1).replace(/\\n/g, "\n");
     else if (/^'(.*)'$/.test(value)) value = value.slice(1, -1);
     else value = value.replace(/\s+#.*$/, "");
@@ -1267,9 +1292,9 @@ async function secrets(target, opts) {
   }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
   const answer = (await res.json().catch(() => null)) ?? {};
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${answer.message ?? answer.error ?? ""}`);
-  console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
+  serverLine(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
   if (!Array.isArray(answer.removed)) console.log(`${cloud} doesn't say which secrets this removed: any it had that isn't set above is gone.`);
-  else if (answer.removed.length) console.log(`Removed: ${answer.removed.join(", ")}.`);
+  else if (answer.removed.length) serverLine(`Removed: ${answer.removed.join(", ")}.`);
 }
 
 /** The Alto cloud's two addresses. */

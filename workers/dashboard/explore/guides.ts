@@ -2,7 +2,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
-import { apiPagePath, docPages, guides, iconName, readme, render, type DocAssets } from "../../../apps/examples/gallery/doc-pages.ts";
+import { apiPagePath } from "../../../apps/examples/gallery/doc-names.ts";
+import { docPages, guides, iconName, readme, render, type DocAssets } from "../../../apps/examples/gallery/doc-pages.ts";
 import { chapterOf, docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
 import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
 import { archive, exampleProject, type Project } from "./projects.ts";

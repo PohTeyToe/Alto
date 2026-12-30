@@ -1,4 +1,5 @@
 // What a file's bytes are to a person: text or image. How two versions differ is alto-ui/diff's.
+import { fromTable } from "alto-ui/from-table";
 
 /** Text git would show: valid UTF-8 with no NUL in its first 8 KB. */
 export function asText(bytes: Uint8Array): string | undefined {
@@ -15,7 +16,7 @@ const IMAGES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jp
 /** An image type to preview the file as, by its extension. */
 export const imageType = (path: string): string | undefined => {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  return Object.hasOwn(IMAGES, ext) ? IMAGES[ext] : undefined;
+  return fromTable(IMAGES, ext);
 };
 
 /**

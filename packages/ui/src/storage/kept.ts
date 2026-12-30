@@ -10,32 +10,44 @@ import { KEPT } from "./kept-names";
 const WAIT_MS = 300;
 const KEEP_DAYS = 30;
 
-const due = new Map<string, { value: unknown; timer: ReturnType<typeof setTimeout> }>();
+/**
+ * What this page kept or read, by key, for as long as it lives: storage that is blocked, full or cleared from outside takes
+ * nothing from it. `timer`: it is written once that runs. `refused`: storage didn't take it. It isn't tried again by itself,
+ * as another window may have written since: the next change here is. So what was refused is lost with a page that closes
+ * without one, even where there is room again by then.
+ */
+const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; refused?: true }>();
+const waits = (own: { timer?: unknown; refused?: true }) => own.timer !== undefined || !!own.refused;
 
 function write(key: string, value: unknown) {
   try {
     localStorage.setItem(KEPT + key, JSON.stringify({ value, at: Date.now() }));
+    here.set(key, { value });
   } catch {
-    /* storage blocked or full: kept for this visit only */
+    here.set(key, { value, refused: true });
   }
 }
 
 /** What is kept under `key`, or undefined. */
 export function kept<T>(key: string): T | undefined {
-  if (due.has(key)) return due.get(key)!.value as T;
+  const own = here.get(key);
+  if (own && waits(own)) return own.value as T;
   try {
+    // Another window may have written since.
     const raw = localStorage.getItem(KEPT + key);
-    return raw ? (JSON.parse(raw) as { value: T }).value : undefined;
+    if (!raw) return own?.value as T | undefined;
+    const { value } = JSON.parse(raw) as { value: T };
+    here.set(key, { value });
+    return value;
   } catch {
-    return undefined;
+    return own?.value as T | undefined;
   }
 }
 
 /** Keeps `value` under `key`, a moment after the last call, or `now`, for what another tab must find; undefined drops it, at once. */
 export function keep(key: string, value: unknown, now?: "now") {
-  const was = due.get(key);
-  if (was) clearTimeout(was.timer);
-  due.delete(key);
+  clearTimeout(here.get(key)?.timer);
+  here.delete(key);
   if (value === undefined) {
     try {
       localStorage.removeItem(KEPT + key);
@@ -45,18 +57,12 @@ export function keep(key: string, value: unknown, now?: "now") {
     return;
   }
   if (now) return write(key, value);
-  due.set(key, {
-    value,
-    timer: setTimeout(() => {
-      due.delete(key);
-      write(key, value);
-    }, WAIT_MS),
-  });
+  here.set(key, { value, timer: setTimeout(() => write(key, value), WAIT_MS) });
 }
 
 /** The keys that start with `prefix` and have something kept under them, without it. */
 export function keysOf(prefix: string): string[] {
-  const all = [...due].flatMap(([key, { value }]) => (value === undefined ? [] : [key]));
+  const all = [...here].flatMap(([key, { value }]) => (value === undefined ? [] : [key]));
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT)) all.push(key.slice(KEPT.length));
   } catch {
@@ -67,7 +73,7 @@ export function keysOf(prefix: string): string[] {
 
 /** Drops all that is kept under a key that `is` says, at once. */
 export function forget(is: (key: string) => boolean) {
-  for (const key of [...due.keys()]) if (is(key)) keep(key, undefined);
+  for (const key of [...here.keys()]) if (is(key)) keep(key, undefined);
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith(KEPT) && is(key.slice(KEPT.length))) localStorage.removeItem(key);
   } catch {
@@ -76,15 +82,26 @@ export function forget(is: (key: string) => boolean) {
 }
 
 function flush() {
-  for (const [key, { value, timer }] of due) {
+  for (const [key, { value, timer }] of here) {
+    if (timer === undefined) continue;
     clearTimeout(timer);
     write(key, value);
   }
-  due.clear();
 }
 
 if (typeof window !== "undefined") {
   onPageAway(flush);
+  // Another window dropped it: it is gone here too. All of storage cleared (no key) isn't that.
+  addEventListener("storage", (e) => {
+    const { key, newValue } = e as StorageEvent;
+    if (!key?.startsWith(KEPT) || newValue !== null) return;
+    const own = here.get(key.slice(KEPT.length));
+    if (own && !waits(own)) here.delete(key.slice(KEPT.length));
+  });
+  // Back from the browser's back cache, it wasn't told what others dropped.
+  addEventListener("pageshow", (e) => {
+    if ((e as PageTransitionEvent).persisted) for (const [key, own] of here) if (!waits(own)) here.delete(key);
+  });
   try {
     const old = Date.now() - KEEP_DAYS * 86_400_000;
     for (let i = localStorage.length - 1; i >= 0; i--) {

@@ -34,7 +34,7 @@ import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, deviceHeaders, unstoppable } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { defaultCredentialsFile } from "aui-auth/cli";
-import { Refused, hostOrigin, personalSignIn, type Out } from "./host.ts";
+import { Refused, answerOf, hostOrigin, personalSignIn, type Out } from "./host.ts";
 import { signedInSite } from "./site.ts";
 
 const ROUTE = "/api/cloud/cli/agents";
@@ -48,16 +48,6 @@ const ID = /^as_[A-Za-z0-9_-]{22}$/;
 type Grant = { url: string; refresh: string; tokenEndpoint?: string; access?: string; expiresAt?: number };
 const grantsFile = () => join(configDir(), "agent-sessions.json");
 const grants = () => readJson<Record<string, Grant>>(grantsFile(), {});
-
-async function answerOf(host: string, res: Response): Promise<any> {
-  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
-  if (!res.ok) {
-    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`, res.status);
-  }
-  return answer;
-}
 
 /** Where `alto session` talks: the Alto site (`personal` false), or a personal host that runs agent sessions. */
 type Place = { host: string; personal: boolean };
@@ -193,14 +183,16 @@ async function refresh(key: string, id: string): Promise<string> {
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: "appos-cli", resource: g.url }),
     signal: AbortSignal.timeout(LOCK_STALE_MS - 2_000),
   });
-  const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string } | null;
+  const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: unknown; error_description?: unknown } | null;
   if (!res.ok || !out?.access_token || !out.refresh_token) {
     if (out?.error === "invalid_grant") {
       delete all[key];
       writeJson(grantsFile(), all);
       throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: ${connectHint(key, id)}`, res.status);
     }
-    throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`, res.status);
+    const code = typeof out?.error === "string" ? out.error : `http-${res.status}`;
+    const message = typeof out?.error_description === "string" ? out.error_description : `${origin} answered ${res.status}.`;
+    throw new Refused(code, message, res.status);
   }
   all[key] = { url: g.url, refresh: out.refresh_token, ...(g.tokenEndpoint && { tokenEndpoint: g.tokenEndpoint }), access: out.access_token, expiresAt: Date.now() + (out.expires_in ?? 3600) * 1000 };
   writeJson(grantsFile(), all);
@@ -251,7 +243,7 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
       return 0;
     }
     case "new": {
-      const { session } = (await call(at, "", "POST", pos[0] ? { name: pos.join(" ") } : {})) as { session: View };
+      const { session } = (await call(at, "", "POST", pos[0] ? { name: pos.join(" ") } : { tz: Intl.DateTimeFormat().resolvedOptions().timeZone })) as { session: View };
       io.out(json ? JSON.stringify({ session }) : `${line(session)}\n${at.personal ? `Open connections in it in Alto's Settings, under Agents; connect this machine: alto session connect ${session.id} --host ${host}` : `Open files in it: alto session open ${session.id} <address> [--as <alias>]`}`);
       return 0;
     }

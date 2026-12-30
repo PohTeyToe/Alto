@@ -104,9 +104,9 @@ const cacheFile = (endpoint: string) => join(configDir(), "mcp-tools", `${create
 type Listed = { tools: Tool[]; instructions?: string };
 
 /** A file's tools, and what its server says of itself (its MCP `instructions`), as last listed within TOOLS_KEPT_MS, else listed now (and kept). */
-async function toolsOf(file: McpFile, o: SpanOptions, fresh = false): Promise<Listed> {
+async function toolsOf(file: McpFile, o: SpanOptions): Promise<Listed> {
   const kept = readJson<{ at?: number; tools?: Tool[]; instructions?: string }>(cacheFile(file.endpoint), {});
-  if (!fresh && kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return { tools: kept.tools, ...(typeof kept.instructions === "string" && { instructions: kept.instructions }) };
+  if (kept.tools && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS) return { tools: kept.tools, ...(typeof kept.instructions === "string" && { instructions: kept.instructions }) };
   const client = await connect(file, o.caller, o.headers?.(file) ?? {});
   try {
     const tools: Tool[] = [];
@@ -145,9 +145,9 @@ async function partsOf(root: McpFile, tools: Tool[], o: SpanOptions, fresh = fal
   if (!lister) return undefined;
   const flag = lister._meta!["alto/files"] as string;
   const file = cacheFile(`${root.endpoint}#files`);
-  const kept = readJson<{ at?: number; files?: { name: string; url: string }[] }>(file, {});
+  const kept: { at?: number; files?: { name: string; url: string }[] } = fresh ? {} : readJson(file, {});
   // Kept a while, but never an empty list: a root that lists none yet may list some any moment.
-  let files = !fresh && kept.files?.length && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS ? kept.files : undefined;
+  let files = kept.files?.length && typeof kept.at === "number" && Date.now() - kept.at < TOOLS_KEPT_MS ? kept.files : undefined;
   if (!files) {
     const answer = await callOn(root, lister.name, {}, undefined, o);
     const listed = (answer.structuredContent as { files?: unknown } | undefined)?.files;
@@ -422,7 +422,7 @@ export async function runSpan(command: string, span: Span, given: readonly strin
     ...(!process.stdin.isTTY && {
       readStdin: async () => {
         let text = "";
-        for await (const chunk of process.stdin) text += chunk;
+        for await (const chunk of process.stdin.setEncoding("utf8")) text += chunk;
         return text;
       },
     }),

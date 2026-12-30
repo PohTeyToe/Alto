@@ -1,5 +1,6 @@
 // A repository's commits as Shiplog shows them: from GitHub's list (GET /repos/{owner}/{repo}/commits), who made each,
 // and the list for one person, newest or oldest first.
+import { cut } from "../../../packages/protocol/src/cut";
 
 /** One commit of GitHub's list, the fields Shiplog reads. `author` is the GitHub account, null when none matches the email. */
 export interface GithubCommit {
@@ -27,10 +28,10 @@ export const MAX_NAME = 200;
 
 /** Cut to what the index keeps: one commit with a longer subject or name would stop every sync at its batch. */
 export function fromGithub(c: GithubCommit): Commit {
-  const name = (c.commit.author?.name || c.author?.login || "unknown").slice(0, MAX_NAME);
+  const name = cut(c.commit.author?.name || c.author?.login || "unknown", MAX_NAME);
   return {
     sha: c.sha,
-    subject: c.commit.message.split("\n", 1)[0]!.slice(0, MAX_SUBJECT),
+    subject: cut(c.commit.message.split("\n", 1)[0]!, MAX_SUBJECT),
     person: c.author?.login.slice(0, MAX_NAME) ?? name,
     name,
     at: Date.parse(c.commit.committer?.date ?? c.commit.author?.date ?? "") || 0,

@@ -4,6 +4,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm, ConfirmButton, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "alto-ui";
 import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
+import { formatSize } from "alto-ui/files";
 import { AppWindow, Bot, CircleStop, Clock, Cloud, Cpu, FileCode, FlaskConical, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, Server, SquareTerminal, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { MODES, PLACES, type Place as RunsOn } from "../shared/craft";
@@ -13,7 +14,7 @@ import { MODE_ICONS, NewRun } from "./composer";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
 import { go, type Client } from "./place";
-import { baseLink, baseName, makerOf, size, took } from "./words";
+import { baseLink, baseName, makerOf, took } from "./words";
 
 /** A run's output (the transcript of its trace or log), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
@@ -266,7 +267,7 @@ function BaseLine({ base }: { base: RunBase }) {
 
 /** Where a build run and its convert run point at each other. */
 function Related({ run, runs }: { run: Run; runs: Run[] }) {
-  const made = run.from === undefined && !run.craft ? conversionOf(run, runs) : undefined;
+  const made = run.from === undefined && !run.craft ? (conversionOf(run, runs) ?? runs.find((r) => r.from === run.id)) : undefined;
   if (run.from === undefined && !made) return null;
   const link = "font-medium text-foreground underline decoration-foreground/20 underline-offset-2 hover:decoration-foreground/60";
   return (
@@ -276,13 +277,14 @@ function Related({ run, runs }: { run: Run; runs: Run[] }) {
         <span>
           {"Makes "}
           <a href={`/runs/${run.from}`} className={link}>{`run ${run.from}`}</a>
-          {` an Alto app${run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}`}
+          {` an Alto app${run.app ? `: ${run.app.name}, ${formatSize(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}`}
         </span>
       ) : (
         <span>
-          {"Made playable in "}
+          {made!.status === "failed" ? "Couldn't be made playable in " : "Made playable in "}
           <a href={`/runs/${made!.id}`} className={link}>{`run ${made!.id}`}</a>
           {made!.app ? `: ${made!.app.name}` : ""}
+          {made!.error && <span className="text-destructive">{`: ${made!.error}`}</span>}
         </span>
       )}
     </p>

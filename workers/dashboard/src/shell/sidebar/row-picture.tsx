@@ -32,7 +32,7 @@ export type IconOf = { key: string; icon?: string };
 export function IconPicture({ of, children }: { of?: IconOf; children: ReactNode }) {
   return (
     <div className="absolute inset-0 grid place-items-center overflow-hidden bg-muted text-ink-secondary [--icon:40px]">
-      {of && <AppGlow app={of} className="absolute inset-0 size-full object-cover scale-200 blur-2xl opacity-50" />}
+      {of && <AppGlow app={of} className="absolute inset-0 size-full object-cover scale-200 blur-2xl" />}
       <span className="relative grid">{children}</span>
     </div>
   );

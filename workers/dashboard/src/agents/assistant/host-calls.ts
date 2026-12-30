@@ -20,6 +20,7 @@ import { commandsNow, isOver, sendCommand, type Own, type Sent } from "../sessio
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
 import { endedOn, endSession, getSession, hideConversation, listHosts, onSessionsChanged, resumeOnHost, SessionError, startOnHost, type AgentbaseHostView, type HostSessionView } from "../sessions/session-client";
 import type { Asker } from "../../files/trash/delete-question";
+import { fromTable } from "alto-ui/from-table";
 
 export class CallError extends Error {
   constructor(
@@ -148,7 +149,7 @@ async function askInSheet(app: InstalledApp, h: AgentbaseHostView, shown: Pick<S
 
 async function start(app: InstalledApp, host: string, { harness, model, effort, message }: Extract<Call, { do: "start" }>["how"], over: AbortSignal, may: () => Promise<boolean>): Promise<{ thread: string }> {
   const { id: promptId, text } = wordsOf(message);
-  const provider = typeof harness === "string" && Object.hasOwn(PROVIDERS, harness) ? PROVIDERS[harness]! : undefined;
+  const provider = typeof harness === "string" ? fromTable(PROVIDERS, harness) : undefined;
   const choice = choiceOf(model, effort);
   const h = await writable(host);
   const why = provider ? cantStart(h, { provider, ...choice }) : "This agent can't be started from Alto yet.";
@@ -202,19 +203,19 @@ async function answered(session: string, host: string, sent: Sent, over: AbortSi
   }
 }
 
-/** Signs `own` for the agent of conversation `thread`, and waits until the computer has it. */
-async function command(host: string, thread: unknown, own: Own, over: AbortSignal): Promise<void> {
+/** Signs `what` for the agent of conversation `thread`, and waits until the computer has it. */
+async function command(host: string, thread: unknown, what: Own, over: AbortSignal): Promise<void> {
   const h = await writable(host);
   const s: HostSessionView | undefined = h.sessions.find((x) => typeof thread === "string" && x.conversation === thread);
   if (!s || s.state === "ended" || s.state === "error") throw new CallError("ended", "This conversation has ended.");
   const { kid, key } = await deviceCode();
   if (!h.hello!.devices?.includes(kid) && s.writer !== key) throw NOT_PAIRED(h);
   if (over.aborted) throw NO_ACCESS();
-  const now = await answered(s.id, host, await sendCommand(s.id, host, own), over);
+  const now = await answered(s.id, host, await sendCommand(s.id, host, what), over);
   if (now.answer?.state !== "refused") return;
   const { code, text } = now.answer.why;
   if (code === "begin-again") throw new CallError(code, `${h.name} lost its record of what you sent, so it takes nothing more until you start over with it: in Alto's Settings, open Agents, then this conversation, and press "Start over with it".`);
-  throw new CallError(Object.hasOwn(REFUSED, code) ? REFUSED[code] : code, `${h.name} didn't take it: ${text}.`);
+  throw new CallError(fromTable(REFUSED, code) ?? code, `${h.name} didn't take it: ${text}.`);
 }
 
 /** Takes conversation `thread`, whose agent has ended, out of what the app is given. It stays on the computer. */

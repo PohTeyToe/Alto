@@ -9,6 +9,7 @@ answerWith((key) => alto.files.openInApp(key));
 
 /** Where the pane is: Library, which is everything, Trash, or a folder on a host ("" is the host's top). */
 export type Place = { at: "library" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
+export type Host = FileIndex["hosts"][number];
 type FolderPlace = Extract<Place, { at: "folder" }>;
 
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */

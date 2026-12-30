@@ -84,7 +84,7 @@ import { AskField, type Asked } from "alto-ui/ask-field";
 import { Flag } from "alto-ui/flag";
 import { isBusy, useAssistant } from "alto-ui/assistant";
 import { setAssistantLook, useAssistantLook } from "alto-ui/assistant-look";
-import { commitFirst, composing } from "alto-ui/keys";
+import { commitFirst, composing, shortcutKey } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { nameMatch } from "alto-ui/find";
@@ -1125,8 +1125,8 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
             <ul>
               {info.apis.map((api) => (
                 <li key={api}>
-                  <span>{(Object.hasOwn(APIS, api) && APIS[api]?.[0]) || api}</span>
-                  <small>{(Object.hasOwn(APIS, api) && APIS[api]?.[1]) || "Declared in the app's manifest."}</small>
+                  <span>{APIS[api]?.[0] ?? api}</span>
+                  <small>{APIS[api]?.[1] ?? "Declared in the app's manifest."}</small>
                 </li>
               ))}
               {info.backend && (
@@ -1667,7 +1667,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     const key = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (e.key === "/") setCommands((open) => !open);
-      else if (e.key.toLowerCase() === "d" && !e.repeat) setDark(!isDark());
+      else if (shortcutKey(e) === "d" && !e.repeat) setDark(!isDark());
       else return;
       e.preventDefault();
     };
@@ -1973,7 +1973,15 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   /** What the page is called where a file of it is saved. */
   const named = state.title || "Untitled";
   /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
-  const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
+  const markdown = (title = named) => {
+    const front =
+      state.skill === null
+        ? ""
+        : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n`;
+    const heading = state.skill === null ? title : named;
+    const first = heading ? toText([{ kind: "h1", text: heading }]) + "\n\n" : "";
+    return front + first + toText(blocks);
+  };
   /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   const asks = !canEdit ? "read" : blank ? "blank" : chosen && !chosen.collapsed ? "selected" : "written";

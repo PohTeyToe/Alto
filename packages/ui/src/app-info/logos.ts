@@ -20,6 +20,7 @@ import rocicorp from "./logos/rocicorp.png";
 import uiSdk from "./logos/ui-sdk.png";
 import vercel from "./logos/vercel.png";
 import zod from "./logos/zod.png";
+import { fromTable } from "../text/from-table";
 
 /** By a package's scope or its whole name. */
 const LOGOS: Readonly<Record<string, string>> = {
@@ -54,5 +55,5 @@ const LOGOS: Readonly<Record<string, string>> = {
 };
 export const logoOf = (name: string): string | undefined => {
   const key = name.startsWith("@") ? name.split("/")[0]! : name;
-  return Object.hasOwn(LOGOS, key) ? LOGOS[key] : undefined;
+  return fromTable(LOGOS, key);
 };

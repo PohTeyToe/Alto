@@ -70,7 +70,7 @@
 import type { CloudExports } from "../../platform/rpc";
 import { randomId } from "../../b64";
 import { fail, json } from "../../answers";
-import { jsonBody } from "../../runtime/requests";
+import { jsonBody, zone } from "../../runtime/requests";
 import { log } from "../../platform/log";
 import { formatSecret } from "../../identity/oauth/oauth";
 import { DESKTOP_APP } from "../../../../packages/protocol/src/cloud-headers";
@@ -80,7 +80,7 @@ import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
 import { lineRoute } from "./assistant-line";
 import { isConversation, isSignature } from "./hidden";
-import { APPROVER_KEY, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, endedSession, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, endedSession, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, PLACE, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
@@ -88,8 +88,8 @@ const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
 /** A command's name, made by the page that signed it. */
 const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 
-/** The default name of a session: "Session, Dec 15". */
-const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
+/** The default name of a session: "Session, Dec 15", the day in the page's time zone (a CLI sends none). */
+const defaultName = (tz: unknown) => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone(tz) ?? "America/Los_Angeles" })}`;
 
 export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: CloudExports; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response> {
   const { exports, origin } = deps;
@@ -178,7 +178,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     }
     if (request.method === "POST") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
-      const name = cleanText(body?.name, 80) ?? defaultName();
+      const name = cleanText(body?.name, 80) ?? defaultName(body?.tz);
       // On one of their Agentbase hosts: checked, and the host online, before the session is made.
       // Or it goes on in a conversation that ended there (`resume`).
       const goesOn = body?.host === undefined || body.resume === undefined ? undefined : hostResumeOf(body);
@@ -330,7 +330,15 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const body = (await jsonBody(request)) as { command?: unknown; event?: unknown; data?: unknown; signature?: unknown } | null;
     const { command, event, data, signature } = body ?? {};
     if (typeof command !== "string" || !COMMAND_ID.test(command) || typeof event !== "string" || event.length > 40 || typeof signature !== "object" || !signature || JSON.stringify(body).length > COMMAND_MAX) return fail("bad-request", "Send { command, event, data, signature }.", 400);
-    const sent = await host.command(user, id, { command, event, data, signature });
+    const mark = event === PLACE ? crypto.randomUUID() : undefined;
+    if (mark !== undefined) {
+      const apart = await stub.setApart(user, mark).catch(() => undefined);
+      if (apart === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      if (!apart) return fail("no-session", "No such session, or it ended.", 404);
+      if (apart.shared.length) return fail("shared", `Others can open or write into ${apart.shared.join(", ")}. Close it in this session first.`, 409);
+    }
+    // One that isn't kept leaves the session apart: the first thing that is refused for it asks the host, which gives it back (leave).
+    const sent = await host.command(user, id, { command, event, data, signature }, mark);
     if (sent === "full") return fail("too-many", "Too much waits for this host already. Send it again once it is connected.", 409);
     return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
   }

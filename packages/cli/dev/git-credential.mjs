@@ -7,6 +7,7 @@ import { ReadStream, isatty } from "node:tty";
 import { unstoppable } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { DEFAULT_SITE, OLD_SITE } from "../src/site.ts";
+import { printable } from "../src/remote.ts";
 import { LOOPBACK_HOSTS, canOpenBrowser, openInBrowser, sameSecret } from "./loopback.mjs";
 import { mkdirPrivate, readJson, writePrivate } from "./private-files.mjs";
 
@@ -359,7 +360,7 @@ function pastedRedirect(back) {
     }
     if (!u || u.origin !== `http://127.0.0.1:${port}`) return console.error(`That isn't the address Alto sent your browser to (http://127.0.0.1:${port}/callback?…). Paste it again.`);
     const [status, text] = back.answer(u);
-    if (status !== 200 || !u.searchParams.get("code")) console.error(text);
+    if (status !== 200 || !u.searchParams.get("code")) console.error(printable(text));
   });
   input.on("error", () => {});
   return {
@@ -425,7 +426,7 @@ async function gitGet(cred, pinned) {
         const now = readEntry(target);
         if (now?.refresh_token !== e.refresh_token && fresh(now)) return now;
         if (now?.refresh_token === e.refresh_token) rmSync(target.file, { force: true });
-        console.error(`Alto: git's sign-in to ${target.resource} has ended (${t.description || t.error}).`);
+        console.error(printable(`Alto: git's sign-in to ${target.resource} has ended (${t.description || t.error}).`));
       }
       if (!owns()) throw new LostLock();
       e = await gitSignIn(target, as);
@@ -484,7 +485,7 @@ export async function gitCredential(action, opts) {
     else if (action === "erase") await gitErase(cred, pinned);
     // store: git hands over what worked; the tokens are kept already. Any other action is a newer git's, ignored.
   } catch (e) {
-    console.error(`Alto: ${e instanceof GitError ? e.message : `the git credential helper failed: ${e?.message ?? e}`}`);
+    console.error(printable(`Alto: ${e instanceof GitError ? e.message : `the git credential helper failed: ${e?.message ?? e}`}`));
     process.exit(1);
   }
 }

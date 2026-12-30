@@ -1,6 +1,6 @@
 import type { AgentSession } from "@alto-os/sdk";
 import { refusedAs } from "alto-ui/error-text";
-import { ChoiceField, Confirm, Switch } from "alto-ui/kit";
+import { ChoiceField, Confirm, Switch, TooLong } from "alto-ui/kit";
 import type { useOnce } from "alto-ui/once";
 import { useRef, useState } from "react";
 import { channelName, LIMITS, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread } from "../shared/community";
@@ -117,7 +117,7 @@ function CommunityDialog({ name: seenName, about: seenAbout, removed, onBack, se
   const [name, setName] = useState(was.name);
   const [about, setAbout] = useState(was.about);
   return (
-    <FormDialog title="Community settings" action="Save" ready={!!name.trim()} onClose={onClose} onSubmit={() => {
+    <FormDialog title="Community settings" action="Save" ready={!!name.trim() && [...about].length <= LIMITS.about} onClose={onClose} onSubmit={() => {
       const changes = { ...(name.trim() !== was.name && { name }), ...(about.trim() !== was.about && { about }) };
       return Object.keys(changes).length ? save(send.communityEdit(changes, saw(base.v))) : Promise.resolve(true);
     }}>
@@ -130,8 +130,9 @@ function CommunityDialog({ name: seenName, about: seenAbout, removed, onBack, se
       <label className="panel-named">
         <span>About</span>
         <span className="field">
-          <textarea rows={3} maxLength={LIMITS.about} placeholder="What this community is for" value={about} onChange={(e) => setAbout(e.target.value)} />
+          <textarea rows={3} placeholder="What this community is for" value={about} onChange={(e) => setAbout(e.target.value)} />
         </span>
+        <TooLong length={[...about].length} most={LIMITS.about} to="save it" />
       </label>
       {Object.keys(removed).length > 0 && (
         <section className="panel-named" aria-label="Removed">

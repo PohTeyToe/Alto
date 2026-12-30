@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { build, defineConfig, type Connect, type Plugin } from "vite";
 import { altoUiFonts } from "alto-ui/vite";
 import { handleApi } from "./api.ts";
+import { sealedHost } from "./src/config.ts";
+import { seal } from "./src/sealed.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
@@ -36,7 +38,14 @@ function sandboxApi(): Plugin {
   };
   return {
     name: "alto-sandbox-api",
-    configurePreviewServer: (server) => void server.middlewares.use(middleware),
+    configurePreviewServer: (server) => {
+      // As worker.ts does for a sealed copy's address, on every answer.
+      server.middlewares.use((req, res, next) => {
+        if (sealedHost((req.headers.host ?? "").split(":")[0])) for (const [name, value] of seal(new Headers(), true)) res.setHeader(name, value);
+        next();
+      });
+      server.middlewares.use(middleware);
+    },
   };
 }
 

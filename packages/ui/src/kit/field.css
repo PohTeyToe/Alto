@@ -67,3 +67,12 @@
 .label:has(button:not(:disabled)) {
   cursor: pointer;
 }
+/* What a field says once there is too much in it: under it, or at the foot of one that floats, on a line of its own. */
+.too-long {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--danger-ink);
+  font-size: 12px;
+  line-height: 16px;
+  text-wrap: pretty;
+}

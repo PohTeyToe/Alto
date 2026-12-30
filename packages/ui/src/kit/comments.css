@@ -99,6 +99,7 @@
 .talk-field {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px;
   min-width: 0;
@@ -108,11 +109,14 @@
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .talk-field > textarea {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   padding: 3px 0;
   color: var(--ink);
   resize: none;
+}
+.talk-field > .too-long {
+  padding: 0 8px 4px 0;
 }
 .talk-field > .send {
   width: 24px;

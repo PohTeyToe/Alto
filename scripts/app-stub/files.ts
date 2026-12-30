@@ -5,6 +5,7 @@
 // editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, two drafts, what of it all is on Home, and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../../packages/sdk/src/index.ts";
+import type { FileUpload } from "../../packages/sdk/src/page/files.ts";
 import { LIMIT_PRESETS, formatLimit, type SpendLimit } from "../../packages/ai/src/limits.ts";
 import type { AppConnection, AppPermission, AppTool } from "alto-ui/app-info/says";
 
@@ -33,6 +34,72 @@ const leave = { drop: "leave" };
 const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Planning" : "Write", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, ...(name === "Board" ? { noExport: true as const } : {}), sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
+
+const limitChoice = (limit: SpendLimit) => ({ limit, label: formatLimit(limit) });
+const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit." };
+
+type StubApp = {
+  listing: ReturnType<typeof listed>;
+  tools?: AppTool[];
+  permissions?: AppPermission[];
+  connections?: AppConnection[];
+  dependencies?: { name: string; version: string }[];
+};
+const apps: StubApp[] = [
+  {
+    listing: listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
+    permissions: [
+      { cap: "github", name: "GitHub", detail: "Alto makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.", state: "unread" },
+    ],
+    connections: [
+      { kind: "github", name: "GitHub", detail: "@simon" },
+      { kind: "server", name: "Team tracker", detail: "mcp.example.com" },
+      { kind: "site", name: "api.example.com", detail: "Website" },
+    ],
+    dependencies: [{ name: "react", version: "19.3.1" }],
+  },
+  {
+    listing: listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),
+    tools: [
+      { name: "read", description: "The document's title and its blocks, in order.", does: "reads" },
+      { name: "edit", description: "Changes the document. put: blocks that are new or changed, whole." },
+      { name: "wait_for_events", description: "Waits until one of this server's events happens." },
+    ],
+    permissions: [
+      { ...AI, state: "granted", spend: { ...limitChoice(20), spent: "$0.42", choices: [...LIMIT_PRESETS, null].map(limitChoice) } },
+      { cap: "notifications", name: "Notifications", detail: "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name.", state: "asks" },
+    ],
+    connections: [{ kind: "app", name: "Board", detail: "Shown inside it", key: "app:board" }],
+    dependencies: [
+      { name: "@alto-os/sdk", version: "0.0.9" },
+      { name: "alto-ui", version: "0.0.1" },
+      { name: "react", version: "19.3.1" },
+      { name: "react-dom", version: "19.3.1" },
+    ],
+  },
+  { listing: listed("Markdown", "Plain Markdown files, with a preview beside the text.", 12, "0.0.9"), dependencies: [] },
+  { listing: listed("Notes", "Short notes kept on this device.", 3, "0.0.4") },
+  {
+    listing: listed("Slides", "Decks written as text and shown as slides.", 0.1, "0.0.22"),
+    tools: [
+      { name: "read", description: "The deck's Markdown, its revision, each slide's number (1 is the first) and first heading.", does: "reads" },
+      { name: "write", description: "Replaces the whole deck, up to 200000 characters.", does: "destroys" },
+      { name: "set_slide", description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide." },
+      { name: "add_slide", description: "Adds a slide after slide `after` (0 puts it first; left out, it goes last)." },
+      { name: "move_slide", description: "Moves a slide to another place, by its number." },
+      { name: "set_theme", description: "Changes how every slide looks." },
+      { name: "remove_slide", description: "Removes a slide, by its number (1 is the first) and the rev read answered for that slide.", does: "destroys" },
+    ],
+    permissions: [{ ...AI, state: "denied" }],
+  },
+];
+
+const byApp = <K extends keyof StubApp>(key: K) =>
+  Object.fromEntries(apps.filter((a) => Object.hasOwn(a, key)).map((a) => [a.listing.key, a[key]] as const));
+const TOOLS = byApp("tools");
+const permissions = byApp("permissions");
+const connections = byApp("connections");
+const dependencies = byApp("dependencies");
 
 const features = {
   newApp: true,
@@ -67,13 +134,7 @@ const index: FileIndex & typeof features & {
   favorites: ["folder:cloud:work", "file:cloud-roadmap"],
   // With ?guest in the address, nobody is signed in.
   ...(guest ? { account: null } : { account: { name: "Simon Reed", host: "cloud" } }),
-  apps: [
-    listed("Board", "A board of cards in columns, live for everyone on it.", 40, "0.0.31"),
-    listed("Docs", "Documents people and their agents write together.", 12, "0.0.18"),
-    listed("Markdown", "Plain Markdown files, with a preview beside the text.", 12, "0.0.9"),
-    listed("Notes", "Short notes kept on this device.", 3, "0.0.4"),
-    listed("Slides", "Decks written as text and shown as slides.", 0.1, "0.0.22"),
-  ],
+  apps: apps.map((a) => a.listing),
   hosts: [
     { id: "device", label: "This device" },
     // `looks`: it keeps a folder's color and icon (in no SDK type yet).
@@ -101,61 +162,11 @@ let made = 0;
 
 /** Browse's New › Location: in Alto it goes to that server's sign-in; here the server is just there, with nothing on it. */
 const { openInApp } = alto.files;
-/** What the apps here give agents to do, as their builds list it. Notes gives them nothing. */
-const TOOLS: Record<string, AppTool[]> = {
-  "app:docs": [
-    { name: "read", description: "The document's title and its blocks, in order.", does: "reads" },
-    { name: "edit", description: "Changes the document. put: blocks that are new or changed, whole." },
-    { name: "wait_for_events", description: "Waits until one of this server's events happens." },
-  ],
-  "app:slides": [
-    { name: "read", description: "The deck's Markdown, its revision, each slide's number (1 is the first) and first heading.", does: "reads" },
-    { name: "write", description: "Replaces the whole deck, up to 200000 characters.", does: "destroys" },
-    { name: "set_slide", description: "Replaces one slide's Markdown, by its number (1 is the first) and the rev read answered for that slide." },
-    { name: "add_slide", description: "Adds a slide after slide `after` (0 puts it first; left out, it goes last)." },
-    { name: "move_slide", description: "Moves a slide to another place, by its number." },
-    { name: "set_theme", description: "Changes how every slide looks." },
-    { name: "remove_slide", description: "Removes a slide, by its number (1 is the first) and the rev read answered for that slide.", does: "destroys" },
-  ],
-};
 /** How each app gets its updates: Docs has one to install, Board's last check failed, Notes was made here and gets none. */
 const updates: Record<string, { mode?: string; status?: string; error?: string; available?: string; lastCheck?: number; updated?: { to: string; from?: string; at: number }; feed?: string; channel?: string; channels?: string[] }> = Object.fromEntries(
   index.apps.map((a) => [a.key, a.name === "Notes" ? {} : { mode: a.name === "Docs" ? "ask" : "auto", lastCheck: now - 2 * HOUR, channel: "stable", channels: a.name === "Docs" ? ["stable", "beta"] : ["stable"], feed: `https://alto-os.com/apps/${a.name.toLowerCase()}/feed.json`, ...(a.name === "Docs" ? { available: "0.0.19 (19)", status: "Update available: 0.0.19 (19)." } : { updated: { from: "0.0.8 (8)", to: `${a.version}`, at: now - 3 * DAY } }) }]),
 );
 updates["app:board"] = { ...updates["app:board"], status: "Couldn't reach example.com.", error: "Couldn't reach example.com." };
-const limitChoice = (limit: SpendLimit) => ({ limit, label: formatLimit(limit) });
-/** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
-const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to about the daily limit you set. Alto estimates the cost, and each app has its own limit." };
-const permissions: Record<string, AppPermission[]> = {
-  "app:docs": [
-    { ...AI, state: "granted", spend: { ...limitChoice(20), spent: "$0.42", choices: [...LIMIT_PRESETS, null].map(limitChoice) } },
-    { cap: "notifications", name: "Notifications", detail: "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name.", state: "asks" },
-  ],
-  "app:slides": [{ ...AI, state: "denied" }],
-  "app:board": [
-    { cap: "github", name: "GitHub", detail: "Alto makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.", state: "unread" },
-  ],
-};
-/** What each app uses outside itself: Docs shows Board, and Board has an account, a server and a website. */
-const connections: Record<string, AppConnection[]> = {
-  "app:docs": [{ kind: "app", name: "Board", detail: "Shown inside it", key: "app:board" }],
-  "app:board": [
-    { kind: "github", name: "GitHub", detail: "@simon" },
-    { kind: "server", name: "Team tracker", detail: "mcp.example.com" },
-    { kind: "site", name: "api.example.com", detail: "Website" },
-  ],
-};
-/** What each app is built with: Notes has no list, as a build from before they had one. */
-const dependencies: Record<string, { name: string; version: string }[]> = {
-  "app:docs": [
-    { name: "@alto-os/sdk", version: "0.0.9" },
-    { name: "alto-ui", version: "0.0.1" },
-    { name: "react", version: "19.3.1" },
-    { name: "react-dom", version: "19.3.1" },
-  ],
-  "app:board": [{ name: "react", version: "19.3.1" }],
-  "app:markdown": [],
-};
 /** The build of an app here, as its sandbox shows it. Docs keeps its files in the cloud, so its copy is a file there, for someone signed in; Board has none to try. */
 const codeOf = (key: string) => {
   const { name, description, version } = index.apps.find((a) => a.key === key)!;
@@ -171,8 +182,7 @@ const codeOf = (key: string) => {
 };
 /** Files on their way here, and how much of each is. They stay in this page: only their names are kept. */
 const going = new Map<string, { share: number; stopped?: true }>();
-type Upload = { upload: string; file: File; host: string; folder: string };
-async function take({ upload, file, host, folder }: Upload) {
+async function take({ upload, file, host, folder }: FileUpload) {
   const now: { share: number; stopped?: true } = { share: 0 };
   going.set(upload, now);
   if (!file.size) throw new CloudError("empty", `${file.name} is empty.`);
@@ -188,14 +198,15 @@ async function take({ upload, file, host, folder }: Upload) {
   index.files.push({ key, title, app: { ...app(markdown ? "Markdown" : "Preview"), ext: markdown ? "md" : "preview" }, ...cloud, role: "owner", at: Date.now(), size: file.size, ...(folder ? { folder } : {}) } as IndexedFile);
   return { key };
 }
-(alto.files.openInApp as (key: string | Upload) => Promise<unknown>) = async (key) => {
+(alto.files.openInApp as (key: string | FileUpload) => Promise<unknown>) = async (key) => {
   if (typeof key === "object") return await take(key);
-  if (key.startsWith("uploading:")) return { share: going.get(key.slice("uploading:".length))?.share ?? 0 };
-  if (key.startsWith("stop-upload:")) return void (going.get(key.slice("stop-upload:".length))!.stopped = true);
+  const argument = () => key.slice(key.indexOf(":") + 1);
+  if (key.startsWith("uploading:")) return { share: going.get(argument())?.share ?? 0 };
+  if (key.startsWith("stop-upload:")) return void (going.get(argument())!.stopped = true);
   if (key.startsWith("sandbox:")) return key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true };
   if (key.startsWith("code:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return codeOf(key.slice("code:".length));
+    return codeOf(argument());
   }
   // Mail's doesn't check out.
   if (key.startsWith("publisher:")) {
@@ -204,11 +215,11 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (key.startsWith("dependencies:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { dependencies: dependencies[key.slice("dependencies:".length)] };
+    return { dependencies: dependencies[argument()] };
   }
   if (key.startsWith("connections:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { connections: connections[key.slice("connections:".length)] ?? [] };
+    return { connections: connections[argument()] ?? [] };
   }
   const permission = /^permissions:(?:read|brief|(off|ask|limit)=([^:]+)):(.+)$/.exec(key);
   if (permission) {
@@ -242,7 +253,7 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (key.startsWith("tools:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] };
+    return { tools: TOOLS[argument()] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] };
   }
   const favorite = /^(un)?favorite:(.+)$/.exec(key);
   if (favorite) {
@@ -251,24 +262,24 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   // Alto asks first; here it is a yes.
   if (key.startsWith("leave:")) {
-    const f = fileOf(key.slice("leave:".length));
+    const f = fileOf(argument());
     index.files = index.files.filter((x) => x !== f);
     return;
   }
   if (key.startsWith("remove:")) {
-    index.apps = index.apps.filter((a) => a.key !== key.slice("remove:".length));
+    index.apps = index.apps.filter((a) => a.key !== argument());
     return;
   }
   // Alto saves it and says so; here nothing is saved.
   if (key.startsWith("download:")) return;
   if (key.startsWith("drop:")) {
-    const keys = JSON.parse(key.slice("drop:".length)) as string[];
+    const keys = JSON.parse(argument()) as string[];
     index.apps = index.apps.filter((a) => !keys.includes(a.key));
     for (const f of index.files.filter((x) => keys.includes(x.key))) await alto.files.delete(f.key);
     return;
   }
   if (key.startsWith("fork:")) {
-    const of = index.apps.find((a) => a.key === key.slice("fork:".length))!;
+    const of = index.apps.find((a) => a.key === argument())!;
     index.apps.push({ ...of, key: `${of.key}-fork-${++made}`, did: `did:key:zStubFork${made}`, name: `${of.name} fork`, by: "Made on this device", added: Date.now() });
     return;
   }
@@ -288,7 +299,7 @@ async function take({ upload, file, host, folder }: Upload) {
   }
   if (!key.startsWith("location:")) return openInApp(key);
   await new Promise((r) => setTimeout(r, 400));
-  const id = key.slice("location:".length);
+  const id = argument();
   if (!/^[\w-]+(\.[\w-]+)+(:\d+)?$/.test(id)) throw new Error("Type the server's address, like home.example.com.");
   if (index.hosts.some((h) => h.id === id)) throw new Error(`${id} is already one of your locations.`);
   index.hosts.push({ id, label: id });

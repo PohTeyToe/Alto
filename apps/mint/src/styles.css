@@ -1,2 +1,247 @@
-/* The look is Alto's (packages/ui): nomOS's and the Board's tokens, type and components. */
-@import "alto-ui/styles.css";
+/* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Mint's own. */
+@import "alto-ui/kit.css";
+
+/* A page that scrolls under the bar, and fades before it reaches the pills. What is in it is on the page itself, in no card. */
+.page {
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 72px max(20px, calc(50% - 440px)) 64px;
+  -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
+  mask-image: linear-gradient(transparent 16px, #000 60px);
+}
+.page .alone {
+  height: calc(100dvh - 136px);
+}
+.bar h1 {
+  margin: 0;
+  font: inherit;
+  font-weight: 500;
+}
+/* What is in a pill has its corners. */
+.pill:is(.tabs, .add) {
+  flex: none;
+  padding: 0 2px;
+}
+.tabs :is(.doctab, .doctab > [role="tab"]) {
+  border-radius: 999px;
+}
+/* A phone has room for the tabs' words alone. */
+@media (max-width: 480px) {
+  .bar h1 {
+    padding: 0 6px;
+  }
+  .bar h1 > span,
+  .add span {
+    display: none;
+  }
+  .add > .tb {
+    padding: 0 6px;
+  }
+}
+
+.small {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.words-waiting {
+  display: grid;
+  gap: 8px;
+}
+
+/* An app's first letter, in place of the icon it has in Alto. */
+.app-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: light-dark(oklch(0.95 0.03 var(--hue)), oklch(0.33 0.05 var(--hue)));
+  color: light-dark(oklch(0.45 0.12 var(--hue)), oklch(0.86 0.08 var(--hue)));
+  font-size: 15px;
+  font-weight: 500;
+}
+.app-tile.is-cover {
+  width: 100%;
+  height: 144px;
+  border-radius: 12px;
+  font-size: 32px;
+}
+
+/* An app, and its builds under it, in line with its name. */
+.apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app + .app {
+  border-top: 1px solid var(--line);
+}
+.app > .list-row {
+  margin-block: 4px;
+}
+.app .list-open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app > .list-row > svg {
+  transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.app[data-open] > .list-row > svg {
+  transform: rotate(180deg);
+}
+.app-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 0 10px 48px;
+}
+.builds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.build {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 6px 0;
+}
+.build > .outline-btn {
+  flex: none;
+  height: 32px;
+}
+.build-words {
+  flex: 1;
+  min-width: 0;
+  margin-inline-end: 8px;
+}
+.build-words > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.build-words > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.build-words strong {
+  font-weight: 500;
+}
+.build-words > p:last-child {
+  color: var(--ink-2);
+}
+.show-all {
+  justify-self: start;
+  margin-inline-start: -10px;
+  color: var(--ink-2);
+}
+@media (max-width: 480px) {
+  .app-in {
+    padding-inline-start: 0;
+  }
+}
+
+/* The store as visitors see it. */
+.front > header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.front > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.front :is(h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.front h3 {
+  font: 500 20px/26px var(--font);
+}
+.front p {
+  color: var(--ink-2);
+}
+.front-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--press);
+  font-size: 21px;
+  font-weight: 500;
+}
+.front > ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 16px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 480px) {
+  .front > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.front li {
+  min-width: 0;
+}
+.front li > :nth-child(2) {
+  display: grid;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.front > .front-none {
+  display: grid;
+  place-content: center;
+  min-height: 200px;
+  text-align: center;
+}
+
+/* Making the store, and the commands that fill it. */
+.make {
+  display: grid;
+  gap: 16px;
+  max-width: 480px;
+  margin: 8vh auto 0;
+  padding: 20px;
+}
+.make > header > h2 {
+  margin: 0;
+  font: 500 16px/22px var(--font);
+}
+.make > header > p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.make > form {
+  display: grid;
+  justify-items: end;
+  gap: 16px;
+}
+.make > form > .field-named {
+  width: 100%;
+}
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.steps .code-block > pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

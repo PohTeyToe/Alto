@@ -9,6 +9,7 @@ import type { AppSummary } from "../apps/records/model";
 import { useAccount } from "../account/session";
 import { appBytes } from "../apps/bundles/bytes";
 import { signIn } from "../account/sign-in/sign-in";
+import { canSaveKey } from "../apps/install/signing";
 import { publicHeritage } from "../apps/install/heritage";
 import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";
@@ -18,7 +19,7 @@ import { Skeleton } from "../components/skeleton-reveal";
 import { appFieldError, sheetLook } from "../components/looks";
 import { useCloudSignIn } from "../account/identity/host-accounts";
 import { CLOUD_NAME } from "../../../../packages/protocol/src/live-workers";
-import { publishApp, publishing, unpublishApp } from "./publishing";
+import { publishApp, publishedHere, publishing, unpublishApp } from "./publishing";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -28,7 +29,7 @@ const hint = "mt-1.5 mx-3.5 mb-0 text-ui leading-ui text-muted-foreground";
 
 type Doing = "publish" | "unpublish";
 
-export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, "id" | "name" | "publishedAs">; onClose: () => void }) {
+export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, "id" | "name" | "bundleId" | "publishedAs" | "publishing">; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const signedOut = useAccount().status === "signed-out";
   const { named, signInLabel } = useCloudSignIn();
@@ -39,6 +40,8 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
   const [done, setDone] = useState<string>();
   const [error, setError] = useState<string>();
   const [asking, setAsking] = useState(false);
+  const [savable, setSavable] = useState(false);
+  useEffect(() => void canSaveKey(app.bundleId).then(setSavable, () => {}), [app.bundleId]);
 
   useEffect(() => {
     if (signedOut) return;
@@ -50,7 +53,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
     return () => void (gone = true);
   }, [signedOut]);
 
-  const mine = state?.apps.find((a) => as.includes(a.did));
+  const mine = state && publishedHere(state.apps, { publishedAs: as, publishing: app.publishing });
   const { said, copy } = useCopy(mine?.page ?? "");
   // Their name is asked for once: not when it is on alto.town already.
   const asksName = !!state && (!state.confirmed || state.keptBack);
@@ -189,7 +192,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
         <ul className={points}>
           <li>Anyone can see it, get it and read its code, until you take it down.</li>
           <li>It starts empty: none of your files go with it.</li>
-          <li>Later changes go out only when you publish again, from this browser.</li>
+          <li>Later changes go out only when you publish again, from this browser{savable && " or one with the app's release key"}.</li>
         </ul>
         {asksName ? (
           <div className="mt-5">

@@ -9,6 +9,7 @@
 //      { type: "riff:embed-failed", error } back. A later riff:embed replaces it.
 // Only the parent window, on its own origin, is heard and answered. Any site
 // may embed this: it only ever shows what that site itself sent.
+import { cut } from "../../../packages/protocol/src/cut.ts";
 import { z } from "zod";
 import { DEFAULT_SPEAKER_NAME, type Segment, type Subject, type TimelineEntry } from "../shared/protocol.ts";
 import { subjectsFromFile } from "../shared/timeline.ts";
@@ -64,9 +65,9 @@ export function readEmbedMessage(data: unknown): EmbeddedSession | "invalid" | n
   }
   const transcript = body.data.segments.map((s, i) => ({ ...s, id: s.id ?? String(i) }));
   const end = Math.max(0, ...transcript.map((s) => s.end));
-  const speakerName = body.data.speakerName?.trim().slice(0, 60);
+  const speakerName = cut(body.data.speakerName ?? "", 60);
   return {
-    title: body.data.title.trim().slice(0, 120) || "Untitled",
+    title: cut(body.data.title.trim(), 120) || "Untitled",
     speakerName: speakerName || DEFAULT_SPEAKER_NAME,
     transcript,
     subjects: subjectsFromFile(file, end),

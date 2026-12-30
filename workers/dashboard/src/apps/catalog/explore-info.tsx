@@ -14,6 +14,7 @@ import { extOf } from "../../components/file-name";
 import { usePictureOf } from "../../components/icon-set";
 import { formatSize } from "alto-ui/files";
 import { SkeletonReveal } from "alto-ui/kit";
+import { fromTable } from "alto-ui/from-table";
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
 import type { App } from "../../../explore/app-details";
 import { picture } from "../../../explore/picture";
@@ -95,7 +96,7 @@ const ofRow = ({ did, name, icon, publisher, description, category, soon }: App)
   by: `by ${publisher}`,
   ...(icon ? { icon } : {}),
   description,
-  category: Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : OTHER_CATEGORY,
+  category: fromTable(CATEGORIES, category) ?? OTHER_CATEGORY,
   away: true,
   ...(soon ? { soon: true as const } : {}),
 });
@@ -256,7 +257,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
               meta={
                 <>
                   {listed?.needs && <Fact name="Needs">{sentence(listed.needs)}</Fact>}
-                  {!said && listed?.apis && <Fact name="May use">{listed.apis.map((api) => (Object.hasOwn(USES, api) ? USES[api] : api)).join(", ") || "Nothing"}</Fact>}
+                  {!said && listed?.apis && <Fact name="May use">{listed.apis.map((api) => fromTable(USES, api) ?? api).join(", ") || "Nothing"}</Fact>}
                 </>
               }
               open={!app.away ? () => void launch(app.key.slice("app:".length)) : said ? () => void openOther(app.key).then(goFromHere(), failed) : undefined}

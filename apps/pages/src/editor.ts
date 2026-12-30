@@ -21,7 +21,7 @@ import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, Lis
 import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, HIGHLIGHT, INLINE_CODE, ITALIC_STAR, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, STRIKETHROUGH, UNORDERED_LIST, type ElementTransformer } from "@lexical/markdown";
 import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
 import { $patchStyleText } from "@lexical/selection";
-import { composing } from "alto-ui/keys";
+import { composing, shortcutKey } from "alto-ui/keys";
 import { carryCaret } from "alto-ui/lay-blocks";
 import {
   $addUpdateTag,
@@ -1259,7 +1259,7 @@ export class Editor {
       this.#editor.focus();
       return true;
     }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") return this.choose(this.blocks.map((b) => b.id)), true;
+    if ((e.metaKey || e.ctrlKey) && shortcutKey(e) === "a") return this.choose(this.blocks.map((b) => b.id)), true;
     // Nothing is typed over them; the keys that copy and cut go on to their own events.
     return !(e.metaKey || e.ctrlKey) && e.key.length === 1;
   }
@@ -1401,7 +1401,7 @@ export class Editor {
     if (!this.#editable) return;
     if (this.picks.length) return this.#pickedKey(e) ? take() : undefined;
     const mod = e.metaKey || e.ctrlKey;
-    const key = e.key.toLowerCase();
+    const key = shortcutKey(e);
     if (mod && e.altKey && /^Digit[0-3]$/.test(e.code)) return take(() => this.turn((["text", "h1", "h2", "h3"] as const)[Number(e.code.slice(5))]!));
     if (mod && e.shiftKey && /^Digit[789]$/.test(e.code)) return take(() => this.turn(({ 7: "number", 8: "bullet", 9: "todo" } as const)[e.code.slice(5) as "7"]!, undefined, true));
     if (mod && !e.altKey) {
@@ -1474,13 +1474,13 @@ export class Editor {
     const picked = this.blocks.filter((b) => chosen.has(b.id));
     e.preventDefault();
     e.stopImmediatePropagation();
-    e.clipboardData.setData("text/plain", toText(picked));
     // Lexical closes gaps in list depth when it draws a page. Keep the file's indent for untouched rows.
     const { blocks } = this.#opts.page();
     const rows = picked.map((b) => {
       const indent = blocks[b.id]?.indent;
       return indent && indent !== b.indent && this.#from.has(b.id) ? { ...b, indent } : b;
     });
+    e.clipboardData.setData("text/plain", toText(rows));
     e.clipboardData.setData("text/html", toHtml(rows));
     if (!cutting) return;
     this.choose([]);

@@ -2,7 +2,7 @@
 import { Add01Icon, ArchiveIcon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIcon, Delete02Icon, Link01Icon, LinkSquare02Icon, StopCircleIcon, Unlink01Icon } from "@hugeicons/core-free-icons";
 import { alto, type AgentSession } from "@alto-os/sdk";
 import { commitFirst, composing } from "alto-ui/keys";
-import { Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, useNarrow } from "alto-ui/kit";
+import { Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, TooLong, useNarrow } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { usePanels } from "alto-ui/kit/panels";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -201,9 +201,11 @@ export function ThreadView({ thread, messages, box: { text, sending }, onType, e
     end.current?.scrollIntoView({ block: "end" });
   }, [messages.length, state, ended]);
 
+  const { length } = [...text];
+  const long = length > MAX_CHARS;
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    onSend();
+    if (!long) onSend();
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) submit(e);
@@ -256,9 +258,10 @@ export function ThreadView({ thread, messages, box: { text, sending }, onType, e
         </div>
       ) : canEdit && (
         <form className="field composer" aria-label="Write" onSubmit={submit}>
-          <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} />
+          <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} />
           <SessionMenu thread={thread} pick={pick} state={state} ending={ending} />
-          <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim() || sending} />
+          <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim() || sending || long} />
+          <TooLong length={length} most={MAX_CHARS} />
         </form>
       )}
     </div>

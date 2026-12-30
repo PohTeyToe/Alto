@@ -21,4 +21,4 @@ const REPLACED: Record<string, SharedModel> = {
   "openai/gpt-5-mini": "openai/gpt-6-luna",
 };
 /** The model a kept pick asks today. */
-export const modelNow = (id: string): string => REPLACED[id] ?? id;
+export const modelNow = (id: string): string => (Object.hasOwn(REPLACED, id) ? REPLACED[id]! : id);

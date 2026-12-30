@@ -1,5 +1,6 @@
 // How a Docs page is named: its route from its file, and a heading's id. Plain, so a Node script
 // (the one that checks links to the pages) reads them as the page does.
+import { fromTable } from "alto-ui/from-table";
 
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
 export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
@@ -23,7 +24,7 @@ const RENAMED: Readonly<Record<string, string>> = {
   "host-services": "shell-services",
   "host-options": "embed-options",
 };
-export const slugNow = (slug: string): string => (Object.hasOwn(RENAMED, slug) ? RENAMED[slug]! : slug);
+export const slugNow = (slug: string): string => fromTable(RENAMED, slug) ?? slug;
 
 export const REFERENCE_SLUG = "spec";
 

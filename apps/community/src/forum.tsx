@@ -1,11 +1,11 @@
 // A forum channel: its posts as rows in a card, the most recently active or the newest first, narrowed by tag; and the
 // dialogs that make a post, or name a thread and tag a post. A post opens beside the channel, as every thread does.
 import { Clock01Icon, FlashIcon, SquareLock01Icon } from "@hugeicons/core-free-icons";
-import { Icon, Segments } from "alto-ui/kit";
+import { Icon, Segments, TooLong } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { useEffect, useRef, useState } from "react";
 import { LIMITS, type Channel, type Thread } from "../shared/community";
-import { FormDialog } from "./form";
+import { FormDialog, TagPicker } from "./form";
 import { unsent } from "./unsent";
 import { useMentionPicker, type Mentionable } from "./mentions";
 
@@ -104,19 +104,6 @@ export function TagList({ thread, tags }: { thread: Thread; tags: string[] }) {
   );
 }
 
-export function TagPicker({ tags, picked, onPick, label }: { tags: string[]; picked: string[]; onPick: (tags: string[]) => void; label: string }) {
-  if (!tags.length) return null;
-  return (
-    <div className="post-tags" role="group" aria-label={label}>
-      {tags.map((t) => (
-        <button key={t} type="button" className="tag" aria-pressed={picked.includes(t)} onClick={() => onPick(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])}>
-          {t}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Makes a post in a forum. One that fails keeps what was written, and trying again never makes two. */
 export function PostDialog({ channel, mentionable, onPost, onClose }: { channel: Channel; mentionable: Mentionable[]; onPost: (dialog: string, title: string, tags: string[], text: string) => Promise<boolean>; onClose: () => void }) {
   const dialog = useRef(crypto.randomUUID()).current;
@@ -124,6 +111,7 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
+  const { length } = [...text];
   const mention = useMentionPicker(box, text, setText, mentionable);
   // It stays when this only goes as its forum does, which takes it (useSend).
   useEffect(() => unsent.type("post", channel.id, [title, text].filter((t) => t.trim()).join("\n")), [title, text]);
@@ -132,7 +120,7 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
     onClose();
   };
   return (
-    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={close} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
+    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim() && length <= LIMITS.chars} onClose={close} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
       <label className="panel-named">
         <span>Title</span>
         <span className="field">
@@ -148,8 +136,9 @@ export function PostDialog({ channel, mentionable, onPost, onClose }: { channel:
       <label className="panel-named">
         <span>Message</span>
         <span className="field">
-          <textarea ref={box} rows={6} maxLength={LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={mention.onKey} {...mention.props} />
+          <textarea ref={box} rows={6} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={mention.onKey} {...mention.props} />
         </span>
+        <TooLong length={length} most={LIMITS.chars} to="post it" />
       </label>
       {mention.list}
     </FormDialog>

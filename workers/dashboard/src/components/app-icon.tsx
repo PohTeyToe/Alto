@@ -62,8 +62,8 @@ export function AppIcon({
   );
 }
 
-/** An app's icon blurred by `className` into a glow behind what it is of. */
+/** An app's icon blurred by `className` into a glow behind what it is of: a hint of its colors, never as strong as the icon. */
 export function AppGlow({ app, className }: { app: { key: string; icon?: string }; className: string }) {
   const picture = usePictureOf()(app.key, app.icon);
-  return picture ? <img className={className} src={picture} alt="" draggable={false} /> : null;
+  return picture ? <img className={`${className} opacity-15`} src={picture} alt="" draggable={false} /> : null;
 }

@@ -6,7 +6,7 @@ export type Job<Made> = { now: Made | undefined } | { ask: unknown; made: (answe
 
 /**
  * What `job` comes to, which is the same object for as long as nothing else is asked; none without one. What the worker
- * `start` makes answers takes a while (within.ts): until then what was there last stays, so a page that goes to another
+ * `start` makes answers takes a while (within): until then what was there last stays, so a page that goes to another
  * document gives the part a `key`. Jobs that come faster than they are done (words as they are written) don't stop the one
  * under way: after it comes the newest.
  */

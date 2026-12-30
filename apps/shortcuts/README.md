@@ -23,6 +23,7 @@ and its checkmarks. The next successful run resets the checkboxes. Switching sho
 clears the review.
 
 **Meeting tasks** keeps unchecked Markdown tasks such as `- [ ] Send notes` and nested ones like `1. - [ ] Book trip`.
+It accepts tabs and Unicode spaces, including nonbreaking spaces, after bullets and numbers.
 Like **Split text**, it treats Unicode line and paragraph separators as line breaks. It skips checked tasks
 and fenced code, including examples inside list items and quotes. A fence indented four or more
 columns past the text around the block stays inside it; where the opening fence is that deep itself,
@@ -64,8 +65,10 @@ In **Extract details**, **Email addresses** keeps addresses such as `नमस�
 `person@example.xn--p1ai` whole. It skips the whole address if the part before `@` starts or ends
 with a dot or contains `..`. The same applies if a combining mark starts the address or follows
 punctuation. Hyphens can appear inside a domain label, as in `lee@daily-report.com`, but a hyphen
-at either end of a label rules out the whole address. It leaves out a sentence’s final period
-and a dash followed by a space, so `ann@example.org- note` gives `ann@example.org`.
+at either end of a label rules out the whole address, as in `ann@good.co-.com` or `ann@good.co.-bad.com`.
+It leaves out a sentence’s final period and any trailing dashes. For example, `ann@example.org-`,
+`ann@example.org- note`, `ann@example.org-- note` and `(ann@example.org-)` all give `ann@example.org`,
+even after **Split text** by lines.
 It skips addresses with a second `@` or unsupported endings such as `person@example.com7`
 or `person@example.xn--`.
 

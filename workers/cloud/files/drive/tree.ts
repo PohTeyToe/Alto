@@ -4,7 +4,7 @@ import { typedSegments } from "../../../dashboard/src/lib/address";
 import { cleanHandle } from "../../../dashboard/src/lib/handles";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../../../../packages/protocol/src/live-workers";
-import { keptForm, nameKey } from "../../../../packages/protocol/src/file-names";
+import { keptForm, nameKey, wholeCharacters } from "../../../../packages/protocol/src/file-names";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
 // role in them and what is in Trash; this only places and names them. One Drive per person (owner.ts).
@@ -99,7 +99,7 @@ const shown = (name: string) => fileName(name) ?? "Untitled";
 /** A name as a person may give it: one line, no "/", at most 120 characters, in the form names are kept in. Throws DriveError bad-name. */
 function cleanName(raw: unknown): string {
   // No half of an emoji, as a title cut at its most can end in: see freeName.
-  const name = typeof raw === "string" ? keptForm(raw.replace(/\p{Cs}/gu, "")).replace(/\s+/g, " ").trim() : "";
+  const name = typeof raw === "string" ? keptForm(wholeCharacters(raw)).replace(/\s+/g, " ").trim() : "";
   if (!name) throw new DriveError("Give it a name.", "bad-name");
   if (name.length > DRIVE_LIMITS.name) throw new DriveError(`Names are at most ${DRIVE_LIMITS.name} characters.`, "bad-name");
   // eslint-disable-next-line no-control-regex
@@ -144,10 +144,8 @@ function freeName(base: string, taken: { has(name: string): boolean }): string {
   const stem = base.replace(/ \(\d+\)$/, "") || base;
   for (let n = 2; ; n++) {
     const suffix = ` (${n})`;
-    let cut = stem.slice(0, DRIVE_LIMITS.name - suffix.length);
     // Never half an emoji: SQLite would store it as U+FFFD, and two such names as one.
-    if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-    const name = cut.trimEnd() + suffix;
+    const name = wholeCharacters(stem.slice(0, DRIVE_LIMITS.name - suffix.length)).trimEnd() + suffix;
     if (!taken.has(key(name))) return name;
   }
 }

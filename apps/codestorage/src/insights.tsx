@@ -7,10 +7,9 @@ import { showMarks } from "alto-ui/hidden-marks";
 import { formatSize } from "alto-ui/files";
 import type { Activity, Contributor, LanguageBytes } from "../shared/history";
 import { languageColor } from "../shared/languages";
-import { Avatar, plural, When, whoOf } from "./ui";
+import { Avatar, NOTE, plural, When, whoOf } from "./ui";
 
 const DAY = 86_400_000;
-const NOTE = "text-meta text-muted-foreground";
 
 // --- Languages
 

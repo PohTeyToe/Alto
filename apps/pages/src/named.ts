@@ -3,6 +3,7 @@
 // the two are kept in step here, on the owner's page: a page with no title takes the name, a file renamed in Alto
 // retitles its page, and a new title renames the file. What one of the owner's devices knows of the two, all know
 // (Named, in the file): a name a page gave the file, from words still being typed on another, never comes back as a rename.
+import { cut } from "../../../packages/protocol/src/cut";
 import { alto, CloudError } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { onPageBack } from "alto-ui/on-page-away";
@@ -14,7 +15,7 @@ const bare = (name: string) => name.replace(/ \(\d+\)$/, "");
 /** Whether the file is called something: a new one is called what its app is, or Untitled. */
 const called = (name: string | undefined, app: string): name is string => !!name && ![app, "Untitled"].includes(bare(name));
 /** A title as a file can be called: one line, no slashes, at most 120 characters. */
-const filed = (title: string) => title.replace(/[/\\]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120).trim();
+const filed = (title: string) => cut(title.replace(/[/\\]/g, "-").replace(/\s+/g, " ").trim(), 120);
 
 /**
  * `mine`: the person owns the file, and it is no page shown inside another. `typing`: they are at the title now, and
@@ -93,7 +94,7 @@ export function useNamed(given: { file: string; title: string; mine: boolean; ty
       const name = f?.title;
       const { title, typing, named, keep } = now.current;
       if (!called(name, app) || title || typing) return;
-      void keep({ name, title: name.slice(0, 120) }, { named, title }).catch(() => {});
+      void keep({ name, title: cut(name, 120) }, { named, title }).catch(() => {});
     }, () => {});
     // Only as the page opens: later this is the name it had then.
   }, [file, mine, !app]);

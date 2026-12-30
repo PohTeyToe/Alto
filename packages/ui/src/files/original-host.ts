@@ -190,7 +190,7 @@ async function partOf(store: Store, request: Request, roles: string[], id: strin
     return new Response(null, { status: 204 });
   } catch (e) {
     if (e instanceof StatewireReject) return refuse(409, String((e as { code?: unknown }).code ?? "refused"), e.message);
-    // The platform's own refusals come as "<code>: <message>" (workers/cloud/files/storage/blobs.ts).
+    // The platform's own refusals come as "<code>: <message>".
     const [, code, message] = /^(full|too-big|host-limit): (.*)$/s.exec(e instanceof Error ? e.message : "") ?? [];
     if (code) return refuse(507, code, message!);
     throw e;

@@ -8,7 +8,7 @@
 // A page's stand-in can't see any of this, and a browser has what a Worker doesn't: on Dec 28, 2026 a Slides whose module
 // asked for `document` passed the page's check, and no deck could have started.
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { importMiniflare, importRuntime } from "./runtime.mjs";
 
 const OWNER = "user_check";
@@ -85,14 +85,13 @@ const hasTools = (status, text) => {
 /** A class need not have a page at /, or a fetch() at all (501). */
 const noFault = (status) => status < 500 || status === 501;
 
-/** The problems with `dist`'s backend.js started as the cloud starts it; empty when every class did. All of it takes `timeoutMs` at most. */
-export async function checkAppBackend(dist, { timeoutMs }) {
-  const { alto = {} } = JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8"));
+/** The problems with a built backend started as the cloud starts it; empty when every class did. All of it takes `timeoutMs` at most. */
+export async function checkAppBackend(backendFile, { alto = {}, timeoutMs }) {
   const classes = Object.keys(alto.actors ?? {});
   if (!classes.length) return ["it has a backend.js, and its manifest's alto.actors names no class"];
   const { backendModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } = await loadRuntime();
   const settings = { compatibilityDate: COMPATIBILITY_DATE, compatibilityFlags: [...COMPATIBILITY_FLAGS] };
-  const load = { ...settings, mainModule: "alto.js", modules: backendModules(readFileSync(join(dist, "backend.js"), "utf8"), classes, { ...CLOUD_BACKEND, storageBytes: 1 << 28 }) };
+  const load = { ...settings, mainModule: "alto.js", modules: backendModules(readFileSync(backendFile, "utf8"), classes, { ...CLOUD_BACKEND, storageBytes: 1 << 28 }) };
   const headers = { "x-alto-user": OWNER, "x-alto-roles": "owner" };
   // `answered`: what counts as an answer, run beside the class.
   const ask = alto.mcp

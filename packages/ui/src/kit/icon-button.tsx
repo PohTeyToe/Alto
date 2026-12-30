@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 import { Icon, type AnyIcon } from "./icons";
-import { IconSwap } from "./motion";
+import { IconSwap } from "./icon-swap";
 import { cx } from "./cx";
 import { keep } from "./keep";
 import { type Side, Tip } from "./tip";

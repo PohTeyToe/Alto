@@ -1,4 +1,5 @@
 // How much Markdown a page draws of one text. Past it the text is shown as it was written.
+import { fromTable } from "../text/from-table";
 
 /**
  * More than Markdown's documents have (900 KB; Preview reads files up to 300 KB as Markdown): most of a long one may be a
@@ -36,7 +37,7 @@ const SIGNS_MAX = 400;
 /** What may be an address is read to its end again and again, however few signs it has. */
 const addressLike = (word: string) => word.length > 500 && /www\.|https?:|@/i.test(word);
 /**
- * Whether the page may parse `source` itself. Any other goes to a worker (within.ts), which is stopped when it takes too
+ * Whether the page may parse `source` itself. Any other goes to a worker (within), which is stopped when it takes too
  * long: how long a text takes can't be foretold, but what takes long is many signs or lines (each may be held against all
  * the others), so one with few of them is quick whatever it says. Only a cell may ask for much in few. A page may show many texts.
  */
@@ -82,7 +83,7 @@ export function counting(): (tag: string, spans?: number, floats?: boolean) => v
   let slow = 0;
   let places = 0;
   return (tag, spans = 1, floats = false) => {
-    slow += (Object.hasOwn(SLOW, tag) ? SLOW[tag]! : 0) + (floats ? FLOATS : 0);
+    slow += (fromTable(SLOW, tag) ?? 0) + (floats ? FLOATS : 0);
     if (spans > 1) places += spans;
     if (++elements > ELEMENTS_MAX || slow > SLOW_MAX || places > SPANS_MAX) throw new Error(TOO_MUCH);
   };

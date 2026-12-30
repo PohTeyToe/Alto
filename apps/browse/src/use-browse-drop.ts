@@ -4,7 +4,7 @@ import { errorText } from "alto-ui/error-text";
 import { canMove, dropMoves, isDraft } from "alto-ui/files";
 import { type Toast } from "alto-ui/kit";
 import { useEffect, useRef, useState, type Dispatch, type DragEvent, type RefObject, type SetStateAction } from "react";
-import { going, hostLabel, stopUpload, takesUploads, upload as uploadTo, uploadShare, whereIs, type Entry, type Made } from "./files";
+import { going, hostLabel, stopUpload, takesUploads, upload as uploadTo, uploadShare, whereIs, type Entry, type Host, type Made } from "./files";
 import { DRAG, dragged, type Dragged } from "./pane";
 import { cancelled, each, type Say } from "./use-browse-index";
 
@@ -12,8 +12,6 @@ import { cancelled, each, type Say } from "./use-browse-index";
 let dragsOwn = false;
 
 const fromOutside = (data: DataTransfer | null) => !dragsOwn && !!data?.types.includes("Files");
-
-type Host = FileIndex["hosts"][number];
 
 export function useBrowseDrop({
   index,

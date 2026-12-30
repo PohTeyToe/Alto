@@ -5,11 +5,12 @@
 import type { LiveWorker } from "@alto-os/sdk";
 import { Button, Input, PANEL, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
+import { formatSize } from "alto-ui/files";
 import { AppWindow, Check, ChevronRight, CircleCheck, CircleX, ImageOff, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../shared/craft";
 import type { Run } from "../shared/runs";
-import { plural, size } from "./words";
+import { plural } from "./words";
 
 const ORDER = Object.keys(STEPS) as Step[];
 
@@ -101,7 +102,7 @@ function Said({ run, progress, loading }: { run: Run; progress?: Progress; loadi
       {run.app && (
         <p className="flex items-center gap-1.5 text-meta text-muted-foreground">
           <AppWindow aria-hidden className="size-3.5 shrink-0" />
-          <span className="min-w-0 truncate">{`Built ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…`}</span>
+          <span className="min-w-0 truncate">{`Built ${run.app.name}, ${formatSize(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…`}</span>
         </p>
       )}
     </div>

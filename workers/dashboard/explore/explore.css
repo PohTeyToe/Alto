@@ -186,21 +186,6 @@ main {
   gap: var(--space-4);
   min-width: 0;
 }
-/* Under the apps: the list as data, a quiet link by its file's name. */
-.ex-catalog {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
-}
-.ex-catalog > a {
-  color: var(--ink-muted);
-  text-decoration: none;
-}
-.ex-catalog > a:is(:hover, :focus-visible) {
-  color: var(--ink);
-  text-decoration: underline;
-}
 /* The title and the line under it are set as the shell's Agents page has them. */
 .ex-explore h1 {
   margin: 0;
@@ -354,6 +339,13 @@ main {
 .ex-appicon {
   display: block;
   flex: none;
+}
+/* A file's icon of 16, as large as an app's. */
+.ex-fileicon {
+  display: flex;
+  justify-content: center;
+  width: 18px;
+  zoom: 2;
 }
 /* An app with no drawing of its own: its first letter. */
 .ex-appicon-letter {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 5e205fcfc914e44528c2152ccb21d0399c287ca5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1217,7 +1217,7 @@ async function threadCommand(io: Out, args: Args): Promise<number> {
   const raw = need(args._[0], "a task key (or INBOX)");
   const board = boardFor({ key: raw, board: flag(args, "board") });
   const key = raw.toUpperCase() === INBOX ? INBOX : fullKey(raw, board);
-  const [conversation, doc] = await Promise.all([board.client.conversation(key), board.client.document()]);
+  const [conversation, doc] = await Promise.all([board.client.conversation(key, true), board.client.document()]);
   // A message that quotes a step names it by its number on the task (the task as it is now; the Inbox has none).
   const task = key !== INBOX && conversation.messages.some((m) => m.step) ? (await board.client.task(key).catch(() => undefined))?.task : undefined;
   const stepNumber = (id: string) => {

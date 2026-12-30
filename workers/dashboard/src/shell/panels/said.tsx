@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
-import { SAY, SAY_WHILE, type Going } from "./say";
+import { SAY, SAY_WHILE, takeUnheard, type Going } from "./say";
 import { useToldToast } from "../../agents/assistant/told";
 import { useUpdateToast } from "../../apps/updates/update";
 
@@ -27,15 +27,20 @@ export function Said() {
   const told = useToldToast();
   useEffect(() => {
     let last = 0;
-    const onSay = (e: Event) => setMessage({ id: ++last, ...(e as CustomEvent<{ text: string; problem: boolean }>).detail });
+    const onSay = (e: Event) => {
+      e.preventDefault();
+      setMessage({ id: ++last, ...(e as CustomEvent<{ text: string; problem: boolean }>).detail });
+    };
     const onPage = (e: Event) => setPage((e as CustomEvent<OfPage>).detail);
     const onWhile = (e: Event) => {
       const { text, cancel, signal } = (e as CustomEvent<Going>).detail;
       const id = ++last;
-      setGoing((all) => [...all, { id, text, busy: true, action: { label: "Cancel", run: cancel } }]);
+      setGoing((all) => [...all, { id, text, busy: true, ...(cancel && { action: { label: "Cancel", run: cancel } }) }]);
       signal.addEventListener("abort", () => setGoing((all) => all.filter((t) => t.id !== id)));
     };
     window.addEventListener(SAY, onSay);
+    const before = takeUnheard();
+    if (before) setMessage({ id: ++last, ...before });
     window.addEventListener(OF_PAGE, onPage);
     window.addEventListener(SAY_WHILE, onWhile);
     return () => {

@@ -1,6 +1,7 @@
 // How Alto's own components are made, for the assistant: their code, and out of the page's own styles
 // the rules their classes have and the values of the kit's tokens, in light and dark.
 import type { KitCode } from "../kit-code";
+import { fromTable } from "alto-ui/from-table";
 
 let asked: Promise<KitCode> | undefined;
 const all = () =>
@@ -17,7 +18,7 @@ const PART = 12_000;
 /** A component's code, or that of a part it needs: its files, its parts' and their CSS. `parts`: what else it needs, which can be read by name. */
 export async function readKit(name: string) {
   const code = await all();
-  const item = Object.hasOwn(code, name) ? code[name]! : undefined;
+  const item = fromTable(code, name);
   if (!item) throw new Error(`Alto has no component called ${name}.`);
   const files = { ...item.files };
   const given = item.uses.filter((use) => Object.values(code[use]!.files).join("").length <= PART);

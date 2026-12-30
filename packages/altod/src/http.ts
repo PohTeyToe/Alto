@@ -1,3 +1,10 @@
+/** On an agent's call to a file, from toApp alone (it drops a caller's own): the agent's name. */
+export const AGENT_HEADER = "x-alto-agent";
+/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
+export const REFUSAL_HEADER = "pinned-refusal";
+/** Pinboard's reason when every box slot is taken. */
+export const CAPACITY_REFUSAL = "instance-capacity";
+
 export const CLIENT_DOC_BYTES = 16 * 1024;
 export const MAX_CLIENT_FETCHES = 4;
 
@@ -7,6 +14,9 @@ export const clientLoopback = (host: string) => host === "localhost" || host ===
 export function cors(): Record<string, string> {
   return { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
 }
+
+export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...cors(), ...headers } });
+export const fail = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) => json({ error, message, ...extra }, status);
 
 /** A body up to `max` bytes as text, or undefined past it. */
 export async function readCapped(source: Request | Response, max: number): Promise<string | undefined> {

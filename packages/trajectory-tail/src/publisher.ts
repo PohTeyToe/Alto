@@ -15,9 +15,9 @@ import { diffTrees, type StatepatchOp } from "unist-util-statepatch";
 import type { Trace } from "./trace.ts";
 import type { Info, State } from "./wire.ts";
 
-export const CHUNK = 64;
+const CHUNK = 64;
 /** A step's tool output is cut to this many characters; the rest is a blob. */
-export const OUTPUT_LIMIT = 16_384;
+const OUTPUT_LIMIT = 16_384;
 /** Seal a chunk once this many steps follow it even when some of its calls haven't answered (a background task). */
 const UNSETTLED_SEAL = 448;
 /** The least time between two publishes; more when one takes longer (twice its time), so a huge session never starves ingest. */
@@ -95,7 +95,7 @@ export function publisher(trace: Trace, state: State, host: StatewireHost.StateH
     let subagents = false;
     for (const l of logs) if (l !== log && l.ingest.fold.takeChanges().changed.size) subagents = true;
     if (!log) return;
-    const tid = log.trajectoryId;
+    const tid = trace.session;
     const fold = log.ingest.fold;
     const { changed, removed } = fold.takeChanges();
     // After a restart, takeChanges() can't report the previous fold's steps.

@@ -5,6 +5,7 @@
  */
 export const PRIMS = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
+import * as workers from "cloudflare:workers";
 export const { apply, construct, getPrototypeOf, setPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
 export const { hasOwn, freeze, create } = Object;
 export const OBJECT_PROTO = Object.prototype;
@@ -32,6 +33,14 @@ export const HEADERS_GET = Headers.prototype.get;
 export const REQUEST_HEADERS = Object.getOwnPropertyDescriptor(Request.prototype, "headers").get;
 export const STRING_SPLIT = String.prototype.split;
 export const REGEXP_EXEC = RegExp.prototype.exec;
+// Off workerd (altod, the app stub) there are none of these, and an answer is an ordinary promise.
+export const RPC_THEN = (workers.RpcPromise ?? Promise).prototype.then;
+// The platform's own calls to its host go over these: nothing the app puts on them, or on Object.prototype, comes between.
+for (const name of ["RpcPromise", "RpcProperty", "RpcStub", "ServiceStub"]) {
+  if (!workers[name]) continue;
+  setPrototypeOf(workers[name].prototype, null);
+  freeze(workers[name].prototype);
+}
 
 // WebSockets the app accepts itself (server.accept(), not ctx.acceptWebSocket), each with the context it was accepted
 // in: its listeners run in that context, so env.alto answers as the person whose request accepted it, and the

@@ -5,7 +5,7 @@ Publishing gives **anyone** a way to get your app and future updates. To give it
 ## Check the version you’re sending
 
 - **Will a developer ship updates with the CLI?** [Move the code to a project folder](../06-developer-tools/02-local-development.md#start-from-an-alto-draft) before sending the first copy. A CLI release can’t update this page or the app people got from it.
-- To publish from Home, keep the original draft and Home copy in this browser. [Saving a ZIP](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) backs up the code. The signing key stays in this browser.
+- To publish from Home, keep the original draft and Home copy in this browser. [Saving a ZIP](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) backs up the code. To publish updates from another computer, [save the release key](../02-apps-and-files/06-send-an-app.md#update-from-another-computer) too.
 - Open the draft’s **More** menu. Choose **Add to home screen** the first time, or **Update home screen app** after changes. Open the app from **Home** to test the version that will go out.
 - Test it with an empty state. Your own files and settings stay behind. Data you wrote into the code or bundled as assets goes with it.
 - Assume anyone can read every file in the bundle. Remove keys, private links, personal test data and material you can’t distribute. Review generated code and dependencies too.
@@ -46,6 +46,6 @@ If **Publish…** is missing, check that this is the installed app made or forke
 
 Open **Publish… → Take down…** and read the confirmation. **Take down** removes the page and stops new downloads from it. People who already have the app keep their copies. You can publish again later.
 
-If you no longer have the browser or draft you published from, sign in to the account you published with and add **Mint** from [Explore](https://alto-os.com/explore). Open Mint, choose the app and then **Unlist**. It does the same as **Take down**. If you can’t sign in to that account any more, email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) with the page’s address, from the account’s email.
+If you no longer have the browser or draft you published from, sign in to the account you published with and add **Mint** from [Explore](https://alto-os.com/explore). In Mint, under **Your apps**, open the **More** menu beside the app and choose **Unlist**. It does the same as **Take down**. **List again** brings the page back. If you can’t sign in to that account any more, email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) with the page’s address, from the account’s email.
 
 If a published build included a private key, revoke it with the provider immediately. Taking down the page or publishing a fixed build can’t recall the old one.

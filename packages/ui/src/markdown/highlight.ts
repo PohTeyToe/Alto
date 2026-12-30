@@ -3,6 +3,7 @@
 // comes from the network. Output is highlight.js's escaped HTML.
 import hljs from "highlight.js/lib/core";
 import type { LanguageFn } from "highlight.js";
+import { fromTable } from "../text/from-table";
 
 type Grammar = () => Promise<{ default: LanguageFn }>;
 
@@ -65,9 +66,8 @@ const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "mak
 /** The grammar for a file, by its name; undefined for plain text. */
 function languageOf(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
-  if (Object.hasOwn(NAMES, name)) return NAMES[name];
   const ext = name.slice(name.lastIndexOf(".") + 1);
-  return ext.length < name.length - 1 && Object.hasOwn(EXTENSIONS, ext) ? EXTENSIONS[ext] : undefined;
+  return fromTable(NAMES, name) ?? (ext.length < name.length - 1 ? fromTable(EXTENSIONS, ext) : undefined);
 }
 
 const loading = new Map<string, Promise<void>>();
@@ -92,8 +92,7 @@ const FENCE_NAMES: Record<string, string> = {
 /** The grammar for a fenced code block's language ("ts", "typescript", "sh", "console", "python3"…); undefined for none. */
 export function fenceLanguage(name: string): string | undefined {
   const key = name.trim().toLowerCase();
-  const own = (o: Record<string, string>) => (Object.hasOwn(o, key) ? o[key] : undefined);
-  return Object.hasOwn(GRAMMARS, key) ? key : (own(FENCE_NAMES) ?? own(EXTENSIONS) ?? own(NAMES));
+  return Object.hasOwn(GRAMMARS, key) ? key : (fromTable(FENCE_NAMES, key) ?? fromTable(EXTENSIONS, key) ?? fromTable(NAMES, key));
 }
 
 /** A fenced code block's text by its fence's language (fenceLanguage). */

@@ -8,6 +8,9 @@ import { BrowserIcon, ComputerIcon, ComputerTerminal01Icon } from "@hugeicons/co
 import { Boundary } from "alto-ui/boundary";
 import { type AnyIcon, Composer, Notice, ShimmerText, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { AntigravityLogo, ClaudeCodeLogo, ClaudeLogo, CodexLogo, OpenaiLogo } from "alto-ui/kit/logos";
+import { fromTable } from "alto-ui/from-table";
+import { useBoxOf } from "./mine";
+import { useDictation } from "./dictation";
 import type { Favorite } from "../shared/chat";
 import { useFoot } from "alto-ui/use-foot";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -80,7 +83,9 @@ const Wait = () => (
 export const Silent = ({ host }: { host: Host }) => <Notice tone="warning" title={`${host.name} can't be read right now`} action={{ label: "Try again", run: askRefusedAgain }}>It is online, but doesn't answer Chat.</Notice>;
 
 /** A conversation on `host`, from its end, which stays in view as it grows until the person scrolls away. */
-export const Watch = ({ host, thread, ...rest }: { host: Host; thread: string } & Elsewhere & { onProblem: Told }) => <Watched host={host} now={useThread(host.id, thread)} {...rest} />;
+export const Watch = ({ host, thread, onProblem, mayRestart, ...rest }: { host: Host; thread: string } & Elsewhere & Asking) => (
+  <Watched host={host} now={useThread(host.id, thread)} box={useBox({ host, thread, onProblem, mayRestart })} onProblem={onProblem} {...rest} />
+);
 
 /** The computers a new conversation can start on, and what starts one there (none: in this browser), with the words that stand in this one's box. */
 type Elsewhere = { hosts?: Host[]; onElsewhere?: (to: NewPlace) => void } & Stars;
@@ -93,10 +98,12 @@ export const starIcon = (f: Favorite): AnyIcon => (f.place === BROWSER.id ? (f.p
 
 /** Says what went wrong, in words for the person. */
 type Told = (problem: string) => void;
+/** `mayRestart`: whether the page may start again now, as the first dictation has it do. */
+type Asking = { onProblem: Told; mayRestart: () => boolean };
 
 /** An agent's mark: its own where the kit has it. */
 const MARKS: Record<string, AnyIcon> = { "claude-code": ClaudeCodeLogo, codex: CodexLogo, "antigravity-cli": AntigravityLogo };
-const markOf = (harness: string) => (Object.hasOwn(MARKS, harness) ? MARKS[harness]! : ComputerTerminal01Icon);
+const markOf = (harness: string) => fromTable(MARKS, harness) ?? ComputerTerminal01Icon;
 
 /** This browser among the places, first: `browser` is its id. */
 export const BROWSER: Place = { id: "browser", name: "This browser", icon: BrowserIcon };
@@ -106,7 +113,7 @@ const REFUSED: Record<string, string> = { "needs-update": "Needs an update", "un
 export const placesOf = (hosts: Host[], refused: Record<string, Refusal> = {}): Place[] => [BROWSER, ...hosts.map((h) => ({ id: h.id, name: h.name, icon: ComputerIcon, ...(!h.online ? { off: "Offline" } : refused[h.id] && { refuses: REFUSED[refused[h.id]!.code] ?? "Can't be used" }) }))];
 const LEVELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 /** A model's levels by name. Where the agent names none it takes by itself, "Default" comes first, which asks for none. */
-const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: Object.hasOwn(LEVELS, id) ? LEVELS[id]! : id, ...(id === m.effort && { default: true as const }) }))] : undefined);
+const levelsOf = (m: Model) => (m.efforts.length ? [...(m.effort ? [] : [{ id: "", name: "Default", default: true as const }]), ...m.efforts.map((id) => ({ id, name: fromTable(LEVELS, id) ?? id, ...(id === m.effort && { default: true as const }) }))] : undefined);
 /** Why no agent can start on one, after its name. */
 const WHY: Record<NonNullable<Agent["why"]>, string> = { "signed-out": "signed out there", "own-sign-in": "it has only your own sign-in there, which Alto's agents don't get", "not-running": "its server isn't running there", "not-yet": "it can't be started from Alto yet", "no-answer": "it didn't say what it offers there" };
 /** A computer's agents as the menu's providers: one that can't start there says why, and comes last. */
@@ -117,9 +124,17 @@ export const providersOf = (all: Agent[], host: Host): Provider[] =>
 /** How agents run today, said at the menu's foot. */
 export const MODES = { "acts on its own": "Full access", "asks first": "Asks first" };
 
+/** The box under an agent's conversation (mine.ts), one while it ends and goes on again, with dictation into it. */
+function useBox({ host, thread, ...asking }: { host: Host; thread: string } & Asking) {
+  const box = useBoxOf(host.id, thread);
+  const ref = useRef<HTMLFormElement>(null);
+  const { drop, ...dictation } = useDictation({ into: () => ref.current!.querySelector("textarea")!, write: box.write, at: () => ({ watched: { host: host.id, thread } }), ...asking });
+  return { ...box, drop, field: { ref, text: box.text, onText: box.write, ...dictation } };
+}
+type BoxOf = ReturnType<typeof useBox>;
+
 /** The box under an agent's conversation: the person's words to it, and Stop while its turn runs. Where it runs and its agent stay as it started; its model and effort change where the agent can. */
-function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, offers, onProblem }: { host: Host; thread: Thread; onProblem: Told } & Elsewhere) {
-  const [text, setText] = useState("");
+function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, offers, box, onProblem }: { host: Host; thread: Thread; box: BoxOf; onProblem: Told } & Elsewhere) {
   const { all } = useAgents(host);
   const refused = useRefused();
   const agent = all?.find((a) => a.harness === thread.harness);
@@ -128,17 +143,16 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
     if (why) onProblem(why);
   };
   const send = () => {
-    const words = text.trim();
-    setText("");
-    // Not sent, it is back in the box, unless the person wrote on meanwhile.
-    agents.send(host.id, thread.id, { id: crypto.randomUUID(), text: words }).catch((e: unknown) => (setText((now) => now || words), tell(e)));
+    box.drop();
+    const { words, back } = box.take();
+    agents.send(host.id, thread.id, { id: crypto.randomUUID(), text: words }).catch((e: unknown) => (back(), tell(e)));
   };
   return (
     <Composer
+      {...box.field}
       className="chat-composer"
       docked
-      text={text}
-      onText={setText}
+      held={box.going}
       hints={[`Write to ${agent?.name ?? "the agent"}`]}
       onSend={send}
       onStop={thread.can.interrupt ? () => void agents.interrupt(host.id, thread.id).catch(tell) : undefined}
@@ -147,7 +161,8 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
           fixed
           still={thread.can.model}
           places={placesOf(hosts.some((h) => h.id === host.id) ? hosts : [host, ...hosts], refused)}
-          onElsewhere={onElsewhere && (({ place, pick }) => onElsewhere({ host: place === BROWSER.id ? undefined : place, words: text, pick }))}
+          // The words go along, and stand here no more.
+          onElsewhere={onElsewhere && (({ place, pick }) => (onElsewhere({ host: place === BROWSER.id ? undefined : place, words: box.text, pick }), box.write("")))}
           onOpen={askRefusedAgain}
           favorites={favorites}
           onFavor={onFavor}
@@ -164,26 +179,25 @@ function Box({ host, thread, hosts = [host], onElsewhere, favorites, onFavor, of
 }
 
 /** The box under a conversation that ended: the person's next words, with which a new agent goes on in it once they said yes in Alto's own window. `ended`: when it ended, as its host's list says it. */
-function GoOn({ host, thread, ended, onProblem }: { host: Host; thread: Thread; ended: string; onProblem: Told }) {
-  const [text, setText] = useState("");
-  const [asking, setAsking] = useState(false);
+function GoOn({ host, thread, ended, box, onProblem }: { host: Host; thread: Thread; ended: string; box: BoxOf; onProblem: Told }) {
   const send = () => {
-    const words = text.trim();
-    if (!words || asking) return;
-    setAsking(true);
+    const words = box.text.trim();
+    if (!words || box.going) return;
+    box.drop();
+    box.goes(true);
     agents
       .resume(host.id, thread.id, ended, { message: { id: crypto.randomUUID(), text: words } })
       .then(
         // Its words stand in the conversation now.
-        () => setText((now) => (now.trim() === words ? "" : now)),
+        () => box.sent(words),
         (e: unknown) => {
           const why = failed(e, host);
           if (why) onProblem(why);
         },
       )
-      .finally(() => setAsking(false));
+      .finally(() => box.goes(false));
   };
-  return <Composer className="chat-composer" docked text={text} onText={setText} held={asking} hints={["Write to go on in this conversation"]} onSend={send} />;
+  return <Composer {...box.field} className="chat-composer" docked held={box.going} hints={["Write to go on in this conversation"]} onSend={send} />;
 }
 
 /** Messages that are still on the computer: they come as the person nears them, or at a press. */
@@ -209,7 +223,7 @@ function Earlier({ older, root }: { older: Older; root: React.RefObject<HTMLDivE
 }
 
 /** The same, from the query's answer as it is `now`. */
-export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; now: Now; onProblem: Told } & Elsewhere) {
+export function Watched({ host, now, box: words, onProblem, ...elsewhere }: { host: Host; now: Now; box: BoxOf; onProblem: Told } & Elsewhere) {
   const { data, status } = now;
   const box = useRef<HTMLDivElement>(null);
   const { drawing, failed: undrawn } = useDrawing();
@@ -273,8 +287,8 @@ export function Watched({ host, now, onProblem, ...elsewhere }: { host: Host; no
         )}
       </SkeletonReveal>
     </div>
-    {data && status === "live" && data.can.send && <Box host={host} thread={data} onProblem={onProblem} {...elsewhere} />}
-    {data && status === "live" && data.status === "ended" && ended && <GoOn host={host} thread={data} ended={ended} onProblem={onProblem} />}
+    {data && status === "live" && data.can.send && <Box host={host} thread={data} box={words} onProblem={onProblem} {...elsewhere} />}
+    {data && status === "live" && data.status === "ended" && ended && <GoOn host={host} thread={data} ended={ended} box={words} onProblem={onProblem} />}
     </>
   );
 }

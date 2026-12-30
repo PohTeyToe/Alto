@@ -23,7 +23,7 @@ type ToolDockProps = {
   slow: boolean;
   busy: boolean;
   onColor: (color: string) => void;
-  onSize: (to: number, done: boolean) => void;
+  onSize: (to: number, end?: { done: boolean }) => void;
   onRemove: () => void;
   onKeepBackground: () => void;
   onMake: (ask: Wanted) => void;

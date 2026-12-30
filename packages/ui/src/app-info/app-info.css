@@ -168,6 +168,10 @@
 .sandbox.is-waiting {
   padding-bottom: 40px;
 }
+/* Only a hint of them: the app itself is what is looked at. */
+.sandbox > .sand-ground::after {
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+}
 .sandbox-bar {
   display: flex;
   align-items: center;

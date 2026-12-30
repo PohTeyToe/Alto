@@ -1160,7 +1160,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <Suspense fallback={<p className={agentsEmpty}>Loading…</p>}>
             <AgentTranscript id={id} />
           </Suspense>
-          {onHost && !ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
+          {onHost && !ended && <AgentChannel s={s} other={other} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
           {onHost && !ended && (signs ? <SignedComposer on={signs} host={onHost.host} session={onHost.session} /> : <Composer id={id} />)}
         </section>
           ) : (
@@ -1299,19 +1299,23 @@ function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessi
 /**
  * What a host session's agent hears (its channel): the session's own events and every open file's, or some open files'
  * (an app's alto.agents.attach adds its file). Picking a file adds it or takes it out; none left is every file's again.
- * The person's messages and the session's end reach it either way.
+ * The person's messages and the session's end reach it either way. Its computer is connected to this session alone: of
+ * what is open in the one that goes with it (`other`; undefined: not read), on another server, it hears nothing.
  */
-function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases: string[] | null) => void }) {
+function AgentChannel({ s, other, onChange }: { s: AgentSessionView; other: Placed | null | undefined; onChange: (aliases: string[] | null) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const withEvents = s.files.filter((f) => f.events.length > 0);
   const heard = channelOf(s);
-  const shown = heard ? heard.map((a) => s.files.find((f) => f.alias === a)?.name ?? a).join(", ") : "This session: your messages, files opened and every open file's events";
+  const shown = heard ? heard.map((a) => s.files.find((f) => f.alias === a)?.name ?? a).join(", ") : s.pair ? "This session: your messages and every file open in Alto's cloud" : "This session: your messages, files opened and every open file's events";
+  const names = other ? other.session.files.map((f) => f.name) : ["what is open"];
+  const away = s.pair && other !== null ? (names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")) : "";
   const toggle = (alias: string) => {
     const next = heard?.includes(alias) ? heard.filter((a) => a !== alias) : [...(heard ?? []), alias];
     onChange(next.length ? next : null);
   };
   return (
+    <>
     <p className={`${agentsStatus} agents-channel`}>
       <span>Hears</span>
       <button ref={button} className={ghostButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -1331,6 +1335,12 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
         </Menu>
       )}
     </p>
+    {away && (
+      <p className={agentsHint} data-away>
+        It can't hear or use {away} {inPlace(s.pair!.host)}: its computer is connected to Alto's cloud only.
+      </p>
+    )}
+    </>
   );
 }
 

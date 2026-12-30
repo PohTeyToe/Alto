@@ -5,19 +5,20 @@ import { CATEGORIES, OTHER_CATEGORY } from "../../../explore/categories";
 import { getApp, listApps } from "../records/store";
 import { getHomeLayout, type SavedHome } from "../../shell/home/layout";
 import { hideFromHome, showOnHome } from "../../shell/home/actions";
-import type { AppSummary, InstalledApp } from "../records/model";
+import { manifestFields, type AppSummary, type InstalledApp } from "../records/model";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow } from "../../account/session";
 import { CloudError } from "../../platform/cloud/request";
 import { addedByPerson } from "../../runtime/permissions/first-open";
 import { readBuild } from "../bundles/hosted";
+import { fromTable } from "alto-ui/from-table";
 import { publisherLabel } from "./publisher";
 import { parseDid, PublisherUnavailableError } from "../../../../../packages/app-bundle/src/swbn/identity";
 import { BundleRangeError, outage } from "../../../../../packages/app-bundle/src/swbn/range";
 import { hostedListing } from "../bundles/contents";
 
 /** The store's category for it, in Explore's words: null for one not published yet that has none. */
-const categoryOf = ({ category }: CatalogApp, from: From) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : from === "catalog" ? OTHER_CATEGORY : null);
+const categoryOf = ({ category }: CatalogApp, from: From) => fromTable(CATEGORIES, category ?? "") ?? (from === "catalog" ? OTHER_CATEGORY : null);
 
 /** Which list an app is in: the store's, else the repository's of what the store doesn't list yet. */
 type From = "catalog" | "repo";
@@ -163,12 +164,16 @@ export async function openOther(key: string): Promise<string> {
   if (!id) throw new CloudError("cancelled", "Nothing was opened.");
   return id;
 }
-/** Adds one, and opens nothing. */
-export async function addOther(key: string): Promise<void> {
+/** Adds one, and opens nothing. Answers its id here. */
+export async function addOther(key: string): Promise<string> {
   const app = await otherApp(key);
-  await storeApp(app).then(({ id }) => addedByPerson(id)).catch(() => {
+  try {
+    const { id } = await storeApp(app);
+    await addedByPerson(id);
+    return id;
+  } catch {
     throw new CloudError("failed", `Not added: ${app.name}.`);
-  });
+  }
 }
 /** Puts the icon of one from another device on Home, or takes it off. */
 export async function otherOnHome(key: string, on: boolean): Promise<void> {
@@ -228,4 +233,27 @@ export async function otherSays(key: string): ReturnType<typeof hostedListing> {
   readings.set(at, reading);
   reading.catch(() => readings.delete(at));
   return reading;
+}
+
+/**
+ * The apps only the person's other devices have, as their newest builds have them, for a list of what a new file can be of.
+ * Each is a record only its caller holds, under addOther's key: nothing is added. One whose build can't be read isn't among them.
+ */
+export async function appsElsewhere(): Promise<InstalledApp[]> {
+  const [apps, home] = await Promise.all([listApps(), getHomeLayout()]);
+  // One from a URL keeps its files on its own server.
+  const theirs = (home.away ?? []).filter(({ app }) => !app.url && !copyOf(apps, app.did));
+  const read = await Promise.all(
+    theirs.map(async ({ app: { did, name, icon } }): Promise<InstalledApp | undefined> => {
+      const key = OTHER + did;
+      const { manifest } = await otherSays(key).catch(() => ({ manifest: undefined }));
+      return manifest && { id: key, key: did, bundleId: did, name, icon, size: 0, addedAt: 0, bundle: new ArrayBuffer(0), manifest, ...manifestFields(manifest) };
+    }),
+  );
+  return read.filter((a) => a !== undefined);
+}
+/** `app` on this device: one of appsElsewhere is added first, where it didn't come meanwhile. */
+export async function hereNow(app: InstalledApp): Promise<InstalledApp> {
+  if (!app.id.startsWith(OTHER)) return app;
+  return (await getApp(copyOf(await listApps(), app.bundleId)?.id ?? (await addOther(app.id))))!;
 }

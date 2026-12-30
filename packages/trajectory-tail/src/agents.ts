@@ -8,12 +8,14 @@ import type { TrajectoryDocument, TrajectoryWithSteps } from "@assistant-ui/traj
 /** A folder of a session's files the tailer sends beside its log, and which of its files (by name). */
 export type Part = { dir: string; keep: (name: string) => boolean };
 
+export type Subagent = { id: string; parent: string; meta?: Record<string, unknown> };
+
 export interface Kind {
   agent: "claude-code" | "antigravity-cli" | "codex";
   /** A file by its path in the agent's store: the session it is of, and whether it is a log. */
   roleOf(path: string): FileRole | undefined;
   /** A log's fold. `sub`: a Claude Code sub-agent's log. */
-  fold(o: { path: string; session: string; persisted: (name: string) => string | undefined; sub?: { id: string; meta?: Record<string, unknown>; parent: string } }): LogFold;
+  fold(o: { path: string; session: string; persisted: (name: string) => string | undefined; sub?: Subagent }): LogFold;
   /** The session's document over its logs' trajectories (its own log's first, its fold `main`). */
   document(trajectories: TrajectoryWithSteps[], session: string, main: LogFold | undefined): TrajectoryDocument;
   /** The folders of the files beside `log` (absolute) the tailer sends. */
@@ -24,7 +26,7 @@ export const kinds: Record<Kind["agent"], Kind> = {
   "claude-code": {
     agent: "claude-code",
     roleOf: claudeCode.roleOf,
-    fold: (o) => claudeCodeFold(o),
+    fold: claudeCodeFold,
     document: (trajectories, session, main) => claudeCodeSessionDocument(trajectories, session, main?.title, main?.cost),
     parts: (log, subagents) => {
       const dir = log.replace(/\.jsonl$/, "");
@@ -34,16 +36,16 @@ export const kinds: Record<Kind["agent"], Kind> = {
   "antigravity-cli": {
     agent: "antigravity-cli",
     roleOf: antigravity.roleOf,
-    fold: ({ path, session, persisted }) => antigravityFold({ path, session, persisted }),
-    document: (trajectories, session) => antigravitySessionDocument(trajectories, session),
+    fold: antigravityFold,
+    document: antigravitySessionDocument,
     // .system_generated/logs/transcript_full.jsonl → .system_generated/steps/<n>/output.txt
     parts: (log) => [{ dir: join(dirname(dirname(log)), "steps"), keep: (n) => n === "output.txt" }],
   },
   codex: {
     agent: "codex",
     roleOf: codex.roleOf,
-    fold: ({ path, session }) => codexFold({ path, session }),
-    document: (trajectories, session) => codexSessionDocument(trajectories, session),
+    fold: codexFold,
+    document: codexSessionDocument,
     parts: () => [],
   },
 };

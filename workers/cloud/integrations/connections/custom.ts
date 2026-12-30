@@ -306,7 +306,7 @@ export class CustomConnections {
   async finish(code: string, state: string, iss?: string): Promise<CustomSummary | Refused> {
     try {
       const states = this.#kv.get<Record<string, CustomState>>("custom-states") ?? {};
-      const s = states[state];
+      const s = Object.hasOwn(states, state) ? states[state] : undefined;
       delete states[state];
       this.#kv.put("custom-states", states);
       if (!s || Date.now() - s.at > CONNECT_TTL_MS) throw customRefusal("bad-request", "That sign-in ran out or isn't this account's. Start it again.");

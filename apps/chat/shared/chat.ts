@@ -1,5 +1,6 @@
 // What Chat's file keeps, for its host (../backend/src/host.ts) and its page (../src) alike. Plain, so the page takes it without the
 // host's code.
+import { cut } from "../../../packages/protocol/src/cut";
 
 /** The draft a conversation is about: its id (alto.drafts), which only the browser that made it knows, and its name. */
 export type Made = { id: string; name: string };
@@ -82,7 +83,7 @@ export const MAX_TITLE = 80;
 export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** A conversation is named by its first question, until the person names it. */
-export const titleOf = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_TITLE) || "Attachment";
+export const titleOf = (text: string): string => cut(text.replace(/\s+/g, " ").trim(), MAX_TITLE) || "Attachment";
 
 /** `head` named, pinned or archived as it says: an archived one isn't pinned any more. */
 export function marked(head: Head, { title, pinned, archived }: { title?: string; pinned?: boolean; archived?: boolean }): Head {

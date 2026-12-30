@@ -1,9 +1,10 @@
 // Alto's icons in color (./icon-set): the drawings and colors of the "File extension icons" page, for Alto's apps and for the
-// plain files Preview opens, and six drawn to match for the apps it has none of. Loaded only once they are picked. White
+// plain files Preview opens, and six drawn to match for the apps it has none of. Loaded by itself, as Alto starts. White
 // details are cut out, so any background shows through, and each color has one for the dark. Drawn by a script: change the
 // page, not these.
 import type { LogoMark } from "alto-ui/kit/icons";
 import { extensionOf, plainKind, type Kind } from "alto-ui/file-kinds";
+import { fromTable } from "alto-ui/from-table";
 import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { firstPartyDids, newDid } from "../../app-moves";
 import { STORE_ID } from "../shell/tabs/tab-ids";
@@ -188,9 +189,7 @@ const FILES: Record<string, string> = {
 const ALSO: Record<string, string> = { browse: "library", codestorage: "forge", examples: "altoexamples", prsummary: "prsummaries" };
 /** Draw's and Board's DIDs, which aren't under Alto's name. */
 const ELSEWHERE: Record<string, string> = { draw: "did:web:simonfarshid.com:apps:draw", board: "did:web:assistant-ui.com:apps:board" };
-/** What a table has under a name that a file or an app brings, never what every object has ("constructor"). */
-const own = (table: Record<string, string>, name: string): string | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
-const ofApp = (folder: string): string | undefined => own(APPS, own(ALSO, folder) ?? folder);
+const ofApp = (folder: string): string | undefined => fromTable(APPS, fromTable(ALSO, folder) ?? folder);
 /** Extensions drawn as another's. */
 const LIKE: Record<string, string> = { oga: "ogg", weba: "opus" };
 const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "mk" };
@@ -206,9 +205,9 @@ function mark(body: string): LogoMark {
 
 /** A file's icon, asked for as fileIcon is: a plain page for a kind the set has none of. */
 export function fileMark(app: { did: string; ext?: string }, name: string): LogoMark {
-  if (app.ext !== "preview") return mark(ofApp(app.did.split(":").at(-1)!) ?? own(APPS, app.ext ?? "") ?? FILES.txt!);
+  if (app.ext !== "preview") return mark(ofApp(app.did.split(":").at(-1)!) ?? fromTable(APPS, app.ext ?? "") ?? FILES.txt!);
   const ext = extensionOf(name);
-  return mark(own(FILES, own(LIKE, ext) ?? ext) ?? FILES[own(NAMES, name.toLowerCase()) ?? KINDS[plainKind(app, name) ?? "other"]]!);
+  return mark(fromTable(FILES, fromTable(LIKE, ext) ?? ext) ?? FILES[fromTable(NAMES, name.toLowerCase()) ?? KINDS[plainKind(app, name) ?? "other"]]!);
 }
 
 /** The pictures of Alto's own apps, by the key an app is known by here (labelForId of any DID it has had), and of Explore's place. */

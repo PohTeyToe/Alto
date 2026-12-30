@@ -1,4 +1,4 @@
-// Bakeoff's words for times, sizes, runs and errors, which the run list, a run's page and its files share.
+// Bakeoff's words for times, runs and errors, which the run list, a run's page and its files share.
 import { AGENTS, type Run, type RunBase } from "../shared/runs";
 
 export const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
@@ -6,7 +6,6 @@ export function took(from: number, to: number): string {
   const s = Math.round((to - from) / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
-export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /** Who made a run's files: its agent, or Craft Anything (which runs its own). */
 export const makerOf = (run: Run) => (run.craft ? "Craft Anything" : AGENTS[run.agent]);

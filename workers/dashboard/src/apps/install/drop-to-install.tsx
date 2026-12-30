@@ -19,6 +19,9 @@ function installFiles(files: File[]) {
 const COVER_MS = 5_000;
 
 const AppFileDialog = lazy(() => import("../../components/app-file-dialog"));
+/** A release key by its name, also one an iPhone put a number after ("App.altokey 2"). */
+const KEY_NAME = /\.altokey(?: \d+)?$/i;
+const ReleaseKeyDialog = lazy(() => import("../../developer/release-key-dialog"));
 
 /**
  * Add's "App file…" (Home's, Dev's): a dialog with a file dropper that takes what is dropped or picked like a drop
@@ -58,6 +61,8 @@ export function DropToInstall() {
   // The drop being opened: `from`, the place in history it was dropped at. The overlay stays over the way from there: the
   // app's start page, or its file's tab until the app has painted.
   const [opening, setOpening] = useState<{ from: string; words: string }>();
+  /** An app's release key that came as a file. */
+  const [keyFile, setKeyFile] = useState<File>();
   const depth = useRef(0);
   const navigate = useNavigate();
   const { key, pathname } = useLocation();
@@ -121,14 +126,23 @@ export function DropToInstall() {
     // A drop or "App file…": one app opens, as a click on its icon on Home does. Several are put on Home, which shows them.
     // Whether an open is on its way, which moves to another place in history (openAt).
     const install = async (files: File[]): Promise<boolean> => {
+      const keys = files.filter((f) => KEY_NAME.test(f.name));
+      if (keys.length) {
+        // The app first: the key looks for it.
+        const opens = keys.length < files.length && (await install(files.filter((f) => !keys.includes(f))));
+        setKeyFile(keys[0]);
+        return opens;
+      }
       const at = window.location.pathname;
       const added: string[] = [];
       const here: string[] = [];
       const problems: string[] = [];
       for (const file of files) {
         try {
-          const { app, added: isNew } = await installFromFile(file);
+          const { app, added: isNew, older } = await installFromFile(file);
+          if (older) problems.push(`You have a newer version of ${app.name} already, so this file changed nothing.`);
           if (files.length === 1) {
+            if (older) say(problems[0]!);
             const id = await openApp(app.id);
             // Not over a person who went elsewhere meanwhile.
             if (!id || window.location.pathname !== at) return false;
@@ -196,6 +210,13 @@ export function DropToInstall() {
   }, [navigate]);
 
   const words = dragging ? "Drop to open" : over ? undefined : opening?.words;
+  if (keyFile) {
+    return (
+      <LazyPart name="release-key" title="Release key">
+        <ReleaseKeyDialog file={keyFile} onClose={() => setKeyFile(undefined)} onDraft={(id) => navigate(`/dev/${id}`)} />
+      </LazyPart>
+    );
+  }
   return (
     words && (
       <div className="drop-overlay fixed inset-0 z-30 grid place-items-center p-3 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] [backdrop-filter:blur(6px)] pointer-events-none [&_span]:grid [&_span]:place-items-center [&_span]:w-full [&_span]:h-full [&_span]:[border:1.5px_dashed_var(--muted)] [&_span]:rounded-lg [&_span]:text-foreground [&_span]:text-[length:15px] [&_span]:font-book" aria-hidden>

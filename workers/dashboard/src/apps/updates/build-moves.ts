@@ -96,11 +96,33 @@ export async function lastWord(frames: HTMLIFrameElement[]): Promise<void> {
   await Promise.all(frames.map(async (f) => (await askUse(f))?.asks && askApp(f, LAST_WORD_MS)));
 }
 
-/** Whether an app in `frames` that has a say (alto.onRestart) says that not all is saved: what it holds back itself, which no request shows (a file's page that waits for the line). */
-export const saysUnsaved = async (frames: HTMLIFrameElement[]): Promise<boolean> => (await Promise.all(frames.map(async (f) => ((await askUse(f))?.asks ? askApp(f, LAST_WORD_MS) : undefined)))).some((saved) => saved === false);
+/** What is known of the work somewhere: all of it is saved, some of it isn't, or nobody there said (no answer, a late one, an error). */
+export type Work = "saved" | "unsaved" | "unknown";
+/** Of several places together: saved only where each of them said so. */
+export const workOf = (all: readonly Work[]): Work => (all.includes("unsaved") ? "unsaved" : all.every((w) => w === "saved") ? "saved" : "unknown");
+/** The longest workIn takes: a page's answer, its app's moment to save, and the page once more. */
+export const WORK_MS = ANSWER_MS + LAST_WORD_MS + ANSWER_MS;
 
-/** Whether a page in `frames` sent something of theirs that no host has taken yet. One that doesn't say has nothing to wait for. */
-export const unsentIn = async (frames: HTMLIFrameElement[]): Promise<boolean> => (await Promise.all(frames.map(askUse))).some((use) => use?.owes === "unsent" || use?.waiting === "unsent");
+/** Whether what the pages in `frames` hold is saved, once each app that has a say (alto.onRestart) had a moment to save it: what it holds back itself, or what a page sent that no host has taken yet, isn't. */
+export const workIn = async (frames: HTMLIFrameElement[]): Promise<Work> =>
+  workOf(
+    await Promise.all(
+      frames.map(async (f): Promise<Work> => {
+        // No page is there: it was sent away, or never got one.
+        if (hasLeft(f) || !f.src) return "saved";
+        let use = await askUse(f);
+        if (use?.asks) {
+          const word = await askPage(f, "alto:may-restart", LAST_WORD_MS);
+          if (word?.saved === false) return "unsaved";
+          if (!word || word.threw === true) return "unknown";
+          // What it sent as it saved.
+          use = await askUse(f);
+        }
+        if (!use) return "unknown";
+        return use.owes === "unsent" || use.waiting === "unsent" ? "unsaved" : "saved";
+      }),
+    ),
+  );
 
 /** What holds a page whatever its app says, and though it owes text besides: a drag, a call, a recording. */
 const busy = ({ waiting }: Use): Waits | undefined => (waiting === "text" || waiting === "unsent" ? undefined : waiting);

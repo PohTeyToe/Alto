@@ -21,6 +21,7 @@ export const prefixDigest = (bytes: Uint8Array) => createHash("sha256").update(b
 export type Answer = { status: 200; acked: number } | { status: 409; expected: number; reason?: "prefix" | "replay" };
 
 export interface LogIngest {
+  readonly fold: LogFold;
   readonly size: number;
   /** The next byte to send. During replay this trails the held size. */
   readonly acked: number;
@@ -34,7 +35,7 @@ const NL = 0x0a;
 const decoder = new TextDecoder();
 
 /** `onRebuild` reports a new generation or a replay that finishes without appending bytes. */
-export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => void): LogIngest & { readonly fold: LogFold } {
+export function logIngest(fold: () => LogFold, onRebuild: () => void): LogIngest {
   let current = fold();
   let size = 0;
   let lines = 0;
@@ -49,7 +50,7 @@ export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => voi
     last = new Uint8Array(0);
     carry = new Uint8Array(0);
     replay = undefined;
-    onRebuild(current);
+    onRebuild();
   };
   const keepLast = (bytes: Uint8Array) => {
     if (bytes.length >= PREFIX) last = new Uint8Array(bytes.subarray(bytes.length - PREFIX));
@@ -75,7 +76,7 @@ export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => voi
     return undefined;
   };
 
-  const ingest: LogIngest & { readonly fold: LogFold } = {
+  const ingest: LogIngest = {
     get size() {
       return size;
     },
@@ -109,7 +110,7 @@ export function logIngest(fold: () => LogFold, onRebuild: (fold: LogFold) => voi
         if (replay.at < replay.end) return { status: 200, acked: replay.at };
         replay = undefined;
         if (upTo < bytes.length) return ingest.accept(size, bytes.subarray(upTo));
-        onRebuild(current);
+        onRebuild();
         return { status: 200, acked: size };
       }
       if (offset > size) return { status: 409, expected: size };

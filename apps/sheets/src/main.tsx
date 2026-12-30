@@ -19,6 +19,7 @@ import {
   InsertRowUpIcon,
   Redo02Icon,
   RowInsertIcon,
+  SlidersHorizontalIcon,
   SortByDown02Icon,
   TextBoldIcon,
   Undo02Icon,
@@ -27,8 +28,8 @@ import {
 import { errorText } from "alto-ui/error-text";
 import { FileBar } from "alto-ui/file-bar";
 import { useHere } from "alto-ui/here";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { cx, Icon, IconButton, Item, Menu, Toasts, Waiting } from "alto-ui/kit";
+import { commitFirst, composing, escapes, shortcutKey } from "alto-ui/keys";
+import { cx, Icon, IconButton, Item, Menu, Toasts, useNarrow, Waiting } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import {
   memo,
@@ -93,6 +94,7 @@ import {
 } from "../shared/sheet";
 import { asText, formatRows, parseRows } from "./csv";
 import { replaying, type Step } from "./history";
+import { TryPanel, useTrying } from "./try";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
 const ROW_H = 28;
@@ -119,7 +121,7 @@ type Pos = { r: number; c: number };
 type Outcome = { accepted: boolean };
 type UndoPress = Outcome & { cancel: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
-type Key = { key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
+type Key = { key: string; code: string; keyCode: number; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
 /**
  * One thing done in the grid while this page's own rows were on their way, to be done once they are here. A cell is
  * named as the page showed it then (`n`: the count of row moves it had), and found again from there.
@@ -151,6 +153,8 @@ type Editing = {
   text: string;
   arrows: boolean;
   from: "cell" | "bar";
+  /** What the cell showed was typed over, if only with the same: that counts in a cell whose number is being tried (writes). */
+  typed?: boolean;
   pointing?: { at: number; length: number; anchor: Pos; g: Range };
 };
 /** What this page put on the clipboard last, to paste as cells (formulas, bold, format) rather than as text. */
@@ -252,6 +256,11 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const widths = state?.widths;
   const moves = state?.moves ?? NO_MOVES;
   const values = useMemo(() => evaluate(cells), [cells]);
+  /** Refusals that the panel for trying numbers shows. */
+  const saidInPanel = useRef(new WeakSet<object>());
+  /** The numbers being tried (try.tsx), and the sheet with them in it: what is drawn. Changes, undo and the file go by `cells`. */
+  const trial = useTrying(cells, values, moves);
+  const narrow = useNarrow();
 
   const [active, setActive] = useState<Pos>({ r: 0, c: 0 });
   const [corner, setCorner] = useState<Pos>({ r: 0, c: 0 });
@@ -260,7 +269,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [editing, setEditingState] = useState<Editing>();
   /** The edit as a ref: a commit and the blur that follows it see the same one, so it commits once. */
   const editingRef = useRef<Editing>(undefined);
-  const setEditing = (e: Editing | undefined) => {
+  const setEditing = (next: Editing | undefined) => {
+    const was = editingRef.current;
+    const e = next && was && !next.text.includes(next.initial) ? { ...next, typed: true } : next;
     editingRef.current = e;
     // The field is emptied, which ends a composition in it, in Chromium without a word.
     if (!e) composition.current = undefined;
@@ -331,14 +342,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const [refusedSteps] = useState(() => new Set<Step>());
   const waiting = useRef(0);
 
-  useEffect(
-    () =>
-      alto.onRestart(() => {
-        const edit = editingRef.current;
-        if (outbox.entries.length || (edit && edit.text !== edit.initial)) return false;
-      }),
-    [outbox],
-  );
+  /** Whether a restart now would lose something. */
+  const unsaved = useRef<() => boolean>(undefined);
+  unsaved.current = () => outbox.entries.length > 0 || trial.changed || (!!editingRef.current && writes(editingRef.current));
+  useEffect(() => alto.onRestart(() => (unsaved.current!() ? false : undefined)), []);
 
   async function run(work: () => Promise<unknown>) {
     try {
@@ -395,7 +402,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const right = lefts[p.c + 1]!;
     if (left < s.scrollLeft) s.scrollLeft = left;
     else if (right > s.scrollLeft + s.clientWidth) s.scrollLeft = right - s.clientWidth;
-  }, [active, corner, lefts, editing]);
+  }, [active, corner, lefts, editing, !trial.trying]);
 
   // Rows somebody else moved take the selection and an open edit with them.
   useLayoutEffect(() => {
@@ -468,6 +475,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     turns.current = turns.current
       .then(work)
       .catch((e: unknown) => {
+        if (saidInPanel.current.has(e as object)) return;
         setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
         dropped.current = false;
       })
@@ -494,7 +502,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     );
   }
 
-  /** Sends a change of cells, kept to undo. */
+  /** Sends a change of cells, kept to undo, and answers what the file does; nothing when no cell changes. */
   function perform(changes: Changes) {
     const before: Snapshot = {};
     const after: Snapshot = {};
@@ -505,10 +513,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       before[key] = was ?? null;
       after[key] = next ?? null;
     }
+    // Also when the sheet has it already: the sheet's own number typed over a tried one.
+    trial.wrote(changes);
     if (!Object.keys(after).length) return;
     // The step's addresses are right for the count it was sent at, wherever the file then made it.
     const n = moves.n;
-    track(commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n })));
+    const sent = commands.write(changes, undefined, n).then((): Step => ({ kind: "cells", before, after, n }));
+    track(sent);
+    return sent;
   }
 
   /**
@@ -576,8 +588,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   function activeEdit(from: Editing["from"], text?: string, arrows = false): Editing {
     // Textareas use LF for both the value and caret offsets. An unchanged edit must leave the stored line endings alone.
-    const initial = (cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
-    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from };
+    const initial = (trial.cells[activeKey]?.input ?? "").replace(/\r\n?/g, "\n");
+    return { key: activeKey, seen: moves.n, initial, text: text ?? initial, arrows, from, typed: text !== undefined };
   }
 
   function startEdit(text?: string, arrows = false) {
@@ -632,14 +644,25 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     input.focus({ preventScroll: true });
   }
 
-  /** Ends the edit, saving its text if it changed the cell. */
+  /**
+   * Whether an edit has something to write: its text isn't what the cell showed. A cell whose number is being tried
+   * showed that number, which the sheet doesn't have: there what was typed over it counts also when it is the same.
+   */
+  function writes(e: Editing): boolean {
+    if (e.text !== e.initial) return true;
+    const since = e.typed && movesSince(moves, e.seen);
+    const key = since && addrAfter(e.key, since);
+    return !!key && key in trial.changes;
+  }
+
+  /** Ends the edit, saving its text if it has something to write. */
   function commit() {
     const e = editingRef.current;
     if (!e) return true;
-    if (e.text !== e.initial) {
-      // Rows that moved while the edit was open took its cell with them.
-      const since = movesSince(moves, e.seen);
-      const key = since && addrAfter(e.key, since);
+    // Rows that moved while the edit was open took its cell with them.
+    const since = movesSince(moves, e.seen);
+    const key = since && addrAfter(e.key, since);
+    if (writes(e)) {
       if (!key) {
         setProblem("The row you were typing in was deleted or sorted meanwhile, so this wasn't saved. Copy your text, then press Escape.");
         return false;
@@ -826,7 +849,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     return typeof v === "string" ? asText(text) : text;
   }
 
-  /** The selection, as it shows, onto the clipboard; a cut empties it. */
+  /** The selection, as it shows without numbers being tried, onto the clipboard; a cut empties it. */
   function copyOut(e: ClipboardEvent, cut: boolean) {
     if (waits()) {
       // The selection shown is from before the rows moved: neither the clipboard nor the cells are touched.
@@ -939,6 +962,16 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
+  // Offline, Keep waits with the page's other changes, and the line about those says so.
+  const waitsOffline = trial.trying?.state === "keeping" && connection.degraded;
+  useEffect(() => {
+    if (waitsOffline) trial.stop();
+  }, [waitsOffline]);
+  // Kept, the panel is gone, and the grid has the focus again.
+  useEffect(() => {
+    if (!trial.trying && document.activeElement === document.body) focusGrid();
+  }, [!trial.trying]);
+
   // Copy, cut and paste while the grid has the focus (an edit's text box does its own).
   useEffect(() => {
     const inGrid = () => !editingRef.current && (document.activeElement === editorInput.current || document.activeElement === scroller.current);
@@ -1001,9 +1034,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (inField && editingRef.current?.from === "cell") return editKey(e);
     // What the grid leaves to the browser goes to it at once: ⌘C, ⌘X and ⌘V, which come back as copy, cut and paste
     // (refused with a line while rows are on their way), and its own shortcuts.
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && !["z", "y", "b", "a"].includes(e.key.toLowerCase())) return gridKey(e);
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !["z", "y", "b", "a"].includes(shortcutKey(e))) return gridKey(e);
     // This page's rows are on their way: the key waits for them, behind what was done before it.
-    if (hold({ do: "key", key: { key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, preventDefault: () => undefined } })) return e.preventDefault();
+    if (hold({ do: "key", key: { key: e.key, code: e.code, keyCode: e.keyCode, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, preventDefault: () => undefined } })) return e.preventDefault();
     gridKey(e);
   }
 
@@ -1015,7 +1048,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     const mod = e.metaKey || e.ctrlKey;
     if (mod && !e.altKey) {
-      const k = e.key.toLowerCase();
+      const k = shortcutKey(e);
       if (k === "z") replay(!e.shiftKey);
       else if (k === "y") replay(false);
       else if (k === "b") format({ bold: !cells[activeKey]?.bold });
@@ -1100,6 +1133,30 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     if (!commit()) return;
     move(...to);
     focusGrid();
+  }
+
+  /** Opens Try numbers on the numbers selected, or closes it and forgets what was tried. */
+  function tryNumbers() {
+    if (trial.trying) return stopTrying();
+    if (!commit()) return;
+    follow.current = active;
+    trial.start([...each(inUse(sel, cells))].map((p) => addr(p.r, p.c)));
+  }
+  function stopTrying() {
+    trial.stop();
+    focusGrid();
+  }
+  function keepTried(before: Parameters<typeof trial.keep>[1]) {
+    if (trial.trying?.state === "keeping") return;
+    const [problem] = checkChanges(cells, trial.changes).problems;
+    if (problem) return setProblem(problem);
+    const why = (e: unknown) => (e instanceof StatewireSendError && e.failure.fate === "rejected" && e.failure.code === "moved" ? "Rows moved meanwhile, so nothing was written." : errorText(e));
+    if (connection.degraded && connection.status === "stopped") return trial.keep(Promise.reject(new Error("Disconnected, so nothing was written.")), before, errorText);
+    const sent = perform(trial.changes);
+    if (!sent) return stopTrying();
+    // The panel says why it was refused: the footer needn't.
+    sent.catch((e: object) => saidInPanel.current.add(e));
+    trial.keep(sent, before, why);
   }
 
   function cellAt(target: EventTarget): Pos | undefined {
@@ -1220,13 +1277,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
 
   if (!state) return <Waiting connection={connection} worker={worker} what="sheet" />;
 
-  const activeCell = cells[activeKey];
-  const activeValue = values(activeKey);
+  const activeCell = trial.cells[activeKey];
+  const activeValue = trial.values(activeKey);
   const activeError = activeValue instanceof SheetError ? activeValue : undefined;
   const activeFormat: Format | "auto" = activeCell?.format ?? "auto";
   const toSort = sortArea(cells, sel, active.c);
   /** The rows selected, which the rows menu inserts as many of. */
   const picked = sel.r2 - sel.r1 + 1;
+  const tryButton = <IconButton icon={SlidersHorizontalIcon} label="Try numbers" on={!!trial.trying} onClick={tryNumbers} />;
   /** What the grid's field holds: nothing, and it is unseen, until text comes. */
   const fieldText = composed ?? (editing?.from === "cell" ? editing.text : "");
   const inCell = !!composed || editing?.from === "cell";
@@ -1234,7 +1292,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const editorWidth = Math.min(480, Math.max(widthOf(active.c), longestLine * 7.5 + 16));
 
   return (
-    <main className="sheet-page">
+    <main className={cx("sheet-page", trial.trying && (narrow ? "is-over-sheet" : "is-beside-panel"))}>
       <FileBar
         open={{
           file: worker.id,
@@ -1263,8 +1321,9 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           )
         }
         right={
-          canEdit && (
+          canEdit ? (
             <div className="pill">
+              {tryButton}
               <IconButton icon={TextBoldIcon} label="Bold" shortcut="mod+b" on={!!activeCell?.bold} onClick={() => (format({ bold: !activeCell?.bold }), focusGrid())} />
               <Menu
                 tip="Number format"
@@ -1325,6 +1384,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 </Item>
               </Menu>
             </div>
+          ) : (
+            <div className="pill">{tryButton}</div>
           )
         }
       />
@@ -1428,10 +1489,14 @@ function Sheet({ worker }: { worker: LiveWorker }) {
                 ))}
               </tr>
             </thead>
-            <Rows first={first} last={last} cells={cells} values={values} on={rowsOn} />
+            <Rows first={first} last={last} cells={trial.cells} values={trial.values} on={rowsOn} />
           </table>
           {(sel.r1 !== sel.r2 || sel.c1 !== sel.c2) && <div className="sheet-sel" style={rectOf(sel)} />}
           <div className="sheet-active" style={rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c })} />
+          {trial.trying?.nums.map((num) => {
+            const p = parseAddr(trial.here(num) ?? "");
+            return p && <div key={num.id} className="sheet-try" style={rectOf(span(p, p))} />;
+          })}
           {editing?.pointing && <div className="sheet-point" style={rectOf(editing.pointing.g)} />}
           <textarea
             rows={1}
@@ -1470,6 +1535,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           </footer>
         )
       )}
+      {trial.trying && <TryPanel key={trial.trying.id} trial={trial} cells={cells} values={values} active={activeKey} canEdit={canEdit} onKeep={keepTried} onBack={stopTrying} />}
       <Toasts connection={connection} canEdit={canEdit} />
     </main>
   );

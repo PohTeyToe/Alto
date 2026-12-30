@@ -1,3 +1,5 @@
+import { shortcutKey } from "../input/keys";
+
 /** A phone may end a hidden page without pagehide. Some editors have a separate last write when the page actually leaves. `first`: before what sends or keeps the page's changes hears it, as a field gives its words to that. */
 export function onPageAway(save: () => void, leave = save, first = false): () => void {
   const hidden = () => {
@@ -14,26 +16,28 @@ export function onPageAway(save: () => void, leave = save, first = false): () =>
 
 /** Coming back to the page (from another tab, or from Alto beside or over it): runs once when both events fire together. */
 export function onPageBack(back: () => void): () => void {
-  let away = document.visibilityState !== "visible" || !document.hasFocus();
-  const leave = () => {
-    away = true;
-  };
-  const run = () => {
+  let hidden = document.visibilityState !== "visible";
+  let shownAt = -Infinity;
+  const onVis = () => {
     if (document.visibilityState !== "visible") {
-      away = true;
+      hidden = true;
       return;
     }
-    if (!away) return;
-    away = false;
+    if (!hidden) return;
+    hidden = false;
+    shownAt = performance.now();
     back();
   };
-  document.addEventListener("visibilitychange", run);
-  window.addEventListener("focus", run);
-  window.addEventListener("blur", leave);
+  const onFocus = () => {
+    if (document.visibilityState !== "visible") return;
+    hidden = false;
+    if (performance.now() - shownAt >= 50) back();
+  };
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("focus", onFocus);
   return () => {
-    document.removeEventListener("visibilitychange", run);
-    window.removeEventListener("focus", run);
-    window.removeEventListener("blur", leave);
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("focus", onFocus);
   };
 }
 
@@ -43,10 +47,10 @@ export function onPageBack(back: () => void): () => void {
  */
 export function onSaveKey(waiting: () => boolean, flush: () => Promise<boolean>): () => void {
   const onKey = (e: KeyboardEvent) => {
-    if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "s" || !waiting()) return;
+    if (!(e.metaKey || e.ctrlKey) || shortcutKey(e) !== "s" || !waiting()) return;
     e.preventDefault();
-    const { key, metaKey, ctrlKey } = e;
-    void flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey, ctrlKey, bubbles: true, cancelable: true })));
+    const { key, code, keyCode, metaKey, ctrlKey } = e;
+    void flush().then((ok) => ok && document.dispatchEvent(new KeyboardEvent("keydown", { key, code, keyCode, metaKey, ctrlKey, bubbles: true, cancelable: true })));
   };
   document.addEventListener("keydown", onKey);
   return () => document.removeEventListener("keydown", onKey);

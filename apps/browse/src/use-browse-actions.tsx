@@ -10,13 +10,11 @@ import { Icon } from "alto-ui/kit";
 import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { type Ask } from "./asking";
 import { placeIcon, type Browse } from "./browse-context";
-import { addsLocations, appsOf, backTo, dropWord, dropWordOf, folderId, going, holderOf, items, keepsLooks, moveTargets, opensInTrash, samePlace, sharedTargets, withPin, type Entry, type FileEntry, type Made, type Place } from "./files";
+import { addsLocations, appsOf, backTo, dropWord, dropWordOf, folderId, going, holderOf, items, keepsLooks, moveTargets, opensInTrash, samePlace, sharedTargets, withPin, type Entry, type FileEntry, type Host, type Made, type Place } from "./files";
 import { type Dragged } from "./pane";
 import { cancelled, each, type Say } from "./use-browse-index";
 
 let asked = 0;
-
-type Host = FileIndex["hosts"][number];
 
 export function useBrowseActions({
   index,

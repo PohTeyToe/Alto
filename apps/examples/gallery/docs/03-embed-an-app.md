@@ -25,7 +25,7 @@ If you already have a compatible site and a signed bundle, install `@alto-os/she
 
 ## 2. Write the app
 
-Save this as `hello/index.html`. This app has no framework, external assets or stored data.
+Save this as `hello/index.html`. This app has no framework or stored data.
 
 ```html hello/index.html
 <!doctype html>
@@ -51,14 +51,18 @@ Save this as `hello/index.html`. This app has no framework, external assets or s
     Guests
     <output aria-label="Guests">0</output>
     <button>Add guest</button>
-    <script>
-      const count = document.querySelector("output");
-      document.querySelector("button").onclick = () => {
-        count.value = String(Number(count.value) + 1);
-      };
-    </script>
+    <script type="module" src="counter.js"></script>
   </body>
 </html>
+```
+
+Save this as `hello/counter.js` beside it.
+
+```js hello/counter.js
+const count = document.querySelector("output");
+document.querySelector("button").onclick = () => {
+  count.value = String(Number(count.value) + 1);
+};
 ```
 
 ## 3. Pack it
@@ -198,14 +202,34 @@ button.onclick = () => shop.call("openOrder", { id: orders[0].id })
   .catch(error => { status.textContent = error.message; });
 ```
 
+This app imports the SDK by its package name, so a plain folder won’t do. Build it with Vite and [`alto()`](#/build-tools/vite-plugin), for example `alto({ out: "../public/orders.wbn" })`.
+
 `await shop.tools()` lists what the site offers. In Alto, or on a site that offers nothing, the list is empty and a call fails with the code `not-offered`.
 
+- **Offer data only to an app you trust.** An app can send on what you give it, and no setting stops that completely.
 - **On your site:** when somebody else signs in or out, end the embed with `destroy()` and embed the app again.
 - **In the app:** what you send goes to whoever embeds the app, and what comes back is their word. Send nothing the person wouldn’t tell that website.
 
+In an app of your own, a Content-Security-Policy in the page’s `<head>` helps against code that loads something from elsewhere by mistake.
+
+```html
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'">
+```
+
+It blocks the page’s fetches, images, scripts and other loads from other servers, and forms sent to them. It also blocks inline scripts, so keep the app’s scripts in files of their own. It isn’t a lock. A script in the app can still send data out by navigating its frame, with a link, a download or a new window, over WebRTC, or from a worker loaded from a file.
+
 ## Serve a signed bundle
 
-[Sign the app](06-developer-tools/03-distribute.md) to use its signing identity across URLs or embed it on other sites. Each site still has its own copy. Point `src` at the signed file. Set `did` to the expected signer’s ID to reject a different app at that address. A signed bundle can also be passed as bytes.
+Sign the app to use its signing identity across URLs or embed it on other sites. Each site still has its own copy. With the [Alto CLI](06-developer-tools/01-cli.md#install), make a key once, then sign the file you packed in step 3. The `hello` folder itself has no web app manifest, which a signed app needs. `alto-sdk pack` adds one.
+
+```sh
+mkdir -p "$HOME/.alto-keys"
+alto keygen "$HOME/.alto-keys/counter.key"
+alto sign public/hello.wbn --key "$HOME/.alto-keys/counter.key" --build 1
+```
+
+This writes `public/hello.signed.wbn` and prints the signer’s ID, which starts with `did:key:`. Point `src` at the signed file. Set `did` to that ID to reject a different app at that address. A signed bundle can also be passed as bytes. [Keep the key and ship updates](06-developer-tools/03-distribute.md).
 
 - Serve the bundle as `application/webbundle` over HTTPS from a public host on port 443. Set `Access-Control-Allow-Origin: *` so the page and the sandbox can both read it.
 - Support byte ranges. A request for `Range: bytes=0-65535` should return `206 Partial Content` and the original bytes up to that limit. Otherwise the browser may have to download the whole file.

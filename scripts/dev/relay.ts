@@ -21,21 +21,15 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { createRepoApps } from "./repo-builds.ts";
-import { TOOL_DEFS } from "../../workers/dashboard/src/agents/tools/tool-defs.ts";
+import { json, readBody, type Ask, type Reply } from "./relay-requests.ts";
+import { handleMcp } from "./relay-mcp.ts";
 import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
-/**
- * The biggest upload the relay takes. 128 MiB: the Code app's signed bundle is 111 MiB, most of it Code-OSS's
- * workbench and its terminal's Linux image.
- */
-const MAX_UPLOAD = 128 * 1024 * 1024;
 const PUSH_TIMEOUT_MS = 20_000;
-const CALL_TIMEOUT_MS = 60_000;
 /** The apps Developer's sidebar lists, for now: these folders of apps/. */
 const REPO_SHOWN = new Set(["braindump", "browse", "clock", "draw", "files", "frame", "kit", "pages", "slides"]);
 
 const KEEP_BUNDLES = 20;
-const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /** The token in `file`; else the one in `old` (its name before the Alto rename, left as it is), else a new one. */
 function loadToken(file: string, old: string): string {
@@ -60,12 +54,6 @@ interface Pending {
   timer: NodeJS.Timeout;
 }
 
-interface Reply {
-  ok: boolean;
-  result?: unknown;
-  error?: string;
-}
-
 interface StoredPush {
   id: string;
   slot: string;
@@ -76,29 +64,6 @@ function isLoopback(address: string | undefined) {
   return (
     address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1"
   );
-}
-
-function json(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify(body));
-}
-
-function readBody(req: IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_UPLOAD) {
-        reject(new Error("Upload too large"));
-        req.destroy();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
 }
 
 function createRelay(
@@ -115,7 +80,7 @@ function createRelay(
   const bundles = new Map<string, StoredPush>();
   /** Pushes that arrived with no dashboard open; delivered on connect. */
   const queued: StoredPush[] = [];
-  const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN, json);
+  const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN);
   const expected = Buffer.from(token);
 
   const tokenOk = (given: string | null | undefined) => {
@@ -140,7 +105,7 @@ function createRelay(
   };
 
   /** Sends an event to the newest dashboard and waits for its reply. */
-  const ask = (event: "push" | "call", data: { id: string }, timeoutMs: number) =>
+  const ask: Ask = (event, data, timeoutMs) =>
     new Promise<Reply>((resolve) => {
       const client = newest();
       if (!client) {
@@ -170,88 +135,11 @@ function createRelay(
       });
       return;
     }
-    const reply = await ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
+    const reply = await ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
     if (reply.ok) json(res, 200, reply.result);
     else if (reply.error === "timeout") {
       json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
     } else json(res, 422, { status: "error", message: reply.error });
-  }
-
-  async function handleMcp(req: IncomingMessage, res: ServerResponse) {
-    if (req.method !== "POST") {
-      res.writeHead(405, { allow: "POST" });
-      res.end();
-      return;
-    }
-    let msg: { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
-    try {
-      msg = JSON.parse((await readBody(req)).toString("utf8"));
-    } catch {
-      json(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
-      return;
-    }
-    if (Array.isArray(msg)) {
-      json(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } });
-      return;
-    }
-    // Notifications and responses get no body.
-    if (msg.id === undefined || msg.id === null) {
-      res.writeHead(202);
-      res.end();
-      return;
-    }
-    const ok = (result: unknown) => json(res, 200, { jsonrpc: "2.0", id: msg.id, result });
-    const fail = (code: number, message: string) =>
-      json(res, 200, { jsonrpc: "2.0", id: msg.id, error: { code, message } });
-
-    switch (msg.method) {
-      case "initialize": {
-        const asked = msg.params?.protocolVersion;
-        return ok({
-          protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
-          capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "alto", title: "Alto", version: "0.0.1" },
-          instructions:
-            "Tools run inside the open Alto dashboard tab. Build apps as dev apps " +
-            "(create_dev_app, write_file), check them with get_app_logs after open_app, " +
-            "and promote_dev_app to put one on the home screen.",
-        });
-      }
-      case "ping":
-        return ok({});
-      case "tools/list":
-        return ok({ tools: TOOL_DEFS });
-      case "tools/call": {
-        const name = msg.params?.name;
-        if (typeof name !== "string" || !TOOL_DEFS.some((t) => t.name === name)) {
-          return fail(-32602, `Unknown tool: ${name}`);
-        }
-        const reply = await ask(
-          "call",
-          { id: randomUUID(), name, args: msg.params?.arguments ?? {} } as never,
-          CALL_TIMEOUT_MS,
-        );
-        if (reply.ok) {
-          const result = reply.result;
-          return ok({
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-            ...(result && typeof result === "object" && !Array.isArray(result)
-              ? { structuredContent: result }
-              : {}),
-            isError: false,
-          });
-        }
-        const text =
-          reply.error === "no-dashboard"
-            ? "No Alto tab is open. Open the Alto dashboard in a browser, then retry."
-            : reply.error === "timeout"
-              ? "Alto did not answer in time."
-              : (reply.error ?? "Tool failed");
-        return ok({ content: [{ type: "text", text }], isError: true });
-      }
-      default:
-        return fail(-32601, `Method not found: ${msg.method}`);
-    }
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
@@ -301,7 +189,7 @@ function createRelay(
         // Deliver pushes that came in while no dashboard was open.
         for (const push of queued.splice(0)) {
           keep(push);
-          void ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
+          void ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
         }
         return;
       }
@@ -333,7 +221,7 @@ function createRelay(
       if (repoApp && req.method === "POST") return await handleRepoApp(res, repoApp, `http://localhost:${req.socket.localPort}`);
 
       if (p === "/__alto/push" && req.method === "POST") return await handlePush(req, res, url);
-      if (p === "/__alto/mcp") return await handleMcp(req, res);
+      if (p === "/__alto/mcp") return await handleMcp(req, res, ask);
       return json(res, 404, { error: "Not found" });
     } catch (error) {
       if (!res.headersSent) {

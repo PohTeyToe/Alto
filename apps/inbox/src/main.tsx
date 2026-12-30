@@ -17,7 +17,8 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { asSeen } from "alto-ui/as-seen";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
-import { Confirm, Icon, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { shortcutKey } from "alto-ui/keys";
+import { Confirm, Icon, Toasts, Waiting, type Connection, type Toast } from "alto-ui/kit";
 import { Panels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { TRY_AGAIN, useOnce } from "alto-ui/once";
@@ -30,7 +31,6 @@ import { BRIEF, endedAlready, sessionWords, useSessionCleanup, useSessions, type
 import { Bar, dayOf, EMPTY, ThreadList, ThreadView, type Box } from "./thread-view";
 
 type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<unknown> };
-type Connection = Parameters<typeof Toasts>[0]["connection"];
 
 /** The id of the notice that a session couldn't be ended: there is one, however often it is tried. */
 const ENDING = -1;
@@ -159,7 +159,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   useEffect(() => {
     if (!canEdit) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && shortcutKey(e) === "n") {
         e.preventDefault();
         newThread();
       }

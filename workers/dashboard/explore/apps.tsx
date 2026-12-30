@@ -1,6 +1,7 @@
 // The explore page's directory, after the design system's Explore and Catalog: a title, what Alto is for on wide cards, then every app the store lists
 // by name, as catalog rows under their categories. A press on one opens its details in a
 // sheet. Search is in the bar above.
+import { KindIcon } from "alto-ui/kit/file-kind";
 import { useRef, type ReactNode } from "react";
 import type { App } from "./app-details";
 import { AppIcon } from "./app-icon";
@@ -21,8 +22,8 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
 
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the Explore app has its search there).
- * `catalog`: where the list itself is, as data, linked under the apps, for whoever may read it.
- * `link`: a link to one of Alto's pages: the cards', and the docs', a row under Help.
+ * `catalog`: where the list itself is, as data, for whoever may read it: the last row under Coding.
+ * `link`: a link to one of Alto's pages: the cards', and the docs', a row under Coding.
  */
 export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string; link: LinkTo }) {
   const list = useRef<HTMLDivElement>(null);
@@ -31,7 +32,7 @@ export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App
   const shelves = [
     ...Object.entries(t.categories).map(([key, label]) => ({ key, label, apps: sorted.filter((app) => app.category === key) })),
     { key: "other", label: t.catOther, apps: sorted.filter((app) => !Object.hasOwn(t.categories, app.category)) },
-  ].filter((shelf) => shelf.apps.length > 0 || shelf.key === "help");
+  ].filter((shelf) => shelf.apps.length > 0 || shelf.key === "coding");
   return (
     <div className="ex-explore">
       <header className="ex-explore-head">
@@ -44,23 +45,15 @@ export function Apps({ apps, end, catalog, link, ...shows }: Shows & { apps: App
       <Featured apps={apps} t={t} link={link} onDetails={shows.onDetails} shelves={() => list.current?.scrollIntoView({ block: "start" })} />
         <div ref={list} className="ex-explore-shelves">
           {shelves.map(({ key, ...shelf }) => (
-            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} docs={key === "help" ? link("/docs") : undefined} />
+            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} {...(key === "coding" && { docs: link("/docs"), catalog })} />
           ))}
-          {/* The list itself, as the file Alto reads it from. */}
-          {catalog && (
-            <p className="ex-catalog">
-              <a href={catalog} target="_blank" rel="noreferrer">
-                catalog.json
-              </a>
-            </p>
-          )}
         </div>
     </div>
   );
 }
 
 /** Apps under a heading. */
-function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: ReturnType<LinkTo> }) {
+function Rows({ id, label, apps, docs, catalog, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: ReturnType<LinkTo>; catalog?: string }) {
   return (
     <section className="ex-explore-section" aria-labelledby={id}>
       <h2 id={id}>{label}</h2>
@@ -74,6 +67,13 @@ function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: 
         {apps.map((app) => (
           <Row key={app.did} app={app} {...shows} />
         ))}
+        {/* The list itself, as the file Alto reads it from. */}
+        {catalog && (
+          <li className="ex-row">
+            <a className="ex-row-open" aria-label="catalog.json" href={catalog} target="_blank" rel="noreferrer" />
+            <ListRow title={<span translate="no">catalog.json</span>} description={shows.t.catalogText} media={<span className="ex-fileicon"><KindIcon path="catalog.json" /></span>} />
+          </li>
+        )}
       </ul>
     </section>
   );

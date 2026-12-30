@@ -20,7 +20,9 @@ export interface GoogleWords {
   yours: string;
 }
 
-const LAST_TRY: Record<string, (w: GoogleWords) => string> = {
+type OAuthError = NonNullable<Extract<OAuthState, { status: "signed-out" }>["error"]>;
+
+const LAST_TRY: Record<OAuthError, (w: GoogleWords) => string> = {
   denied: () => "Google sign-in was cancelled.",
   scope: (w) => `Google didn't give access to ${w.service}: sign in again and leave its box ticked on Google's consent screen.`,
   failed: () => "Google sign-in didn't finish. Try again.",
@@ -124,7 +126,7 @@ export function GoogleSetup({ worker, client, account, problem: backendProblem, 
       <Button variant="secondary" className="self-start" onClick={() => step(() => state.signIn())}>
         Sign in with Google
       </Button>
-      {state.error && <p className="text-meta text-muted-foreground">{LAST_TRY[state.error]?.(words) ?? LAST_TRY.failed!(words)}</p>}
+      {state.error && <p className="text-meta text-muted-foreground">{(LAST_TRY[state.error] ?? LAST_TRY.failed)(words)}</p>}
       {forget && (
         <p className="text-meta">
           With your own OAuth client.{" "}

@@ -31,6 +31,7 @@ import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, FILE_STORAGE_BYTES, NoMethodError, NotReached, boxModules, boxPlatform, boxedLiveWorker, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime, type Schedules } from "./kit.ts";
 import { FileError, fileBlobs, makeUpdateRoom, noteData, noted, openHostDb, schedulesIn, setDeleteJournal, settleBuild } from "./file-database.ts";
+import { AGENT_HEADER, REFUSAL_HEADER } from "./http.ts";
 import { noRoomToOpen } from "./sqlite.ts";
 import type { FileRow, Store } from "./store.ts";
 import {
@@ -48,9 +49,6 @@ import {
 } from "./sqlite-pages.ts";
 import type { WakeDetail } from "./wakes.ts";
 import { isPlatformHeader, roleCapOf } from "../../protocol/src/cloud-headers.ts";
-
-/** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
-export const AGENT_HEADER = "x-alto-agent";
 
 export interface BoxLimits {
   /** Wall time for one call into the box, and for starting it. */
@@ -86,7 +84,7 @@ export interface FilesOptions {
   setWake: (file: string, at: number | null) => void;
   /** A wake began, its box started: the next one comes no sooner than the wake gap after it, even if this one fails. */
   onWoke: (file: string, at: number) => void;
-  /** Files whose schedules still need to be read: on a retry, for a request (server.ts settle) or when the file opens. */
+  /** Files whose schedules still need to be read: on a retry, for a request (settle) or when the file opens. */
   unarmed: Set<string>;
   /** For a restored file, a check that the selected build can run on its data. */
   restores: Map<string, (record: Deployed) => FileError | undefined>;
@@ -108,10 +106,6 @@ const HOST_DATABASE = "host.sqlite";
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
 const SEAL_KEY_BYTES = 43;
-/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
-export const REFUSAL_HEADER = "pinned-refusal";
-/** Pinboard's reason when every box slot is taken. */
-export const CAPACITY_REFUSAL = "instance-capacity";
 /** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
 const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */

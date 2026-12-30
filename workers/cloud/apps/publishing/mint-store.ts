@@ -90,6 +90,8 @@ interface AppRow {
   down: number | null;
   /** The name it was first published under on alto.town, in its DID for good; null for an app of a store from before. */
   town: string | null;
+  /** The random number of its first publish (publish); null for one deployed otherwise. */
+  once: string | null;
 }
 
 /** Why a build Mint signed doesn't go back: its check said no, or couldn't be made now (503), which refuses nothing. */
@@ -251,7 +253,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #refuseDown(row?: AppRow): void {
-    if (this.#isDown(row)) throw new MintError("taken-down", `Alto took down ${row?.down ? row.name : "what you publish"}, so nothing new is published there. Write to contact@assistant-ui.com if that is a mistake.`, 403);
+    if (this.#isDown(row)) throw new MintError("taken-down", `Alto took down ${row?.down ? this.#words(row).name : "what you publish"}, so nothing new is published there. Write to contact@assistant-ui.com if that is a mistake.`, 403);
   }
 
   /** Refuses a deploy a person can't make now, whatever its build: of the app `slug`, which with `there` must be one already, or of a new one. */
@@ -297,6 +299,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return this.#appRows().map((row) => ({
       slug: row.slug,
       did: this.#urls(row).did,
+      ...(row.once ? { once: row.once } : {}),
       ...(this.#isDown(row) ? { down: true as const } : this.#promotions(row.slug).length && !row.unlisted ? { page: townPage(name, row.slug) } : {}),
     }));
   }
@@ -391,14 +394,13 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!s) return null;
     if (file === "catalog.json") {
       if (this.#isDown()) return null;
-      const apps = this.#appRows().filter((r) => !r.unlisted && !r.down).map((r) => this.#listed(r)).filter((a) => a.production);
+      const apps = this.#appRows().map((r) => this.#listed(r)).filter((a) => a.shown);
       return {
         name: s.slug,
-        // Production's own name and description, as the bundle it links says: a newer deploy not yet promoted isn't listed.
-        apps: apps.map((a) => ({ a, own: this.#listing(a.production!.id) })).map(({ a, own }) => ({
+        apps: apps.map((a) => ({
           id: a.did,
-          name: own?.name ?? a.name,
-          description: (own ? own.description : a.description) ?? "",
+          name: a.shown!.name,
+          description: a.shown!.description ?? "",
           publisher: s.slug,
           feed: a.feed,
           bundle: a.production!.links.bundle,
@@ -412,13 +414,22 @@ export class MintStore extends DurableObject<MintEnv> {
   /** The apps this person's store offers on alto.town, or `app` alone when it is one of them. */
   shown(app: string | null): ShownApp[] {
     const rows = app ? [this.#appRow(app)].filter((r) => r !== undefined) : this.#appRows();
-    return rows.flatMap((row) => {
-      const current = row.town && !row.unlisted && !this.#isDown(row) ? this.#promotions(row.slug)[0] : undefined;
-      const d = current && this.#deployment(current.deployment);
-      if (!d) return [];
-      const own = this.#listing(d.id);
-      return [{ slug: row.slug, did: this.#urls(row).did, name: own?.name ?? row.name, ...(own?.description ? { description: own.description } : {}), version: d.version, updated: current!.at }];
-    });
+    return rows.flatMap((row) => (row.town && this.#shown(row)) || []);
+  }
+
+  /** `row` as anyone sees it, in production's own words: a newer deploy not yet promoted isn't there. Undefined while it isn't offered. */
+  #shown(row: AppRow): ShownApp | undefined {
+    const current = !row.unlisted && !this.#isDown(row) ? this.#promotions(row.slug)[0] : undefined;
+    const d = current && this.#deployment(current.deployment);
+    if (!d) return undefined;
+    return { slug: row.slug, did: this.#urls(row).did, ...this.#words(row), version: d.version, updated: current.at };
+  }
+
+  /** What an app is called, everywhere: production's own words, offered now or not; the newest deploy's while it was never in production. */
+  #words(row: AppRow): { name: string; description?: string } {
+    const current = this.#promotions(row.slug)[0];
+    const { name, description } = (current && this.#listing(current.deployment)) ?? row;
+    return { name, ...(description ? { description } : {}) };
   }
 
   /** `app`'s file on <name>.alto.town (town.ts townFile), null for none: only under the name in its DID. */
@@ -1007,7 +1018,8 @@ export class MintStore extends DurableObject<MintEnv> {
       this.ctx.storage.sql.exec(`INSERT INTO promotions (app, deployment, build, at, by) VALUES (?, ?, ?, ?, ?)`, slug, promoted.id, promoted.build, Date.now(), user);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
     }
-    return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
+    const { unlisted } = this.#app(slug);
+    return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(unlisted ? { unlisted } : {}), ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
   }
 
   /** An older deployment's contents as a new, higher build: what a rollback promotes. */
@@ -1107,7 +1119,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #appRow(slug: string): AppRow | undefined {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down, once FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
   }
 
   #app(slug: string) {
@@ -1121,21 +1133,23 @@ export class MintStore extends DurableObject<MintEnv> {
     const current = this.#promotions(row.slug)[0];
     const d = current && this.#deployment(current.deployment);
     const n = this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM deployments WHERE app = ?`, row.slug).one().n as number;
+    const shown = this.#shown(row);
     return {
       slug: row.slug,
-      name: row.name,
-      ...(row.description ? { description: row.description } : {}),
+      ...this.#words(row),
       did: urls.did,
       feed: urls.feed,
       created: row.created,
       production: d ? { ...d, promoted: current.at, links: this.#links(row.slug, d.hash) } : null,
       deployments: n,
       ...(row.unlisted ? { unlisted: row.unlisted } : {}),
+      ...(this.#isDown(row) ? { down: true as const } : {}),
+      ...(shown ? { shown } : {}),
     };
   }
 
   #appRows(): AppRow[] {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down FROM apps ORDER BY slug`).toArray() as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted, town, down, once FROM apps ORDER BY slug`).toArray() as never;
   }
 
   #apps(): MintApp[] {

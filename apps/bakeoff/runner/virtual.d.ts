@@ -1,5 +1,5 @@
-/** vite.config.ts's kitCli: the kit's CLI and every file it imports, by path ("./packages/…"), each as its text. */
+/** vite.config.ts's kitCli: Alto's CLI as one file, as text. */
 declare module "virtual:bakeoff-kit-cli" {
-  const files: Record<string, string>;
-  export default files;
+  const cli: string;
+  export default cli;
 }

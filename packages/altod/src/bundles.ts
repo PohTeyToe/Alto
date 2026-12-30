@@ -310,7 +310,7 @@ export async function keepBundle(
 
   const lookup = o.lookup ?? systemLookup;
   // No `previous`, as in the cloud: a build older than another kept one is kept too, for a shell that is behind. What a
-  // file may run is gate's (server.ts) and start's (files.ts) to say.
+  // file may run is gate's and start's to say.
   const { record, bundle: signed } = await verifyDeploy(bytes, undefined, {
     now: o.now,
     // A did:web app's DID document (asked as /__alto/did?id=<did>), fetched from its publisher at a public address only.

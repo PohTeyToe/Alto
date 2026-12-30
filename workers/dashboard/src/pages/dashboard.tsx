@@ -88,6 +88,7 @@ type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "icon"; key: str
 type Sheet =
   | { kind: "info"; appId: string }
   | { kind: "publish"; app: AppSummary }
+  | { kind: "key"; app: AppSummary }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
@@ -95,6 +96,7 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const PublishDialog = lazy(() => import("../developer/publish-dialog"));
+const ReleaseKeyDialog = lazy(() => import("../developer/release-key-dialog"));
 const AppInfo = lazy(() => import("../apps/info/app-info").then((m) => ({ default: m.AppInfo })));
 
 /**
@@ -953,6 +955,12 @@ export function Dashboard() {
               Publish…
             </MenuItem>
           )}
+          {/* Not one `alto push` sent: its key is in a file already, on that computer. */}
+          {menuIsApp && menuApp?.signedHere && canPublish(menuApp) && (
+            <MenuItem icon="square-lock-02" onClick={() => setSheet({ kind: "key", app: menuApp })}>
+              Release key…
+            </MenuItem>
+          )}
           {/* A file or a folder keeps nothing here: off Home it is where it was, and Browse puts it back. */}
           {menuPin && !asGuest && (
             <>
@@ -1003,6 +1011,11 @@ export function Dashboard() {
               },
             }}
           />
+        </LazyPart>
+      )}
+      {sheet?.kind === "key" && (
+        <LazyPart name="release-key" title="Release key">
+          <ReleaseKeyDialog key={sheet.app.id} app={sheet.app} onClose={() => setSheet((s) => (s === sheet ? null : s))} />
         </LazyPart>
       )}
       {sheet?.kind === "publish" && (

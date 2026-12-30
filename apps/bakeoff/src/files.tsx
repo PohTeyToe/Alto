@@ -4,13 +4,14 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, cn } from "alto-ui";
 import { DiffRows, LineCounts, lineDiff, type DiffLine } from "alto-ui/diff";
 import { collapsedBecause, isGenerated, LONG_LINES, openAtFirst, tooLargeToDiff, type Counted } from "alto-ui/diff-counts";
+import { formatSize } from "alto-ui/files";
 import { highlight } from "alto-ui/highlight";
 import { ChevronDown, ChevronRight, FileCode, Folder, GitCommitHorizontal, GitCompare, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { LIMITS, type Detail, type File, type Run } from "../shared/runs";
 import { compare, isBinary, seedOf, totals, type Base, type Change, type Compared } from "./compare";
-import { makerOf, size, titleOf, took } from "./words";
+import { makerOf, titleOf, took } from "./words";
 
 /** The empty repository's files, one list for good (compare's memo keys on it). */
 export const EMPTY: File[] = [];
@@ -277,7 +278,7 @@ function FileBox({ c, open, onToggle }: { c: Compared; open: boolean; onToggle: 
         {c.change !== "same" && c.change !== "changed" && <span className={cn("shrink-0 text-caption", MARK[c.change])}>{CHANGE_WORDS[c.change]}</span>}
         {because && <span className="shrink-0 rounded-full bg-foreground/[0.06] px-1.5 py-px text-caption text-muted-foreground">{because === "large" ? `${LONG_LINES}+ lines` : because}</span>}
         <Counts c={c} className="font-mono text-meta" />
-        <span className="hidden shrink-0 text-meta text-muted-foreground sm:inline">{size(c.file.size)}</span>
+        <span className="hidden shrink-0 text-meta text-muted-foreground sm:inline">{formatSize(c.file.size)}</span>
       </button>
       {open && (c.change === "added" || c.change === "same" ? <FileBody file={c.file} /> : <FileDiff c={c} />)}
     </section>
@@ -324,7 +325,7 @@ function FileDiff({ c }: { c: Compared }) {
 function Omitted({ c }: { c: Compared }) {
   const text =
     c.omitted === "seed"
-      ? `${isBinary(c.file) ? "A binary file" : "Too large to show here"}: ${size(c.file.size)}. Kept without its text, so this conversion started without it: not a file it removed.`
+      ? `${isBinary(c.file) ? "A binary file" : "Too large to show here"}: ${formatSize(c.file.size)}. Kept without its text, so this conversion started without it: not a file it removed.`
       : `This run holds as many files as Bakeoff keeps (${LIMITS.files.toLocaleString("en")}), so it may still have this one past that: not counted as removed.`;
   return <p className="px-4 py-3 text-meta text-muted-foreground">{text}</p>;
 }
@@ -333,8 +334,8 @@ function Omitted({ c }: { c: Compared }) {
 function Unshown({ c }: { c: Compared }) {
   const was = c.before!;
   const what = isBinary(c.file, was) ? "A binary file" : "Too large to show here";
-  const now = c.change === "removed" ? "none now" : `${size(c.file.size)} now`;
-  return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)} before, ${now}.`}</p>;
+  const now = c.change === "removed" ? "none now" : `${formatSize(c.file.size)} now`;
+  return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${formatSize(was.size)} before, ${now}.`}</p>;
 }
 
 function FileBody({ file }: { file: File }) {

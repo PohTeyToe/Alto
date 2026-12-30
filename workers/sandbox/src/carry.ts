@@ -37,7 +37,7 @@
 //   recorded when it last verified `from`, or `op`, a did:key's MoveOp signed by the DID itself (identity.ts verifyMove),
 //   or `from`'s document saying it moved to `to` now. A parent that names another `to` gets nothing.
 import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMove } from "../../../packages/app-bundle/src/swbn/identity";
-import { BOOT_LOCK, CARRY_PATH, originLabel, withLabel } from "./config";
+import { BOOT_LOCK, CARRY_PATH, originLabel, sealedHost, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
 
@@ -48,7 +48,8 @@ const isKey = isChain;
 
 /** CARRY_PATH's page (carry-page.ts): answers the one origin that frames it. */
 export function serveCarry(): void {
-  if (window.parent === window || !originLabel(location.hostname)) return;
+  // A sealed copy hands nothing on.
+  if (window.parent === window || !originLabel(location.hostname) || sealedHost(location.hostname)) return;
   let asker: string | undefined;
   let busy = false;
   addEventListener("message", (e) => {

@@ -6,6 +6,7 @@ import { REACTIONS } from "../files/file-rules";
 import { commitFirst, composing, escapes } from "../input/keys";
 import { Avatar } from "./avatar";
 import { Confirm } from "./dialog";
+import { TooLong } from "./field";
 import { IconButton } from "./icon-button";
 import { Item, Menu, Pop } from "./menu";
 import "./comments.css";
@@ -36,7 +37,7 @@ export const CommentTime = ({ at, edited }: Pick<ThreadComment, "at" | "edited">
   </time>
 );
 
-/** Enter sends it, Shift Enter starts a line, Escape gives up, and it grows with its lines. `was`: the words it starts with. `most`: how many characters it holds. */
+/** Enter sends it, Shift Enter starts a line, Escape gives up, and it grows with its lines. `was`: the words it starts with. `most`: how many characters a comment has at most: one with more waits (TooLong). */
 export function CommentField({ label, was = "", focus, most, onSend, onCancel }: { label: string; was?: string; focus?: boolean; most?: number; onSend: (text: string) => void; onCancel?: () => void }) {
   const [text, setText] = useState(was);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -50,8 +51,11 @@ export function CommentField({ label, was = "", focus, most, onSend, onCancel }:
     field.current!.focus({ preventScroll: true });
     field.current!.setSelectionRange(was.length, was.length);
   }, []);
+  const { length } = text.trim();
+  const long = most !== undefined && length > most;
   const send = (e?: FormEvent) => {
     e?.preventDefault();
+    if (long) return;
     if (!text.trim() || text.trim() === was) return onCancel?.();
     onSend(text.trim());
     setText("");
@@ -63,7 +67,7 @@ export function CommentField({ label, was = "", focus, most, onSend, onCancel }:
         rows={1}
         aria-label={label}
         placeholder={label}
-        maxLength={most}
+        aria-invalid={long || undefined}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -72,7 +76,8 @@ export function CommentField({ label, was = "", focus, most, onSend, onCancel }:
           else if (escapes(e) && onCancel) (e.stopPropagation(), onCancel());
         }}
       />
-      <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim()} />
+      <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!length || long} />
+      <TooLong length={length} most={most} />
     </form>
   );
 }
