@@ -533,7 +533,10 @@ const lists = (() => {
       (files) => {
         if (pending !== read) return;
         const pages = asLast(files, now.pages);
-        show({ pages, order: pages });
+        // Read again before the last read was done, as an edit has it: the rows stay where they are held.
+        const held = new Map(now.order?.map((p) => [p.file.actor, p]));
+        const order = now.order ? inOrder(files.map((p) => ({ ...((p.file.actor && held.get(p.file.actor)) || p), file: p.file }))) : pages;
+        show({ pages, order });
         return pages;
       },
       (page) => {
@@ -567,11 +570,10 @@ const lists = (() => {
     finishFrame?.();
     pending = undefined;
     if (actor && edit !== undefined && now.pages) {
-      const pages = edit === null
-        ? now.pages.filter((p) => p.file.actor !== actor)
-        : now.pages.map((p) => p.file.actor === actor ? edited(p, edit) : p);
+      const after = (list: Listed[]) => (edit === null ? list.filter((p) => p.file.actor !== actor) : list.map((p) => (p.file.actor === actor ? edited(p, edit) : p)));
+      const pages = after(now.pages);
       if (!now.order) own.keep(LISTED, pages);
-      show({ pages });
+      show({ pages, order: now.order && after(now.order) });
     }
     reload();
   };
@@ -624,6 +626,9 @@ function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
     if (!was) return p;
     return edited({ ...(was.byName ? p : was), file: p.file }, { ...was.said, ...p.said });
   });
+  return inOrder(pages);
+}
+function inOrder(pages: Listed[]): Listed[] {
   const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
 }
@@ -691,12 +696,22 @@ function tree(pages: Listed[]): (Listed & { depth: number })[] {
 }
 
 /**
+ * The rows every list of pages draws: the tree, held as it is until the last page has answered, with what each page says by
+ * now. So no row moves under a press. `top`: it is held among the pinned. `without`: a page to leave out.
+ */
+function laid({ pages, order }: { pages?: Listed[]; order?: Listed[] }, without?: string) {
+  const current = new Map(pages?.map((p) => [p.file.address, p]));
+  return tree((order ?? pages ?? []).filter((p) => !without || p.file.actor !== without)).map((p) => ({ ...(current.get(p.file.address) ?? p), depth: p.depth, top: p.pinned }));
+}
+type Row = ReturnType<typeof laid>[number];
+
+/**
  * The person's pages for a list of them: what was listed last on this device at once, and read again whenever `reload`
- * is called (as the list is shown). `failed`: why they couldn't be read, while there are none to show.
+ * is called (as the list is shown). `rows`: as a list draws them. `failed`: why they couldn't be read, while there are none to show.
  */
 function usePages() {
   const now = useSyncExternalStore(lists.on, lists.now);
-  return useMemo(() => ({ ...now, reload: lists.reload }), [now]);
+  return useMemo(() => ({ ...now, rows: laid(now), reload: lists.reload }), [now]);
 }
 
 /** A page's icon as it is said: its emoji, or its glyph's name. */
@@ -822,13 +837,9 @@ function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: 
  * its own title, icon and menu as its page answers; pins, the tree and Move under wait for all of them.
  */
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
-  const { pages, order, failed, reload } = usePages();
+  const { pages, rows, failed, reload } = usePages();
   useEffect(reload, [reload]);
-  // Keep the rows in place until the last reply, while every picker sees the same titles.
-  const layout = order ?? pages;
-  const all = useMemo(() => tree(layout ?? []), [layout]);
-  const current = useMemo(() => new Map(pages?.map((p) => [p.file.address, p])), [pages]);
-  const parents = useMemo(() => pages && !pages.some((p) => p.byName) ? (order ? tree(pages) : all) : undefined, [pages, order, all]);
+  const parents = useMemo(() => (pages && !pages.some((p) => p.byName) ? tree(pages) : undefined), [pages]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -862,23 +873,20 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       </Item>
     </Menu>
   );
-  const row = (listed: Listed, depth: number) => {
-    const p = current.get(listed.file.address) ?? listed;
-    return (
-      <div key={p.file.address} ref={listRow} data-list-address={p.file.address} style={{ paddingLeft: depth * 16 }}>
-        <SidebarItem
-          icon={p.icon ? undefined : File01Icon}
-          media={p.icon ? <PageMark icon={p.icon} /> : undefined}
-          selected={p.file.actor === here}
-          end={p.file.actor && p.byName !== "waiting" ? menu(p) : undefined}
-          onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
-        >
-          {p.title || "Untitled"}
-        </SidebarItem>
-      </div>
-    );
-  };
-  const pinned = all.filter((p) => p.pinned);
+  const row = (p: Row, depth: number) => (
+    <div key={p.file.address} ref={listRow} data-list-address={p.file.address} style={{ paddingLeft: depth * 16 }}>
+      <SidebarItem
+        icon={p.icon ? undefined : File01Icon}
+        media={p.icon ? <PageMark icon={p.icon} /> : undefined}
+        selected={p.file.actor === here}
+        end={p.file.actor && p.byName !== "waiting" ? menu(p) : undefined}
+        onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
+      >
+        {p.title || "Untitled"}
+      </SidebarItem>
+    </div>
+  );
+  const pinned = rows.filter((p) => p.top);
   return (
     <SkeletonReveal
       loading={!pages}
@@ -899,7 +907,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
         </SidebarSection>
       )}
       <SidebarSection label="All pages">
-        <div className="page-rows">{all.map((p) => row(p, p.depth))}</div>
+        <div className="page-rows">{rows.map((p) => row(p, p.depth))}</div>
       </SidebarSection>
     </SkeletonReveal>
   );
@@ -2484,7 +2492,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
             </Sub>
             {/* Every page of the person's, a page's subpages under it, with the ways to add to them at the foot. */}
             <Sub icon={File01Icon} label="Pages" width={248}>
-              {tree(listed.pages ?? []).map((p) => (
+              {listed.rows.map((p) => (
                 <Item
                   key={p.file.address}
                   media={<PageMark icon={p.icon} />}
@@ -2495,7 +2503,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
                   {p.title || "Untitled"}
                 </Item>
               ))}
-              {!!listed.pages?.length && <Line />}
+              {listed.rows.length > 0 && <Line />}
               <Item icon={FileAddIcon} onSelect={() => onMake({ parent: file })}>
                 Add subpage
               </Item>
@@ -2834,7 +2842,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
       {/* The person's pages, to link to one where the caret is: the link is that page's name. */}
       <Dialog open={linking} onOpenChange={setLinking} title="Link to a page" about="Pick one of your pages. A link to it goes where you were typing." width={400}>
         <div className="link-pages is-all" role="group" aria-label="Your pages">
-          {tree((listed.pages ?? []).filter((p) => p.file.actor !== file)).map((p) => (
+          {laid(listed, file).map((p) => (
             <button
               key={p.file.actor}
               type="button"
