@@ -2577,9 +2577,11 @@ export class AppRunner extends DurableObject<Env> {
   async #upgraded(facet: FacetStub, running: Deployed): Promise<void> {
     // Another build's hook (an older facet's call that began first) finishes before this one starts.
     while (this.#upgrading && this.#upgrading.bundleHash !== running.bundleHash) await this.#upgrading.run.catch(() => {});
-    if (this.#kv.get<Ran>("ran")?.bundleHash === running.bundleHash) return;
+    // Nothing waits from here through #updateDue. After any new wait, read "ran" again before deciding to run onUpgrade.
+    const ran = this.#kv.get<Ran>("ran");
+    if (ran?.bundleHash === running.bundleHash) return;
     if (!this.#upgrading) {
-      const run = this.#upgrade(facet, running);
+      const run = this.#upgrade(facet, running, ran);
       const upgrading = { bundleHash: running.bundleHash, run };
       this.#upgrading = upgrading;
       const done = () => {
@@ -2591,12 +2593,10 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** `running`: the build `facet` runs, which may be older than the running one by now; its hook and "ran" are that build's. */
-  async #upgrade(facet: FacetStub, running: Deployed): Promise<void> {
-    const ran = this.#kv.get<Ran>("ran");
-    if (ran?.bundleHash === running.bundleHash) return;
+  async #upgrade(facet: FacetStub, running: Deployed, ran: Ran | undefined): Promise<void> {
     // A newer build's hook ran first: "ran" never goes back.
     if (ran && releaseLess(releaseOf(running), releaseOf(ran))) return;
-    if (ran && this.#updateDue(running)) {
+    if (ran && this.#updateDue(running, ran)) {
       let answer: unknown;
       const ended = this.#ended;
       try {
@@ -2618,8 +2618,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Whether the file is still to be updated to `running`: the build that last ran here is an older release. */
-  #updateDue(running: Deployed): boolean {
-    const ran = this.#kv.get<Ran>("ran");
+  #updateDue(running: Deployed, ran = this.#kv.get<Ran>("ran")): boolean {
     return !!ran && releaseLess(releaseOf(ran), releaseOf(running));
   }
 
