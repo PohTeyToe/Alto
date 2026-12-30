@@ -3,7 +3,8 @@
 // ("Saturday route.canvas"). Names only, never what's in a file.
 
 /** Lowercase, without accents ("Café" → "cafe"), so either is found by typing the other. */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const fold = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ς", "σ");
 
 const wordChar = /[\p{L}\p{N}]/u;
 
