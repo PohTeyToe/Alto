@@ -976,8 +976,15 @@ function toBool(v: Value): boolean | SheetError {
   return new SheetError("#VALUE!", `“${v}” is text, where TRUE or FALSE goes.`);
 }
 
-/** Lowercasing Σ can produce either ς or σ depending on its position in a word. */
-const caseKey = (text: string) => text.toLowerCase().replaceAll("ς", "σ");
+/** Going through uppercase one letter at a time joins µ with μ and ς with σ without expanding ß to SS. */
+function caseKey(text: string) {
+  if (/^\p{ASCII}*$/u.test(text)) return text.toLowerCase();
+  return text.replace(/\p{Cased}/gu, (letter) => {
+    if (letter === "ı") return letter;
+    const upper = letter.toUpperCase();
+    return (upper.length === letter.length ? upper : letter).toLowerCase();
+  });
+}
 
 /** Comparison as spreadsheets do it: numbers before text before TRUE and FALSE; text case aside; nothing as 0 or "". */
 function compare(a: Exclude<Value, SheetError>, b: Exclude<Value, SheetError>): number {
