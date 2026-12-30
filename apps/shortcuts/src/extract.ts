@@ -129,7 +129,7 @@ const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]${selector}?\s*|\d+\)\s+)?`, "u");
-const box = new RegExp(String.raw`^\s*(?:\[[ xX]\]\s+|[☐☑☒]${selector}?\s*)`, "u");
+const box = new RegExp(String.raw`^\s*(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`, "u");
 
 export function withoutMarkers(items: string[]) {
   // One number alone ("1. FC Köln") or a few among other lines ("5. Etage links") say something themselves.
