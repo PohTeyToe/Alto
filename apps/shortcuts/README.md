@@ -96,6 +96,7 @@ Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before
 or after the amount keeps groups of three digits together, as in `€1 234,56` or `1 234,56 €`.
+In `800‐1 500 €` and `1 200‑1 500 €`, both amounts and the currency symbol form one item.
 Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
 It keeps `+1 234 567,50` whole when nonbreaking or narrow nonbreaking spaces separate groups of three.
 With an ordinary space and no currency symbol, `1 200` gives two items.
