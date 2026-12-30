@@ -4,7 +4,7 @@ import { lay } from "alto-ui/lay";
 import { onPageAway } from "alto-ui/on-page-away";
 import { useCallback, useEffect, useRef, useState, type CompositionEvent } from "react";
 import type { State, Wrote } from "../backend/src/host";
-import type { Source } from "./local";
+import { MAX_CHARS, type Source } from "./local";
 
 /** How long after the last change the dump is saved. */
 const SAVE_AFTER_MS = 500;
@@ -89,7 +89,8 @@ export function useDumpSync({
     clearTimeout(timer.current);
     timer.current = undefined;
     if (saving.current) return saving.current.then(() => saveNow.current());
-    if (!unsure.current && latest.current === base.current.text) return;
+    // Too long, it stays in the box, which says so, and is saved once it isn't.
+    if (!unsure.current && (latest.current === base.current.text || latest.current.length > MAX_CHARS)) return;
     const { sent, over, n } = unsure.current ?? { sent: latest.current, over: base.current, n: ++count.current };
     const had = newest.current?.rev;
     let again = false;

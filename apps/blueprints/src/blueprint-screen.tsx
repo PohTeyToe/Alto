@@ -13,6 +13,7 @@ import { render } from "./markdown";
 import { call, Colophon, go, Header, isOwner, Link, post, Quiet, Screen, Time } from "./page";
 import { blueprintShown, type Asking, type BlueprintShown, type Summary, type View } from "./routes";
 import { clearAsk, currentShown, patch, reread, setShown } from "./state";
+import { TooLong } from "./too-long";
 
 /** What the change in front is, and where it stands, for the review bar's kicker. */
 function whatOf(p: Proposal): string {
@@ -86,7 +87,7 @@ const reject = (p: Proposal, note: string) => act(p, "reject", { revision: p.rev
 
 function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolean }) {
   const label = field.kind === "comment" ? `What should change? It goes back to ${p.by}.` : "Why not? (optional)";
-  const ready = !busy && (field.kind === "reject" || !!field.text.trim());
+  const ready = !busy && field.text.trim().length <= 4000 && (field.kind === "reject" || !!field.text.trim());
   return (
     <form
       className="flex basis-full flex-col gap-2"
@@ -102,7 +103,7 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
         aria-label={label}
         placeholder={label}
         rows={3}
-        maxLength={4000}
+        className="max-h-[40dvh]"
         value={field.text}
         onChange={(e) => patch({ asking: { ...field, text: e.target.value } })}
         onKeyDown={(e) => {
@@ -112,6 +113,7 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !commitFirst(e)) e.currentTarget.form?.requestSubmit();
         }}
       />
+      <TooLong text={field.text} most={4000} to="send it" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="lg" disabled={!ready} className="max-sm:flex-1">
           {busy ? (field.kind === "comment" ? "Sending back" : "Rejecting") : field.kind === "comment" ? "Send back" : "Reject"}

@@ -16,6 +16,7 @@ import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
+import { tooLong } from "alto-ui/too-long";
 import { Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -148,6 +149,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     });
   }
 
+  const long = tooLong(sync.text.length, MAX_CHARS, "save it");
   const result = leftOf(state?.outputs ?? [], cleared)[0];
 
   return (
@@ -163,13 +165,14 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
             aria-label="Dump"
             placeholder={canEdit ? "What's on your mind?" : undefined}
             value={sync.text}
-            maxLength={MAX_CHARS}
+            aria-invalid={!!long || undefined}
             disabled={!state}
             readOnly={!canEdit}
             onChange={(e) => sync.change(e.target.value)}
             onCompositionStart={sync.onCompositionStart}
             onCompositionEnd={sync.onCompositionEnd}
           />
+          {long && <p role="status" className="px-5 pt-1 pb-2 text-meta text-destructive">{long}</p>}
           {voice.partial && (
             <p className="px-5 pb-2 text-[17px] leading-7 text-muted-foreground">
               {voice.partial}
@@ -274,7 +277,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
                   </div>
                   <Button
                     className="rounded-full px-4 max-sm:px-3"
-                    disabled={busy || !sync.text.trim()}
+                    disabled={busy || !sync.text.trim() || !!long}
                     onClick={() => void run()}
                   >
                     {busy ? "Formatting" : "Format"}

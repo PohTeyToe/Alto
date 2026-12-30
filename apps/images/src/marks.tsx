@@ -1,7 +1,9 @@
 // What is drawn on the picture, over it as an SVG in the shown picture's pixels, and the hand that draws it: a pen, a
 // marker, an arrow, a line, a box, an ellipse, words. With the pointer in hand one is picked, moved, changed and removed.
 import { composing, escapes } from "alto-ui/keys";
+import { TooLong } from "alto-ui/kit";
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { at, LINE, MARKER, markPath, MAX_POINTS, MAX_WORDS, scaleOf, strokePath, type Mark, type Matrix, type Points, type Size, type Stroke } from "../shared/picture";
 import { linesOf } from "./render";
 import type { Hand, Press } from "./stage";
@@ -211,6 +213,7 @@ export function Writing({ mark, matrix, scale, onDone }: { mark: Mark; matrix: M
   const [text, setText] = useState(mark.text ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
   const over = useRef(false);
+  const long = text.trim().length > MAX_WORDS;
   const end = (to: string | undefined) => {
     if (over.current) return;
     over.current = true;
@@ -222,23 +225,28 @@ export function Writing({ mark, matrix, scale, onDone }: { mark: Mark; matrix: M
   }, []);
   const [x, y] = at(matrix, mark.points[0]!, mark.points[1]!);
   return (
-    <div className="writing" data-own style={{ left: x * scale, top: y * scale, fontSize: mark.size * scaleOf(matrix) * scale, lineHeight: LINE, color: mark.color }}>
-      {/* As large as what is written, so the field is too. */}
-      <span aria-hidden>{`${text || "Text"}\u200b`}</span>
-      <textarea
-        ref={field}
-        aria-label="Text on the picture"
-        placeholder="Text"
-        maxLength={MAX_WORDS}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => end(text.trim())}
-        onKeyDown={(e) => {
-          if (composing(e)) return;
-          if (escapes(e)) (e.stopPropagation(), end(undefined));
-          else if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.stopPropagation(), end(text.trim()));
-        }}
-      />
-    </div>
+    <>
+      <div className="writing" data-own style={{ left: x * scale, top: y * scale, fontSize: mark.size * scaleOf(matrix) * scale, lineHeight: LINE, color: mark.color }}>
+        {/* As large as what is written, so the field is too. */}
+        <span aria-hidden>{`${text || "Text"}\u200b`}</span>
+        <textarea
+          ref={field}
+          aria-label="Text on the picture"
+          placeholder="Text"
+          aria-invalid={!!long || undefined}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          // Too long, the words stay open until they fit, or Escape gives them up.
+          onBlur={() => (long ? requestAnimationFrame(() => field.current?.focus({ preventScroll: true })) : end(text.trim()))}
+          onKeyDown={(e) => {
+            if (composing(e)) return;
+            if (escapes(e)) (e.stopPropagation(), end(undefined));
+            else if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.stopPropagation(), long || end(text.trim()));
+          }}
+        />
+      </div>
+      {/* Long words run far out of sight, and the stage scrolls along with their caret: the line is the page's. */}
+      {long && createPortal(<div className="writing-long"><TooLong length={text.trim().length} most={MAX_WORDS} to="keep it" /></div>, document.body)}
+    </>
   );
 }

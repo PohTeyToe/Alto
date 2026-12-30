@@ -166,6 +166,20 @@
   opacity: 0.4;
 }
 
+/* What is written on the picture is too long: on a sheet over the tools, as the picture under it may be any color. */
+.writing-long {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  translate: -50% 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
 /* A comment: its writer's face on the point it is about, the lower left corner. */
 .pin {
   position: absolute;
