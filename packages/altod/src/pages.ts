@@ -1,8 +1,10 @@
+import type { AgentApproval } from "./agents.ts";
 import type { Store } from "./store.ts";
 
 export const AUTHORIZE_PATH = "/authorize";
+export const DEVICE_PATH = "/device";
 
-export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function page(status: number, body: string, formTarget?: string): Response {
   return new Response(body, {
@@ -40,7 +42,7 @@ const STYLE = `
   .error { color: #ff8a8a; margin: 12px 0 0; font-size: 13px; }
 `;
 
-export function shell(title: string, inner: string): string {
+function shell(title: string, inner: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main>${inner}</main></body></html>`;
 }
 
@@ -67,6 +69,36 @@ export function approvePage(id: string, client: { name: string; origin: string }
       </div>
     </form>
     <form id="deny" method="post" action="${AUTHORIZE_PATH}"><input type="hidden" name="request" value="${escape(id)}"></form>`,
+  );
+}
+
+export function approvedPage(agent: string, app: string): string {
+  return shell("Approved · altod", `<p class="label">altod / Agents</p><h1>Approved.</h1><p><b>${agent}</b> can use this app's files on this host. Go back to where it showed the code.</p><p class="site">${escape(app)}</p>`);
+}
+
+/**
+ * The app's name and the device's are their own words: each quoted, isolated (bdi) and last in its paragraph, so a quote
+ * mark in one can't pass what follows it off as this page's. The code and the DID, which say what is asked, have lines of their own.
+ */
+export function approveAgentPage(w: AgentApproval, agent: string, error?: string): string {
+  return shell(
+    "Approve an agent · altod",
+    `<p class="label">altod / Agents</p>
+    <h1>Let an agent use one app's files?</h1>
+    <p class="site">${w.code}</p>
+    <p>Only if you started this yourself and it shows this same code. A code someone sent you lets them in. ${w.device ? `Nobody checked what the device calls itself: “<b><bdi>${escape(w.device)}</bdi></b>”` : "The device didn't say what it is."}</p>
+    <p class="site">${escape(w.app)}</p>
+    <p>This app calls itself “<b><bdi>${escape(w.name)}</bdi></b>”</p>
+    <p>The agent can read and change every file of this app on this host as you, also ones made later. That lasts until you end it, in Alto's Manage accounts or with <b>altod revoke</b>, or it goes unused for 30 days.</p>
+    <form method="post" action="${DEVICE_PATH}">
+      <input type="hidden" name="request" value="${escape(w.link)}">
+      <label for="agent">A name for this agent</label>
+      <input id="agent" name="agent" value="${escape(agent)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
+      <label for="password">The host's password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" autofocus>
+      ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}
+      <div class="row"><button class="yes" type="submit">Approve</button></div>
+    </form>`,
   );
 }
 

@@ -26,13 +26,12 @@ import {
   type AppTokenClaims,
   type SingleUserAuth,
 } from "./kit.ts";
-import { errorPage, escape, page, shell } from "./pages.ts";
+import { DEVICE_PATH, approveAgentPage, approvedPage, errorPage, page } from "./pages.ts";
 import type { Sessions } from "./session.ts";
 import { sealer, type SignIn } from "./signin.ts";
 import type { Store } from "./store.ts";
 import { cleanText, shownName } from "../../protocol/src/shown-name.ts";
 
-const DEVICE_PATH = "/device";
 const MAX_BODY = 16 * 1024;
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** How long a request waits for the owner. */
@@ -52,6 +51,8 @@ interface Asked {
   device?: string;
   expires: number;
 }
+
+export type AgentApproval = Asked & { link: string; name: string };
 
 /** An approved request: singleUserAuth's own code for it, undefined when it wouldn't approve one, and until when its agent may use it. */
 interface Approved {
@@ -214,7 +215,7 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   }
 
   /** The request in a link, with its app's name, or the page that says why it can't be approved. */
-  async function askedIn(link: string | null): Promise<(Asked & { link: string; name: string }) | Response> {
+  async function askedIn(link: string | null): Promise<AgentApproval | Response> {
     const asked = link ? requests.open(link) : undefined;
     if (!link || !asked) return page(404, errorPage(NO_REQUEST));
     const name = await nameOf(asked.app);
@@ -237,7 +238,7 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
     const asked = await askedIn(link);
     if (asked instanceof Response) return asked;
     const claim = approved.get(asked.id);
-    return page(200, claim && (await claim.code) ? approvedPage(claim.agent, asked.app) : approvePage(asked, "agent"));
+    return page(200, claim && (await claim.code) ? approvedPage(claim.agent, asked.app) : approveAgentPage(asked, "agent"));
   }
 
   /** Has singleUserAuth make a code for a request and approve it, all at once: the code its agent's own stands for from then on. */
@@ -270,9 +271,9 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
     const asked = await askedIn(form.get("request"));
     if (asked instanceof Response) return asked;
     const agent = (form.get("agent") ?? "").trim();
-    if (!AGENT_NAME.test(agent)) return page(400, approvePage(asked, agent, "Name it with up to 32 lowercase letters, digits and dashes, starting with a letter."));
+    if (!AGENT_NAME.test(agent)) return page(400, approveAgentPage(asked, agent, "Name it with up to 32 lowercase letters, digits and dashes, starting with a letter."));
     const wrong = await o.signIn.wrongPassword(request, form.get("password"), store.owner()!.password);
-    if (wrong) return page(wrong.status, approvePage(asked, agent, wrong.error));
+    if (wrong) return page(wrong.status, approveAgentPage(asked, agent, wrong.error));
     // Once per request: a double click's second try gets the first one's answer.
     let claim = approved.get(asked.id);
     if (!claim) {
@@ -282,7 +283,7 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
     }
     if (await claim.code) return page(200, approvedPage(claim.agent, asked.app));
     approved.delete(asked.id);
-    return page(503, approvePage(asked, agent, "This host couldn't approve it just now; its log says why. Try again."));
+    return page(503, approveAgentPage(asked, agent, "This host couldn't approve it just now; its log says why. Try again."));
   }
 
   return {
@@ -300,34 +301,4 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
       return there;
     },
   };
-}
-
-function approvedPage(agent: string, app: string): string {
-  return shell("Approved · altod", `<p class="label">altod / Agents</p><h1>Approved.</h1><p><b>${agent}</b> can use this app's files on this host. Go back to where it showed the code.</p><p class="site">${escape(app)}</p>`);
-}
-
-/**
- * The app's name and the device's are their own words: each quoted, isolated (bdi) and last in its paragraph, so a quote
- * mark in one can't pass what follows it off as this page's. The code and the DID, which say what is asked, have lines of their own.
- */
-function approvePage(w: Asked & { link: string; name: string }, agent: string, error?: string): string {
-  return shell(
-    "Approve an agent · altod",
-    `<p class="label">altod / Agents</p>
-    <h1>Let an agent use one app's files?</h1>
-    <p class="site">${w.code}</p>
-    <p>Only if you started this yourself and it shows this same code. A code someone sent you lets them in. ${w.device ? `Nobody checked what the device calls itself: “<b><bdi>${escape(w.device)}</bdi></b>”` : "The device didn't say what it is."}</p>
-    <p class="site">${escape(w.app)}</p>
-    <p>This app calls itself “<b><bdi>${escape(w.name)}</bdi></b>”</p>
-    <p>The agent can read and change every file of this app on this host as you, also ones made later. That lasts until you end it, in Alto's Manage accounts or with <b>altod revoke</b>, or it goes unused for 30 days.</p>
-    <form method="post" action="${DEVICE_PATH}">
-      <input type="hidden" name="request" value="${escape(w.link)}">
-      <label for="agent">A name for this agent</label>
-      <input id="agent" name="agent" value="${escape(agent)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
-      <label for="password">The host's password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" autofocus>
-      ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}
-      <div class="row"><button class="yes" type="submit">Approve</button></div>
-    </form>`,
-  );
 }
