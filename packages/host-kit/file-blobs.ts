@@ -8,7 +8,7 @@
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { base32 } from "../app-bundle/src/swbn/keys";
-import { hasAlternateFirstPart, type BlobObjects } from "../../workers/cloud/for-hosts/runtime";
+import type { BlobObjects } from "../../workers/cloud/for-hosts/runtime";
 
 const encoded = (key: string) => base32(new TextEncoder().encode(key));
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
@@ -72,8 +72,8 @@ export function fileBlobObjects(dir: string): BlobObjects {
 
     /**
      * Moves the blobs kept in folders named as their key into their encoded folders.
-     * The old layout predates /0b and /staged. A blob using either was written in its encoded folder, so the old
-     * folder can only be needed by another key that differs in case. A key's parts are copied only when they add up
+     * Blobs leaves out replacements using /0b or /staged. Those were written in encoded folders, so only another
+     * key that differs in case might need the old folder. A key's parts are copied only when they add up
      * to its size. On a disk that ignores case, two keys that differ only by case shared one old folder, holding
      * whichever was written last; the one whose size matches is copied, the other's bytes were lost when the old
      * layout overwrote them (if both match, both get the same bytes: the old folder can't say whose they are). A
@@ -90,7 +90,6 @@ export function fileBlobObjects(dir: string): BlobObjects {
       /** The keys moved or already in their encoded folders, by their name in lowercase. */
       const whole = new Map<string, string[]>();
       for (const b of blobs) {
-        if (hasAlternateFirstPart(b)) continue;
         const parts: (Uint8Array | null)[] = [];
         let size = 0;
         for (let n = 0; n < b.parts; n++) {

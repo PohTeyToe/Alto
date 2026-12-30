@@ -715,8 +715,9 @@ export interface BlobObjects {
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
   /**
-   * Moves bytes from an older layout. Receives every indexed blob, including replacements, before the store's
-   * first use. Blobs retries on the next use if it throws.
+   * Moves bytes from an older layout before the store's first use. Since kit 74, Blobs passes only blobs whose
+   * current first part is `<key>/0`, leaving out replacements that use another name. It passes an empty list when
+   * none qualify so the store can still clean up. If `migrate` throws, Blobs retries on the next use.
    */
   migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
 }
@@ -771,7 +772,6 @@ export declare function memoryBlobObjects(): BlobObjects & { names(): string[] }
 /**
  * Blob objects as plain files under `dir` (one folder per actor). Node only.
  * With Blobs, migrates old key folders only for attachments whose current first part is `<key>/0`.
- * If you wrap `migrate`, forward the original rows so the store can recognize replacements.
  */
 export declare function fileBlobObjects(dir: string): BlobObjects;
 

@@ -32,20 +32,15 @@ export type BlobExec = (sql: string, ...params: (string | number | null)[]) => R
 
 type MigratingBlob = Pick<BlobInfo, "key" | "parts" | "size">;
 
-// Track replacements by row so the kit's file store can skip them without changing what a host's migrate receives.
-const alternateFirst = new WeakSet<MigratingBlob>();
-export function hasAlternateFirstPart(blob: MigratingBlob): boolean {
-  return alternateFirst.has(blob);
-}
-
 /** Where the bytes go: named objects, written whole. The host scopes the names to one LiveWorker. */
 export interface BlobObjects {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
   /**
-   * Moves bytes from an older layout. Receives every indexed blob, including replacements, before the store's
-   * first use. Blobs retries on the next use if it throws.
+   * Moves bytes from an older layout before the store's first use. Blobs passes only blobs whose current first
+   * part is `<key>/0`, leaving out replacements that use another name. It passes an empty list when none qualify
+   * so the store can still clean up. If `migrate` throws, Blobs retries on the next use.
    */
   migrate?(blobs: MigratingBlob[]): Promise<void>;
 }
@@ -251,13 +246,9 @@ export class Blobs {
   #ready(): Promise<void> {
     this.#readied ??= (async () => {
       if (this.#objects.migrate) {
-        const rows = this.#exec(
-          `SELECT key, parts, size, name FROM blobs LEFT JOIN blob_first USING (key, at)`,
-        ) as (MigratingBlob & { name: string | null })[];
-        const blobs = rows.map(({ name, ...blob }) => {
-          if (typeof name === "string" && name !== `${blob.key}/0`) alternateFirst.add(blob);
-          return blob;
-        });
+        const blobs = this.#exec(
+          `SELECT key, parts, size FROM blobs LEFT JOIN blob_first USING (key, at) WHERE name IS NULL OR name = key || '/0'`,
+        ) as MigratingBlob[];
         await this.#objects.migrate(blobs);
       }
       this.#atomic(() => {
