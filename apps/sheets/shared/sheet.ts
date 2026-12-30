@@ -1379,6 +1379,23 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
   return stopped ?? out;
 }
 
+/** Neumaier summation keeps small amounts that would be rounded away before larger ones cancel. */
+class Sum {
+  #sum = 0;
+  #correction = 0;
+
+  add(n: number) {
+    const s = this.#sum;
+    const next = s + n;
+    if (Number.isFinite(next)) this.#correction += Math.abs(s) >= Math.abs(n) ? s - next + n : n - next + s;
+    this.#sum = next;
+  }
+
+  get value() {
+    return this.#sum + this.#correction;
+  }
+}
+
 /** What `payments`, one a period, are worth at `rate` a period, the first of them now; and how fast that changes with the rate. */
 function worth(payments: number[], rate: number): [number, number] {
   const x = 1 / (1 + rate);
@@ -1625,11 +1642,12 @@ function call(name: string, args: Node[], run: Run): Value {
     case "MAX": {
       const ns = numbers(args, run);
       if (ns instanceof SheetError) return ns;
-      if (name === "SUM") return ns.reduce((s, n) => s + n, 0);
-      if (name === "AVERAGE") {
+      if (name === "SUM" || name === "AVERAGE") {
+        const sum = new Sum();
+        for (const n of ns) sum.add(n);
+        if (name === "SUM") return sum.value;
         if (!ns.length) return new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
-        const sum = ns.reduce((s, n) => s + n, 0);
-        if (Number.isFinite(sum)) return sum / ns.length;
+        if (Number.isFinite(sum.value)) return sum.value / ns.length;
         // The sum can overflow even when the mean fits. Scale each number to at most one in magnitude.
         const scale = ns.reduce((largest, n) => Math.max(largest, Math.abs(n)), 0);
         return (ns.reduce((s, n) => s + n / scale, 0) / ns.length) * scale;
@@ -1670,15 +1688,15 @@ function call(name: string, args: Node[], run: Run): Value {
         const empty = (looked.r2 - looked.r1 + 1) * (looked.c2 - looked.c1 + 1) - filled;
         return empty && picks(null) ? count + empty : count;
       }
-      let sum = 0;
+      const sum = new Sum();
       const stopped = run.rows.each(added, (r, c) => {
         spend(run);
         const v = run.at(r, c);
         if ((typeof v !== "number" && !(v instanceof SheetError)) || !picks(given ? run.at(r - added.r1 + looked.r1, c - added.c1 + looked.c1) : v)) return;
         if (v instanceof SheetError) return v;
-        sum += v;
+        sum.add(v);
       });
-      return stopped ?? sum;
+      return stopped ?? sum.value;
     }
     case "IF":
       return scalar(ifBranch(args, run), run);
