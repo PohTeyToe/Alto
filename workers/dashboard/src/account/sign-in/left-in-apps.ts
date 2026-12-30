@@ -2,7 +2,7 @@
 // (alto-ui/own-kept); one that is closed can't, so Alto erases it there, on the app's erase page, with no app opened.
 // Before that, what an open app is still sending to its file goes first: it would be lost with the sign-in.
 import { listApps } from "../../apps/records/store";
-import { WORK_MS, workIn, workOf, type Work } from "../../apps/updates/build-moves";
+import { WORK_MS, workIn, workOf, type Work } from "../../apps/updates/saved-work";
 import { liveFileTitle } from "../../files/livefile/names";
 import { personNow } from "../session";
 import { signOut, THIS_WINDOW, UNSAVED_ASK, WINDOW_LOCK } from "./sign-out";

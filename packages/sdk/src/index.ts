@@ -708,7 +708,7 @@ export const alto = {
    * how to stop listening. Outside Alto, `fn` is never called.
    *
    * Alto asks the same before the person closes the app's tab: with false, it asks them whether to close anyway. There
-   * `fn` has about a second; without an answer by then the tab closes, unless Alto's own look finds something unsent.
+   * `fn` has about a second. Whatever it answers, Alto also asks them when its own look finds something unsent.
    */
   onRestart(fn: () => boolean | void | Promise<boolean | void>): () => void {
     const listener = () => fn();

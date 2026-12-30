@@ -8,7 +8,7 @@ import { END_SIGN_IN } from "../../../../../packages/protocol/src/cloud-headers"
 import { onAnyPrompt, refuseAll } from "../../runtime/permissions/prompt-kinds";
 import { appsLeave, goWithoutFrames } from "../../runtime/sandbox/leave-frame";
 import { say } from "../../shell/panels/say";
-import type { Work } from "../../apps/updates/build-moves";
+import type { Work } from "../../apps/updates/saved-work";
 
 /**
  * Signs out of Alto and of assistant-ui, in two steps. First a fetch (endSignIn), a logout of aui-auth's: the worker revokes

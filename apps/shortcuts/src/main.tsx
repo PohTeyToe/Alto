@@ -52,7 +52,9 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
       if (pending || unsaved || drafts.length) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
-    const off = alto.onRestart(() => (pending || unsaved || drafts.length || dialogs.dialog ? false : undefined));
+    // Help holds nothing the person wrote.
+    const naming = dialogs.dialog && dialogs.dialog !== "help";
+    const off = alto.onRestart(() => (pending || unsaved || drafts.length || naming ? false : undefined));
     return () => {
       off();
       window.removeEventListener("beforeunload", warn);
