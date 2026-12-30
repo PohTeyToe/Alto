@@ -408,6 +408,10 @@ export function toText(blocks: Loose[]): string {
       const indent = indents[i]!;
       let text = b.text;
       if (b.kind === "quote" || b.kind === "callout") {
+        if (b.kind === "quote") {
+          const label = /^\[!(\w+)\]/.exec(text)?.[1]?.toUpperCase();
+          if (label === "NOTE" || NOTES.some(([kind]) => kind === label)) text = "\\" + text;
+        }
         text = text.split("\n").map(protectNumber).join("\n> ");
       } else if (LISTS.includes(b.kind)) {
         text = protectNumber(text).replace(
