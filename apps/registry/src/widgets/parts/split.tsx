@@ -20,6 +20,8 @@ const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 export default function Split() {
   const [file, save] = useState({ costs: FIRST });
   const [said, setSaid] = useState("");
+  /** The cost being typed, as it is typed: "12." is on its way to 12.50. */
+  const [typing, setTyping] = useState<{ id: number; text: string }>();
   const { costs } = file;
   const set = (id: number, to: Partial<(typeof FIRST)[number]>) => save({ costs: costs.map((c) => (c.id === id ? { ...c, ...to } : c)) });
 
@@ -27,6 +29,11 @@ export default function Split() {
   const paid = PEOPLE.map((_, i) => costs.reduce((sum, c) => sum + (c.by === i ? c.cost : 0), 0));
   const debts = settle(paid.map((p) => p - total / PEOPLE.length));
 
+  const type = (id: number, text: string) => {
+    if (!/^\d{0,5}(\.\d{0,2})?$/.test(text)) return;
+    setTyping({ id, text });
+    set(id, { cost: Number(text) || 0 });
+  };
   /** "Taxi 24": the last number is what it cost. */
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -54,7 +61,7 @@ export default function Split() {
                 ))}
               </span>
               <label className="split-cost">
-                $<input aria-label={`Cost of ${what}`} inputMode="decimal" value={cost || ""} placeholder="0" onChange={(e) => /^\d{0,5}(\.\d{0,2})?$/.test(e.target.value) && set(id, { cost: Number(e.target.value) })} />
+                $<input aria-label={`Cost of ${what}`} inputMode="decimal" value={typing?.id === id ? typing.text : cost ? money(cost).slice(1) : ""} placeholder="0" onChange={(e) => type(id, e.target.value)} onBlur={() => setTyping(undefined)} />
               </label>
               <IconButton icon={Cancel01Icon} size={16} label="Remove" onClick={() => save({ costs: costs.filter((c) => c.id !== id) })} />
             </li>
