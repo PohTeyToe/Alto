@@ -1442,7 +1442,8 @@ export class Editor {
     const data = e instanceof ClipboardEvent ? e.clipboardData : null;
     const s = $getSelection();
     if (!data || !$isRangeSelection(s)) return false;
-    const text = lineBreaks(data.getData("text/plain"));
+    const raw = lineBreaks(data.getData("text/plain"));
+    const text = withoutBom(raw);
     const href = /^https?:\/\/\S+$/.test(text.trim()) ? linkOf(text.trim()) : undefined;
     const row = this.#row(s.anchor.getNode());
     if ($isCodeNode(row)) return false;
@@ -1457,8 +1458,8 @@ export class Editor {
       if (data.types.some((type) => type !== "text/plain")) return false;
       if (!isMarkdownPaste(text)) {
         // Lexical would keep the byte order mark and start a new paragraph after a comparison's final line break.
-        const line = withoutBom(text).replace(/\n$/, "");
-        if (line === text) return false;
+        const line = text.replace(/\n$/, "");
+        if (line === raw) return false;
         e.preventDefault();
         if (line) s.insertText(line);
         return true;
@@ -1466,7 +1467,8 @@ export class Editor {
     }
     let pasted: Loose[];
     try {
-      pasted = fromText(text);
+      // File import and paste both let fromText remove exactly one leading mark.
+      pasted = fromText(raw);
     } catch (error) {
       e.preventDefault();
       this.#opts.onProblem(error);

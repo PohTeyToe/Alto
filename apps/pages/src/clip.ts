@@ -161,8 +161,7 @@ function noteAt(text: string) {
 const isQuotedLine = (line: string) => line.startsWith(">");
 
 /** A single line can be a comparison like ">50%" even when copied with its final newline. */
-export function isMarkdownPaste(source: string) {
-  const text = withoutBom(source);
+export function isMarkdownPaste(text: string) {
   const newline = text.indexOf("\n");
   if (isQuotedLine(text) && (newline === -1 || newline === text.length - 1)) return /^>[ \t]/.test(text);
   return newline !== -1;
@@ -314,6 +313,16 @@ function paragraph(line: string, direction: "read" | "write"): string {
   return direction === "read" ? words : line.replace(/^(\s*\d*)/, "$1\\");
 }
 
+/** After the document's leading mark is gone, any remaining U+FEFF belongs to the words. */
+function trimParagraph(text: string) {
+  if (!text.includes("\uFEFF")) return text.trim();
+  let start = 0;
+  let end = text.length;
+  while (start < end && /[^\S\uFEFF]/.test(text[start]!)) start++;
+  while (start < end && /[^\S\uFEFF]/.test(text[end - 1]!)) end--;
+  return text.slice(start, end);
+}
+
 /** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
@@ -357,7 +366,8 @@ export function fromText(text: string): Loose[] {
         continue;
       }
     }
-    if (!line.trim()) continue;
+    const trimmed = trimParagraph(line);
+    if (!trimmed) continue;
     const note = isQuotedLine(line) ? noteAt(line.replace(/^>\s?/, "")) : undefined;
     if (note?.kind === "callout") {
       const { body, color } = note;
@@ -411,7 +421,7 @@ export function fromText(text: string): Loose[] {
         const next = ROW.exec(lines[j] ?? "");
         const after = next && !dated(next) && sibling(next, 1);
         if (!before && !after) {
-          add(loose("text", fromMarkdown(line.trim())), i);
+          add(loose("text", fromMarkdown(trimmed)), i);
           continue;
         }
       }
@@ -425,7 +435,7 @@ export function fromText(text: string): Loose[] {
       for (; j < lines.length && isQuotedLine(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       for (const made of held("quote", said, "quote")) add(made, i);
       i = j - 1;
-    } else add(loose("text", fromMarkdown(paragraph(line, "read").trim())), i);
+    } else add(loose("text", fromMarkdown(trimParagraph(paragraph(line, "read")))), i);
   }
   return out;
 }
