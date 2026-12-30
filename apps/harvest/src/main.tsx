@@ -38,7 +38,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   const [start] = useState(savedView);
   const [source, setSource] = useState<Source>(start.source);
   const [view, setView] = useState<View>(start.view);
-  const [page, setPage] = useState<Page>();
+  /** The tab's items, and how many pages of them were read (`read`). */
+  const [page, setPage] = useState<Page & { read: number }>();
   const [board, setBoard] = useState<Dashboard>();
   /** The source and view that `page` or `board` was read for: another's stays on screen while this one's comes. */
   const [readFor, setReadFor] = useState<string>();
@@ -82,10 +83,10 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
       setBoard(d);
     } else {
-      let p = await call<Page>(itemsPath(s, v));
-      for (let n = 1; n < pages.current && p.next !== undefined; n++) {
+      let p = { ...(await call<Page>(itemsPath(s, v))), read: 1 };
+      while (p.read < pages.current && p.next !== undefined) {
         const more = await call<Page>(itemsPath(s, v, p.next));
-        p = { ...more, items: [...p.items, ...more.items] };
+        p = { ...more, items: [...p.items, ...more.items], read: p.read + 1 };
       }
       if (n !== loads.current || shown.current.source !== s || shown.current.view !== v) return;
       setPage(p);
@@ -121,7 +122,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     // The list read again meanwhile (a change heard): this page goes on from the older list, so the pages are read
     // again, one more of them, against the list as it is now.
     const n = loads.current;
-    pages.current++;
+    // Wanted from here on, also when this read fails: the next one of the list brings it.
+    pages.current = page.read + 1;
     try {
       // The list may be behind: all of it again, with the older page.
       if (problem) return await load(s, v);
@@ -129,11 +131,9 @@ function Harvest({ startProblem }: { startProblem?: string }) {
       if (elsewhere()) return;
       if (n !== loads.current) return await load(s, v);
       // A read that began before this one and is through has this page.
-      setPage((now) => (now === page ? { ...more, items: [...page.items, ...more.items] } : now));
+      setPage((now) => (now === page ? { ...more, items: [...page.items, ...more.items], read: page.read + 1 } : now));
     } catch (e) {
-      if (elsewhere()) return;
-      pages.current = Math.max(1, pages.current - 1);
-      setProblem(errorText(e));
+      if (!elsewhere()) setProblem(errorText(e));
     }
   }
 
