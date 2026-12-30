@@ -76,7 +76,7 @@ export const GUEST_COST = {
   /** What it holds once a command needed more all the same (things pasted on a board that had few), and then once more. */
   holdMore: 30_000,
   holdMost: 60_000,
-  /** The draft's inner object ended with a page connected, and nothing says why: so many a day are not the draft's to pay, only the day's. */
+  /** The draft's inner object ended with a page connected, and nothing says why: more than so many a day, and we hear of it. So many restarts with no deploy are nobody's to pay. */
   losses: 20,
   /** Making one, and deleting it: some 50 rows. */
   make: 100,

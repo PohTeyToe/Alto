@@ -1085,9 +1085,9 @@ export class AppRunner extends DurableObject<Env> {
     if (account.state === "open" && account.left < guestBudget(account).need && (call.target.call === "_rpc" || (call.target.path === "/mcp" && call.target.call === undefined))) {
       return fail("guest-fast", GUEST_FAST, 429);
     }
-    // It computed far more than it holds, and was given no more since (#guestOver).
-    if (!paid || (account.state === "open" && account.left < -GUEST_COST.hold)) return fail("try-again", "Alto was interrupted. Try again.", 503);
-    return undefined;
+    // It computed far more than it holds, and was given no more since (#guestOver): its page waits, and asks again.
+    if (account.state === "open" && account.left < -GUEST_COST.hold) return fail("guest-fast", GUEST_FAST, 429);
+    return paid ? undefined : fail("try-again", "Alto was interrupted. Try again.", 503);
   }
 
   /** Today's account of the draft, or an earlier day's: kept each time it is given more, and as the draft goes to rest. */
@@ -1231,7 +1231,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   /**
    * What a draft computed is known only afterwards. One that used far more than it holds, and was given no more meanwhile,
-   * is ended: its page comes back, and is let in once there is more (#guestRefused).
+   * is ended: its page is told to wait (GUEST_FAST), and is let in once there is more (#guestRefused).
    */
   #guestOver() {
     const a = this.#guestAccount();
@@ -1356,8 +1356,8 @@ export class AppRunner extends DurableObject<Env> {
     if (gone === "failed") void this.#guestCounted().catch(() => {});
   }
   /**
-   * What the draft held may all have been used, so none of it is given back: the day has it counted. The first
-   * GUEST_COST.losses times it isn't the draft's own spending: something of ours may have gone wrong. It holds no more for it.
+   * What the draft held may all have been used, so none of it is given back: it counts as spent, for the day and for the
+   * draft. More than GUEST_COST.losses a day, and we hear of it. It holds no more for it.
    * `computed`: what it may have computed and not said, if that is more.
    */
   async #guestUnsaid(computed = 0): Promise<void> {
@@ -1367,7 +1367,8 @@ export class AppRunner extends DurableObject<Env> {
     if (a.state !== "open") return this.#guestSpend(Math.max(GUEST_READ_MOST * GUEST_COST.row, computed));
     const held = Math.max(0, a.left, computed);
     const lost = (a.lost ?? 0) + 1;
-    this.#guestAccountNow = { ...a, spent: a.spent + (lost > GUEST_COST.losses ? held : 0), left: a.left - held, lost };
+    // `asked`, too: it isn't what the draft uses, so it asks for no more because of it.
+    this.#guestAccountNow = { ...a, spent: a.spent + held, left: a.left - held, asked: a.asked + held, lost };
     log("guest-lost", { app: this.#meta()?.app, lost, dollars: held / 1e6 });
     // Once a day for each draft; its name makes it a case of nomOS's, one for all.
     if (lost === GUEST_COST.losses + 1) log("guest-lost-error", { message: `Drafts of people without an account lose their inner object more than ${GUEST_COST.losses} times a day with a page connected and no word why: somebody means to, or something of ours ends it` });

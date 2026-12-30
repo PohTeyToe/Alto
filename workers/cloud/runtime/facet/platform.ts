@@ -450,8 +450,10 @@ function wrap(Base, name) {
         if (inAccept(current) !== store) continue;
         const ws = own(accepted[i], 0);
         apply(WS_LISTEN, ws, ["message", () => this.#wrote()]);
-        apply(WS_LISTEN, ws, ["close", () => this.#tellOpen()]);
-        apply(WS_LISTEN, ws, ["error", () => this.#tellOpen()]);
+        // After the event: a socket whose other side went without a word still says it is open while its close is told.
+        const ended = () => apply(SET_TIMEOUT, globalThis, [() => this.#tellOpen(), 0]);
+        apply(WS_LISTEN, ws, ["close", ended]);
+        apply(WS_LISTEN, ws, ["error", ended]);
       }
       this.#tellOpen();
     }
