@@ -89,6 +89,7 @@ async function modelFor(
   const model = await keyModel(hint);
   const id = model.modelId ?? DEFAULT_MODEL;
   const spent = await localSpent(did);
+  signal.throwIfAborted();
   // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is what the call
   // may cost at the model the shell calls (id), whatever the app hinted, its output cut to what the limit has left.
   const held = holdSpend(did, spent, limitMicros(limit), meter.costOf(id));
@@ -98,9 +99,7 @@ async function modelFor(
   withRefusalFallback(options, id);
   // Last: from here the call goes out.
   meter.hold(held.held, id);
-  // Stopped or closed before that, it has ended already: its fetch never leaves the page, so nothing is held or charged.
-  let ended = signal.aborted;
-  if (ended) release();
+  let ended = false;
   return {
     model,
     end: (answered) => {
