@@ -8,9 +8,11 @@ import { withoutBom } from "../../shared/bom";
 import { cjkBold } from "../../shared/cjk-bold";
 import { headingIds } from "../../shared/heading-id";
 import { inlineWords } from "../../shared/heading-words";
+import { named } from "../../shared/named";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const titleAttr = (title?: string | null) => (title ? ` title="${escape(named(title))}"` : "");
 
 const SAFE_LINK = /^(https?:|mailto:|#)/i;
 const DATA_IMAGE = /^data:image\/(png|gif|jpeg|webp);/i;
@@ -41,19 +43,19 @@ export function render(source: string): string | undefined {
         const id = nextId(this.parser.parseInline(withoutHtmlAndImages(tokens)));
         return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
       },
-      link({ href, title, tokens }) {
+      link({ href, title, tokens, autolink }) {
         inLink = true;
         const inner = this.parser.parseInline(tokens);
         inLink = false;
         if (!SAFE_LINK.test(href)) return inner;
         const external = !href.startsWith("#");
-        return `<a href="${escape(href)}"${title ? ` title="${escape(title)}"` : ""}${external ? ' target="_blank" rel="noreferrer"' : ""}>${inner}</a>`;
+        return `<a href="${escape(autolink ? href : named(href))}"${titleAttr(title)}${external ? ' target="_blank" rel="noreferrer"' : ""}>${inner}</a>`;
       },
       image({ href, title, tokens }) {
         const text = inlineWords(tokens);
-        if (/^https?:/i.test(href) && !inLink) return `<a href="${escape(href)}" target="_blank" rel="noreferrer">${escape(text || "Image")}</a>`;
+        if (/^https?:/i.test(href) && !inLink) return `<a href="${escape(named(href))}" target="_blank" rel="noreferrer">${escape(text || "Image")}</a>`;
         if (!DATA_IMAGE.test(href)) return escape(text);
-        return `<img src="${escape(href)}" alt="${escape(text)}"${title ? ` title="${escape(title)}"` : ""} loading="lazy">`;
+        return `<img src="${escape(named(href))}" alt="${escape(text)}"${titleAttr(title)} loading="lazy">`;
       },
       table(token) {
         // The default table, in a box that scrolls sideways on narrow screens.
