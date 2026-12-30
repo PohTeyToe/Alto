@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { openAppFile } from "../../shared/open-file";
-import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../shared/doc";
+import { apply, BLOCKS, diff, MAX, readEdit, type Block, type Edit } from "../shared/doc";
 import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/doc-editor";
 import { DocOutline, type DocOutlineHeading } from "./base/doc-outline";
@@ -121,7 +121,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
     const index = visible.findIndex((b) => b.id === target.dataset.docBlock && b.type === "paragraph" && !b.text);
     if (index < 0) return;
     const list = pasteList(event.clipboardData.getData("text/plain"), visible[index - 1]?.type);
-    if (!list) return;
+    if (!list || visible.length + list.length > MAX.blocks) return;
     event.preventDefault();
     // Leave the paragraph under the caret. A concurrent edit to it should survive the paste.
     send({ ...diff(blocks, [...visible.slice(0, index), ...list, ...visible.slice(index)]), ...(!blocks.length && { from: START }) });

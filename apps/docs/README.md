@@ -32,6 +32,10 @@ Use a space or tab after each list marker and checkbox. Docs recognizes LF, CRLF
 line and paragraph separators as line breaks. The caret stays in the paragraph below the list,
 and Undo there takes the list out again. Other pastes keep the editor's usual plain-text behavior.
 
+The empty paragraph counts toward the document's 2,000-block limit. If adding the items and optional
+heading would exceed that limit, Docs pastes the Markdown as plain text in that paragraph.
+The usual text limits still apply.
+
 Select text in a to-do and press Enter. Docs removes the selection and moves the text after it to a new,
 unchecked to-do. The first keeps its checked state, and the caret goes to the start of the new one.
 
