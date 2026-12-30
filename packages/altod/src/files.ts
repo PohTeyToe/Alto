@@ -189,7 +189,7 @@ function logFailure(wake: WakeDetail | undefined, reason: string, log: () => voi
  * after makeSealKey had a chance to create it. A file whose databases differ from the ones in `open` must reopen.
  */
 function checkData(
-  o: Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">,
+  o: OpenOptions,
   file: FileRow,
   open?: DatabaseIdentities,
 ) {
