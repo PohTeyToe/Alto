@@ -5,7 +5,7 @@ import { ago } from "alto-ui/ago";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { findByName } from "alto-ui/find";
-import { inTime } from "alto-ui/in-time";
+import { inTime, listFrame } from "alto-ui/in-time";
 import { onPageBack } from "alto-ui/on-page-away";
 import { radioKeys } from "alto-ui/keys";
 import { Dialog, Icon, IconButton, Item, Menu, Segments, Sidebar, SidebarItem, SidebarSection, Sub, Toasts, type Toast } from "alto-ui/kit";
@@ -27,11 +27,12 @@ const VIEWS = [
 /** How many of the newest artifacts the sidebar lists. */
 const RECENT = 30;
 
-/** One of the person's artifacts on the start page: its file, the LiveWorker it is read through, and what it holds (null: nothing yet). */
-export type Listed = { file: AppFile; worker?: LiveWorker; about?: Artifact | null };
+/** One of the person's artifacts on the start page: its file, the LiveWorker it is read through, and what it holds (null: nothing yet). `waiting`: it hasn't said yet, and never did before. */
+export type Listed = { file: AppFile; worker?: LiveWorker; about?: Artifact | null; waiting?: boolean };
 const key = (a: Listed) => a.file.address;
 /** When it last changed, for the order: as Alto has it, else as the artifact does. */
 const changedAt = (a: Listed) => a.file.updatedAt ?? a.about?.at ?? 0;
+const inOrder = (a: Listed, b: Listed) => changedAt(b) - changedAt(a) || a.file.name.localeCompare(b.file.name);
 
 /** What the start page shows, as the person left it. `folder`: only what is in that folder of theirs. */
 type Looking = { tab: Tab; view: View; query: string; folder?: string };
@@ -40,7 +41,8 @@ type Looking = { tab: Tab; view: View; query: string; folder?: string };
 function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts: Listed[]; looking: Looking; look: (next: Partial<Looking>) => void; onOpen: (artifact: Listed) => void; create: ReactNode; menu: (artifact: Listed) => ReactNode }) {
   const { tab, view, query, folder } = looking;
   const inFolder = folder === undefined ? artifacts : artifacts.filter((a) => a.file.folder === folder);
-  const shown = findByName(tab === "all" ? inFolder : inFolder.filter((a) => a.about?.kind === tab), query, (a) => a.file.name);
+  const named = findByName(inFolder, query, (a) => a.file.name);
+  const shown = tab === "all" ? named : named.filter((a) => a.about?.kind === tab);
   const at = TABS.indexOf(tab);
   return (
     <main className="library">
@@ -71,13 +73,15 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
         {!shown.length ? (
           <div className="library-none">
             <p>
-              {query.trim()
-                ? `Nothing here is named “${query.trim()}”.`
-                : tab !== "all"
-                  ? `No ${KIND[tab].many.toLowerCase()} ${folder === undefined ? "yet" : "in this folder"}.`
-                  : folder !== undefined
-                    ? "Nothing in this folder."
-                    : "Nothing here yet. Make one with Create, or open a new artifact and bring your agent in from Alto's top bar: what it makes shows up here."}
+              {named.some((a) => a.waiting)
+                ? "Loading…"
+                : query.trim()
+                  ? `Nothing here is named “${query.trim()}”.`
+                  : tab !== "all"
+                    ? `No ${KIND[tab].many.toLowerCase()} ${folder === undefined ? "yet" : "in this folder"}.`
+                    : folder !== undefined
+                      ? "Nothing in this folder."
+                      : "Nothing here yet. Make one with Create, or open a new artifact and bring your agent in from Alto's top bar: what it makes shows up here."}
             </p>
           </div>
         ) : view === "grid" ? (
@@ -88,7 +92,7 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
                 <button type="button" className="art-name" onClick={() => onOpen(a)}>
                   {a.file.name}
                 </button>
-                <div className="art-more">{menu(a)}</div>
+                {!a.waiting && <div className="art-more">{menu(a)}</div>}
               </li>
             ))}
           </ul>
@@ -103,9 +107,9 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
                   <button type="button" className="art-name" onClick={() => onOpen(a)}>
                     {a.file.name}
                   </button>
-                  <small>{[a.about ? kindOf(a.about).one : "Empty", changedAt(a) ? ago(changedAt(a)) : ""].filter(Boolean).join(" · ")}</small>
+                  <small>{[a.about ? kindOf(a.about).one : a.waiting ? "" : "Empty", changedAt(a) ? ago(changedAt(a)) : ""].filter(Boolean).join(" · ")}</small>
                 </span>
-                <div className="art-more">{menu(a)}</div>
+                {!a.waiting && <div className="art-more">{menu(a)}</div>}
               </li>
             ))}
           </ul>
@@ -140,7 +144,7 @@ function Places({ artifacts, folders, folder, onFolder, onOpen, menu }: { artifa
       {artifacts.length > 0 && (
         <SidebarSection label="Recents">
           {artifacts.slice(0, RECENT).map((a) => (
-            <SidebarItem key={key(a)} onClick={() => (onOpen(a), closeSheet())} end={menu(a)}>
+            <SidebarItem key={key(a)} onClick={() => (onOpen(a), closeSheet())} end={a.waiting ? undefined : menu(a)}>
               {a.file.name}
             </SidebarItem>
           ))}
@@ -150,62 +154,70 @@ function Places({ artifacts, folders, folder, onFolder, onOpen, menu }: { artifa
   );
 }
 
-/** The person's artifacts: their files of this app, each asked what it holds. Read again when the page comes back in front, one read at a time. */
+/**
+ * The person's artifacts: their files of this app, each asked what it holds, and shown as it answers. The rows keep their
+ * places until all have. Read again when the page comes back in front, and after a change, which a read on its way may
+ * have missed: the new one takes over from it.
+ */
 function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed?: string; reload: () => Promise<void> } {
   const [listed, setListed] = useState<{ artifacts?: Listed[]; failed?: string }>({});
-  /** Each file's LiveWorker, by its id, kept from read to read: a new one would have every picture ask for its HTML again (useHtml). */
-  const workers = useRef(new Map<string, LiveWorker>());
-  /** The list as last read: one that can't be asked this time is as it was there. */
-  const last = useRef<Listed[]>([]);
-  const read = useCallback(async () => {
+  /** Keep the worker with the row. Replacing it would make the preview load its HTML again. */
+  const last = useRef(new Map<string, Listed>());
+  /** The read on its way: only it is shown. */
+  const reading = useRef<object>(undefined);
+  const reload = useCallback(async () => {
+    const read = (reading.current = {});
+    const over = () => reading.current !== read;
     try {
       const files = await alto.files.list();
-      const artifacts = await Promise.all(
-        files.map(async (file): Promise<Listed> => {
+      if (over()) return;
+      const previous = last.current;
+      const rows = files.map((file): Listed => (file.actor ? { ...(previous.get(file.actor) ?? { waiting: true }), file } : { file })).sort(inOrder);
+      last.current = new Map(rows.flatMap((a) => (a.file.actor && !a.waiting ? [[a.file.actor, a] as const] : [])));
+      const draw = () => !over() && setListed({ artifacts: [...rows] });
+      const drawing = listFrame(draw);
+      draw();
+      await Promise.all(
+        rows.map(async ({ file }, i) => {
           const actor = file.actor;
-          if (!actor) return { file };
-          // Each has only so long (alto-ui/in-time): the list waits for all of them, and is read once at a time.
+          if (!actor) return;
+          let row: Listed;
+          // Each has only so long (alto-ui/in-time): the order waits for all of them.
           try {
-            return await inTime(
+            row = await inTime(
               (async () => {
-                const worker = workers.current.get(actor) ?? (await alto.liveWorkers.open(actor));
-                workers.current.set(actor, worker);
+                const worker = previous.get(actor)?.worker ?? (await alto.liveWorkers.open(actor));
+                if (over()) return { file };
                 return { file, worker, about: await worker.call<Artifact | null>("about") };
               })(),
             );
           } catch {
             // One that can't be asked, or doesn't answer, is still listed: as the list last had it, else by its name.
-            return { ...last.current.find((a) => a.file.actor === actor), file };
+            row = { ...previous.get(actor), file };
           }
+          if (over()) return;
+          last.current.set(actor, row);
+          rows[i] = row;
+          drawing.soon();
         }),
       );
-      last.current = artifacts.sort((a, b) => changedAt(b) - changedAt(a) || a.file.name.localeCompare(b.file.name));
-      setListed({ artifacts: last.current });
+      drawing.stop();
+      if (over()) return;
+      rows.sort(inOrder);
+      draw();
     } catch (e) {
-      setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
+      if (!over()) setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
+    } finally {
+      if (!over()) reading.current = undefined;
     }
   }, [say]);
-  /** The read on its way, and whether something asked for one since: then one more follows, as it may have missed what changed. */
-  const reading = useRef<{ done: Promise<void>; again: boolean }>(undefined);
-  const reload = useCallback((): Promise<void> => {
-    if (reading.current) {
-      reading.current.again = true;
-      return reading.current.done;
-    }
-    const now = { done: Promise.resolve(), again: true };
-    now.done = (async () => {
-      while (now.again) {
-        now.again = false;
-        await read();
-      }
-      reading.current = undefined;
-    })();
-    reading.current = now;
-    return now.done;
-  }, [read]);
   useEffect(() => {
     void reload();
-    return onPageBack(() => !reading.current && void reload());
+    const off = onPageBack(() => !reading.current && void reload());
+    return () => {
+      reading.current = undefined;
+      off();
+    };
   }, [reload]);
   return { ...listed, reload };
 }
