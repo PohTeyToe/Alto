@@ -78,6 +78,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   it had generated. If Next packed the answer as a file at `/st/a`, the sandbox also serves it at `/st/a/` after
   checking for `/st/a/index.html`. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
   It was `[""]`.
+- `withAlto` and `alto({ server })`: a route may take longer than a minute before it answers. After 60 s the page's
+  request got a 504 ("Alto: the app's page did not answer."), though the handler ran on to its end: a model answer that
+  isn't streamed, an export, an import, or a link with `download` to such a route. Now only the browser ends one that
+  takes too long: Chrome after five minutes, Firefox after about one in which the page makes no other request.
 - `alto({ server })`: a server that imports React, or anything else that reads `process.env`, now also works where the
   app's page runs it: on a site that embeds the app, and in a tab of its own. Every route answered 502 there.
   `fetch(request, env)` gets an empty `env` on a page, so your answer for a missing setting is sent. It was `undefined`.

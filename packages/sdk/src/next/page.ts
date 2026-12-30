@@ -161,6 +161,8 @@ async function answer(m: Relayed, port: MessagePort): Promise<void> {
   port.onmessage = (e) => {
     if ((e.data as { op?: string })?.op === "abort") abort.abort();
   };
+  // Before any work: the service worker waits a minute for this word, then as long as the handler takes.
+  port.postMessage({ op: "ack" });
   try {
     const request = new Request(m.url, { method: m.method, headers: m.headers, body: m.body, signal: abort.signal });
     const res = new URL(m.url).hostname === AI_GATEWAY_HOST ? await gatewayFetch(request) : await serverFetch(request, abort.signal);
@@ -177,7 +179,8 @@ async function answer(m: Relayed, port: MessagePort): Promise<void> {
     }
     port.postMessage({ op: "end" });
   } catch (e) {
-    if (!abort.signal.aborted) port.postMessage({ op: "error", message: e instanceof Error ? e.message : String(e) });
+    // After an abort too: since the ack, only this page's word ends the request in the service worker.
+    port.postMessage({ op: "error", message: e instanceof Error ? e.message : String(e) });
   } finally {
     port.close();
   }

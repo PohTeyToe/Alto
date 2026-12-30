@@ -105,6 +105,8 @@ export async function relayToPage(event: Asker): Promise<Response> {
         port1.close();
       },
     });
+    // For a page that doesn't listen: one that does says "ack" at once, and its handler may take longer. A page built
+    // with an SDK from before that word has this minute for its answer.
     const timer = setTimeout(() => finish(text(504, "Alto: the app's page did not answer.")), 60_000);
     const finish = (res: Response) => {
       clearTimeout(timer);
@@ -114,7 +116,8 @@ export async function relayToPage(event: Asker): Promise<Response> {
     request.signal?.addEventListener("abort", () => port1.postMessage({ op: "abort" }), { once: true });
     port1.onmessage = (e) => {
       const m = e.data as { op: string; status?: number; statusText?: string; headers?: [string, string][]; data?: ArrayBuffer; message?: string };
-      if (m.op === "head") {
+      if (m.op === "ack") clearTimeout(timer);
+      else if (m.op === "head") {
         const status = m.status && m.status >= 200 && m.status <= 599 ? m.status : 502;
         finish(new Response(NULL_BODY.has(status) ? null : stream, { status, statusText: m.statusText, headers: m.headers }));
       } else if (m.op === "chunk" && m.data) controller?.enqueue(new Uint8Array(m.data));
