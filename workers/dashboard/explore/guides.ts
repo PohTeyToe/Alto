@@ -184,8 +184,8 @@ function llms(pages: Doc[]) {
 const listed = (index: Doc[]) =>
   `<article class="ex-prose ex-static"><h1>Alto docs</h1>${sections(index).map(({ title, items }) => `<h2>${title}</h2><ul>${items.map((p) => `<li><a href="${docPath(p)}">${escape(p.title)}</a></li>`).join("")}</ul>`).join("")}</article>`;
 
-/** The site serves the reader’s static files. The examples app carries the same project ZIPs and sample file offline. */
-export function docs(files: boolean | "downloads" = true): Plugin {
+/** The site serves the reader’s static files. The examples app carries the same project ZIPs and sample file offline, and Registry the pictures. */
+export function docs(files: boolean | "downloads" | "pictures" = true): Plugin {
   const watched = new Set<string>();
   let watcher: ViteDevServer["watcher"] | undefined;
   let pending: Promise<Content> | undefined;
@@ -239,10 +239,12 @@ export function docs(files: boolean | "downloads" = true): Plugin {
       return `export default ${JSON.stringify(Object.fromEntries(pages))};`;
     },
     async generateBundle() {
-      if (!files || (!pending && files !== "downloads")) return;
+      if (!files || (!pending && files === true)) return;
       const library = await read();
       for (const [path, source] of library.assets) {
         if (files === "downloads" && !path.endsWith(".zip") && path !== TIMETABLE) continue;
+        // A phone's pictures are for the tours, which only the site has.
+        if (files === "pictures" && (!path.endsWith(".png") || path.endsWith("-phone.png"))) continue;
         this.emitFile({ type: "asset", fileName: path.slice(1), source });
       }
     },

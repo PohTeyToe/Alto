@@ -17,6 +17,11 @@ same commands. A file is private and shadcn's command can't sign in, so Copy com
 that works for an hour (`env.alto.signUrl`), once the file's owner has allowed it. A component somebody added runs in Pages'
 sandboxed frame, after a press. One that is a single SVG is an icon: it shows as a picture at once, in smaller boxes.
 
+The Alto page (`#alto`, `src/alto`) is everything about Alto in the same grid: demos that call `@alto-os/sdk` for real, each a
+file of `src/alto/demos` named in its `list.ts`, Alto's apps by their widgets (`src/alto/apps.ts`), and all the docs, examples
+and reference. It keeps no copy of the docs: they are the website's (`workers/dashboard/explore/guides.ts`) as they were when
+the app was built, so a change to them shows here with Registry's next release.
+
 Ask Registry, in the corner (`alto-ui/ask-alto`, `src/assistant.ts`), reads the team's components and Alto's, and adds or
 changes the team's for who can. The kit's code comes to it in `/kit-code.json` (`kit-code.ts`), its styles from the page.
 

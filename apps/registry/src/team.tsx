@@ -2,6 +2,7 @@
 import { Add01Icon, Copy01Icon, Note01Icon, PencilEdit02Icon, PlayIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { Boundary } from "alto-ui/boundary";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { findByName } from "alto-ui/find";
@@ -10,10 +11,11 @@ import { Code } from "alto-ui/kit/code";
 import { useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 import { EXAMPLE, svgOf, type Component } from "../shared/item";
+import { useAltoPage } from "./alto/route";
 import { Ask } from "./ask";
 import { assistantOf } from "./assistant";
 import { AppBar } from "./bar";
@@ -23,6 +25,8 @@ import { Full, openFull, useFull } from "./full";
 import { Kit, KitFull } from "./kit";
 import { Svg } from "./svg";
 import { View } from "./view";
+
+const AltoPage = lazy(() => import("./alto/page"));
 
 /** What its open tab shows: an icon, or the component once somebody ran it, or its code. */
 function Body({ component: { title, files }, code, running, dark, onRun, fill }: { component: Component; code: boolean; running: boolean; dark: boolean; onRun: () => void; fill?: boolean }) {
@@ -117,7 +121,10 @@ export function Team({ worker }: { worker: LiveWorker }) {
   const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const dark = useDark();
+  const altoPage = useAltoPage();
   const [query, setQuery] = useState("");
+  // What was searched for on one page isn't on the other.
+  useEffect(() => setQuery(""), [altoPage.open]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   /** One press runs them all: it says the person trusts who writes here. */
   const [running, setRunning] = useState(false);
@@ -207,34 +214,42 @@ export function Team({ worker }: { worker: LiveWorker }) {
   const edit = (component: Component) => (canEdit ? () => setEditing({ component }) : undefined);
   return (
     <>
-      <main className="page is-kit">
-        <h1 className="sr-only">Registry</h1>
-        <SkeletonReveal loading={!state} skeleton={<Wait />}>
-          {state && (
-            <>
-              <h2 className="about lead">{onlyIcons ? `${all.length} ${all.length === 1 ? "icon" : "icons"}` : all.length ? "Added here" : canEdit ? "Nothing added yet. What you add shows here for everyone on this file." : "Nothing added yet."}</h2>
-              {icons.length > 0 && (
-                <div className="grid is-svgs">
-                  {icons.map(({ component, svg }) => (
-                    <IconCell key={component.id} component={component} svg={svg} dark={dark} onEdit={edit(component)} onProblem={(e) => say({ text: errorText(e), problem: true })} />
-                  ))}
-                </div>
-              )}
-              {others.length > 0 && (
-                <div className="grid">
-                  {others.map((c) => (
-                    <Cell key={c.id} component={c} running={running} dark={dark} onRun={() => setRunning(true)} onEdit={edit(c)} onCopy={() => copy(c.name)} />
-                  ))}
-                </div>
-              )}
-              <Kit query={query} hidden={onlyIcons} quiet={found.length > 0} />
-            </>
-          )}
-        </SkeletonReveal>
-      </main>
+      {altoPage.open ? (
+        <Boundary instead={<main className="page"><p className="registry-none" role="alert">This page didn’t load. Reload to try again.</p></main>}>
+          <Suspense fallback={<main className="page"><SkeletonReveal loading skeleton={<Wait />}>{null}</SkeletonReveal></main>}>
+            <AltoPage query={query} slug={altoPage.slug} heading={altoPage.heading} />
+          </Suspense>
+        </Boundary>
+      ) : (
+        <main className="page is-kit">
+          <h1 className="sr-only">Registry</h1>
+          <SkeletonReveal loading={!state} skeleton={<Wait />}>
+            {state && (
+              <>
+                <h2 className="about lead">{onlyIcons ? `${all.length} ${all.length === 1 ? "icon" : "icons"}` : all.length ? "Added here" : canEdit ? "Nothing added yet. What you add shows here for everyone on this file." : "Nothing added yet."}</h2>
+                {icons.length > 0 && (
+                  <div className="grid is-svgs">
+                    {icons.map(({ component, svg }) => (
+                      <IconCell key={component.id} component={component} svg={svg} dark={dark} onEdit={edit(component)} onProblem={(e) => say({ text: errorText(e), problem: true })} />
+                    ))}
+                  </div>
+                )}
+                {others.length > 0 && (
+                  <div className="grid">
+                    {others.map((c) => (
+                      <Cell key={c.id} component={c} running={running} dark={dark} onRun={() => setRunning(true)} onEdit={edit(c)} onCopy={() => copy(c.name)} />
+                    ))}
+                  </div>
+                )}
+                <Kit query={query} hidden={onlyIcons} quiet={found.length > 0} />
+              </>
+            )}
+          </SkeletonReveal>
+        </main>
+      )}
       {state && <Ask assistant={assistant} mode={canEdit ? "add" : "read"} components={state.components} />}
       <AppBar file={worker.id} query={query} onQuery={setQuery} viewOnly={!!state && !canEdit} onShare={share}>
-        {state && canEdit && (
+        {state && canEdit && !altoPage.open && (
           <button type="button" className="pill is-words is-add" onClick={() => setEditing({ icon: onlyIcons })}>
             <Icon name={Add01Icon} />
             <span>{onlyIcons ? "Add icon" : "Add component"}</span>

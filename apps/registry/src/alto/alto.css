@@ -1,0 +1,160 @@
+/* The Alto page: its parts under their names, the demos, and its docs (alto/). A doc's words are set as Kit sets the skill's. */
+@import "../../../kit/src/styles/doc.css";
+@import "../../../examples/gallery/diagram.css";
+
+.lead > h2 {
+  color: var(--ink);
+  font: 500 14px/20px var(--font);
+}
+.alto-lead > p {
+  max-width: 560px;
+}
+.alto-lead > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.page section[id^="alto-"] {
+  scroll-margin-top: 48px;
+}
+
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: min(320px, 100%);
+}
+.demo.is-centered {
+  justify-items: center;
+  text-align: center;
+}
+.demo > p,
+.stage > p {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+ul.demo,
+dl.demo {
+  gap: 0;
+}
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+.demo-row > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-row > :last-child {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.alto-open,
+.alto-row {
+  transition: background 80ms ease-out;
+}
+:is(.alto-open, .alto-row, button.demo-row):is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+/* Under an app's widget, where Registry's own cells have their command. */
+.alto-open {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.alto-rows {
+  padding: 0 6px 12px;
+}
+.alto-row {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.alto-row > small {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-kit > .alto-article {
+  gap: 24px;
+  padding-top: 32px;
+}
+.alto-article > header > p {
+  color: var(--ink-2);
+}
+.alto-article > header > h1 {
+  margin: 4px 0;
+  font: 500 15px/20px var(--font);
+}
+.alto-article > header a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.alto-article .doc {
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.alto-article [id] {
+  scroll-margin-top: 56px;
+}
+.alto-article .doc ol {
+  padding-left: 18px;
+  list-style: decimal;
+}
+.alto-article .doc :is(.code-block, .doc-table) {
+  margin: 0 0 16px;
+}
+.alto-article .doc .code-block pre {
+  margin: 0;
+}
+.alto-article .doc-table {
+  overflow-x: auto;
+  overflow-wrap: break-word;
+}
+.alto-article .doc-screen {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 16px 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+/* The diagrams draw in the gallery's names for these. */
+.alto-article .diagram {
+  --fg: var(--ink);
+  --muted: var(--ink-2);
+  --bg: var(--ground);
+  --border: var(--line);
+  --accent: var(--navy);
+}
+.alto-onward {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.alto-onward > .alto-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
