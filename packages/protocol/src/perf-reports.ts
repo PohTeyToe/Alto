@@ -7,14 +7,12 @@
 // The wire (POST /api/cloud/perf-reports): { app, version?, reports: [PerfReport] } at most MAX_PERF → 202 { kept }.
 // Pure but the sending: the cloud worker reads the wire with readPerfReports; the shell's sending is its error filing's.
 
-type Member<S> = S extends ReadonlySet<infer T> ? T : never;
-
 /** One group of slow frames (or one vital) since the last batch, as nomOS's perf groups take it. */
 export interface PerfReport {
   /** event: one action the shell timed whole (its target names it in fixed words: "remove app: off Home", a tap; "erase removed app: load", behind the page). */
-  source: Member<typeof SOURCES>;
+  source: (typeof SOURCES)[number];
   route: string;
-  interaction: Member<typeof INTERACTIONS>;
+  interaction: (typeof INTERACTIONS)[number];
   target?: string;
   count: number;
   /** Each frame's ms, longest first (CLS in thousandths). */
@@ -49,8 +47,8 @@ export type PerfReact = { commits: number; rendered: number; updates?: { name: s
 
 export const MAX_PERF = 20;
 export const MAX_PERF_BYTES = 32 * 1024;
-const SOURCES = new Set(["loaf", "longtask", "event", "lcp", "inp", "cls"] as const);
-const INTERACTIONS = new Set(["scroll", "tap", "typing", "drag", "load", "idle"] as const);
+const SOURCES = ["loaf", "longtask", "event", "lcp", "inp", "cls"] as const;
+const INTERACTIONS = ["scroll", "tap", "typing", "drag", "load", "idle"] as const;
 const VERSION_RE = /^[\w.+-]{1,40}$/;
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v && v.length <= max && !/[\n\r]/.test(v) ? v : undefined);
@@ -87,8 +85,10 @@ export const reportVersion = (v: unknown): string | undefined => (typeof v === "
 export function cleanPerfReport(raw: unknown): PerfReport | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
-  const source = (SOURCES as ReadonlySet<unknown>).has(r.source) ? (r.source as PerfReport["source"]) : undefined;
-  const interaction = (INTERACTIONS as ReadonlySet<unknown>).has(r.interaction) ? (r.interaction as PerfReport["interaction"]) : undefined;
+  const rawSource = r.source;
+  const rawInteraction = r.interaction;
+  const source = SOURCES.find((value) => value === rawSource);
+  const interaction = INTERACTIONS.find((value) => value === rawInteraction);
   const route = path(r.route);
   const durations = (Array.isArray(r.durations) ? r.durations : []).map((d) => num(d, 600_000)).filter((d): d is number => d !== undefined && d >= 50).sort((a, b) => b - a).slice(0, 20);
   if (!source || !interaction || !route || !durations.length) return undefined;
