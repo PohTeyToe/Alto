@@ -14,17 +14,24 @@ const KEEP_DAYS = 30;
  * What this page kept or read, by key, for as long as it lives: storage that is blocked, full or cleared from outside takes
  * nothing from it. `timer`: it is written once that runs. `refused`: storage didn't take it. It isn't tried again by itself,
  * as another window may have written since: the next change here is. So what was refused is lost with a page that closes
- * without one, even where there is room again by then.
+ * without one, even where there is room again by then. `changes`: what `change` made of it here that storage doesn't have
+ * yet. They are made again of what is there as it is written, so nothing another window wrote meanwhile goes.
  */
-const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; refused?: true }>();
+const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; refused?: true; changes?: Change[] }>();
+type Change = (was: unknown) => unknown;
 const waits = (own: { timer?: unknown; refused?: true }) => own.timer !== undefined || !!own.refused;
 
-function write(key: string, value: unknown) {
+function write(key: string, value: unknown, changes?: Change[]) {
+  if (changes) {
+    here.delete(key);
+    value = changes.reduce((was, to) => to(was), kept(key));
+    if (value === undefined) return keep(key, undefined);
+  }
   try {
     localStorage.setItem(KEPT + key, JSON.stringify({ value, at: Date.now() }));
     here.set(key, { value });
   } catch {
-    here.set(key, { value, refused: true });
+    here.set(key, { value, refused: true, changes });
   }
 }
 
@@ -60,6 +67,21 @@ export function keep(key: string, value: unknown, now?: "now") {
   here.set(key, { value, timer: setTimeout(() => write(key, value), WAIT_MS) });
 }
 
+/**
+ * Keeps what `to` makes of what is kept under `key`, where several windows each add their own to one list: `to` gets what
+ * is stored by then, another window's too, and may run again. undefined drops it.
+ */
+export function change<T>(key: string, to: (was: T | undefined) => T | undefined) {
+  const own = here.get(key);
+  const waiting = own && waits(own);
+  const changes = [...(waiting ? (own.changes ?? [() => own.value]) : []), to as Change];
+  clearTimeout(own?.timer);
+  if (waiting) here.delete(key);
+  const value = changes.reduce((was, next) => next(was), kept(key));
+  if (value === undefined) return keep(key, undefined);
+  here.set(key, { value, changes, timer: setTimeout(() => write(key, value, changes), WAIT_MS) });
+}
+
 /** The keys that start with `prefix` and have something kept under them, without it. */
 export function keysOf(prefix: string): string[] {
   const all = [...here].flatMap(([key, { value }]) => (value === undefined ? [] : [key]));
@@ -82,10 +104,10 @@ export function forget(is: (key: string) => boolean) {
 }
 
 function flush() {
-  for (const [key, { value, timer }] of here) {
+  for (const [key, { value, timer, changes }] of here) {
     if (timer === undefined) continue;
     clearTimeout(timer);
-    write(key, value);
+    write(key, value, changes);
   }
 }
 

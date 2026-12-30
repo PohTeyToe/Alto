@@ -18,7 +18,7 @@
 // it keeps is only in the page, for as long as that is there. And nothing is written over that the page hasn't seen: what
 // the person had there from before waits until the page has dropped its own, and then comes back.
 import { backend, CloudError } from "@alto-os/sdk";
-import { forget, keep, keysOf, kept } from "./kept";
+import { change, forget, keep, keysOf, kept } from "./kept";
 import { NOBODY, OWN } from "./kept-names";
 
 export type Own = {
@@ -104,10 +104,11 @@ function open() {
     },
     change: <T>(key: string, to: (was: T | undefined) => T | undefined) => {
       if (!at || held.has(key)) return own.keep(key, to(here.get(key) as T | undefined));
-      const next = to(kept<T>(at + key));
-      // What was there went along in it.
+      touched.add(key);
+      joining?.add(key);
+      // What is there goes along in it.
       seen.add(key);
-      own.keep(key, next);
+      change(at + key, to);
     },
     keys: (prefix) => {
       const has = [...here].flatMap(([key, value]) => (value !== undefined && key.startsWith(prefix) ? [key.slice(prefix.length)] : []));
