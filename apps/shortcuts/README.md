@@ -98,6 +98,7 @@ join the preceding number. For example, `365 24/7` gives `365` and `24/7`.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 In `1e5,2e3`, it returns `1e5` and `2e3`. A decimal comma in `1,5e3` stays in the number.
 Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
+In `2026-12 200 €`, it returns `2026-12` and `200 €`.
 The same hyphens work in timestamps and phone numbers such as `+44 20 7946‐0958`.
 It keeps a timestamp such as `2026‑12‑20T14:35:20Z`
 or `2026-12-20T14:35:20.123+05:30` as one item, exactly as written. A currency symbol before

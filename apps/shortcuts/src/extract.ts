@@ -221,8 +221,9 @@ const currencySuffix = String.raw`${space}?\p{Sc}(?!\d)`;
 // Ordinary spaces group thousands only with a currency symbol. Nonbreaking spaces also group plain numbers.
 const groups = String.raw`\d{1,3}(?:${space}(?!${areaCode})\d{3})+${groupEnd}`;
 const grouped = numberStart + groups;
+const yearMonth = String.raw`(?:19|20)\d{2}[${hyphenChars}](?:0[1-9]|1[0-2])(?!\d)`;
 // In “99–1 200 €” the 1 alone has fewer digits than the first price. In “€5–10 200” the 200 may be another number.
-const longerStart = String.raw`(?:\d{2}${rangeDash}(?!\d{2})|\d{3}${rangeDash}(?!\d{3})|\d{4,}${rangeDash})`;
+const longerStart = String.raw`(?:\d{2}${rangeDash}(?!\d{2})|\d{3}${rangeDash}(?!\d{3})|(?!${yearMonth})\d{4,}${rangeDash})`;
 const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?${rangeDash}(?:${groups}|\d+)|${longerStart}${groups})`;
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
