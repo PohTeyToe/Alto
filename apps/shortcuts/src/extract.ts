@@ -156,28 +156,31 @@ export function splitCommas(text: string) {
  */
 const fractions = "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞";
 const digit = String.raw`[\d${fractions}]`;
+const spaceChars = String.raw` \u00a0\u202f`;
+const space = `[${spaceChars}]`;
 // In “€100 200⅜€”, backing up over the fraction would join the two prices as “€100 200”.
 const groupEnd = `[${fractions}]?(?!${digit})`;
 // A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
-const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?[ \u00a0\u202f]?\d[\d.,' \u00a0\u202f]*[%‰\p{Sc}]?\))`;
+const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?${space}?\d[\d.,'${spaceChars}]*[%‰\p{Sc}]?\))`;
 // Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”.
-const phoneSeparator = String.raw`[ \u00a0\u202f()./-]`;
+const phoneSeparator = `[${spaceChars}()./-]`;
 const phones = [
   String.raw`\+\d(?:${phoneSeparator}{0,2}\d){6,14}`,
-  String.raw`\(\d{2,5}\)[ \u00a0\u202f]?\d{2,}(?:[ \u00a0\u202f-]\d{2,})*`,
-  String.raw`0\d{2,4}[ \u00a0\u202f]\d{3,}(?:[ \u00a0\u202f-]\d{2,})*`,
+  String.raw`\(\d{2,5}\)${space}?\d{2,}(?:[${spaceChars}-]\d{2,})*`,
+  String.raw`0\d{2,4}${space}\d{3,}(?:[${spaceChars}-]\d{2,})*`,
 ];
 const phone = String.raw`${notAdding}${phones[0]}(?!\d)|${phones[1]}|(?<![\p{L}\p{N}_.,])${phones[2]}`;
 const wholePhone = new RegExp(`^(?:${phones.join("|")})$`);
 // Where one ends: before a last group that is an amount by the % or currency after it (“+49 30 1234567 5 €”, “… 12,50 €”,
 // “… 1 200 €”). A comma after a long group is the next value of a list, not a decimal.
 const lastGroup = new RegExp(String.raw`${phoneSeparator}*\d+\)?$`);
+const startsWithSpace = new RegExp(`^${space}`);
 const endsInPairs = /\b\d{2}\D+\d{2}$/;
 const endsInThrees = /\b\d{3}\D+\d{3}$/;
 const amountAhead = new RegExp(
-  String.raw`^${phoneSeparator}*(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*${groupEnd}[ \u00a0\u202f]?[%‰\p{Sc}](?![ \u00a0\u202f]?[+−-]?\d)`,
+  String.raw`^${phoneSeparator}*(?:\d{1,3}(?:${space}\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*${groupEnd}${space}?[%‰\p{Sc}](?!${space}?[+−-]?\d)`,
   "u",
 );
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
@@ -193,31 +196,32 @@ const mixed = String.raw`${numberStart}\d+\p{Zs}+(?:${properFractions})(?![\d/\u
 const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+)`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
-const areaCode = String.raw`0[1-9]\d[ \u00a0\u202f](?!\d{4}-\d{2}-\d{2})(?:\d{3}[ \u00a0\u202f-])?\d{4}`;
+const areaCode = String.raw`0[1-9]\d${space}(?!\d{4}-\d{2}-\d{2})(?:\d{3}[${spaceChars}-])?\d{4}`;
 const rangeDash = String.raw`[\u2010\u2011–-]`;
 // The fraction belongs to the range in “1–2 1/2”, but follows the date in “2026-02-12 1/2”.
 const mixedRangeEnd = String.raw`${rangeDash}(?<!\d${rangeDash}\d{1,2}${rangeDash})${mixed}`;
 const numberEnd = String.raw`(?:${mixedRangeEnd}|(?:[.,:/\u2044'’]|${rangeDash})${digit}+|[\u00a0\u202f](?!${areaCode})\d{3}${groupEnd})*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
-const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[+−-]?`;
-const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
+const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}${space}?[+−-]?`;
+const currencySuffix = String.raw`${space}?\p{Sc}(?!\d)`;
 // An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
-const groups = String.raw`\d{1,3}(?:[ \u00a0\u202f](?!${areaCode})\d{3})+${groupEnd}`;
+const groups = String.raw`\d{1,3}(?:${space}(?!${areaCode})\d{3})+${groupEnd}`;
 const grouped = numberStart + groups;
 // “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
 const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?${rangeDash}(?:${groups}|\d+)|\d{3}${rangeDash}(?!\d{3})${groups})`;
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
-const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?![ \u00a0\u202f]\d))|${firstDigits})${numberEnd}`;
+const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?!${space}\d))|${firstDigits})${numberEnd}`;
 // A sign doesn't follow a word. A plus is none either after another plus or a bracket (“C++11”), or where it adds (notAdding).
 const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
 const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
-const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:[ \u00a0\u202f]?[%‰](?!\d))?`;
+const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:${space}?[%‰](?!\d))?`;
 const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
 // Whichever begins first: “€1 000 000” is no phone number from its second group on.
 const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
 // A signed amount with cents can group thousands with dots or nonbreaking spaces (“+1.234.567,89”, “+1 234 567,50”).
 const withCents = /^\+(?:[\d.]+[.,]|\d{1,3}(?:[\u00a0\u202f]\d{3})+,)\d{1,2}$/;
+const centsAfter = new RegExp(String.raw`^,\d{1,2}(?![\d.,:]|${space}\d)`);
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(
@@ -236,7 +240,7 @@ function phonesAndAmounts(text: string) {
     const at = match.index;
     // What is no phone number after all is read again from its second character on, for one inside it.
     phoneOrAmount.lastIndex = at + 1;
-    if (withCents.test(match[0] + (/^,\d{1,2}(?![\d.,:]|[ \u00a0\u202f]\d)/.exec(text.slice(at + match[0].length))?.[0] ?? ""))) continue;
+    if (withCents.test(match[0] + (centsAfter.exec(text.slice(at + match[0].length))?.[0] ?? ""))) continue;
     let value = match[0];
     for (let last; value && (last = lastGroup.exec(value)); ) {
       const before = value.slice(0, last.index);
@@ -252,7 +256,7 @@ function phonesAndAmounts(text: string) {
           // a space can start an amount (“… 56 78 12,50”). In “+34 612 345 678,42” the phone still needs
           // its last three digits, unless a currency or percent sign makes the amount clear (“678,5 €”).
           const decimalComma = endsInPairs.test(value)
-            ? digits >= 10 && endsInPairs.test(before) && /^[ \u00a0\u202f]/.test(last[0])
+            ? digits >= 10 && endsInPairs.test(before) && startsWithSpace.test(last[0])
             : digits >= 10 || !endsInThrees.test(value) || amountAhead.test(after.slice(1));
           if (decimalComma) value = before;
         }
