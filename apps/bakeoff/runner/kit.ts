@@ -17,6 +17,7 @@ export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 /** The kit's sources, keyed by their paths in the repository ("./packages/sdk/README.md"). */
 const KIT_FILES = import.meta.glob(
   [
+    "./packages/cli/package.json",
     "./packages/sdk/README.md",
     "./packages/sdk/package.json",
     // The SDK as npm has it, built (vite.config.ts builds it first): its source imports Alto's workers/dashboard/src/lib
@@ -65,6 +66,10 @@ function kitFiles(): Record<string, string> {
     [/^\.\//, ""],
   ];
   const rewrites: Record<string, (text: string) => string> = {
+    "packages/cli/package.json": (text) => {
+      const { version, type } = JSON.parse(text) as { version: string; type: string };
+      return `${JSON.stringify({ version, type }, null, 2)}\n`;
+    },
     // The built SDK's page entry and its Statewire, as npm exports them (publishConfig), without the build tools'
     // dependencies.
     "packages/sdk/package.json": (text) => {
