@@ -187,7 +187,7 @@ export function titleOf(slide: string): string | undefined {
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  const [heading, ...body] = blocksOf(slide).blocks.filter((block) => block.type !== "space");
+  const [heading, ...body] = blocksOf(slide).blocks.filter((block) => block.type !== "space" && block.type !== "def");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
   if (body.some((block) => block.type !== "paragraph")) return false;
   const lines = body.flatMap((block) => block.raw.trimEnd().split("\n"));
