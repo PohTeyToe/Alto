@@ -31,3 +31,33 @@ export function listFrame(draw: () => void) {
   };
   return { soon, stop };
 }
+
+const visible = new Set<HTMLElement>();
+let observer: IntersectionObserver | undefined;
+
+/** The same file may have a row in both Pinned and the main list. */
+export function listRow(row: HTMLElement | null) {
+  if (!row || typeof IntersectionObserver === "undefined") return;
+  observer ??= new IntersectionObserver((changes) => {
+    for (const { target, isIntersecting } of changes) {
+      if (!(target instanceof HTMLElement)) continue;
+      if (isIntersecting && target.isConnected) visible.add(target);
+      else visible.delete(target);
+    }
+  });
+  observer.observe(row);
+  return () => {
+    observer?.unobserve(row);
+    visible.delete(row);
+  };
+}
+
+/** Request order only. All reads start in the same turn, including on a hidden page. */
+export function visibleFirst<T extends { file: { address: string } }>(rows: T[], order = rows): number[] {
+  const positions = order === rows ? undefined : new Map(rows.map(({ file }, i) => [file, i]));
+  const addresses = new Set([...visible].map((row) => row.dataset.listAddress));
+  const first: number[] = [];
+  const rest: number[] = [];
+  for (const [i, { file }] of order.entries()) (addresses.has(file.address) ? first : rest).push(positions?.get(file) ?? i);
+  return first.concat(rest);
+}

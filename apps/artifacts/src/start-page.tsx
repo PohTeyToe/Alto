@@ -5,7 +5,7 @@ import { ago } from "alto-ui/ago";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { findByName } from "alto-ui/find";
-import { inTime, listFrame } from "alto-ui/in-time";
+import { inTime, listFrame, listRow, visibleFirst } from "alto-ui/in-time";
 import { onPageBack } from "alto-ui/on-page-away";
 import { radioKeys } from "alto-ui/keys";
 import { Dialog, Icon, IconButton, Item, Menu, Segments, Sidebar, SidebarItem, SidebarSection, Sub, Toasts, type Toast } from "alto-ui/kit";
@@ -88,7 +88,7 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
         ) : view === "grid" ? (
           <ul className="arts">
             {shown.map((a) => (
-              <li key={key(a)} className="art">
+              <li key={key(a)} ref={listRow} data-list-address={key(a)} className="art">
                 <Picture artifact={a} />
                 <button type="button" className="art-name" onClick={() => onOpen(a)}>
                   {a.file.name}
@@ -100,7 +100,7 @@ function Gallery({ artifacts, looking, look, onOpen, create, menu }: { artifacts
         ) : (
           <ul className="art-rows">
             {shown.map((a) => (
-              <li key={key(a)} className="art-row">
+              <li key={key(a)} ref={listRow} data-list-address={key(a)} className="art-row">
                 <span className="art-kind">
                   <Icon name={a.about ? kindOf(a.about).icon : File02Icon} />
                 </span>
@@ -179,7 +179,8 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
       const drawing = listFrame(draw);
       draw();
       await Promise.all(
-        rows.map(async ({ file }, i) => {
+        visibleFirst(rows).map(async (i) => {
+          const { file } = rows[i]!;
           const actor = file.actor;
           if (!actor) return;
           let row: Listed;

@@ -78,7 +78,7 @@ import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type Li
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { ago } from "alto-ui/ago";
 import { useAppName } from "alto-ui/app-name";
-import { inTime, listFrame } from "alto-ui/in-time";
+import { inTime, listFrame, listRow, visibleFirst } from "alto-ui/in-time";
 import { ownKept } from "alto-ui/own-kept";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { AskField, type Asked } from "alto-ui/ask-field";
@@ -519,12 +519,12 @@ const lists = (() => {
     drawing = frame;
     const read = listPages(
       (files) => {
-        if (pending !== read) return false;
+        if (pending !== read) return;
         const pages = asLast(files, now.pages);
         for (const p of pages) if (p.file.actor && !unasked.has(p)) answers.set(p.file.actor, p);
         replies = new Map(answers);
         show({ pages });
-        return true;
+        return pages;
       },
       (page) => {
         if (pending !== read) return;
@@ -609,29 +609,29 @@ function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
 }
 /**
- * The person's pages, each asked what it is, in no order (asLast). `ready` hears their files' names first, and `settled`
+ * The person's pages, each asked what it is. `ready` returns their display order, and `settled` hears of
  * each page as it answers, or won't. The list waits for each page and is read once at a time, so each has only so long
  * (alto-ui/in-time).
  */
-async function listPages(ready: (names: Listed[]) => boolean, settled: (page: Listed) => void): Promise<Listed[]> {
+async function listPages(ready: (names: Listed[]) => Listed[] | undefined, settled: (page: Listed) => void): Promise<Listed[]> {
   const files = await alto.files.list();
-  const names = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
+  const names: Listed[] = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
   for (const named of names) if (named.file.actor) unasked.add(named);
-  if (!ready(names)) return [];
-  return Promise.all(
-    names.map(async (named): Promise<Listed> => {
-      const { file } = named;
-      if (!file.actor) return named;
+  const rows = ready(names);
+  if (!rows) return [];
+  await Promise.all(
+    visibleFirst(names, rows).map(async (i) => {
+      const file = files[i]!;
+      if (!file.actor) return;
       // One that can't be asked, or doesn't answer, is still listed (asLast).
-      let page = named;
       try {
         // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
-        page = { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
+        names[i] = { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
       } catch {}
-      settled(page);
-      return page;
+      settled(names[i]!);
     }),
   );
+  return names;
 }
 
 /**
@@ -842,7 +842,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
     const reply = listed.file.actor && replies?.get(listed.file.actor);
     const p = reply && !unasked.has(reply) ? reply : listed;
     return (
-      <div key={p.file.address} style={{ paddingLeft: depth * 16 }}>
+      <div key={p.file.address} ref={listRow} data-list-address={p.file.address} style={{ paddingLeft: depth * 16 }}>
         <SidebarItem
           icon={p.icon ? undefined : File01Icon}
           media={p.icon ? <PageMark icon={p.icon} /> : undefined}
