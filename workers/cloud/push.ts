@@ -7,6 +7,7 @@
 // ALTO_VAPID_KEY, a cloud secret, is that key: a P-256 private key as a JWK. `node scripts/vapid-key.mjs` makes one
 // and says how to set it. Without it the cloud keeps notices and pushes none. A new key ends every device's
 // subscription: each gets nothing until its person turns notifications on there again.
+import { cut } from "../../packages/protocol/src/cut";
 import { decide, stricterGrant, type By, type Ledger } from "./decided";
 import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys.ts";
 
@@ -66,7 +67,7 @@ export function parsePushPolicy(v: unknown): PushPolicy | null | undefined {
   if (v === null) return null;
   const p = v as { allowed?: unknown; name?: unknown } | undefined;
   if (typeof p?.allowed !== "boolean") return undefined;
-  const name = typeof p.name === "string" ? p.name.replace(/\s+/g, " ").trim().slice(0, NAME_MAX) : "";
+  const name = typeof p.name === "string" ? cut(p.name.replace(/\s+/g, " ").trim(), NAME_MAX) : "";
   if (p.allowed && !name) return undefined;
   return { allowed: p.allowed, ...(name ? { name } : {}) };
 }

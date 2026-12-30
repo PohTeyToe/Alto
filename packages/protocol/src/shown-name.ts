@@ -2,6 +2,7 @@
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
 // Alto's. A name that reads as Alto's own says it isn't, unless the app
 // is Alto's, by its `did` (or, for an app that isn't signed, its URL, which never is). A name with no app behind it is plainName; a file's, whole, fileName.
+import { cut } from "./cut.ts";
 import { LOOKALIKES } from "./lookalikes.ts";
 
 export function shownName(name: string, did: string): string {
@@ -19,8 +20,6 @@ export function plainName(name: string, max = 40): string {
  */
 export const fileName = (name: string | undefined): string | undefined => (name && oneLine(name)) || undefined;
 const oneLine = (name: string) => drawn(name).replace(/\s+/g, " ").trim();
-/** Its first `max` characters, never half an emoji. */
-const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "").trim();
 
 /**
  * Characters that draw nothing: control and format ones (bidi controls, zero-width ones), Unicode's default ignorable

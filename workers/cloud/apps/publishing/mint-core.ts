@@ -16,6 +16,7 @@
 //   unlist    the store's catalog drops the app and its feed lists nothing, so nobody new gets it. Its key and DID
 //             document stay: installed copies keep running and verifying, on the build they have.
 //   relist    the catalog and the feed offer it again, at production as it is then.
+import { cut } from "../../../../packages/protocol/src/cut";
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
 import { toMultikey, type PublicKey } from "../../../../packages/app-bundle/src/swbn/keys";
@@ -180,7 +181,7 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
     else builder.addExchange(url, res.status, res.headers, res.body);
   }
   if (bundle.primaryURL) builder.setPrimaryURL(bundle.primaryURL);
-  const description = typeof manifest.description === "string" ? manifest.description.replace(/\s+/g, " ").trim().slice(0, 200) : undefined;
+  const description = typeof manifest.description === "string" ? cut(manifest.description.replace(/\s+/g, " ").trim(), 200) : undefined;
   return { wbn: builder.createBundle(), name, version, ...(description ? { description } : {}), ...(replacedDid ? { replacedDid } : {}) };
 }
 

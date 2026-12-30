@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import { cut } from "../../../../packages/protocol/src/cut";
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestRows, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
@@ -1011,7 +1012,7 @@ export class AppRunner extends DurableObject<Env> {
       const now = this.#meta();
       if (!now || now.purging) return fail("no-actor", "This file was deleted.", 404);
       meta = now;
-      const title = typeof body?.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : null;
+      const title = typeof body?.title === "string" && body.title.trim() ? cut(body.title.trim(), 200) : null;
       // Again on a file in Trash: sent again, for one from before the runner kept what the index hadn't heard (#index).
       const deleted = meta.deleted ?? Date.now();
       if (meta.deleted === undefined) this.#kv.put("meta", { ...meta, deleted });
@@ -4586,13 +4587,13 @@ export class AppRunner extends DurableObject<Env> {
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m.user));
     if (isGuest(user)) return false;
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
-    const title = noticeText(m.title).slice(0, 200);
+    const title = cut(noticeText(m.title), 200);
     if (!title) throw new Error("notify({ title, body?, user?, key? })");
     const kept: boolean | undefined = await this.ctx.exports.Inbox.getByName(user).add(
       {
         app: meta.app,
         title,
-        ...(typeof m.body === "string" ? { body: noticeText(m.body, true).slice(0, 1000) } : {}),
+        ...(typeof m.body === "string" ? { body: cut(noticeText(m.body, true), 1000) } : {}),
         ...(key ? { key } : {}),
         path: `/a/${encodeURIComponent(meta.app)}/${encodeURIComponent(this.#id(meta))}`,
         at: Date.now(),

@@ -1,3 +1,4 @@
+import { cut } from "../../../packages/protocol/src/cut";
 import { composing, commitFirst } from "alto-ui/keys";
 import { ArrowDown01Icon, ArrowDown02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, TextBoldIcon, TextItalicIcon, TextUnderlineIcon } from "@hugeicons/core-free-icons";
 import { ChoiceField, ColorPicker, Field, Fold, IconButton, Item, Menu, useNarrow, NumberField, Panel, Segments, SettingsRow, SettingsSection, Switch, TextField, useDraft } from "alto-ui/kit";
@@ -94,7 +95,7 @@ export function Inspector({ doc, node, selected, canEdit, lock, edit, close, dup
     if (!range || !parent || node.text !== range.value || text.value !== node.text) return;
     const { start, end, value } = range;
     const children = [value.slice(0, start), value.slice(start, end), value.slice(end)].map((part) =>
-      make("text", part.trim().slice(0, 60) || "Space", { text: part }));
+      make("text", cut(part.trim(), 60) || "Space", { text: part }));
     const box: Layer = { ...node, kind: "box", text: "", style: { display: "inline", ...node.style },
       children: children.filter((run) => run.text) };
     if (await edit([{ type: "remove", id }, { type: "insert", parent: parent.id, index, node: box }])) select(children[1]!.id);
