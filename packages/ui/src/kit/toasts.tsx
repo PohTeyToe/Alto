@@ -17,7 +17,7 @@ const DIALOG = 'dialog, [role="dialog"][aria-modal="true"], [role="alertdialog"]
 /** No toasts, as one list: a new one at every render would read as a change each time. */
 const NONE: Toast[] = [];
 
-/** One toast, as `Toasts` draws it. On its own only in a picture of one. */
+/** One toast, as `Toasts` draws it. On its own in a picture of one, and as the bar on Explore that leads to the video. */
 export function ToastCard({ toast: t, offline, onClose, className, ...props }: { toast: Omit<Toast, "id">; offline?: boolean; onClose?: () => void } & HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={cx("toast", t.problem && "is-problem", t.good && "is-good", className)} {...props}>
