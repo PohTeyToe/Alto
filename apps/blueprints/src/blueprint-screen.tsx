@@ -13,7 +13,7 @@ import { Constraints } from "./constraints";
 import { render } from "./markdown";
 import { call, Colophon, go, Header, isOwner, Link, post, Quiet, Screen, Time } from "./page";
 import { blueprintShown, type Asking, type BlueprintShown, type Summary, type View } from "./routes";
-import { clearAsk, currentShown, patch, setShown, show } from "./state";
+import { clearAsk, currentShown, onScreen, patch, setShown, show } from "./state";
 import { TooLong } from "./too-long";
 
 /** What the change in front is, and where it stands, for the review bar's kicker. */
@@ -49,8 +49,8 @@ async function act(p: Proposal, path: string, body: unknown) {
   const id = cur.page.id;
   /** Still on this change: gone elsewhere meanwhile (Back, another change), its answer moves and replaces nothing. */
   const here = () => {
-    const s = currentShown();
-    return s?.name === "blueprint" && s.page.id === id && s.front?.proposal.id === p.id;
+    const s = onScreen();
+    return s?.name === "blueprint" && s.page.id === id && s.front?.proposal.id === p.id ? s : undefined;
   };
   patch({ busy: true, failed: undefined });
   try {
@@ -69,11 +69,10 @@ async function act(p: Proposal, path: string, body: unknown) {
     if (!here()) return;
     const failed = errorText(e);
     // It may have changed meanwhile (revised, decided elsewhere): read it again, keep the words typed.
-    const s = currentShown();
-    const asking = s?.name === "blueprint" ? s.asking : undefined;
     try {
       const fresh = await blueprintShown(id, p.id);
-      if (here()) setShown({ ...fresh, asking, failed });
+      const s = here();
+      if (s) setShown({ ...fresh, asking: s.asking, failed });
     } catch {
       // The failure above says enough.
       if (here()) patch({ busy: false, failed });

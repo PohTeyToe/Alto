@@ -10,6 +10,11 @@ import { liveRead, load, routeOf, type Asking, type BlueprintShown, type History
 let shown: Shown | undefined;
 const drawn = new Set<() => void>();
 export const currentShown = () => shown;
+/** The address the screen was opened at. */
+let shownAt: string | undefined;
+const address = () => location.pathname + location.search;
+/** The screen, unless you stepped away from it already (Back, another change) and the next one is still being read. */
+export const onScreen = () => (address() === shownAt ? shown : undefined);
 export function setShown(next: Shown) {
   shown = next;
   for (const draw of drawn) draw();
@@ -34,6 +39,7 @@ export async function show() {
   opening = true;
   // Read from here on, it has every change heard so far.
   behind = false;
+  const at = address();
   const route = routeOf(location);
   let next: Shown;
   try {
@@ -43,6 +49,7 @@ export async function show() {
   }
   if (n !== visit) return;
   opening = false;
+  shownAt = at;
   setShown(next);
 }
 /** Shows the address's route from here on: now, and as it changes. */

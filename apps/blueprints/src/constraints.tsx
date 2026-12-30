@@ -7,41 +7,47 @@ import { inline } from "./markdown";
 import { isOwner, post } from "./page";
 import { blueprintShown, type BlueprintShown } from "./routes";
 import { TooLong } from "./too-long";
-import { currentShown, patch, refresh, setShown } from "./state";
+import { currentShown, onScreen, patch, refresh, setShown } from "./state";
 
 /** A constraint made, changed or removed by you, at once; then the blueprint read again. */
 async function saveRule(id: string, r: { id?: number; text?: string; remove?: boolean; was?: string }) {
+  const cur = currentShown();
+  const sent = cur?.name === "blueprint" ? cur.rule : undefined;
+  // Gone elsewhere meanwhile (Back, another blueprint, even back here anew): that page, and any draft on it, stay.
+  const here = () => {
+    const s = onScreen();
+    return s?.name === "blueprint" && s.page.id === id && !s.front && s.busy ? s : undefined;
+  };
+  /** A rule you began since, having cancelled this one: it stays. */
+  const begun = (s: BlueprintShown) => (s.rule === sent ? undefined : s.rule);
   patch({ busy: true, failed: undefined });
   try {
     await post("/constraints", { blueprint: id, ...(r.id !== undefined && { id: r.id, was: r.was }), ...(r.remove ? { remove: true } : { text: r.text }) });
   } catch (e) {
+    if (!here()) return;
     const failed = errorText(e);
     // Changed meanwhile: read again, the words typed kept, now against the rule as it is (said in the failure).
-    const before = currentShown();
-    const rule = before?.name === "blueprint" && before.page.id === id ? before.rule : undefined;
     try {
       const fresh = await blueprintShown(id);
-      const nowShown = currentShown();
-      if (nowShown?.name !== "blueprint" || nowShown.page.id !== id || !rule) return;
-      const now = rule.id === undefined ? undefined : fresh.page.constraints.find((c) => c.id === rule.id);
-      setShown({ ...fresh, rule: rule.id !== undefined && !now ? undefined : { ...rule, ...(now && { was: now.text }) }, failed });
+      const s = here();
+      if (!s) return;
+      if (!sent || s.rule !== sent) return setShown({ ...fresh, rule: begun(s) });
+      const now = sent.id === undefined ? undefined : fresh.page.constraints.find((c) => c.id === sent.id);
+      setShown({ ...fresh, rule: sent.id !== undefined && !now ? undefined : { ...sent, ...(now && { was: now.text }) }, failed });
     } catch {
-      patch({ busy: false, failed });
+      if (here()) patch({ busy: false, failed });
     }
     return;
   }
   // Saved: the form closes even when reading it back fails (a read after shows it), so it is never sent twice.
-  // Gone elsewhere meanwhile (Back, another blueprint, even back here anew): that page, and any draft on it, stay.
-  const here = () => {
-    const s = currentShown();
-    return s?.name === "blueprint" && s.page.id === id && s.busy;
-  };
   try {
     const fresh = await blueprintShown(id);
-    if (here()) setShown(fresh);
+    const s = here();
+    if (s) setShown({ ...fresh, rule: begun(s) });
   } catch {
-    if (here()) {
-      patch({ busy: false, rule: undefined });
+    const s = here();
+    if (s) {
+      patch({ busy: false, rule: begun(s) });
       refresh();
     }
   }
