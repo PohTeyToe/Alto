@@ -7,6 +7,7 @@ import { htmlTooMuch } from "alto-ui/markdown-limits";
 import { withoutBom } from "../../shared/bom";
 import { cjkBold } from "../../shared/cjk-bold";
 import { headingIds } from "../../shared/heading-id";
+import { inlineWords } from "../../shared/heading-words";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -48,7 +49,8 @@ export function render(source: string): string | undefined {
         const external = !href.startsWith("#");
         return `<a href="${escape(href)}"${title ? ` title="${escape(title)}"` : ""}${external ? ' target="_blank" rel="noreferrer"' : ""}>${inner}</a>`;
       },
-      image({ href, title, text }) {
+      image({ href, title, tokens }) {
+        const text = inlineWords(tokens);
         if (/^https?:/i.test(href) && !inLink) return `<a href="${escape(href)}" target="_blank" rel="noreferrer">${escape(text || "Image")}</a>`;
         if (!DATA_IMAGE.test(href)) return escape(text);
         return `<img src="${escape(href)}" alt="${escape(text)}"${title ? ` title="${escape(title)}"` : ""} loading="lazy">`;

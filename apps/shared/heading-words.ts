@@ -1,9 +1,9 @@
 // Markdown and Slides read headings as plain words on the page and in their LiveWorkers, which have no document to ask.
-import { Parser, TextRenderer, type Lexer } from "marked";
+import { Parser, TextRenderer, type Lexer, type Token } from "marked";
 import { cutUntrimmed } from "../../packages/protocol/src/cut";
 import { named } from "./named";
 
-/** A heading's words, without its marks. In code a character's name stays as it is written. */
+/** Plain words without their marks. In code a character's name stays as it is written. */
 class Words extends TextRenderer {
   text({ text }: { text: string }) {
     return named(text);
@@ -14,6 +14,7 @@ class Words extends TextRenderer {
 }
 const parser = new Parser();
 const words = new Words();
+export const inlineWords = (tokens: Token[]) => parser.parseInline(tokens, words);
 
 /** How much of a heading is read: far more than a title shows, and little enough for marked, which reads marks inside marks by calling itself. */
 const SOURCE_MAX = 2000;
@@ -51,7 +52,7 @@ export function headingWords(lexer: Lexer, text: string): string {
   const source = cutHeading(text.replace(PICTURE, "$1data:"), SOURCE_MAX);
   let title: string;
   try {
-    title = parser.parseInline(lexer.inlineTokens(source), words);
+    title = inlineWords(lexer.inlineTokens(source));
   } catch {
     // It can't be read: as it is written, without its marks and addresses.
     title = source.replace(/!?\[|\]\([^)]*\)?|[\]*_~`]/g, "");
