@@ -2,10 +2,15 @@
 // and at its end the look the tool in hand draws with. A look chosen here is this person's, for now; what a new board
 // item starts as for everyone is in the settings.
 import { ArrowUpRight01Icon, Cursor02Icon, EraserIcon, HandGrabIcon, HighlighterIcon, Image01Icon, PencilIcon, SolidLine01Icon, StickyNote02Icon, TextIcon } from "@hugeicons/core-free-icons";
-import { IconButton, Item as Row, Line, Menu, NumberField, Pop } from "alto-ui/kit";
+import { IconButton, Item as Row, Line, Menu, NumberField, Pop, type AnyIcon } from "alto-ui/kit";
 import { COLORS, SHAPES, SIZES, type Settings, type Shape } from "../shared/board";
 import type { Tool } from "./board";
 import { FILL_ROWS, SHEETS, FontField, Named, RouteField, SHAPE_ICONS, SHAPE_NAMES, Swatches, WidthField, colorName, paint } from "./pickers";
+
+const TOOL_KEY = { select: "v", hand: "h", pen: "p", marker: "m", eraser: "e", line: "l", arrow: "a", text: "t", note: "n" } as const satisfies Record<Exclude<Tool, "shape">, string>;
+const SHAPE_KEY: Partial<Record<Shape, string>> = { rect: "r", ellipse: "o" };
+export const KEY_TO_TOOL = new Map<string, Tool>(Object.entries(TOOL_KEY).map(([tool, key]) => [key, tool as Tool]));
+export const KEY_TO_SHAPE = new Map<string, Shape>(Object.entries(SHAPE_KEY).flatMap(([shape, key]) => (key ? [[key, shape as Shape] as const] : [])));
 
 export function Toolbar({ tool, shape, look, narrow, onTool, onShape, onLook, onPicture }: {
   tool: Tool;
@@ -17,35 +22,35 @@ export function Toolbar({ tool, shape, look, narrow, onTool, onShape, onLook, on
   onLook: (fields: Partial<Settings>) => void;
   onPicture: () => void;
 }) {
-  const button = (of: Tool, icon: typeof Cursor02Icon, label: string, shortcut: string) => <IconButton icon={icon} label={label} shortcut={shortcut} side="top" on={tool === of} onClick={() => onTool(of)} />;
+  const button = (of: Exclude<Tool, "shape">, icon: AnyIcon, label: string) => <IconButton icon={icon} label={label} shortcut={TOOL_KEY[of]} side="top" on={tool === of} onClick={() => onTool(of)} />;
   /** The color the tool in hand draws with, for the dot that opens its look. */
   const color = tool === "pen" ? look.penColor : tool === "marker" ? look.markerColor : tool === "shape" ? look.fill : tool === "note" ? look.noteFill : tool === "line" || tool === "arrow" ? look.lineColor : "ink";
   const styled = !["select", "hand", "eraser"].includes(tool);
   return (
     <div className="cv-tools">
       <div className="pill" role="toolbar" aria-label="Tools">
-        {button("select", Cursor02Icon, "Select", "v")}
+        {button("select", Cursor02Icon, "Select")}
         {/* A finger moves the board without it. */}
-        {!narrow && button("hand", HandGrabIcon, "Move the board", "h")}
+        {!narrow && button("hand", HandGrabIcon, "Move the board")}
         <span className="pill-line" />
-        {button("pen", PencilIcon, "Pen", "p")}
-        {button("marker", HighlighterIcon, "Highlighter", "m")}
-        {button("eraser", EraserIcon, "Eraser", "e")}
+        {button("pen", PencilIcon, "Pen")}
+        {button("marker", HighlighterIcon, "Highlighter")}
+        {button("eraser", EraserIcon, "Eraser")}
         <span className="pill-line" />
         <Menu label="Shapes" side="top" align="center" width={220} trigger={<IconButton icon={tool === "line" ? SolidLine01Icon : SHAPE_ICONS[shape]} label="Shapes" side="top" on={tool === "shape" || tool === "line"} />}>
           {SHAPES.map((s) => (
-            <Row key={s} icon={SHAPE_ICONS[s]} shortcut={s === "rect" ? "r" : s === "ellipse" ? "o" : undefined} checked={tool === "shape" && shape === s} onSelect={() => onShape(s)}>
+            <Row key={s} icon={SHAPE_ICONS[s]} shortcut={SHAPE_KEY[s]} checked={tool === "shape" && shape === s} onSelect={() => onShape(s)}>
               {SHAPE_NAMES[s]}
             </Row>
           ))}
           <Line />
-          <Row icon={SolidLine01Icon} shortcut="l" checked={tool === "line"} onSelect={() => onTool("line")}>
+          <Row icon={SolidLine01Icon} shortcut={TOOL_KEY.line} checked={tool === "line"} onSelect={() => onTool("line")}>
             Line
           </Row>
         </Menu>
-        {button("arrow", ArrowUpRight01Icon, "Arrow", "a")}
-        {button("text", TextIcon, "Text", "t")}
-        {button("note", StickyNote02Icon, "Sticky note", "n")}
+        {button("arrow", ArrowUpRight01Icon, "Arrow")}
+        {button("text", TextIcon, "Text")}
+        {button("note", StickyNote02Icon, "Sticky note")}
         <IconButton icon={Image01Icon} label="Picture" side="top" onClick={onPicture} />
         <span className="pill-line" />
         <Pop

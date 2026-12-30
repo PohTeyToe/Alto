@@ -5,6 +5,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { inline } from "./markdown";
 import { isOwner, post } from "./page";
 import { blueprintShown, type BlueprintShown } from "./routes";
+import { TooLong } from "./too-long";
 import { currentShown, patch, refresh, setShown } from "./state";
 
 /** A constraint made, changed or removed by you, at once; then the blueprint read again. */
@@ -47,7 +48,7 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
 
 function RuleForm({ s }: { s: BlueprintShown }) {
   const rule = s.rule!;
-  const ready = !s.busy && !!rule.text.trim();
+  const ready = !s.busy && !!rule.text.trim() && rule.text.trim().length <= 500;
   const label = "One hard rule, in a line. Only you make one.";
   return (
     <form
@@ -62,7 +63,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
         aria-label={label}
         placeholder={label}
         rows={2}
-        maxLength={500}
+        className="max-h-[40dvh]"
         value={rule.text}
         readOnly={s.busy}
         onChange={(e) => patch({ rule: { ...rule, text: e.target.value.replace(/\n/g, " ") } })}
@@ -75,6 +76,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
           }
         }}
       />
+      <TooLong text={rule.text} most={500} />
       {s.failed && <p className="text-sm text-destructive">{s.failed}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!ready} className="max-sm:flex-1">

@@ -19,7 +19,7 @@ import type { Membership } from "../auth/auth";
 import { listed } from "../../integrations/discord";
 
 /** One account changes its handle at most once in this long. */
-export const RENAME_MS = 30 * 24 * 3600_000;
+const RENAME_MS = 30 * 24 * 3600_000;
 
 /** Whose a handle is, now or from before they changed it. */
 export interface Holder {

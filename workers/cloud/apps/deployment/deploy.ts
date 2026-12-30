@@ -6,8 +6,7 @@ import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../../../../packages/app-bundle/src/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { parseKey } from "../../../../packages/app-bundle/src/swbn/keys";
-import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
-import type { RoleName } from "../../../../packages/app-bundle/src/app-roles";
+import { manifestInfo, type ManifestInfo, type ServerInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../../../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../../../../packages/app-bundle/src/swbn/release";
@@ -26,7 +25,7 @@ export const MAX_PARTS_BUNDLE_BYTES = 2 * 1024 * 1024 * 1024;
 export const BUNDLE_PART_BYTES = 16 * 1024 * 1024;
 
 /** What the registry keeps about the deployed version of an app. */
-export interface Deployed {
+export interface Deployed extends Pick<ManifestInfo, "backend" | "update" | "heritage" | "openWeb" | "mcp" | "storage" | "home" | "embeddable" | "connections" | "roles" | "apis"> {
   did: string;
   label: string;
   /** The bundle's hash, hex (verify.ts bundleHash): its id everywhere in the cloud. */
@@ -40,36 +39,10 @@ export interface Deployed {
   /** The highest release this instance ever ran (never goes down). */
   highest: Release;
   identity: VerifiedIdentity;
-  /** alto.actors, if the app has LiveWorkers. */
-  backend?: BackendInfo;
   /** alto.server, if the app has one: its module runs as the app's server Worker. */
   server?: ServerInfo & { codeHash: string };
-  /** alto.update of this version: the feed the host reads for upgrades. */
-  update?: string;
-  /** alto.heritage: the apps this one says it was forked from. Credit only; a file's fork into it also asks its owner (AppRunner #forkCall). */
-  heritage?: Heritage[];
   /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/runtime/network/egress.ts. */
   network: "public" | string[];
-  /**
-   * alto.apis: the Alto APIs the build may use (APIS); its server's model
-   * calls are refused without "ai" (Gateway). Absent for a manifest without the field, and for a build kept before it:
-   * every API but the few an app has only by listing them (declares).
-   */
-  apis?: Api[];
-  /** alto.openWeb: its files' owners may open one to the open web, with this largest body. */
-  openWeb?: OpenWebInfo;
-  /** alto.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
-  mcp?: true;
-  /** alto.storage: its files' owners may give a file more room for blobs. */
-  storage?: true;
-  /** alto.home: the app has a home file, its first class's. Kit 17; a build kept before reads as none. */
-  home?: true;
-  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path (workers/dashboard/src/runtime/sandbox/embeds.ts). */
-  embeddable?: string[];
-  /** alto.connections: what the build uses through env.alto.connections (workers/cloud/integrations/connections/connections.ts). */
-  connections?: ConnectionsInfo;
-  /** alto.roles: the OS roles the build can fill (packages/app-bundle/src/app-roles.ts). */
-  roles?: RoleName[];
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;

@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import { cut } from "../../../../packages/protocol/src/cut";
 import { GUEST_READ_MOST, GUEST_READING_ROWS, guestBudget, guestExit, guestFacet, guestRows, guestRequest, guestUnheard, type GuestAccount } from "../../files/guests/account";
 import { pendingIndex, type Entry } from "../../files/drive/pending-index";
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "../../identity/did/did-alias";
@@ -916,7 +917,7 @@ export class AppRunner extends DurableObject<Env> {
     const ticket = this.#callerTicket(user, roles[0]!, call);
     if (ticket) headers.set("x-alto-ticket", ticket);
     else headers.delete("x-alto-ticket");
-    // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
+    // An agent's git push (asAgent) streams in up to the limit the build declares for git
     // (alto.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
     // capped role may write (owner or editor): a viewer's token stays at 1 MB, so it can't stream a large body into an
     // app that reads the body before it checks the role. Every other body is read whole, up to 1 MB.
@@ -1011,7 +1012,7 @@ export class AppRunner extends DurableObject<Env> {
       const now = this.#meta();
       if (!now || now.purging) return fail("no-actor", "This file was deleted.", 404);
       meta = now;
-      const title = typeof body?.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : null;
+      const title = typeof body?.title === "string" && body.title.trim() ? cut(body.title.trim(), 200) : null;
       // Again on a file in Trash: sent again, for one from before the runner kept what the index hadn't heard (#index).
       const deleted = meta.deleted ?? Date.now();
       if (meta.deleted === undefined) this.#kv.put("meta", { ...meta, deleted });
@@ -4586,13 +4587,13 @@ export class AppRunner extends DurableObject<Env> {
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, await this.#noticeFor(m.user));
     if (isGuest(user)) return false;
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
-    const title = noticeText(m.title).slice(0, 200);
+    const title = cut(noticeText(m.title), 200);
     if (!title) throw new Error("notify({ title, body?, user?, key? })");
     const kept: boolean | undefined = await this.ctx.exports.Inbox.getByName(user).add(
       {
         app: meta.app,
         title,
-        ...(typeof m.body === "string" ? { body: noticeText(m.body, true).slice(0, 1000) } : {}),
+        ...(typeof m.body === "string" ? { body: cut(noticeText(m.body, true), 1000) } : {}),
         ...(key ? { key } : {}),
         path: `/a/${encodeURIComponent(meta.app)}/${encodeURIComponent(this.#id(meta))}`,
         at: Date.now(),
@@ -4965,7 +4966,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * env.alto.signUrl(path, { ttlSeconds }): a URL of `path` under this file's address that GET and HEAD reach with
    * no sign-in until it expires (15 minutes unless asked, an hour at most): the edge checks the signature and lets
-   * that one path through (AppEntry #atAddress) at any address the file has until then. Only while the file's owner
+   * that one path through (atAddress) at any address the file has until then. Only while the file's owner
    * has it open to the web (#openWebGrant), else it throws NOT_OPEN; undefined while the file has no address. It is
    * signed under that grant: closing the file ends it for good, and opening it again makes a new grant.
    */
@@ -5038,7 +5039,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (AppEntry #atAddress). No
+   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (atAddress). No
    * url while the file has no address: its owner has no handle yet (claimed on their next Home visit) or it isn't
    * in their files. The address changes when the file is renamed or moved, or its owner's handle changes.
    */

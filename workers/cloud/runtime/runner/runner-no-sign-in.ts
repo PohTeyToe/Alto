@@ -36,7 +36,7 @@ export class RunnerNoSignIn {
   }
 
   /**
-   * A GET or HEAD at a signed URL (AppEntry #atAddress checked the signature, the path and the expiry), while the file
+   * A GET or HEAD at a signed URL (atAddress checked the signature, the path and the expiry), while the file
    * is open to the web under the grant it was signed under. It reaches the app's fetch() with no user: the runtime's
    * caller() says { roles: [], signed: true }. Headers as the open web's: the client's own, minus cookies and anything
    * x-alto-*. An event stream it answers ends when the URL expires, or when the file is closed to the web.
@@ -103,7 +103,7 @@ export class RunnerNoSignIn {
   }
 
   /**
-   * A request from the open web (AppEntry #atAddress: no platform sign-in). It reaches the app's fetch() only when the
+   * A request from the open web (atAddress: no platform sign-in). It reaches the app's fetch() only when the
    * owner opened this file and the running build declares alto.openWeb; anything else gets the same 401 as before.
    * It carries no identity header, so the app sees nobody the platform vouches for (caller() is
    * { roles: [], web: true }), and Authorization arrives untouched for the app to check. The body streams through

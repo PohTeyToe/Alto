@@ -12,7 +12,7 @@ export interface Env extends SealingEnv {
    * Only AppStore writes it, and only a bundle it verified.
    */
   BUNDLES: R2BucketLike;
-  /** The shell's timings (shell-entry.ts #shellTimings), per person. */
+  /** The shell's timings (shellTimings), per person. */
   TIMINGS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** Share links asked about and joined by (app-entry.ts), per address. */
   LINKS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };

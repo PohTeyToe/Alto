@@ -72,33 +72,41 @@ const parse = (file: string, source: string) => {
   return { program, module };
 };
 
-/** Every name a module exports (`export *` followed). */
-function exportedNames(file: string, seen = new Set<string>()): string[] {
-  if (seen.has(file)) return [];
-  seen.add(file);
-  const out: string[] = [];
+const EXPORTS = new Map<string, Map<string, string>>();
+/** Which module defines each name a file exports, following re-exports to where it is kept. */
+function exportsOf(file: string): Map<string, string> {
+  const cached = EXPORTS.get(file);
+  if (cached) return cached;
+  const own = new Map<string, string>();
+  EXPORTS.set(file, own);
   for (const exp of parse(file, readFileSync(file, "utf8")).module.staticExports) {
     for (const entry of exp.entries) {
-      if (entry.exportName.name) out.push(entry.exportName.name);
-      else if (entry.importName.kind === "AllButDefault" && entry.moduleRequest) {
+      const name = entry.exportName.name;
+      if (entry.moduleRequest) {
         const next = fileOf(file, entry.moduleRequest.value);
-        if (next) out.push(...exportedNames(next, seen));
+        if (!next) {
+          if (file !== INDEX && name && !own.has(name)) own.set(name, file);
+          continue;
+        }
+        const nested = exportsOf(next);
+        if (name) {
+          if (!own.has(name)) {
+            const target = entry.importName.kind === "Name" && entry.importName.name === name ? (nested.get(name) ?? next) : file;
+            if (target !== INDEX) own.set(name, target);
+          }
+        } else if (entry.importName.kind === "AllButDefault") {
+          for (const [k, target] of nested) if (!own.has(k)) own.set(k, target);
+        }
+      } else if (file !== INDEX && name && !own.has(name)) {
+        own.set(name, file);
       }
     }
   }
-  return out;
+  return own;
 }
 
 /** Which file has each of the index's names. */
-const HAS = new Map<string, string>();
-for (const exp of parse(INDEX, readFileSync(INDEX, "utf8")).module.staticExports) {
-  for (const entry of exp.entries) {
-    if (!entry.moduleRequest?.value.startsWith(".")) continue;
-    const file = fileOf(INDEX, entry.moduleRequest.value)!;
-    const list = entry.exportName.name ? [entry.exportName.name] : entry.importName.kind === "AllButDefault" ? exportedNames(file) : [];
-    for (const name of list) if (!HAS.has(name)) HAS.set(name, file);
-  }
-}
+const HAS = exportsOf(INDEX);
 /** What an example brings of its own: a helper, a small game. Pictures aren't text, so they stay where the items are served. */
 const isWidget = (file: string) => file.startsWith(OURS);
 const isOwn = (file: string) => isWidget(file) || file.startsWith(join(REPO, "apps/kit/src/"));

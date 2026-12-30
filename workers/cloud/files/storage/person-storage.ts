@@ -93,12 +93,12 @@ export class PersonStorage {
   /** Writes what `key` holds now. `known`: it held that already, and only the count didn't know: nothing was added today. */
   set(kind: StorageKind, key: string, bytes: number, now: number, known = false): void {
     const was = this.has(kind, key);
-    this.#day(now);
+    const d = this.#day(now);
     if (bytes > 0) this.kv.put(`stored:${kind}:${key}`, { bytes, at: now } satisfies Row);
     else this.kv.delete(`stored:${kind}:${key}`);
     if (bytes === was) return;
     this.kv.put(`stored-total:${kind}`, Math.max(0, this.total(kind) + bytes - was));
-    if (known) this.kv.put("stored-day", { ...this.#day(now), from: this.#day(now).from + bytes - was });
+    if (known) this.kv.put("stored-day", { ...d, from: d.from + bytes - was });
   }
   #all(): number {
     return this.total("files") + this.total("builds");

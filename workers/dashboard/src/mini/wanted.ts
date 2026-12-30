@@ -1,5 +1,5 @@
 // What an app by itself needs Alto's own dialogs for (chrome.tsx), heard before their code is here: a question to the
-// person, a file to pick, the Share sheet, Settings, something said, the menu. Kept until the dialogs take it.
+// person, a file to pick, the Share sheet, Settings, something said (say.ts), the menu. Kept until the dialogs take it.
 import { anyPrompt, onAnyPrompt } from "../runtime/permissions/prompt-kinds";
 import { currentPick, onPicks } from "../files/picker/picker";
 import { currentAllow, onAllow } from "../runtime/dbat/remote";
@@ -11,7 +11,7 @@ import { OPEN_SETTINGS } from "../shell/settings/open";
 export const OPEN_HERE = "alto:mini-open";
 export const openHere = (id: string) => void window.dispatchEvent(new CustomEvent(OPEN_HERE, { detail: id }));
 
-const HELD = [SAY_WHILE, OPEN_SHARE, OPEN_SETTINGS];
+const HELD = [OPEN_SHARE, OPEN_SETTINGS];
 let state = { any: false, menu: false };
 let held: Event[] = [];
 let taken = false;
@@ -41,8 +41,8 @@ export function watchWanted(): void {
   onAnyPrompt(asked);
   onPicks(asked);
   onAllow(asked);
-  // Its words wait where they were said (say.ts takeUnheard): only the dialogs are fetched for them.
-  window.addEventListener(SAY, () => set({ any: true }));
+  // What is said waits where it was said (say.ts): only the dialogs are fetched for it.
+  for (const type of [SAY, SAY_WHILE]) window.addEventListener(type, () => set({ any: true }));
   for (const type of HELD)
     window.addEventListener(type, (e) => {
       if (taken) return;

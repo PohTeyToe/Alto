@@ -120,7 +120,7 @@ For a plain HTML app like [Pocket tally](../05-building-apps/01-build-in-alto.md
 2. Put `manifest.webmanifest` beside `index.html` and link it in `<head>`. Use the [minimal manifest and link](../07-app-development/01-manifest.md#a-minimal-manifest) with your own app’s name. If you already have a manifest, keep its settings.
 3. Run `alto dev .` in that folder and [open the preview](#try-it-in-alto). Test a change. For the tally, change the button to *Add two* and `points + 1` to `points + 2`.
 
-**You can export the code, but you can’t export the browser’s signing key.** [Choose a release identity](03-distribute.md#choose-an-identity) and use it for every version you send. If someone else will sign future versions, a domain lets you change keys.
+**The ZIP has the code, not the key the browser signs with.** You can [save that release key](../02-apps-and-files/06-send-an-app.md#update-from-another-computer) to go on in Alto in another browser, but the CLI can’t sign with it. [Choose a release identity](03-distribute.md#choose-an-identity) and use it for every version you send. If someone else will sign future versions, a domain lets you change keys.
 
 Already sent the browser version? Keep updating it from the [original draft](../02-apps-and-files/06-send-an-app.md#send-a-later-change) in that browser. A CLI release installs separately. [Plan how to move people’s data](03-distribute.md#if-you-already-shipped).
 

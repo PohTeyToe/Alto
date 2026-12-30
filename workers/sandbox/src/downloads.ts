@@ -178,7 +178,7 @@ export function dispositionName(header: string | null): string | undefined {
 
 /**
  * Whether the sandbox's server may answer a request for `pathname` with its "no app here" page: a navigation, or the
- * service worker keeping its own copy of that page (sw.ts keepCompanionPages). Never a download: Chromium's says it
+ * service worker keeping its own copy of that page (keepCompanionPages). Never a download: Chromium's says it
  * navigates but accepts no HTML, WebKit's carries no Sec-Fetch-Mode. (Firefox's looks like a navigation; it goes
  * through the service worker.) The sandbox's own paths answer for themselves.
  */

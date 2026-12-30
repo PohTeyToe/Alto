@@ -127,20 +127,22 @@ export default {
 
 const { Miniflare } = await importMiniflare(import.meta.url);
 const esm = (files) => Object.fromEntries(files.map(([path, contents]) => [path, { type: "esm", contents }]));
+function workerConfig(name, modules, main, ...files) {
+  return {
+    name,
+    compatibilityDate: COMPATIBILITY_DATE,
+    compatibilityFlags: [...COMPATIBILITY_FLAGS],
+    manifest: {
+      mainModule: main[0],
+      modules: esm([main, ...files, ...Object.entries(modules).map(([path, { js }]) => [path, js])]),
+    },
+  };
+}
 let failures;
 let exports = [];
 for (const [what, check, modules] of [["an app's server", serverEntry, serverModules(server)], ["an app's backend", entry, sources]]) {
   const mf = new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "runtime-check",
-          compatibilityDate: COMPATIBILITY_DATE,
-          compatibilityFlags: [...COMPATIBILITY_FLAGS],
-          manifest: { mainModule: "check.js", modules: esm([["check.js", check], ["recorder.js", recorder], ...Object.entries(modules).map(([path, { js }]) => [path, js])]) },
-        },
-      },
-    ],
+    workers: [{ config: workerConfig("runtime-check", modules, ["check.js", check], ["recorder.js", recorder]) }],
   });
   try {
     const res = await mf.dispatchFetch("http://check/");
@@ -216,25 +218,15 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
     workers: [
       {
         config: {
-          name: "runtime-probe",
-          compatibilityDate: COMPATIBILITY_DATE,
-          compatibilityFlags: [...COMPATIBILITY_FLAGS],
-          manifest: { mainModule: "probe.js", modules: esm([["probe.js", probe]]) },
+          ...workerConfig("runtime-probe", {}, ["probe.js", probe]),
           env: { D: { type: "durable-object", worker: "runtime-hostile", exportName: "Hostile" } },
         },
       },
       {
         config: {
-          name: "runtime-hostile",
-          compatibilityDate: COMPATIBILITY_DATE,
-          compatibilityFlags: [...COMPATIBILITY_FLAGS],
-          manifest: {
-            mainModule: "main.js",
-            modules: esm([
-              ["main.js", `export { Hostile } from "./alto.js";\nexport default { fetch() { return new Response("app"); } };`],
-              ...Object.entries(hostileModules).map(([path, { js }]) => [path, js]),
-            ]),
-          },
+          ...workerConfig("runtime-hostile", hostileModules,
+            ["main.js", `export { Hostile } from "./alto.js";\nexport default { fetch() { return new Response("app"); } };`],
+          ),
           exports: { Hostile: { type: "durable-object", storage: "sqlite" } },
         },
       },

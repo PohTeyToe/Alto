@@ -21,8 +21,8 @@ allowBuilds:
 # minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # statewire 0.38.5 (Dec 29 UTC), assistant-ui's own: @statewire/query 0.0.4 takes no earlier one. Can go after Jan 1.
-  - "statewire@0.38.5"
+  # statewire 0.38.7 (Dec 30 UTC), assistant-ui's own: keepCommandsOnStop, which cloudTransport turns on. Can go after Jan 2.
+  - "statewire@0.38.7"
   # @statewire/query 0.0.4 (Dec 29 UTC), assistant-ui's own: Chat reads an agent's conversation with it. Can go after Jan 1.
   - "@statewire/query@0.0.4"
   # toolport 0.4.6 (Dec 29 UTC), assistant-ui's own: a toolkit carries the instructions of the server it stands for,
@@ -37,6 +37,3 @@ minimumReleaseAgeExclude:
 # file's real end. Its JavaScript only, not the kernel, whose source is kept as it's published (apps/code/linux/source.ts).
 patchedDependencies:
   unkernel: patches/unkernel.patch
-  # statewire: keepCommandsOnStop, which cloudTransport turns on (https://github.com/assistant-ui/harness-sdk/pull/1114).
-  # Goes once a version that has it is in: 0.38.5 hasn't.
-  statewire@0.38.5: patches/statewire@0.38.5.patch

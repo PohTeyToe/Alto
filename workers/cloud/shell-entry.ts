@@ -24,8 +24,8 @@ import { pickHolder } from "./roles";
 import { endLines } from "./agents/sessions/assistant-line";
 import { adminRoute } from "./identity/accounts/admin-changes";
 import { mintOrigin, mintPublic } from "./identity/did/documents";
-import { mintCall, mintDeploy, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./apps/publishing/mint";
-import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./apps/publishing/mint-core";
+import { mintRoute, publishRoute } from "./apps/publishing/routes";
+import { parseMintPath } from "./apps/publishing/mint-core";
 import { connectionsRoute } from "./integrations/connections/routes";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./apps/deployment/secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
@@ -34,9 +34,7 @@ import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent } from "../../packages/protocol/src/error-reports";
-import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/platform/telemetry/timings";
-import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../../packages/protocol/src/perf-reports";
+import { errorReports, perfReports, shellTimings } from "./platform/reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
 import type { AppPerson } from "./identity/accounts/people";
@@ -440,85 +438,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
-  async #mint(request: Request, path: string, user: string): Promise<Response> {
-    const parts = path === "/cli/mint/sign-parts";
-    if (request.method !== "POST" && !(parts && request.method === "PUT")) return fail("method", "POST it.", 405);
-    try {
-      if (parts) {
-        // A build over the cap, signed in parts (mint.ts mintSignParts): POST ?did=&size= starts it, PUT ?did=&id=&part=
-        // sends each part, POST ?did=&id= { etags } ends it and answers the signature.
-        const q = new URL(request.url).searchParams;
-        const id = q.get("id");
-        if (request.method === "PUT") {
-          const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
-          if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
-          return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "part", id: id ?? "", part: Number(q.get("part")), bytes }));
-        }
-        if (id) {
-          const body = (await jsonBody(request)) as { etags?: unknown } | null;
-          const etags = body?.etags;
-          if (!Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "end", id, etags: etags as string[] }));
-        }
-        return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "begin", size: Number(q.get("size")) }));
-      }
-      if (path === "/cli/mint/sign-secrets") {
-        // A server secrets upload's payload (secrets.ts), signed with the key Mint holds for its app: { did, sig }.
-        const payload = await readRequestCapped(request, MAX_UPLOAD_BYTES);
-        if (!payload) return fail("too-big", SECRETS_TOO_BIG, 413);
-        return json(await mintSignSecrets(this.ctx.exports, user, payload));
-      }
-      if (path === "/cli/mint/call") {
-        const body = (await jsonBody(request)) as { op?: unknown; input?: unknown } | null;
-        if (!body || typeof body.op !== "string") return fail("bad-request", "Send { op, input }.", 400);
-        return json(await mintCall(this.ctx.exports, user, body.op, body.input));
-      }
-      const q = new URL(request.url).searchParams;
-      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
-      if (!bytes) return fail("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
-      if (!bytes.length) return fail("bad-request", "Send the app's .wbn as the body.", 400);
-      if (path === "/cli/mint/sign") {
-        // Only the signed bundle comes back; publishing it is the App Store upload, which takes the proof.
-        const s = await mintSign(this.ctx.exports, user, bytes);
-        return new Response(s.bundle as Uint8Array<ArrayBuffer>, {
-          headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-alto-did": s.did, "x-alto-bundle-hash": s.hash, "x-alto-upload-proof": s.proof },
-        });
-      }
-      const over = await overBuilds(this.ctx.exports, user, bytes.length);
-      if (over) return over;
-      return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
-    } catch (e) {
-      if (!(e instanceof MintError)) throw e;
-      // Something here didn't answer, which nobody else would see. Never who asked, nor for which app.
-      if (e.status === 503) log("mint-unavailable", { path, code: e.code, cause: e.cause });
-      return fail(e.code, e.message, e.status);
-    }
-  }
-
-  /**
-   * The shell's Publish (mint.ts, alto.town). GET /publish: the person's public name and what they published. POST
-   * /publish?app= with the app's .wbn: publishes its next build, or with ?once=&name= a new app (mint.ts publishApp). DELETE
-   * /publish?app=: takes it off. Both
-   * name whom the page asked for, ?as=: another tab may have signed someone else in since, and a publish can't be undone.
-   */
-  async #publish(request: Request, user: string): Promise<Response> {
-    const q = new URL(request.url).searchParams;
-    try {
-      if (request.method === "GET") return json(await publishing(this.ctx.exports, user));
-      if (q.get("as") !== user) return fail("other-user", "Someone else is signed in now. Close this and open it again.", 409);
-      if (request.method === "DELETE") return json(await unpublishApp(this.ctx.exports, user, q.get("app") ?? ""));
-      if (request.method !== "POST") return fail("method", "POST it.", 405);
-      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
-      if (!bytes) return fail("too-big", `An app of over ${MAX_DEPLOY_BYTES >> 20} MB can't be published yet.`, 413);
-      const over = await overBuilds(this.ctx.exports, user, bytes.length);
-      if (over) return over;
-      return json(await publishApp(this.ctx.exports, user, { bytes, app: q.get("app") ?? undefined, once: q.get("once") ?? undefined, name: q.get("name") ?? undefined }));
-    } catch (e) {
-      if (e instanceof MintError) return fail(e.code, e.message, e.status);
-      throw e;
-    }
-  }
-
   /**
    * GET /dbcr/<app DID>/start?flow=… and /dbcr/<app DID>/callback?code&state (oauth/sign-in.ts), from the person's
    * browser: the dashboard forwards the session (as for /api/cloud) and the flow cookie (DBCR_FLOW_HEADER).
@@ -559,53 +478,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   async #user(request: Request): Promise<string | undefined> {
     return (await this.#person(request))?.sub;
-  }
-
-  /**
-   * Errors in the signed-in person's shell and its apps' pages (packages/protocol/src/error-reports.ts): { app, reports }, `app` a
-   * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs (shell-count for one of the shell's counts). Who
-   * sent it isn't logged.
-   */
-  async #errorReports(request: Request): Promise<Response> {
-    const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES));
-    if ("refused" in r) return fail(r.refused.code, r.refused.message, r.refused.status);
-    for (const line of r.lines) log(reportEvent(line), line);
-    return json({ kept: r.lines.length }, 202);
-  }
-
-  /**
-   * Slow spots in the signed-in person's shell and its apps' pages (packages/protocol/src/perf-reports.ts): { app,
-   * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
-   * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
-   */
-  async #perfReports(request: Request): Promise<Response> {
-    const raw = await readRequestCapped(request, MAX_PERF_BYTES);
-    if (!raw) return fail("too-big", `Perf reports are capped at ${MAX_PERF_BYTES / 1024} KB a request.`, 413);
-    let body: { app?: unknown; version?: unknown } | null;
-    try {
-      body = JSON.parse(new TextDecoder().decode(raw)) as { app?: unknown; version?: unknown } | null;
-    } catch {
-      return fail("bad-request", "Send JSON.", 400);
-    }
-    const app = body?.app;
-    if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
-    const reports = readPerfReports(body);
-    if (!reports) return fail("bad-request", `Send { app, version?, reports }, at most ${MAX_PERF} reports.`, 400);
-    const version = reportVersion(body?.version);
-    for (const report of reports) log("client-perf", { app, ...(version && { version }), report });
-    return json({ kept: reports.length }, 202);
-  }
-
-  /**
-   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/platform/telemetry/timings.ts): counts by fixed
-   * words, one shell-timings line in Workers Logs, which nomOS adds up. The line doesn't say who sent it. Counted per person.
-   */
-  async #shellTimings(request: Request, user: string): Promise<Response> {
-    if (this.env.TIMINGS_LIMIT && !(await this.env.TIMINGS_LIMIT.limit({ key: user })).success) return fail("too-many", "Too many at once.", 429);
-    const timings = readTimings(await readRequestCapped(request, MAX_TIMINGS_BYTES));
-    if (!timings) return fail("bad-request", `Send { version, device, net, rows }, at most ${MAX_TIMINGS_BYTES / 1024} KB.`, 400);
-    log("shell-timings", timingFields(timings));
-    return json({ kept: timings.rows.length }, 202);
   }
 
   /**
@@ -982,9 +854,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const host: string | undefined = await appRunner(this.ctx.exports, await storageDid(this.ctx.exports, app), target).oauthPage({ user, app, flow: ref!.nonce });
       return host ? json({ host }) : fail("not-found", "That sign-in ran out. Start it again.", 404);
     }
-    if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
-    if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
-    if (path === "/shell-timings" && request.method === "POST") return this.#shellTimings(request, user);
+    if (path === "/error-reports" && request.method === "POST") return errorReports(request);
+    if (path === "/perf-reports" && request.method === "POST") return perfReports(request);
+    if (path === "/shell-timings" && request.method === "POST") return shellTimings(request, user, this);
     // Whether the person may add an app by link (offers.ts).
     if (path === "/offers" && request.method === "GET") {
       const app = new URL(request.url).searchParams.get("app") ?? "";
@@ -1002,7 +874,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json({ handle: r.handle });
     }
-    if (path === "/publish") return this.#publish(request, user);
+    if (path === "/publish") return publishRoute(request, user, this);
     const who = /^\/people\/([^/]+)$/.exec(path);
     if (who && request.method === "GET") {
       // Invite by handle: the person it names, with what Alto shows of them. Never an email. ?past, for a person's page
@@ -1026,10 +898,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
-    // Mint (workers/cloud/apps/publishing/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
+    // Mint (mintRoute), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
     // /cli/mint/sign-parts: the same for a build over the cap, in parts. /cli/mint/sign-secrets: a secrets upload's payload.
-    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);
+    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return mintRoute(request, path, user, this);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
     // The person's file tree (workers/cloud/files/drive/tree.ts): the page's, or a CLI's on their device login.

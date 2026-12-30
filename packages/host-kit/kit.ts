@@ -16,7 +16,7 @@
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../app-bundle/src/swbn/identity";
 import { verifyMove } from "../app-bundle/src/swbn/identity";
-import { DeployError, verifyDeploy as verifyCloudDeploy, type AppRunner, type DeployResult } from "../../workers/cloud/for-hosts/runtime";
+import { DeployError, verifyDeploy as verifyCloudDeploy, type DeployResult, type InstanceApi } from "../../workers/cloud/for-hosts/runtime";
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/for-hosts/runtime";
 /** The cap on a signed bundle sent whole, in one request (packages/app-bundle/src/swbn/updates.ts BUNDLE_MAX_BYTES). */
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../app-bundle/src/swbn/updates";
@@ -205,11 +205,10 @@ type NamedOne<K, D, ToHost extends boolean, Depth extends 0[]> = K extends Leaf 
 /** A class: what making one takes, and the members both declare (the types may leave a method out, never a name of one they have). */
 type NamedValue<K, D> = K extends abstract new (...args: infer P) => infer I ? (D extends abstract new (...args: infer Q) => infer J ? Every<Named<P, Q, false> | Named<Pick<I, keyof I & keyof J>, Pick<J, keyof I & keyof J>, true>> : false) : Named<K, D, true>;
 type Unnamed = { [K in keyof Kit & keyof Declared]: NamedValue<Kit[K], Declared[K]> extends true ? never : K }[keyof Kit & keyof Declared];
-/** What the cloud's AppRunner answers a box's call with. */
-type CloudAnswer<Call extends string> = `platform${Capitalize<Call>}` extends infer M extends keyof AppRunner ? (AppRunner[M] extends (...args: never[]) => infer A ? Awaited<A> : never) : never;
-/** Each call a box's host answers is the cloud's, and its answer too: one left unknown says nothing, and a blob's part may also come as a Uint8Array. */
+/** The host answers each call as InstanceApi does. An unknown answer is unconstrained, and blobPart can also return a Uint8Array. */
 type AnswersMatch = {
-  [Call in keyof BoxAnswers]: unknown extends BoxAnswers[Call] ? true : Same<Call extends "blobPart" ? Uint8Array | CloudAnswer<Call> : CloudAnswer<Call extends "cancelSchedule" ? "cancel" : Call>, BoxAnswers[Call]>;
+  [Call in keyof BoxAnswers]: unknown extends BoxAnswers[Call] ? true
+    : Same<Awaited<ReturnType<InstanceApi[Call]>> | (Call extends "blobPart" ? Uint8Array : never), BoxAnswers[Call]>;
 }[keyof BoxAnswers];
 export type _KitTypesMatch = [
   Holds<false extends AnswersMatch ? false : true>,

@@ -1,3 +1,4 @@
+import { cut } from "../../../packages/protocol/src/cut";
 import { Add01Icon, ArrowDown01Icon, ArrowRight01Icon, ArtboardIcon, File01Icon, Image01Icon, Layers01Icon, MoreHorizontalIcon, Search01Icon, SquareIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { nameMatch } from "alto-ui/find";
 import { Confirm, Dialog, Item, Menu, Icon, IconButton, Panel, Segments, TextField, useNarrow } from "alto-ui/kit";
@@ -53,7 +54,7 @@ function Pages({ pageScroll, pages, page, manage, choose }: PagesProps) {
         </button>
         {manage && <Menu label={"Options for " + p.name} trigger={<IconButton icon={MoreHorizontalIcon} label={"Options for " + p.name} />}>
           <Item onSelect={() => setDraft({ id: p.id, type: "rename", name: p.name })}>Rename page…</Item>
-          <Item onSelect={() => void manage(p.id, { type: "create", name: p.name.slice(0, 95) + " copy", copy: true })}>Duplicate page</Item>
+          <Item onSelect={() => void manage(p.id, { type: "create", name: cut(p.name, 95) + " copy", copy: true })}>Duplicate page</Item>
           {!!i && <Item onSelect={() => void manage(p.id, { type: "reorder", index: i - 1 })}>Move up</Item>}
           {i < pages.length - 1 && <Item onSelect={() => void manage(p.id, { type: "reorder", index: i + 1 })}>Move down</Item>}
           {pages.length > 1 && <Item onSelect={() => remove(p)}>Delete page…</Item>}

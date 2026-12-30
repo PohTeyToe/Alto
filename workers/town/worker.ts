@@ -11,7 +11,7 @@
 // handle comes from its person's email).
 import type { TownEntry } from "../cloud/town";
 import { ipKey } from "../cloud/ip-key";
-import { isTownName, parseTownPath, TOWN, townPage } from "../cloud/town-did";
+import { isTownName, parseTownPath, TOWN, townPage, type TownPath } from "../cloud/town-did";
 import { appPage, nothingPage, personPage, STYLE } from "./pages";
 
 interface Env {
@@ -47,9 +47,9 @@ const nothing = () => answer(nothingPage(), "text/html; charset=utf-8", 404, NO_
 const later = () => answer("Try again in a minute.\n", "text/plain; charset=utf-8", 503, { ...NO_STORE, "Retry-After": "60" });
 const to = (location: string, status: 301 | 302) => new Response(null, { status, headers: { ...HEADERS, ...NO_STORE, Location: location } });
 
-async function read(env: Env, name: string, at: NonNullable<ReturnType<typeof parseTownPath>>): Promise<Response> {
+async function read(env: Env, name: string, at: TownPath): Promise<Response> {
   if (at.file) {
-    const doc = await env.TOWN.file(name, at.app!, at.file);
+    const doc = await env.TOWN.file(name, at.app, at.file);
     return doc ? answer(JSON.stringify(doc), at.file === "did.json" ? "application/did+json" : "application/json") : nothing();
   }
   const found = await env.TOWN.page(name, at.app);

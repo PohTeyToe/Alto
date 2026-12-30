@@ -44,7 +44,7 @@ function tellingGone(source: RangeSource): RangeSource {
 
 /**
  * RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache. A miss
- * (the app cleared its caches, or the browser stopped keeping them: keeping) makes the next open ask the parent
+ * (the app cleared its caches, or the browser stopped keeping them) makes the next open ask the parent
  * for the bundle again (forgetRangeHash), and read it from the cache as it is then.
  */
 const localOnlySource = (hash: string): RangeSource => ({

@@ -1,3 +1,4 @@
+import { cut } from "../../../packages/protocol/src/cut";
 import { z } from "zod";
 import { parts, vector } from "./vector";
 
@@ -162,7 +163,7 @@ export function duplicate(doc: Design, id: string) {
     if (n.source) n.source = ids.get(n.source) ?? n.source;
     if (n.to) n.to = ids.get(n.to) ?? n.to;
   }
-  copy.name = copy.name.slice(0, 95) + " copy";
+  copy.name = cut(copy.name, 95) + " copy";
   if (copy.frame) copy.frame.x = right(doc);
   return { type: "insert" as const, parent: parent?.id ?? null, index: parent ? index + 1 : doc.boards.length, node: copy };
 }

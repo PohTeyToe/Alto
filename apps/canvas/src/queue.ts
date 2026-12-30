@@ -16,12 +16,28 @@ import { newId } from "./ops";
  */
 export function fold(draft: State, command: Statewire.Command<Commands>, sent?: { localMeta: unknown }, again = false) {
   if (sent?.localMeta === MOVING) return;
-  if (command.method === "add") addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
-  else if (command.method === "change") changeItems(draft, command.params[0], command.params[1], again);
-  else if (command.method === "remove") removeItems(draft, command.params[0], command.params[1]);
-  else if (command.method === "settings") {
-    const next = settingsOf(command.params[0]);
-    if (typeof next !== "string") Object.assign(draft.settings, next);
+  switch (command.method) {
+    case "add":
+      addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
+      return;
+    case "change":
+      changeItems(draft, command.params[0], command.params[1], again);
+      return;
+    case "remove":
+      removeItems(draft, command.params[0], command.params[1]);
+      return;
+    case "settings": {
+      const next = settingsOf(command.params[0]);
+      if (typeof next !== "string") Object.assign(draft.settings, next);
+      return;
+    }
+    // Pictures live outside state; the host stores their bytes separately.
+    case "image":
+      return;
+    default: {
+      const _: never = command;
+      return void _;
+    }
   }
 }
 

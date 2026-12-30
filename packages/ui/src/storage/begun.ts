@@ -21,6 +21,7 @@ import { errorText } from "../text/error-text";
 import type { Connection, Toast } from "../kit/toasts";
 import { allKey, device, leaveIn, leftOf, PARTS, tab, TELL_MS, unsentKeys, useQueue, type Sent } from "./begun-queue";
 import { BEGUN_CHANNEL } from "./kept-names";
+import { onPageBack } from "./on-page-away";
 
 export { leftOf, PARTS, useQueue, type Sent };
 
@@ -65,17 +66,14 @@ function resting(worker: Pick<LiveWorker, "info">) {
       if (!why) return;
       const until = typeof why.details?.until === "number" ? why.details.until - Date.now() : 0;
       await new Promise<void>((done) => {
+        let stop: (() => void) | undefined;
         const over = () => {
-          if (document.visibilityState !== "visible") return;
           clearTimeout(timer);
-          removeEventListener("focus", over);
-          document.removeEventListener("visibilitychange", over);
+          stop?.();
           done();
         };
-        const timer = setTimeout(done, (dayOver ? REST_MS : Math.min(60_000, Math.max(5_000, until))) + Math.random() * 5_000);
-        if (!dayOver) return;
-        addEventListener("focus", over);
-        document.addEventListener("visibilitychange", over);
+        const timer = setTimeout(over, (dayOver ? REST_MS : Math.min(60_000, Math.max(5_000, until))) + Math.random() * 5_000);
+        if (dayOver) stop = onPageBack(over);
       });
     },
   };

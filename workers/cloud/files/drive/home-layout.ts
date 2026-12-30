@@ -64,9 +64,6 @@ export class HomeRecords {
   rev(): number {
     return Number(this.sql.exec(`SELECT max(rev) AS rev FROM home`).toArray()[0]?.rev ?? 0);
   }
-  #setRev(rev: number) {
-    this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
-  }
 
   /**
    * Takes a device's writes and answers what changed since it last read (`since`), with what stands for each record it
@@ -77,7 +74,10 @@ export class HomeRecords {
     const was = this.rev();
     const tells = (r: HomeRecord) => marks || !r.k.startsWith("s|#");
     // With no records there is nothing to join, whatever its number.
-    if (expect !== undefined && expect !== was && this.#since(0).length) return { rev: was, records: this.#since(0).filter(tells), moved: true, ...(marks && { marks }) };
+    if (expect !== undefined && expect !== was) {
+      const all = this.#since(0);
+      if (all.length) return { rev: was, records: all.filter(tells), moved: true, ...(marks && { marks }) };
+    }
     writes = writes.filter((w) => !elsewhere(w.k));
     // Ahead of the account: its numbers went back once, and it may have missed any since. It reads the whole.
     if (since > was) since = 0;
@@ -94,14 +94,15 @@ export class HomeRecords {
         if (refused.includes(`s|${iconOf(w.k)}`)) refused.push(w.k);
         continue;
       }
-      const held = this.#row(w.k) ?? gone;
+      const row = this.#row(w.k);
+      const held = row ?? gone;
       const by: By = { device, clock: w.clock };
       if (held && !stands({ at: w.at, by }, { at: Number(held.at), by: { device: String(held.device), clock: Number(held.clock) } }, 0)) continue;
       if (w.k.startsWith("s|") && w.v === GONE) {
         room += this.#remove(iconOf(w.k), w.at, rev);
         continue;
       }
-      if (!this.#row(w.k) && room-- <= 0) {
+      if (!row && room-- <= 0) {
         room = 0;
         refused.push(w.k);
         continue;
@@ -109,7 +110,7 @@ export class HomeRecords {
       if (gone) this.sql.exec(`DELETE FROM home WHERE k = ?`, mark);
       this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, ?, ?, ?, ?, ?)`, w.k, JSON.stringify(w.v), w.at, device, w.clock, rev);
     }
-    if (this.rev() === rev) this.#setRev(rev);
+    if (this.rev() === rev) this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
     const records = new Map(this.#since(since).map((r) => [r.k, r]));
     for (const { k } of writes) {
       for (const key of ofIcon(k) ? [k, `s|${goneMark(iconOf(k))}`] : [k]) {

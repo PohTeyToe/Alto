@@ -3,7 +3,7 @@
 // everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI.
 // Drawn with alto-ui, as the other apps are. A prototype.
 import "./styles.css";
-import type { LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { openBoard, type BoardFile } from "../../shared/board-file";
 import { AppName } from "alto-ui/app-name";
@@ -16,6 +16,7 @@ import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
+import { tooLong } from "alto-ui/too-long";
 import { Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -71,18 +72,18 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
     <>
       <Offline connection={connection} unsaved={canEdit} className="mx-auto mt-3 max-w-2xl px-gutter" />
       <MoveNotes moved={{ ...moved, toast }} />
-      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
+      <Dump file={worker.id} state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
     </>
   );
 }
 
 function LocalDump({ storage }: { storage: string }) {
   const local = useLocalDump(storage);
-  return <Dump {...local} />;
+  return <Dump file={storage} {...local} />;
 }
 
 /** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. `unkept`: that this browser hasn't kept the last changes, while it hasn't. */
-function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source & { canEdit?: boolean; unkept?: string }) {
+function Dump({ file, state, commands, outbox, canEdit = true, unkept: stays }: Source & { file: string; canEdit?: boolean; unkept?: string }) {
   const newest = useRef(state);
   newest.current = state;
   const [kind, setKind] = useState<Kind>("stickies");
@@ -94,7 +95,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   /** The last result Format made and couldn't keep: Format again with the same text and shape keeps it, no new AI call. */
   const unkept = useRef<{ kind: Kind; text: string; made: Awaited<ReturnType<typeof format>> }>(undefined);
 
-  const sync = useDumpSync({ state, commands, onProblem: setProblem });
+  const sync = useDumpSync({ file, state, commands, onProblem: setProblem });
   const voice = useVoice({ onPhrase: sync.appendPhrase, onProblem: setProblem });
 
   /** Local only: fills the box with one of the demo dumps and formats it. */
@@ -148,6 +149,9 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     });
   }
 
+  const long = tooLong(sync.text.length, MAX_CHARS, "save it");
+  // None of it is saved then, so Alto keeps the page.
+  useEffect(() => (long ? alto.onRestart(() => false) : undefined), [!long]);
   const result = leftOf(state?.outputs ?? [], cleared)[0];
 
   return (
@@ -163,13 +167,14 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
             aria-label="Dump"
             placeholder={canEdit ? "What's on your mind?" : undefined}
             value={sync.text}
-            maxLength={MAX_CHARS}
+            aria-invalid={!!long || undefined}
             disabled={!state}
             readOnly={!canEdit}
             onChange={(e) => sync.change(e.target.value)}
             onCompositionStart={sync.onCompositionStart}
             onCompositionEnd={sync.onCompositionEnd}
           />
+          {long && <p role="status" className="px-5 pt-1 pb-2 text-meta text-destructive">{long}</p>}
           {voice.partial && (
             <p className="px-5 pb-2 text-[17px] leading-7 text-muted-foreground">
               {voice.partial}
@@ -274,7 +279,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
                   </div>
                   <Button
                     className="rounded-full px-4 max-sm:px-3"
-                    disabled={busy || !sync.text.trim()}
+                    disabled={busy || !sync.text.trim() || !!long}
                     onClick={() => void run()}
                   >
                     {busy ? "Formatting" : "Format"}

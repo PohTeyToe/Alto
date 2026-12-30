@@ -7,22 +7,10 @@
 // before that, in a folder named as the key (which never starts with "_"), move once when the store opens (migrate).
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
+import { base32 } from "../app-bundle/src/swbn/keys";
 import type { BlobObjects } from "../../workers/cloud/for-hosts/runtime";
 
-const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-
-function base32(text: string): string {
-  let out = "";
-  let bits = 0;
-  let value = 0;
-  for (const byte of new TextEncoder().encode(text)) {
-    value = (value << 8) | byte;
-    bits += 8;
-    while (bits >= 5) out += BASE32[(value >>> (bits -= 5)) & 31];
-  }
-  return bits ? out + BASE32[(value << (5 - bits)) & 31] : out;
-}
-
+const encoded = (key: string) => base32(new TextEncoder().encode(key));
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
 
 export function fileBlobObjects(dir: string): BlobObjects {
@@ -34,7 +22,7 @@ export function fileBlobObjects(dir: string): BlobObjects {
   };
   const at = (name: string) => {
     const cut = name.indexOf("/");
-    return inside(resolve(root, cut < 0 ? `_${base32(name)}` : `_${base32(name.slice(0, cut))}${name.slice(cut)}`));
+    return inside(resolve(root, cut < 0 ? `_${encoded(name)}` : `_${encoded(name.slice(0, cut))}${name.slice(cut)}`));
   };
 
   // Whole or not at all: written beside, then moved into place; a failed write leaves no .tmp file behind.

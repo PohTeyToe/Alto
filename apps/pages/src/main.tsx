@@ -73,6 +73,7 @@ import {
   Upload01Icon,
   Video01Icon,
 } from "@hugeicons/core-free-icons";
+import { cut } from "../../../packages/protocol/src/cut";
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { ago } from "alto-ui/ago";
@@ -1576,9 +1577,9 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
   };
   /** Sends it to the page's assistant with the words it is about, and opens the chat, where the answer comes. */
   const ask = (words: string, { quote, ids }: Asked = asking!) => {
-    const cut = quote.length > QUOTED ? `${quote.slice(0, QUOTED)}…` : quote;
+    const shown = quote.length > QUOTED ? `${cut(quote, QUOTED)}…` : quote;
     const line = quote.replace(/\s+/g, " ");
-    assistant.send(words, [{ type: "text", name: line.length > 60 ? `${line.slice(0, 60).trimEnd()}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: cut }]);
+    assistant.send(words, [{ type: "text", name: line.length > 60 ? `${cut(line, 60)}…` : line || "Selected blocks", about: { highlighted: "words on this page", blocks: ids.join(", ") }, data: shown }]);
     // Closed, it opens as its card, as from its button.
     if (!assistant.state.open) setAssistantLook({ panel: false });
     assistant.set({ open: true, news: false });
@@ -2053,7 +2054,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
     if (!made.length) return say("That file has no writing in it.");
     const anew = fresh.current || !blank || !canEdit;
     const headed = (anew || !state.title) && made[0]!.kind === "h1" && made.length > 1;
-    const title = oneLine(headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")).slice(0, MAX.title);
+    const title = cut(oneLine(headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")), MAX.title);
     const written = headed ? made.slice(1) : made;
     if (anew) return onMake({ title, ...diff([], written.map((b) => ({ id: newId(), ...b }))) });
     editor?.fill(written, state.title ? {} : { title });
@@ -2894,7 +2895,9 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   const leaving = useRef(new Set<string>());
   /** One at a time: a second press while a copy is being made makes no second copy, and Alto doesn't restart the page meanwhile. */
   const busy = useRef(false);
-  useEffect(() => alto.onRestart(() => !unsent.current && !unsaved.size && !busy.current), []);
+  // A comment being written is only in its field: Alto looks for itself.
+  const commenting = () => [...document.querySelectorAll<HTMLTextAreaElement>(".talk-field textarea")].some((field) => field.value.trim());
+  useEffect(() => alto.onRestart(() => (unsent.current || unsaved.size || busy.current ? false : commenting() ? undefined : true)), []);
 
   const settled = !!state || connection.degraded;
   useEffect(() => void (settled && onSettled()), [settled, onSettled]);
@@ -2974,7 +2977,7 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), look: now.look, ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) }, now.order.flatMap((b) => (now.blocks[b]?.kind === "media" ? (mediaIn(now.blocks[b].text) ?? []) : [])));
+    if (now) make({ title: cut(`${now.title || "Untitled"} copy`, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), look: now.look, ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) }, now.order.flatMap((b) => (now.blocks[b]?.kind === "media" ? (mediaIn(now.blocks[b].text) ?? []) : [])));
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>

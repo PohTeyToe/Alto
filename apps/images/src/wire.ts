@@ -42,6 +42,19 @@ export const optimistic = (me: () => string) => (draft: State, command: Statewir
     }
     case "resolve":
       return inThread(command.params[0], (one) => ({ ...one, resolved: command.params[1] }));
+    // Uploads, version switches, reactions, and agent previews wait for the file's answer.
+    case "begin":
+    case "finish":
+    case "cancel":
+    case "show":
+    case "forget":
+    case "react":
+    case "drawn":
+      return;
+    default: {
+      const _: never = command;
+      return void _;
+    }
   }
 };
 

@@ -52,6 +52,6 @@ Removing an app doesn’t stop other people opening a file you shared. [Change a
 
 ## Delete an app draft
 
-**Keep the original draft if you’ll send updates.** A [downloaded ZIP](../05-building-apps/01-build-in-alto.md#keep-the-source) saves the code but leaves out the signing key. Without the draft, you can’t update other people’s copies.
+**Keep the original draft if you’ll send updates.** A [downloaded ZIP](../05-building-apps/01-build-in-alto.md#keep-the-source) saves the code but leaves out the release key. Without the draft, you can’t update other people’s copies, unless you [saved its release key](06-send-an-app.md#update-from-another-computer).
 
 In **Library**, open the draft. Choose **More → Delete** and check the app name. Confirming **Delete** permanently removes the draft, including its code and assets. You can’t restore it from Trash. Copies you’ve sent stay with their recipients.

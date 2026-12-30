@@ -3,7 +3,7 @@
 //   GET    /agents                          { sessions: [view], unread?: [id] }  the person's sessions, newest first.
 //                                           One that couldn't be read now is as it was last read, with unread: true;
 //                                           unread: the ids of those nothing is kept of
-//   POST   /agents { name? }                a new session: { session: view }
+//   POST   /agents { name?, tz? }           a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it (again: its agent is told to stop again): it goes to Trash, and is deleted for good after 30 days
 //   POST   /agents/<id>/restore             back from Trash: { session: view }; its agents connect again
@@ -51,7 +51,7 @@
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
 //   GET    /agents/assistant, /agents/hosts/<id>/assistant   the person's chat app reading their agents (assistant-line.ts)
-//   POST   /agents { host, provider?, folder?, prompt?, model?, effort?, name?, open?, id?, signature?, confirmation? }   a new session whose agent the
+//   POST   /agents { host, provider?, folder?, prompt?, model?, effort?, name?, tz?, open?, id?, signature?, confirmation? }   a new session whose agent the
 //                                           host starts (online only). id: the session's, made by who asks, so that
 //                                           what they sign (signature, device-key.ts) or allow on the computer names it.
 //                                           open { app, lw, role? }: an app's start (alto.agents.start, through the
@@ -88,7 +88,7 @@ const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
 /** A command's name, made by the page that signed it. */
 const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 
-/** The default name of a session: "Session, Dec 15", the day in the page's time zone (a CLI sends none). */
+/** The default name of a session: "Session, Dec 15", the day in the caller's time zone. */
 const defaultName = (tz: unknown) => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone(tz) ?? "America/Los_Angeles" })}`;
 
 export async function agentsRoute(request: Request, path: string, user: string, cli: boolean, deps: { origin: string; exports: CloudExports; env: { ALTO_HOST_OWNERS?: string; ALTO_ASSISTANT_HOSTS?: string }; signedOut: () => Promise<boolean> }): Promise<Response> {

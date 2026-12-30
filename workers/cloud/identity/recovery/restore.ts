@@ -34,7 +34,7 @@ const HISTORY_MS = 30 * 86400_000;
 /** Cloudflare finds a moment only about: how long after its making a file can be taken back to. */
 const MADE_MS = 60_000;
 
-export interface RestoreRecord {
+interface RestoreRecord {
   id: string;
   file: { app: StorageDid; className: string; name: string };
   /** The moment restored to, ms. */

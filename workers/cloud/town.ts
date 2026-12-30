@@ -5,7 +5,7 @@ import type { CloudExports } from "./platform/rpc";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { ShownApp } from "./apps/publishing/mint";
 import { SLUG } from "./apps/publishing/mint-did";
-import { isTownName, parseTownPath, TOWN } from "./town-did";
+import { isTownName, parseTownPath, TOWN, type TownFile } from "./town-did";
 import type { Env } from "./platform/config";
 
 /** A person's page: their name and the apps they offer, or, with `app`, that one alone. `moved`: under their name now. */
@@ -18,7 +18,7 @@ export const personStore = (exports: CloudExports, user: string) => exports.Mint
  * An app's DID document or feed on alto.town, null for none: the public's, or, with `own`, the cloud's own read, which
  * has the document before the app's first build is offered (that build is checked against it).
  */
-export async function townFile(exports: CloudExports, name: string, app: string, file: "did.json" | "updates.json", own = false): Promise<unknown | null> {
+export async function townFile(exports: CloudExports, name: string, app: string, file: TownFile, own = false): Promise<unknown | null> {
   if (!isTownName(name) || !SLUG.test(app)) return null;
   const holder = await exports.Directory.getByName("all").holder(name);
   if (!holder || !(own || holder.confirmed)) return null;
@@ -44,7 +44,7 @@ export class TownEntry extends WorkerEntrypoint<Env> {
     return holder.current === name ? { name, apps } : { moved: holder.current };
   }
 
-  file(name: string, app: string, file: "did.json" | "updates.json"): Promise<unknown | null> {
+  file(name: string, app: string, file: TownFile): Promise<unknown | null> {
     return townFile(this.ctx.exports, name, app, file);
   }
 }
