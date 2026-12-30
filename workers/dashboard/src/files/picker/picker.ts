@@ -10,7 +10,6 @@ import { getApp, listApps } from "../../apps/records/store";
 import type { InstalledApp } from "../../apps/records/model";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../../runtime/live-workers/hosts";
-import { asTheyCome } from "../listing/partial-results";
 import { backendApp } from "../../runtime/backend/app";
 import { createLiveFile } from "../livefile/create";
 import { findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "../livefile/records";
@@ -21,9 +20,9 @@ import { CloudError } from "../../platform/cloud/request";
 import { loadAccount } from "../../account/session";
 import { filesUnread } from "../listing/unread";
 import { type CloudFolder, filesOfApp, WHOLE } from "../listing/cloud-tree";
-import { ownCloudFile, ownCloudTree } from "../listing/own-cloud";
+import { appListing, ownCloudFile, ownCloudTree, type AppListing } from "../listing/own-cloud";
 import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";
-import { listLiveWorkers, liveWorkersByHost } from "../../runtime/live-workers/listing";
+import { listLiveWorkers } from "../../runtime/live-workers/listing";
 import { fileTitle, newLiveWorker } from "../../runtime/live-workers/files";
 
 export interface PickRequest {
@@ -134,16 +133,18 @@ function checkKind(app: InstalledApp, kind: string | undefined) {
  * This app's LiveWorkers (of `kind` when given) for the picker, by host: undefined for one that didn't answer, and one
  * still being asked isn't in it. `got` hears those there are when a host takes long, and again as each answers.
  */
-export async function pickable(app: InstalledApp, kind: string | undefined, got: (byHost: ReadonlyMap<string, LiveWorkerEntry[] | undefined>) => void): Promise<void> {
-  // The person opened the dialog: a host that just ran out of time is asked again.
+export async function pickable(
+  app: InstalledApp,
+  kind: string | undefined,
+  got: (byHost: ReadonlyMap<string, LiveWorkerEntry[] | undefined>) => void,
+  showTree: (tree: Awaited<ReturnType<typeof pickTree>> | undefined) => void,
+): Promise<void> {
   askHostsAgain();
-  const answered = new Map<string, LiveWorkerEntry[] | undefined>();
-  const say = () => got(new Map(answered));
-  await asTheyCome(
-    liveWorkersByHost(backendApp(app)).map((l) => l.entries.then((all) => void answered.set(l.host, kind ? all?.filter((f) => f.name === kind) : all))),
-    say,
-  );
-  say();
+  const show = ({ tree, answered }: AppListing) => {
+    if (answered.has(CLOUD)) showTree(tree);
+    got(kind ? new Map([...answered].map(([host, entries]) => [host, entries?.filter((f) => f.name === kind)])) : answered);
+  };
+  show(await appListing(backendApp(app), show));
 }
 
 /**

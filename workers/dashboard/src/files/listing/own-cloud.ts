@@ -1,10 +1,11 @@
-import type { HostFile } from "../../runtime/live-workers/hosts";
+import type { HostFile, LiveWorkerEntry } from "../../runtime/live-workers/hosts";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
 import { type CloudFolder, type CloudTrashed, type Enough, cloudAppFiles, cloudFile, cloudFolders, cloudTree } from "./cloud-tree";
 import { loadAccount } from "../../account/session";
 import type { BackendApp } from "../../runtime/backend/app";
 import { listingCurrent } from "../../runtime/live-workers/cache";
-import { cloudWorkers } from "../../runtime/live-workers/listing";
+import { asTheyCome } from "./partial-results";
+import { cloudWorkers, otherHostLists } from "../../runtime/live-workers/listing";
 
 async function ownListing<T>(load: (user: string) => Promise<T>) {
   const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
@@ -56,7 +57,7 @@ function placement(files: HostFile[], folders: CloudFolder[]) {
 }
 
 /** The file list and its placement must belong to the same person and survive the same writes. */
-export async function ownCloudApp(app: BackendApp) {
+async function ownCloudApp(app: BackendApp) {
   const { signedIn, unread, value } = await ownListing(async (user) => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const current = listingCurrent(user, app.did);
@@ -65,10 +66,38 @@ export async function ownCloudApp(app: BackendApp) {
       if (!current()) continue;
       const entries = await cloudWorkers(app, user, tree.actors);
       if (!current()) continue;
-      if (entries) return { entries, current, ...placement(tree.files, tree.folders) };
-      return;
+      return { entries, current, signedIn: true, folders: tree.folders, ...placement(tree.files, tree.folders) };
     }
   });
   if (signedIn || unread) return value;
-  return { entries: [], current: () => true, ...placement([], []) };
+  return { entries: [], current: () => true, signedIn: false, folders: [], ...placement([], []) };
+}
+
+export interface AppListing {
+  hosts: string[];
+  answered: ReadonlyMap<string, LiveWorkerEntry[] | undefined>;
+  tree: Awaited<ReturnType<typeof ownCloudApp>>;
+}
+
+/** The picker and the app see the same hosts. A missing key is still loading, an undefined answer is unread. */
+export async function appListing(app: BackendApp, got?: (part: AppListing) => void): Promise<AppListing> {
+  const lists = otherHostLists(app);
+  const hosts = [CLOUD, ...lists.map((l) => l.host)];
+  const answered = new Map<string, LiveWorkerEntry[] | undefined>();
+  let tree: AppListing["tree"];
+  const now = () => {
+    if (tree && !tree.current()) {
+      tree = undefined;
+      answered.set(CLOUD, undefined);
+    }
+    return { hosts, answered: new Map(answered), tree };
+  };
+  await asTheyCome([
+    ownCloudApp(app).then((result) => {
+      tree = result;
+      answered.set(CLOUD, result?.entries);
+    }),
+    ...lists.map((l) => l.entries.then((entries) => void answered.set(l.host, entries))),
+  ], got && (() => got(now())));
+  return now();
 }

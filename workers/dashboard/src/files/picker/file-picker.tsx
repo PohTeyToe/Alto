@@ -130,36 +130,31 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
 
   useEffect(() => {
     let live = true;
-    pickTree(pick.app?.bundleId).then(
-      (t) => live && setTree(t),
-      // The other hosts can still be picked from.
-      () => live && (setTree({ folders: [], named: new Map(), signedIn: false }), setTreeUnread(true)),
-    );
-    // The Files app's New: the user picks the app too.
-    if (!pick.app) void newableApps((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
-    return () => {
-      live = false;
-    };
-  }, [pick.app, pick.mode]);
-
-  // Only Open shows files.
-  useEffect(() => {
-    if (!app || mode !== "open") return;
-    let live = true;
-    setByHost(new Map());
-    const asked = new Set<string>();
-    void pickable(app, kind, (now) => {
+    const showTree = (next: Tree | undefined) => {
       if (!live) return;
-      setByHost(now);
-      // Names as each file gives them, best effort; the list shows meanwhile.
-      const unnamed = [...now.values()].flatMap((list) => list?.map((f) => f.id) ?? []).filter((id) => !asked.has(id));
-      for (const id of unnamed) asked.add(id);
-      void pickTitles(app, unnamed, (id, title) => live && setTitles((t) => ({ ...t, [id]: title }))).catch(() => {});
-    });
+      setTree(next ?? { folders: [], named: new Map(), signedIn: false });
+      setTreeUnread(!next);
+    };
+    if (pick.app && mode === "open") {
+      const fileApp = pick.app;
+      const asked = new Set<string>();
+      setByHost(new Map());
+      void pickable(fileApp, kind, (now) => {
+        if (!live) return;
+        setByHost(now);
+        // Names as each file gives them, best effort while the list shows.
+        const unnamed = [...now.values()].flatMap((list) => list?.map((f) => f.id) ?? []).filter((id) => !asked.has(id));
+        for (const id of unnamed) asked.add(id);
+        if (unnamed.length) void pickTitles(fileApp, unnamed, (id, title) => live && setTitles((t) => ({ ...t, [id]: title }))).catch(() => {});
+      }, showTree);
+    } else {
+      void pickTree(pick.app?.bundleId).then(showTree, () => showTree(undefined));
+      if (!pick.app) void newableApps((l) => live && (setChoices(l), setApp((a) => a ?? l[0])));
+    }
     return () => {
       live = false;
     };
-  }, [app, kind, mode]);
+  }, [pick.app, mode, kind]);
 
   // The Files app's New: the name follows the app picked until the user types one.
   useEffect(() => {
