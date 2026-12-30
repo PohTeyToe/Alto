@@ -31,6 +31,7 @@ import { alone, nameField } from "../../components/looks";
 import { seekIn } from "../../shell/settings/seek";
 import { allowedShells, endFileAgent, fileAgents, removeShell } from "./access";
 import { myHandle, myStorage, personByHandle, setMyHandle } from "./profile";
+import { likeAnId } from "../../../../../packages/protocol/src/handles";
 
 /** The kit's tokens its pieces here draw with, under their names in an app. Focus looks as the pointer does. */
 const kitTokens = "[--surface:var(--kit-surface)] [--ink-2:var(--kit-ink-2)] [--ink-3:var(--kit-ink-3)] [--press:var(--kit-press)] [--line:var(--kit-line)] [--tint:var(--kit-tint)] [--tint-ink:var(--kit-tint-ink)] [--danger-ink:var(--kit-danger-ink)] [--ease:var(--kit-ease)]";
@@ -626,7 +627,10 @@ function HandleRows({ email }: { email: string }) {
             </Button>
           </span>
           {error && <Problem>{error}</Problem>}
-          <p className={quiet}>You can change it once every 30 days. @{handle} stays yours, and nobody else can take it: old addresses go on leading to your files. If it is public on alto.town, anyone who opens it there is led to your new one.</p>
+          <p className={quiet}>
+            You can change it once every 30 days. @{handle} stays yours, and nobody else can take it: old addresses go on leading to your files.
+            {likeAnId(handle) && " You can't change back to it, though: a handle can no longer be 32 letters and digits in a row."} If it is public on alto.town, anyone who opens it there is led to your new one.
+          </p>
         </form>
       </Fold>
       <SeenByRow handle={handle} email={email} />
