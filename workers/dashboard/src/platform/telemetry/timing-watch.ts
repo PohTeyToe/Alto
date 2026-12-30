@@ -4,6 +4,7 @@
 //
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (wasAway), nor one the computer slept through (waited).
+import type { OpenTiming } from "../../runtime/sandbox/sandbox";
 import { composing } from "alto-ui/keys";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
 import { SHELL_PAGES } from "../../shell/pages";
@@ -41,7 +42,7 @@ let away: (start: number, end: number) => boolean = () => true;
 const drift = () => Date.now() - performance.timeOrigin - performance.now();
 
 /** The person's last act that may open something, and the drift then. */
-type Act = { at: number; drift: number };
+type Act = { at: number; drift: number; lookup?: number };
 let act: Act | undefined;
 /** An act this long ago opened nothing: what opens now opens by itself, or was looked up (looksUp). */
 const ACT_MS = 1000;
@@ -64,7 +65,7 @@ export function looksUp(): <T extends string | undefined>(id: T) => T {
 function actFor(where: string): Act | undefined {
   const found = lookedUp.get(where);
   lookedUp.delete(where);
-  const by = found && performance.now() - found.at < ACT_MS ? found.by : lastAct();
+  const by = found && performance.now() - found.at < ACT_MS ? { ...found.by, lookup: found.at - found.by.at } : lastAct();
   act = undefined;
   return by;
 }
@@ -73,11 +74,11 @@ function actFor(where: string): Act | undefined {
  * The open under way: where to (an app's tab, or a path), since when, and whether it is over. `last`: when it was last seen
  * waiting, each second; a longer gap than GAP_MS is a computer that slept while the page's clock ran on.
  */
-let open: { where: string; start: number; drift: number; last: number; over: boolean } | undefined;
+let open: { where: string; start: number; drift: number; last: number; over: boolean; lookup?: number } | undefined;
 let beat: ReturnType<typeof setInterval> | undefined;
 const GAP_MS = 10_000;
-const waiting = (start: number, from: number, where: string) => {
-  open = { where, start, drift: from, last: performance.now(), over: false };
+const waiting = (start: number, from: number, where: string, lookup?: number) => {
+  open = { where, start, lookup, drift: from, last: performance.now(), over: false };
   clearInterval(beat);
   beat = setInterval(() => {
     if (!open || open.over) return clearInterval(beat);
@@ -110,7 +111,7 @@ export function asked(id: string): void {
   if (open && !open.over && open.where === id) return;
   if (!by) return;
   leave(by.at);
-  waiting(by.at, by.drift, id);
+  waiting(by.at, by.drift, id, by.lookup);
 }
 
 /**
@@ -122,7 +123,7 @@ function begins(where: string): void {
   const by = actFor(where);
   if (by) {
     leave(by.at);
-    waiting(by.at, by.drift, where);
+    waiting(by.at, by.drift, where, by.lookup);
   } else if (open && !open.over) open.where = where;
   else open = { where, start: 0, drift: 0, last: 0, over: true };
 }
@@ -135,8 +136,16 @@ export function going(where: string): boolean {
   return true;
 }
 
+export interface OpenStages {
+  reading?: number;
+  record?: number;
+  prepared?: number;
+  launch?: number;
+  path?: OpenTiming["path"];
+}
+
 /** What `where` opened is there, drawn with the next paint. An app's `ready`: when it was ready to show, before the press for one that was open already. */
-export function shown(where: string, app?: { did: string; ready: number }): void {
+export function shown(where: string, app?: { did: string; ready: number; stages: OpenStages }): void {
   if (!going(where)) return;
   const o = open!;
   // An address still being looked up: what it goes on to shows.
@@ -148,8 +157,20 @@ export function shown(where: string, app?: { did: string; ready: number }): void
       end();
       // A page of the shell's that the browser loaded at: its load is the paints'.
       if (ms === undefined || (!o.start && !app)) return;
-      if (app) rows.add(!o.start ? "open-load" : app.ready < o.start ? "switch" : "open", appPlace(app.did), undefined, ms);
-      else rows.add("page", where.startsWith("/") ? placeOf(where) : tabPlace(where), undefined, ms);
+      if (!app) return rows.add("page", where.startsWith("/") ? placeOf(where) : tabPlace(where), undefined, ms);
+      const place = appPlace(app.did);
+      const kind = !o.start ? "open-load" : app.ready < o.start ? "switch" : "open";
+      rows.add(kind, place, undefined, ms);
+      if (kind === "switch") return;
+      const { reading, record, prepared, launch, path } = app.stages;
+      if (o.lookup !== undefined) rows.add("open-lookup", place, undefined, o.lookup);
+      // A hover can start the pane before the press. Count only the part the person waited for.
+      const span = (what: What, from?: number, to?: number) => {
+        if (from !== undefined && to !== undefined && to >= o.start) rows.add(what, place, path, to - Math.max(o.start, from));
+      };
+      span("open-record", reading, record);
+      span("open-prepare", record, prepared);
+      span("open-frame", launch, app.ready);
     }),
   );
 }
@@ -162,9 +183,12 @@ export function pageShown(where: string): void {
   else shown(where);
 }
 
-/** What `where` was to open can't: there is no time to tell (the shell's error filing tells of the failure). */
+/** The wait until an opening failed, separate from pages that showed. */
 export function refused(where: string): void {
-  if (going(where)) end();
+  if (!going(where) || !open || open.over) return;
+  const ms = waited(open, performance.now());
+  if (ms !== undefined && !where.startsWith("/")) rows.add("open-refused", tabPlace(where), undefined, ms);
+  end();
 }
 
 /** An input this long is a clock that ran on (MAX_FRAME_MS). */

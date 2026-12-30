@@ -40,7 +40,7 @@ import type { BlankError } from "../../../../sandbox/src/blank";
 import { isExploreApp } from "../../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../../apps/catalog/store-role";
 import { openingPath, ready } from "./opening";
-import { going, refused, shown as tellShown } from "../../platform/telemetry/timing-watch";
+import { going, refused, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../../components/skeleton-reveal";
 import { getLiveFile, listLiveFiles, notifyLiveFilesChanged, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../../files/livefile/records";
 import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
@@ -115,6 +115,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [timing, setTiming] = useState<OpenTiming | null>(null);
+  const stages = useRef<OpenStages>({});
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const [access, setAccess] = useState<AccessProblem | null>(null);
   /** Starts an app a link brought, for a press in Alto (launch). */
@@ -231,9 +232,10 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     const reread = () => void (appId && getApp(appId).then((a) => !cancelled && keep(a)));
     /** No file of this id was here for the person as it was read: it may be theirs once it is read who is signed in (records.ts shownHere). */
     let none = false;
-    const read = () => void readPaneRecord(id)
+    const read = (reading = performance.now()) => void readPaneRecord(id)
       .then(async ({ liveFile: g, installed: raw, grants: initialGrants }) => {
         if (cancelled) return;
+        const record = performance.now();
         none = !g;
         if (!g) return keep(undefined);
         appId = g.app;
@@ -250,6 +252,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         if (cancelled) return;
         const onNetwork = await fileOnLocalNetwork(g.actor);
         if (cancelled) return;
+        stages.current = { reading, record, prepared: performance.now() };
         setFileNetwork(onNetwork);
         setLiveFile(g);
         if (base) setInstalled(base);
@@ -443,6 +446,8 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       if (isShowing.current) settle();
       return promise;
     };
+    const opening: OpenStages = { ...stages.current, launch: performance.now() };
+    stages.current = opening;
     const stop = launch(
       iframe,
       app,
@@ -453,6 +458,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         },
         onAppLoaded: (t) => {
           ran = true;
+          opening.path = t.path;
           setTiming(t);
           setLoaded(true);
         },
@@ -579,7 +585,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   useEffect(() => {
     if (!routed) return;
     if (error || app === null || covered) refused(id);
-    else if (loaded && opensAs) tellShown(id, { did: opensAs, ready: readyAt.current });
+    else if (loaded && opensAs) tellShown(id, { did: opensAs, ready: readyAt.current, stages: stages.current });
     else going(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, routed, loaded, error, covered, opensAs, app === null]);
