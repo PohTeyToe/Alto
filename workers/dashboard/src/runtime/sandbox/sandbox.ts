@@ -44,7 +44,7 @@ import { mayAct, RATE_LIMITED, isShellAction, type SheetGate } from "../../shell
 import { askInstead } from "../capabilities/ai-instead";
 import { identitySummary } from "../../../../../packages/app-bundle/src/swbn/verify";
 import { onThemeChanged, theme } from "../../shell/theme";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, READY_TIMEOUT_MS, type BootErrorData, type BootLoadedData, type FramePost, type SandboxFrameOptions } from "../../../../../packages/shell/src/sandbox-frame";
 import type { StoreBoot } from "../../apps/install/store-boot";
 import type { BlankError } from "../../../../sandbox/src/blank";
 import { ask as askKept, askKey, keep, keepKey } from "../../platform/storage/kept";
@@ -312,6 +312,7 @@ export function launch(
   /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
   const keeps = persist || picture;
   let installed: (() => void) | undefined;
+  let bootDeadline: ReturnType<typeof setTimeout> | undefined;
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one.
   const waiting = unpressed(app);
@@ -1181,6 +1182,7 @@ export function launch(
     // The shell's theme: a choice is the frame's; System, the device's, as the shell's color scheme takes "system".
     colorScheme: theme(),
     onBootReady: () => {
+      clearTimeout(bootDeadline);
       const gen = ++bootGen;
       void answerReady(gen);
     },
@@ -1309,6 +1311,12 @@ export function launch(
     try {
       await firstCopy(lock, wait.signal, async () => {
         if (wait.signal.aborted) return;
+        bootDeadline = setTimeout(() => {
+          stop();
+          if (!started || disposed) return;
+          frame.clear("about:blank");
+          void handleBootError({ code: "unavailable", message: "The app's boot page didn't answer. Open it again." });
+        }, READY_TIMEOUT_MS);
         const done = new Promise<void>((resolve) => {
           installed = resolve;
           wait.signal.addEventListener("abort", () => resolve(), { once: true });
@@ -1325,6 +1333,7 @@ export function launch(
       if (!wait.signal.aborted) throw error;
     } finally {
       installed = undefined;
+      clearTimeout(bootDeadline);
       clearTimeout(timer);
       abort.signal.removeEventListener("abort", stop);
     }

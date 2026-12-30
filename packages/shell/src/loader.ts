@@ -52,7 +52,7 @@ import { type Release } from "../../app-bundle/src/swbn/release.ts";
 import { readBundleMeta } from "./bundle-meta.ts";
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "./color-scheme.ts";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "./sandbox-frame.ts";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, READY_TIMEOUT_MS } from "./sandbox-frame.ts";
 
 export { EmbedError, type TrustStore } from "./copies.ts";
 
@@ -441,8 +441,6 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
   }
 }
 
-/** How long the boot page has to say it is ready. */
-const READY_TIMEOUT_MS = 15_000;
 /** After its page's load, how long the frame waits for the page's first paint (alto:painted) before showing anyway. */
 const PAINT_WAIT_MS = 1_500;
 /** After its page's load, how long alto.delayShow() holds keep the frame hidden at most. */

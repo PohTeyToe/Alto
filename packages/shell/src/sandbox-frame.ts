@@ -46,6 +46,9 @@ export function directOpenUrl(origin: string, bundleHash: string, path: string, 
 
 const warmedOrigins = new Set<string>();
 
+/** How long the boot page has to say it is ready. */
+export const READY_TIMEOUT_MS = 15_000;
+
 /**
  * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the browser's subframe socket partition.
  * Because `*.auiusercontent.com` is on the Public Suffix List, each `<label>.apps.auiusercontent.com` is its own site,
