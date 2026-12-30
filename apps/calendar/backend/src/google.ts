@@ -43,7 +43,7 @@ function toEvent(e: Record<string, any>): CalendarEvent {
     end: String(e.end?.dateTime ?? e.end?.date ?? ""),
     allDay,
     ...(typeof e.location === "string" && { location: e.location }),
-    ...(typeof e.description === "string" && { description: e.description.slice(0, 4000) }),
+    ...(typeof e.description === "string" && { description: e.description.length > 4000 ? `${e.description.slice(0, 4000)}…\n(The rest is in Google Calendar.)` : e.description }),
     ...(typeof e.htmlLink === "string" && e.htmlLink.startsWith("https://") && { link: e.htmlLink }),
   };
 }
