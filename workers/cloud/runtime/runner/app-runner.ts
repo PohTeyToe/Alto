@@ -326,7 +326,7 @@ export class AppRunner extends DurableObject<Env> {
     charge: () => this.#budget.charge(),
     meta: () => this.#meta(),
     running: () => this.#running(),
-    ticket: (id) => this.#callerTickets.get(id),
+    ticket: (id) => this.#liveTicket(id),
     id: (meta) => this.#id(meta),
     runner: (app, target) => appRunner(this.ctx.exports, app, target),
   });
@@ -4593,6 +4593,11 @@ export class AppRunner extends DurableObject<Env> {
     return ticket;
   }
 
+  #liveTicket(id: string): CallerTicket | undefined {
+    const held = this.#callerTickets.get(id);
+    return !held || held.exp < Date.now() ? undefined : held;
+  }
+
   platformFileFetch(ticket: unknown, file: unknown, path: unknown, init: unknown): Promise<Response | { refused: string; message: string }> {
     return this.#callerLinks.fileFetch(ticket, file, path, init);
   }
@@ -4733,8 +4738,8 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta();
     const declared = this.#running()?.connections;
     if (!meta || !declared) return refused("not-declared", "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
-    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
-    if (!held || held.exp < Date.now()) return refused("no-caller");
+    const held = typeof ticket === "string" ? this.#liveTicket(ticket) : undefined;
+    if (!held) return refused("no-caller");
     const liveWorker = this.#id(meta);
     const account = (user: string) => this.#connectionsAccount(user);
     const i = (input ?? {}) as { id?: unknown; request?: unknown };
@@ -4776,8 +4781,8 @@ export class AppRunner extends DurableObject<Env> {
     this.#budget.charge();
     const meta = this.#meta();
     if (!meta || !this.#isMint(meta.app) || name !== "mint") return { refused: { code: "no-service", message: "This host offers no such service." } };
-    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
-    if (!held || held.exp < Date.now()) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
+    const held = typeof ticket === "string" ? this.#liveTicket(ticket) : undefined;
+    if (!held) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
     // Mint acts on the person's whole store: an agent's grant on this file, or a session's relay, reaches none of it.
     if (held.agent) return { refused: { code: "agent-grant", message: "Mint acts only for the person themselves, never for an agent on their file." } };
     const p = (payload ?? {}) as { op?: unknown; input?: unknown };

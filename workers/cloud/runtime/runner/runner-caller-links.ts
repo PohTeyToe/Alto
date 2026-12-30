@@ -44,7 +44,7 @@ export class RunnerCallerLinks {
     const running = this.#deps.running();
     if (!meta || !running || !declares(running.apis, "file-fetch")) return refused("not-declared", notDeclared("file-fetch"));
     const held = typeof ticket === "string" ? this.#deps.ticket(ticket) : undefined;
-    if (!held || held.exp < Date.now()) {
+    if (!held) {
       return refused(
         "no-caller",
         "A file calls another only as the person whose request it is answering: a schedule, a webhook, the open web, a WebSocket's later messages and code still running after the answer have none.",
