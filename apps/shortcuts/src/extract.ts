@@ -194,7 +194,9 @@ const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStar
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d[ \u00a0\u202f](?!\d{4}-\d{2}-\d{2})(?:\d{3}[ \u00a0\u202f-])?\d{4}`;
-const numberEnd = String.raw`(?:[.,:/\u2044'’\u2010\u2011–-]${digit}+|[\u00a0\u202f](?!${areaCode})\d{3}${groupEnd})*${numberSuffix}`;
+// The fraction belongs to the range in “1–2 1/2”, but follows the date in “2026-02-12 1/2”.
+const mixedRangeEnd = String.raw`[–-](?<!\d-\d{1,2}-)${mixed}`;
+const numberEnd = String.raw`(?:${mixedRangeEnd}|[.,:/\u2044'’\u2010\u2011–-]${digit}+|[\u00a0\u202f](?!${areaCode})\d{3}${groupEnd})*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
 const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[+−-]?`;
 const currencySuffix = String.raw`[ \u00a0\u202f]?\p{Sc}(?!\d)`;
