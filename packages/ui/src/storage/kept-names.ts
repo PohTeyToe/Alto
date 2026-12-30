@@ -16,7 +16,7 @@ export const UNSENT = "unsent:";
 export const UNSENT_MS = 24 * 3600_000;
 /**
  * After who a person is (OWN and they), before a file's LiveWorker and a place: the commands a page sent that its file hasn't
- * answered (@alto-os/sdk/statewire's unstable_keepUnsent), as `{ at, waits, value }`. `waits`: how many of them, with the
+ * answered (packages/sdk/src/statewire/keep-unsent.ts), as `{ at, waits, value }`. `waits`: how many of them, with the
  * refusals nobody has been told of yet. Kept as long as UNSENT_MS.
  */
 export const UNSENT_COMMANDS = "unsent-commands:";

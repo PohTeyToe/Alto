@@ -62,7 +62,7 @@ export interface InstalledApp {
   sandbox?: SandboxState;
   /**
    * The people for whom a page of it keeps here the commands a file of theirs hasn't answered (alto:keeps-unsent,
-   * @alto-os/sdk/statewire's unstable_keepUnsent), each with when a page last said so. Alto asks the app's erase page about
+   * packages/sdk/src/statewire/keep-unsent.ts), each with when a page last said so. Alto asks the app's erase page about
    * their files before they sign out (files/drafts/local-drafts.ts), and about no other app's. A note goes once what the
    * app kept for them is erased, unless a page said so again since that sign-out: as for what is kept, what is newer stays.
    * An id alone is a note from before they had a time (Dec 30, 2026): it stays until a page says so again, so that person

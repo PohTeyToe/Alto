@@ -56,8 +56,7 @@ addEventListener("message", (event) => {
 
 /**
  * Those of `files` that a page kept something of here that its file doesn't have: what it did while the file was still to be
- * made (alto-ui/begun), by the file's id, and the commands its file never answered (@alto-os/sdk/statewire's
- * unstable_keepUnsent), by its LiveWorker's, of any person: all of theirs goes as one signs out. What nothing reads any more
+ * made (alto-ui/begun), by the file's id, and the commands its file never answered (packages/sdk/src/statewire/keep-unsent.ts), by its LiveWorker's, of any person: all of theirs goes as one signs out. What nothing reads any more
  * (UNSENT_MS) isn't kept.
  */
 function unsentOf(files: unknown): string[] {

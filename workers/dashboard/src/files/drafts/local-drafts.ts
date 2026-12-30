@@ -42,7 +42,7 @@ async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
 const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted || !!g.unmade);
 /**
  * A file of theirs on a host, of an app whose pages said that they keep here the commands a file of this person's never
- * answered (the app's `keepsUnsent`: @alto-os/sdk/statewire's unstable_keepUnsent). It doesn't say which file: any may be it.
+ * answered (the app's `keepsUnsent`: packages/sdk/src/statewire/keep-unsent.ts). It doesn't say which file: any may be it.
  */
 const mayKeep = (user: string, apps: readonly Pick<InstalledApp, "id" | "keepsUnsent">[]) => (g: LiveFile) => g.of === user && !!g.actor && apps.some((a) => a.id === g.app && keepsUnsentFor(a, user));
 
