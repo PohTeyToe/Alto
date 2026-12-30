@@ -2,7 +2,7 @@ import { Component, StrictMode, Suspense, lazy, use, useLayoutEffect, type React
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { Layout } from "./layout";
-import { AppRoute } from "./pages/app-view";
+import { AppRoute } from "./shell/tabs/app-route";
 import { Dashboard } from "./pages/dashboard";
 import { startUpdateChecks } from "./apps/updates/schedule";
 import { startOverForNextPerson } from "./account/identity/next-person";

@@ -60,7 +60,7 @@ import { accountNow, guestOf, useAccount } from "./account/session";
 import { useBrought } from "./apps/records/brought";
 import { isBrowseApp, isExploreApp } from "./apps/catalog/public-apps";
 import { storeRole } from "./apps/catalog/store-role";
-import { AppHost } from "./pages/app-view";
+import { AppHost } from "./shell/tabs/app-host";
 import { markOpened } from "./files/opening/pane-record";
 import { activeAppId } from "./shell/tabs/navigation/addresses";
 import { withParam } from "./shell/tabs/navigation/location";
