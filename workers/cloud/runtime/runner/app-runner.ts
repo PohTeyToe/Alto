@@ -2639,6 +2639,7 @@ export class AppRunner extends DurableObject<Env> {
         }
         this.#attached = true;
         this.#limitsHeard(this.#limits(info));
+        this.#sayLimits();
         this.#budget.reset();
       })();
       const done = () => {
@@ -2933,6 +2934,8 @@ export class AppRunner extends DurableObject<Env> {
     if (this.#limitsTimer !== undefined || this.#limits() === (this.#kv.get("limits-heard") ?? this.#limits({}))) return;
     this.#limitsTimer = setTimeout(() => {
       this.#limitsTimer = undefined;
+      // Ended meanwhile: its next attach says them.
+      if (!this.#attached) return;
       const [limits, full, most] = [this.#limits(), this.#kv.get<string>("stored-full"), this.#kv.get<number>("guest-most")];
       this.#withFacet(async (facet) => {
         await facet.__altoFull(full);

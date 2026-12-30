@@ -264,23 +264,39 @@ function wrap(Base, name) {
      */
     #whenAttached(go) {
       const state = this.#state;
-      if (!state.attaching) {
-        if (!state.attacher || (!this.#unattached() && DATE_NOW() - state.asked < ASK_MS)) return go();
-        state.attaching = this.#askAttach();
-      }
-      return this.#after(state.attaching, go);
+      if (!state.attaching && (!state.attacher || (!this.#unattached() && DATE_NOW() - state.asked < ASK_MS))) return go();
+      return new PROMISE((done, failed) => {
+        const ask = !state.attaching;
+        if (ask) state.attaching = [];
+        push(state.attaching, (may) => {
+          try {
+            done(may === false ? undefined : go());
+          } catch (e) {
+            failed(e);
+          }
+        });
+        if (ask) this.#askAttach();
+      });
     }
-    async #after(attaching, go) {
-      return (await attaching) === false ? undefined : go();
+    async #after(answer, go) {
+      return (await answer) === false ? undefined : go();
     }
-    async #askAttach() {
+    /** The answer is read with the RPC's own then and handed on by plain calls: what an app does to promises changes nothing of it. */
+    #askAttach() {
+      const state = this.#state;
+      const answered = (may) => {
+        const waiting = state.attaching;
+        state.attaching = null;
+        for (let i = 0; i < waiting.length; i++) waiting[i](may);
+      };
+      const asked = (may) => {
+        if (may !== false) state.asked = DATE_NOW();
+        answered(may);
+      };
       try {
-        const may = await this.#state.attacher.attach();
-        if (may !== false) this.#state.asked = DATE_NOW();
-        return may;
+        apply(RPC_THEN, state.attacher.attach(), [asked, () => answered()]);
       } catch {
-      } finally {
-        this.#state.attaching = null;
+        answered();
       }
     }
     /**
