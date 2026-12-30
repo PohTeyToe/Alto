@@ -435,9 +435,10 @@ export class AppRunner extends DurableObject<Env> {
   async #userOf(id: unknown): Promise<string | undefined> {
     if (typeof id !== "string") return undefined;
     const g = this.#grants();
-    const users = [...new Set([g.owner, ...Object.keys(g.grants), ...Object.keys(this.#ever())])];
+    const users = [g.owner, ...Object.keys(g.grants), ...Object.keys(this.#ever())];
     const ids = await this.#idsOf(users);
-    return users.find((u) => ids[u] === id.trim());
+    const target = id.trim();
+    return users.find((u) => ids[u] === target);
   }
 
   /** Which of `users` said yes to this app knowing who they are (people.ts); kept here once they have. */
