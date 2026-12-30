@@ -84,6 +84,7 @@ import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
 import { RunnerNoSignIn } from "./runner-no-sign-in";
 import { RunnerFork } from "./runner-fork";
+import { RunnerForkBlobs } from "./runner-fork-blobs";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
@@ -2189,46 +2190,18 @@ export class AppRunner extends DurableObject<Env> {
     return blobs.list({ after, limit }).map((info) => ({ ...info, first: blobs.partName(info, 0) }));
   }
 
-  /**
-   * Copies up to `budget` parts of the blobs of the file this fork is of, from where the last call stopped: each
-   * blob's parts, then its row. A blob that went from that file meanwhile is left out. `done` once none is left.
-   */
-  async platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
-    const meta = this.#forking(from);
-    if (!meta) return null;
-    // The file this is a fork of, as the forking runner named it: mapped, as any DID this runner is handed.
-    const file = { ...from, app: await storageDid(this.ctx.exports, from.app) };
-    const source = this.#runner(file);
-    const theirs = r2Objects(this.env.BLOBS, await sha256Hex(new TextEncoder().encode(instanceName(file.app, file))));
-    const mine = await this.#blobs();
-    let { after, part = 0 } = meta.forking!.blobs ?? {};
-    const keep = () => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part } : {}) } } });
-    for (;;) {
-      const page: (BlobInfo & { first?: string })[] = await source.platformForkBlobIndex(after, 50);
-      if (!page.length) return { done: true };
-      for (const info of page) {
-        let gone = false;
-        for (; part < info.parts; part++) {
-          if (budget-- <= 0) {
-            keep();
-            return { done: false };
-          }
-          const bytes = await theirs.get(part === 0 && info.first ? info.first : `${info.key}/${part}`);
-          if (!bytes) {
-            gone = true;
-            break;
-          }
-          // Given up meanwhile (#purge).
-          if (!this.#forking(from) || this.#meta()!.purging) return null;
-          await mine.adoptPart(info.key, part, bytes);
-        }
-        if (gone) await mine.dropParts(info.key, part);
-        else mine.adopt(info);
-        after = { at: info.at, key: info.key };
-        part = 0;
-        keep();
-      }
-    }
+  readonly #forkBlobs = new RunnerForkBlobs({
+    forking: (from) => this.#forking(from),
+    storageDid: (did) => storageDid(this.ctx.exports, did),
+    source: (file) => this.#runner(file),
+    bucket: () => this.env.BLOBS,
+    blobs: () => this.#blobs(),
+    keep: (meta, after, part) => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part } : {}) } } }),
+    purging: () => this.#meta()!.purging,
+  });
+
+  platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
+    return this.#forkBlobs.copy(from, budget);
   }
 
   /**
