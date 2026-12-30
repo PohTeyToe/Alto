@@ -54,13 +54,13 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `alto.LanguageModel`: a tool call cut off at the output limit, before its input was complete, doesn't run any more. It ran
   with `{}` as its input. Now the model is told to send it again with less in it, and `stopWhen` finds it in `calls` with an
   `error`. The answer's other calls run as before.
-- Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
+- Install `statewire` 0.38.7 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
   leave one there twice and lose another. An element of a list that has moved or gone can't be written to any more: read
   it again after changing the list. Pages and hosts on 0.38.1 and 0.38.3 work with each other.
 - `cloudTransport`: what was sent before the connection stopped ("Disconnected") isn't given up any more. It goes out once
   connected again, each command once, and its promise stays open until then, so say on the page that it is disconnected.
   Turn it off with `keepCommandsOnStop: false` where a command sets a whole text that somebody else may have changed
-  meanwhile. It needs a statewire after 0.38.5: until then such a command fails with "lost", as before.
+  meanwhile. It needs a statewire after 0.38.5, as 0.38.7 is: until then such a command fails with "lost", as before.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
   outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
 - `alto()` and `withAlto`: a comment that names an Alto API is no call of it any more. The build added the API to the
