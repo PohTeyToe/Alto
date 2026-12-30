@@ -11,7 +11,7 @@ import { OPEN_SETTINGS } from "../shell/settings/open";
 export const OPEN_HERE = "alto:mini-open";
 export const openHere = (id: string) => void window.dispatchEvent(new CustomEvent(OPEN_HERE, { detail: id }));
 
-const HELD = [SAY, SAY_WHILE, OPEN_SHARE, OPEN_SETTINGS];
+const HELD = [SAY_WHILE, OPEN_SHARE, OPEN_SETTINGS];
 let state = { any: false, menu: false };
 let held: Event[] = [];
 let taken = false;
@@ -41,6 +41,8 @@ export function watchWanted(): void {
   onAnyPrompt(asked);
   onPicks(asked);
   onAllow(asked);
+  // Its words wait where they were said (say.ts takeUnheard): only the dialogs are fetched for them.
+  window.addEventListener(SAY, () => set({ any: true }));
   for (const type of HELD)
     window.addEventListener(type, (e) => {
       if (taken) return;

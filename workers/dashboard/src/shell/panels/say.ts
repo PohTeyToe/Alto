@@ -2,7 +2,7 @@
 export const SAY = "alto:say";
 
 type Word = { text: string; problem: boolean };
-/** The last one nobody heard: said as the page starts, before its toasts are there (said.tsx), which take it as they come. */
+/** The last one nobody heard: said as the page starts, before its toasts are there (said.tsx), which take it as they come. The one place that holds it, for an app by itself too (mini/wanted.ts). */
 let unheard: Word | undefined;
 export const takeUnheard = (): Word | undefined => {
   const it = unheard;
