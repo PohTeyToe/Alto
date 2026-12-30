@@ -12,6 +12,7 @@ import {
   type DbatSql,
   type Deployed,
 } from "./kit.ts";
+import type { FileLog } from "./log.ts";
 import { signInRecords } from "./signin-records.ts";
 import { SQLITE_BUSY, diskFull, openingFailed, transaction } from "./sqlite.ts";
 import { MIN_PAGE_BYTES, checkBeforeOpen, checkPages } from "./sqlite-pages.ts";
@@ -52,7 +53,6 @@ const REPORTS_PER_APP = 200;
 const STORE_LOCK_MS = 1_000;
 
 export type Store = ReturnType<typeof openStore>;
-type FileLog = (id: string, line: string) => void;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 

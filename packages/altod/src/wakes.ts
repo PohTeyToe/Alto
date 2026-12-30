@@ -2,6 +2,7 @@
 // its host.sqlite (the kit's Schedules, via schedulesIn), and altod reads the next one's time from there at start. So nothing
 // here is on disk, and no second record can disagree with the file's.
 import { SCHEDULE_LIMITS } from "./kit.ts";
+import type { FileLog } from "./log.ts";
 
 /** The longest wait before the clock is read again: a timer stands still while the computer sleeps, and one set for more than 24 days fires at once. */
 const CHECK_MS = 10_000;
@@ -45,7 +46,7 @@ export function createWakes(o: {
   wake: (id: string) => Promise<NotWoken | undefined>;
   log: (line: string) => void;
   /** Logs a reason an app may have written: its onUpgrade's error, or why its module doesn't load. */
-  scheduleError: (id: string, line: string) => void;
+  scheduleError: FileLog;
 }) {
   // A read can wait alongside an existing wake. The wake may come first, or the kit may read the same
   // time and skip setting it again. A file still runs only one read or wake at a time.

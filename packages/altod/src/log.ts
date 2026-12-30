@@ -1,3 +1,5 @@
+export type FileLog = (id: string, line: string) => void;
+
 /** What this log takes of the lines each file's app prints and its boxes' errors, of each file's schedule errors, and of each app's page errors, in LOG_MS from the first. */
 const LOG_BYTES = 256 * 1024;
 /** The most of one such line, in characters: what Pinboard's sandbox cuts a printed line to. */

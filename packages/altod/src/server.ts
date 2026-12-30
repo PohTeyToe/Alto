@@ -48,7 +48,7 @@ import {
   withAppCors,
   type DbatClaims,
 } from "./kit.ts";
-import { createAppLog, printable, printableError } from "./log.ts";
+import { createAppLog, printable, printableError, type FileLog } from "./log.ts";
 import { AUTHORIZE_PATH, DEVICE_PATH, statusPage } from "./pages.ts";
 import { createSessions } from "./session.ts";
 import { createSignIn, type Authorized } from "./signin.ts";
@@ -80,7 +80,7 @@ interface AltodOptions {
   now?: () => number;
   /** The most files whose boxes run at once; past it a call to another file stops the one idle longest, or gets 503 host-busy when none is idle. */
   maxBoxes?: number;
-  onLog?: (file: string, line: string) => void;
+  onLog?: FileLog;
   log?: (line: string) => void;
 }
 

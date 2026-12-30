@@ -40,6 +40,7 @@ import {
   settleBuild,
 } from "./file-database.ts";
 import { AGENT_HEADER, REFUSAL_HEADER } from "./http.ts";
+import type { FileLog } from "./log.ts";
 import { noRoomToOpen } from "./sqlite.ts";
 import type { FileRow, Store } from "./store.ts";
 import {
@@ -81,11 +82,11 @@ export interface FilesOptions {
   storageBytes: number;
   lookup?: Lookup;
   /** altod's own lines about a file. */
-  onLog?: (file: string, line: string) => void;
+  onLog?: FileLog;
   /** Each line the file's app prints, and each error of its box (boxLog). */
-  onAppLog?: (file: string, line: string) => void;
+  onAppLog?: FileLog;
   /** Each try of a schedule that failed, with the app's error. */
-  onScheduleError?: (file: string, line: string) => void;
+  onScheduleError?: FileLog;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
   /** A wake began, its box started: the next one comes no sooner than the wake gap after it, even if this one fails. */
