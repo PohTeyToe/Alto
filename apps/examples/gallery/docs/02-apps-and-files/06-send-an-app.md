@@ -20,7 +20,7 @@ Both downloads contain code your friend can read and pass on. Check for private 
 
 ## Send a later change
 
-Editing the draft leaves your friend’s copy alone. Use the **original draft**, choose **Update home screen app** and send a fresh download. Have them open the new file the same way. Alto recognizes it as an update. Test a visible change together, such as a new **Undo** button. If you delete the draft, you can’t update the app any more for anyone who has it, unless you [saved its release key](#update-from-another-computer).
+Editing the draft leaves your friend’s copy alone. Use the **original draft**, choose **Update home screen app** and send a fresh download. Have them open the new file the same way. Alto recognizes it as an update. Test a visible change together, such as a new **Undo** button. If you delete the draft, you can’t update the copies you sent as a file any more, unless you [saved its release key](#update-from-another-computer). A public page stays yours: you can [publish to it again from any browser](../05-building-apps/02-publish-an-app.md#update-the-page-from-another-browser).
 
 If your friend wants to change the code too, send both downloads. They can keep your app alongside their own version. Your updates reach only your app. Changes to their code stay in theirs.
 

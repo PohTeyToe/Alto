@@ -7,7 +7,7 @@ import { LIVE_FILES, META, HOME_HIDDEN, committed, req, store } from "../../plat
 import { setPinned } from "../../shell/sidebar/pinned";
 import { CHAT_ENTRY, mayListFiles } from "../../apps/catalog/public-apps";
 import { canPublish } from "../../apps/catalog/publisher";
-import { publishedHere, publishing } from "../../developer/publishing";
+import { pagesUp } from "../../developer/publishing";
 import { keyState } from "../../apps/install/signing";
 import { type LiveFile, invalidateLiveFilesCache, notifyLiveFilesChanged, allLiveFiles, listLiveFiles, getLiveFile, liveFilesOf } from "./records";
 import { noteRemoved } from "./removal-log";
@@ -73,17 +73,19 @@ export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: st
   const role = !assistant ? "" : now!.own ? " Ask Alto adds it again." : ` ${assistant.name} is your ${ROLE_WORD}. After this, ${CHAT_ENTRY.name} is.`;
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
   const everywhere = accountNow().status === "signed-in" ? ` ${apps.length === 1 ? "It leaves" : "They leave"} Home on all your devices.` : "";
+  const up = await pagesUp(apps);
   // Alone, one has nothing here but its view of them.
   const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
-  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await lastUpdates(apps)) + (await publicPages(apps)) + role, action: "Remove", local };
+  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await lastUpdates(apps, up)) + publicPages(apps, up) + role, action: "Remove", local };
 }
 
 /**
  * Which of `apps`, made here, can't be updated any more once their key goes with them. While the app is here its key is,
  * so its author can still go on in a new draft: by saving the key, or, one that can't be saved, from the app's source ZIP
  * (release-key.ts keyHere), which a fork from Home never had. While a draft has the key, removing the app ends nothing.
+ * One with a public page (`up`) loses only the copies sent as a file: the page is its account's (publish-dialog.tsx).
  */
-async function lastUpdates(apps: AppSummary[]): Promise<string> {
+async function lastUpdates(apps: AppSummary[], up: AppSummary[]): Promise<string> {
   const ends = await Promise.all(
     apps.map(async (a) => {
       if (!canPublish(a) || !a.signedHere || !(await keysOf(a)).includes(a.signedHere)) return undefined;
@@ -91,22 +93,20 @@ async function lastUpdates(apps: AppSummary[]): Promise<string> {
       return state === "savable" || (state === "fixed" && a.source?.kind !== "fork") ? state : undefined;
     }),
   );
-  const names = apps.filter((_, i) => ends[i]).map((a) => a.name);
-  if (!names.length) return "";
+  const ending = apps.filter((_, i) => ends[i]);
   const saved = ends.includes("fixed") ? "" : ", unless you have saved the release key as a file";
-  return ` After this, you can't update ${apps.length === 1 ? "it" : new Intl.ListFormat("en", { type: "disjunction" }).format(names)} any more for anyone who has it${saved}.`;
+  const said = (some: AppSummary[]) => (apps.length === 1 ? "it" : new Intl.ListFormat("en", { type: "disjunction" }).format(some.map((a) => a.name)));
+  const all = ending.filter((a) => !up.includes(a));
+  const files = ending.filter((a) => up.includes(a));
+  return (all.length ? ` After this, you can't update ${said(all)} any more for anyone who has it${saved}.` : "") + (files.length ? ` After this, you can't update copies of ${said(files)} that you sent as a file${saved}.` : "");
 }
 
-/** Which of `apps` keep a public page of this person's (developer/publish-dialog.tsx), and how to take it down first. Nothing where the cloud doesn't say soon. */
-async function publicPages(apps: AppSummary[]): Promise<string> {
-  const published = apps.filter((a) => a.publishedAs?.length || a.publishing);
-  if (!published.length || accountNow().status !== "signed-in") return "";
-  const now = await Promise.race([publishing().catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, 3_000))]);
-  const up = published.filter((a) => now && publishedHere(now.apps, a)?.page);
+/** Which of `apps` keep a public page of this person's (`up`), that it can be published to again, and how to take it down first. */
+function publicPages(apps: AppSummary[], up: AppSummary[]): string {
   if (!up.length) return "";
-  const stays = up.length > 1 ? `The public pages of ${new Intl.ListFormat("en").format(up.map((a) => a.name))} stay up.` : `${apps.length > 1 ? `${up[0]!.name}'s` : "Its"} public page stays up.`;
+  const stays = up.length > 1 ? `The public pages of ${new Intl.ListFormat("en").format(up.map((a) => a.name))} stay up` : `${apps.length > 1 ? `${up[0]!.name}'s` : "Its"} public page stays up`;
   // One whose file was opened again since is published still, but has no Publish….
-  return ` ${stays}${up.every(canPublish) ? ` To take ${up.length > 1 ? "one" : "it"} down, choose Publish… in its menu on Home before you remove it.` : ""}`;
+  return ` ${stays}, and your account can publish to ${up.length > 1 ? "them" : "it"} again from any browser.${up.every(canPublish) ? ` To take ${up.length > 1 ? "one" : "it"} down, choose Publish… in its menu on Home before you remove it.` : ""}`;
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();
