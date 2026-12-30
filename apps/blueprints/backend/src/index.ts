@@ -59,6 +59,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@alto-os/sdk/statewire";
 import { blueprintsHost, callerNow, eventOf, forAgent } from "./mcp";
 import { STATUSES, type Change, type Proposal, type Sql, type Status } from "./schema";
+import { Proposals } from "./proposals";
 import { Store, seenOf } from "./store";
 import { ID, Refusal, byOf, ruleText, titleOf } from "./validate";
 import { unified } from "./diff";
@@ -103,6 +104,7 @@ const reviewPath = /^\/reviews\/(\d{1,12})(?:\/(answer|miss)|\/miss\/(m\d{1,6})\
 
 export class Blueprints extends DurableObject<Env> {
   #store: Store;
+  #proposals: Proposals;
   #reviews: Reviews;
   #changed = new Set<(change: Change) => void>();
   /** The file's MCP events: each change raises its own (eventOf), told by the host once it is up, kept before. */
@@ -122,6 +124,7 @@ export class Blueprints extends DurableObject<Env> {
         for (const l of this.#changed) l(change);
       },
     );
+    this.#proposals = new Proposals(this.#store, run);
     this.#reviews = new Reviews(this.#store, run);
   }
 
@@ -135,6 +138,7 @@ export class Blueprints extends DurableObject<Env> {
     this.#host ??= blueprintsHost(
       {
         store: this.#store,
+        proposals: this.#proposals,
         events: this.#events,
         onChange: (listener) => {
           this.#changed.add(listener);
@@ -171,6 +175,7 @@ export class Blueprints extends DurableObject<Env> {
 
   async #route(request: Request, url: URL, path: string, who: Who): Promise<Response> {
     const store = this.#store;
+    const proposals = this.#proposals;
     const method = request.method;
     const body = async () => {
       const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -191,7 +196,7 @@ export class Blueprints extends DurableObject<Env> {
     if (path === "/constraints" && method === "POST") {
       writer();
       const b = await body();
-      const r = store.constrain({ blueprint: b.blueprint, id: b.id, text: b.text, remove: b.remove, was: b.was, reason: b.reason, by: who.simon ? await this.#ownerName(who.user) : by(b), via: who.via, owner: who.simon });
+      const r = proposals.constrain({ blueprint: b.blueprint, id: b.id, text: b.text, remove: b.remove, was: b.was, reason: b.reason, by: who.simon ? await this.#ownerName(who.user) : by(b), via: who.via, owner: who.simon });
       return r.proposal ? json({ proposal: summary(r.proposal) }, 201) : json({ constraint: r.constraint ?? null });
     }
     if (path === "/changes" && method === "GET") {
@@ -233,7 +238,7 @@ export class Blueprints extends DurableObject<Env> {
     if (path === "/edits" && method === "POST") {
       writer();
       const b = await body();
-      const p = store.edit({ blueprint: b.blueprint, kind: b.kind, text: b.text, reason: b.reason, base: b.base, by: by(b), via: who.via });
+      const p = proposals.edit({ blueprint: b.blueprint, kind: b.kind, text: b.text, reason: b.reason, base: b.base, by: by(b), via: who.via });
       return json({ proposal: summary(p) }, 201);
     }
 
@@ -244,7 +249,7 @@ export class Blueprints extends DurableObject<Env> {
         if (method !== "POST") return fail(405, "method", "POST.");
         writer();
         const b = await body();
-        const r = store.remove(id, { version: b.version, reason: b.reason, by: who.simon ? await this.#ownerName(who.user) : by(b), via: who.via, owner: who.simon });
+        const r = proposals.remove(id, { version: b.version, reason: b.reason, by: who.simon ? await this.#ownerName(who.user) : by(b), via: who.via, owner: who.simon });
         return r.proposal ? json({ proposal: summary(r.proposal) }, 201) : json({ version: r.version });
       }
       if (bp[2] === "restore") {
@@ -302,18 +307,18 @@ export class Blueprints extends DurableObject<Env> {
       const b = await body();
       if (action === "revise" || action === "reply" || action === "withdraw") {
         writer();
-        if (action === "revise") return json({ proposal: summary(store.revise(id, { text: b.text, reason: b.reason, base: b.base, by: by(b) })) });
-        if (action === "reply") return json({ note: store.reply(id, { text: b.text, by: by(b) }) });
-        return json({ proposal: summary(store.withdraw(id, by(b))) });
+        if (action === "revise") return json({ proposal: summary(proposals.revise(id, { text: b.text, reason: b.reason, base: b.base, by: by(b) })) });
+        if (action === "reply") return json({ note: proposals.reply(id, { text: b.text, by: by(b) }) });
+        return json({ proposal: summary(proposals.withdraw(id, by(b))) });
       }
       simon();
       const name = await this.#ownerName(who.user);
       if (action === "acknowledge") {
-        const { proposal, version, constraint } = store.acknowledge(id, b.revision, name, { current: b.current, rule: b.rule });
+        const { proposal, version, constraint } = proposals.acknowledge(id, b.revision, name, { current: b.current, rule: b.rule });
         return json({ proposal: summary(proposal), ...(version !== undefined && { version }), ...(constraint && { constraint }) });
       }
-      if (action === "reject") return json({ proposal: summary(store.reject(id, { revision: b.revision, note: b.note, by: name })) });
-      return json({ proposal: summary(store.comment(id, { revision: b.revision, text: b.text, by: name })) });
+      if (action === "reject") return json({ proposal: summary(proposals.reject(id, { revision: b.revision, note: b.note, by: name })) });
+      return json({ proposal: summary(proposals.comment(id, { revision: b.revision, text: b.text, by: name })) });
     }
     return fail(404, "not-found", "Not found.");
   }
