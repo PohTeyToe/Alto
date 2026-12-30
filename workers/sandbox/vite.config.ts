@@ -3,13 +3,20 @@ import { resolve } from "node:path";
 import { build, defineConfig, type Connect, type Plugin } from "vite";
 import { altoUiFonts } from "alto-ui/vite";
 import { handleApi } from "./api.ts";
-import { sealedHost } from "./src/config.ts";
+import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, ERASE_PATH, sealedHost } from "./src/config.ts";
 import { seal } from "./src/sealed.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
 // gives each app its own origin locally.
 const root = import.meta.dirname;
+const bootFile = BOOT_PATH.slice(1);
+const asset = `${ASSETS_PREFIX.slice(1)}[name]-[hash]`;
+const assetNames = () => ({
+  entryFileNames: `${asset}.js`,
+  chunkFileNames: `${asset}.js`,
+  assetFileNames: `${asset}[extname]`,
+});
 
 /** Serves the worker's /__alto/ API (workers/sandbox/api.ts) locally too. */
 function sandboxApi(): Plugin {
@@ -70,9 +77,9 @@ function inlineBootPage(): Plugin {
             name: "alto-sandbox-inline-boot-script",
             enforce: "post",
             generateBundle(_, bundle) {
-              const page = bundle["__alto/boot.html"];
+              const page = bundle[bootFile];
               if (!page || page.type !== "asset" || typeof page.source !== "string") {
-                throw new Error("Expected __alto/boot.html in boot build.");
+                throw new Error(`Expected ${bootFile} in boot build.`);
               }
               let hash: string | undefined;
               page.source = page.source.replace(
@@ -81,7 +88,7 @@ function inlineBootPage(): Plugin {
                   const chunk = bundle[assetPath];
                   if (!chunk || chunk.type !== "chunk") return tag;
                   if (chunk.imports.length > 0 || chunk.dynamicImports.length > 0) {
-                    throw new Error(`Cannot inline ${assetPath} into __alto/boot.html: it imports other chunks (${[...chunk.imports, ...chunk.dynamicImports].join(", ")}).`);
+                    throw new Error(`Cannot inline ${assetPath} into ${bootFile}: it imports other chunks (${[...chunk.imports, ...chunk.dynamicImports].join(", ")}).`);
                   }
                   const code = chunk.code.replace(/<\/(script)/gi, "<\\/$1");
                   hash = `'sha256-${createHash("sha256").update(code, "utf8").digest("base64")}'`;
@@ -89,8 +96,8 @@ function inlineBootPage(): Plugin {
                   return `<script type="module">${code}</script>`;
                 },
               );
-              if (!hash) throw new Error("Could not find module script to inline in __alto/boot.html.");
-              this.emitFile({ type: "asset", fileName: "__alto/boot-hash.txt", source: hash });
+              if (!hash) throw new Error(`Could not find module script to inline in ${bootFile}.`);
+              this.emitFile({ type: "asset", fileName: BOOT_HASH_PATH.slice(1), source: hash });
             },
           },
         ],
@@ -99,12 +106,8 @@ function inlineBootPage(): Plugin {
           emptyOutDir: false,
           modulePreload: false,
           rolldownOptions: {
-            input: { boot: resolve(root, "__alto/boot.html") },
-            output: {
-              entryFileNames: "__alto/assets/[name]-[hash].js",
-              chunkFileNames: "__alto/assets/[name]-[hash].js",
-              assetFileNames: "__alto/assets/[name]-[hash][extname]",
-            },
+            input: { boot: resolve(root, bootFile) },
+            output: assetNames(),
           },
         },
       });
@@ -126,15 +129,11 @@ export default defineConfig({
       input: {
         index: resolve(root, "index.html"),
         // A copy on an app's old DID's origin handing its data to the new DID's copy (src/carry.ts, src/config.ts CARRY_PATH).
-        carry: resolve(root, "__alto/carry.html"),
+        carry: resolve(root, CARRY_PATH.slice(1)),
         // Erasing a copy without its boot page (src/erase-page.ts, src/config.ts ERASE_PATH).
-        erase: resolve(root, "__alto/erase.html"),
+        erase: resolve(root, ERASE_PATH.slice(1)),
       },
-      output: {
-        entryFileNames: "__alto/assets/[name]-[hash].js",
-        chunkFileNames: "__alto/assets/[name]-[hash].js",
-        assetFileNames: "__alto/assets/[name]-[hash][extname]",
-      },
+      output: assetNames(),
     },
   },
   preview: {
