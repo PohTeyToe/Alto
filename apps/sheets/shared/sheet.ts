@@ -1030,20 +1030,27 @@ const ARITY: Record<string, [number, number]> = {
 
 /**
  * The work one evaluate() does at most: a step for each cell a function reads in a range, and for each formula a
- * range holds when it works out what reads what. Past it, the formulas still to compute show #CALC!, so a sheet of
- * many big ranges can't keep the page or the LiveWorker busy. The same function over the same range (=SUM(A:F) in
- * every row) counts once: its result is kept for the rest of the run.
+ * range holds when it works out what reads what, and one for each 32 characters of the texts formulas take and
+ * criteria go through. Past it, the formulas still to compute show #CALC!, so a sheet of many big ranges or long texts
+ * can't keep the page or the LiveWorker busy. The same function over the same range (=SUM(A:F) in every row) counts
+ * once: its result is kept for the rest of the run. So is each text as criteria compare it (folded()).
  */
 export const MAX_WORK = 2_000_000;
 
 class Exhausted extends Error {}
 
-/** One evaluate(): each cell's value so far, where the cells are, the results kept, and the work done. */
-type Run = { at: (r: number, c: number) => Value; rows: Columns; kept: Map<string, Value>; work: number };
+/** One evaluate(): each cell's value so far, where the cells are, the results kept, the texts criteria read (folded()), the branch each IF takes (ifBranch()), and the work done. */
+type Run = { at: (r: number, c: number) => Value; rows: Columns; kept: Map<string, Value>; folded: Map<string, Folded>; branches: Map<Node[], Node>; work: number };
 
 function spend(run: Run, steps = 1) {
   run.work += steps;
   if (run.work > MAX_WORK) throw new Exhausted();
+}
+
+/** Counts going through `v` once, if it is text, and answers it. A short text costs nothing beside the step for its cell. */
+function counted<T extends Value>(v: T, run: Run): T {
+  if (typeof v === "string") spend(run, Math.floor(v.length / 32));
+  return v;
 }
 
 /** SUMIF's cells to add: as many as it looks in, from the top left of the ones it's given (as other spreadsheets do). */
@@ -1100,7 +1107,7 @@ export function evaluate(cells: Cells): Values {
     // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
     return input === undefined ? null : (known[i] = literal(input));
   };
-  const run: Run = { at: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), work: 0 };
+  const run: Run = { at: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), folded: new Map(), branches: new Map(), work: 0 };
 
   const rangeKey = (g: Range) => {
     const key = `:${g.r1},${g.c1},${g.r2},${g.c2}`;
@@ -1185,7 +1192,7 @@ export function evaluate(cells: Cells): Values {
     if (!(e instanceof Exhausted)) throw e;
     const stopped = new SheetError(
       "#CALC!",
-      `Sheets stopped calculating: this sheet's formulas read more than ${grouped(MAX_WORK, 0)} cells. Read smaller ranges (A2:A200, not A:A), or fewer.`,
+      `Sheets stopped calculating: this sheet's formulas read more than ${grouped(MAX_WORK, 0)} cells, or too much long text. Read smaller ranges (A2:A200, not A:A) or shorter texts, or fewer.`,
     );
     for (const key of formulas) if (!values.has(key)) settle(key, stopped);
   }
@@ -1283,10 +1290,10 @@ function scalar(n: Node, run: Run): Value {
     case "name":
       return new SheetError("#NAME?", `${n.v} isn't a function or a name a formula knows. Put text in quotes: "${n.v}".`);
     case "ref":
-      return run.at(n.r, n.c);
+      return counted(run.at(n.r, n.c), run);
     case "range":
       if (n.g.r2 >= MAX_ROWS || n.g.c2 >= MAX_COLS || n.g.r1 < 0) return offSheet(Math.max(n.g.r1, n.g.r2), Math.max(n.g.c1, n.g.c2));
-      if (n.g.r1 === n.g.r2 && n.g.c1 === n.g.c2) return run.at(n.g.r1, n.g.c1);
+      if (n.g.r1 === n.g.r2 && n.g.c1 === n.g.c2) return counted(run.at(n.g.r1, n.g.c1), run);
       return new SheetError("#VALUE!", `${rangeText(n.g)} is a range, where one value goes. Add it up with SUM(${rangeText(n.g)}), say.`);
     case "neg": {
       const v = toNumber(scalar(n.x, run));
@@ -1301,7 +1308,7 @@ function scalar(n: Node, run: Run): Value {
     case "call": {
       // Every cell it reads has its value by now (evaluate computes them first), so its result stands for the run.
       const key = keyOf(n);
-      if (key !== null && run.kept.has(key)) return run.kept.get(key)!;
+      if (key !== null && run.kept.has(key)) return counted(run.kept.get(key)!, run);
       const v = checkedResult(call(n.name, n.args, run));
       if (key !== null) run.kept.set(key, v);
       return v;
@@ -1525,10 +1532,14 @@ function pmt(rate: number, periods: number, pv: number, fv: number, early: boole
   return ((pv / scale) * (adjusted / Math.expm1(-power)) - (fv / scale) * (adjusted / growth)) * scale;
 }
 
+/** The branch an IF takes, worked out once a run: walk() asks for it, and so does each IF whose condition this one is in. */
 function ifBranch(args: Node[], run: Run): Node {
+  const had = run.branches.get(args);
+  if (had) return had;
   const test = toBool(scalar(args[0]!, run));
-  if (test instanceof SheetError) return { k: "err", v: test };
-  return test ? args[1]! : (args[2] ?? { k: "bool", v: false });
+  const branch: Node = test instanceof SheetError ? { k: "err", v: test } : test ? args[1]! : (args[2] ?? { k: "bool", v: false });
+  run.branches.set(args, branch);
+  return branch;
 }
 
 /** The longest criterion SUMIF and COUNTIF take, in characters, as in other spreadsheets. */
@@ -1562,14 +1573,20 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
     const pattern = /[*?~]/.test(text) ? wildcards(text) : undefined;
     const equal = (v: Value) => {
       if (typeof v !== "string") return false;
-      if (!pattern) return caseKey(v) === text;
-      const [matched, steps] = matches(pattern, v);
+      const cell = folded(v, run);
+      if (!pattern) return cell.key === text;
+      const [matched, steps] = matches(pattern, cell);
       spend(run, Math.ceil(steps / 32));
       return matched;
     };
     return op === "=" ? equal : (v) => !equal(v);
   }
-  return (v) => typeof v === "string" && v !== "" && holds(compare(v, operand));
+  const text = caseKey(operand);
+  return (v) => {
+    if (typeof v !== "string" || v === "") return false;
+    const { key } = folded(v, run);
+    return holds(key < text ? -1 : key > text ? 1 : 0);
+  };
 }
 
 /** Negative numbers distinguish the two wildcards from literal code points, even for ~* and ~?. */
@@ -1590,13 +1607,20 @@ function wildcards(text: string): number[] {
   return out;
 }
 
-/** Whether `text` matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
-function matches(pattern: number[], text: string): [boolean, number] {
-  const key = caseKey(text);
+/** A text as criteria compare it (caseKey), and where lowercasing changed its length, the width of each source character in `key`. */
+type Folded = { key: string; widths?: Uint8Array };
+
+/** `text` folded, once a run however many criteria read it. */
+function folded(text: string, run: Run): Folded {
+  let out = run.folded.get(text);
+  if (out) return out;
+  const key = caseKey(counted(text, run));
   // Lowercasing can expand one character (İ becomes i plus a dot). A wildcard can start only at a source character boundary.
-  let widths: Uint16Array | undefined;
+  let widths: Uint8Array | undefined;
   if (key.length !== text.length) {
-    widths = new Uint16Array(key.length);
+    // Character by character is slower than the pass counted above, and the widths are kept.
+    spend(run, Math.ceil(text.length / 2));
+    widths = new Uint8Array(key.length);
     let i = 0;
     for (const ch of text) {
       const width = caseKey(ch).length;
@@ -1604,6 +1628,13 @@ function matches(pattern: number[], text: string): [boolean, number] {
       i += width;
     }
   }
+  out = { key, widths };
+  run.folded.set(text, out);
+  return out;
+}
+
+/** Whether a text matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
+function matches(pattern: number[], { key, widths }: Folded): [boolean, number] {
   const widthAt = (i: number) => widths?.[i] ?? codePointWidth(key.codePointAt(i)!);
   let [t, p, star, back, steps] = [0, 0, -1, 0, 0];
   while (t < key.length) {

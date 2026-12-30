@@ -72,7 +72,7 @@ Functions include `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `SUMIF`, `COUNTIF`, `
 
 `=PMT(rate, payments, loan)` gives the payment each period, below zero because it is money out; a fourth argument is what is left at the end, and `1` as a fifth means payments at the start of each period. `=NPV(rate, B2:B6)` counts its first payment one period from now, so add what is paid today outside it: `=NPV(8%,B3:B7)+B2`. `=IRR(B2:B7)` needs at least one payment out and one in. Its search starts from its second argument, the guess (10% when left out). Where more than one rate fits, another guess can give another of them, and not always the nearest. If it finds none, it shows `#NUM!`. `NPV` and `IRR` read a range row by row and leave out text and empty cells.
 
-One calculation does at most 2,000,000 steps: one for each cell a function reads in a range, and one for each formula found in a range. After that, the formulas not yet calculated show `#CALC!`. A function over the same range, such as `=SUM(A:F)` in many cells, is calculated once and costs its range only once.
+One calculation does at most 2,000,000 steps: one for each cell a function reads in a range, one for each formula found in a range, and one for each 32 characters of the texts formulas take and criteria go through. After that, the formulas not yet calculated show `#CALC!`. A function over the same range, such as `=SUM(A:F)` in many cells, is calculated once and costs its range only once.
 
 The footer and `read` explain formula errors.
 
@@ -85,7 +85,7 @@ The footer and `read` explain formula errors.
 | `#NUM!` | A calculation outside the finite numeric range |
 | `#N/A` | The wrong number of arguments |
 | `#ERROR!` | Invalid syntax or a formula nested more than 256 levels deep |
-| `#CALC!` | The sheet's formulas read more than 2,000,000 cells in one calculation; read smaller ranges |
+| `#CALC!` | The sheet's formulas read more than 2,000,000 cells, or too much long text, in one calculation; read smaller ranges or shorter texts |
 
 ## File format and limits
 
