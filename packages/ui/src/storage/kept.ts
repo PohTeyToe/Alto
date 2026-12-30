@@ -12,17 +12,31 @@ const KEEP_DAYS = 30;
 
 /**
  * What this page kept or read, by key, for as long as it lives: storage that is blocked, full or cleared from outside takes
- * nothing from it. `timer`: it is written once that runs. `unwritten`: storage didn't take it.
+ * nothing from it. `timer`: it is written once that runs. `over`: storage didn't take it, and had this then (null: nothing).
  */
-const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; unwritten?: true }>();
-const waits = (own: { timer?: unknown; unwritten?: true }) => own.timer !== undefined || !!own.unwritten;
+const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTimeout>; over?: string | null }>();
+const waits = (own: { timer?: unknown; over?: string | null }) => own.timer !== undefined || own.over !== undefined;
 
-function write(key: string, value: unknown) {
+function stored(key: string) {
+  try {
+    return localStorage.getItem(KEPT + key);
+  } catch {
+    return null;
+  }
+}
+/** Another window wrote since storage didn't take this page's: that is newer, and stays. This page's stays in this page. */
+function overtaken(key: string, over: string | null | undefined) {
+  const now = over === undefined ? null : stored(key);
+  return now !== null && now !== over;
+}
+
+function write(key: string, value: unknown, over?: string | null) {
+  if (overtaken(key, over)) return void here.set(key, { value, over });
   try {
     localStorage.setItem(KEPT + key, JSON.stringify({ value, at: Date.now() }));
     here.set(key, { value });
   } catch {
-    here.set(key, { value, unwritten: true });
+    here.set(key, { value, over: over === undefined ? stored(key) : over });
   }
 }
 
@@ -44,9 +58,11 @@ export function kept<T>(key: string): T | undefined {
 
 /** Keeps `value` under `key`, a moment after the last call, or `now`, for what another tab must find; undefined drops it, at once. */
 export function keep(key: string, value: unknown, now?: "now") {
-  clearTimeout(here.get(key)?.timer);
+  const { timer, over } = here.get(key) ?? {};
+  clearTimeout(timer);
   here.delete(key);
   if (value === undefined) {
+    if (overtaken(key, over)) return;
     try {
       localStorage.removeItem(KEPT + key);
     } catch {
@@ -54,8 +70,8 @@ export function keep(key: string, value: unknown, now?: "now") {
     }
     return;
   }
-  if (now) return write(key, value);
-  here.set(key, { value, timer: setTimeout(() => write(key, value), WAIT_MS) });
+  if (now) return write(key, value, over);
+  here.set(key, { value, over, timer: setTimeout(() => write(key, value, over), WAIT_MS) });
 }
 
 /** The keys that start with `prefix` and have something kept under them, without it. */
@@ -83,7 +99,7 @@ function flush() {
   for (const [key, own] of here) {
     if (!waits(own)) continue;
     clearTimeout(own.timer);
-    write(key, own.value);
+    write(key, own.value, own.over);
   }
 }
 
