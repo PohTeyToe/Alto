@@ -4593,16 +4593,29 @@ export class AppRunner extends DurableObject<Env> {
     return this.ctx.exports.GithubAccount.getByName(user);
   }
 
+  #checkedConnections(meta?: Meta) {
+    const entries = Object.entries(this.#boundConnections());
+    const kept: [string, string][] = [];
+    const stale: string[] = [];
+    if (entries.length) {
+      const show = meta && meta.deleted === undefined;
+      const grants = this.#grants();
+      for (const entry of entries) {
+        const [id, user] = entry;
+        if (!canUseConnections(rolesOf(grants, user)[0] ?? null)) stale.push(id);
+        else if (show) kept.push(entry);
+      }
+    }
+    return { now: Object.fromEntries(kept), stale };
+  }
+
   /**
    * The bound connections the file may use now: those whose adder is its owner or an editor at this moment. The role
    * is read on every use, not kept from when the connection was added, and never while the file is in Trash. The
    * others are taken off (#dropConnections), in case the sweep when their adder's role changed didn't finish.
    */
   #connectionsNow(meta: Meta): Record<string, string> {
-    const bound = this.#boundConnections();
-    const ok = (user: string) => canUseConnections(this.#roleNow(user));
-    const now = Object.fromEntries(Object.entries(bound).filter(([, user]) => meta.deleted === undefined && ok(user)));
-    const stale = Object.keys(bound).filter((id) => !ok(bound[id]!));
+    const { now, stale } = this.#checkedConnections(meta);
     if (stale.length) this.ctx.waitUntil(this.#dropConnections(meta, stale));
     return now;
   }
@@ -4644,8 +4657,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Someone's role here changed or ended: the connections they added go with their write access. */
   async #sweepConnections(meta: Meta) {
-    const bound = this.#boundConnections();
-    const stale = Object.keys(bound).filter((id) => !canUseConnections(this.#roleNow(bound[id]!)));
+    const { stale } = this.#checkedConnections();
     await this.#dropConnections(meta, stale);
   }
 
