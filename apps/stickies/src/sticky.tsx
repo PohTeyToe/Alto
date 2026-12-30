@@ -13,12 +13,14 @@ const NAMES: Record<Color, string> = { yellow: "Yellow", pink: "Pink", blue: "Bl
  * at its foot its color and Remove. The handle and the foot show under the pointer or the caret. `placed`: it stands
  * where it was put, and can be moved; in a list it does neither.
  */
-export function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemove }: {
+export function Sticky({ note, canEdit, placed, focus, onWrite, onFull, onPaint, onMove, onRemove }: {
   note: Note;
   canEdit: boolean;
   placed: boolean;
   focus: boolean;
   onWrite: (text: string, from: string) => Promise<Kept>;
+  /** What came doesn't fit on it any more and didn't go in: typed, or `pasted`. */
+  onFull: (pasted: boolean) => void;
   onPaint: (color: Color) => void;
   onMove: (x: number, y: number) => Promise<boolean>;
   onRemove: () => void;
@@ -30,6 +32,21 @@ export function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove,
     box.current?.focus();
     box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
   }, [focus]);
+  // The field's own maxLength would keep the start of a long paste, and leave the rest out without a word.
+  const full = useRef(onFull);
+  full.current = onFull;
+  useEffect(() => {
+    const el = box.current!;
+    const before = (e: InputEvent) => {
+      const text = (e.data ?? e.dataTransfer?.getData("text/plain") ?? (/^insert(LineBreak|Paragraph)$/.test(e.inputType) ? "\n" : "")).replace(/\r\n?/g, "\n");
+      if (!e.inputType.startsWith("insert") || el.value.length - (el.selectionEnd - el.selectionStart) + text.length <= MAX_CHARS) return;
+      // A word being composed can't be stopped: the field takes what fits of it.
+      e.preventDefault();
+      full.current(/Paste|Drop|Yank/.test(e.inputType));
+    };
+    el.addEventListener("beforeinput", before);
+    return () => el.removeEventListener("beforeinput", before);
+  }, []);
   /** Where it is while it is in hand, and after until the board has it there. */
   const [held, setHeld] = useState<{ x: number; y: number; dragging: boolean }>();
   useEffect(() => {

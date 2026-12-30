@@ -7,13 +7,14 @@ import { composing, shortcutKey } from "alto-ui/keys";
 import { Confirm, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useTemplateAsked } from "alto-ui/templates";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MAX_ITEMS, type Item, type Kind, type LiveBox, type Presence, type Settings, type Shape, type State } from "../shared/board";
+import { MAX_CHARS, MAX_ITEMS, type Item, type Kind, type LiveBox, type Presence, type Settings, type Shape, type State } from "../shared/board";
 import type { Commands } from "../backend/src/host";
 import { R, align, boundsOf, distribute, union, type ById, type Edge, type Pt } from "../shared/geometry";
 import { GenerateDialog, useAiBoard } from "./ai-board";
 import { useBoardGestures } from "./gestures";
 import { useBoardHistory } from "./history";
-import type { Pictures } from "./items";
+import type { OnLong, Pictures } from "./items";
+import { count, pieces, tooLong } from "./long-text";
 import { copies, newId, restack, settle } from "./ops";
 import type { Other } from "./overlay";
 import { pictureOf } from "./pictures";
@@ -203,7 +204,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (e.type === "cut" && canEdit) actions.remove();
   });
   const onPaste = useEvent((e: ClipboardEvent) => {
-    if (elsewhere(e.target) || !canEdit) return;
+    // Prevented: an item's words took it (onLong), and are left by now.
+    if (e.defaultPrevented || elsewhere(e.target) || !canEdit) return;
     e.preventDefault();
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
     const r = rect();
@@ -212,10 +214,27 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     const text = e.clipboardData?.getData("text/plain") ?? "";
     const mine = clip.current;
     if (mine && (!text || text === mine.items.flatMap((i) => (hasWords(i) ? [(i as { text: string }).text] : [])).join("\n"))) return paste(mine.items, 24 * ++mine.times);
-    if (!text.trim() || full()) return;
-    const item: Item = { id: newId(), kind: "text", x: R(at.x - 120), y: R(at.y), w: 240, h: 28, rot: 0, z: top() + 1, text: text.slice(0, 4000), size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" };
-    run({ add: [item] });
-    setSel([item.id]);
+    addWords(text.replace(/\r\n?/g, "\n"), { x: at.x - 120, y: at.y });
+  });
+  /** Puts pasted words on the board and picks them: in one text at `at`, or in as many as they need side by side, in the order they are read. `into`: the item they were pasted into and don't fit. */
+  function addWords(text: string, at: Pt, into?: { blank: boolean }) {
+    if (!text.trim()) return;
+    const refusal = tooLong(text);
+    if (refusal) return flash(refusal);
+    const parts = pieces(text);
+    if (full(parts.length)) return;
+    // The caret leaves the item, which gives its own words to the board first.
+    if (into) root.current?.focus({ preventScroll: true });
+    const made = parts.map((part, i): Item => ({ id: newId(), kind: "text", x: R(at.x + i * (240 + 24)), y: R(at.y), w: 240, h: 28, rot: 0, z: top() + 1 + i, text: part, size: look.textSize, font: look.font, bold: false, italic: false, align: "left", color: "auto" }));
+    run({ add: made });
+    setSel(made.map((i) => i.id));
+    if (made.length > 1) setToasts([{ id: Date.now(), text: `That's more than one text holds, so it's in ${made.length} side by side.` }]);
+    else if (into && !into.blank) setToasts([{ id: Date.now(), text: "There was no room for that in there, so it's beside it." }]);
+  }
+  const onLong = useEvent<Parameters<OnLong>, void>((id, pasted) => {
+    const item = byId.get(id);
+    if (!pasted || !item) return setToasts([{ id: 1, text: `This has the ${count(MAX_CHARS)} characters it can hold. Write the rest in a new one.`, problem: true }]);
+    addWords(pasted.text, { x: item.x + (pasted.blank && item.kind === "text" ? 0 : item.w + 24), y: item.y }, pasted);
   });
 
   /** Puts pictures on the board around `at`, each shown no wider than 480. */
@@ -339,7 +358,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
           void addPictures([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")), toBoard(e.clientX, e.clientY));
         }}
       >
-        <Stage items={shown} parts={ai.drawing.parts} peers={peers} agent={ai.drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
+        <Stage items={shown} parts={ai.drawing.parts} peers={peers} agent={ai.drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onLong={onLong} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
       </div>
       {!items.length && !draft && !ai.isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
 
