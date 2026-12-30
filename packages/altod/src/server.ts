@@ -15,9 +15,7 @@ import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
 import {
-  CAPACITY_REFUSAL,
   DEFAULT_STORAGE_MB,
-  REFUSAL_HEADER,
   boxDir,
   boxLog,
   checkColdData,
@@ -29,7 +27,7 @@ import {
   type FilesOptions,
 } from "./files.ts";
 import { FileError } from "./file-database.ts";
-import { atOrigin, cors, fail, json, preflight, readBytes } from "./http.ts";
+import { CAPACITY_REFUSAL, REFUSAL_HEADER, atOrigin, cors, fail, json, preflight, readBytes } from "./http.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,

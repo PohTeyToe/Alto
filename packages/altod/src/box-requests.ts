@@ -1,6 +1,5 @@
 import type { AgentCaller } from "./agents.ts";
-import { AGENT_HEADER, CAPACITY_REFUSAL, REFUSAL_HEADER } from "./files.ts";
-import { fail, json, readBytes, withCors } from "./http.ts";
+import { AGENT_HEADER, CAPACITY_REFUSAL, REFUSAL_HEADER, fail, json, readBytes, withCors } from "./http.ts";
 import { isProxyHeader } from "../../protocol/src/cloud-headers.ts";
 
 export const INTERNAL = "http://altod.internal/file";

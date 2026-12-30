@@ -1,3 +1,10 @@
+/** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
+export const AGENT_HEADER = "x-alto-agent";
+/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
+export const REFUSAL_HEADER = "pinned-refusal";
+/** Pinboard's reason when every box slot is taken. */
+export const CAPACITY_REFUSAL = "instance-capacity";
+
 export const CLIENT_DOC_BYTES = 16 * 1024;
 export const MAX_CLIENT_FETCHES = 4;
 
