@@ -29,7 +29,8 @@ const PAGES = {
   "an app": {
     path: "/a/did:web:alto-os.com:apps:canvas",
     shows: async (tab) => {
-      const app = tab.frames().find((f) => /\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname));
+      // The app's own page: the boot page that comes before it in the frame (/__alto/boot.html, "Checking signature…") is no app.
+      const app = tab.frames().find((f) => /\.apps\.auiusercontent\.com$/.test(new URL(f.url() || "about:blank", SITE).hostname) && !new URL(f.url()).pathname.startsWith("/__alto/"));
       return !!app && (await app.evaluate(() => !!document.body.innerText.trim()));
     },
   },
