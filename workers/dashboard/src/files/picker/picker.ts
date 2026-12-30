@@ -22,7 +22,7 @@ import { filesUnread } from "../listing/unread";
 import { type CloudFolder, filesOfApp, WHOLE } from "../listing/cloud-tree";
 import { appListing, ownCloudFile, ownCloudTree, type AppListing } from "../listing/own-cloud";
 import { driveChange, dropCloudTreeCache } from "../listing/cloud-cache";
-import { listLiveWorkers } from "../../runtime/live-workers/listing";
+import { workersOnHost } from "../../runtime/live-workers/listing";
 import { fileTitle, newLiveWorker } from "../../runtime/live-workers/files";
 
 export interface PickRequest {
@@ -176,7 +176,7 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
   const classes = classesOf(app);
   const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
-  const home = app.home ? marksHome(app, classes, cls, host, (await listLiveWorkers(backendApp(app), liveWorkerHosts().filter((h) => h.id === host))).entries) : false;
+  const home = app.home ? marksHome(app, classes, cls, host, (await workersOnHost(backendApp(app), host)) ?? []) : false;
   // New makes a file: never the home file there is, whatever an older list said (home "if-free").
   return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}), ...(exact && { exact }), ...(once && { once }) })).id;
 }

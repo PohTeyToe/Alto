@@ -1,6 +1,6 @@
 import { loadAccount } from "../../account/session";
 import { CLOUD } from "../../../../../packages/protocol/src/live-workers";
-import { homeIn, listOnHosts, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerList } from "./hosts";
+import { homeIn, listOnHosts, liveWorkerHost, liveWorkerHosts, type LiveWorkerEntry } from "./hosts";
 import { noteHostApps, rememberHome } from "../../files/livefile/hosts";
 import { withoutTryFiles } from "../../files/trying/try-list";
 import { type BackendApp, declares } from "../backend/app";
@@ -16,19 +16,24 @@ export interface HostList {
   entries: Promise<LiveWorkerEntry[] | undefined>;
 }
 
-export function otherHostLists(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
-  return hosts.map((host) => ({
-    host: host.id,
-    entries: cachedHostList(host, app.did, () => host.list(app).catch(() => undefined), async (entries, current) => {
-      await rememberHome(app.did, host.id, homeIn(entries), current).catch(() => {});
-      await noteHostApps(host.id, new Map([[app.did, entries.length > 0]]), false, current).catch(() => {});
-    }),
-  }));
+export async function workersOnHost(app: BackendApp, id: string): Promise<LiveWorkerEntry[] | undefined> {
+  if (id === CLOUD) return cloudWorkers(app);
+  const host = liveWorkerHost(id);
+  if (!host) return;
+  return cachedHostList(host, app.did, () => host.list(app).catch(() => undefined), async (entries, current) => {
+    await rememberHome(app.did, host.id, homeIn(entries), current).catch(() => {});
+    await noteHostApps(host.id, new Map([[app.did, entries.length > 0]]), false, current).catch(() => {});
+  });
 }
 
 /** A request for the app alone also registers it for the person's next directory listing. */
-export async function cloudWorkers(app: BackendApp, user: string, actors?: LiveWorkerEntry[]): Promise<LiveWorkerEntry[] | undefined> {
+export async function cloudWorkers(app: BackendApp, user?: string, actors?: LiveWorkerEntry[]): Promise<LiveWorkerEntry[] | undefined> {
   if (!declares(app)) return [];
+  if (user === undefined) {
+    const acct = await loadAccount();
+    if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
+    user = acct.user.id;
+  }
   const remember = (entries: LiveWorkerEntry[], current: () => boolean) => rememberHome(app.did, CLOUD, homeIn(entries), current).catch(() => {});
   if (actors) {
     const current = listingCurrent(user, app.did);
@@ -43,19 +48,9 @@ export async function cloudWorkers(app: BackendApp, user: string, actors?: LiveW
   return entries && withoutTryFiles(entries);
 }
 
-/** The user's LiveWorkers of this app, each host's as it answers, the cloud's first. */
-export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
-  const entries = !declares(app) ? Promise.resolve([]) : loadAccount().then((acct) => {
-    if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
-    return cloudWorkers(app, acct.user.id);
-  });
-  return [{ host: CLOUD, entries }, ...otherHostLists(app, hosts)];
-}
-
-/** The user's LiveWorkers of this app on every host, once each has answered or been given up on. `hosts`: the ones to ask besides the cloud. */
-export async function listLiveWorkers(app: BackendApp, hosts = liveWorkerHosts()): Promise<LiveWorkerList> {
-  const all = await Promise.all(liveWorkersByHost(app, hosts).map(async (h) => ({ host: h.host, entries: await h.entries })));
-  return { entries: all.flatMap((h) => h.entries ?? []), missing: all.filter((h) => !h.entries).map((h) => h.host) };
+/** Only the hosts being asked, in order. An opening app may retry just one. */
+export function liveWorkersByHost(app: BackendApp, hosts = [CLOUD, ...liveWorkerHosts().map((h) => h.id)]): HostList[] {
+  return hosts.map((host) => ({ host, entries: workersOnHost(app, host) }));
 }
 
 /** This app's LiveWorkers in the user's cloud Trash ([] signed out, or when the app has none there); undefined when the cloud didn't answer. */
