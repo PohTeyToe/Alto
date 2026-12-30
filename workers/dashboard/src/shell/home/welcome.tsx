@@ -18,7 +18,7 @@ const LINES: { icon: AnyIcon; title: string; text: string }[] = [
   { icon: UserIcon, title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Sign in so your work isn't cleared." },
 ];
 
-/** In two sides as Explore's first card is, the words and the video, which has the dialog's right to its edges; without the room for that, the video is under the title. */
+/** In two sides as Explore's video card is, the words and the video, which has the dialog's right to its edges; without the room for that, the video is under the title. */
 const sides = "min-[861px]:[&.dialog]:w-[min(1080px,100vw_-_32px)] min-[861px]:[&>*]:box-border min-[861px]:[&>:is(.dialog-body,.dialog-actions)]:w-100 min-[861px]:[--dialog-gutter:28px]";
 const videoSide = "relative mt-5 rounded-lg overflow-hidden aspect-[16/9] min-[861px]:absolute min-[861px]:inset-y-0 min-[861px]:right-0 min-[861px]:left-100 min-[861px]:mt-0 min-[861px]:rounded-none min-[861px]:aspect-auto";
 
@@ -64,7 +64,7 @@ export function Welcome() {
             <source type="image/webp" srcSet={`/static/welcome-640.webp 640w, ${ALTO_VIDEO_POSTER} 960w`} sizes="(min-width: 861px) min(680px, 100vw - 432px), min(432px, 100vw - 72px)" />
             <img data-slot="welcome-poster" src="/static/welcome-video-2.jpg" fetchPriority="high" alt="" className="block w-full h-full object-cover" />
           </picture>
-          {/* As Explore's first card has it (Film), whose player comes in its place. */}
+          {/* As Explore's video card has it (Film), whose player comes in its place. */}
           <span className="film-over film-play">
             <Glass className="film-glass film-round">
               <span className="film-face">

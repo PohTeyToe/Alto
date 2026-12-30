@@ -1,4 +1,4 @@
-// Alto's own video player, in Explore's first card, in Welcome and in Help's dialog (VideoDialog), drawn in the
+// Alto's own video player, in Explore's video card, in Welcome and in Help's dialog (VideoDialog), drawn in the
 // kit's glass, as Explore is also a page of its own and an app, which have none of the shell's styles.
 import { ArrowExpand01Icon, ArrowShrink01Icon, DashboardSpeed01Icon, Download01Icon, MoreHorizontalIcon, PauseIcon, PictureInPictureExitIcon, PictureInPictureOnIcon, PlayIcon, VolumeHighIcon, VolumeLowIcon, VolumeMute02Icon } from "@hugeicons/core-free-icons";
 import { IconButton, Item, Menu, Sub } from "alto-ui/kit";
