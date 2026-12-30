@@ -487,8 +487,11 @@ function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSe
   );
 }
 
-/** One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked). */
-export type Listed = About & { file: AppFile; byName?: "waiting" | "unavailable" };
+/**
+ * One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked).
+ * `said`: what an edit it took says of one that is still by its name. The rest of that row is a guess.
+ */
+export type Listed = About & { file: AppFile; byName?: "waiting" | "unavailable"; said?: Pick<Edit, "parent" | "pinned"> };
 /**
  * The person's list as it was last read, for every list on the page: kept on this device for them alone (alto-ui/own-kept),
  * so it shows at once the next time, while it is read again, and never to whoever uses the browser after them.
@@ -514,7 +517,9 @@ const lists = (() => {
       if (pending !== read || !now.pages || !answers.size) return;
       const pages = now.pages.map((p) => {
         const reply = p.file.actor && answers.get(p.file.actor);
-        return reply && (!reply.byName || p.byName) ? reply : p;
+        if (!reply) return p;
+        if (!reply.byName) return reply;
+        return p.byName ? { ...p, byName: reply.byName } : p;
       });
       answers.clear();
       show({ ...now, pages });
@@ -564,7 +569,7 @@ const lists = (() => {
     if (actor && edit !== undefined && now.pages) {
       const pages = edit === null
         ? now.pages.filter((p) => p.file.actor !== actor)
-        : now.pages.map((p) => p.file.actor === actor ? { ...p, ...edit } : p);
+        : now.pages.map((p) => p.file.actor === actor ? edited(p, edit) : p);
       if (!now.order) own.keep(LISTED, pages);
       show({ pages });
     }
@@ -605,16 +610,19 @@ const lists = (() => {
 })();
 /** A list as it is kept: each page with its file. */
 const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.every((p) => typeof p?.file?.address === "string");
+/** A page's row after an edit the page took. */
+const edited = (p: Listed, edit: Pick<Edit, "parent" | "pinned">): Listed => ({ ...p, ...edit, ...(p.byName && { said: { ...p.said, ...edit } }) });
 /**
  * A read's pages in a list's order, the early names too: pinned first, then the one opened or changed last. One that couldn't be asked is as
  * `last` had it, with its file as it is now: a slow page keeps its icon, its pin and its place. Only one no list has had yet is
- * by its file's name, and stays one that wasn't asked.
+ * by its file's name, and stays one that wasn't asked. It keeps what an edit said of it.
  */
 function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
   const had = new Map(last?.map((l) => [l.file.actor, l]));
   const pages = read.map((p): Listed => {
     const was = p.byName ? had.get(p.file.actor) : undefined;
-    return was && !was.byName ? { ...was, file: p.file } : p;
+    if (!was) return p;
+    return edited({ ...(was.byName ? p : was), file: p.file }, { ...was.said, ...p.said });
   });
   const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
