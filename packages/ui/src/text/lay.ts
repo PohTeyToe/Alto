@@ -63,8 +63,32 @@ export function standsAt(was: string, now: string, line = false, first = false):
 /** From where to where the whole lines go that hold a stretch of `text`, so they can be read. */
 const lines = (text: string, from: number, to: number): [number, number] => {
   const end = text.indexOf("\n", to);
-  return [text.lastIndexOf("\n", from - 1) + 1, end < 0 ? text.length : end];
+  return [from && text.lastIndexOf("\n", from - 1) + 1, end < 0 ? text.length : end];
 };
+
+export function changedLines(base: string, mine: string): [number, number] {
+  const { from, toB } = stretch(base, mine);
+  return lines(mine, from, toB);
+}
+
+/** Keep both lines when a whole line was replaced and new typing would join its replacement. */
+export function layDocument(base: string, mine: string, theirs: string): string {
+  const { from, to, toB } = stretch(base, mine);
+  if (from === to && toB > from) {
+    const other = stretch(base, theirs);
+    const touches = (a = "", b = "") => !!a.trim() && !!b.trim();
+    if (other.to > other.from && other.toB > other.from && (
+      (other.to === from && touches(theirs[other.toB - 1], mine[from])) ||
+      (other.from === to && touches(mine[toB - 1], theirs[other.from]))
+    )) {
+      const [start, end] = lines(mine, from, toB);
+      const oldEnd = end - (toB - from);
+      const was = base.slice(start, oldEnd);
+      if (other.from <= start && other.to >= oldEnd && !(was.trim() && theirs.includes(was))) return below(theirs, mine.slice(start, end));
+    }
+  }
+  return lay(base, mine, theirs).text;
+}
 
 /**
  * What a field shows once the file answered: `sent`, changed from `base`, is in `theirs`, and `mine` is what was typed on

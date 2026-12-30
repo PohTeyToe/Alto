@@ -3,7 +3,7 @@
 // (alto-ui/lay): what each of them wrote stays. This device keeps a copy to open with until the cloud's text comes, and
 // with it what the cloud may not have yet.
 import { type LiveText } from "@alto-os/sdk";
-import { lay } from "alto-ui/lay";
+import { layDocument } from "alto-ui/lay";
 import { holds } from "alto-ui/rebase";
 import { loadDoc, saveDoc } from "./store";
 
@@ -80,7 +80,7 @@ export function createLinkedDoc(page: LinkedPage, deviceSaveMs: number) {
   /** The cloud's text, someone else's, for a text here typed over `base`: what was typed since is laid over it, and sent. */
   function hear(theirs: string, base = sent ?? there) {
     const text = page.text();
-    const next = text === base ? theirs : lay(base, text, theirs).text;
+    const next = text === base ? theirs : layDocument(base, text, theirs);
     there = theirs;
     sent = undefined;
     if (next !== text) page.applyText(next, base, theirs);

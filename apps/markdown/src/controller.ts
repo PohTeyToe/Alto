@@ -2,9 +2,9 @@
 // cross-tab sync, import placement, and host/link lifecycle for Markdown.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { copyText } from "alto-ui";
-import { below, lay } from "alto-ui/lay";
+import { changedLines, layDocument } from "alto-ui/lay";
 import { onPageAway, onSaveKey } from "alto-ui/on-page-away";
-import { kept, rebase, stretch } from "alto-ui/rebase";
+import { kept, rebase } from "alto-ui/rebase";
 import { currentFile } from "../../shared/open-file";
 import { createHostDoc, HELD } from "./host-doc";
 import { createLinkedDoc } from "./linked-doc";
@@ -59,8 +59,6 @@ let box = 0;
 let carry: { range: [number, number]; scroll: number; focused: boolean } | undefined;
 /** While an input method composes in the text box, and until its last input is heard (setComposing): a fresh one would end the composition. */
 let composing = false;
-/** A remote revision can arrive after the composition ended, including after reconnecting. */
-let fromComposition = false;
 let composed: ReturnType<typeof setTimeout> | undefined;
 /** Each composition input uses the same two texts. Reusing the merged result would keep every intermediate syllable. */
 let behind: { over: string; theirs: string; box: string; head: number; tail: number } | undefined;
@@ -111,28 +109,8 @@ function showInEditor(el: HTMLTextAreaElement, fresh = false) {
   if (!range) say("Someone else changed the text you had selected. Select it again.", 6000);
 }
 
-/** The whole lines of `text` that hold what it has other than `was`, from where to where. */
-function changedLines(was: string, text: string): [number, number] {
-  const { from, toB } = stretch(was, text);
-  const end = text.indexOf("\n", toB);
-  return [from && text.lastIndexOf("\n", from - 1) + 1, end < 0 ? text.length : end];
-}
-
-/** An insertion just against a rewritten line would join two writers’ words during composition. */
-function layTyped(base: string, mine: string, theirs: string): string {
-  const [m, t] = [stretch(base, mine), stretch(base, theirs)];
-  if (m.to === m.from && m.toB > m.from && t.to > t.from && t.toB > t.from) {
-    const [start, end] = changedLines(base, mine);
-    const was = base.slice(start, end - (m.toB - m.from));
-    const meet = (a = "", b = "") => !!a.trim() && !!b.trim();
-    const joined = (t.to === m.from && meet(theirs[t.toB - 1], mine[m.from])) || (t.from === m.to && meet(mine[m.toB - 1], theirs[t.from]));
-    if (joined && !(was.trim() && theirs.includes(was))) return below(theirs, mine.slice(start, end));
-  }
-  return lay(base, mine, theirs).text;
-}
-
 const composedPart = (b: NonNullable<typeof behind>) => b.box.slice(b.head, b.box.length - b.tail);
-const laid = (b: NonNullable<typeof behind>) => layTyped(b.over, composedPart(b), b.theirs);
+const laid = (b: NonNullable<typeof behind>) => layDocument(b.over, composedPart(b), b.theirs);
 
 /** What the text box waits with (behind) once someone else made `base` into `theirs`. */
 function waiting(base: string, theirs: string, box: string): NonNullable<typeof behind> {
@@ -154,8 +132,7 @@ function waiting(base: string, theirs: string, box: string): NonNullable<typeof 
 /** `next` is the document's text now: what was typed here over `base`, laid over `theirs`. */
 function applyText(next: string, base = text, theirs = next) {
   const box = behind?.box ?? text;
-  if (text === base) fromComposition = false;
-  text = fromComposition ? layTyped(base, text, theirs) : next;
+  text = next;
   if (editing && editor) {
     if (composing) {
       behind = waiting(base, theirs, box);
@@ -260,7 +237,6 @@ function hearLast() {
 }
 
 export function typed(value: string) {
-  fromComposition = composing;
   if (behind) behind.box = value;
   text = behind ? laid(behind) : value;
   // Only here: neither in a file on a host nor in the cloud on a link of its own, or not yet.
