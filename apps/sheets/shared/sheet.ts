@@ -1460,36 +1460,33 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
   return stopped ?? out;
 }
 
+// A formula can read MAX_WORK cells, including repeated ranges, plus up to 255 individual arguments.
+const SUM_SCALE = 2 ** Math.ceil(Math.log2(MAX_WORK + ARITY.SUM[1]));
+const additionError = (a: number, b: number, sum: number) => Math.abs(a) >= Math.abs(b) ? a - sum + b : b - sum + a;
+
 /** Neumaier summation keeps small amounts that would be rounded away before larger ones cancel. */
 class Sum {
   #sum = 0;
   #correction = 0;
-  #whole?: bigint;
+  #rest = 0;
 
-  add(n: number) {
-    if (this.#whole !== undefined) {
-      const whole = Math.trunc(n);
-      this.#whole += BigInt(whole);
-      n -= whole;
-      if (!n) return;
-    }
+  add(amount: number) {
+    const n = amount / SUM_SCALE;
     const s = this.#sum;
     const next = s + n;
-    if (!Number.isFinite(next)) {
-      // Both addends are integers at this size. Keep whole amounts exact until they cancel, without scaling away tiny fractions.
-      const whole = Math.trunc(this.#correction);
-      this.#whole = BigInt(s) + BigInt(n) + BigInt(whole);
-      this.#sum = this.#correction - whole;
-      this.#correction = 0;
-      return;
-    }
-    this.#correction += Math.abs(s) >= Math.abs(n) ? s - next + n : n - next + s;
+    // Keep the correction in the original units, including any part too small to scale.
+    const error = additionError(s, n, next) * SUM_SCALE + (amount - n * SUM_SCALE);
+    const corrected = this.#correction + error;
+    this.#rest += additionError(this.#correction, error, corrected);
+    this.#correction = corrected;
     this.#sum = next;
   }
 
-  get value() {
-    const sum = this.#whole === undefined ? this.#sum : Number(this.#whole) + this.#sum;
-    return sum + this.#correction;
+  value(count = 1) {
+    const total = this.#sum * SUM_SCALE + this.#correction;
+    if (Number.isFinite(total)) return (total + this.#rest) / count;
+    // The total may overflow even though the average fits. Divide before putting the scale back.
+    return (this.#sum / count + this.#correction / count / SUM_SCALE) * SUM_SCALE;
   }
 }
 
@@ -1779,13 +1776,9 @@ function call(name: string, args: Node[], run: Run): Value {
       if (name === "SUM" || name === "AVERAGE") {
         const sum = new Sum();
         for (const n of ns) sum.add(n);
-        const total = sum.value;
-        if (name === "SUM") return total;
+        if (name === "SUM") return sum.value();
         if (!ns.length) return new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
-        if (Number.isFinite(total)) return total / ns.length;
-        // The sum can overflow even when the mean fits. Scale each number to at most one in magnitude.
-        const scale = ns.reduce((largest, n) => Math.max(largest, Math.abs(n)), 0);
-        return (ns.reduce((s, n) => s + n / scale, 0) / ns.length) * scale;
+        return sum.value(ns.length);
       }
       if (!ns.length) return 0;
       return ns.reduce((best, n) => (name === "MIN" ? Math.min(best, n) : Math.max(best, n)));
@@ -1831,7 +1824,7 @@ function call(name: string, args: Node[], run: Run): Value {
         if (v instanceof SheetError) return v;
         sum.add(v);
       });
-      return stopped ?? sum.value;
+      return stopped ?? sum.value();
     }
     case "IF":
       return scalar(ifBranch(args, run), run);
@@ -1875,7 +1868,7 @@ function call(name: string, args: Node[], run: Run): Value {
       if (rate === 0) {
         const sum = new Sum();
         for (const payment of payments) sum.add(payment);
-        return sum.value;
+        return sum.value();
       }
       // The first payment is a period from now. Leave room for all the payments with one power of two.
       const [sum, , scale] = worth(payments, rate, 2 ** Math.ceil(Math.log2(payments.length)));
