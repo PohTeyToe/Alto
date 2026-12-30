@@ -104,12 +104,7 @@ export let ranged: { hash: string; url: string; bundle: RangeBundle } | null | u
  * (signatures, label, identity). Read again on every navigation, so a new
  * version the boot page stored is picked up by the next page.
  */
-export async function rangeApp(
-  database: IDBDatabase,
-  navigate: boolean,
-  origin: OriginMeta,
-  waitUntil?: (p: Promise<unknown>) => void,
-): Promise<RangeBundle | undefined> {
+export async function rangeApp(navigate: boolean, origin: OriginMeta, waitUntil?: (p: Promise<unknown>) => void): Promise<RangeBundle | undefined> {
   if (ranged !== undefined && !navigate) return ranged?.bundle;
   const meta = origin.range;
   if (!meta || !LABEL) {
