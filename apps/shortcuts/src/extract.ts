@@ -126,14 +126,16 @@ const month =
   "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|Mar(?:ch)?|May|June|July|Oct(?:ober)?|Dec(?:ember)?)";
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
+const checkbox = String.raw`(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`;
 const day = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
-const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
+const fullDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
+const dottedDate = `(?:${fullDate}|${day}${dottedMonth}${checkbox})`;
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const taskMarkers = new RegExp(String.raw`${quote}(?:(?!${dottedDate})${listMarker})+`, "u");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]${selector}?\s*|\d+\)\s+)?`, "u");
-const box = new RegExp(String.raw`^\s*(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`, "u");
+const box = new RegExp(String.raw`^\s*${checkbox}`, "u");
 
 export function withoutMarkers(items: string[]) {
   // One number alone ("1. FC Köln") or a few among other lines ("5. Etage links") say something themselves.
