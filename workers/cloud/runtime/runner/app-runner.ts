@@ -87,7 +87,7 @@ import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
 import { RunnerNoSignIn } from "./runner-no-sign-in";
 import { RunnerFork } from "./runner-fork";
-import { RunnerForkBlobs } from "./runner-fork-blobs";
+import { copyForkBlobs } from "./runner-fork-blobs";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
@@ -2153,18 +2153,16 @@ export class AppRunner extends DurableObject<Env> {
     return blobs.list({ after, limit }).map((info) => ({ ...info, first: blobs.partName(info, 0) }));
   }
 
-  readonly #forkBlobs = new RunnerForkBlobs({
-    forking: (from) => this.#forking(from),
-    storageDid: (did) => storageDid(this.ctx.exports, did),
-    source: (file) => this.#runner(file),
-    bucket: () => this.env.BLOBS,
-    blobs: () => this.#blobs(),
-    keep: (meta, after, part, of) => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part, of } : {}) } } }),
-    purging: () => this.#meta()!.purging,
-  });
-
   platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
-    return this.#forkBlobs.copy(from, budget);
+    return copyForkBlobs({
+      forking: (from) => this.#forking(from),
+      storageDid: (did) => storageDid(this.ctx.exports, did),
+      source: (file) => this.#runner(file),
+      bucket: () => this.env.BLOBS,
+      blobs: () => this.#blobs(),
+      keep: (meta, after, part, of) => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part, of } : {}) } } }),
+      purging: () => this.#meta()!.purging,
+    }, from, budget);
   }
 
   /**
