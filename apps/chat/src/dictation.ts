@@ -23,7 +23,7 @@ export function useDictation({ into, write, at, mayRestart, answering, onProblem
         },
         mayRestart,
         answering,
-        onRestart: () => void restartsAt(at()),
+        onRestart: () => restartsAt(at()),
       }),
     );
   };

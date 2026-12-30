@@ -1659,7 +1659,7 @@ function Composer({ known, chat, empty, onWriting, running, waiting, model, gate
   onSend: (text: string, files: Attached[], quoted: Attached[], early?: Early) => Promise<boolean>;
   onStop: () => void;
   onProblem: (e: unknown) => void;
-  /** Whether the page may start again now: no answer is being written. */
+  /** The kit's dictate's, before the page starts again for the microphone: a file in a box is unsent, and an answer being written is `answering`. */
   mayRestart: MayRestart;
   answering: () => boolean;
   /** What is selected in the app in front; it goes along with a message, unless the person takes it off. */
