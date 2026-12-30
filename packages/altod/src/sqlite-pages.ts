@@ -21,15 +21,6 @@ const PAGE_COUNT_HEADER = 96;
 /** The most a new database has before its first write: on exFAT, macOS's SQLite puts one byte in the file as it makes it. */
 export const NEW_DB_BYTES = 1;
 
-/**
- * The start of a database's header, read without SQLite; undefined for a file too short to have one. Never of one this
- * process has open in SQLite: closing the file here would drop the locks SQLite holds on it. An app may have put
- * something else in its database's place; opening a pipe would wait for ever.
- */
-function headerOf(path: string): Buffer | undefined {
-  return readHeader(path, 28);
-}
-
 function readHeader(path: string, length: number, expected?: Stats): Buffer | undefined {
   const flags = expected ? fsConstants.O_NOFOLLOW : 0;
   const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | flags);
@@ -108,11 +99,15 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
 const hasSqliteHeader = (header: Buffer) =>
   header.toString("latin1", 0, 16) === "SQLite format 3\0";
 
-/** Read the box's commit counter without locking its database. */
+/**
+ * Read the box's commit counter without locking its database. Never for a database this process has open in
+ * SQLite: closing the file here would drop SQLite's locks. An app may have put something else in its database's
+ * place; opening a pipe would wait for ever.
+ */
 export function commitsOf(path: string) {
   let header: Buffer | undefined;
   try {
-    header = headerOf(path);
+    header = readHeader(path, 28);
   } catch (e) {
     // Before the box first starts, it hasn't made the database yet.
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
