@@ -146,5 +146,7 @@ export function slotFor(dir, manifest) {
 export function pack(root, built) {
   const files = packedFolder(root, built);
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
-  return Buffer.from(packFiles(files));
+  // packFiles returns its own fresh array. Nobody writes to it afterward, so the Buffer can share it.
+  const bytes = packFiles(files);
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
