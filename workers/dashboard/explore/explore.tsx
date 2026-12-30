@@ -256,7 +256,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} menu={shell?.menu} catalog={shell?.store?.catalog} link={linkTo} />
+          <Apps apps={apps} t={t} lang={lang} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} menu={shell?.menu} catalog={shell?.store?.catalog} link={linkTo} />
         ) : page === "docs" ? (
           <ErrorBoundary
             resetOn={path}
