@@ -49,10 +49,11 @@ export class Proposals {
     if (!bp && base !== 0) refuse(404, "not-found", `There is no blueprint ${id} yet: send it whole, with base 0.`);
     if (!Number.isSafeInteger(base) || base < 0 || base > (bp?.version ?? 0)) refuse(400, "bad-base", `base is the version of ${id} you wrote this from, as you read it with its text.`);
     if (!bp && this.#store.count() >= MAX_BLUEPRINTS) refuse(507, "full", `This file holds at most ${MAX_BLUEPRINTS} blueprints.`);
-    if (this.#store.versionText(id, base) === text) refuse(400, "no-change", `That is ${id} as it is${base ? ` in version ${base}` : ""}: nothing would change.`);
+    const baseText = this.#store.versionText(id, base);
+    if (baseText === text) refuse(400, "no-change", `That is ${id} as it is${base ? ` in version ${base}` : ""}: nothing would change.`);
     if (kind === "spec") {
       const current = bp?.text ?? "";
-      const merged = !bp || base === bp.version ? text : merge3(this.#store.versionText(id, base) ?? "", current, text);
+      const merged = !bp || base === bp.version ? text : merge3(baseText ?? "", current, text);
       if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then edit against the version you read.`);
       if (merged === current) refuse(400, "no-change", `${id} already says that: nothing would change.`);
       this.#store.room("proposals");
