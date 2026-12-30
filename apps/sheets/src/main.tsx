@@ -42,7 +42,6 @@ import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
@@ -257,10 +256,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const widths = state?.widths;
   const moves = state?.moves ?? NO_MOVES;
   const values = useMemo(() => evaluate(cells), [cells]);
+  /** Refusals that the panel for trying numbers shows. */
+  const saidInPanel = useRef(new WeakSet<object>());
   /** The numbers being tried (try.tsx), and the sheet with them in it: what is drawn. Changes, undo and the file go by `cells`. */
   const trial = useTrying(cells, values, moves);
-  /** The panel as last drawn: it stays like that while Keep is on its way, when the sheet has its numbers already. */
-  const tryPanel = useRef<ReactNode>(undefined);
   const narrow = useNarrow();
 
   const [active, setActive] = useState<Pos>({ r: 0, c: 0 });
@@ -476,6 +475,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     turns.current = turns.current
       .then(work)
       .catch((e: unknown) => {
+        if (saidInPanel.current.has(e as object)) return;
         setProblem(`${errorText(e)}${dropped.current ? " What you did after it wasn't done." : ""}`);
         dropped.current = false;
       })
@@ -963,10 +963,10 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   }
 
   // Offline, Keep waits with the page's other changes, and the line about those says so.
-  const keeping = !!trial.trying?.keeping;
+  const waitsOffline = trial.trying?.state === "keeping" && connection.degraded;
   useEffect(() => {
-    if (keeping && connection.degraded) trial.stop();
-  }, [keeping, connection.degraded]);
+    if (waitsOffline) trial.stop();
+  }, [waitsOffline]);
   // Kept, the panel is gone, and the grid has the focus again.
   useEffect(() => {
     if (!trial.trying && document.activeElement === document.body) focusGrid();
@@ -1146,14 +1146,17 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     trial.stop();
     focusGrid();
   }
-  function keepTried() {
+  function keepTried(before: Parameters<typeof trial.keep>[1]) {
+    if (trial.trying?.state === "keeping") return;
     const [problem] = checkChanges(cells, trial.changes).problems;
     if (problem) return setProblem(problem);
-    if (connection.degraded && connection.status === "stopped") return trial.keep(Promise.reject(new Error("Disconnected, so nothing was written.")), errorText);
-    const sent = perform(trial.changes);
     const why = (e: unknown) => (e instanceof StatewireSendError && e.failure.fate === "rejected" && e.failure.code === "moved" ? "Rows moved meanwhile, so nothing was written." : errorText(e));
-    if (sent) trial.keep(sent, why);
-    else stopTrying();
+    if (connection.degraded && connection.status === "stopped") return trial.keep(Promise.reject(new Error("Disconnected, so nothing was written.")), before, errorText);
+    const sent = perform(trial.changes);
+    if (!sent) return stopTrying();
+    // The panel says why it was refused: the footer needn't.
+    sent.catch((e: object) => saidInPanel.current.add(e));
+    trial.keep(sent, before, why);
   }
 
   function cellAt(target: EventTarget): Pos | undefined {
@@ -1281,8 +1284,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const toSort = sortArea(cells, sel, active.c);
   /** The rows selected, which the rows menu inserts as many of. */
   const picked = sel.r2 - sel.r1 + 1;
-  const panel = keeping ? tryPanel.current : trial.trying && <TryPanel trial={trial} cells={cells} values={values} active={activeKey} canEdit={canEdit} onKeep={keepTried} onBack={stopTrying} />;
-  tryPanel.current = panel;
   const tryButton = <IconButton icon={SlidersHorizontalIcon} label="Try numbers" on={!!trial.trying} onClick={tryNumbers} />;
   /** What the grid's field holds: nothing, and it is unseen, until text comes. */
   const fieldText = composed ?? (editing?.from === "cell" ? editing.text : "");
@@ -1494,7 +1495,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           <div className="sheet-active" style={rectOf({ r1: active.r, c1: active.c, r2: active.r, c2: active.c })} />
           {trial.trying?.nums.map((num) => {
             const p = parseAddr(trial.here(num) ?? "");
-            return p && <div key={`${num.key} ${num.n}`} className="sheet-try" style={rectOf(span(p, p))} />;
+            return p && <div key={num.id} className="sheet-try" style={rectOf(span(p, p))} />;
           })}
           {editing?.pointing && <div className="sheet-point" style={rectOf(editing.pointing.g)} />}
           <textarea
@@ -1519,7 +1520,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       <p id="sheet-at" className="sr-only" aria-live="polite">
         {activeKey} {activeCell ? display(activeCell, activeValue) : "empty"}
       </p>
-      {problem && !trial.trying?.refused ? (
+      {problem ? (
         <footer className="sheet-status">
           <p role="alert" className="sheet-error">
             {problem}
@@ -1534,7 +1535,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
           </footer>
         )
       )}
-      {panel}
+      {trial.trying && <TryPanel key={trial.trying.id} trial={trial} cells={cells} values={values} active={activeKey} canEdit={canEdit} onKeep={keepTried} onBack={stopTrying} />}
       <Toasts connection={connection} canEdit={canEdit} />
     </main>
   );

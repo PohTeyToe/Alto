@@ -1,9 +1,15 @@
 // Try numbers: sliders on the sheet's plain numbers, to see at once what they do to its results. All of it is this
 // page's own: the numbers tried are laid over the page's copy of the cells (`cells` below) for drawing, nothing goes
 // to the file, and nobody else sees it. Keep hands them to the page's perform() as one ordinary change of cells, so it
-// is one step to undo; Back, Close or leaving the page forgets them. The panel closes when the file has taken them. Refused,
-// it is there with them as before and says why; offline it closes at once, as they wait with the page's other changes, and
-// comes back if they are refused later.
+// is one step to undo; Back, Close or leaving the page forgets them.
+//
+// What is tried is in one of three states, and everything the panel shows and takes follows from it:
+//   trying    sliders and fields work; Keep once a number is other than the sheet's
+//   keeping   Keep is on its way to the file: the numbers stand still, compared with the sheet as it was, and only Back
+//             works. The file takes them, and the panel closes; or it refuses them. Closed before that, or offline, where
+//             they wait with the page's other changes, they are set aside (`away`) until the file answers.
+//   refused   as trying, with the reason on top, until a number is changed or Keep is pressed again. Numbers that were
+//             set aside come back like this: in the panel, beside those tried there by then.
 //
 //   A number   a cell with a plain number, its slider's range and step, and the number tried (`to`) once it is moved
 //   A result   a formula to follow: what it shows with the numbers tried, and the change from what the sheet has now
@@ -15,7 +21,7 @@
 import { Cancel01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { composing, escapes } from "alto-ui/keys";
 import { Field, Fold, IconButton, Panel, Scrubber, selectAll, TextField } from "alto-ui/kit";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useReducer, useRef, useState, type FocusEvent } from "react";
 import {
   addr,
   addrAfter,
@@ -45,9 +51,15 @@ import {
 /** A slider's ends and step, in the cell's own value (5% is 0.05). */
 type Ruler = { min: number; max: number; step: number };
 /** `key` was the cell's address when the sheet had had `n` row moves. `from`: what the cell held when it was first moved to `to`. `said`: its name and `to`, to say when the cell is gone. */
-type Num = Ruler & { key: string; n: number; to?: number; from?: string; said?: string };
-/** `results`: the formulas picked by hand; without, the ones resultsOf finds. `keeping`: Keep is on its way to the file; `refused`: why it wasn't done. */
-type Trying = { nums: Num[]; results?: { key: string; n: number }[]; keeping?: boolean; refused?: string };
+type Num = Ruler & { id: number; key: string; n: number; to?: number; from?: string; said?: string };
+/**
+ * `results`: the formulas picked by hand; without, the ones resultsOf finds. `why`: why it was refused. `before`: while
+ * keeping, each result shown and what it was, as the sheet has the numbers tried by then.
+ */
+type Trying = { id: number; state: "trying" | "keeping" | "refused"; why?: string; nums: Num[]; results?: At[]; before?: (At & { was: Value })[] };
+type At = { key: string; n: number };
+/** What the panel shows, and what was set aside while the file has yet to answer for it, or answered while the panel was keeping others. */
+type Tries = { shown?: Trying; away: Trying[] };
 
 /** The sliders a selection of many numbers starts with at most, and the results shown until somebody picks their own. */
 const FIRST_NUMS = 6;
@@ -234,17 +246,39 @@ function change(cell: Cell, was: Value, now: Value): string {
   return `${sign}${display(cell, Math.abs(by))}${share}`;
 }
 
-/** The trying as the page has it: whether it is on, and the sheet with the numbers tried in it, to draw. */
+/** The numbers a refusal gave back are shown as soon as the panel isn't keeping others: alone, or beside those tried in it. */
+function shownAgain(tries: Tries, here: (at: At) => string | undefined): Tries {
+  const back = tries.shown?.state === "keeping" ? undefined : tries.away.find((t) => t.state === "refused");
+  if (!back) return tries;
+  const away = tries.away.filter((t) => t !== back);
+  if (!tries.shown) return shownAgain({ shown: back, away }, here);
+  // A number tried there by now stays; a slider nobody moved yet makes way for the number that came back, and goes with its cell.
+  const at = (nums: Num[]) => new Set(nums.flatMap((num) => (num.to === undefined ? [] : (here(num) ?? []))));
+  const there = at(tries.shown.nums);
+  const nums = back.nums.filter((num) => num.to !== undefined && !there.has(here(num) ?? ""));
+  const came = at(nums);
+  const stay = tries.shown.nums.filter((num) => num.to !== undefined || (here(num) !== undefined && !came.has(here(num)!)));
+  return shownAgain({ shown: { ...tries.shown, state: "refused", why: back.why, nums: [...stay, ...nums] }, away }, here);
+}
+
+/** The numbers being tried, and the sheet with them in it, to draw. */
 export function useTrying(cells: Cells, values: Values, moves: Moves) {
-  const [trying, setTrying] = useState<Trying>();
+  const [tries, setTries] = useState<Tries>({ away: [] });
+  const trying = tries.shown;
   /** Where a cell is now; undefined when its row was deleted, or sorted with others. */
-  const here = ({ key, n }: { key: string; n: number }) => {
+  const here = ({ key, n }: At) => {
     const since = movesSince(moves, n);
     return since && addrAfter(key, since);
   };
-  const put = (nums: Num[] = []): Changes => {
+  /** The same as last drawn, for an answer that comes later. */
+  const latest = useRef(here);
+  latest.current = here;
+  const ids = useRef(0);
+  /** What was tried and isn't the sheet's. Nothing while keeping: the sheet has it. */
+  const put = (t: Trying | undefined): Changes => {
     const changes: Changes = {};
-    for (const num of nums) {
+    if (t?.state === "keeping") return changes;
+    for (const num of t?.nums ?? []) {
       const key = num.to === undefined ? undefined : here(num);
       const n = key && plainNumber(cells[key]);
       if (key && n !== undefined && n !== num.to) changes[key] = { input: typed(num.to!, cells[key]!.input) };
@@ -254,17 +288,19 @@ export function useTrying(cells: Cells, values: Values, moves: Moves) {
   // A big sheet takes longer to work out than a slider to move: the slider goes ahead, and the sheet catches up with it.
   const late = useDeferredValue(trying);
   const tried = useMemo(() => {
-    const changes = Object.entries(put(late?.nums));
+    const changes = Object.entries(put(late));
     if (!changes.length) return cells;
     const next = { ...cells };
     for (const [key, { input }] of changes) next[key] = { ...cells[key]!, input: input! };
     return next;
   }, [cells, late, moves]);
   const triedValues = useMemo(() => (tried === cells ? values : evaluate(tried)), [tried, cells, values]);
-  const changes = put(trying?.nums);
-  const update = (key: string, to: Partial<Num> | undefined) =>
-    setTrying((t) => t && { ...t, refused: undefined, nums: t.nums.flatMap((num) => (here(num) === key ? (to ? [{ ...num, ...to }] : []) : [num])) });
-  const slider = (key: string): Num => ({ key, n: moves.n, ...rulerFor(cells[key]!, plainNumber(cells[key])!) });
+  const changes = put(trying);
+  /** Changes what is shown, unless it is on its way: then it stands still. A reason for a refusal goes with the next change. */
+  const change = (to: (t: Trying) => Partial<Trying>) =>
+    setTries((all) => (all.shown && all.shown.state !== "keeping" ? { ...all, shown: { ...all.shown, state: "trying", why: undefined, ...to(all.shown) } } : all));
+  const update = (key: string, to: Partial<Num> | undefined) => change((t) => ({ nums: t.nums.flatMap((num) => (here(num) === key ? (to ? [{ ...num, ...to }] : []) : [num])) }));
+  const slider = (key: string): Num => ({ id: ++ids.current, key, n: moves.n, ...rulerFor(cells[key]!, plainNumber(cells[key])!) });
   return {
     trying,
     /** The sheet as it is drawn: with the numbers tried. */
@@ -274,54 +310,64 @@ export function useTrying(cells: Cells, values: Values, moves: Moves) {
     changes,
     changed: Object.keys(changes).length > 0,
     here,
+    /** The sheet's count of row moves, which addresses named now are right for. */
+    n: moves.n,
     /** Opens with a slider for each plain number among `keys`, up to FIRST_NUMS. */
-    start: (keys: string[]) => setTrying({ nums: keys.filter((key) => plainNumber(cells[key]) !== undefined).slice(0, FIRST_NUMS).map(slider) }),
-    stop: () => setTrying(undefined),
-    /** Keep is on its way (`sent`): its numbers are here until the file has them, and again if it refuses them. */
-    keep: (sent: Promise<unknown>, why: (e: unknown) => string) => {
-      const kept = trying!;
-      setTrying({ ...kept, keeping: true });
+    start: (keys: string[]) => {
+      const nums = keys.filter((key) => plainNumber(cells[key]) !== undefined).slice(0, FIRST_NUMS).map(slider);
+      setTries((all) => ({ ...all, shown: { id: ++ids.current, state: "trying", nums } }));
+    },
+    /** Closes the panel: what was tried is forgotten, or set aside while it is on its way. */
+    stop: () => setTries(({ shown, away }) => shownAgain({ away: shown?.state === "keeping" ? [...away, shown] : away }, latest.current)),
+    /** Keep: `sent` is the file's answer to what is shown, `before` what its results were. */
+    keep: (sent: Promise<unknown>, before: Trying["before"], why: (e: unknown) => string) => {
+      if (!trying) return;
+      const { id } = trying;
+      const now = (t: Trying): Trying => ({ ...t, state: "refused", before: undefined });
+      setTries((all) => ({ ...all, shown: { ...trying, state: "keeping", why: undefined, before } }));
       sent.then(
-        () => setTrying((t) => (t?.keeping ? undefined : t)),
-        (e: unknown) =>
-          setTrying((t) => {
-            const refused = `${why(e)} Your numbers are still here.`;
-            // Closed meanwhile, it opens again; other numbers being tried by now stay, with these beside them.
-            if (!t || t.keeping) return { ...kept, refused };
-            const now = new Set(t.nums.map(here));
-            return { ...t, refused, nums: [...t.nums, ...kept.nums.filter((num) => !now.has(here(num)))] };
-          }),
+        () => setTries(({ shown, away }) => shownAgain({ shown: shown?.id === id ? undefined : shown, away: away.filter((t) => t.id !== id) }, latest.current)),
+        (e: unknown) => {
+          const reason = `${why(e)} Your numbers are still here.`;
+          setTries(({ shown, away }) =>
+            shownAgain({ shown: shown?.id === id ? { ...now(shown), why: reason } : shown, away: away.map((t) => (t.id === id ? { ...now(t), why: reason } : t)) }, latest.current),
+          );
+        },
       );
     },
-    add: (key: string) => setTrying((t) => t && { ...t, nums: [...t.nums, slider(key)] }),
+    add: (key: string) => change((t) => ({ nums: [...t.nums, slider(key)] })),
     update,
-    follow: (keys: string[]) => setTrying((t) => t && { ...t, results: keys.map((key) => ({ key, n: moves.n })) }),
+    follow: (keys: string[]) => change(() => ({ results: keys.map((key) => ({ key, n: moves.n })) })),
     /** Takes off a number whose cell can't be followed any more. */
-    drop: (num: Num) => setTrying((t) => t && { ...t, nums: t.nums.filter((other) => other !== num) }),
-    /** The person wrote these cells themselves: the sliders of the ones whose input they changed go to what they wrote. */
+    drop: (num: Num) => change((t) => ({ nums: t.nums.filter((other) => other !== num) })),
+    /** The person wrote these cells themselves: the numbers tried in the ones whose input they changed are over, in whatever state. */
     wrote: (changes: Changes) => {
-      if (trying) for (const [key, c] of Object.entries(changes)) if (c.input !== undefined) update(key, { to: undefined, from: undefined });
+      const over = (t: Trying): Trying => ({ ...t, nums: t.nums.map((num) => (changes[here(num) ?? ""]?.input === undefined ? num : { ...num, to: undefined, from: undefined })) });
+      setTries(({ shown, away }) => ({ shown: shown && over(shown), away: away.map(over) }));
     },
   };
 }
 
 /** The panel with the sliders and what they do. `values`: the sheet's own; `active`: the selected cell, which can be added. */
-export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack }: { trial: ReturnType<typeof useTrying>; cells: Cells; values: Values; active: string; canEdit: boolean; onKeep: () => void; onBack: () => void }) {
+export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack }: { trial: ReturnType<typeof useTrying>; cells: Cells; values: Values; active: string; canEdit: boolean; onKeep: (before: Trying["before"]) => void; onBack: () => void }) {
   const { trying, here } = trial;
+  const keeping = trying?.state === "keeping";
   const [open, setOpen] = useState<string>();
   // A phone's keyboard leaves the panel little room (in Alto the page ends above it, on its own it lies over the page): while
   // a field is typed in, the panel goes up, and its slider to the top. It comes down a moment after, so that a press that
   // ends the typing lands where it was aimed.
   const [typing, setTyping] = useState<Element>();
-  const settle = useRef(0);
   const onFocus = (e: FocusEvent) => {
-    clearTimeout(settle.current);
     if (e.target.matches("input[type=text], input:not([type])") && matchMedia("(pointer: coarse)").matches) setTyping(e.target.closest(".try-num") ?? undefined);
   };
-  const onBlur = () => {
-    clearTimeout(settle.current);
-    settle.current = window.setTimeout(() => setTyping(undefined), 300);
-  };
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  // Whatever ended the typing: another control, the field gone, the numbers on their way.
+  const ended = !!typing && !(typing.contains(document.activeElement) && document.activeElement!.matches("input:not([type=range])"));
+  useEffect(() => {
+    if (!ended) return;
+    const down = setTimeout(() => setTyping(undefined), 300);
+    return () => clearTimeout(down);
+  }, [ended]);
   useEffect(() => void typing?.scrollIntoView({ block: "start" }), [typing]);
   const nums = (trying?.nums ?? []).map((num) => {
     const key = here(num);
@@ -330,11 +376,13 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
   });
   const keys = nums.flatMap(({ key }) => key ?? []);
   const found = useMemo(() => resultsOf(cells, keys), [cells, keys.join()]);
-  const results = trying?.results ? trying.results.flatMap((r) => here(r) ?? []).filter((key) => cells[key] && isFormula(cells[key].input)) : found;
+  const results = trying?.before ? trying.before.flatMap((r) => here(r) ?? []).filter((key) => cells[key]) : trying?.results ? trying.results.flatMap((r) => here(r) ?? []).filter((key) => cells[key] && isFormula(cells[key].input)) : found;
   const names = useMemo(() => namesOf(cells, values, [...new Set([...keys, ...results])]), [cells, values, keys.join(), results.join()]);
   /** Tries `to` for a number; back at the sheet's own, it isn't tried any more and follows its cell. */
   const put = (key: string, cell: Cell, num: Num, to: number, more?: Partial<Ruler>) =>
     trial.update(key, to === plainNumber(cell) ? { ...more, to: undefined, from: undefined, said: undefined } : { ...more, to, from: num.to === undefined ? cell.input : num.from, said: `${names.get(key)} ${shown(cell, to)}` });
+  /** What a result is compared with: the sheet, or while keeping, the sheet as it was. */
+  const was = new Map(trying?.before?.map((r) => [here(r), r.was]));
   const canSlide = !keys.includes(active) && plainNumber(cells[active]) !== undefined;
   const canFollow = !results.includes(active) && !!cells[active] && isFormula(cells[active].input);
   return (
@@ -348,23 +396,23 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
             <button type="button" className="muted-btn" onClick={onBack}>
               Back
             </button>
-            <button type="button" className="solid-btn" disabled={!trial.changed} onClick={onKeep}>
+            <button type="button" className="solid-btn" disabled={!trial.changed} onClick={() => onKeep(results.map((key) => ({ key, n: trial.n, was: values(key) })))}>
               Keep
             </button>
           </>
         )
       }
     >
-      {trying?.refused && (
+      {trying?.why && (
         <p role="alert" className="sheet-error">
-          {trying.refused}
+          {trying.why}
         </p>
       )}
-      <section className="panel-part" aria-label="Numbers" onFocus={onFocus} onBlur={onBlur}>
+      <section className="panel-part" aria-label="Numbers" inert={keeping} onFocus={onFocus} onBlur={() => setTimeout(look)}>
         {nums.map(({ num, key, now }) => {
           if (!key)
             return (
-              <div key={`${num.key} ${num.n}`} className="try-gone">
+              <div key={num.id} className="try-gone">
                 <p className="panel-none">{num.said ?? num.key}: its cell was deleted or sorted, or isn't a plain number any more.</p>
                 <IconButton icon={Cancel01Icon} label="Take off" onClick={() => trial.drop(num)} />
               </div>
@@ -375,7 +423,7 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
           const to = (n: number) => put(key, cell, num, n);
           const isOpen = open === key;
           return (
-            <div key={`${num.key} ${num.n}`} className="try-num">
+            <div key={num.id} className="try-num">
               <div className="try-slider">
                 <Scrubber
                   label={name}
@@ -401,7 +449,7 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
                   </button>
                 </div>
               </Fold>
-              {num.to !== undefined && num.from !== cell.input && now !== num.to && (
+              {!keeping && num.to !== undefined && num.from !== cell.input && now !== num.to && (
                 <p className="panel-none" role="status">
                   {key} was changed to {shown(cell, now)} in the sheet meanwhile.{canEdit && " Keep writes over that."}
                 </p>
@@ -409,14 +457,14 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
             </div>
           );
         })}
-        {canSlide && (
+        {canSlide && !keeping && (
           <button type="button" className="muted-btn" onClick={() => trial.add(active)}>
             Add a slider for {active}
           </button>
         )}
       </section>
       {!!results.length && (
-        <section className="panel-part" aria-label="Results">
+        <section className="panel-part" aria-label="Results" inert={keeping}>
           <ul className="try-results">
             {results.map((key) => {
               const cell = cells[key]!;
@@ -426,7 +474,7 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
                   <span>{names.get(key)}</span>
                   <output className={now instanceof SheetError ? "sheet-error" : undefined}>{display(cell, now)}</output>
                   <small>{key}</small>
-                  <small>{change(cell, values(key), now)}</small>
+                  <small>{change(cell, was.has(key) ? was.get(key)! : values(key), now)}</small>
                   <IconButton icon={Cancel01Icon} label={`Take ${key} off`} onClick={() => trial.follow(results.filter((other) => other !== key))} />
                 </li>
               );
@@ -435,13 +483,13 @@ export function TryPanel({ trial, cells, values, active, canEdit, onKeep, onBack
         </section>
       )}
       <section className="panel-part">
-        {canFollow && (
+        {canFollow && !keeping && (
           <button type="button" className="muted-btn" onClick={() => trial.follow([...results, active])}>
             Follow {active}
           </button>
         )}
         <p className="panel-none">
-          {!keys.length ? "Select a cell with a number to get a slider for it." : !results.length ? "Select a formula to see what the numbers do to it." : canEdit ? "Only you see this until you keep it." : "Only you see this. Nothing is changed in the sheet."}
+          {keeping ? "On its way to the file." : !keys.length ? "Select a cell with a number to get a slider for it." : !results.length ? "Select a formula to see what the numbers do to it." : canEdit ? "Only you see this until you keep it." : "Only you see this. Nothing is changed in the sheet."}
         </p>
         {typing && <div style={{ height: "50dvh" }} />}
       </section>
