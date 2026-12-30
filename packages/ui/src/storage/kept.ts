@@ -21,10 +21,14 @@ const here = new Map<string, { value: unknown; timer?: ReturnType<typeof setTime
 type Change = (was: unknown) => unknown;
 const waits = (own: { timer?: unknown; refused?: true }) => own.timer !== undefined || !!own.refused;
 
-function write(key: string, value: unknown, changes?: Change[]) {
+function applyChanges(key: string, changes: Change[]) {
+  return changes.reduce<unknown>((value, apply) => apply(value), kept(key));
+}
+
+function write(key: string, value: unknown, changes?: Change[]): void {
   if (changes) {
     here.delete(key);
-    value = changes.reduce((was, to) => to(was), kept(key));
+    value = applyChanges(key, changes);
     if (value === undefined) return keep(key, undefined);
   }
   try {
@@ -77,7 +81,7 @@ export function change<T>(key: string, to: (was: T | undefined) => T | undefined
   const changes = [...(waiting ? (own.changes ?? [() => own.value]) : []), to as Change];
   clearTimeout(own?.timer);
   if (waiting) here.delete(key);
-  const value = changes.reduce((was, next) => next(was), kept(key));
+  const value = applyChanges(key, changes);
   if (value === undefined) return keep(key, undefined);
   here.set(key, { value, changes, timer: setTimeout(() => write(key, value, changes), WAIT_MS) });
 }
