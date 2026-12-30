@@ -21,7 +21,9 @@ export interface DbatToken {
 
 export class DbatError extends Error {
   readonly code: string;
-  constructor(code: string) {
+  /** The host couldn't tell for a moment, or didn't answer: asking again may get a token. */
+  readonly temporary: boolean;
+  constructor(code: string, temporary = false) {
     super(
       code === "login_required"
         ? "Sign in to your Alto host first."
@@ -34,6 +36,7 @@ export class DbatError extends Error {
               : `That host refused the request (${code}).`,
     );
     this.code = code;
+    this.temporary = temporary;
     this.name = "DbatError";
   }
 }
@@ -76,7 +79,7 @@ export function askBroker(info: BrokerInfo, proof: { did: string; chain: string 
       clearTimeout(timer);
       removeEventListener("message", onMessage);
     };
-    const timer = setTimeout(() => (done(), reject(new DbatError("timeout"))), timeoutMs);
+    const timer = setTimeout(() => (done(), reject(new DbatError("timeout", true))), timeoutMs);
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== host || !targets.includes(e.source as Window)) return;
       const d = e.data as { type?: unknown; token?: unknown; expires_in?: unknown; error?: unknown } | null;
@@ -86,7 +89,8 @@ export function askBroker(info: BrokerInfo, proof: { did: string; chain: string 
       } else if (d?.type === "dbat:ready") send();
       else if (d?.type === "dbat:error" && d.error !== "interaction_required") {
         done();
-        reject(new DbatError(typeof d.error === "string" ? d.error : "failed"));
+        // The host's own word for "not now" (its 503).
+        reject(new DbatError(typeof d.error === "string" ? d.error : "failed", d.error === "temporarily_unavailable"));
       }
     };
     addEventListener("message", onMessage);

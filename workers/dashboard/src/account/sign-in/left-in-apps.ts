@@ -13,8 +13,6 @@ import { sayWhile } from "../../shell/panels/say";
 import { SHELL_LOCK } from "../../shell/pwa";
 import { noteSigningOut, notedHere } from "./signing-out";
 
-/** Pages at once: each is a site of its own to load, beside the page the person sees. */
-const AT_ONCE = 3;
 /**
  * Erases what the apps that ran here (`only`: these of them) keep for a person alone, up to `before`. The ids of those that
  * couldn't be reached. `user`: who signed out, where it is still theirs to lose: what the pages of their files kept here that
@@ -23,14 +21,8 @@ const AT_ONCE = 3;
 export async function forgetInApps(before: number, only?: readonly string[], user?: string): Promise<string[]> {
   const apps = (await listApps()).filter((app) => app.sandbox && (!only || only.includes(app.id)));
   const missed: string[] = user ? await unsentOfLeaverGone(user, before).catch(() => apps.map((app) => app.id)) : [];
-  await Promise.all(
-    Array.from({ length: AT_ONCE }, async () => {
-      for (let app = apps.shift(); app; app = apps.shift()) {
-        const { id } = app;
-        await eraseOwn(app, before).catch(() => missed.push(id));
-      }
-    }),
-  );
+  // Three erase pages at a time (runtime/sandbox/erase.ts).
+  await Promise.all(apps.map((app) => eraseOwn(app, before).catch(() => missed.push(app.id))));
   return [...new Set(missed)];
 }
 
@@ -73,7 +65,7 @@ async function workElsewhere(): Promise<Work> {
 const SAVE_MS = 8_000;
 /** How long it may take before they hear why they aren't signed out yet. */
 const QUIET_MS = 1_000;
-/** How long the look at what closed pages left may take: the apps' erase pages have 3 s of it (erase.ts unsentKept). */
+/** How long the look at what closed pages left may take: each app's erase page has 3 s from when it starts, three at a time (erase.ts unsentKept); one not through by then is not known. */
 const CLOSED_MS = 5_000;
 /** How long they have to answer. Nobody who walked away stays signed in, nor does an app keep them so. */
 const ANSWER_MS = 20_000;

@@ -68,10 +68,27 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
   );
 }
 
+/** Erase pages asked at once, whoever asks: each is a site of its own to load, beside the page the person sees. */
+const AT_ONCE = 3;
+let asking = 0;
+const waiting: (() => void)[] = [];
+/** `ask`, once fewer than AT_ONCE are under way: the time an erase page has to answer starts as its frame does, not in the line. */
+async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
+  if (asking >= AT_ONCE) await new Promise<void>((go) => waiting.push(go));
+  else asking++;
+  try {
+    return await ask();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else asking--;
+  }
+}
+
 /** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else. */
 async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string | number }): Promise<void> {
   const { url, key } = await eraseTarget(app, ERASE_PATH);
-  await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
+  await inTurn(() => hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done);
 }
 
 /** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui/begun). */
@@ -85,7 +102,7 @@ export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string
 export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[]): Promise<string[] | undefined> {
   if (!files.length) return [];
   const said = await eraseTarget(app, ERASE_PATH)
-    .then(({ url, key }) => hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done)
+    .then(({ url, key }) => inTurn(() => hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done))
     .catch(() => undefined);
   return Array.isArray(said?.files) ? said.files.filter((f): f is string => typeof f === "string" && files.includes(f)) : undefined;
 }

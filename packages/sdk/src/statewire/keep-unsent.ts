@@ -11,15 +11,15 @@
 //     it goes, from an open app here and from a closed one by Alto's erase page, which first counts it for what Alto asks
 //     them; and as somebody else opens the app, what is left of others goes;
 //   - for UNSENT_MS since the page last wrote it. With nobody signed in nothing is kept, nor on a host that hands out no
-//     token, nor by a page that got none as it started although it asked three more times (7 s, while the host couldn't
-//     tell): the connection needs the token too;
+//     token, nor by a page that got none as it started although it asked three more times (7 s, while the host
+//     couldn't tell or was still loading: dbatToken's `temporary`): the connection needs the token too;
 //   - one page holds a place at a time (Web Locks), as a file's host knows a page by its id: a second tab on the same
 //     file gets a place of its own, and a place whose page is gone is taken by the next that opens the file;
 //   - where storage is full or blocked it stays in the page, as without this.
 // The file's host lets a page's id be used by the person it belongs to alone, and runs no number twice (statewire.ts).
 import { KeyValueSessionStorage } from "statewire/storage";
 import { KEPT, OWN, UNSENT_COMMANDS, UNSENT_MS } from "../../../ui/src/storage/kept-names.ts";
-import { dbatToken, shellIsHome, type TokenLater } from "../page/backend-direct.ts";
+import { dbatToken, shellIsHome } from "../page/backend-direct.ts";
 import { getHello } from "../page/hello.ts";
 import { CloudError } from "../page/cloud-error.ts";
 import { type LiveWorker } from "../page/live-workers.ts";
@@ -29,8 +29,6 @@ import { fromShell } from "../page/shell-ask.ts";
 const PLACES = 4;
 /** How long after a token that the host couldn't give for a moment the next is asked for, each time. After the last, nothing is kept by this page. */
 const AGAIN_MS = [1000, 2000, 4000];
-/** With these, asking again may get a token. */
-const LATER: readonly TokenLater[] = ["temporarily_unavailable", "timeout"];
 
 /**
  * Who the person is to the app at the host of `path`: their host and their id there. Undefined where no token says so:
@@ -44,7 +42,7 @@ async function person(path: string, tried = 0): Promise<string | undefined> {
     const { iss, sub } = JSON.parse(atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/"))) as { iss: string; sub: string };
     return `${iss} ${sub}`;
   } catch (e) {
-    if (!(e instanceof CloudError && LATER.includes(e.code as TokenLater)) || tried >= AGAIN_MS.length) return undefined;
+    if (!(e instanceof CloudError && e.details.temporary === true) || tried >= AGAIN_MS.length) return undefined;
     await new Promise((done) => setTimeout(done, AGAIN_MS[tried]));
     return person(path, tried + 1);
   }

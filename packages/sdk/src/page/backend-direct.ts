@@ -149,13 +149,9 @@ export async function tokenAhead(path: string): Promise<void> {
 }
 
 /**
- * The codes dbatToken rejects with (a CloudError's) where asking again may get a token: the host couldn't tell for a
- * moment, or didn't answer. With any other, asking again gets the same: nobody is signed in, the host wants the person
- * first, there is no host to ask, or it doesn't know the app.
+ * The app's token from `target`'s host (the frame's own file's when none is named: backend.token()). Its CloudError says
+ * `details.temporary` where asking again may get one: the host couldn't tell for a moment, didn't answer, or is still loading.
  */
-export type TokenLater = "temporarily_unavailable" | "timeout";
-
-/** The app's token from `target`'s host (the frame's own file's when none is named: backend.token()). */
 export async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: string; expires_in: number }> {
   const h = await getHello();
   const t = target ?? (await targetOf(h, h.grain?.actor ? `/actor/${encodeURIComponent(h.grain.actor)}/` : "/server/"));
@@ -186,7 +182,7 @@ export async function dbatToken(fresh = false, target?: CallTarget): Promise<{ t
     keepToken(st, got);
     return got;
   } catch (e) {
-    if (e instanceof DbatError) throw new CloudError(e.code === "no_broker" ? "no-broker" : e.code === "wrong_host" ? "wrong-host" : e.code, e.message, e.code === "no_broker" && st.signedOut ? 401 : 0);
+    if (e instanceof DbatError) throw new CloudError(e.code === "no_broker" ? "no-broker" : e.code === "wrong_host" ? "wrong-host" : e.code, e.message, e.code === "no_broker" && st.signedOut ? 401 : 0, e.temporary ? { temporary: true } : {});
     throw e;
   }
 }
@@ -223,7 +219,7 @@ async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   const asked = (st.connect ??= ask("alto:dbat-connect", targetAsk(target), PERSON_MS).then(
     (r) => {
       // The host is out of reach (offline, slow), not kept out: the call fails as offline, with no sheet.
-      if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`);
+      if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`, 0, { temporary: true });
       return r.connected === true;
     },
     (e: unknown) => {
