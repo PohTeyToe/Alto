@@ -44,12 +44,14 @@ export function recentTree(user: string): TreeRead | undefined {
 export function cachedTree(user: string, begin: (user: string) => TreeRead): TreeRead {
   const had = recentTree(user);
   if (had) return had;
+  const drops = treeDrops;
   const read = begin(user);
   // One that failed isn't kept: the next caller asks again.
   read.whole.catch(() => {
     if (treeRead === read) treeRead = undefined;
   }).finally(() => read.heard.clear());
-  return (treeRead = read);
+  if (treeDrops === drops) treeRead = read;
+  return read;
 }
 
 type DriveOp = { op: "rename" | "move" | "save" | "mkdir" | "folder" | "rmdir" } & Record<string, unknown>;
