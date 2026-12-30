@@ -10,24 +10,7 @@ Create the transport once per open file. When switching files, remount the compo
 
 - The transport tries a WebSocket where supported. It can use an HTTP stream and send frames by HTTP instead.
 - The default `refusalGraceMs` is 15,000. A brief `403` or `410` during a reconnect can clear. For a persistent refusal the connection can stop. If Alto reports that access was revoked, stop displaying the data immediately.
-- Keep controls disabled until state is available and the connection is ready. A pending command can wait for a reconnect and be resent. Closing the page can lose a change that didn’t reach the host, unless you pass [`unstable_keepUnsent`](#/statewire-api/unstable-keepunsent). [Test a lost reply](#/statewire/test-a-lost-reply) before relying on retries.
-
-## `unstable_keepUnsent`
-
-Experimental: it may change or go. A change made while disconnected is lost when the page closes. To keep it, pass `unstable_keepUnsent(worker)` as the session storage:
-
-```tsx
-const { state, commands } = useStatewire({
-  transport: cloudTransport(worker, { onFlush }),
-  storage: { session: unstable_keepUnsent(worker) },
-  onCommandChange,
-});
-```
-
-- Commands the file hasn’t answered are kept in the browser for 24 hours. When the same person opens the file again, the page sends them, each once.
-- Turn it on only if every command says what it saw, such as the text a change began with. The file can then merge a change that someone else overtook, or refuse it. A command that sets a whole value would overwrite a day of other people’s work.
-- `onCommandChange` receives a kept command’s result with `status: "settled"`, and a `failure` if the file refused it. Show the person what they wrote so they can copy it. The page’s own commands arrive there too: they are the ones `onFlush` reported with the reason `"enqueue"`. It is called once for each kept command, one right after another, and a result is gone once your handler returns. Keep every refused one on the page, not only the last.
-- Nothing is kept when nobody is signed in, when the browser’s storage is full, or without the Web Locks API. What was kept is removed when the person signs out.
+- Keep controls disabled until state is available and the connection is ready. A pending command can wait for a reconnect and be resent. Closing the page can lose a change that didn’t reach the host. [Test a lost reply](#/statewire/test-a-lost-reply) before relying on retries.
 
 ## `statewireFile`
 

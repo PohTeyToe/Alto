@@ -44,7 +44,6 @@ import type { StatewireMcp } from "statewire/mcp";
 import { DAY_MS, fileClients, withSocket, type Sql } from "./statewire/statewire-serve.ts";
 
 export { cloudTransport } from "./statewire/cloud-transport.ts";
-export { unstable_keepUnsent } from "./statewire/keep-unsent.ts";
 export type { Sql };
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */

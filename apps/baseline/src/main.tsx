@@ -5,7 +5,8 @@
 // one place to add another, floating over them, with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { cloudTransport, unstable_keepUnsent } from "@alto-os/sdk/statewire";
+import { cloudTransport } from "@alto-os/sdk/statewire";
+import { unstable_keepUnsent } from "../../../packages/sdk/src/statewire/keep-unsent.ts";
 import { CheckListIcon, File01Icon, Idea01Icon, Luggage01Icon, PencilEdit02Icon, TextCheckIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
 import { isBusy, useAssistant, type Given } from "alto-ui/assistant";

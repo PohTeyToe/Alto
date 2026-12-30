@@ -1,4 +1,4 @@
-// unstable_keepUnsent, of the page's half of @alto-os/sdk/statewire (statewire.ts exports it): what a page sent to its file
+// unstable_keepUnsent, of the page's half of @alto-os/sdk/statewire, for Alto's own apps alone, which import this file (no entry of the package has it): what a page sent to its file
 // and got no answer for is kept in this browser, and the next page of the same person that opens the file sends it, each
 // command once, under its own number. So a tab closed while it says "Disconnected" loses nothing for a day.
 //

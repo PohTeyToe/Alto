@@ -23,14 +23,6 @@ Everything that changed:
 - `alto.onRestart`: Alto now also asks before the person closes the app's tab. With `false`, it asks them whether to
   close anyway; with `true`, or no answer within about a second, the tab closes as before, unless Alto itself sees
   something the page hasn't sent yet. Nothing to change in an app.
-- Experimental: `unstable_keepUnsent(file)` (`@alto-os/sdk/statewire`), passed as `storage.session` to `useStatewire` beside
-  `cloudTransport(file)`: what a page sent while it was disconnected is kept in the browser for a day, and sent when the
-  same person opens the file again, each command once. Off unless you pass it. Use it only where every command says what
-  it saw, so the file can merge or refuse a change that somebody else overtook; `onCommandChange` hears a kept command's
-  end in the page that sent it again (`status: "settled"`, with `failure` where it was refused), to give the person their
-  words back; a command the page made itself is one that `onFlush` named with the reason `"enqueue"`. It is gone when
-  they sign out. With nobody signed in, with the storage full, and in a browser without Web Locks nothing is kept, as
-  before. It may change or go.
 - `alto.experimental.site()`: what the website that embeds the app offers it (`services.unstable_tools` of
   `@alto-os/shell` 0.0.12). `tools()` lists it and `call(name, input)` calls one. In Alto, in a tab of its own and on a site
   that offers nothing, the list is empty and a call rejects with `"not-offered"`. Experimental: it may change or go.
@@ -89,6 +81,7 @@ Everything that changed:
   meanwhile. It needs `statewire` 0.38.7.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
   outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
+- `cloudTransport`: waiting commands over 1 MB together are sent in parts where there is no WebSocket. The host refused them.
 - `alto()` and `withAlto`: a comment that names an Alto API is no call of it any more. The build added the API to the
   manifest's `alto.apis`, and people were asked for something the app doesn't use. An entry an earlier build told you to
   add for a comment alone can go.

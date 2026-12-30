@@ -8,6 +8,9 @@ export class CloudError extends Error {
    * @internal
    */
   readonly temporary: boolean;
+  constructor(code: string, message: string, status?: number, details?: Record<string, unknown>);
+  /** @internal */
+  constructor(code: string, message: string, status?: number, details?: Record<string, unknown>, temporary?: boolean);
   constructor(code: string, message: string, status = 0, details: Record<string, unknown> = {}, temporary = false) {
     super(message);
     this.temporary = temporary;
