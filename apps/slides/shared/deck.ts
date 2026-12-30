@@ -141,7 +141,8 @@ function closed({ raw }: Token): boolean {
   // Without a fence it is code by its indentation.
   if (!mark) return true;
   const [, ...rest] = raw.trimEnd().split("\n");
-  return CLOSE.exec(rest.at(-1) ?? "")?.[2]!.startsWith(mark) ?? false;
+  // Marked has already removed the quote markers and the list item's indentation.
+  return !fenceAfter({ mark, indent: 0 }, rest.at(-1) ?? "");
 }
 
 /**
