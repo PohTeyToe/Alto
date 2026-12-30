@@ -193,14 +193,8 @@
 }
 
 /* Reader, chapters and local outline */
-.ex-static {
-  box-sizing: border-box;
-  min-width: 0;
-  width: 100%;
-  overflow-wrap: anywhere;
-  max-width: 744px;
-  margin: 0 auto;
-  container: docs / inline-size;
+#root > main > .ex-static {
+  margin-top: 60px;
 }
 .ex-reader {
   --reader-inset: 40px;
@@ -779,6 +773,10 @@
   }
 }
 @container docs (max-width: 830px) {
+  .ex-static .ex-chapters {
+    min-height: 40px;
+    align-items: center;
+  }
   .ex-reader {
     --footer-room: 104px;
     grid-template-columns: minmax(0, 680px);

@@ -1,4 +1,4 @@
-// Only the index travels with Explore. The reader loads the chapter containing the requested article.
+// Only the index travels with Explore. An article comes from the initial HTML or its chapter.
 import type { MouseEvent } from "react";
 
 export const SECTIONS = {
@@ -18,6 +18,19 @@ export interface Doc {
   minutes: number;
   headings: { id: string; title: string; level: number }[];
   download?: string;
+}
+
+/** The index follows the same reading order in all three formats. */
+export function sections(pages: Doc[]) {
+  return (Object.keys(SECTIONS) as Category[]).map((key) => {
+    const items = pages.filter((p) => p.category === key);
+    const groups = new Map<string, Doc[]>();
+    for (const doc of items) {
+      if (!groups.has(doc.group)) groups.set(doc.group, []);
+      groups.get(doc.group)!.push(doc);
+    }
+    return { key, ...SECTIONS[key], items, groups: [...groups] };
+  });
 }
 
 // Use the same groups as the sidebar. All the short example pages fit in one chapter.
