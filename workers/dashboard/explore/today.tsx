@@ -1,4 +1,4 @@
-// The three cards at Explore's top: what Chat can make, what Alto is, and the app of the day with a small look at it. A
+// The three cards at Explore's top: what Chat can make, what Alto is, and a featured app with a small look at it. A
 // press on a card brings its next one. The kit's styles are kept inside .ex-today, as the page around it is drawn in
 // another design system's, and named here one by one, as the shell takes none by itself.
 import "alto-ui/kit/shared.css?scoped=ex-today";
@@ -8,14 +8,15 @@ import "alto-ui/kit/controls.css?scoped=ex-today";
 import "alto-ui/kit/scroll-fade.css?scoped=ex-today";
 import "alto-ui/kit/glass.css?scoped=ex-today";
 import "alto-ui/kit/critter.css?scoped=ex-today";
-import { ArrowLeft01Icon, ArrowRight01Icon, ArrowUp02Icon, SquareLock02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowRight02Icon, ArrowUp02Icon, SquareLock02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Critter } from "alto-ui/kit/critter";
 import { Glass } from "alto-ui/kit/glass";
 import { IconButton } from "alto-ui/kit/icon-button";
 import { Icon } from "alto-ui/kit/icons";
 import { Orb } from "alto-ui/kit/orb";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Tip } from "alto-ui/kit/tip";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { newDid } from "../app-moves";
 import type { App } from "./app-details";
 import { AppIcon } from "./app-icon";
@@ -27,107 +28,100 @@ type Apps = { apps: App[]; open: (app: App) => void; added: (app: App) => boolea
 
 /** In English, as the video at the page's foot is. */
 export function Today({ link, ...shows }: Apps & { link: LinkTo }) {
+  const made = useTurns(MADE.length);
+  const told = useTurns(ABOUT.length);
   return (
     <Row>
-      <MakeYourOwn link={link} />
-      <WhatIsAlto link={link} />
-      <AppOfTheDay {...shows} />
+      <MakeYourOwn link={link} turns={made} />
+      <WhatIsAlto link={link} turns={told} />
+      <Featured {...shows} />
+      {/* The first two again, for what is beside the last one. */}
+      <MakeYourOwn link={link} turns={made} copy />
+      <WhatIsAlto link={link} turns={told} copy />
     </Row>
   );
 }
 
-/** The cards side by side. Where they don't fit they slide across the whole window, the middle one up first with a look at the two beside it: a swipe, the button at an end that has more or a press on a card at the side brings it in. */
+/** One card at a time, on the page's own edge, and the next pale beside it: a swipe, the buttons or a press on that one brings it in. After the last comes the first again. */
 function Row({ children }: { children: ReactNode }) {
   const node = useRef<HTMLElement>(null);
-  const moved = useRef(false);
-  const [more, setMore] = useState({ before: false, after: false });
+  const [at, setAt] = useState(0);
+  const now = useRef(0);
   const scroller = () => node.current!.querySelector<HTMLElement>(".today-row")!;
-  /** How far it is scrolled with each card in the middle, or as near as it gets. */
-  const stops = () => {
-    const self = scroller();
-    const { left, width } = self.getBoundingClientRect();
-    return [...self.querySelectorAll(".today-card")].map((card) => {
-      const is = card.getBoundingClientRect();
-      return { card, at: Math.min(self.scrollWidth - self.clientWidth, Math.max(0, self.scrollLeft + is.left + is.width / 2 - left - width / 2)) };
-    });
-  };
+  const cards = () => [...scroller().querySelectorAll<HTMLElement>(".today-card")];
+  /** How far one card is from the next. */
+  const pitch = () => cards()[0]!.getBoundingClientRect().width + 16;
+  /** How many there are, without the copies. */
+  const count = () => cards().filter((card) => !card.inert).length;
   const measure = () => {
-    const self = scroller();
-    const [from, all] = [self.scrollLeft, self.scrollWidth - self.clientWidth];
-    setMore((was) => {
-      const is = { before: from > 4, after: all - from > 4 };
-      return was.before === is.before && was.after === is.after ? was : is;
-    });
+    const row = scroller();
+    // On the first one's copy, or past it: the same place at the start.
+    const round = count() * pitch();
+    if (row.scrollLeft >= round - 1) row.scrollLeft -= round;
+    now.current = Math.round(row.scrollLeft / pitch());
+    setAt(now.current);
   };
   useLayoutEffect(() => {
-    const self = scroller();
-    const page = node.current!.parentElement!.parentElement!;
-    const fit = () => {
-      const { style } = node.current!;
-      style.setProperty("--room", `${page.clientWidth}px`);
-      // The kit's fade is 24px. This one is up to four of it, for as much as is out of sight at a side.
-      style.setProperty("--fade", `${Math.min(4, Math.max(1, page.clientWidth < 480 ? 1 : (self.scrollWidth - self.clientWidth) / 48))}`);
-      if (!moved.current) self.scrollLeft = stops()[1]!.at;
+    // The same card stays up as the page's width changes, and as the store's list comes.
+    const keep = () => {
+      scroller().scrollLeft = now.current * pitch();
       measure();
     };
-    fit();
-    const sizes = new ResizeObserver(fit);
-    for (const one of [page, self.firstElementChild!]) sizes.observe(one);
+    keep();
+    const sizes = new ResizeObserver(keep);
+    sizes.observe(scroller());
     return () => sizes.disconnect();
   }, []);
-  const go = (left: number) => {
-    moved.current = true;
-    scroller().scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  const go = (card: number) => {
+    const row = scroller();
+    // Pressed again on its way to the first one's copy: it goes on from the first.
+    const again = card > count();
+    if (again) row.scrollLeft = 0;
+    row.scrollTo({ left: (again ? card - count() : card) * pitch(), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
-  const step = (way: 1 | -1) => {
-    const from = scroller().scrollLeft;
-    const next = stops().filter(({ at }) => (at - from) * way > 4);
-    const to = way > 0 ? next[0] : next.at(-1);
-    if (to) go(to.at);
-  };
-  /** A card that is mostly out of sight comes in, and does nothing else. */
+  /** A press on the card beside brings it in, and does nothing else. A copy takes no press itself, so it is found by the place. */
   const bring = (event: MouseEvent) => {
-    const card = (event.target as Element).closest(".today-card");
-    if (!card) return;
-    const [is, row] = [card.getBoundingClientRect(), scroller().getBoundingClientRect()];
-    if (Math.min(is.right, row.right) - Math.max(is.left, row.left) > is.width * 0.7) return;
+    const card = cards().findIndex((one) => {
+      const { left, right, top, bottom } = one.getBoundingClientRect();
+      return one.contains(event.target as Node) || (event.target instanceof Element && !!event.target.closest(".today-row") && event.clientX > left && event.clientX < right && event.clientY > top && event.clientY < bottom);
+    });
+    if (card < 0 || card === Math.round(scroller().scrollLeft / pitch())) return;
     event.preventDefault();
     event.stopPropagation();
-    go(stops().find((stop) => stop.card === card)!.at);
-  };
-  const touched = () => {
-    moved.current = true;
+    go(card);
   };
   return (
     <section ref={node} className="ex-today" aria-label="Today" lang="en" dir="ltr" onClickCapture={bring}>
-      <ScrollFade x className="today-row" onScroll={measure} onWheel={touched} onPointerDown={touched} onFocus={touched}>
+      <ScrollFade x className="today-row" onScroll={measure}>
         {children}
       </ScrollFade>
-      <Glass live className={more.before ? "today-step" : "today-step is-off"}>
-        <IconButton icon={ArrowLeft01Icon} size={18} label="Previous" onClick={() => step(-1)} />
+      <Glass live className={at > 0 ? "today-step" : "today-step is-off"}>
+        <IconButton icon={ArrowLeft01Icon} size={18} label="Previous" onClick={() => go(at - 1)} />
       </Glass>
-      <Glass live className={more.after ? "today-step is-next" : "today-step is-next is-off"}>
-        <IconButton icon={ArrowRight01Icon} size={18} label="Next" onClick={() => step(1)} />
+      <Glass live className="today-step is-next">
+        <IconButton icon={ArrowRight01Icon} size={18} label="Next" onClick={() => go(at + 1)} />
       </Glass>
     </section>
   );
 }
 
 /** Which of `count` is up, and the one after it. */
+type Turns = ReturnType<typeof useTurns>;
 function useTurns(count: number, first = 0) {
   const [turn, setTurn] = useState(first);
   return { turn, at: turn % count, next: () => setTurn(turn + 1) };
 }
 
-/** `next`: what a press on the card brings. `action`: the button at the foot's end, a `today-open`. */
-function Card({ label, line, name, about, icon, next, onNext, action, children }: { label: string; line: string; name: string; about: string; icon?: ReactNode; next: string; onNext: () => void; action: ReactNode; children: ReactNode }) {
+/** `says`: more about it, on a card with room for that. `next`: what a press on the card brings. `action`: the button at the foot's end, a `today-open`, and `does`: what its tooltip says. `copy`: it is only looked at. */
+function Card({ label, line, says, name, about, icon, next, onNext, does, action, copy, children }: { label: string; line: string; says: string; name: string; about: string; icon?: ReactNode; next: string; onNext: () => void; does: string; action: ReactElement; copy?: boolean | undefined; children: ReactNode }) {
   return (
-    <article className="today-card">
+    <article className="today-card" inert={copy}>
       <button type="button" className="today-press" aria-label={next} onClick={onNext} />
       <div className="today-art">{children}</div>
       <div className="today-words">
         <span>{label}</span>
         <h2 key={line}>{line}</h2>
+        <p key={says}>{says}</p>
       </div>
       <footer>
         {icon}
@@ -135,13 +129,7 @@ function Card({ label, line, name, about, icon, next, onNext, action, children }
           <strong>{name}</strong>
           <small>{about}</small>
         </div>
-        <div className="today-glass">
-          {/* What there is to see through the glass. */}
-          <span aria-hidden>
-            <Orb seed="aiellie" size={34} radius={17} speed={0.1} />
-          </span>
-          <Glass live>{action}</Glass>
-        </div>
+        <Tip label={does}>{action}</Tip>
       </footer>
     </article>
   );
@@ -153,22 +141,22 @@ const Words = ({ children }: { children: string }) =>
     <span key={i} style={{ "--i": i } as CSSProperties}>{word} </span>
   ));
 
-// --- App of the day
+// --- Featured
 
 /** An app's icon, at a size. */
 type Mark = (size: number) => ReactNode;
 
 /** `color`: about the app's own. */
 const PICKS = [
-  { id: "canvas", line: "Think on a wall with no edges", about: "Boards for two or ten", color: "#7a4fd0", Look: CanvasLook },
-  { id: "pages", line: "Write it down before it goes", about: "Written together", color: "#2f7fd6", Look: PagesLook },
-  { id: "images", line: "Make a good picture better", about: "Make one, or fix yours", color: "#8a5cc4", Look: ImagesLook },
-  { id: "sheets", line: "Let numbers add themselves up", about: "Tables you share live", color: "#2f9a52", Look: SheetsLook },
-  { id: "design", line: "Try it before it’s built", about: "Screens you can press", color: "#d6355a", Look: DesignLook },
+  { id: "canvas", line: "Think on a wall with no edges", about: "Boards for two or ten", says: "Notes, arrows and plans on one big board. Bring people in and move things around together.", color: "#7a4fd0", Look: CanvasLook },
+  { id: "pages", line: "Write it down before it goes", about: "Written together", says: "Notes, plans and lists on a page. Write by yourself, or with others at the same time.", color: "#2f7fd6", Look: PagesLook },
+  { id: "images", line: "Make a good picture better", about: "Make one, or fix yours", says: "Describe the picture you want, or bring one of your own and say what to change.", color: "#8a5cc4", Look: ImagesLook },
+  { id: "sheets", line: "Let numbers add themselves up", about: "Tables you share live", says: "Tables that do the sums for you and show everyone the same numbers.", color: "#2f9a52", Look: SheetsLook },
+  { id: "design", line: "Try it before it’s built", about: "Screens you can press", says: "Draw the screens, press through them, and pass them around before anyone writes code.", color: "#d6355a", Look: DesignLook },
 ];
 
 /** Another app each day, of those that are listed. */
-function AppOfTheDay({ apps, open, added, adding }: Apps) {
+function Featured({ apps, open, added, adding }: Apps) {
   const picks = PICKS.flatMap((pick) => {
     const app = apps.find((a) => a.did === newDid(pick.id) && !a.soon);
     return app ? [{ ...pick, app }] : [];
@@ -176,21 +164,23 @@ function AppOfTheDay({ apps, open, added, adding }: Apps) {
   const [today] = useState(() => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000));
   const { turn, at, next } = useTurns(picks.length || 1, today);
   if (!picks.length) return null;
-  const { app, color, Look, line, about } = picks[at]!;
+  const { app, color, Look, line, about, says } = picks[at]!;
   const mark: Mark = (size) => <AppIcon did={app.did} name={app.name} {...(app.icon && { icon: app.icon })} size={size} />;
   const does = added(app) ? "Open" : "Get";
   return (
     <Card
-      label="App of the day"
+      label="Featured"
       line={line}
+      says={says}
       name={app.name}
       about={about}
-      icon={mark(32)}
+      icon={mark(36)}
       next="Another app"
       onNext={next}
+      does={does}
       action={
         <button type="button" className="today-open" aria-label={`${does} ${app.name}`} disabled={adding(app)} onClick={() => open(app)}>
-          {does}
+          <Icon name={added(app) ? ArrowRight02Icon : Add01Icon} size={18} />
         </button>
       }
     >
@@ -354,22 +344,21 @@ function DesignLook({ mark }: { mark: Mark }) {
 
 /** Each is as the docs' page it opens has it. `art`: the seed of its cover's colors. */
 const ABOUT = [
-  { line: "A desktop in your browser", about: "Nothing to install", page: "what-is-alto", art: "first light", Shown: Desktop },
-  { line: "Apps you can send like files", about: "They open and run", page: "send-an-app", art: "Apps you can send like files", Shown: Sent },
-  { line: "Work on one file together", about: "You pick who gets in", page: "sharing", art: "aurora", Shown: Shared },
-  { line: "Ask for help where you work", about: "With your own AI key", page: "ask-alto", art: "tide", Shown: Asked },
-  { line: "What you make is your file", about: "Private until shared", page: "web-apps-as-files", art: "Images is a new picture app", Shown: Kept },
+  { line: "A desktop in your browser", about: "Nothing to install", says: "Your apps and your files in one place, on any computer you open it on.", page: "what-is-alto", art: "first light", Shown: Desktop },
+  { line: "Apps you can send like files", about: "They open and run", says: "An app in Alto is one file. Send it like you would a photo, and it opens and runs.", page: "send-an-app", art: "Apps you can send like files", Shown: Sent },
+  { line: "Work on one file together", about: "You pick who gets in", says: "Open the same file with others and see each change as it happens.", page: "sharing", art: "aurora", Shown: Shared },
+  { line: "Ask for help where you work", about: "With your own AI key", says: "Ask Alto sits beside your work. Tell it what you need, and it helps right there.", page: "ask-alto", art: "tide", Shown: Asked },
+  { line: "What you make is your file", about: "Private until shared", says: "Everything you make is a file that belongs to you. Keep it, copy it or take it with you.", page: "web-apps-as-files", art: "Images is a new picture app", Shown: Kept },
 ];
 
 /** For someone who has never heard of it. Read opens the page of the docs that says more. */
-function WhatIsAlto({ link }: { link: LinkTo }) {
-  const { turn, at, next } = useTurns(ABOUT.length);
-  const { line, about, page, art, Shown } = ABOUT[at]!;
+function WhatIsAlto({ link, turns: { turn, at, next }, copy }: { link: LinkTo; turns: Turns; copy?: boolean }) {
+  const { line, about, says, page, art, Shown } = ABOUT[at]!;
   const mark = (app: string, size: number) => <AppIcon did={newDid(app)} name={app} icon={iconOf(app, link)} size={size} />;
   return (
-    <Card label="What is Alto?" line={line} name="Docs" about={about} icon={mark("docs", 32)} next="Another thing it does" onNext={next} action={<a className="today-open" aria-label={`Read “${line}”`} {...link(`/docs/${page}`)}>Read</a>}>
+    <Card copy={copy} label="What is Alto?" line={line} says={says} name="Docs" about={about} icon={mark("docs", 36)} next="Another thing it does" onNext={next} does="Read" action={<a className="today-open" aria-label={`Read “${line}”`} {...link(`/docs/${page}`)}><Icon name={ArrowRight02Icon} size={18} /></a>}>
       <div key={turn} className="today-cover" aria-hidden>
-        <Orb seed={art} width={400} height={222} radius={0} speed={0.5} />
+        <Orb seed={art} width={520} height={240} radius={0} speed={0.5} />
         <div>
           <Shown mark={mark} />
         </div>
@@ -440,20 +429,22 @@ const MADE = [
 ];
 
 /** What somebody asks Chat for, and the small app it became. The apps are written ahead, nothing is asked of a model. */
-function MakeYourOwn({ link }: { link: LinkTo }) {
-  const { turn, at, next } = useTurns(MADE.length);
+function MakeYourOwn({ link, turns: { turn, at, next }, copy }: { link: LinkTo; turns: Turns; copy?: boolean }) {
   const { line, ask, file, Made } = MADE[at]!;
   const mark: Mark = (size) => <AppIcon did={newDid("chat")} name="Chat" icon={iconOf("chat", link)} size={size} />;
   return (
     <Card
+      copy={copy}
       label="Make your own"
       line={line}
+      says="Tell Chat what you need in your own words, and it makes a small app you can use right away."
       name="Chat"
       about="Say it, and it’s made"
-      icon={mark(32)}
+      icon={mark(36)}
       next="Another thing to make"
       onNext={next}
-      action={<a className="today-open" aria-label="Open Chat" {...link("/chat")}>Open</a>}
+      does="Open"
+      action={<a className="today-open" aria-label="Open Chat" {...link("/chat")}><Icon name={ArrowRight02Icon} size={18} /></a>}
     >
       <div key={turn} className="today-made">
         <Window mark={mark} file={file} ask={ask}>
