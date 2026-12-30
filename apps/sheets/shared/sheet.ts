@@ -1007,8 +1007,9 @@ function toBool(v: Value): boolean | SheetError {
 }
 
 /**
- * The lowercase letters that share their uppercase with another one, each with that other: µ with μ, ς with σ. They are
- * all there are (Unicode 18), but for ı, which stays apart from i.
+ * The lowercase letters that share a one-letter uppercase with another one, each with that other: µ with μ, ς with σ.
+ * They are all of those (Unicode 18), but for ı, which stays apart from i. A letter whose uppercase is several letters
+ * (ß, U+0390) stays apart from any other with that uppercase.
  */
 const FOLDS = [..."µſ\u0345ςϐϑϕϖϰϱϵ\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88ẛ\u1fbe"].map((letter) => [letter, letter.toUpperCase().toLowerCase()] as const);
 const FOLDABLE = new RegExp(`[${FOLDS.map(([letter]) => letter).join("")}]`);
