@@ -810,18 +810,35 @@ function Skill({ name, about, canEdit, onChange }: { name: string; about: string
   );
 }
 
-function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: Listed; move: (parent: string) => void }) {
-  const from = all.findIndex((p) => p.file.address === page.file.address);
+/** Whether it is known what a page is under: it said so, or took an edit that did. */
+const placed = (p: Listed) => !p.byName || p.said?.parent !== undefined;
+/**
+ * Whether `page` can go under `to` for sure: `to` and every page that one is inside are placed, up to a page of its own, and
+ * none of them is `page`. One that isn't placed may be inside `page`. Pages elsewhere don't matter.
+ */
+function canHold(pages: Map<string | undefined, Listed>, to: Listed, page: Listed): boolean {
+  const seen = new Set<Listed>();
+  for (let at: Listed | undefined = to; at; at = at.parent && at.parent !== at.file.actor ? pages.get(at.parent) : undefined) {
+    if (at.file.actor === page.file.actor || !placed(at) || seen.has(at)) return false;
+    seen.add(at);
+  }
+  return true;
+}
+
+/** The pages one can go under. Those inside it aren't here. One that may be is here, off, so the rows stay in place as pages answer. */
+function MoveParents({ rows, page, move }: { rows: Row[]; page: Listed; move: (parent: string) => void }) {
+  const from = rows.findIndex((p) => p.file.address === page.file.address);
   let to = from + 1;
-  while (to < all.length && all[to]!.depth > all[from]!.depth) to++;
-  const family = new Set(all.slice(from, to).map((p) => p.file.actor));
+  while (to < rows.length && rows[to]!.depth > rows[from]!.depth) to++;
+  const family = new Set(rows.slice(from, to).map((p) => p.file.actor));
+  const pages = new Map(rows.map((p) => [p.file.actor, p]));
   return (
     <>
-      <Item checked={!all.some((p) => p.file.actor === page.parent)} onSelect={() => move("")}>
+      <Item checked={placed(page) && !pages.has(page.parent)} onSelect={() => move("")}>
         No page
       </Item>
-      {all.filter((p) => p.file.actor && !family.has(p.file.actor)).map((p) => (
-        <Item key={p.file.address} media={<PageMark icon={p.icon} />} checked={p.file.actor === page.parent} onSelect={() => move(p.file.actor!)}>
+      {rows.filter((p) => p.file.actor && !family.has(p.file.actor)).map((p) => (
+        <Item key={p.file.address} media={<PageMark icon={p.icon} />} disabled={!canHold(pages, p, page)} checked={p.file.actor === page.parent} onSelect={() => move(p.file.actor!)}>
           {p.title || "Untitled"}
         </Item>
       ))}
@@ -834,12 +851,11 @@ function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: 
  * label, then all of them as a tree. A press opens one in its tab, and each has a menu of its own: pin it, add a page
  * under it, move it under another, delete it. `here`: the page this is. `onChange`: an edit to one of the pages. What
  * was listed last shows at once and is read again. With nothing kept yet the file names come first, flat, and each row gets
- * its own title, icon and menu as its page answers; pins, the tree and Move under wait for all of them.
+ * its own title, icon and menu as its page answers; pins and the tree wait for all of them.
  */
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
   const { pages, rows, failed, reload } = usePages();
   useEffect(reload, [reload]);
-  const parents = useMemo(() => (pages && !pages.some((p) => p.byName) ? tree(pages) : undefined), [pages]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -857,15 +873,9 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       <Item icon={FileAddIcon} onSelect={() => onMake({ parent: p.file.actor })}>
         Add subpage
       </Item>
-      {parents ? (
-        <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
-          <MoveParents all={parents} page={p} move={(parent) => change(p, { parent })} />
-        </Sub>
-      ) : (
-        <Item icon={ArrowMoveDownRightIcon} disabled>
-          Move under
-        </Item>
-      )}
+      <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
+        <MoveParents rows={rows} page={p} move={(parent) => change(p, { parent })} />
+      </Sub>
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
       <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(() => lists.changed(p.file.actor, null), problem)}>
