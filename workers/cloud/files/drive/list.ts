@@ -64,10 +64,33 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     named.set(`${d.app} ${d.id}`, { title: d.name, ...(d.named ? { named: true as const } : {}), ...(d.draft ? { draft: true as const } : { ...(d.folder !== ROOT ? { folder: d.folder } : {}), ...(path ? { path } : {}) }) });
   }
 
-  const others = new Set<string>();
+  const handles = new Map<string, Promise<string | null> | undefined>();
+  const slowest = { storeMs: 0, namesMs: 0, handleMs: 0 };
+  const timed = async <T>(part: keyof typeof slowest, answer: PromiseLike<T>): Promise<T> => {
+    const start = Date.now();
+    try {
+      return await answer;
+    } finally {
+      slowest[part] = Math.max(slowest[part], Date.now() - start);
+    }
+  };
+  let handleReads = 0;
+  let nameReads = 0;
+  const handleOf = (owner: string) => {
+    let reading = handles.get(owner);
+    if (!reading) {
+      handleReads++;
+      reading = timed("handleMs", directory.handleOf(owner)).catch((e: unknown) => {
+        handles.set(owner, undefined);
+        throw e;
+      });
+      handles.set(owner, reading);
+    }
+    return reading;
+  };
   const read = async (kept: string, did: string) => {
     const store = appStore(exports, keptDid(kept));
-    const listed = await store.fileList(user);
+    const listed = await timed("storeMs", store.fileList(user));
     if (!listed) return { files: [], trash: [] };
     // The app's newest build here, for a device without it.
     const { liveWorkers, trashed } = listed;
@@ -83,10 +106,10 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     }
     await Promise.all(
       [...owners].map(async ([owner, ids]) => {
-        others.add(owner);
+        nameReads++;
         const [got, theirHandle] = await Promise.all([
-          exports.Drive.getByName(owner).names(ids).catch(() => []),
-          directory.handleOf(owner),
+          timed("namesMs", exports.Drive.getByName(owner).names(ids)).catch(() => []),
+          handleOf(owner),
         ]);
         for (const d of got) {
           const path = d && pathOf(theirHandle, d.path);
@@ -124,7 +147,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
   /** Logs how long it took, once every app is in: `most` is when all but the slowest were. */
   const logged = Promise.all(parts).then((all) => {
     const files = all.reduce((n, p) => n + ("files" in p ? p.files.length : 0), 0);
-    log("files-listed", { ms: Date.now() - began, headMs, firstFileMs, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: others.size });
+    log("files-listed", { ms: Date.now() - began, headMs, firstFileMs, most: took.at(-2) ?? 0, late: took.filter((ms) => ms > LATE_MS).length, apps: all.length, files, owners: handles.size, handleReads, nameReads, ...slowest });
   });
   return { head: { handle, folders: mine.folders, trashedSessions, apps: [...apps.keys()], dids }, parts, logged };
 }
