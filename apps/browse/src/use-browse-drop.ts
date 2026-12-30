@@ -1,7 +1,7 @@
 // Drag-and-drop moving between folders and uploading files dropped from the person's computer.
 import { alto, type FileIndex } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
-import { canMove, dropMoves, isDraft } from "alto-ui/files";
+import { canMove } from "alto-ui/files";
 import { type Toast } from "alto-ui/kit";
 import { useEffect, useRef, useState, type Dispatch, type DragEvent, type RefObject, type SetStateAction } from "react";
 import { going, hostLabel, stopUpload, takesUploads, upload as uploadTo, uploadShare, whereIs, type Entry, type Host, type Made } from "./files";
@@ -89,8 +89,9 @@ export function useBrowseDrop({
   /** What a drag of it carries: nothing, for what can't move. */
   const carriedOf = (entry: Entry): Dragged[] =>
     entry.kind === "folder" ? [{ kind: "folder", key: entry.folder.id, host: entry.folder.host }] : entry.kind === "file" && index && canMove(index, entry.file) ? [{ kind: "file", key: entry.file.key, host: entry.file.host }] : [];
-  const moveInto = (what: Dragged[], host: string, into: string) => {
-    const moving = what.filter((d) => index && (dropMoves(index, d, host, into) || index.files.some((f) => f.key === d.key && isDraft(f))));
+  const moveInto = (what: Dragged[], host: string, into: string, via: "drop" | "menu" = "menu") => {
+    if (!index) return;
+    const moving = going(index, what, host, into, via);
     if (moving.length) return run(() => each(moving, (d) => (d.kind === "file" ? alto.files.move(d.key, into) : alto.files.folders.move(host, d.key, into))), moving.length > 1 ? "Couldn't move them all." : moving[0]!.kind === "file" ? "Couldn't move it." : "Couldn't move the folder.");
   };
 
@@ -177,7 +178,7 @@ export function useBrowseDrop({
         e.stopPropagation();
         if (what.some((d) => d.host !== at)) return say("A file moves between folders on its own host only.", true);
         // Let go where it was dragged from, a draft stays one.
-        if (index) void moveInto(going(index, what, at, into).filter((d) => dropMoves(index, d, at, into)), at, into);
+        void moveInto(what, at, into, "drop");
       },
     }),
   };

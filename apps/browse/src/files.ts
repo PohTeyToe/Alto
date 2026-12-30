@@ -2,7 +2,7 @@
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
-import { byName, canMove, folderAt, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
+import { byName, canMove, dropMoves, fileAt, folderAt, folderOf, isDraft, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
 import { answerWith, type From, type ListedApp, type Told } from "alto-ui/app-info/says";
 
 answerWith((key) => alto.files.openInApp(key));
@@ -398,13 +398,16 @@ export function sharedTargets(index: FileIndex, entries: Entry[]): { host: strin
 }
 
 /** What goes when `entries` move to a folder of their host: a folder takes what is in it along, and nothing goes into a folder that moves, or under it. */
-export function going<T extends { kind: "file" | "folder"; key: string }>(index: FileIndex, things: T[], host: string, into: string): T[] {
+export function going<T extends { kind: "file" | "folder"; key: string }>(index: FileIndex, things: T[], host: string, into: string, via: "drop" | "menu"): T[] {
   const folders = new Set(things.flatMap((t) => (t.kind === "folder" ? [t.key] : [])));
   const within = (folder: string) => pathTo(index, host, folder).some((d) => folders.has(d.id));
   if (within(into)) return [];
   return things.filter((t) => {
-    const file = t.kind === "file" ? index.files.find((f) => f.key === t.key) : undefined;
-    return !within((file ? folderOf(index, file) : index.folders.find((d) => d.host === host && d.id === t.key)?.parent) ?? "");
+    const file = t.kind === "file" ? fileAt(index, t.key) : undefined;
+    const parent = file ? folderOf(index, file) : folderAt(index, host, t.key)?.parent;
+    if (parent && within(parent)) return false;
+    // Only a menu choice saves a draft at its current location.
+    return dropMoves(index, t, host, into) || (via === "menu" && !!file && isDraft(file));
   });
 }
 

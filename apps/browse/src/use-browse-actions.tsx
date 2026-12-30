@@ -10,7 +10,7 @@ import { Icon } from "alto-ui/kit";
 import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { type Ask } from "./asking";
 import { placeIcon, type Browse } from "./browse-context";
-import { addsLocations, appsOf, backTo, dropWord, dropWordOf, folderId, going, holderOf, items, keepsLooks, moveTargets, opensInTrash, samePlace, sharedTargets, withPin, type Entry, type FileEntry, type Host, type Made, type Place } from "./files";
+import { addsLocations, appsOf, backTo, dropWord, dropWordOf, folderId, holderOf, items, keepsLooks, moveTargets, opensInTrash, samePlace, sharedTargets, withPin, type Entry, type FileEntry, type Host, type Made, type Place } from "./files";
 import { type Dragged } from "./pane";
 import { cancelled, each, type Say } from "./use-browse-index";
 
@@ -215,7 +215,7 @@ export function useBrowseActions({
         // In folders of their own, where the first one is is a choice too, as for a draft.
         draft: at.size > 1 || entries.some((e) => e.kind === "file" && isDraft(e.file)),
         targets: targetsWith(to.host, to.targets),
-        done: (folder) => void moveInto(going(index, entries.flatMap(carriedOf), to.host, folder), to.host, folder),
+        done: (folder) => void moveInto(entries.flatMap(carriedOf), to.host, folder),
       });
     },
     removeAll(entries: Entry[]) {

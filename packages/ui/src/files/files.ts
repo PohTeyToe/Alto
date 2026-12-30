@@ -3,6 +3,17 @@
 import { plainWord } from "./file-kinds";
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
 
+const byKey = new WeakMap<readonly IndexedFile[], Map<string, IndexedFile>>();
+export function fileAt(index: FileIndex, key: string) {
+  let files = byKey.get(index.files);
+  if (!files) {
+    files = new Map();
+    for (const file of index.files) if (!files.has(file.key)) files.set(file.key, file);
+    byKey.set(index.files, files);
+  }
+  return files.get(key);
+}
+
 /** Names in the order people read them: numbers by value ("2" before "10"), case and accents not counting. */
 export const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 
@@ -107,8 +118,8 @@ export const canMove = (index: FileIndex, f: IndexedFile): boolean => ownsFile(i
  * itself. A draft let go where it was dragged from stays a draft; saving it at the top is Move to…'s, which asks.
  */
 export function dropMoves(index: FileIndex, dragged: { kind: "file" | "folder"; key: string }, host: string, folder: string): boolean {
-  if (dragged.kind === "folder") return dragged.key !== folder && index.folders.find((d) => d.host === host && d.id === dragged.key)?.parent !== folder;
-  const f = index.files.find((x) => x.key === dragged.key);
+  if (dragged.kind === "folder") return dragged.key !== folder && folderAt(index, host, dragged.key)?.parent !== folder;
+  const f = fileAt(index, dragged.key);
   return !f || f.host !== host || folderOf(index, f) !== folder;
 }
 
