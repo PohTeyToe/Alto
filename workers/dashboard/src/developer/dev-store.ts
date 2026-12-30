@@ -51,7 +51,10 @@ export async function deleteDraftText({ id, releaseKey }: Pick<DevApp, "id" | "r
   const saved = state === "savable" ? ", unless you have saved its release key as a file" : "";
   // With a page of the person's the app's page goes on, by their account (publish-dialog.tsx): only the copies sent as a file end here.
   const [{ pagesUp }, { publicationOf }] = await Promise.all([import("./publishing"), import("../apps/records/store")]);
-  if ((await pagesUp([await publicationOf(releaseKey)])).length) return `${text} After this, you can't update copies of the app that you sent as a file${saved}. Its public page stays up, and your account can publish to it again from any browser.`;
+  const { up, unsure } = await pagesUp([await publicationOf(releaseKey)]);
+  if (up.length) return `${text} After this, you can't update copies of the app that you sent as a file${saved}. Its public page stays up, and your account can publish to it again from any browser.`;
+  // Published from here, and nobody to ask whether its page is up.
+  if (unsure.length) return `${text} After this, you can't update copies of the app that you sent as a file${saved}. If it has a public page, your account can still publish to that from any browser.`;
   return `${text} After this, you can't update the app any more for anyone who has it${saved}.`;
 }
 

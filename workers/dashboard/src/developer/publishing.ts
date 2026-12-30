@@ -11,12 +11,15 @@ export const publishing = (): Promise<Publishing> => cloudJson("/publish");
 export const publishedHere = (apps: readonly PublishedApp[], { publishedAs, publishing }: Pick<InstalledApp, "publishedAs" | "publishing">): PublishedApp | undefined =>
   apps.find((a) => [publishedAs ?? []].flat().includes(a.did)) ?? apps.find((a) => !!a.once && a.once === publishing);
 
-/** Which of `apps` have a public page of the signed-in person's now. None where the cloud doesn't say soon. */
-export async function pagesUp<T extends Pick<InstalledApp, "publishedAs" | "publishing">>(apps: T[]): Promise<T[]> {
+/**
+ * Which of `apps` have a public page of the signed-in person's now (`up`), and which were published from here but can't be
+ * asked about (`unsure`): signed out, or the cloud doesn't say soon. Not having a page is neither.
+ */
+export async function pagesUp<T extends Pick<InstalledApp, "publishedAs" | "publishing">>(apps: T[]): Promise<{ up: T[]; unsure: T[] }> {
   const published = apps.filter((a) => a.publishedAs?.length || a.publishing);
-  if (!published.length || accountNow().status !== "signed-in") return [];
-  const now = await Promise.race([publishing().catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, 3_000))]);
-  return published.filter((a) => now && publishedHere(now.apps, a)?.page);
+  if (!published.length) return { up: [], unsure: [] };
+  const now = accountNow().status === "signed-in" ? await Promise.race([publishing().catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, 3_000))]) : undefined;
+  return now ? { up: published.filter((a) => publishedHere(now.apps, a)?.page), unsure: [] } : { up: [], unsure: published };
 }
 
 /** Publishes for `as` (Publishing `user`) `bytes` (a .wbn) as the next build of `app` (the name in its address), or as a new app, `once` a random number that stays the same when it is sent again: `published` is its DID. `name`: the public name, the first time. */

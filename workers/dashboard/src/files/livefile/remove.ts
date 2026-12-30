@@ -73,10 +73,10 @@ export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: st
   const role = !assistant ? "" : now!.own ? " Ask Alto adds it again." : ` ${assistant.name} is your ${ROLE_WORD}. After this, ${CHAT_ENTRY.name} is.`;
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
   const everywhere = accountNow().status === "signed-in" ? ` ${apps.length === 1 ? "It leaves" : "They leave"} Home on all your devices.` : "";
-  const up = await pagesUp(apps);
+  const { up, unsure } = await pagesUp(apps);
   // Alone, one has nothing here but its view of them.
   const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
-  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await lastUpdates(apps, up)) + publicPages(apps, up) + role, action: "Remove", local };
+  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await lastUpdates(apps, up, unsure)) + publicPages(apps, up) + role, action: "Remove", local };
 }
 
 /**
@@ -84,8 +84,9 @@ export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: st
  * so its author can still go on in a new draft: by saving the key, or, one that can't be saved, from the app's source ZIP
  * (release-key.ts keyHere), which a fork from Home never had. While a draft has the key, removing the app ends nothing.
  * One with a public page (`up`) loses only the copies sent as a file: the page is its account's (publish-dialog.tsx).
+ * One published from here whose page can't be asked about (`unsure`) is told the same, with an "if".
  */
-async function lastUpdates(apps: AppSummary[], up: AppSummary[]): Promise<string> {
+async function lastUpdates(apps: AppSummary[], up: AppSummary[], unsure: AppSummary[]): Promise<string> {
   const ends = await Promise.all(
     apps.map(async (a) => {
       if (!canPublish(a) || !a.signedHere || !(await keysOf(a)).includes(a.signedHere)) return undefined;
@@ -96,9 +97,14 @@ async function lastUpdates(apps: AppSummary[], up: AppSummary[]): Promise<string
   const ending = apps.filter((_, i) => ends[i]);
   const saved = ends.includes("fixed") ? "" : ", unless you have saved the release key as a file";
   const said = (some: AppSummary[]) => (apps.length === 1 ? "it" : new Intl.ListFormat("en", { type: "disjunction" }).format(some.map((a) => a.name)));
-  const all = ending.filter((a) => !up.includes(a));
-  const files = ending.filter((a) => up.includes(a));
-  return (all.length ? ` After this, you can't update ${said(all)} any more for anyone who has it${saved}.` : "") + (files.length ? ` After this, you can't update copies of ${said(files)} that you sent as a file${saved}.` : "");
+  const all = ending.filter((a) => !up.includes(a) && !unsure.includes(a));
+  const files = ending.filter((a) => !all.includes(a));
+  const maybe = files.filter((a) => unsure.includes(a));
+  return (
+    (all.length ? ` After this, you can't update ${said(all)} any more for anyone who has it${saved}.` : "") +
+    (files.length ? ` After this, you can't update copies of ${said(files)} that you sent as a file${saved}.` : "") +
+    (maybe.length ? ` If ${apps.length === 1 ? "it" : new Intl.ListFormat("en", { type: "disjunction" }).format(maybe.map((a) => a.name))} has a public page, your account can still publish to that from any browser.` : "")
+  );
 }
 
 /** Which of `apps` keep a public page of this person's (`up`), that it can be published to again, and how to take it down first. */
