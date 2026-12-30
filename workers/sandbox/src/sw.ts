@@ -455,7 +455,8 @@ function giveHanded(id: string): Response {
   // A named file goes without its type: WebKit would put that type's ending on the name. One with no name goes with it, for
   // the browser to choose both (asFile says why never as application/octet-stream).
   const type = name || /^(application\/octet-stream\b.*)?$/i.test(file.blob.type) ? "application/x-download" : file.blob.type;
-  return new Response(file.blob, { headers: { "content-type": type, "content-disposition": name ? `attachment; filename*=UTF-8''${name}` : "attachment", "x-content-type-options": "nosniff" } });
+  // A page with an embedder policy lets only answers that have one into its frames, a download too.
+  return new Response(file.blob, { headers: { "content-type": type, "content-disposition": name ? `attachment; filename*=UTF-8''${name}` : "attachment", "cross-origin-embedder-policy": "require-corp", "x-content-type-options": "nosniff" } });
 }
 
 /** How many redirects of the app's server a download follows. */

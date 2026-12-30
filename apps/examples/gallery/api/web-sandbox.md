@@ -130,10 +130,12 @@ Use a regular link such as `<a href="/sample.txt" download="notes.txt">Save note
 
 Click the link to test it. The browser’s **Save link as** command can skip the page script. For a file the app generates in memory, give the link a `blob:` URL and set `download` to the suggested filename.
 
+In Safari and Firefox the file arrives through a hidden frame in the page. If your app sets a content security policy, allow `'self'` in `frame-src`. A policy that refuses the frame doesn’t stop the download, but both browsers then end the app’s other requests, such as an upload or a streamed answer.
+
 If you’re tracing a download, the sandbox handles these messages for you.
 
 - `alto:save-file` asks the service worker to read a file at an HTTP or HTTPS address on the app’s origin. It follows up to five redirects from the app’s server. The reply contains a `Blob` and an optional filename, or an error.
-- In browsers that need an attachment URL, `alto:hand-over` gives the worker the bytes and filename. The worker returns an ID. The page requests `/__alto/handed/<id>` and waits for `alto:handed` before starting another download. The reply means the worker served or released the file. It can’t tell you whether someone saved it.
+- In browsers that need an attachment URL, `alto:hand-over` gives the worker the bytes and filename. The worker returns an ID. The hidden frame requests `/__alto/handed/<id>`, or the page itself does if the app’s policy refuses the frame. The page waits for `alto:handed` before starting another download. The reply means the worker served or released the file. It can’t tell you whether someone saved it.
 
 ### Updates and removal
 

@@ -108,6 +108,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   Alto also accepts Microsoft's `User.Read` for `user.read` and a refresh token for `offline_access`, and Google's URLs
   for `email` and `profile`. A scope the person didn't allow still ends in that error. This holds for every app,
   whatever version it is built with.
+- Safari and Firefox no longer end what else an app has under way as it saves a file: a request, an upload, an answer
+  that is still streaming, an `EventSource`, in Firefox a WebSocket too, and the page's own loading. The file now comes
+  through a hidden frame of the app's origin. An app whose Content-Security-Policy refuses that frame (`frame-src 'none'`,
+  or `default-src 'none'` without a `frame-src`) saves files as before, which still ends the rest: allow `'self'` in
+  `frame-src`. This holds for every app, whatever version it is built with.
 
 ## 0.0.12
 
