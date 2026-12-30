@@ -317,7 +317,8 @@ setKeeper(async (d) => {
           : c === "notifications"
             ? // A yes names the app: every push from it shows that name as its title (workers/cloud/push.ts).
               { allowed, ...(allowed && { name: await appNameOf(did) }) }
-            : { allowed, scopes: (d.kind === "yes" && d.scopes) || [] };
+            : // A provider's. A new kind the account keeps gets a branch of its own here: it is no provider's by default.
+              (c satisfies ProviderCapability, { allowed, scopes: (d.kind === "yes" && d.scopes) || [] });
       await enqueue(id, { kind: "set", did, cap: c, at, seq, policy });
     }
   }

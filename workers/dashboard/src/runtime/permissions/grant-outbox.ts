@@ -125,6 +125,8 @@ async function accountPart(cap: AccountCap): Promise<{
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
+  // A provider's. A new kind the account keeps gets a part of its own above: it is no provider's by default.
+  cap satisfies { [K in keyof Rows]: Rows[K] extends { field: "connections" } ? K : never }[keyof Rows];
   const m = await import("../../account/connections/connections-account");
   return {
     take: (did, policy, as) => m.takePolicy(as, cap, did, policy as ConnectionPolicy | null),
