@@ -16,7 +16,7 @@ import { printable } from "./remote.ts";
 import { boardCommand } from "./mcp/board-app.ts";
 import { runMcp } from "./mcp/app.ts";
 import { ITEM_ID } from "./agent-inbox.ts";
-import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
+import { commandOf, fileNamed, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { AntigravityError, CodexError, migrateConfig, offerSetup, setup, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { Refused, refusedByCaller, type Out } from "./host.ts";
@@ -211,7 +211,7 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
       io.out(`Detached ${rest[0]}.`);
       return 0;
     }
-    const file = Object.hasOwn(files(), command) ? files()[command] : undefined;
+    const file = fileNamed(command);
     if (file) {
       if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "alto-cli", version: CLI_VERSION });
       io.err(`alto: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
