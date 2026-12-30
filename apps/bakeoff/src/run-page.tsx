@@ -267,7 +267,7 @@ function BaseLine({ base }: { base: RunBase }) {
 
 /** Where a build run and its convert run point at each other. */
 function Related({ run, runs }: { run: Run; runs: Run[] }) {
-  const made = run.from === undefined && !run.craft ? conversionOf(run, runs) : undefined;
+  const made = run.from === undefined && !run.craft ? (conversionOf(run, runs) ?? runs.find((r) => r.from === run.id)) : undefined;
   if (run.from === undefined && !made) return null;
   const link = "font-medium text-foreground underline decoration-foreground/20 underline-offset-2 hover:decoration-foreground/60";
   return (
@@ -281,9 +281,10 @@ function Related({ run, runs }: { run: Run; runs: Run[] }) {
         </span>
       ) : (
         <span>
-          {"Made playable in "}
+          {made!.status === "failed" ? "Couldn't be made playable in " : "Made playable in "}
           <a href={`/runs/${made!.id}`} className={link}>{`run ${made!.id}`}</a>
           {made!.app ? `: ${made!.app.name}` : ""}
+          {made!.error && <span className="text-destructive">{`: ${made!.error}`}</span>}
         </span>
       )}
     </p>

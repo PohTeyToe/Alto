@@ -49,8 +49,8 @@ import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildEr
 
 /**
  * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
- * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
- * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
+ * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout),
+ * this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
  * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
  * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
  * there, and the token comes from the flag, $ALTO_TOKEN or the folder the command runs in (findToken).

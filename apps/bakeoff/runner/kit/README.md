@@ -54,6 +54,6 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 | | |
 |---|---|
 | `docs/` | Start with [web apps as files](docs/02-web-apps-as-files.md). For a backend, see [live files](docs/07-app-development/03-live-files.md), [Statewire](docs/07-app-development/04-statewire.md) and [tools](docs/07-app-development/07-mcp.md). |
-| `docs/api/` | [App SDK](docs/api/03-app-sdk/01-app-sdk.md), file operations, build tools and platform reference. This kit includes the CLI’s developer commands only. |
+| `docs/api/` | [App SDK](docs/api/03-app-sdk/01-app-sdk.md), file operations, build tools and platform reference. The CLI is `scripts/alto.mjs` here (`node /alto/scripts/alto.mjs pack --help`). |
 | `examples/baseline/`, `examples/draw/` | two Alto apps from Alto's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
 | `packages/sdk/` | the SDK as npm has it, with its types, for reading: install `@alto-os/sdk` from npm |
