@@ -32,7 +32,7 @@ function cleanLink(link: string) {
  * With /iu, even httpſ:// would match.
  */
 const linkEnd =
-  /[\s\u200b\u2060\p{Bidi_Control}<>"“”«»‹›`|\\。，、；：！？＜＞]|(?!\p{ASCII})[\p{Ps}\p{Pe}]|['’](?![\p{L}\p{N}])|[,;—–…](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
+  /[\s\u200b\u2060\p{Bidi_Control}<>"“”«»‹›`|\\。，、；：！？＜＞]|(?!\p{ASCII})[\p{Ps}\p{Pe}]|['’](?![\p{L}\p{N}])|(?:[,;]|([—–…])\1?)(?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
 
 function links(text: string): string[] {
   const source = text.trim();
