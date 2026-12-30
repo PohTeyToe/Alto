@@ -307,8 +307,14 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       const run = claimed(this, id);
       if (!run.craft) reject(`Run ${run.id} isn't a craft run.`, "not-craft");
       if (typeof name !== "string" || !IMAGE_NAME.test(name)) reject("An image's name is letters, digits, dots and dashes, ending in .png, .jpg or .webp.", "bad-image");
-      if (!file.runs.addImage(run.id, name, CRAFT_LIMITS.images)) reject(`A run keeps at most ${CRAFT_LIMITS.images} images.`, "full");
-      return { size: await putBlob(imageKey(run.id, name), imageType(name), CRAFT_LIMITS.image, part, data) };
+      const known = file.runs.hasImage(run.id, name);
+      if (!known && file.runs.images(run.id).length >= CRAFT_LIMITS.images) reject(`A run keeps at most ${CRAFT_LIMITS.images} images.`, "full");
+      const size = await putBlob(imageKey(run.id, name), imageType(name), CRAFT_LIMITS.image, part, data);
+      if (!file.runs.addImage(run.id, name, CRAFT_LIMITS.images)) {
+        if (!known && part === 0) await file.blobs()?.delete(imageKey(run.id, name)).catch(() => {});
+        reject(`A run keeps at most ${CRAFT_LIMITS.images} images.`, "full");
+      }
+      return { size };
     },
     claim(runner: string, agents: Agent[], kinds: Kind[] = ["build"], on: Place = "local", ticket?: string) {
       writer(this, "run runs");
