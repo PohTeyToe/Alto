@@ -251,6 +251,33 @@ const BADGE_MS = 250;
 /** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
 const movesGoing = new Map<string, Promise<boolean>>();
 
+const installing = new Map<string, Promise<void>>();
+
+/** The shell owns the lock, so an app navigating away from its boot page cannot leave the next frame waiting. */
+async function firstCopy(key: string, signal: AbortSignal, start: () => Promise<void>) {
+  if (navigator.locks) {
+    let entered = false;
+    try {
+      return await navigator.locks.request(key, { signal }, () => {
+        entered = true;
+        return start();
+      });
+    } catch (error) {
+      if (entered || signal.aborted) throw error;
+    }
+  }
+  const previous = installing.get(key);
+  const current = Promise.resolve(previous).catch(() => {}).then(() => {
+    if (!signal.aborted) return start();
+  });
+  installing.set(key, current);
+  try {
+    await current;
+  } finally {
+    if (installing.get(key) === current) installing.delete(key);
+  }
+}
+
 /** Each running launch's way to hear and answer its app no more, but for its open files, where the app's last words go. */
 const quiets = new Set<() => void>();
 /** Alto stopped: no app's page gets anything from it any more, and what one had going, the microphone or an answer of AI, ends. */
@@ -284,6 +311,7 @@ export function launch(
   void awaited?.then((theirs) => theirs && (awaited = undefined));
   /** Whether what the boot page checked is kept, so the app's next frame opens at once: a picture's too, though it isn't an opening of the app (`persist`). */
   const keeps = persist || picture;
+  let installed: (() => void) | undefined;
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one.
   const waiting = unpressed(app);
@@ -374,6 +402,7 @@ export function launch(
   const shownYet = () => seen.then(() => true, () => false);
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
+    installed?.();
     reportOpenRefusal(app, code, message, liveFile?.actor);
     shown(message, code);
   };
@@ -600,7 +629,7 @@ export function launch(
         ...(trust ? { trust } : {}),
         // Another tab may have updated the app since this frame began to load.
       }, { when: (saved) => saved.hash === loadedApp.hash || saved.hash === check.hash });
-    })();
+    })().finally(installed);
   };
 
   /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
@@ -616,6 +645,7 @@ export function launch(
   };
 
   const handleBootError = async (data: BootErrorData) => {
+    installed?.();
     bootGen++;
     // A stale boot page's refusal never gets here: the frame opens it once more (staleBootPage).
     let moved = false;
@@ -1215,6 +1245,7 @@ export function launch(
   const offShown = isExploreApp(app.bundleId) && !embed ? onStoreShown(tellShown) : undefined;
   const offTheme = onThemeChanged(() => frame.setColorScheme(theme()));
 
+  /** True on a direct open. Otherwise the boot page reports when the copy is ready. */
   const open = (placed: InstalledApp, initialBootUrl?: string, initialKey?: string) => {
     if (disposed) return;
     app = placed;
@@ -1260,9 +1291,43 @@ export function launch(
           if (!disposed && res.status === "changed") void updateApp(id, { sandbox: undefined });
         });
       }
-    } else if (!early?.attach(handlers, sameOrigin)) {
-      boot(false, initialBootUrl);
+      return true;
     }
+    if (!early?.attach(handlers, sameOrigin)) boot(false, initialBootUrl);
+  };
+  const startPlaced = async ({ app: placed, url, key, origin }: Awaited<ReturnType<typeof bootTarget<InstalledApp>>>) => {
+    const build = placed.bundleHash ?? placed.hash;
+    if (disposed) return;
+    if (!keeps || placed.remote || placed.sandbox || !build || !isPrivateOrigin(origin, runsOn(placed))) return void open(placed, url, key);
+    const lock = `alto:install:${JSON.stringify([origin, placed.id, placed.bundleId, build])}`;
+    const wait = new AbortController();
+    const stop = () => wait.abort();
+    abort.signal.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(stop, 120_000);
+    let started = false;
+    try {
+      await firstCopy(lock, wait.signal, async () => {
+        if (wait.signal.aborted) return;
+        const done = new Promise<void>((resolve) => {
+          installed = resolve;
+          wait.signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+        const saved = await Promise.race([getApp(placed.id).catch(() => undefined), done]);
+        if (wait.signal.aborted || disposed) return;
+        started = true;
+        // Reuse only the persisted copy and trust for the same build. The usual direct-open checks still decide.
+        const same = saved?.sandbox && saved.bundleId === placed.bundleId && saved.hash === placed.hash && saved.bundleHash === placed.bundleHash && runsOn(saved) === runsOn(placed);
+        const current = same ? { ...placed, sandbox: saved.sandbox, trust: saved.trust } : placed;
+        if (!open(current, url, key)) await done;
+      });
+    } catch (error) {
+      if (!wait.signal.aborted) throw error;
+    } finally {
+      installed = undefined;
+      clearTimeout(timer);
+      abort.signal.removeEventListener("abort", stop);
+    }
+    if (!started && !disposed) onError("The app didn't finish installing. Open it again.");
   };
   // Placed first, as every boot of an installed app is (bootTarget): after the cut, an app on an old label
   // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
@@ -1270,10 +1335,8 @@ export function launch(
   void import("../../apps/moves/did-moves")
     .then(({ afterMove }) => afterMove(app, getApp))
     .then((current) => bootTarget(current))
-    .then(
-    ({ app: placed, url, key }) => open(placed, url, key),
-    (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
-  );
+    .then(startPlaced)
+    .catch((error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)));
 
   if (persist) noteOpen(app.id, abort.signal);
   const unmark = markRunning(app.id);
