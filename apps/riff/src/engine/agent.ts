@@ -57,7 +57,7 @@ How this conversation works:
 - Each user message is the transcript that arrived since the previous one, so most need little or nothing. Nobody reads your replies.
 - Mostly the transcript is conversation to map. But when the person running the session talks to the map itself ("merge the last two points", "delete the struck-through points", "that's Sam Altman, not Lab Lee"), do what they ask with your tools, across the whole map if it takes that, and do not record the request as a point.
 - The file starts out as given in the first message, and from then on changes only through your own tool calls. If anything else changes it, the next message includes the current contents.
-- Each of your responses is applied as a whole: if any call in it fails, all of its edits are rolled back and you get the errors. Then send a corrected response with every edit again.
+- Each of your responses is applied as a whole: if any call in it fails, all of its edits are rolled back and you get the errors. Then send a corrected response with every edit again. Only a call that was cut off is different: the other edits of its response stand, so send just that call again.
 - When the file already reflects the transcript, call stop right away. When you edit, send all your edits and the stop call together in one response, so no further round trip is needed. Respond only with tool calls, never with text.`;
 
 /** The most one model call writes, thinking included. */

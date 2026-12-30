@@ -13,7 +13,7 @@ export interface LoopTool {
   execute: (input: never) => unknown;
 }
 
-/** A tool call the loop ran: its output, or why it failed. */
+/** A tool call: its output, or why it failed. One cut off before its input was complete failed without running: its input here is {}. */
 export interface LoopCall {
   name: string;
   input: unknown;
@@ -44,7 +44,7 @@ export interface LoopOptions {
   onPart?: (part: LoopPart) => void;
   /** After each model call, with its finish part (none: it never came). */
   onCall?: (finish: LoopPart | undefined) => void;
-  /** After each tool it ran. */
+  /** After each tool it ran, and each call that failed before it could run. */
   onTool?: (call: LoopCall) => void;
   /** After each step that called tools: true ends the loop there. */
   stopWhen?: (step: { index: number; text: string; calls: LoopCall[] }) => boolean;
@@ -66,6 +66,12 @@ export function interrupted(finish: LoopPart | undefined): boolean {
   return (typeof r === "string" ? r : r?.unified) === "interrupted";
 }
 
+/** Whether a model call's answer ended at its limit, the output's or the context window's: the AI SDK's "length". */
+function atLimit(finish: LoopPart | undefined): boolean {
+  const r = finish?.finishReason as { unified?: unknown } | string | undefined;
+  return (typeof r === "string" ? r : r?.unified) === "length";
+}
+
 /** Runs the loop until the model answers without calling a tool (or stopWhen ends it). */
 export async function runToolLoop(o: LoopOptions): Promise<void> {
   const { signal, messages, tools } = o;
@@ -78,6 +84,8 @@ export async function runToolLoop(o: LoopOptions): Promise<void> {
   };
   for (let step = 0; o.maxSteps === undefined || step < o.maxSteps; step++) {
     const calls: { toolCallId: string; toolName: string; input: unknown }[] = [];
+    // The ids of those whose input didn't arrive whole. They don't run, and stand in the conversation with {}: a provider takes only an object.
+    const cut = new Set<string>();
     let text = "";
     let finish: LoopPart | undefined;
     try {
@@ -93,6 +101,7 @@ export async function runToolLoop(o: LoopOptions): Promise<void> {
             input = JSON.parse((p.input as string) || "{}");
           } catch {
             input = {};
+            cut.add(p.toolCallId as string);
           }
           calls.push({ toolCallId: p.toolCallId as string, toolName: p.toolName as string, input });
         } else if (p.type === "finish") finish = p;
@@ -107,6 +116,9 @@ export async function runToolLoop(o: LoopOptions): Promise<void> {
     if (signal.aborted) stop();
     if (refused(finish)) throw o.failed("refused", "The model refused to answer.");
     if (interrupted(finish)) throw o.failed("interrupted", "The model's answer was cut off before it finished.");
+    // At the limit, a last call with an empty input may have been cut before its input began: it looks the same as a whole one without arguments.
+    const end = calls[calls.length - 1];
+    if (end && atLimit(finish) && JSON.stringify(end.input) === "{}") cut.add(end.toolCallId);
 
     const said: unknown[] = text ? [{ type: "text", text }] : [];
     for (const c of calls) said.push({ type: "tool-call", ...c });
@@ -126,6 +138,7 @@ export async function runToolLoop(o: LoopOptions): Promise<void> {
         try {
           const tool = tools.find((t) => t.name === c.toolName);
           if (!tool) throw new Error(`There is no tool named ${c.toolName}.`);
+          if (cut.has(c.toolCallId)) throw new Error("This call was cut off before its input was complete, so it didn't run. Send it again with less in it.");
           const value = await tool.execute(c.input as never);
           output = typeof value === "string" ? { type: "text", value } : { type: "json", value: value === undefined ? null : JSON.parse(JSON.stringify(value)) };
         } catch (e) {

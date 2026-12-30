@@ -43,7 +43,8 @@ const toolList = (tools: Record<string, Omit<LanguageModelTool, "name">>): Langu
 /**
  * The tools the updater and the reorganize pass edit the file with, plus a stop condition that treats each model
  * response as one batch: if any call in it fails, every edit the response made is rolled back, the model gets the
- * errors, and it tries again, up to MAX_FAILED_BATCHES times. Entries without an `at` are placed at `fallbackAt`;
+ * errors, and it tries again, up to MAX_FAILED_BATCHES times. A call that was cut off never gets here and rolls nothing
+ * back: alto.LanguageModel tells the model to send that one again. Entries without an `at` are placed at `fallbackAt`;
  * `onEdit` sees each change to the file.
  */
 export function editTools(session: Session, runId: string, fallbackAt: number, onEdit?: (text: string) => void, reorganize = false) {
