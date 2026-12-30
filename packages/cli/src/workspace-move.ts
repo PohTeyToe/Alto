@@ -4,8 +4,8 @@
  *
  *   board workspace export <dir> [--from <url>]     every table's rows and every file's bytes into <dir>, each table
  *                                                   counted and hashed as read, and the workspace's own counts and
- *                                                   hashes before and after (a workspace written to meanwhile says
- *                                                   which tables changed: `drift`)
+ *                                                   hashes before and after. Changes to tables, files, the lane head or
+ *                                                   the export version go in `drift`. Drift or missing files exit 1.
  *   board workspace import <dir> --to <url>         <dir> into an empty workspace, which checks every table's count and
  *                                                   hash and every file's size and SHA-256 before it opens; then both
  *                                                   are compared again from the outside

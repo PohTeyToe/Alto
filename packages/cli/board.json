@@ -1,11 +1,11 @@
 {
   "board": "assistant-ui/board packages/cli",
-  "commit": "0a9c25e879f5daf182ff542058058decd21f4c3f",
+  "commit": "f72452ca0f7712bbc83ecf2f7bd680245fe303bc",
   "files": {
     "docs/board-cli.md": "09606a1c0e1e9043ff4ac0e0422b0a7d4a484634cd21d39fa921cf81d7c7a2dd",
     "docs/antigravity-integration.md": "a62c7bc13debaa9a1b823a1ef1a910521f10c3ae28dc0acba02e80f8c7e60c81",
     "docs/codex-integration.md": "e0ba69c372c5d80f1fd50109e0a21f6c0f13d4a7a210434402fa0df6e297eceb",
-    "docs/contract.md": "083e0adf7fb7684d1160181ba0aabb7a014294cc93783767397be0583483584a",
+    "docs/contract.md": "7f64d9ccfb3cf30ed1e46aeeb1dfa1c2a9ca8dc5e80902750efc7365b3f5fbcc",
     "src/address.ts": "2bf084230109246718f81c31648a26cd2bbbc842fc1b12f9dda407b197a1a6f3",
     "src/agent-inbox.ts": "6a58460c69e1e3de30774046ca59965e361bf260b621ddf742dae00dda696f7f",
     "src/agent.ts": "387f7cebab2d707a9ecb1f6d6fea4c40d559de77e22e30151119085f82fe5c4d",
@@ -63,7 +63,7 @@
     "src/update.ts": "e65c14e841f123ec5479fde49ad884c6d857bef122742627caaae5e9ac6335d0",
     "src/wake.ts": "d34f573f1048cfcc463dd8af1790a9fb7ab25a462e93902da8f67d5d7a1b8914",
     "src/when.ts": "1fb91960a4b1db67fd19525ebc74e7e0bec9362ffc4fcd2fbdbdae19c4cc5e0e",
-    "src/workspace-move.ts": "00a198d1597f51b44fdb51d451b2f9290c7cd74a326e067baf35e2c5e1ae632c",
+    "src/workspace-move.ts": "513781cc515b852b4fd7b7c46a5d3f6f81e51278672ea3989306882506551fe5",
     "src/workspace.ts": "e976bd8f1f91a387a926f74ac80d665a12cd2af41fdb24f5514105df5dd6cd52"
   }
 }
