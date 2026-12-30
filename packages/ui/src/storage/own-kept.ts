@@ -24,8 +24,11 @@ import { NOBODY, OWN } from "./kept-names";
 export type Own = {
   /** What is kept under a key, for the page to show: once read, the page shows no other, so the next `keep` writes over it, as whoever it is now. */
   kept<T>(key: string): T | undefined;
-  /** Keeps what `to` makes of what is there, as one more in a list. It isn't shown by that: after a sign-out, a page that still shows theirs keeps nothing for nobody. */
-  change<T>(key: string, to: (was: T | undefined) => T | undefined): void;
+  /**
+   * Keeps what `to` makes of what is there, as one more in a list, as alto-ui/kept's `change`: a list that other windows add
+   * to is never kept whole. It isn't shown by that: after a sign-out, a page that still shows theirs keeps nothing for nobody.
+   */
+  change<T>(key: string, to: (was: T | undefined, there: T | undefined) => T | undefined, now?: "now"): void;
   /** As alto-ui/kept's. */
   keep(key: string, value: unknown, now?: "now"): void;
   /** Who it is, for what an app keeps elsewhere: their host and their id there, or "nobody". Undefined until it is known, and while they sign out. */
@@ -102,13 +105,13 @@ function open() {
       seen.add(key);
       keep(at + key, value, now);
     },
-    change: <T>(key: string, to: (was: T | undefined) => T | undefined) => {
-      if (!at || held.has(key)) return own.keep(key, to(here.get(key) as T | undefined));
+    change: <T>(key: string, to: (was: T | undefined, there: T | undefined) => T | undefined, now?: "now") => {
+      if (!at || held.has(key)) return own.keep(key, to(here.get(key) as T | undefined, here.get(key) as T | undefined), now);
       touched.add(key);
       joining?.add(key);
       // What is there goes along in it.
       seen.add(key);
-      change(at + key, to);
+      change(at + key, to, now);
     },
     keys: (prefix) => {
       const has = [...here].flatMap(([key, value]) => (value !== undefined && key.startsWith(prefix) ? [key.slice(prefix.length)] : []));

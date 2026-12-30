@@ -459,7 +459,7 @@ export const own: Own = ownKept({
   known(before, now) {
     // The commit bar knows its author, and the changes are theirs.
     if (started) void followStaged().then(render, fail);
-    if (now.has(editKey())) return own.keep(editKey(), [...listOf(now.get(editKey()) as KeptEdits), ...listOf(before<KeptEdits>(editKey()))]);
+    if (now.has(editKey())) return own.change<KeptEdits>(editKey(), (_, there) => [...listOf(now.get(editKey()) as KeptEdits), ...listOf(there ?? before<KeptEdits>(editKey()))]);
     if (started) void reopen().then((there) => (there ? render() : undefined));
   },
 });
