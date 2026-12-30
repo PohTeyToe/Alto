@@ -12,7 +12,7 @@ export interface OAuthClient {
   authorize: string;
   /** Its token URL (https): only the backend's runtime calls it. */
   token: string;
-  /** Its revocation URL (RFC 7009), called on sign-out. */
+  /** Its revocation URL (RFC 7009), called on sign-out. On the token URL's origin: one on another host is never called. */
   revoke?: string;
   scopes: readonly string[];
   /** Extra authorize parameters ({ access_type: "offline" }). */

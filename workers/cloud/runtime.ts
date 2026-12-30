@@ -7,7 +7,6 @@
 import { AGENT_NAME } from "./identity/auth/auth";
 import { BLOB_LIMITS } from "./files/storage/blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./runtime/network/egress";
-import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./identity/oauth/sign-in";
 import { FACET_RESTARTED } from "./runtime/runner/runner-reset";
 import { OAUTH } from "./runtime/facet/oauth";
 import { STORAGE } from "./runtime/facet/storage";
@@ -187,8 +186,6 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__GUEST_FULL__", JSON.stringify(GUEST_FULL))
         .replace("__GUEST_SPARE_ROWS__", String(GUEST_SPARE_ROWS))
         .replace("__FACET_AGAIN__", JSON.stringify(FACET_RESTARTED))
-        .replace("__CLIENT_ID_NAME__", () => String(CLIENT_ID_NAME))
-        .replace("__CLIENT_SECRET_NAME__", () => String(CLIENT_SECRET_NAME))
         // A function, so a `$` in a class name is the name's own, not a replacement pattern.
         .replace("__EXPORTS__", () => exports),
     },

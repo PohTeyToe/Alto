@@ -500,6 +500,8 @@ function wrap(Base, name) {
       }
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
+      // At the file's next use, whatever it is. One that fails is made again by the first sign-in call.
+      this.#state.oauth.moved().catch(() => {});
       const rows = overran;
       overran = undefined;
       return this.#state.most === undefined ? true : { counts: this.#counts(), overran: rows };
@@ -617,13 +619,11 @@ function wrap(Base, name) {
       }
       return true;
     }
-    /**
-     * Host-owned sign-in's calls from the supervisor (oauth-signin.ts): op "state", "start" ({ state, redirectUri }) and
-     * "sign-out" for the client definition def, and "finish" ({ state, code } or { state, error }). No app code runs.
-     */
-    async __altoOAuth(op, def, input) {
+    /** The supervisor's ask before it reads the file's sign-ins: done once those a build before kept here are the host's, and gone from here (makeOAuth). No app code runs. */
+    async __altoSignInsMoved() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
-      return this.#state.oauth.op(op, def, input ?? {});
+      await this.#state.oauth.moved();
+      return true;
     }
     // This object's own storage, each time: never one read once for every object in the isolate.
     #sql() {

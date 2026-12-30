@@ -40,8 +40,9 @@ import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, textAnswer, type ConnectionInfo, 
 import { providerOf } from "../../integrations/connections/providers";
 import { ROOT, type DriveFile } from "../../files/drive/tree";
 import { addressPath } from "../../../../packages/protocol/src/address";
-import { appSealKey } from "../../apps/deployment/seal-key";
-import type { Flow, KeptClient } from "../../identity/oauth/sign-in";
+import { appSealKey, signInKey } from "../../apps/deployment/seal-key";
+import { keptSignIns, type SignInRow } from "../../identity/oauth/kept-sign-ins";
+import type { Flow } from "../../identity/oauth/sign-in";
 import { RunnerOAuth } from "./runner-oauth";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../identity/auth/signed-url";
 import { drop, endable, isLongLived } from "../../platform/streams";
@@ -120,6 +121,8 @@ class BuildRefused extends Error {
 class AccessChanged extends Error {}
 
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
+/** Where the supervisor keeps the file's sign-ins (#signIns), by name. */
+const SIGN_IN = "sign-in:";
 const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "hand-over", "hand-reserved", "handed", "hand-last", "hand-declined", "hand-links", "hand-none", "hand-left", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made", "private"];
 
 /** What an admin of Alto asks a file (platformAdminLook). */
@@ -1649,8 +1652,11 @@ export class AppRunner extends DurableObject<Env> {
     this.#signingOut = true;
     try {
       // Not #withFacet: a newer build's onUpgrade has nothing to do in a file about to go.
-      const ending = this.#facet().then((facet) => facet.__altoOAuth("sign-out-all", null, {})) as Promise<{ ended?: number; failed?: number }>;
-      const { ended, failed = 0 } = await Promise.race([ending, late]);
+      const ending = this.#facet().then(async (facet) => {
+        if (isUnattached(await facet.__altoSignInsMoved())) throw new FacetUnattached();
+        return this.#signIns.signOutAll();
+      });
+      const { ended, failed } = await Promise.race([ending, late]);
       if (ended || failed) log("signed-out-all", { app: running.did, ended, ...(failed ? { failed } : {}) });
       return failed;
     } catch (e) {
@@ -2381,6 +2387,7 @@ export class AppRunner extends DurableObject<Env> {
           return { rev: -1, values: {} };
         });
       this.#secretsRev = secrets.rev;
+      this.#facetConfig = secrets.values;
       this.#secretsChecked = checked;
       if (secrets.rev >= 0) {
         this.#secretsTriedRev = undefined;
@@ -2441,6 +2448,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
   #secretsRev?: number;
+  /** The app's configuration as that facet got it, in its env. */
+  #facetConfig?: Record<string, string>;
   #secretsChecked = 0;
   /** Secrets that didn't open: the revision last tried, the wait before trying it again, and when that is. */
   #secretsTriedRev?: number;
@@ -4742,7 +4751,10 @@ export class AppRunner extends DurableObject<Env> {
     running: () => this.#running(),
     shellOrigins: () => shellOrigins(this.env),
     store: (app) => this.#store(app),
-    withOAuth: (run) => this.#withFacet((facet) => run((op, def, input) => facet.__altoOAuth(op, def, input))),
+    signIns: async () => {
+      await this.#withFacet((facet) => facet.__altoSignInsMoved());
+      return this.#signIns;
+    },
     id: (meta) => this.#id(meta),
     storageDid: (app) => storageDid(this.ctx.exports, app),
   });
@@ -4759,14 +4771,51 @@ export class AppRunner extends DurableObject<Env> {
     return this.#oauth.oauthCallback(input);
   }
 
+  #signInKeyOf?: { of: string; key: Promise<CryptoKey> };
   /**
-   * env.alto.oauth(): the client the file's owner gave this app on this host under the config name `name`, with the
-   * token URL and authorize origin it was given for (the runtime uses it for those only).
+   * The file's sign-ins (identity/oauth/kept-sign-ins.ts), held here: in the supervisor's own storage, which the app's
+   * code has no way to, under a key nothing hands out (seal-key.ts signInKey), and at the provider through the app's
+   * own Gateway. The app's configuration is what its facet got; a call that comes with none running reads the store's.
    */
-  async platformOauthClient(name: unknown): Promise<KeptClient | undefined> {
+  readonly #signIns = keptSignIns({
+    rows: {
+      get: (name) => this.#kv.get<SignInRow>(SIGN_IN + name),
+      put: (name, row) => this.#kv.put(SIGN_IN + name, row),
+      delete: (name) => void this.#kv.delete(SIGN_IN + name),
+      names: (prefix) => [...this.#kv.list({ prefix: SIGN_IN + prefix })].map(([key]) => key.slice(SIGN_IN.length)),
+    },
+    key: () => {
+      const meta = this.#meta()!;
+      const of = `${meta.app}\n${meta.owner}`;
+      if (this.#signInKeyOf?.of !== of) {
+        const secret = firstSecret(this.env);
+        if (!secret) throw new Error("unsupported: this host has no sealing secret, so it can't keep a sign-in.");
+        this.#signInKeyOf = { of, key: signInKey(Uint8Array.from(atob(secret), (c) => c.charCodeAt(0)), meta.app, meta.owner) };
+      }
+      return this.#signInKeyOf.key;
+    },
+    config: async () => this.#facetConfig ?? (await this.#store(this.#meta()!.app).secrets()).values,
+    ownClient: (name) => this.#store(this.#meta()!.app).oauthConfig(this.#meta()!.owner, name),
+    fetch: (url, init) => {
+      const running = this.#running()!;
+      return this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }).fetch(new Request(url, init));
+    },
+  });
+
+  /** env.alto.oauth(def).token(): an access token of the file's sign-in for `def`, none while it has none, or what token() throws. */
+  async platformOauthToken(def: unknown): Promise<{ token?: string } | { refused: string }> {
     this.#budget.charge();
-    const meta = this.#meta()!;
-    return typeof name === "string" ? this.#store(meta.app).oauthConfig(meta.owner, name) : undefined;
+    return this.#signIns.token(def);
+  }
+
+  /**
+   * The runtime's hand-over (facet/oauth.ts) of the sign-ins a build before this one kept in the file's own storage,
+   * sealed with the app's sealing key: they are kept here from now on. Only after this answer does the runtime drop its own.
+   */
+  async platformOauthKeep(rows: unknown): Promise<true> {
+    this.#budget.charge();
+    await this.#signIns.adopt(rows, await this.#sealKey());
+    return true;
   }
 
   /**
@@ -4775,6 +4824,10 @@ export class AppRunner extends DurableObject<Env> {
    */
   async platformSealKey(): Promise<string | undefined> {
     this.#budget.charge();
+    return this.#sealKey();
+  }
+
+  async #sealKey(): Promise<string | undefined> {
     const meta = this.#meta()!;
     const secret = firstSecret(this.env);
     if (!secret) return undefined;

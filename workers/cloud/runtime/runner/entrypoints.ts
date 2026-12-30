@@ -78,8 +78,11 @@ export class InstanceApi extends WorkerEntrypoint<Env, { name: string }> {
   sealKey() {
     return this.#runner().platformSealKey();
   }
-  oauthClient(name: unknown) {
-    return this.#runner().platformOauthClient(name);
+  oauthToken(def: unknown) {
+    return this.#runner().platformOauthToken(def);
+  }
+  oauthKeep(rows: unknown) {
+    return this.#runner().platformOauthKeep(rows);
   }
   connections(ticket: unknown, op: unknown, input: unknown) {
     return this.#runner().platformConnections(ticket, op, input);

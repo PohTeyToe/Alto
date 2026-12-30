@@ -220,8 +220,10 @@ export declare const BOX_PLATFORM: "ALTO_PLATFORM";
  * The platform a host gives one boxed LiveWorker: env.alto's calls, by name, answered for that LiveWorker alone, as
  * the cloud's InstanceApi answers a facet's. Each takes what env.alto passes and answers JSON, bytes or dates; what it
  * throws reaches the app with its message. A call left out is one the app can't make on this host: blobs, people,
- * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.alto documents,
- * and the others say "unsupported". Bytes come as an ArrayBuffer or a Uint8Array (any other view as a Uint8Array).
+ * sealKey, signUrl, oauthToken, removeNotification, connections and hostCall are then absent, as env.alto documents,
+ * and the others say "unsupported". Kit 75: oauthToken(def) is env.alto.oauth(def).token(), which a host answers from the
+ * sign-ins it keeps itself (keptSignIns' token); oauthKeep(rows) takes over the ones a runtime before that kept in the file's
+ * own storage, and answers true once they are kept. oauthClient is gone: no client reaches a box. Bytes come as an ArrayBuffer or a Uint8Array (any other view as a Uint8Array).
  *
  * The box makes these calls itself. env.alto's own checks run in the box beside the app's code, which can skip them,
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
@@ -235,7 +237,8 @@ type BoxAnswers = {
   webhookUrl: string;
   signUrl: string | undefined;
   sealKey: string | undefined;
-  oauthClient: unknown;
+  oauthToken: { token?: string } | { refused: string };
+  oauthKeep: true;
   schedule: string;
   cancelSchedule: boolean;
   notify: boolean;
@@ -935,7 +938,7 @@ export interface FlowStore {
   put(key: string, value: unknown): void;
   delete(key: string): void;
 }
-/** The definition a call carries, checked; a string says what's wrong. */
+/** The definition a call carries, checked; a string says what's wrong. Kit 75: a `revoke` on another origin than `token`'s is left out, and a token URL is at most 400 characters. */
 export declare function oauthDefinition(raw: unknown): OAuthDefinition | string;
 /** Why the app may not use this definition (its token and revoke hosts are https and in alto.network), or undefined. */
 export declare function networkRefusal(def: OAuthDefinition, network: "public" | readonly string[] | undefined): string | undefined;
@@ -958,6 +961,45 @@ export declare const flowCookie: (value: string | null) => string;
 export declare function cookieOf(header: string | null, name: string): string | undefined;
 /** A page for the person when there is no shell to send them back to. */
 export declare function callbackPage(outcome: string): Response;
+// Kit 75: the host holds a file's sign-ins itself (workers/cloud/identity/oauth/kept-sign-ins.ts), outside the app's backend,
+// which gets an access token through the platform call oauthToken and nothing else. The runtime's __altoOAuth is gone.
+/** A sealed row and when it was written. */
+export interface SignInRow {
+  value: string;
+  at: number;
+}
+export interface SignInHost {
+  /** The rows, where the app's code can't read or write them. `names`: those that start with `prefix`, in order. */
+  rows: { get(name: string): SignInRow | undefined; put(name: string, row: SignInRow): void; delete(name: string): void; names(prefix: string): string[] };
+  /** The host's AES-GCM key for these rows alone: never the app's sealing key. */
+  key(): Promise<CryptoKey>;
+  /** The app's configuration values (its publisher's secrets), by name. */
+  config(): Promise<Record<string, string>>;
+  /** The client the file's owner gave this host under the config name `name`. */
+  ownClient(name: string): Promise<KeptClient | undefined>;
+  /** A request to the provider, by the app's network rules, following no redirect. `signal` ends it after 15 s; 64 KB of its answer are read. */
+  fetch(url: string, init: { method: "POST"; headers: Record<string, string>; body: string; signal: AbortSignal }): Promise<Response>;
+}
+/** A row as a runtime before kit 75 kept it in the file's own storage, sealed with the app's sealing key. */
+export interface OldSignInRow {
+  name: string;
+  value: string;
+  at: number;
+}
+export interface KeptSignIns {
+  state(def: unknown): Promise<{ status: "needs-client" } | { status: "signed-in" } | { status: "signed-out"; own: boolean; error?: string }>;
+  start(def: unknown, input: { state: string; redirectUri: string }): Promise<{ url: string } | { error: "needs-client" }>;
+  /** The flow kept the definition it started with. */
+  finish(input: { state: string; code?: string; error?: string }): Promise<{ ok: true } | { error: string }>;
+  signOut(def: unknown): Promise<void>;
+  /** As the file is deleted: each sign-in ended where its row says; a row goes only once its provider said so. */
+  signOutAll(): Promise<{ ended: number; failed: number }>;
+  /** The platform call oauthToken's answer: a fresh access token, none while not signed in, or what token() throws in the app. */
+  token(def: unknown): Promise<{ token?: string } | { refused: string }>;
+  /** The platform call oauthKeep: `rows` from the file's own storage, sealed with the app's sealing key `oldKey` (base64url). */
+  adopt(rows: unknown, oldKey: string | undefined): Promise<void>;
+}
+export declare function keptSignIns(host: SignInHost): KeptSignIns;
 
 // --- Agent sessions (workers/cloud/agents/sessions/session-core.ts, files/sharing/agent-grants.ts, integrations/connections/custom.ts). Kit 33.
 /** The `app` a session's OAuth codes, refresh tokens and access tokens name (never a DID). */

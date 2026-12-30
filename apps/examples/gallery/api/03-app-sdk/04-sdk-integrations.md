@@ -27,7 +27,7 @@ A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for t
 
 **Experimental.** Use `await worker.oauth(client)` for an account that a hosted file needs on its backend. Members can read the status. Only the owner in the app can set up a client, sign in or sign out. Check for `unsupported` on hosts without this feature. Enable `"sign-in"` in `alto.apis` and allow the necessary provider hosts in `alto.network`.
 
-An `OAuthClient` supplies HTTPS `authorize`, `token` and optional `revoke` URLs, a `scopes` array and optional `params`. The fields `clientId` and `clientSecret` name [server configuration values](#/backends/configure-server-secrets). Use names ending in `_CLIENT_ID` and `_CLIENT_SECRET`. The host uses the publisher’s configuration if it’s present. Otherwise it looks for a client this owner set up for the app on this host. Leave out `clientSecret` for a PKCE-only client. **Never put a secret value in the bundle.**
+An `OAuthClient` supplies HTTPS `authorize`, `token` and optional `revoke` URLs, a `scopes` array and optional `params`. The host calls `revoke` only when it is on the same origin as `token`. The fields `clientId` and `clientSecret` name [server configuration values](#/backends/configure-server-secrets). Use names ending in `_CLIENT_ID` and `_CLIENT_SECRET`. The host uses the publisher’s configuration if it’s present. Otherwise it looks for a client this owner set up for the app on this host. Leave out `clientSecret` for a PKCE-only client. **Never put a secret value in the bundle.**
 
 Share the same client definition between the page and worker. Here’s the shape for a service that supports PKCE. Use that provider’s actual endpoints and scopes.
 
