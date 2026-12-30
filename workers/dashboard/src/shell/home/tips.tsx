@@ -6,6 +6,7 @@
 // next card on top, and the pile and the ring go on to its place; after the last tip the press is Done, which turns the
 // tips off.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { usePlacement } from "./use-placement";
 import { createPortal } from "react-dom";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { MAC } from "alto-ui/keys";
@@ -295,20 +296,7 @@ export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) 
     card.style.top = `${Math.round(goesUnder ? under : Math.max(header, over))}px`;
     card.style.left = `${Math.round(Math.max(home.left + EDGE, Math.min((left + right) / 2 - w / 2, home.right - EDGE - w)))}px`;
   };
-  // With every render of Home: its icons may have moved.
-  useLayoutEffect(place);
-  const placed = useRef(place);
-  placed.current = place;
-  // And on a resize or a scroll, at once.
-  useEffect(() => {
-    const onMove = () => placed.current();
-    window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, { capture: true, passive: true });
-    return () => {
-      window.removeEventListener("resize", onMove);
-      window.removeEventListener("scroll", onMove, { capture: true });
-    };
-  }, []);
+  usePlacement(place);
   // From one tip to the next they glide; the first tip is where it is as they show.
   const [going, setGoing] = useState(false);
   useEffect(() => {
