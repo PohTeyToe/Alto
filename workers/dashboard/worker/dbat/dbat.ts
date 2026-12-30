@@ -3,7 +3,7 @@
 //
 //   GET  /.well-known/openid-configuration   issuer, jwks_uri, dbat_frame_endpoint, dbat_signin_endpoint
 //   GET  /.well-known/jwks.json              the key DBAT tokens are signed with
-//   GET  /dbat/frame                         the broker: the one frame of this host a shell embeds (name "dbat"). It
+//   GET  /dbat/frame                         the broker: the one frame of this host a shell embeds (name "dbat-shell" in Alto's own shell). It
 //                                            sends dbat:ready to its parent and the frames beside it; a requester
 //                                            sends { type: "dbat:token", did, chain } (an app) or { type: "dbat:token", client_id } (the shell, its
 //                                            parent, first) to this origin exactly, and the broker answers that window

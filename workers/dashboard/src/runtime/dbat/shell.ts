@@ -6,7 +6,9 @@ import { useEffect, useRef, useState, createElement } from "react";
 import { guestOf, loadAccount, useAccount } from "../../account/session";
 import { wasSignedIn } from "../../files/opening/last-opened";
 
-const BROKER_NAME = "dbat";
+// Not "dbat" nor "dbat-N": those are what unstable_dbatBroker (packages/shell/src/dbat.ts freeName) gives other hosts' brokers,
+// which may be framed first, and an app finds its broker by frame name.
+const BROKER_NAME = "dbat-shell";
 
 let mounted = false;
 /** Asks that wait for the broker of somebody signed in (shellBroker). */
