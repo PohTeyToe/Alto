@@ -38,6 +38,7 @@ query parameters and fragments. A link ends at either mark in a non-ASCII bracke
 `（）`, `「」`, `『』`, `【】`, `《》`, `〈〉`, `［］`, `〔〕`, `〖〗`, `｛｝` or `＜＞`.
 Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://a.test/`.
 Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
+A link ends at an Arabic comma (`،`), semicolon (`؛`) or question mark (`؟`).
 Curly single quotes can enclose a link or a whole sentence. `见‘https://a.test/O’Reilly’中文`,
 `‘https://a.test/O’Reilly，值得一读’` and `‘https://a.test/O’Reilly is worth reading’` all give
 `https://a.test/O’Reilly`. In a quoted path, `’` before Chinese, Japanese or Korean text ends the link.
