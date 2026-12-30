@@ -6,6 +6,9 @@ import { useSharedDraft, type Kept } from "alto-ui/shared-draft";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { COLORS, MAX_CHARS, place, type Color, type Note } from "../shared/board";
 
+/** Characters as the board counts them: an emoji is one. */
+const count = (text: string) => [...text].length;
+
 const NAMES: Record<Color, string> = { yellow: "Yellow", pink: "Pink", blue: "Blue", green: "Green", purple: "Purple", gray: "Gray" };
 
 /**
@@ -39,7 +42,9 @@ export function Sticky({ note, canEdit, placed, focus, onWrite, onFull, onPaint,
     const el = box.current!;
     const before = (e: InputEvent) => {
       const text = (e.data ?? e.dataTransfer?.getData("text/plain") ?? (/^insert(LineBreak|Paragraph)$/.test(e.inputType) ? "\n" : "")).replace(/\r\n?/g, "\n");
-      if (!e.inputType.startsWith("insert") || el.value.length - (el.selectionEnd - el.selectionStart) + text.length <= MAX_CHARS) return;
+      // maxLength counts an emoji as two: it gets the room that those here and those coming take.
+      el.maxLength = MAX_CHARS + el.value.length - count(el.value) + text.length - count(text);
+      if (!e.inputType.startsWith("insert") || count(el.value) - count(el.value.slice(el.selectionStart, el.selectionEnd)) + count(text) <= MAX_CHARS) return;
       // A word being composed can't be stopped: the field takes what fits of it.
       e.preventDefault();
       full.current(/Paste|Drop|Yank/.test(e.inputType));
@@ -97,7 +102,7 @@ export function Sticky({ note, canEdit, placed, focus, onWrite, onFull, onPaint,
           <Icon name={DragDropHorizontalIcon} />
         </button>
       )}
-      <textarea ref={box} aria-label="Sticky" placeholder={canEdit ? "Write something" : ""} maxLength={MAX_CHARS} readOnly={!canEdit} {...draft} />
+      <textarea ref={box} aria-label="Sticky" placeholder={canEdit ? "Write something" : ""} readOnly={!canEdit} {...draft} />
       {canEdit && (
         <div className="pill sticky-tools">
           <Menu label="Color" align="end" side="top" width={160} trigger={<IconButton icon={ColorsIcon} label="Color" />}>
