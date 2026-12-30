@@ -364,6 +364,7 @@ async function main(argv: string[]) {
   if (text.includes("\0")) die("That has a NUL character (a -z log?), which Harvest can't keep: send it with newlines instead (git diff --numstat without -z).");
   const posted = await withHarvest((client) => call(client, "post", { text, card: str("card"), ...provenance() }));
   process.stdout.write(`${String(posted.id)}\n`);
+  if (posted.note) process.stderr.write(`${String(posted.note)}\n`);
 }
 
 // `harvest list | head`: the reader left, which is fine.

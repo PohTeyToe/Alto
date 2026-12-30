@@ -44,7 +44,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import type { Items } from "./items";
-import { IN_PROGRESS_MS, MAX_BYTES, MAX_TEXT_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, originOf, parseFacts, parseMark, type Facts, type From, type Mark, type Source } from "./model";
+import { IN_PROGRESS_MS, MAX_BYTES, MAX_TEXT_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, cutShort, originOf, parseFacts, parseMark, type Facts, type From, type Mark, type Source } from "./model";
 
 /** The file as the MCP server reads and writes it. Harvest gives it. */
 export interface HarvestFile {
@@ -145,7 +145,7 @@ const HarvestHost = resource((file: HarvestFile) => {
   useEffect(() => file.onChange(() => void (state.head = Math.max(state.head + 1, Date.now()))), [file, state]);
 
   const commands = useStatewireCommands({
-    /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word; with a source's key, that item updated if it is there. Answers its id, and created. */
+    /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word; with a source's key, that item updated if it is there. Answers its id, and created; and in `note` what was cut short. */
     post(text: string, card?: string, origin?: Record<string, unknown>, kind?: { source?: unknown; key?: unknown; facts?: unknown; mark?: unknown }) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors post here.", { code: "forbidden" });
       if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
@@ -170,7 +170,9 @@ const HarvestHost = resource((file: HarvestFile) => {
         if ("error" in parsed) throw new StatewireReject(`mark: ${parsed.error}`, { code: "bad-mark" });
         start = parsed;
       }
-      return file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }), ...(start && { mark: start }) }, this.caller);
+      const note = cutShort(kind?.facts, origin ?? {});
+      const added = file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }), ...(start && { mark: start }) }, this.caller);
+      return { ...added, ...(note && { note }) };
     },
     /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
@@ -188,7 +190,7 @@ const HarvestHost = resource((file: HarvestFile) => {
       "Harvest: friction, ideas and things worth deleting that coding agents post while they work, review findings, and error cases and slow-frame groups, and their triage. Each item has a source: review (a finding, and older items with no source), error or perf. post adds one: say it plainly, with the card it came up in and where you are (repo, commit, run: your session); an error or perf case is posted with its source, its key (ER-12) and its facts, and posting that key again updates its item in place. list reads them newest first, each with its whole text; filter by status, source, key, card, since or changedSince (status changes), and pass next as before for the next page. mark triages one: in-progress when you start on it (mark it again within the hour, or it goes back to New), snoozed until a time when it should wait (it comes back to New then), park (optionally until a time, when it comes back), kill, fixed (with a link to the PR, commit or card), invalid or needs-owner, with a note saying why (every status but in-progress needs one). wait_for_events waits for posted, a new item, and marked, a status set on the page, by an agent, or by Harvest itself (back to New).",
     tools: {
       post: tool({
-        description: "Posts an item: friction, an idea, or something worth deleting, in plain words, and where it came from: the repository, the commit and your session, as the harvest CLI records them. An error case or slow-frame group comes with its source, key and facts: a key already there updates that item's text and facts, never a second item, and leaves its status as it is. Answers its id, and created (false: an update).",
+        description: "Posts an item: friction, an idea, or something worth deleting, in plain words, and where it came from: the repository, the commit and your session, as the harvest CLI records them. An error case or slow-frame group comes with its source, key and facts: a key already there updates that item's text and facts, never a second item, and leaves its status as it is. Answers its id, and created (false: an update); `note` says what was too long and cut short.",
         parameters: {
           type: "object",
           properties: {

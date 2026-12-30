@@ -228,6 +228,13 @@ export interface Query {
 
 export const isState = (v: unknown): v is State => typeof v === "string" && (STATES as readonly string[]).includes(v);
 
+/** What of a post was longer than is kept, and so is cut, for who posted it; undefined when nothing was. */
+export function cutShort(facts: unknown, origin: Record<string, unknown>): string | undefined {
+  const long = (o: unknown, keys: readonly string[], most: number) => keys.filter((k) => String((o as Record<string, unknown> | undefined)?.[k] ?? "").trim().length > most);
+  const said = [...long(facts, FACT_STRINGS, FACT_CHARS).map((k) => `facts.${k} (${FACT_CHARS} characters are kept)`), ...long(origin, FROM_KEYS, MAX_FROM_CHARS).map((k) => `${k} (${MAX_FROM_CHARS} characters are kept)`)];
+  return said.length ? `Cut short: ${said.join(", ")}. Put what is longer in the text.` : undefined;
+}
+
 /** Where a post says it came from (MCP's post): the From keys it names, each cut short. */
 export function originOf(o: Record<string, unknown>): From {
   const from: From = {};
