@@ -24,7 +24,8 @@ export function MarkupOptions({ pen, mark, size, onPen, onColor, onSize, onRemov
   const words = (mark?.kind ?? pen.hand) === "text";
   const color = mark?.color ?? pen.color;
   const idle = pen.hand === "select" && !mark;
-  const sizes = <Scrubber label="Size" value={Math.round(size)} min={words ? 12 : 1} max={words ? 200 : 40} disabled={idle} onChange={(to) => onSize(to)} onEnd={(to, done) => onSize(to, { done })} />;
+  // One for each mark: when somebody else takes the mark away in the middle of a drag, the drag ends with it.
+  const sizes = <Scrubber key={mark?.id} label="Size" value={Math.round(size)} min={words ? 12 : 1} max={words ? 200 : 40} disabled={idle} onChange={(to) => onSize(to)} onEnd={(to, done) => onSize(to, { done })} />;
   const shape = HANDS.find(({ hand }) => hand === pen.hand && SHAPES.includes(hand)) ?? HANDS[3]!;
   const hand = (one: (typeof HANDS)[number]) => <IconButton key={one.hand} icon={one.icon} label={one.label} side="top" on={pen.hand === one.hand} onClick={() => onPen({ hand: one.hand })} />;
   return (

@@ -44,14 +44,18 @@ export function Scrubber<V extends Value>({ label, value, onChange, onEnd, min =
   /** Follows a pointer to its end: on the window, where the slider, listening on the document, has set the last value before. */
   const follow = (id: number) => {
     const up = (e: PointerEvent) => e.pointerId === id && end(e.type === "pointerup");
+    // A button let go outside the window isn't always heard of: the mouse comes back without it.
+    const back = (e: PointerEvent) => e.pointerId === id && e.pointerType === "mouse" && e.buttons === 0 && end(true);
     // Another window or app came to the front: the slider lets go where it is.
     const away = () => void setTimeout(() => press.current?.id === id && end(true));
     addEventListener("pointerup", up);
     addEventListener("pointercancel", up);
+    addEventListener("pointermove", back);
     addEventListener("blur", away);
     return () => {
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", up);
+      removeEventListener("pointermove", back);
       removeEventListener("blur", away);
     };
   };
