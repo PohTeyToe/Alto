@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 5e205fcfc914e44528c2152ccb21d0399c287ca5: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 6da57793e5f31980fc27d7ea90b579ba59d5aea8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -571,7 +571,8 @@ export class BoardClient {
   /** The board CLI this board serves (self-update.ts): a signed URL of its package, good for an hour, and which CLI it is. */
   cliInstall = () => this.request<{ url?: unknown; cli?: unknown }>("GET", "cli-install");
   task = (key: string) => this.request<{ task: Task; log: LogEntry[] }>("GET", `tasks/${encodeURIComponent(key)}`);
-  conversation = (key: string) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}`);
+  /** `given`: it is printed whole for this agent, so the board counts its owner's messages in it as given to it (contract.md). */
+  conversation = (key: string, given = false) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}${given ? "?given=1" : ""}`);
   topics = () => this.request<{ topics: Topic[] }>("GET", "topics");
   /** The caller's own devices as their pages registered them (AUI-465): what `board pair` looks a code up in (and tells, once harness-launcher paired one). */
   devices = () => this.request<{ devices: BoardDevice[] }>("GET", "devices");
