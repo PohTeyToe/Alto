@@ -5,6 +5,7 @@
 // editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, two drafts, what of it all is on Home, and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../../packages/sdk/src/index.ts";
+import type { FileUpload } from "../../packages/sdk/src/page/files.ts";
 import { LIMIT_PRESETS, formatLimit, type SpendLimit } from "../../packages/ai/src/limits.ts";
 import type { AppConnection, AppPermission, AppTool } from "alto-ui/app-info/says";
 
@@ -181,8 +182,7 @@ const codeOf = (key: string) => {
 };
 /** Files on their way here, and how much of each is. They stay in this page: only their names are kept. */
 const going = new Map<string, { share: number; stopped?: true }>();
-type Upload = { upload: string; file: File; host: string; folder: string };
-async function take({ upload, file, host, folder }: Upload) {
+async function take({ upload, file, host, folder }: FileUpload) {
   const now: { share: number; stopped?: true } = { share: 0 };
   going.set(upload, now);
   if (!file.size) throw new CloudError("empty", `${file.name} is empty.`);
@@ -198,7 +198,7 @@ async function take({ upload, file, host, folder }: Upload) {
   index.files.push({ key, title, app: { ...app(markdown ? "Markdown" : "Preview"), ext: markdown ? "md" : "preview" }, ...cloud, role: "owner", at: Date.now(), size: file.size, ...(folder ? { folder } : {}) } as IndexedFile);
   return { key };
 }
-(alto.files.openInApp as (key: string | Upload) => Promise<unknown>) = async (key) => {
+(alto.files.openInApp as (key: string | FileUpload) => Promise<unknown>) = async (key) => {
   if (typeof key === "object") return await take(key);
   const argument = () => key.slice(key.indexOf(":") + 1);
   if (key.startsWith("uploading:")) return { share: going.get(argument())?.share ?? 0 };
