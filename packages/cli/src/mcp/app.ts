@@ -28,9 +28,9 @@ import { ToolError, tool, toolResult, type McpToolResult } from "toolport";
 import { Usage } from "../args.ts";
 import { SignedOut, bearer, forgetToken, isLoopback } from "../auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "../config.ts";
+import type { Out } from "../host.ts";
 import type { FileEntry } from "../surface.ts";
 
-type Out = { out: (text: string) => void; err: (text: string) => void };
 type Tool = { name: string; title?: string; description?: string; inputSchema: { type?: string; properties?: Record<string, unknown>; required?: string[] }; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> };
 type Content = { type: string; text?: string; uri?: string; name?: string; mimeType?: string; _meta?: Record<string, unknown>; resource?: { uri?: string; mimeType?: string; blob?: string; _meta?: Record<string, unknown> } };
 type Result = { content?: Content[]; structuredContent?: unknown; isError?: boolean; _meta?: Record<string, unknown> };

@@ -29,8 +29,7 @@ import { CLI_VERSION } from "../update.ts";
 import { WorkspaceClient } from "../workspace.ts";
 import { isLoopback } from "../auth.ts";
 import type { BoardEntry } from "../config.ts";
-
-type Out = { out: (text: string) => void; err: (text: string) => void };
+import type { Out } from "../host.ts";
 
 const COMMAND = "board";
 const endpointOf = (url: string) => `${url.replace(/\/+$/, "")}/mcp`;
