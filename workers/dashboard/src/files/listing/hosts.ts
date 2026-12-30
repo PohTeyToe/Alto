@@ -24,6 +24,7 @@ export interface Listed {
   host: FileHost;
 }
 export interface CloudListed extends Listed {
+  namesUnread?: boolean;
   trash: (readonly [string, TrashEntry[]])[];
   trashElsewhere: CloudTrashed[];
   sessions: TrashedSession[] | null;
@@ -92,6 +93,7 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
       trash,
       trashElsewhere: said.trash.filter((t) => !installed.has(t.app.did)),
       sessions: said.sessions,
+      namesUnread: said.namesUnread,
       folders: said.folders.map((f) => ({ ...f, host: CLOUD })),
       late,
       // None of it is known then, whatever the apps' stores said.

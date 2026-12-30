@@ -17,7 +17,7 @@ const OPTIONAL_MS = 2_000;
 const LATE_MS = 1_000;
 
 /** One app's part. `silent`: its store didn't answer, so what is there isn't known. */
-type AppFiles = { app: string; files: object[]; trash: object[] } | { app: string; silent: true };
+type AppFiles = { app: string; files: object[]; trash: object[]; namesUnread?: true } | { app: string; silent: true };
 
 /** A late RPC can still settle. Check before starting another call on its behalf. */
 async function within<T>(ms: number, work: (check: () => void) => Promise<T>): Promise<T> {
@@ -85,7 +85,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     named.set(`${d.app} ${d.id}`, { title: d.name, ...(d.named ? { named: true as const } : {}), ...(d.draft ? { draft: true as const } : { ...(d.folder !== ROOT ? { folder: d.folder } : {}), ...(path ? { path } : {}) }) });
   }
 
-  const handles = new Map<string, Promise<string | null> | undefined>();
+  const handles = new Map<string, Promise<string | null | undefined> | undefined>();
   const slowest = { storeMs: 0, namesMs: 0, handleMs: 0 };
   const reads = { storeMs: 0, namesMs: 0, handleMs: 0 };
   type Call = { part: keyof typeof slowest; start: number };
@@ -109,7 +109,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     if (!reading) {
       reading = within(OPTIONAL_MS, () => timed("handleMs", () => directory.handleOf(owner))).catch(() => {
         handles.set(owner, undefined);
-        return null;
+        return undefined;
       });
       handles.set(owner, reading);
     }
@@ -126,6 +126,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     const { liveWorkers, trashed } = listed;
     const app = { did, src: bundleUrl(listed.did, listed.hash) };
     // Someone else's: its name and its address; which of their folders it is in stays theirs.
+    let namesUnread = false;
     const theirs = new Map<string, { title: string; path?: string }>();
     const owners = new Map<string, { app: string; id: string }[]>();
     for (const { owner, id } of liveWorkers) {
@@ -137,16 +138,18 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     await Promise.all(
       [...owners].map(async ([owner, ids]) => {
         const [got, theirHandle] = await Promise.all([
-          within(OPTIONAL_MS, () => timed("namesMs", () => exports.Drive.getByName(owner).names(ids))).catch(() => []),
+          within(OPTIONAL_MS, () => timed("namesMs", () => exports.Drive.getByName(owner).names(ids))).catch(() => undefined),
           handleOf(owner),
         ]);
-        for (const d of got) {
-          const path = d && pathOf(theirHandle, d.path);
+        if (got === undefined || theirHandle === undefined) namesUnread = true;
+        for (const d of got ?? []) {
+          const path = d && pathOf(theirHandle ?? null, d.path);
           if (d) theirs.set(d.id, { title: d.name, ...(path ? { path } : {}) });
         }
       }),
     );
     return {
+      namesUnread,
       // Who is in the shared ones is /actors/people.
       files: liveWorkers.map(({ owner, ...f }) => ({ ...f, app, ...(owner && owner !== user ? theirs.get(f.id) : named.get(`${kept} ${f.id}`)) })),
       // In every app, so a device without an app still lists (and restores) its deleted files.
@@ -160,7 +163,7 @@ export async function listFiles(exports: CloudExports, user: string, accountHand
     try {
       const all = await within(STORE_MS, (check) => Promise.all(kept.map((k) => read(k, app, check))));
       if (all.some((part) => part.files.length)) firstFileMs ??= Date.now() - began;
-      return { app, files: all.flatMap((a) => a.files), trash: all.flatMap((a) => a.trash) };
+      return { app, files: all.flatMap((a) => a.files), trash: all.flatMap((a) => a.trash), ...(all.some((a) => a.namesUnread) && { namesUnread: true as const }) };
     } catch (e) {
       log("files-store-silent", { app, ms: Date.now() - began, message: e instanceof Error ? e.message.slice(0, 200) : String(e) });
       return { app, silent: true };

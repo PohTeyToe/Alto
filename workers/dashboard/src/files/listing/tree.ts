@@ -18,6 +18,7 @@ export type ListingState = "loading" | "unreachable" | "signed-out";
 
 /** What a listing doesn't have. */
 interface Missing {
+  namesUnread?: boolean;
   /** The hosts whose files aren't all in it: unreachable, or still being asked (filesSoFar). */
   states: ReadonlyMap<FileHost, ListingState>;
   /** Of the cloud's, only these apps' files aren't in it, by DID: still being asked, or (`silent`) their store didn't answer. Unset while none of the cloud's are. */
@@ -38,12 +39,12 @@ export interface FileTree extends Missing {
 function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; over?: boolean }[], cloud: CloudListed | undefined): Missing {
   const states = new Map<FileHost, ListingState>();
   for (const { host, value, over } of parts) if (!over || !value || value.unread) states.set(host, !over ? "loading" : signedOutOf(host) ? "signed-out" : "unreachable");
-  if (!cloud || !states.has(CLOUD) || (states.get(CLOUD) === "unreachable" && !cloud.silent.size)) return { states };
+  if (!cloud || !states.has(CLOUD) || (states.get(CLOUD) === "unreachable" && !cloud.silent.size)) return { states, namesUnread: cloud?.namesUnread };
   const names = apps.filter((a) => cloud.silent.has(a.bundleId)).map((a) => a.name);
   // The cloud keeps no names of apps that aren't here.
   const others = [...cloud.silent].filter((did) => !apps.some((a) => a.bundleId === did)).length;
   const words = [...names, ...(others ? [`${others} ${names.length ? "other " : ""}${others > 1 ? "apps" : "app"}`] : [])];
-  return { states, late: cloud.late, silent: cloud.silent, ...(words.length ? { silentApps: new Intl.ListFormat("en").format(words) } : {}) };
+  return { states, namesUnread: cloud.namesUnread, late: cloud.late, silent: cloud.silent, ...(words.length ? { silentApps: new Intl.ListFormat("en").format(words) } : {}) };
 }
 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
