@@ -1,6 +1,7 @@
 // Baseline's page: the file's notes, live for everyone on the file. The state and the commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport; an agent's note shows the moment it is added. Nothing
-// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): a wall of cards to write in, and
+// is kept here but what the file hasn't answered: a change made without a connection stays in this browser for a day and is
+// sent when the same person opens the file again (unstable_keepUnsent). Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): a wall of cards to write in, and
 // one place to add another, floating over them, with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
