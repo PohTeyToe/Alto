@@ -442,7 +442,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
       const built = await box.built();
       if (built.more) pending.push({ kind: "note", text: `The app has ${built.more} more files than Bakeoff keeps (${LIMITS.files}).` });
       await sendFiles(file, run.id, built.files, built.removed, redact);
-      commits = built.commits.map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+      commits = built.commits;
     } catch (e) {
       pending.push({ kind: "note", text: `Bakeoff couldn't read the app's files: ${e instanceof Error ? e.message : String(e)}` });
     }

@@ -215,12 +215,19 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
     }).catch((e: unknown) => void say(`Run ${id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
   /** Whether the file took the end. */
   const finish = async (end: { status: "done" | "failed"; commits: Commit[]; error?: string }): Promise<boolean> => {
+    const omitted = end.commits.length - LIMITS.commits;
+    if (omitted > 0) {
+      const text = `Kept the last ${LIMITS.commits} commits. Omitted ${plural(omitted, "earlier commit")}.`;
+      say(`Run ${id}: ${text}`);
+      pending.push({ kind: "note", text });
+    }
+    const commits = end.commits.slice(-LIMITS.commits).map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
     for (const until = Date.now() + END_MS; ; await sleep(FLUSH_MS)) {
       await flush();
       const late = Date.now() > until;
       if ((unsure || pending.length) && !late && !signedOut) continue;
       try {
-        await file.call("finish", { id, ...end });
+        await file.call("finish", { id, ...end, commits });
         return true;
       } catch (error) {
         const over = late || error instanceof Refused || error instanceof SignedOut;

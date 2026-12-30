@@ -339,7 +339,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       }
       await flush();
     }
-    const commits = built.commits.map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
+    const commits = built.commits;
     if (await finish({ status: failed ? "failed" : "done", commits, ...(failed && { error: cut(redact(failed), LIMITS.error) }) })) say(`Run ${run.id}: ${failed ?? "done"} (${Object.keys(built.tree).length} files, ${commits.length} commits).`);
   } catch (error) {
     ended = true;
