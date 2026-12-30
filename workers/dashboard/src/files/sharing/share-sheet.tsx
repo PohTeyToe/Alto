@@ -101,6 +101,8 @@ interface Change {
   done: (now: State) => boolean;
   said: (now?: State) => string;
 }
+/** An Alto ID as Accounts shows it: 32 letters and digits, or one with a "_" from before (handles never have one). */
+const ALTO_ID = /^(?:[A-Za-z0-9]{32}|[A-Za-z0-9-]*_[A-Za-z0-9_-]+)$/;
 const FROM_BEFORE = "What you see here is from before: close it and open it again.";
 
 const ROLE: Record<Role, string> = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
@@ -292,11 +294,9 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       {
         make: async (b) => {
           try {
-            // A handle (@ada), else an Alto ID as Accounts shows it (ids have a "_", handles never do).
-            const found = await personByHandle(raw).catch((err: unknown) => {
-              if (!/^[A-Za-z0-9-]*_[A-Za-z0-9_-]+$/.test(raw)) throw err;
-              return { id: raw, handle: undefined as string | undefined };
-            });
+            // Text in the form of an Alto ID is one, and is never looked up as a handle: a handle can be spelled like
+            // somebody's ID. With "@" it is always a handle.
+            const found = ALTO_ID.test(raw) ? { id: raw, handle: undefined } : await personByHandle(raw);
             typed = found.handle ? `@${found.handle}` : found.id;
             if (found.id === state.owner) throw new Error(`${typed} owns this file.`);
             id = found.id;
@@ -313,7 +313,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
           setWho((w) => (w.trim() === raw ? "" : w));
           const as = role === "editor" ? "an editor" : "a viewer";
           // Someone with no link to the owner yet is invited: no access until they accept in their Home.
-          return pending || (now && id in now.invited) ? `Invited ${typed} as ${as}. They get access once they accept.` : state.roles[id] ? `${nameOf(id)} is ${as} now.${links.notice(now)}` : `Added ${shown(now)} as ${as}.`;
+          return pending || (now && id in now.invited) ? (typed.startsWith("@") ? `Invited ${typed} as ${as}. They get access once they accept.` : `Invited the Alto ID ${typed} as ${as}. Nobody gets it if the ID is mistyped; for a handle, put @ in front.`) : state.roles[id] ? `${nameOf(id)} is ${as} now.${links.notice(now)}` : `Added ${shown(now)} as ${as}.`;
         },
       },
       setInviteError,
@@ -552,7 +552,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                     <span className={sharingWho}>
                       <span className={sharingName} translate="no">{name}</span>
                       <small>
-                        Invited (pending) as {ROLE[i.role]} · until {day(i.expiresAt)}
+                        {i.typed ? "" : "Alto ID · "}Invited (pending) as {ROLE[i.role]} · until {day(i.expiresAt)}
                       </small>
                     </span>
                     {state.isOwner && (
