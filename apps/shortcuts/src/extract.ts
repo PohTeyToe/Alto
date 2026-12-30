@@ -212,8 +212,8 @@ const endsInExponent = new RegExp(`${exponent}$`);
 const numberSuffix = String.raw`(?:${exponent}|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d${space}(?!${isoDate})(?:\d{3}${localSeparator})?\d{4}`;
-// The fraction belongs to the range in “1–2 1/2”, but follows the date in “2026-02-12 1/2”.
-const rangeEnd = String.raw`(?:${exponent})?${rangeDash}(?:(?<!\d${rangeDash}\d{1,2}${rangeDash})${mixed}|${digit}+)`;
+// The fraction belongs to “1–2 1/2”, but stands alone after a date or phone number like “2026-02-12” or “555-123-4567”.
+const rangeEnd = String.raw`(?:${exponent})?${rangeDash}(?:(?<!\d${rangeDash}\d+${rangeDash})${mixed}|${digit}+)`;
 const numberEnd = String.raw`(?:${rangeEnd}|[.,:/\u2044'’]${digit}+|[\u00a0\u202f](?!${areaCode})\d{3}${groupEnd})*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
 const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}${space}?[+−-]?`;
