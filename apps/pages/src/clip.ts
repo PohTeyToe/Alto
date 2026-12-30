@@ -1,6 +1,7 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { TABLE } from "alto-ui/file-rules";
+import { withoutBom } from "../../shared/bom";
 import {
   pathProblem,
   SANDBOX as SANDBOX_LIMITS,
@@ -159,7 +160,8 @@ function noteAt(text: string) {
 const isQuotedLine = (line: string) => line.startsWith(">");
 
 /** A single line can be a comparison like ">50%" even when copied with its final newline. */
-export function isMarkdownPaste(text: string) {
+export function isMarkdownPaste(source: string) {
+  const text = withoutBom(source);
   const newline = text.indexOf("\n");
   if (isQuotedLine(text) && (newline === -1 || newline === text.length - 1)) return /^>[ \t]/.test(text);
   return newline !== -1;
@@ -321,7 +323,7 @@ export function fromText(text: string): Loose[] {
     }
     out.push(made);
   };
-  const lines = lineBreaks(text).split("\n");
+  const lines = lineBreaks(withoutBom(text)).split("\n");
   const startsTable = (i: number) => lines[i]!.includes("|") && ruled(lines[i + 1] ?? "");
   let previous: { row: RegExpExecArray; end: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
