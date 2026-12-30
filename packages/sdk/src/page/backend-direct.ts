@@ -148,6 +148,13 @@ export async function tokenAhead(path: string): Promise<void> {
     .then((got) => keepToken(st, got), () => {});
 }
 
+/**
+ * The codes dbatToken rejects with (a CloudError's) where asking again may get a token: the host couldn't tell for a
+ * moment, or didn't answer. With any other, asking again gets the same: nobody is signed in, the host wants the person
+ * first, there is no host to ask, or it doesn't know the app.
+ */
+export type TokenLater = "temporarily_unavailable" | "timeout";
+
 /** The app's token from `target`'s host (the frame's own file's when none is named: backend.token()). */
 export async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: string; expires_in: number }> {
   const h = await getHello();

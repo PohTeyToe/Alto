@@ -10,11 +10,12 @@
 //   parent -> page    alto:erase-own { id, key?, before } only what the app's pages keep here for a person alone
 //                      (packages/ui/src/storage/own-kept.ts), up to `before` (ms), when they signed out: whoever signs in since keeps theirs
 //   parent -> page    alto:unsent { id, key?, files } asks which of the live files `files` have such things kept here, and removes
-//                      nothing: Alto names them to a person before they sign out. Answered with alto:unsent-kept { files }
+//                      nothing: Alto names them to a person before they sign out. Answered with alto:unsent-kept { files }.
+//                      A file is named by its id, and by its LiveWorker's for the commands it never answered (unsentOf)
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, UNSENT_MS, unsentKey } from "../../../packages/ui/src/storage/kept-names";
+import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, UNSENT_COMMANDS, UNSENT_MS, unsentKey } from "../../../packages/ui/src/storage/kept-names";
 import { SALT_RE } from "../../../packages/app-bundle/src/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
@@ -53,19 +54,25 @@ addEventListener("message", (event) => {
   ).finally(() => (busy = false));
 });
 
-/** Those of `files` that a page kept something of here that its file doesn't have. What nothing reads any more (UNSENT_MS) isn't kept. */
+/**
+ * Those of `files` that a page kept something of here that its file doesn't have: what it did while the file was still to be
+ * made (alto-ui/begun), by the file's id, and the commands its file never answered (@alto-os/sdk/statewire's
+ * unstable_keepUnsent), by its LiveWorker's, of any person: all of theirs goes as one signs out. What nothing reads any more
+ * (UNSENT_MS) isn't kept.
+ */
 function unsentOf(files: unknown): string[] {
   if (!Array.isArray(files)) throw new Error("Which files?");
   const keys = Object.keys(localStorage);
   const kept = (key: string) => {
     try {
-      const { at, sent } = JSON.parse(localStorage.getItem(key)!) as { at?: unknown; sent?: unknown };
-      return typeof at === "number" && Date.now() - at < UNSENT_MS && Array.isArray(sent) && sent.length > 0;
+      const { at, sent, waits } = JSON.parse(localStorage.getItem(key)!) as { at?: unknown; sent?: unknown; waits?: unknown };
+      return typeof at === "number" && Date.now() - at < UNSENT_MS && ((Array.isArray(sent) && sent.length > 0) || (typeof waits === "number" && waits > 0));
     } catch {
       return false;
     }
   };
-  return files.filter((file): file is string => typeof file === "string" && !!file && keys.some((key) => key.startsWith(unsentKey(file)) && kept(key)));
+  const commands = (file: string) => (key: string) => key.startsWith(KEPT + OWN) && !key.startsWith(KEPT + NOBODY) && key.includes(` ${UNSENT_COMMANDS}${file}:`);
+  return files.filter((file): file is string => typeof file === "string" && !!file && keys.some((key) => (key.startsWith(unsentKey(file)) || commands(file)(key)) && kept(key)));
 }
 
 function eraseUnsent(file: unknown) {

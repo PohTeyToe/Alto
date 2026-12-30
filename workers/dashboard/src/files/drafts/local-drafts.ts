@@ -39,31 +39,36 @@ async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
 
 /** The files of `user` here whose pages may keep on this device what the file doesn't have: drafts they took, and files that began in their page. */
 const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted || !!g.unmade);
+/** Any file of theirs on a host: its app's pages may keep the commands it never answered (@alto-os/sdk/statewire's unstable_keepUnsent), which the shell can't tell of an app. */
+const hosted = (user: string) => (g: LiveFile) => g.of === user && !!g.actor;
 
 /**
  * The files of `user` that have such things kept here now, by their page closed with something unsent: asked of each app's
  * erase page, and those of which it couldn't be learnt (`unknown`: no answer, as with no network), which may have. For what a
  * person is told as they sign out. One whose page is open in this window says so itself. Only what
  * a page would still read is named (the erase page's unsentOf: a day); older words go unnamed, as nothing shows them any more.
+ * A file is asked for by its id and by its LiveWorker's: the erase page knows what a page kept by one or the other.
  */
 export async function unsentOf(user: string): Promise<{ kept: LiveFile[]; unknown: LiveFile[] }> {
   const open = (id: string) => !!document.querySelector(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
-  const theirs = (await allLiveFiles()).filter((g) => keeping(user)(g) && !open(g.id));
+  const theirs = (await allLiveFiles()).filter((g) => (keeping(user)(g) || hosted(user)(g)) && !open(g.id));
   if (!theirs.length) return { kept: [], unknown: [] };
   const [{ unsentKept }, apps] = await Promise.all([import("../../runtime/sandbox/erase"), listApps()]);
+  const names = (g: LiveFile) => [...(keeping(user)(g) ? [g.id] : []), ...(g.actor ? [g.actor] : [])];
   const kept: string[] = [];
-  // Of an app that isn't here any more nothing is kept. One whose erase page doesn't say: not known.
+  // Of an app that isn't here any more, or never ran here, nothing is kept. One whose erase page doesn't say: not known.
   const unknown: string[] = [];
   await Promise.all(
     [...new Set(theirs.map((g) => g.app))].map(async (id) => {
       const app = apps.find((a) => a.id === id);
-      if (!app) return;
-      const files = theirs.flatMap((g) => (g.app === id ? [g.id] : []));
+      if (!app?.sandbox) return;
+      const files = theirs.flatMap((g) => (g.app === id ? names(g) : []));
       const said = await unsentKept(app, files).catch(() => undefined);
       (said ? kept : unknown).push(...(said ?? files));
     }),
   );
-  return { kept: theirs.filter((g) => kept.includes(g.id)), unknown: theirs.filter((g) => unknown.includes(g.id)) };
+  const among = (named: string[]) => theirs.filter((g) => names(g).some((name) => named.includes(name)));
+  return { kept: among(kept), unknown: among(unknown) };
 }
 
 /**

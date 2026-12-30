@@ -76,16 +76,23 @@ function Notes({ worker }: { worker: LiveWorker }) {
   // A command is first sent by the page that made it, as "enqueue". One kept from before comes as "reload" or "reconnect".
   const [transport] = useState(() => cloudTransport<State, Commands>(worker, { onFlush: ({ commands, reason }) => void (reason === "enqueue" && commands.forEach(({ id }) => made.add(id))) }));
   const [toasts, setToasts] = useState<Toast[]>([]);
+  /** The changes of a page before this one that the file refused: each stays until the person closes it or copies its words, whatever else the page says meanwhile. */
+  const [refused, setRefused] = useState<Toast[]>([]);
+  const late = useRef({ count: 0 }).current;
   const { state, getState, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({
     transport,
     optimistic,
     // What a page sent while disconnected is sent by the next one. A change says what it began with, so both stay.
     storage: { session: unstable_keepUnsent(worker) },
     onCommandChange: ({ id, status, method, params, failure }) => {
-      // Refused now, with nobody there who typed it: they get their words back.
+      // Refused now, with nobody there who typed it: they get their words back. Each is said on its own, as Statewire
+      // hands them over one after another and keeps none once this has returned.
       if (status !== "settled" || failure?.fate !== "rejected" || (id && made.has(id))) return;
       const words = method === "change" ? params[1] : method === "add" ? params[0] : "";
-      setToasts([{ id: Date.now(), problem: true, text: `A change you made before you left couldn't be saved. ${failure.message ?? ""}`.trim(), ...(words && { action: { label: "Copy your words", run: () => void copyText(words).then(() => setToasts([{ id: Date.now(), text: "Copied", good: true }]), () => {}) } }) }]);
+      const said: Toast = { id: -++late.count, problem: true, text: `A change you made before you left couldn't be saved. ${failure.message ?? ""}`.trim() };
+      // Pressed, the notice closes: where the copy fails it comes back.
+      if (words) said.action = { label: "Copy your words", run: () => void copyText(words).then(() => setToasts([{ id: Date.now(), text: "Copied", good: true }]), () => setRefused((all) => [...all, said])) };
+      setRefused((all) => [...all, said]);
     },
   });
   const once = useOnce(outbox);
@@ -285,7 +292,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={refused.length ? [...refused, ...toasts] : toasts} onClose={(id) => (id < 0 ? setRefused : setToasts)((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }
