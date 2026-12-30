@@ -30,7 +30,7 @@ columns past the text around the block stays inside it; where the opening fence 
 count from the opening fence.
 
 **Save links** keeps punctuation in paths such as `https://a.test/p—q`. It finds HTTP(S) links
-separated by just a comma, semicolon, em dash (`—`), en dash (`–`), ellipsis (`…`) or zero-width space.
+separated by just a comma, semicolon, em dash (`—`), en dash (`–`) or ellipsis (`…`).
 For example, `https://a.test/?utm_source=foo&#top,HTTPS://b.test/` gives `https://a.test/#top` and
 `HTTPS://b.test/`. It removes known tracking keys such as `utm_source` and `fbclid` and keeps other
 query parameters and fragments. A link ends at either mark in a non-ASCII bracket pair such as
@@ -39,6 +39,8 @@ Both `https://a.test/［官网］` and `https://a.test/《书》` give `https://
 Balanced `()`, `[]` and `{}` stay in the link, as in `https://[::1]/a(b)`.
 Curly single quotes can mark a link even without spaces. For example, `见‘https://a.test/O’Reilly’中文`
 gives `https://a.test/O’Reilly`.
+A zero-width space, word joiner or bidirectional control ends a link. Zero-width joiners and
+non-joiners stay in the link, as do percent escapes such as `%E2%80%8E`.
 Review links before sharing. They can still contain private information.
 
 ## Make your own
