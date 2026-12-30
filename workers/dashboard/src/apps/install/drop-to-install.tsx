@@ -19,6 +19,8 @@ function installFiles(files: File[]) {
 const COVER_MS = 5_000;
 
 const AppFileDialog = lazy(() => import("../../components/app-file-dialog"));
+/** A release key by its name, also one an iPhone put a number after ("App.altokey 2"). */
+const KEY_NAME = /\.altokey(?: \d+)?$/i;
 const ReleaseKeyDialog = lazy(() => import("../../developer/release-key-dialog"));
 
 /**
@@ -124,7 +126,7 @@ export function DropToInstall() {
     // A drop or "App file…": one app opens, as a click on its icon on Home does. Several are put on Home, which shows them.
     // Whether an open is on its way, which moves to another place in history (openAt).
     const install = async (files: File[]): Promise<boolean> => {
-      const keys = files.filter((f) => f.name.toLowerCase().endsWith(".altokey"));
+      const keys = files.filter((f) => KEY_NAME.test(f.name));
       if (keys.length) {
         // The app first: the key looks for it.
         const opens = keys.length < files.length && (await install(files.filter((f) => !keys.includes(f))));

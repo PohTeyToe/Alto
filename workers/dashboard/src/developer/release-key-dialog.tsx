@@ -4,7 +4,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AppSummary } from "../apps/records/model";
 import type { DevApp } from "./dev-store";
-import { isIos } from "../shell/pwa";
 import { giveReleaseKey } from "./dev-apps";
 import { refusePassword, suggestPassword } from "../apps/install/passwords";
 import { adoptReleaseKey, KEY_FILE, keyHere, openKeyFile, placeFor, readKeyFile, sealReleaseKey, type KeyFile, type KeyPlace } from "../apps/install/release-key";
@@ -91,12 +90,12 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
       setHanded({ file, password: chosen });
     });
   };
-  /** Gives the file to the browser to save. */
+  /** Gives the file to the browser to save, by a name of its own: an iPhone puts a number after the ending of a second one ("App.altokey 2"), which no other computer takes for a key. */
   const hand = (file: Blob) => {
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${called.trim().replace(/[\\/:*?"<>|]+/g, "-") || "app"}${KEY_FILE}`;
+    a.download = `${called.trim().replace(/[\\/:*?"<>|]+/g, "-") || "app"} ${new Date().toLocaleString("sv").replaceAll(":", ".")}${KEY_FILE}`;
     document.body.append(a);
     a.click();
     a.remove();
@@ -195,7 +194,7 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
     body = (
       <>
         <p className={text}>Your browser doesn't tell Alto whether the file was saved. Choose it here, and Alto checks that it is whole and that the password opens it.</p>
-        <FileInput accept={isIos() ? undefined : [KEY_FILE]} prompt="Drag and drop the key file here" hint="It is where your downloads go" onFile={check} />
+        <FileInput prompt="Drag and drop the key file here" hint="It is where your downloads go" onFile={check} />
         {problem}
         <button type="button" className={quiet} disabled={busy} onClick={() => (setError(undefined), hand(handed.file))}>
           Save the file again
@@ -282,7 +281,7 @@ export default function ReleaseKeyDialog({ app, draft, file: given, onClose, onD
   } else if (view === "open" || given) {
     body = (
       <>
-        {!given && <FileInput accept={isIos() ? undefined : [KEY_FILE]} prompt="Drag and drop a key file here" hint={`A release key you saved (${KEY_FILE})`} onFile={pick} />}
+        {!given && <FileInput prompt="Drag and drop a key file here" hint={`A release key you saved (${KEY_FILE})`} onFile={pick} />}
         {problem}
         <div className={dialogActions}>{cancel}</div>
       </>
