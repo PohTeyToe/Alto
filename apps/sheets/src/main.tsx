@@ -68,7 +68,6 @@ import {
   movingRows,
   parseAddr,
   parseRange,
-  pointAfter,
   rangeAfter,
   rangeText,
   Refused,
@@ -94,6 +93,7 @@ import {
 } from "../shared/sheet";
 import { asInput, asText, formatRows, parseRows } from "./csv";
 import { createHistory, type Step } from "./history";
+import { useRowMoves } from "./rows";
 import { TryPanel, useTrying } from "./try";
 
 /** A row's height, the column letters' row, and the row numbers' column, in CSS pixels. */
@@ -134,8 +134,6 @@ type Waiting =
   | { do: "sort"; descending: boolean }
   | { do: "format"; change: Change }
   | { do: "replay"; back: boolean };
-/** How long the grid waits for the file to answer a row move before it gives up on what was done meanwhile, in milliseconds. */
-const ROWS_WAIT = 5000;
 /**
  * Compare against the input at focus time, since another editor can change the cell while it's open. `pointing` is the
  * reference a click put into a formula being typed (at `at`, `length` long, from `anchor` to the cells `g`): a drag
@@ -305,27 +303,6 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   const pointingDrag = useRef(false);
   /** The sheet's row moves this page has followed. */
   const followed = useRef(moves.n);
-  /**
-   * This page's own insert or delete of rows on its way to the file. Rows move here when the file has moved them, so
-   * until the file has answered where they are (`done`), this page has drawn them and the selection is on them
-   * (column `col`), everything done in the grid waits, keys, clicks and menus alike, in one list in the order it was
-   * done (`waitlist`), and nothing is opened, moved or saved. Only the clipboard and a CSV import don't wait: they are
-   * refused with a line. Then each goes through the ordinary handling, one after
-   * each draw, so it meets the selection and the edit the one before it left. A second row move in the list starts
-   * in its turn, and the rest waits for that one. If the file refuses the move, or doesn't answer within ROWS_WAIT,
-   * the list is dropped and a line says so.
-   */
-  const moving = useRef<{ col: number; done?: { row: number; count: number; moves: number; insert: boolean } }>(undefined);
-  const waitlist = useRef<Waiting[]>([]);
-  /** True while one of the list is done: it goes through, where anything else would join the list. */
-  const handling = useRef(false);
-  /** The selection was put on the rows in this draw: the list starts with the next draw, which has it. */
-  const placed = useRef(false);
-  /** The list was dropped with a refused row move: the line that says why says so too. */
-  const dropped = useRef(false);
-  /** The sheet as this page last drew it. */
-  const drawn = useRef(state);
-  drawn.current = state;
 
   /** Whether a restart now would lose something. */
   const unsaved = useRef<() => boolean>(undefined);
@@ -407,8 +384,17 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     setCorner((a) => ({ ...a, r: rowAfter(a.r, since) ?? a.r }));
   }, [moves.n]);
 
-  // This page's own row move has arrived: the selection goes to its rows.
-  useLayoutEffect(() => placeMove(), [moves.n]);
+  const { waits, hold, sendRows, dropped } = useRowMoves({
+    moves,
+    commands,
+    selectRange,
+    setProblem,
+    redraw,
+    handle: doWaiting,
+    focus: () => {
+      if (!editingRef.current) focusGrid();
+    },
+  });
 
   // An edit that a key or a click opened, or a reference a click put in: the caret goes after the text.
   useLayoutEffect(() => {
@@ -443,12 +429,12 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const from = extend ? corner : active;
     select({ r: from.r + dr, c: from.c + dc }, extend);
   };
-  const selectRange = (g: Range, scroll = true) => {
+  function selectRange(g: Range, scroll = true) {
     setActive({ r: g.r1, c: g.c1 });
     setCorner({ r: g.r2, c: g.c2 });
     if (scroll) follow.current = { r: g.r1, c: g.c1 };
     tabFrom.current = undefined;
-  };
+  }
 
   const [history] = useState(() =>
     createHistory(redraw, (e) => {
@@ -624,81 +610,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     const moved = movingRows(cells, at, count);
     if ("problem" in moved) return setProblem(moved.problem);
     if (!Object.keys(moved.changes).length) return;
-    const held: NonNullable<typeof moving.current> = (moving.current = { col: active.c });
-    const late = setTimeout(() => {
-      if (moving.current !== held) return;
-      // The rows may still come: they then move like anybody else's, and the selection with them.
-      moving.current = undefined;
-      if (waitlist.current.splice(0).length) setProblem(`The file hasn't answered for ${ROWS_WAIT / 1000} seconds, so what you did after moving the rows wasn't done. Do it again once the rows have moved.`);
-      redraw();
-    }, ROWS_WAIT);
-    const landed = (insert: boolean) => (done: { row: number; moves: number }) => {
-      clearTimeout(late);
-      held.done = { row: done.row, count: Math.abs(count), moves: done.moves, insert };
-      placeMove();
-    };
-    const refused = (e: unknown) => {
-      clearTimeout(late);
-      // Nothing moved, so what was done meanwhile was meant for rows that aren't there.
-      if (moving.current === held) {
-        moving.current = undefined;
-        dropped.current = waitlist.current.splice(0).length > 0;
-      }
-      redraw();
-      throw e;
-    };
-    track(
-      count > 0
-        ? commands.insertRows(at + 1, count, moves.n).then((done): Step => (landed(true)(done), { kind: "insert", row: done.row, count, n: done.moves }), refused)
-        : commands
-            .deleteRows(at + 1, -count, moves.n)
-            .then((done): Step => (landed(false)(done), { kind: "delete", row: done.row, count: -count, gone: done.gone, mend: done.mend, n: done.moves }), refused),
-    );
+    track(sendRows(at, count, active.c));
   }
-
-  /** Whether what is done in the grid waits for this page's own rows (see `moving`). */
-  const waits = () => !handling.current && (!!moving.current || waitlist.current.length > 0);
-  /** Keeps `w` for when the rows are here, if the grid waits for them: true then, and the caller does nothing now. */
-  function hold(w: Waiting): boolean {
-    if (!waits()) return false;
-    waitlist.current.push(w);
-    return true;
-  }
-
-  /** Puts the selection on this page's own rows once it has drawn them: the rows put in, or the row that came up where rows were deleted. */
-  function placeMove() {
-    const held = moving.current;
-    const sheet = drawn.current;
-    // Only once the page has drawn the rows and followed them with its selection.
-    if (!held?.done || !sheet || sheet.moves.n < held.done.moves || followed.current < held.done.moves) return;
-    moving.current = undefined;
-    const since = movesSince(sheet.moves, held.done.moves) ?? [];
-    const top = held.done.insert ? rowAfter(held.done.row - 1, since) : pointAfter(held.done.row - 1, since);
-    if (top !== undefined) {
-      const r = Math.min(top, MAX_ROWS - 1);
-      selectRange({ r1: r, c1: held.col, r2: held.done.insert ? Math.min(r + held.done.count - 1, MAX_ROWS - 1) : r, c2: held.col });
-    }
-    placed.current = true;
-    redraw();
-  }
-
-  // What waited for the rows: one after each draw.
-  useEffect(() => {
-    if (placed.current) {
-      placed.current = false;
-      return waitlist.current.length ? redraw() : undefined;
-    }
-    if (!waitlist.current.length || moving.current) return;
-    const w = waitlist.current.shift()!;
-    handling.current = true;
-    try {
-      doWaiting(w);
-    } finally {
-      handling.current = false;
-    }
-    if (!waitlist.current.length && !moving.current && !editingRef.current) focusGrid();
-    redraw();
-  });
 
   function doWaiting(w: Waiting) {
     /** The cell that was at `p` when the page had `n` row moves; undefined when its row is gone. */
