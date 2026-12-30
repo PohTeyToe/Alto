@@ -26,7 +26,8 @@ export async function forgetInApps(before: number, only?: readonly string[], use
     apps.map(async (app) => {
       await eraseOwn(app, before).then(
         // What its pages kept of their unsent commands went with it: the app keeps none for them any more.
-        () => (user && app.keepsUnsent?.includes(user) ? updateApp(app.id, { keepsUnsent: app.keepsUnsent.filter((who) => who !== user) }) : undefined),
+        // Off the list as it is stored now: somebody else may have been noted on it while this page was waited for.
+        () => (user ? updateApp(app.id, { keepsUnsent: (noted) => noted?.filter((who) => who !== user) }, { when: (stored) => !!stored.keepsUnsent?.includes(user) }) : undefined),
         () => missed.push(app.id),
       );
     }),

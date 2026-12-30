@@ -413,7 +413,7 @@ export async function cloudRequest(
     case "alto:keeps-unsent": {
       // A page of the app keeps what a file of this person's hasn't answered: noted on the app, for what they are asked as they sign out.
       const user = personNow();
-      if (user && !current.keepsUnsent?.includes(user)) await updateApp(app.id, { keepsUnsent: [...((await getApp(app.id))?.keepsUnsent ?? []), user] });
+      if (user) await updateApp(app.id, { keepsUnsent: (noted = []) => [...noted, user] }, { when: (stored) => !stored.keepsUnsent?.includes(user) });
       return {} satisfies Reply<"alto:keeps-unsent">;
     }
     case "alto:set-title": {

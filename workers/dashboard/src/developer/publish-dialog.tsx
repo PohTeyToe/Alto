@@ -106,9 +106,8 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
         if (mine) return publishApp(state!.user, bytes, { app: mine.slug }, asksName ? wanted : undefined);
         const note = async (did: string) => {
           // Beside what another tab's dialog noted since this one opened.
-          const all = [...new Set([(await getApp(app.id))?.publishedAs ?? [], did].flat())];
-          await updateApp(app.id, { publishedAs: all }, { notify: true });
-          setAs(all);
+          await updateApp(app.id, { publishedAs: (noted) => [...new Set([noted ?? [], did].flat())] }, { notify: true });
+          setAs([(await getApp(app.id))?.publishedAs ?? did].flat());
         };
         if (page) {
           // The page they were shown and said yes to, of the account that listed it, and nothing else.
