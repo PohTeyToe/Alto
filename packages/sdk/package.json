@@ -52,7 +52,7 @@
   },
   "peerDependencies": {
     "vite": "^8.0.0",
-    "statewire": "^0.38.0"
+    "statewire": "^0.38.7"
   },
   "peerDependenciesMeta": {
     "vite": {
