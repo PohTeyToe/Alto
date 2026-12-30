@@ -226,9 +226,9 @@ export function shown(where: string, app?: { did: string; ready: number; stages:
       if (ms === undefined || (!o.start && !app)) return;
       if (!app) return rows.add("page", where.startsWith("/") ? placeOf(where) : tabPlace(where), undefined, ms);
       const place = appPlace(app.did);
-      const kind = !o.start ? "open-load" : !o.resumed && app.ready < o.start ? "switch" : "open";
+      const kind = !o.start ? "open-load" : app.ready < o.start ? "switch" : "open";
       rows.add(kind, place, undefined, ms);
-      if (kind === "switch") return;
+      if (kind === "switch" && !o.resumed) return;
       const { reading, record, prepared, launch, path } = app.stages;
       if (o.lookup !== undefined) rows.add("open-lookup", place, undefined, o.lookup);
       // A hover can start the pane before the press. Count only the part the person waited for.
