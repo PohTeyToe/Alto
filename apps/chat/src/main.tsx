@@ -612,9 +612,10 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     onDelete: setDeleting,
   };
 
-  // Alto starts the page again for a new build only while no answer is being written.
+  // Alto starts the page again for a new build only while no answer is being written, and nothing attached waits to be
+  // sent: a file in a box is only in this page (its words are kept, mine.ts).
   const busy = Object.keys(runs).length > 0;
-  useEffect(() => alto.onRestart(() => (busy ? false : undefined)), [busy]);
+  useEffect(() => alto.onRestart(() => (busy || holdsFiles() ? false : undefined)), [busy]);
 
   // Conversations of Alto's own chat in this browser. Asked about once; after that they are in the list, to read, move or
   // delete, as long as there are any: nothing else shows them. What the account has of each is in the list's own heads.
@@ -910,8 +911,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     return { ...(!loading && { chats: state.chats.filter((c) => !c.archived).map(({ id, title, at, pinned, forked }) => ({ id, title, at, ...(pinned && { pinned }), ...(forked && { forked }), ...(ids.has(id) && { running: true as const }) })) }), ...(open && { open }), ...(earlier && { earlier }) };
   }, [state.chats, loading, answering, open, earlier]);
   const inHead = useHistory(listed, (id) => (setReading(undefined), go(id)));
-  /** Whether the page may start again now: no answer is being written. */
-  const mayRestart = () => !Object.keys(now.current.runs).length;
+  /** Whether the page may start again now: no answer is being written, and no file waits in a box. */
+  const mayRestart = () => !Object.keys(now.current.runs).length && !holdsFiles();
   const composer = canEdit && !reading && (
     <Composer known={known} key={`${boxes} ${backs[fresh ? "new" : open!]} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} onWriting={setWriting} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} needsKey={needsKey} onBefore={beforehand} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={mayRestart} places={hosts.length > 0 ? placesOf(hosts, refused) : undefined} onPlace={setPlace} onElsewhere={fresh ? undefined : startOn} host={fresh ? placed : undefined} onStarted={(thread) => (setPlace(undefined), placed && setWatched(placed.id, thread))} onTold={told} {...stars} />
   );
@@ -1570,6 +1571,8 @@ function inFront(front: AssistantContext | null): string | undefined {
 
 /** What is attached in each box of this page and not sent yet, by its conversation, as its words are kept. */
 const attached = new Map<string, Attached[]>();
+/** Whether a box here has a file that isn't sent. */
+const holdsFiles = () => [...attached.values()].some((files) => files.length > 0);
 /** The words of a box, and what is linked in them, in place of those it had. The box shows them once it starts again. */
 function putIn(chat: string, text: string, links: Named[]) {
   mine.keep(`text:${chat}`, text || undefined);

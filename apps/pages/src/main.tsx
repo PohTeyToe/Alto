@@ -79,6 +79,7 @@ import { ago } from "alto-ui/ago";
 import { useAppName } from "alto-ui/app-name";
 import { listRow } from "alto-ui/in-time";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
+import { mayRestart, onRestart } from "alto-ui/restart";
 import { AskField, type Asked } from "alto-ui/ask-field";
 import { Flag } from "alto-ui/flag";
 import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
@@ -408,6 +409,10 @@ function openKept(): Open {
 
 /** A question being written in the Ask AI line, over a start of the page for the microphone. This tab alone has it, until it is read once or the line closes. */
 type KeptAsking = { file: string; first: string; quote: string; ids: string[]; at?: Stretch };
+// A comment being written is only in its field: Alto looks for itself.
+const commenting = () => [...document.querySelectorAll<HTMLTextAreaElement>(".talk-field textarea")].some((field) => field.value.trim());
+/** Before the page starts again for the microphone, which nobody looks at as Alto does before an update: the page's word (Page), and no comment half written. */
+const mayDictate = () => (commenting() ? false : mayRestart());
 const ASKING = "pages.asking";
 /** Keeps it, or with none answers what is kept and drops it. */
 function keptAsking(put?: KeptAsking): KeptAsking | undefined {
@@ -2245,6 +2250,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
         placeholder={canEdit ? "Work with this page" : "Ask about this page"}
         useOffers={offers}
         more={more}
+        mayRestart={mayDictate}
       />
       <header className="bar">
         <div className="bar-side">
@@ -2509,13 +2515,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
           onUndo={() => editor!.refuse()}
           onAccept={() => editor!.accept()}
           onAsk={(words) => ask(words, changed())}
+          mayRestart={mayDictate}
           onRestart={(words) => assistant.draft(words, [quoted(changed())])}
           onProblem={(why) => say(why, true)}
         />
       )}
 
       <Float show={!!asking && !!askedBox}>
-        {() => <AskField about={asking!} first={asking!.first} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} onRestart={keepAsking} />}
+        {() => <AskField about={asking!} first={asking!.first} label="Ask AI about this" busy={answering} style={over(askedBox!, 32)} onAsk={ask} onClose={unask} onProblem={(why) => say(why, true)} mayRestart={mayDictate} onRestart={keepAsking} />}
       </Float>
 
       <CalendarPop at={dating} onChange={(day) => held.current?.redate(dating!.anchor, day, sayDay(day))} onClose={() => setDating(undefined)} refocus={() => root.current} />
@@ -2762,15 +2769,13 @@ export function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?:
   const leaving = useRef(new Set<string>());
   /** One at a time: a second press while a copy is being made makes no second copy, and Alto doesn't restart the page meanwhile. */
   const busy = useRef(false);
-  // A comment being written is only in its field: Alto looks for itself.
-  const commenting = () => [...document.querySelectorAll<HTMLTextAreaElement>(".talk-field textarea")].some((field) => field.value.trim());
   // A file on the page that isn't in its file yet, on its way or failed, is only here.
   const uploading = () =>
     Object.values(page.current?.blocks ?? {}).some((b) => {
       const held = b.kind === "media" && files.get(mediaIn(b.text)?.id ?? "");
       return held && held.blob && (held.share !== undefined || held.problem);
     });
-  useEffect(() => alto.onRestart(() => (unsent.current || unsaved.size || busy.current || uploading() ? false : commenting() ? undefined : true)), []);
+  useEffect(() => onRestart(() => (unsent.current || unsaved.size || busy.current || uploading() ? false : commenting() ? undefined : true)), []);
 
   const settled = !!state || connection.degraded;
   useFirstContent(state ? (canEdit ? "editable" : "read-only") : connection.degraded ? "degraded" : undefined);

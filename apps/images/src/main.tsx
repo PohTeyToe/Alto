@@ -6,6 +6,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AskAlto } from "alto-ui/ask-alto";
+import { mayRestart } from "alto-ui/restart";
 import { errorText } from "alto-ui/error-text";
 import { FileBar } from "alto-ui/file-bar";
 import { shownInside, useHere, useProfiles } from "alto-ui/here";
@@ -296,7 +297,7 @@ function Images({ worker }: { worker: LiveWorker }) {
         run={run}
         say={say}
       />
-      {state && picture && !cropping && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this picture" : "Ask about this picture"} />}
+      {state && picture && !cropping && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this picture" : "Ask about this picture"} mayRestart={mayRestart} />}
       <input
         ref={picker}
         type="file"

@@ -15,6 +15,7 @@ import type { SignRow } from "../kit/sign-menu";
 import { isBusy, nameOfChat, useAssistant, type Assistant, type Given } from "./assistant";
 import { setAssistantLook, useAssistantLook } from "./assistant-look";
 import { Composer, useNothing, type More, type UseOffers } from "./composer";
+import type { MayRestart } from "./dictate";
 import { EDGES, useDrag } from "./drag";
 import { Messages } from "./messages";
 import "./ask-alto.css";
@@ -56,7 +57,8 @@ export function useDocked(assistant: Assistant, room: boolean): boolean {
   return open && room && !!panel;
 }
 
-export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers = useNothing, more }: { assistant: Assistant; useOffers?: UseOffers; more?: More } & Words) {
+/** `mayRestart`: the app's word on what is only on its page (alto-ui/restart has it for an app that says it with onRestart there), asked before the page starts again for the microphone. */
+export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers = useNothing, more, mayRestart }: { assistant: Assistant; useOffers?: UseOffers; more?: More; mayRestart: MayRestart } & Words) {
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const slim = useAssistant(assistant, (a) => a.slim);
@@ -170,7 +172,7 @@ export const AskAlto = memo(function AskAlto({ assistant, placeholder, useOffers
         </div>
       </header>
       {talks && <Messages assistant={assistant} />}
-      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} more={more} />
+      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} more={more} mayRestart={mayRestart} />
       {docked && <PanelSize name={name} width={more!.panel!.width} usually={PANEL} most={more!.panel!.most} onWidth={(wide) => setAssistantLook({ wide })} />}
       {loose && EDGES.filter((edge) => talks || edge === "e" || edge === "w").map((edge) => <div key={edge} className="chat-edge" data-edge={edge} aria-hidden onMouseDown={keep} {...drag.edge(edge)} />)}
     </section>

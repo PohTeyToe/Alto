@@ -1,6 +1,6 @@
 // What is drawn on the picture, over it as an SVG in the shown picture's pixels, and the hand that draws it: a pen, a
 // marker, an arrow, a line, a box, an ellipse, words. With the pointer in hand one is picked, moved, changed and removed.
-import { alto } from "@alto-os/sdk";
+import { onRestart } from "alto-ui/restart";
 import { composing, escapes } from "alto-ui/keys";
 import { TooLong } from "alto-ui/kit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -217,7 +217,7 @@ export function Writing({ mark, matrix, scale, onDone }: { mark: Mark; matrix: M
   const field = useRef<HTMLTextAreaElement>(null);
   const over = useRef(false);
   const long = text.trim().length > MAX_WORDS;
-  useEffect(() => (long ? alto.onRestart(() => false) : undefined), [long]);
+  useEffect(() => (long ? onRestart(() => false) : undefined), [long]);
   const end = (to: string | undefined) => {
     if (over.current) return;
     over.current = true;

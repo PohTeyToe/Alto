@@ -1,6 +1,7 @@
 // Ask Alto over the components: what its field says, and its "@", which names one of them.
 import { ComponentIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, type Offers } from "alto-ui/ask-alto";
+import { mayRestart } from "alto-ui/restart";
 import { findByName, nameMatch } from "alto-ui/find";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
@@ -39,5 +40,5 @@ export function Ask({ assistant, mode, components = NONE }: { assistant: Registr
     },
     [components],
   );
-  return <AskAlto assistant={assistant} placeholder={FOR[mode]} useOffers={useOffers} />;
+  return <AskAlto assistant={assistant} placeholder={FOR[mode]} useOffers={useOffers} mayRestart={mayRestart} />;
 }

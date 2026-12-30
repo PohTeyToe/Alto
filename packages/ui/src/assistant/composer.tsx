@@ -9,7 +9,7 @@ import type { Offers } from "./ask-alto";
 import { isBusy, useAssistant, type Assistant, type Given } from "./assistant";
 import { MAKERS, MODELS, PERMISSIONS, setAssistantLook, THINKING, useAssistantLook } from "./assistant-look";
 import { ACCEPT, attach } from "./attach";
-import { canDictate, dictate } from "./dictate";
+import { canDictate, dictate, type MayRestart } from "./dictate";
 import { chipOf } from "./messages";
 
 /** The highest the field gets before it scrolls. */
@@ -91,7 +91,7 @@ function Suggestions({ assistant, items, about, busy, onBegin }: { assistant: As
 }
 
 /** What is attached, over the field, as tall as its words up to a few lines, between the plus and what dictates and sends, or stops what is being answered. */
-export function Composer({ assistant, placeholder, useOffers, more }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More }) {
+export function Composer({ assistant, placeholder, useOffers, more, mayRestart }: { assistant: Assistant; placeholder: string; useOffers: UseOffers; more?: More; mayRestart: MayRestart }) {
   const app = useAppName();
   const words = useAssistant(assistant, (a) => a.words);
   const files = useAssistant(assistant, (a) => a.files);
@@ -161,6 +161,8 @@ export function Composer({ assistant, placeholder, useOffers, more }: { assistan
 
   // Dictation: what is said goes after what is in the field, until the person types.
   const [hearing, setHearing] = useState<{ stop(): void; drop(): void }>();
+  const may = useRef(mayRestart);
+  may.current = mayRestart;
   const speak = () => {
     setProblem(undefined);
     setHearing(
@@ -171,7 +173,8 @@ export function Composer({ assistant, placeholder, useOffers, more }: { assistan
           setHearing(undefined);
           if (why) setProblem(why);
         },
-        mayRestart: () => !assistant.busy,
+        answering: () => assistant.busy,
+        mayRestart: () => may.current(),
       }),
     );
   };

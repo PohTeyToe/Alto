@@ -41,6 +41,7 @@
     "./code-colors": "./src/markdown/code-colors.ts",
     "./cn": "./src/controls/cn.ts",
     "./dictate": "./src/assistant/dictate.ts",
+    "./restart": "./src/assistant/restart.ts",
     "./listen": "./src/assistant/listen.ts",
     "./dropdown-menu": "./src/controls/dropdown-menu.tsx",
     "./popover": "./src/controls/popover.tsx",

@@ -5,15 +5,24 @@ import { listen } from "./listen";
 
 export { canDictate } from "./listen";
 
-/** As `listen`. `mayRestart`: whether the page may start again now. `onRestart`: it does, and what is only on the page is to be kept first. */
-export const dictate = ({ mayRestart, onRestart, ...rest }: Omit<Parameters<typeof listen>[0], "refused"> & { mayRestart: () => boolean; onRestart?: () => void }) => listen({ ...rest, refused: () => allow(mayRestart, onRestart) });
+/** The app's word on its page starting again now, as it gives it to alto.onRestart: only false holds the page. */
+export type MayRestart = () => boolean | undefined | void;
+
+/**
+ * As `listen`. `mayRestart`: the app's word on what is only on its page (a file on its way, an edit not sent), which
+ * alto.restart() asks nobody for. `answering`: an answer is being written, which a restart would cut. `onRestart`: the
+ * page starts again, and what is only in the field is to be kept first.
+ */
+export const dictate = ({ mayRestart, answering, onRestart, ...rest }: Omit<Parameters<typeof listen>[0], "refused"> & { mayRestart: MayRestart; answering?: () => boolean; onRestart?: () => void }) =>
+  listen({ ...rest, refused: () => allow(mayRestart, answering, onRestart) });
 
 /** After a refusal: asks the person where they never were, and starts the page again to have the microphone. The words where that doesn't help. */
-async function allow(mayRestart: () => boolean, onRestart?: () => void): Promise<string | undefined> {
+async function allow(mayRestart: MayRestart, answering?: () => boolean, onRestart?: () => void): Promise<string | undefined> {
   const was = await alto.permissions.query("microphone");
   if (was === "granted" && sessionStorage.getItem("mic")) return "This browser doesn't let apps in Alto listen. Your keyboard's own dictation works.";
   if (was !== "granted" && (await alto.permissions.request("microphone")) !== "granted") return "This app isn't allowed to use the microphone. Allow it in Settings, under App permissions.";
-  if (!mayRestart()) return "Allowed. Press Dictate again once this answer is done.";
+  if (answering?.()) return "Allowed. Press Dictate again once this answer is done.";
+  if (mayRestart() === false) return "Allowed. Press Dictate again once everything is saved.";
   sessionStorage.setItem("mic", "1");
   onRestart?.();
   await alto.restart();

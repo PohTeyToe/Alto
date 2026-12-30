@@ -3,14 +3,14 @@
 // is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): a wall of cards to write in, and
 // one place to add another, floating over them, with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
-import { CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport, unstable_keepUnsent } from "@alto-os/sdk/statewire";
 import { CheckListIcon, File01Icon, Idea01Icon, Luggage01Icon, PencilEdit02Icon, TextCheckIcon } from "@hugeicons/core-free-icons";
 import { AskAlto, PANEL, type Suggested } from "alto-ui/ask-alto";
 import { isBusy, useAssistant, type Given } from "alto-ui/assistant";
 import { useAssistantLook } from "alto-ui/assistant-look";
 import { copyText } from "alto-ui/clipboard";
-import { canDictate, dictate } from "alto-ui/dictate";
+import { canDictate, dictate, type MayRestart } from "alto-ui/dictate";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { Flag } from "alto-ui/flag";
 import { useHere, useProfiles } from "alto-ui/here";
@@ -199,11 +199,15 @@ function Notes({ worker }: { worker: LiveWorker }) {
       setHearing(undefined);
       if (why) setToasts([{ id: Date.now(), text: why, problem: true }]);
     };
-    setHearing(dictate({ into, write, ended, mayRestart: () => true }));
+    setHearing(dictate({ into, write, ended, mayRestart }));
   };
 
   /** The picks on their way. */
   const sending = useRef(new Set<string>()).current;
+  // A picture on its way is only here (a change the file hasn't taken is kept, unstable_keepUnsent): Alto waits with a
+  // new build, and Dictate with the restart its first yes to the microphone takes.
+  const mayRestart = useRef<MayRestart>(() => (sending.size || putting.size ? false : undefined)).current;
+  useEffect(() => alto.onRestart(mayRestart), []);
   /**
    * A new note for each picture of a pick, with nothing said on it yet: what one alone says is written next. The same pick
    * again after it failed is sent whole under the same ids, so what the file has of it already isn't added twice.
@@ -285,10 +289,11 @@ function Notes({ worker }: { worker: LiveWorker }) {
           onAsk={rewrite}
           onAccept={() => setFlags(new Map())}
           onProblem={(text) => setToasts([{ id: Date.now(), text, problem: true }])}
+          mayRestart={mayRestart}
           onRestart={(words) => assistant.draft(words, [written()])}
         />
       )}
-      {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} more={more} />}
+      {state && <AskAlto assistant={assistant} placeholder={canEdit ? "Work with these notes" : "Ask about these notes"} more={more} mayRestart={mayRestart} />}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => void remove(removing!)}>
         It's gone for everyone on the file.
       </Confirm>

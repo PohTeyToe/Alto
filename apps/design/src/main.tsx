@@ -2,6 +2,7 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AskAlto } from "alto-ui/ask-alto";
+import { mayRestart, onRestart } from "alto-ui/restart";
 import { isBusy, useAssistant } from "alto-ui/assistant";
 import { errorText } from "alto-ui/error-text";
 import { useHere } from "alto-ui/here";
@@ -97,7 +98,7 @@ function File({ worker }: { worker: LiveWorker }) {
   const [toasts, say] = useState<Toast[]>([]);
   const [unsaved, keep] = useState<{ text: string; why: string }>();
   const pending = useRef(0);
-  useEffect(() => alto.onRestart(() => pending.current || unsaved ? false : undefined), [unsaved]);
+  useEffect(() => onRestart(() => pending.current || unsaved ? false : undefined), [unsaved]);
   useEffect(() => {
     alto.setSelection(selected ? { label: selected.name, text: selected.text.slice(0, 1000) } : null);
   }, [active, selected?.name, selected?.text]);
@@ -189,7 +190,7 @@ function File({ worker }: { worker: LiveWorker }) {
       !state && connection.degraded ? <Waiting worker={worker} connection={connection} what="design" /> :
       <SkeletonReveal loading={!state} skeleton={<div className="alone"><Skeleton width={240} height={160} /></div>}>
         {state && <main className="design-editor"><Editor key={state.page} {...{ views, pageScroll, layersOpen, showLayers, choose, manage, importPages, backup, worker, state, canEdit, me, selectedIds, select, people, edit, run }}>
-          <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this design" : "Ask about this design"} />
+          <AskAlto assistant={assistant} placeholder={canEdit ? "Work with this design" : "Ask about this design"} mayRestart={mayRestart} />
         </Editor></main>}
       </SkeletonReveal>}
     {unsaved && <div className="design-unsaved">

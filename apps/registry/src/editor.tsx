@@ -1,7 +1,7 @@
 // Writing a component: its name, a note on when to use it, and its files, beside how it looks. Nothing changes for the
 // others until Save, so what is written here is this page's own until then.
 import { ArrowLeft02Icon, Delete02Icon, PlayIcon } from "@hugeicons/core-free-icons";
-import { alto } from "@alto-os/sdk";
+import { onRestart } from "alto-ui/restart";
 import { errorText, refusedAs } from "alto-ui/error-text";
 import { Bar, Confirm, Field, Icon, IconButton, TextField, Toasts, type Toast } from "alto-ui/kit";
 import { useDark } from "alto-ui/kit/theme";
@@ -90,7 +90,7 @@ export function Editor({ component: opened, icon, components, commands, once, co
   // A new build waits while something here isn't saved.
   const unsaved = useRef(dirty);
   unsaved.current = dirty;
-  useEffect(() => alto.onRestart(() => (unsaved.current ? false : undefined)), []);
+  useEffect(() => onRestart(() => (unsaved.current ? false : undefined)), []);
 
   /** Takes in what somebody else saved since, with what is written here over it. */
   const takeIn = (theirs: Component) => {

@@ -1,6 +1,7 @@
 // How a picture arrives in a file: upload, drop, paste, model generation, or starting from a template prompt.
 import { Upload04Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { onRestart } from "alto-ui/restart";
 import { formatSize } from "alto-ui/files";
 import { Icon, IconButton, ImageGeneration, type Toast } from "alto-ui/kit";
 import { MAX_BYTES, PART } from "alto-ui/original";
@@ -134,7 +135,7 @@ export function useArrive({ worker, state, picture, shown, why, look, size, clea
   const going = useRef(busy);
   going.current = busy;
   // One on its way is lost if the page starts again.
-  useEffect(() => alto.onRestart(() => (going.current ? false : undefined)), []);
+  useEffect(() => onRestart(() => (going.current ? false : undefined)), []);
   const take = (files: Iterable<File>) => {
     if (!canEdit || busy) return;
     const { file, more, other } = pictureIn(files);
