@@ -413,7 +413,8 @@ export async function cloudRequest(
     case "alto:keeps-unsent": {
       // A page of the app keeps what a file of this person's hasn't answered: noted on the app, for what they are asked as they sign out.
       const user = personNow();
-      if (user) await updateApp(app.id, { keepsUnsent: (noted = []) => [...noted, user] }, { when: (stored) => !stored.keepsUnsent?.includes(user) });
+      // With the time, each time: an erase that began before it leaves this note where it is (left-in-apps.ts).
+      if (user) await updateApp(app.id, { keepsUnsent: (noted = []) => [...noted.filter((note) => (typeof note === "string" ? note : note.user) !== user), { user, at: Date.now() }] });
       return {} satisfies Reply<"alto:keeps-unsent">;
     }
     case "alto:set-title": {

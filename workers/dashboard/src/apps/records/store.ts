@@ -125,12 +125,12 @@ export async function noteShown(id: string, did: string): Promise<void> {
   invalidateAppsCache();
 }
 
-/** Merges fields into a stored app, leaving the bundle as it is. */
 /** The record's lists that several tabs, or one after waiting, each add to and take from. */
 type Lists = "keepsUnsent" | "publishedAs" | "movedFrom";
 /**
- * Changes app `id`'s record. A list (Lists) is given as what to make of the stored one: it runs inside the write, so what
- * another tab or an earlier call put there meanwhile stays. A list read before and written back whole would take that out.
+ * Merges fields into app `id`'s stored record, leaving the bundle as it is. A list (Lists) is given as what to make of the
+ * stored one: it runs inside the write, so what another tab or an earlier call put there meanwhile stays. A list read
+ * before and written back whole would take that out.
  */
 export async function updateApp(
   id: string,

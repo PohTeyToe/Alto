@@ -1,6 +1,7 @@
 // What a person left in the apps of this device, as they sign out. An open app hears of the sign-out and clears its own
 // (alto-ui/own-kept); one that is closed can't, so Alto erases it there, on the app's erase page, with no app opened.
 // Before that, what an open app is still sending to its file goes first: it would be lost with the sign-in.
+import type { InstalledApp } from "../../apps/records/model";
 import { listApps, updateApp } from "../../apps/records/store";
 import { WORK_MS, workIn, workOf, type Work } from "../../apps/updates/saved-work";
 import { liveFileTitle } from "../../files/livefile/names";
@@ -20,14 +21,17 @@ import { noteSigningOut, notedHere } from "./signing-out";
  */
 export async function forgetInApps(before: number, only?: readonly string[], user?: string): Promise<string[]> {
   const apps = (await listApps()).filter((app) => app.sandbox && (!only || only.includes(app.id)));
+  /** Their note of having kept something, where no page said so again after `before`. */
+  const gone = (note: NonNullable<InstalledApp["keepsUnsent"]>[number]) => typeof note !== "string" && note.user === user && note.at <= before;
   const missed: string[] = user ? await unsentOfLeaverGone(user, before).catch(() => apps.map((app) => app.id)) : [];
   // Three erase pages at a time (runtime/sandbox/erase.ts).
   await Promise.all(
     apps.map(async (app) => {
       await eraseOwn(app, before).then(
         // What its pages kept of their unsent commands went with it: the app keeps none for them any more.
-        // Off the list as it is stored now: somebody else may have been noted on it while this page was waited for.
-        () => (user ? updateApp(app.id, { keepsUnsent: (noted) => noted?.filter((who) => who !== user) }, { when: (stored) => !!stored.keepsUnsent?.includes(user) }) : undefined),
+        // Off the list as it is stored now: somebody else may have been noted on it while this page was waited for. And
+        // only a note from before they signed out: one they made since, signed in again, is of what the erase left there.
+        () => (user ? updateApp(app.id, { keepsUnsent: (noted) => noted?.filter((note) => !gone(note)) }, { when: (stored) => !!stored.keepsUnsent?.some(gone) }) : undefined),
         () => missed.push(app.id),
       );
     }),

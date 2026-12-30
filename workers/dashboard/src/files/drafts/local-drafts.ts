@@ -1,4 +1,4 @@
-import type { InstalledApp } from "../../apps/records/model";
+import { keepsUnsentFor, type InstalledApp } from "../../apps/records/model";
 import { listApps } from "../../apps/records/store";
 import { LIVE_FILES, done, req, store } from "../../platform/storage/db";
 import { say } from "../../shell/panels/say";
@@ -44,7 +44,7 @@ const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted
  * A file of theirs on a host, of an app whose pages said that they keep here the commands a file of this person's never
  * answered (the app's `keepsUnsent`: @alto-os/sdk/statewire's unstable_keepUnsent). It doesn't say which file: any may be it.
  */
-const mayKeep = (user: string, apps: readonly Pick<InstalledApp, "id" | "keepsUnsent">[]) => (g: LiveFile) => g.of === user && !!g.actor && !!apps.find((a) => a.id === g.app)?.keepsUnsent?.includes(user);
+const mayKeep = (user: string, apps: readonly Pick<InstalledApp, "id" | "keepsUnsent">[]) => (g: LiveFile) => g.of === user && !!g.actor && apps.some((a) => a.id === g.app && keepsUnsentFor(a, user));
 
 /**
  * The files of `user` that have such things kept here now, by their page closed with something unsent: asked of each app's
