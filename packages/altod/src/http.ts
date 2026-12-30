@@ -1,4 +1,4 @@
-/** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
+/** On an agent's call to a file, from toApp alone (it drops a caller's own): the agent's name. */
 export const AGENT_HEADER = "x-alto-agent";
 /** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
 export const REFUSAL_HEADER = "pinned-refusal";
