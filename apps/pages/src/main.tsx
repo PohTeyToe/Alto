@@ -106,6 +106,7 @@ import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
+import { useFirstContent } from "../../shared/first-content";
 import type { SandboxFile } from "../../shared/sandbox/files";
 import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, mediaText, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Media, type Where, type PageLook } from "../shared/doc";
 import type { About, Commands, State } from "../backend/src/host";
@@ -2941,6 +2942,7 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   useEffect(() => alto.onRestart(() => (unsent.current || unsaved.size || busy.current ? false : commenting() ? undefined : true)), []);
 
   const settled = !!state || connection.degraded;
+  useFirstContent(state ? (canEdit ? "editable" : "read-only") : connection.degraded ? "degraded" : undefined);
   useEffect(() => void (settled && onSettled()), [settled, onSettled]);
 
   const said = (text: string, problem = true) => setToasts([{ id: Date.now(), text, problem }]);
@@ -3178,6 +3180,7 @@ function App() {
   useEffect(() => void start((file) => setShape(shapeOf(file))).then(setShown), [turn]);
   const again = useCallback(() => setTurn((n) => n + 1), []);
   const away = !!shown?.copy;
+  useFirstContent(away ? "offline" : shown?.problem ? "failed" : shown?.template && settled ? "read-only" : undefined);
   useEffect(() => {
     if (!away) return;
     const asks = setInterval(again, AGAIN_MS);

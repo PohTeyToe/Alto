@@ -40,7 +40,7 @@ import type { BlankError } from "../../../../sandbox/src/blank";
 import { isExploreApp } from "../../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../../apps/catalog/store-role";
 import { openingPath, ready } from "./opening";
-import { going, refused, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
+import { contentShown, going, refused, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../../components/skeleton-reveal";
 import { getLiveFile, listLiveFiles, notifyLiveFilesChanged, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../../files/livefile/records";
 import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
@@ -446,7 +446,8 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       if (isShowing.current) settle();
       return promise;
     };
-    const opening: OpenStages = { ...stages.current, launch: performance.now() };
+    const { reading, record, prepared } = stages.current;
+    const opening: OpenStages = { reading, record, prepared, launch: performance.now() };
     stages.current = opening;
     const stop = launch(
       iframe,
@@ -456,6 +457,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           setError(message);
           setErrorCode(code);
         },
+        onContent: (content) => contentShown(opening, content),
         onAppLoaded: (t) => {
           ran = true;
           opening.path = t.path;

@@ -7,6 +7,11 @@
 // The wire (POST /api/cloud/perf-reports): { app, version?, reports: [PerfReport] } at most MAX_PERF → 202 { kept }.
 // Pure but the sending: the cloud worker reads the wire with readPerfReports; the shell's sending is its error filing's.
 
+/** First content in an app, or the point at which a partial listing is complete. */
+export const FIRST_CONTENT = ["editable", "read-only", "offline", "degraded", "failed", "ready", "empty", "listed"] as const;
+export type FirstContent = (typeof FIRST_CONTENT)[number];
+export const isFirstContent = (value: unknown): value is FirstContent => FIRST_CONTENT.some((part) => part === value);
+
 /** One group of slow frames (or one vital) since the last batch, as nomOS's perf groups take it. */
 export interface PerfReport {
   /** event: one action the shell timed whole (its target names it in fixed words: "remove app: off Home", a tap; "erase removed app: load", behind the page). */

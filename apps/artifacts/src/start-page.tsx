@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { Artifact } from "../backend/src/host";
 import { cleanTitle, KINDS, titleProblem, type Kind } from "../shared/kinds";
 import { check, CreateMenu, fromFile, KIND, kindOf, NewArtifact, type Draft } from "./create";
+import { useFirstContent } from "../../shared/first-content";
 import { Picture } from "./frame";
 
 type Tab = Kind | "all";
@@ -226,6 +227,7 @@ export function Start() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const say = useCallback((e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]), []);
   const { artifacts, failed, reload } = useArtifacts(say);
+  useFirstContent(artifacts ? (artifacts.length ? "ready" : "empty") : failed ? "failed" : undefined);
   const [looking, setLooking] = useState<Looking>({ tab: "all", view: "grid", query: "" });
   const [making, setMaking] = useState<Kind>();
   const [naming, setNaming] = useState<{ open: boolean; artifact?: Listed; name: string }>({ open: false, name: "" });

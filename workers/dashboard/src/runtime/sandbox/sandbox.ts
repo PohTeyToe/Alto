@@ -12,6 +12,7 @@ import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest";
 import { CloudError } from "../../platform/cloud/request";
 import { loadAccount, onSignIn } from "../../account/session";
+import { isFirstContent, type FirstContent } from "../../../../../packages/protocol/src/perf-reports";
 import { fileHost } from "../../../../../packages/protocol/src/file-host.ts";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
 import { liveWorkerHost } from "../live-workers/hosts";
@@ -131,6 +132,7 @@ export interface LaunchHandlers {
   onError: (message: string, code?: string) => void;
   /** The app's own document has loaded; safe to show the frame. */
   onAppLoaded: (timing: OpenTiming) => void;
+  onContent?: (content: FirstContent) => void;
   /** The frame must be hidden again (a direct open fell back to booting). */
   onHide: () => void;
   /**
@@ -267,7 +269,7 @@ export const quietApps = (): void => quiets.forEach((quiet) => quiet());
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onContent, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onOffer, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
   { startPath, persist = true, covers = false, liveFile, embed, picture = false, untouched = false, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve(), known, markSpace, keptCopy }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -868,6 +870,9 @@ export function launch(
     if (type === "alto:hello" && data.preflight === true) (capabilities.newPage(), offers?.newPage());
     if (sdkRequest(type)) return answerSdk(event, post);
     switch (type) {
+      case "alto:content":
+        if (isFirstContent(data.content)) onContent?.(data.content);
+        break;
       case "alto:painted":
         visibility.painted(isExploreApp(app.bundleId) ? undefined : onDrawn);
         break;

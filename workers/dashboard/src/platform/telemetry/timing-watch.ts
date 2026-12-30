@@ -4,6 +4,7 @@
 //
 // A time counts only if its clock was the person's wait: not one that overlaps a time the page was hidden, frozen or
 // under a native dialog (wasAway), nor one the computer slept through (waited).
+import type { FirstContent } from "../../../../../packages/protocol/src/perf-reports";
 import type { OpenTiming } from "../../runtime/sandbox/sandbox";
 import { composing } from "alto-ui/keys";
 import { tabAt } from "../../shell/tabs/navigation/addresses";
@@ -74,7 +75,7 @@ function actFor(where: string): Act | undefined {
  * The open under way: where to (an app's tab, or a path), since when, and whether it is over. `last`: when it was last seen
  * waiting, each second; a longer gap than GAP_MS is a computer that slept while the page's clock ran on.
  */
-let open: { where: string; start: number; drift: number; last: number; over: boolean; lookup?: number } | undefined;
+let open: { where: string; start: number; drift: number; last: number; over: boolean; lookup?: number; shown?: { stages: OpenStages; place: string } } | undefined;
 let beat: ReturnType<typeof setInterval> | undefined;
 const GAP_MS = 10_000;
 const waiting = (start: number, from: number, where: string, lookup?: number) => {
@@ -142,6 +143,22 @@ export interface OpenStages {
   prepared?: number;
   launch?: number;
   path?: OpenTiming["path"];
+  content?: FirstContent;
+  listed?: boolean;
+}
+
+/** A frame can report its content before its tab comes forward, or after the shell has shown it. */
+export function contentShown(stages: OpenStages, content: FirstContent) {
+  if (content === "listed") {
+    if (stages.listed) return;
+    stages.listed = true;
+  } else {
+    if (stages.content) return;
+    stages.content = content;
+  }
+  if (!open?.shown || open.shown.stages !== stages || open.where !== here()) return;
+  const ms = waited(open, performance.now());
+  if (ms !== undefined) rows.add(content === "listed" ? "list-complete" : "open-content", open.shown.place, content, ms);
 }
 
 /** What `where` opened is there, drawn with the next paint. An app's `ready`: when it was ready to show, before the press for one that was open already. */
@@ -171,6 +188,11 @@ export function shown(where: string, app?: { did: string; ready: number; stages:
       span("open-record", reading, record);
       span("open-prepare", record, prepared);
       span("open-frame", launch, app.ready);
+      if (place.startsWith("app:")) {
+        o.shown = { stages: app.stages, place };
+        if (app.stages.content) rows.add("open-content", place, app.stages.content, ms);
+        if (app.stages.listed) rows.add("list-complete", place, "listed", ms);
+      }
     }),
   );
 }
