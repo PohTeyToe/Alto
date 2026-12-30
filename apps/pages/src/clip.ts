@@ -160,13 +160,24 @@ export function mediaIn(text: string): Media | undefined {
     return undefined;
   }
 }
-/** Escape literal break tags before writing newlines as <br>. Read escapes and breaks in one pass so escaped tags stay text. */
+/** Read escapes in one pass so literal break tags and whitespace references stay text. */
+const cellEscape = (direction: "read" | "write") =>
+  (part: string, code: string | undefined, at: number, cell: string) => {
+    const value = code ? String.fromCodePoint(Number(code)) : "\n";
+    if (code && (!/\s/.test(value) || (at > 0 && at + part.length < cell.length))) return part;
+    if (direction === "write") return "\\" + part;
+    return part.startsWith("\\") ? part.slice(1) : value;
+  };
+/** Protect just the outermost whitespace on each side from trim(). */
 const toCell = (words: string) =>
-  words.replace(/[\\|]|<br[^\S\n]*\/?>/gi, "\\$&").replace(/\n/g, "<br>");
+  words
+    .replace(/[\\|]|<br[^\S\n]*\/?>|&#(\d{1,5});/gi, cellEscape("write"))
+    .replace(/\n/g, "<br>")
+    .replace(/^\s|\s$/g, (space) => "&#" + space.charCodeAt(0) + ";");
 const fromCell = (cell: string) =>
   cell
     .trim()
-    .replace(/\\[\\|]|\\?<br\s*\/?>/gi, (part) => (part.startsWith("\\") ? part.slice(1) : "\n"));
+    .replace(/\\[\\|]|\\?(?:<br\s*\/?>|&#(\d{1,5});)/gi, cellEscape("read"));
 /** A line of a Markdown table as its cells: split at the bars that aren't escaped, without the bars at its ends. */
 function cellsOf(line: string): string[] {
   const row = line.trim();
