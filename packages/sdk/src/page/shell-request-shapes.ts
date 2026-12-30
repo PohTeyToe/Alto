@@ -59,6 +59,7 @@ export type ShellRequestShapes = ForEveryName<{
     };
   };
   "alto:set-title": { data: { title: string }; reply: Record<string, never> };
+  "alto:keeps-unsent": { data: {}; reply: Record<string, never> };
   "alto:share-sheet": { data: { actor?: string }; reply: Record<string, never> };
   "alto:share-file": { data: {}; reply: { url: string; created: boolean } };
   "alto:sign-in": { data: {}; reply: Record<string, never> };

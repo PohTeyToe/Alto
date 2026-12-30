@@ -72,10 +72,23 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
 const AT_ONCE = 3;
 let asking = 0;
 const waiting: (() => void)[] = [];
-/** `ask`, once fewer than AT_ONCE are under way: the time an erase page has to answer starts as its frame does, not in the line. */
-async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
-  if (asking >= AT_ONCE) await new Promise<void>((go) => waiting.push(go));
-  else asking++;
+/**
+ * `ask`, once fewer than AT_ONCE are under way: the time an erase page has to answer starts as its frame does, not in the
+ * line. `gone`: nobody waits for it any more; one still in line then leaves it and rejects, with no page opened.
+ */
+async function inTurn<T>(ask: () => Promise<T>, gone?: AbortSignal): Promise<T> {
+  gone?.throwIfAborted();
+  if (asking >= AT_ONCE) {
+    await new Promise<void>((go, leave) => {
+      waiting.push(go);
+      gone?.addEventListener("abort", () => {
+        const at = waiting.indexOf(go);
+        if (at < 0) return;
+        waiting.splice(at, 1);
+        leave(gone.reason);
+      }, { once: true });
+    });
+  } else asking++;
   try {
     return await ask();
   } finally {
@@ -97,12 +110,13 @@ export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string
 /**
  * Which of the live files `files` of `app` have something kept on this device by a page that their file doesn't have
  * (alto-ui/begun): asked of the app's erase page, with no app opened and nothing removed. Undefined where it doesn't say
- * (a sandbox from before it could, no network, no answer in time): not known, which is not none.
+ * (a sandbox from before it could, no network, no answer in time): not known, which is not none. `gone`: nobody waits for
+ * the answer any more; where its page isn't opened yet it won't be.
  */
-export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[]): Promise<string[] | undefined> {
+export async function unsentKept(app: Parameters<typeof eraseTarget>[0], files: readonly string[], gone?: AbortSignal): Promise<string[] | undefined> {
   if (!files.length) return [];
   const said = await eraseTarget(app, ERASE_PATH)
-    .then(({ url, key }) => inTurn(() => hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done))
+    .then(({ url, key }) => inTurn(() => hiddenBootFrame(url, (post) => post({ type: "alto:unsent", id: app.bundleId, files: [...files], ...(key ? { key } : {}) }), ["alto:unsent-kept"], { timeoutMs: 3_000 }).done, gone))
     .catch(() => undefined);
   return Array.isArray(said?.files) ? said.files.filter((f): f is string => typeof f === "string" && files.includes(f)) : undefined;
 }

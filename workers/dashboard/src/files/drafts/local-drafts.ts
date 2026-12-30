@@ -1,3 +1,4 @@
+import type { InstalledApp } from "../../apps/records/model";
 import { listApps } from "../../apps/records/store";
 import { LIVE_FILES, done, req, store } from "../../platform/storage/db";
 import { say } from "../../shell/panels/say";
@@ -39,8 +40,11 @@ async function unsentGone(gone: readonly LiveFile[]): Promise<void> {
 
 /** The files of `user` here whose pages may keep on this device what the file doesn't have: drafts they took, and files that began in their page. */
 const keeping = (user: string) => (g: LiveFile) => g.of === user && (!!g.drafted || !!g.unmade);
-/** Any file of theirs on a host: its app's pages may keep the commands it never answered (@alto-os/sdk/statewire's unstable_keepUnsent), which the shell can't tell of an app. */
-const hosted = (user: string) => (g: LiveFile) => g.of === user && !!g.actor;
+/**
+ * A file of theirs on a host, of an app whose pages said that they keep here the commands a file of this person's never
+ * answered (the app's `keepsUnsent`: @alto-os/sdk/statewire's unstable_keepUnsent). It doesn't say which file: any may be it.
+ */
+const mayKeep = (user: string, apps: readonly Pick<InstalledApp, "id" | "keepsUnsent">[]) => (g: LiveFile) => g.of === user && !!g.actor && !!apps.find((a) => a.id === g.app)?.keepsUnsent?.includes(user);
 
 /**
  * The files of `user` that have such things kept here now, by their page closed with something unsent: asked of each app's
@@ -48,25 +52,42 @@ const hosted = (user: string) => (g: LiveFile) => g.of === user && !!g.actor;
  * person is told as they sign out. One whose page is open in this window says so itself. Only what
  * a page would still read is named (the erase page's unsentOf: a day); older words go unnamed, as nothing shows them any more.
  * A file is asked for by its id and by its LiveWorker's: the erase page knows what a page kept by one or the other.
+ * It takes `ms` at most: what was found by then is `kept`, and the files of every app that hadn't answered are `unknown`.
+ * An app still in line for its page then, or once `gone` says that nobody waits, isn't asked any more.
  */
-export async function unsentOf(user: string): Promise<{ kept: LiveFile[]; unknown: LiveFile[] }> {
+export async function unsentOf(user: string, ms: number, gone?: AbortSignal): Promise<{ kept: LiveFile[]; unknown: LiveFile[] }> {
   const open = (id: string) => !!document.querySelector(`.app-pane[data-app-id="${CSS.escape(id)}"] iframe`);
-  const theirs = (await allLiveFiles()).filter((g) => (keeping(user)(g) || hosted(user)(g)) && !open(g.id));
+  const apps = await listApps();
+  const theirs = (await allLiveFiles()).filter((g) => (keeping(user)(g) || mayKeep(user, apps)(g)) && !open(g.id));
+  // Nothing of theirs can be kept here: no app's page is opened to ask.
   if (!theirs.length) return { kept: [], unknown: [] };
-  const [{ unsentKept }, apps] = await Promise.all([import("../../runtime/sandbox/erase"), listApps()]);
+  const { unsentKept } = await import("../../runtime/sandbox/erase");
   const names = (g: LiveFile) => [...(keeping(user)(g) ? [g.id] : []), ...(g.actor ? [g.actor] : [])];
   const kept: string[] = [];
-  // Of an app that isn't here any more, or never ran here, nothing is kept. One whose erase page doesn't say: not known.
-  const unknown: string[] = [];
-  await Promise.all(
-    [...new Set(theirs.map((g) => g.app))].map(async (id) => {
-      const app = apps.find((a) => a.id === id);
-      if (!app?.sandbox) return;
-      const files = theirs.flatMap((g) => (g.app === id ? names(g) : []));
-      const said = await unsentKept(app, files).catch(() => undefined);
-      (said ? kept : unknown).push(...(said ?? files));
-    }),
-  );
+  // Of an app that isn't here any more nothing is kept.
+  const asked = new Map([...new Set(theirs.map((g) => g.app))].flatMap((id) => (apps.some((a) => a.id === id) ? [[id, theirs.flatMap((g) => (g.app === id ? names(g) : []))] as const] : [])));
+  const over = new AbortController();
+  const end = () => over.abort();
+  const timer = setTimeout(end, ms);
+  gone?.addEventListener("abort", end, { once: true });
+  if (gone?.aborted) end();
+  await Promise.race([
+    new Promise<void>((late) => over.signal.addEventListener("abort", () => late(), { once: true })),
+    Promise.all(
+      [...asked].map(async ([id, files]) => {
+        const said = await unsentKept(apps.find((a) => a.id === id)!, files, over.signal).catch(() => undefined);
+        // After the end nothing counts: what it left open is not known.
+        if (!said || over.signal.aborted) return;
+        asked.delete(id);
+        kept.push(...said);
+      }),
+    ),
+  ]);
+  clearTimeout(timer);
+  gone?.removeEventListener("abort", end);
+  end();
+  // An app whose erase page didn't say, or not in time: not known.
+  const unknown = [...asked.values()].flat();
   const among = (named: string[]) => theirs.filter((g) => names(g).some((name) => named.includes(name)));
   return { kept: among(kept), unknown: among(unknown) };
 }

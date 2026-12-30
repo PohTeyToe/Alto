@@ -1,10 +1,10 @@
 import { quietAnswer } from "../picture";
-import { getApp } from "../../../apps/records/store";
+import { getApp, updateApp } from "../../../apps/records/store";
 import type { InstalledApp } from "../../../apps/records/model";
 import { authorLine } from "../../../apps/catalog/publisher";
 import { backendApp } from "../../backend/app";
 import { uploadedBuild } from "../../backend/builds";
-import { accountNow, loadAccount } from "../../../account/session";
+import { accountNow, loadAccount, personNow } from "../../../account/session";
 import { CloudError } from "../../../platform/cloud/request";
 import { driveChange } from "../../../files/listing/cloud-cache";
 import { CLOUD, parseLiveWorkerId } from "../../../../../../packages/protocol/src/live-workers";
@@ -409,6 +409,12 @@ export async function cloudRequest(
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
       return {};
+    }
+    case "alto:keeps-unsent": {
+      // A page of the app keeps what a file of this person's hasn't answered: noted on the app, for what they are asked as they sign out.
+      const user = personNow();
+      if (user && !current.keepsUnsent?.includes(user)) await updateApp(app.id, { keepsUnsent: [...((await getApp(app.id))?.keepsUnsent ?? []), user] });
+      return {} satisfies Reply<"alto:keeps-unsent">;
     }
     case "alto:set-title": {
       // The app names the file it runs, as a document names itself (alto.setTitle, whose comment in the SDK says when).

@@ -1,7 +1,7 @@
 // What a person left in the apps of this device, as they sign out. An open app hears of the sign-out and clears its own
 // (alto-ui/own-kept); one that is closed can't, so Alto erases it there, on the app's erase page, with no app opened.
 // Before that, what an open app is still sending to its file goes first: it would be lost with the sign-in.
-import { listApps } from "../../apps/records/store";
+import { listApps, updateApp } from "../../apps/records/store";
 import { WORK_MS, workIn, workOf, type Work } from "../../apps/updates/saved-work";
 import { liveFileTitle } from "../../files/livefile/names";
 import { personNow } from "../session";
@@ -22,7 +22,15 @@ export async function forgetInApps(before: number, only?: readonly string[], use
   const apps = (await listApps()).filter((app) => app.sandbox && (!only || only.includes(app.id)));
   const missed: string[] = user ? await unsentOfLeaverGone(user, before).catch(() => apps.map((app) => app.id)) : [];
   // Three erase pages at a time (runtime/sandbox/erase.ts).
-  await Promise.all(apps.map((app) => eraseOwn(app, before).catch(() => missed.push(app.id))));
+  await Promise.all(
+    apps.map(async (app) => {
+      await eraseOwn(app, before).then(
+        // What its pages kept of their unsent commands went with it: the app keeps none for them any more.
+        () => (user && app.keepsUnsent?.includes(user) ? updateApp(app.id, { keepsUnsent: app.keepsUnsent.filter((who) => who !== user) }) : undefined),
+        () => missed.push(app.id),
+      );
+    }),
+  );
   return [...new Set(missed)];
 }
 
@@ -65,7 +73,7 @@ async function workElsewhere(): Promise<Work> {
 const SAVE_MS = 8_000;
 /** How long it may take before they hear why they aren't signed out yet. */
 const QUIET_MS = 1_000;
-/** How long the look at what closed pages left may take: each app's erase page has 3 s from when it starts, three at a time (erase.ts unsentKept); one not through by then is not known. */
+/** How long the look at what closed pages left takes at most (local-drafts.ts unsentOf): each app's erase page has 3 s from when it starts, three at a time (erase.ts unsentKept); one not through by then is not known, and what the others said counts. */
 const CLOSED_MS = 5_000;
 /** How long they have to answer. Nobody who walked away stays signed in, nor does an app keep them so. */
 const ANSWER_MS = 20_000;
@@ -74,8 +82,8 @@ const ANSWER_MS = 20_000;
 const known = <T>(look: Promise<T>, ms: number): Promise<T | "unknown"> => Promise.race([look.catch(() => "unknown" as const), new Promise<"unknown">((late) => setTimeout(late, ms, "unknown"))]);
 
 /** What the pages of `user`'s files that are closed left on this device and the files don't have, in words for the question. None: nothing. */
-async function leftWords(user: string): Promise<{ kept: boolean; text: string } | undefined> {
-  const { kept, unknown } = await unsentOf(user);
+async function leftWords(user: string, gone: AbortSignal): Promise<{ kept: boolean; text: string } | undefined> {
+  const { kept, unknown } = await unsentOf(user, CLOSED_MS, gone);
   if (!kept.length && !unknown.length) return undefined;
   const apps = await listApps();
   const named = (files: typeof kept) => {
@@ -109,6 +117,7 @@ async function sure(user: string): Promise<boolean> {
     }
   };
   let left: Awaited<ReturnType<typeof leftWords>> | "unknown";
+  const gone = new AbortController();
   let unsay: (() => void) | undefined;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -117,11 +126,14 @@ async function sure(user: string): Promise<boolean> {
     });
     if ((await Promise.race([cancelled, known(look(), SAVE_MS)])) === true) return false;
     over = true;
-    const closed = await Promise.race([cancelled, known(leftWords(user), CLOSED_MS)]);
+    // The look ends itself at CLOSED_MS, with what it found by then: a moment more is only for the listing around it.
+    const closed = await Promise.race([cancelled, known(leftWords(user, gone.signal), CLOSED_MS + 1_000)]);
     if (closed === true) return false;
     left = closed;
   } finally {
     over = true;
+    // Cancelled, or through: no app's page is opened for it after this.
+    gone.abort();
     clearTimeout(quiet);
     unsay?.();
   }

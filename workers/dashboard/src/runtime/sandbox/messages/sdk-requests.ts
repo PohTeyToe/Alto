@@ -55,6 +55,7 @@ export const SDK_REQUESTS = {
   "alto:files-close-open-web": { api: "files", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
   "alto:files-do": { api: "files", readOnly: false, shellAction: "when it asks", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
   "alto:set-title": { api: "none", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
+  "alto:keeps-unsent": { api: "none", readOnly: false, shellAction: "never", beforePress: true, inPicture: false, needsClick: false, wantsFile: false },
   "alto:share-sheet": { api: "none", readOnly: false, shellAction: "always", beforePress: true, inPicture: false, needsClick: "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.", wantsFile: false },
   "alto:share-file": { api: "files", readOnly: false, shellAction: "never", beforePress: false, inPicture: false, needsClick: false, wantsFile: false },
   "alto:sign-in": { api: "none", readOnly: false, shellAction: "always", beforePress: true, inPicture: false, needsClick: "Alto's sign-in opens only from the person's click or key press in the app, within a few seconds of it.", wantsFile: false },

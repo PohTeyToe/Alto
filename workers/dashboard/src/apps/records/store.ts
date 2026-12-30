@@ -134,6 +134,7 @@ export async function updateApp(
       | "icon"
       | "hash"
       | "sandbox"
+      | "keepsUnsent"
       | "problem"
       | "version"
       | "build"

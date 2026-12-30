@@ -8,8 +8,9 @@
 // commands at every change of them, not only as the page goes. What Alto adds is where it is kept and for whom:
 //   - in the app's own storage, under the name of what is a person's alone (packages/ui/src/storage/kept-names.ts KEPT,
 //     OWN and UNSENT_COMMANDS), with who they are to the app by its token. Nobody else's page reads it; as they sign out
-//     it goes, from an open app here and from a closed one by Alto's erase page, which first counts it for what Alto asks
-//     them; and as somebody else opens the app, what is left of others goes;
+//     it goes, from an open app here and from a closed one by Alto's erase page. Before that Alto asks them, where the
+//     page told the shell that the app keeps something (alto:keeps-unsent); and as somebody else opens the app, what is
+//     left of others goes;
 //   - for UNSENT_MS since the page last wrote it. With nobody signed in nothing is kept, nor on a host that hands out no
 //     token, nor by a page that got none as it started although it asked three more times (7 s, while the host
 //     couldn't tell or was still loading: dbatToken's `temporary`): the connection needs the token too;
@@ -23,7 +24,7 @@ import { dbatToken, shellIsHome } from "../page/backend-direct.ts";
 import { getHello } from "../page/hello.ts";
 import { CloudError } from "../page/cloud-error.ts";
 import { type LiveWorker } from "../page/live-workers.ts";
-import { fromShell } from "../page/shell-ask.ts";
+import { ask, fromShell } from "../page/shell-ask.ts";
 
 /** The pages of one person that each keep theirs for one file. One more keeps it in the page only. */
 const PLACES = 4;
@@ -42,7 +43,7 @@ async function person(path: string, tried = 0): Promise<string | undefined> {
     const { iss, sub } = JSON.parse(atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/"))) as { iss: string; sub: string };
     return `${iss} ${sub}`;
   } catch (e) {
-    if (!(e instanceof CloudError && e.details.temporary === true) || tried >= AGAIN_MS.length) return undefined;
+    if (!(e instanceof CloudError && e.temporary) || tried >= AGAIN_MS.length) return undefined;
     await new Promise((done) => setTimeout(done, AGAIN_MS[tried]));
     return person(path, tried + 1);
   }
@@ -110,6 +111,19 @@ function listen() {
 type Backend = KeyValueSessionStorage.Backend;
 
 /**
+ * Tells Alto's shell, once, that this app keeps unsent commands here for the person (alto:keeps-unsent): it then looks at
+ * what the app keeps before they sign out, which it does for no other app. A command waits from when it is made until its
+ * answer, so this is said with the first change a page makes, not only once the line is gone. Said again with the next that waits where the
+ * shell didn't take it: one from before it knew, which signs out without that look, as it always did.
+ */
+let told = false;
+function tell() {
+  if (told) return;
+  told = true;
+  ask("alto:keeps-unsent", {}).catch(() => void (told = false));
+}
+
+/**
  * How many commands Statewire's record `value` holds that the file hasn't answered, with the refusals no page has been
  * told of yet: what Alto names to the person before they sign out (the erase page's unsentOf). One where it can't be read.
  */
@@ -147,6 +161,8 @@ function backendOf(liveWorker: LiveWorker): Backend {
       } catch {
         here = null;
       }
+      // Said again by the page that takes it over: the shell may be another than the one that heard it first.
+      if (here && waiting(here)) tell();
       return here;
     },
     async setItem(_, value) {
@@ -154,7 +170,9 @@ function backendOf(liveWorker: LiveWorker): Backend {
       here = value;
       if (!key) return;
       try {
-        localStorage.setItem(key, JSON.stringify({ at: Date.now(), waits: waiting(value), value }));
+        const waits = waiting(value);
+        if (waits) tell();
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), waits, value }));
       } catch {
         // Full or blocked: an older copy would lack what was sent since, so none stays.
         drop();

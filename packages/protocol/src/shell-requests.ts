@@ -23,6 +23,7 @@ export interface ShellRequests {
   "alto:files-close-open-web": { sender: "sdk" };
   "alto:files-do": { sender: "sdk" };
   "alto:set-title": { sender: "sdk" };
+  "alto:keeps-unsent": { sender: "sdk" };
   "alto:share-sheet": { sender: "sdk" };
   "alto:share-file": { sender: "sdk" };
   "alto:sign-in": { sender: "sdk" };

@@ -60,6 +60,12 @@ export interface InstalledApp {
   hash?: string;
   /** What the app's sandbox origin last confirmed it holds. */
   sandbox?: SandboxState;
+  /**
+   * The people, by their id, for whom a page of it keeps here the commands a file of theirs hasn't answered (alto:keeps-unsent,
+   * @alto-os/sdk/statewire's unstable_keepUnsent). Alto asks the app's erase page about their files before they sign out
+   * (files/drafts/local-drafts.ts), and about no other app's. Theirs goes off it once what the app kept for them is erased.
+   */
+  keepsUnsent?: string[];
   /** The last error the sandbox reported, such as a failed verification. */
   problem?: string;
   /** The signed manifest's "version" (display text when `build` is set). */

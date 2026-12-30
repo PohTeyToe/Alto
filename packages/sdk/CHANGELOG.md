@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `CloudError` has `temporary`: true where asking again may work (Alto or the file's host didn't answer in time, couldn't
+  tell for a moment, or is still loading). False for every other error, as for one you make yourself.
 - `alto.onRestart`: Alto now also asks before the person closes the app's tab. With `false`, it asks them whether to
   close anyway; with `true`, or no answer within about a second, the tab closes as before, unless Alto itself sees
   something the page hasn't sent yet. Nothing to change in an app.

@@ -132,6 +132,8 @@ For the shell’s own file previews, `alto:picture` reports the file’s `addres
 
 `alto:set-title` asks the shell to update the title. `alto:badge` shows a count on the running tab. Zero clears it. Resend on a new load.
 
+`alto:keeps-unsent` tells the shell that the app keeps unsent commands on this device for the signed-in person ([`unstable_keepUnsent`](#/statewire-api/unstable-keepunsent)). It carries nothing, and the reply is empty. Alto then checks what that app keeps before the person signs out, and asks them first if something would be lost. A shell that doesn’t know the request refuses it; the app keeps its commands all the same.
+
 ### Assistant context
 
 The page in the person’s chosen assistant panel can request `alto:assistant-context`. It gets a snapshot and can receive changes while visible. The context can include `app` with `did` and `name`, a file name and, when available, a draft identifier.

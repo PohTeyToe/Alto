@@ -62,7 +62,7 @@ export function ask<T>(
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       removeEventListener("message", onMessage);
-      reject(new CloudError("timeout", "Alto didn't answer. Try again.", 0, { type }));
+      reject(new CloudError("timeout", "Alto didn't answer. Try again.", 0, { type }, true));
     }, timeoutMs);
     const onMessage = (e: MessageEvent) => {
       if (!fromShell(e, origin)) return;
