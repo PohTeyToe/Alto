@@ -5140,9 +5140,10 @@ export class AppRunner extends DurableObject<Env> {
     if (!profile) return;
     const all = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
     const prev = all[user];
-    const next: Profile = { ...(cleanName(profile.name) ? { name: cleanName(profile.name) } : {}), ...(cleanImage(profile.image) ? { image: cleanImage(profile.image) } : {}) };
-    if (prev && prev.name === next.name && prev.image === next.image) return;
-    this.#kv.put("profiles", { ...all, [user]: next });
+    const name = cleanName(profile.name);
+    const image = cleanImage(profile.image);
+    if (prev && prev.name === name && prev.image === image) return;
+    this.#kv.put("profiles", { ...all, [user]: { ...(name ? { name } : {}), ...(image ? { image } : {}) } });
   }
 
   /**
