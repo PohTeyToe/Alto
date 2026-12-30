@@ -235,7 +235,7 @@ const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`,
 const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
 // A signed amount with cents can group thousands with dots or nonbreaking spaces (“+1.234.567,89”, “+1 234 567,50”).
 const withCents = /^\+(?:[\d.]+[.,]|\d{1,3}(?:[\u00a0\u202f]\d{3})+,)\d{1,2}$/;
-const centsAfter = new RegExp(String.raw`^,\d{1,2}(?![\d.,:]|${space}\d)`);
+const centsAfter = new RegExp(String.raw`^,\d{1,2}(?![.,:${spaceChars}]?\d)`);
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(

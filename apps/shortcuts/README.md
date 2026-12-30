@@ -105,6 +105,7 @@ or after the amount keeps groups of three digits together, as in `€1 234,56` o
 In `800‐1 500 €` and `1 200‑1 500 €`, both amounts and the currency symbol form one item.
 Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
 It keeps `+1 234 567,50` whole when nonbreaking or narrow nonbreaking spaces separate groups of three.
+At the end of a sentence, `+1.234.567,89.` gives `+1.234.567,89`.
 With an ordinary space and no currency symbol, `1 200` gives two items.
 
 Phone numbers keep ordinary, nonbreaking and narrow nonbreaking spaces as written.
