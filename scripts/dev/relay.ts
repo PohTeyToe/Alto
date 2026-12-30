@@ -49,15 +49,7 @@ function isLoopback(address: string | undefined) {
   );
 }
 
-function createRelay(
-  token: string,
-  {
-    cli,
-  }: {
-    /** The CLI it serves at /__alto/cli.mjs (bundleCli). */
-    cli?: () => Promise<string>;
-  } = {},
-) {
+function createRelay(token: string) {
   const { ask, handlePush, listen, answer, getPush } = createRelayEvents();
   const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN);
   const expected = Buffer.from(token);
@@ -79,8 +71,8 @@ function createRelay(
     if (!p.startsWith("/__alto/")) return next();
 
     try {
-      if (p === "/__alto/cli.mjs" && req.method === "GET" && cli) {
-        const text = await cli();
+      if (p === "/__alto/cli.mjs" && req.method === "GET") {
+        const text = await bundleCli();
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
         res.end(text);
         return;
@@ -155,7 +147,7 @@ export function altoRelay(): Plugin {
     configureServer(server) {
       // At the repo's root, where `pnpm alto` looks for it, whichever folder the dev server serves.
       const token = loadToken(join(import.meta.dirname, "../../.alto-token"), join(import.meta.dirname, "../../.appos-token"));
-      const relay = createRelay(token, { cli: bundleCli });
+      const relay = createRelay(token);
       server.middlewares.use((req, res, next) => void relay.handle(req, res, next));
       server.httpServer?.once("close", relay.stop);
       process.once("exit", relay.stop);
