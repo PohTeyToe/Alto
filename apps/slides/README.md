@@ -11,7 +11,8 @@ is code. An h1 (`# Title` or `Title` over `===`) with up to two short lines of p
   Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are alto-ui's Markdown,
   sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide. Thumbnail labels,
   screen reader announcements in Present and the titles agents get from `read` use the first heading's text.
-  They keep link labels and read `Caf&eacute;` as Café. In code spans, punctuation and character references stay literal.
+  They keep a link’s label even when the length limit falls inside its address or quoted title.
+  They read `Caf&eacute;` as Café. In code spans, punctuation and character references stay literal.
   Tab moves between thumbnails. Press Enter to present a slide and use its links. When you return to the deck,
   focus moves to the thumbnail of the slide you were showing.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on

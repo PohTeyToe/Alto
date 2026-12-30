@@ -38,7 +38,8 @@ export function cutHeading(text: string, length: number): string {
     } else if (c === "(") depth++;
     else if (c === ")") depth--;
     else if (/\s/.test(c)) {
-      if (/^\s+["'][^"']*$/.test(cut.slice(i))) break;
+      // The cut can fall before, inside or after a quoted title, even halfway through an escape.
+      if (/^\s+(?:(["'])(?:\\.|(?!\1)[^\\])*(?:\1\s*|\\)?)?$/s.test(cut.slice(i))) break;
       depth = 0;
     }
   }
