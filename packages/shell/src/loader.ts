@@ -52,7 +52,7 @@ import { type Release } from "../../app-bundle/src/swbn/release.ts";
 import { readBundleMeta } from "./bundle-meta.ts";
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "./color-scheme.ts";
-import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, READY_TIMEOUT_MS } from "./sandbox-frame.ts";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, READY_TIMEOUT_MS, watchBoot } from "./sandbox-frame.ts";
 
 export { EmbedError, type TrustStore } from "./copies.ts";
 
@@ -464,7 +464,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   let cacheKey: string | undefined;
   let checkedSalt: string | undefined;
 
-  let silent: ReturnType<typeof setTimeout> | undefined;
+  let stopSilent: (() => void) | undefined;
   let shown = false;
   let appLoaded = false;
   let painted = false;
@@ -479,7 +479,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   const reveal = () => {
     if (shown || destroyed || !app) return;
     shown = true;
-    clearTimeout(silent);
+    stopSilent?.();
     clearTimeout(paintWait);
     options.onPainted?.(app);
   };
@@ -487,7 +487,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     if (!holds.size && (painted || (appLoaded && held))) reveal();
   };
   const fail = (error: unknown) => {
-    clearTimeout(silent);
+    stopSilent?.();
     clearTimeout(paintWait);
     if (destroyed) return;
     const e = error instanceof EmbedError ? error : new EmbedError("error", error instanceof Error ? error.message : String(error));
@@ -537,18 +537,12 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   const timeoutMs = options.bootTimeoutMs ?? READY_TIMEOUT_MS;
   const bootTries = Math.max(1, options.bootTries ?? 1);
   let tries = 1;
-  let shownAt = -Infinity;
-  const onVisible = () => {
-    if (document.visibilityState === "visible") shownAt = Date.now();
-  };
-  document.addEventListener("visibilitychange", onVisible);
   let bootOpen = false;
   const armSilent = (origin: string) => {
-    clearTimeout(silent);
+    stopSilent?.();
     // A sandbox that refuses to be framed (frame-ancestors) or is down never says so.
-    silent = setTimeout(() => {
+    stopSilent = watchBoot(timeoutMs, () => {
       if (destroyed) return;
-      if (document.visibilityState === "hidden" || Date.now() - shownAt < timeoutMs) return armSilent(origin);
       if (bootOpen && tries < bootTries && bootUrl) {
         tries++;
         unload();
@@ -556,7 +550,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         return armSilent(origin);
       }
       fail(new EmbedError("no-sandbox", `The sandbox at ${origin} did not answer${tries > 1 ? ` (${tries} tries)` : ""}. Check that it is reachable and lets ${location.origin} frame it.`));
-    }, timeoutMs);
+    });
   };
   /** The allow the frame's last load took: a browser reads it at navigation, so it holds until the next load. */
   let loadedAllow = "";
@@ -647,7 +641,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     colorScheme: options.colorScheme ?? "system",
     openExternal: options.openExternal,
     onBootReady: () => {
-      clearTimeout(silent);
+      stopSilent?.();
       if (bundle) openInBoot();
       else if (earlyState) {
         earlyState.ready = true;
@@ -686,7 +680,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       }
     },
     onBootError: (d) => {
-      clearTimeout(silent);
+      stopSilent?.();
       if (bundle && !("bytes" in bundle) && !("remote" in bundle) && d.code === undefined) {
         // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
         // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
@@ -723,11 +717,11 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       }
     },
     onStuck: ({ code, message }) => {
-      clearTimeout(silent);
+      stopSilent?.();
       fail(new EmbedError(code, String(message)));
     },
     onAppLoad: () => {
-      clearTimeout(silent);
+      stopSilent?.();
       appLoaded = true;
       settle();
       if (shown) return;
@@ -742,7 +736,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       if (!app) return;
       switch (type) {
         case "alto:painted":
-          clearTimeout(silent);
+          stopSilent?.();
           painted = true;
           settle();
           return;
@@ -847,7 +841,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         loadedAllow === allowFor(bundle.permissions);
       if (reusedEarly) {
         if (early.ready) {
-          clearTimeout(silent);
+          stopSilent?.();
           openInBoot();
         }
       } else {
@@ -944,9 +938,8 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     destroy() {
       destroyed = true;
       stopChecking?.();
-      clearTimeout(silent);
+      stopSilent?.();
       clearTimeout(paintWait);
-      document.removeEventListener("visibilitychange", onVisible);
       abort.abort();
       frame.clear(null);
       frame.dispose();
