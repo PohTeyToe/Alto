@@ -12,7 +12,7 @@ import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpe
 import { HOST_ID } from "../../../../cloud/agents/sessions/protocol";
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
 import { signHide, signResume, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
-import type { AddedDevice } from "../../../../cloud/agents/sessions/agentbase";
+import type { Hello, HostSessionView, HostView } from "../../../../cloud/agents/sessions/agentbase";
 import { appOn, resumeAsSent, startAsSent, type EndedWhy, type HostResume, type HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { ShellError } from "../../platform/telemetry/shell-error";
 
@@ -288,37 +288,8 @@ export const disconnectAgent = async (where: Where, id: string, grant: string) =
 /** Lets a CLI's sign-in on a personal host use this session, or takes that back: its agents there are disconnected. */
 export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE", asked: "closing" })).session;
 
-/** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agents/sessions/agentbase.ts HostSession). */
-export interface HostSessionView {
-  id: string;
-  provider: string;
-  folder?: string;
-  /** What it was started on; none: the agent's own choice. */
-  model?: string;
-  effort?: string;
-  state: "starting" | "working" | "idle" | "stopped" | "ended" | "error";
-  conversation?: string;
-  error?: string;
-  /** Its agent's usage limit stopped it: until when its messages wait there (ms). */
-  waitsUntil?: number;
-  /** The key of the browser that a yes on a server lets write to it, beside those on the server's list. */
-  writer?: string;
-  at: number;
-  /** Its start waits for the person's yes on that computer. */
-  waits?: true;
-}
-
-/** One of the person's Agentbase hosts (workers/cloud/agents/sessions/agentbase.ts HostView). */
-export interface AgentbaseHostView {
-  id: string;
-  name: string;
-  platform: string;
-  online: boolean;
-  lastSeen?: number;
-  hello?: { version?: string; platform?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; ids?: true; /** It takes an ended conversation out of what a chat app reads (hidden.ts). */ hides?: true; /** An agent can go on in a conversation that ended there. */ resumes?: true; runs?: string[] };
-  sessions: HostSessionView[];
-  at: number;
-}
+export type { HostSessionView };
+export type AgentbaseHostView = Omit<HostView, "hello"> & { hello?: Omit<Hello, "assistant"> };
 
 /** One chunk of a session's agent log, as the host sent it: a log's bytes from `offset`, or a tool's whole output. */
 export interface TraceRow {
