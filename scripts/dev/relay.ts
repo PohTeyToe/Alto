@@ -15,21 +15,19 @@
 // hands uploads and tool calls to the newest open dashboard tab and waits for
 // its answer. The token is random, kept in .alto-token (gitignored; .appos-token before the Alto rename) and
 // printed when the dev server starts.
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { createRepoApps } from "./repo-builds.ts";
-import { json, readBody, type Ask, type Reply } from "./relay-requests.ts";
+import { json, readBody, type Reply } from "./relay-requests.ts";
+import { createRelayEvents } from "./relay-events.ts";
 import { handleMcp } from "./relay-mcp.ts";
 import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
-const PUSH_TIMEOUT_MS = 20_000;
 /** The apps Developer's sidebar lists, for now: these folders of apps/. */
 const REPO_SHOWN = new Set(["braindump", "browse", "clock", "draw", "files", "frame", "kit", "pages", "slides"]);
-
-const KEEP_BUNDLES = 20;
 
 /** The token in `file`; else the one in `old` (its name before the Alto rename, left as it is), else a new one. */
 function loadToken(file: string, old: string): string {
@@ -43,21 +41,6 @@ function loadToken(file: string, old: string): string {
   const token = randomBytes(24).toString("base64url");
   writeFileSync(file, token + "\n", { mode: 0o600 });
   return token;
-}
-
-interface Client {
-  res: ServerResponse;
-}
-
-interface Pending {
-  resolve: (reply: Reply) => void;
-  timer: NodeJS.Timeout;
-}
-
-interface StoredPush {
-  id: string;
-  slot: string;
-  bundle: Uint8Array;
 }
 
 function isLoopback(address: string | undefined) {
@@ -75,11 +58,7 @@ function createRelay(
     cli?: () => Promise<string>;
   } = {},
 ) {
-  const clients: Client[] = [];
-  const pending = new Map<string, Pending>();
-  const bundles = new Map<string, StoredPush>();
-  /** Pushes that arrived with no dashboard open; delivered on connect. */
-  const queued: StoredPush[] = [];
+  const { ask, handlePush, listen, answer, getPush } = createRelayEvents();
   const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN);
   const expected = Buffer.from(token);
 
@@ -93,54 +72,6 @@ function createRelay(
     const bearer = header?.startsWith("Bearer ") ? header.slice(7).trim() : undefined;
     return tokenOk(bearer ?? url.searchParams.get("token"));
   };
-
-  const newest = () => clients[clients.length - 1];
-
-  const send = (client: Client, event: string, data: unknown) =>
-    client.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-
-  const keep = (push: StoredPush) => {
-    bundles.set(push.id, push);
-    while (bundles.size > KEEP_BUNDLES) bundles.delete(bundles.keys().next().value!);
-  };
-
-  /** Sends an event to the newest dashboard and waits for its reply. */
-  const ask: Ask = (event, data, timeoutMs) =>
-    new Promise<Reply>((resolve) => {
-      const client = newest();
-      if (!client) {
-        resolve({ ok: false, error: "no-dashboard" });
-        return;
-      }
-      const timer = setTimeout(() => {
-        pending.delete(data.id);
-        resolve({ ok: false, error: "timeout" });
-      }, timeoutMs);
-      pending.set(data.id, { resolve, timer });
-      send(client, event, data);
-    });
-
-  async function handlePush(req: IncomingMessage, res: ServerResponse, url: URL) {
-    const body = await readBody(req);
-    const bundle = body;
-    const slot = url.searchParams.get("slot") ?? undefined;
-    if (!slot) throw new Error("slot missing: name the app with ?slot=<name>");
-    const push: StoredPush = { id: randomUUID(), slot: slot.slice(0, 200), bundle };
-    keep(push);
-    if (!newest()) {
-      queued.push(push);
-      json(res, 202, {
-        status: "queued",
-        message: "No Alto tab is open. The app installs when you open Alto.",
-      });
-      return;
-    }
-    const reply = await ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
-    if (reply.ok) json(res, 200, reply.result);
-    else if (reply.error === "timeout") {
-      json(res, 504, { status: "timeout", message: "Alto did not answer in time." });
-    } else json(res, 422, { status: "error", message: reply.error });
-  }
 
   async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? "/", "http://relay.invalid");
@@ -178,30 +109,13 @@ function createRelay(
           "x-accel-buffering": "no",
         });
         res.write(": alto relay\n\n");
-        const client: Client = { res };
-        clients.push(client);
-        const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
-        req.on("close", () => {
-          clearInterval(ping);
-          const i = clients.indexOf(client);
-          if (i >= 0) clients.splice(i, 1);
-        });
-        // Deliver pushes that came in while no dashboard was open.
-        for (const push of queued.splice(0)) {
-          keep(push);
-          void ask("push", { id: push.id, slot: push.slot }, PUSH_TIMEOUT_MS);
-        }
+        listen(req, res);
         return;
       }
 
       if (p === "/__alto/relay/reply" && req.method === "POST") {
         const reply = JSON.parse((await readBody(req)).toString("utf8")) as Reply & { id: string };
-        const waiter = pending.get(reply.id);
-        if (waiter) {
-          clearTimeout(waiter.timer);
-          pending.delete(reply.id);
-          waiter.resolve(reply);
-        }
+        answer(reply);
         res.writeHead(204);
         res.end();
         return;
@@ -209,7 +123,7 @@ function createRelay(
 
       const bundleMatch = /^\/__alto\/relay\/bundles\/([\w-]+)$/.exec(p);
       if (bundleMatch && req.method === "GET") {
-        const push = bundles.get(bundleMatch[1]);
+        const push = getPush(bundleMatch[1]);
         if (!push) return json(res, 404, { error: "No such upload" });
         res.writeHead(200, { "content-type": "application/webbundle", "cache-control": "no-store" });
         res.end(push.bundle);
