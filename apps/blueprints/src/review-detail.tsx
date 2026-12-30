@@ -5,12 +5,13 @@ import { Button, cn, ConfirmButton, Input, Select } from "alto-ui";
 import { LineCounts } from "alto-ui/diff";
 import { errorText } from "alto-ui/error-text";
 import { escapes } from "alto-ui/keys";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { MAX_ANSWER_NOTE } from "../shared/limits";
 import type { Answer, Evidence, Hunch, Miss, Review } from "../backend/src/reviews-schema";
 import { inline } from "./markdown";
 import { call, Colophon, Header, isOwner, Lede, Link, plural, post, Row, Screen, Section, Tag, Time } from "./page";
 import { shortRef } from "./review-list";
+import { currentShown, refresh, setShown } from "./state";
 import { TooLong } from "./too-long";
 
 type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: string[] };
@@ -51,22 +52,22 @@ export async function loadReview(id: number): Promise<ReviewData> {
   return { shown, anchors };
 }
 
+/**
+ * Review `id` read again once you answered. When the screen changed meanwhile, what's on it now is read once more, so an
+ * older answer never has the last word.
+ */
+async function readAgain(id: number) {
+  const s = currentShown();
+  if (s?.name !== "review" || s.shown.review.id !== id) return;
+  const fresh = await call<Shown>(`/reviews/${id}`);
+  if (currentShown() === s) setShown({ ...s, shown: { ...s.shown, ...fresh } });
+  else refresh();
+}
+
 const ACTIONS = "flex flex-wrap items-center gap-2";
 
 /** /r/<id>: Verify, then Compare. */
 export function ReviewScreen({ data }: { data: ReviewData }) {
-  const [shown, setShown] = useState(data.shown);
-  /** Which read of the review is the newest: one that answers after a newer one (or the page's) never has the last word. */
-  const reads = useRef(0);
-  useEffect(() => {
-    reads.current++;
-    setShown(data.shown);
-  }, [data]);
-  const readAgain = async () => {
-    const n = ++reads.current;
-    const fresh = await call<Shown>(`/reviews/${data.shown.review.id}`);
-    if (n === reads.current) setShown((old) => ({ ...old, ...fresh }));
-  };
   /** The hunch whose note field is open, the answer it goes with (the one just sent, before the review reads it back), and what's typed in it. */
   const [noting, setNoting] = useState<{ hunch: string; agree: boolean; text: string }>();
   /** The hunch whose answer is on its way (its buttons show it, nothing spins). */
@@ -79,7 +80,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
   const missNow = useRef({ text: missText, principle: missPrinciple });
   missNow.current = { text: missText, principle: missPrinciple };
   const [missProblem, setMissProblem] = useState<string>();
-  const { review: r, answers, misses, principles } = shown;
+  const { review: r, answers, misses, principles } = data.shown;
   /** The principle picked, while the menu still offers it: one renamed or gone meanwhile reads and sends as none. */
   const picked = principles.includes(missPrinciple) ? missPrinciple : "";
   const id = r.id;
@@ -100,7 +101,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
       setNoting((now) =>
         note === undefined ? (!agree ? { hunch: h.id, agree, text: said?.note ?? "" } : now?.hunch === h.id ? undefined : now) : now?.hunch === h.id && now.text.trim() === note ? undefined : now,
       );
-      await readAgain();
+      await readAgain(id);
     } catch (e) {
       setSending(undefined);
       setProblem({ hunch: h.id, text: errorText(e) });
@@ -118,7 +119,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
         setMissText("");
         setMissPrinciple("");
       }
-      await readAgain();
+      await readAgain(id);
     } catch (e) {
       setMissProblem(errorText(e));
     }
@@ -130,7 +131,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
     setMissProblem(undefined);
     try {
       await post(`/reviews/${id}/miss/${m.id}/remove`, {});
-      await readAgain();
+      await readAgain(id);
     } catch (e) {
       setMissProblem(errorText(e));
     }
