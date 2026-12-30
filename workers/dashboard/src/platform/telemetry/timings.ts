@@ -24,15 +24,19 @@ import own from "../../../own-apps.json" with { type: "json" };
  * from the press to an app's page that had to load; `switch`, to one that was ready; `page`, to a page of the shell's own
  * (its lists may still load); `open-load`, from the navigation that landed on an app. `left`: an open the person left
  * before it showed, for as long as they waited; one left while its file was still looked up isn't known here.
- * Opens also time the lookup, reading the record, preparing the build and grants, and launching the frame, or the wait to a refusal.
+ * Opens also time the lookup, reading the record, preparing the build and grants, and launching the frame, or the wait to a
+ * failure (`open-refused`) or until the person is asked to sign in or to press Open first (`open-asks`, no failure).
+ * An app of ours that opened tells when its content is there: `open-content`, its first, by what it was, and
+ * `list-complete`, its whole list, both from the press as `open` is. `content-pending` and `list-pending`: one that hadn't come when the
+ * person left, the app failed, or its time was up (CONTENT_MS), for as long as they waited; never counted as come after.
  */
-export const WHATS = ["first-byte", "first-paint", "largest-paint", "request-byte", "byte-paint", "byte-largest", "home-handoff", "press", "key", "scroll", "open", "switch", "page", "open-load", "left", "open-lookup", "open-record", "open-prepare", "open-frame", "open-refused", "open-content", "list-complete"] as const;
+export const WHATS = ["first-byte", "first-paint", "largest-paint", "request-byte", "byte-paint", "byte-largest", "home-handoff", "press", "key", "scroll", "open", "switch", "page", "open-load", "left", "open-lookup", "open-record", "open-prepare", "open-frame", "open-refused", "open-asks", "open-content", "list-complete", "content-pending", "list-pending"] as const;
 export type What = (typeof WHATS)[number];
 
 /** The shell's pages, by what the person sees; `link`: an address still being looked up; `app`: an app that isn't first-party. */
 export const PAGES: readonly string[] = ["home", "new-tab", "start-page", ...new Set(Object.values(SHELL_PAGES).map((page) => page.timing)), "app"];
-/** The part of the shell an input was in, or Welcome on a Home load, with its poster when that was the largest paint, or how a frame opened. */
-export const PARTS = ["header", "menu", "dialog", "assistant", "sidebar", "page", "welcome", "welcome-poster", "direct", "boot-cached", "boot-range", "boot-transfer", ...FIRST_CONTENT] as const;
+/** The part of the shell an input was in, or Welcome on a Home load, with its poster when that was the largest paint, or how a frame opened, what an open asks for first, or which content came. */
+export const PARTS = ["header", "menu", "dialog", "assistant", "sidebar", "page", "welcome", "welcome-poster", "direct", "boot-cached", "boot-range", "boot-transfer", "sign-in", "press", "left", "timeout", ...FIRST_CONTENT] as const;
 export type Part = (typeof PARTS)[number];
 
 /** One of PAGES, or `app:<folder>` for an app of ours, by the DID only we can give one. */
@@ -77,7 +81,7 @@ export const GUEST_TIMINGS = "/api/guest-timings";
 export const MAX_TIMINGS_BYTES = 8 * 1024;
 const MAX_ROWS = 100;
 /** The most of each that one page has in the few minutes a request tells of: more is nobody's page. A load is one. */
-const MOST: Record<What, number> = { "first-byte": 1, "first-paint": 1, "largest-paint": 1, "request-byte": 1, "byte-paint": 1, "byte-largest": 1, "home-handoff": 1, press: 1500, key: 5000, scroll: 1000, open: 300, switch: 300, page: 300, "open-load": 1, left: 300, "open-lookup": 300, "open-record": 300, "open-prepare": 300, "open-frame": 300, "open-refused": 300, "open-content": 300, "list-complete": 300 };
+const MOST: Record<What, number> = { "first-byte": 1, "first-paint": 1, "largest-paint": 1, "request-byte": 1, "byte-paint": 1, "byte-largest": 1, "home-handoff": 1, press: 1500, key: 5000, scroll: 1000, open: 300, switch: 300, page: 300, "open-load": 1, left: 300, "open-lookup": 300, "open-record": 300, "open-prepare": 300, "open-frame": 300, "open-refused": 300, "open-asks": 300, "open-content": 300, "list-complete": 300, "content-pending": 300, "list-pending": 300 };
 /** And the most time a row's add up to: a page's few minutes, ten times over, as many keys can wait on one slow moment. */
 const MOST_MS = 50 * 60_000;
 /** A step's shortest time. */

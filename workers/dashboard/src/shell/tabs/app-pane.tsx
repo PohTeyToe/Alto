@@ -40,7 +40,7 @@ import type { BlankError } from "../../../../sandbox/src/blank";
 import { isExploreApp } from "../../apps/catalog/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../../apps/catalog/store-role";
 import { openingPath, ready } from "./opening";
-import { contentShown, going, refused, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
+import { contentShown, frameGone, going, refused, resumeOpen, shown as tellShown, type OpenStages } from "../../platform/telemetry/timing-watch";
 import { PageSkeleton } from "../../components/skeleton-reveal";
 import { getLiveFile, listLiveFiles, notifyLiveFilesChanged, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../../files/livefile/records";
 import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
@@ -447,7 +447,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       return promise;
     };
     const { reading, record, prepared } = stages.current;
-    const opening: OpenStages = { reading, record, prepared, launch: performance.now() };
+    const opening: OpenStages = { reading, record, prepared, launch: performance.now(), hasFile: !!liveFile };
     stages.current = opening;
     const stop = launch(
       iframe,
@@ -506,6 +506,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     return () => {
       // The frame goes first: its pagehide handler flushes pending writes while launch() drains its data ports.
       void leaveFrame(iframe);
+      frameGone(opening);
       frame.current = null;
       navigation.detach();
       stop();
@@ -578,19 +579,22 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (settled) return ready(id);
   }, [id, settled, behind]);
 
-  // How long the open took (platform/telemetry/timing-watch.ts): till the app shows, or none when it can't.
+  // How long the open took (platform/telemetry/timing-watch.ts): till the app shows, fails, or asks the person to sign in or
+  // press Open first, as the pane says it below. A draft that is gone ("guest-gone") failed, though signed out too.
   const readyAt = useRef(0);
   useEffect(() => {
     if (loaded) readyAt.current = performance.now();
   }, [loaded]);
+  const asks = access === "needs-start" ? "press" : access === "needs-account" || (access === "signed-out" && !liveFile?.guest) ? "sign-in" : undefined;
   const opensAs = app?.bundleId;
   useEffect(() => {
     if (!routed) return;
-    if (error || app === null || covered) refused(id);
+    if (error || app === null) refused(id);
+    else if (covered) refused(id, asks);
     else if (loaded && opensAs) tellShown(id, { did: opensAs, ready: readyAt.current, stages: stages.current });
     else going(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, routed, loaded, error, covered, opensAs, app === null]);
+  }, [id, routed, loaded, error, covered, asks, opensAs, app === null]);
 
   // The app the route shows takes the keyboard once it's there (frame-focus.ts).
   useEffect(() => {
@@ -714,7 +718,10 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         <div className={appMessage} role="status">
           <h2><AppName name={app.name} did={app.bundleId} /></h2>
           <p>It came from a link. Open it to pick its file or make one.</p>
-          <Button onClick={() => void startApp.current?.()}>Open</Button>
+          <Button onClick={() => {
+            resumeOpen(id);
+            void startApp.current?.();
+          }}>Open</Button>
         </div>
       ) : access && unread && app ? (
         <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} lost={liveFile?.theirs && account.status === "signed-in" && liveFile.of === account.user.id ? liveFileTitle(liveFile, app) : undefined} onHome={() => navigate("/")} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
