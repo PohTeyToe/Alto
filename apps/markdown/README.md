@@ -14,6 +14,8 @@ Alto's Share sheet, which takes an account.
 
 Markdown reads character references once in link and image addresses and titles.
 `[Find](https&#58;//example.org/?a=1&amp;b=2)` opens `https://example.org/?a=1&b=2`.
+Remote images appear as links with the image's title, so opening the document
+doesn't request the image from its host.
 An autolink such as `<https://example.org/?a=1&amp;b=2>` keeps the address as written.
 
 Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.wbn`.
