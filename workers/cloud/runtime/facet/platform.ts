@@ -114,6 +114,11 @@ const GUEST_BURST_MESSAGES = 2_000;
 /** A draft that computed this long, in ms, says so, whether or not it wrote a row. */
 const GUEST_TELL_BUSY = 100;
 /** App code begins to run for an event of a socket the app accepted itself (#runs). */
+// The runner's own function, as text (runtime/overlap.ts). __name: what a bundler that keeps names wraps functions in.
+const overlap = (() => {
+  const __name = (fn) => fn;
+  return __OVERLAP__;
+})();
 let runs = () => undefined;
 onListen(() => runs());
 const GUEST_SPARE_ROWS = __GUEST_SPARE_ROWS__;
@@ -158,7 +163,7 @@ function wrap(Base, name) {
       // In the middle of a command: all of it goes, and this facet with it. Nothing it says now would get out: the next
       // facet tells the supervisor, as it is attached (__altoAttach).
       state.undo = () => {
-        overran = { __proto__: null, rows: state.billed ?? 0, busy: state.busy ?? 0, since: state.running ? state.since : undefined };
+        overran = { __proto__: null, rows: state.billed ?? 0, busy: state.busy ?? 0, since: state.meter?.since() };
         call("abort", ctx, "abort", [new ERROR(FACET_AGAIN)]);
       };
       state.sql = () => this.#sql();
@@ -413,7 +418,7 @@ function wrap(Base, name) {
         state.toldBilled = state.billed;
         state.toldBusy = state.busy;
         const p = state.platform;
-        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed, state.nth, this.#size(), state.busy, state.running ? state.since : undefined).catch(() => {});
+        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed, state.nth, this.#size(), state.busy, state.meter?.since()).catch(() => {});
       };
       const wait = (state.told ?? 0) + (guest ? TELL_GUEST_MS : TELL_CHANGED_MS) - Date.now();
       if (wait <= 0 || burst) return tell();
@@ -428,18 +433,12 @@ function wrap(Base, name) {
     #runs() {
       const state = this.#state;
       if (state.may === undefined) return undefined;
-      if (!state.running) state.since = DATE_NOW();
-      state.running = (state.running ?? 0) + 1;
+      (state.meter ??= overlap(DATE_NOW)).begin();
       return () => apply(SET_TIMEOUT, globalThis, [() => this.#ran(), 0]);
     }
     #ran() {
       const state = this.#state;
-      const now = DATE_NOW();
-      if (now > state.since) {
-        state.busy = (state.busy ?? 0) + now - state.since;
-        state.since = now;
-      }
-      state.running--;
+      state.busy = (state.busy ?? 0) + state.meter.end();
       this.#say();
     }
     /** Hears the messages of the sockets the app accepted itself while it answered the request store is of. */
@@ -691,7 +690,7 @@ function wrap(Base, name) {
     }
     #counts() {
       // Last: since when an event runs that isn't in the ms yet.
-      return [this.#state.nth, this.__altoWrites(), this.#state.heard ?? 0, this.#state.billed ?? 0, this.#state.busy ?? 0, this.#state.running ? this.#state.since : undefined];
+      return [this.#state.nth, this.__altoWrites(), this.#state.heard ?? 0, this.#state.billed ?? 0, this.#state.busy ?? 0, this.#state.meter?.since()];
     }
     // Whether nothing was ever put in this file, and no WebSocket is open on it. Every table is empty, and so is the KV
     // store, but for what @alto-os/sdk/statewire writes as a page attaches: its client's row, whose lanes stay {} until

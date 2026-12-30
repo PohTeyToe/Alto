@@ -22,6 +22,7 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { NotReached, SCHEDULE_LIMITS, Schedules } from "../schedules/schedules";
 import { GUEST, GUEST_COST, GUEST_NO_MS, GUEST_SLICE_MS, askAgainAt, isGuest, nextDay } from "../../files/guests/guest-id";
 import { refusedNoticeKey, storageNoticeKey } from "../../files/storage/storage-warning";
+import { overlap } from "../overlap";
 import { DAY_OVER } from "../../../../packages/protocol/src/guest-calls";
 import { HAND_OVER, HOLDS_KEYS, NO_ASK, NOT_ASKED, NOT_LEFT, STILL, acceptedNotice, agentsNotice, declinedNotice, handedNotice, leftNotice, no, stoppedNotice, tookBackNotice, willingNotice, yoursNotice, type Declined, type HandOver, type HandOverLook, type Handed, type Left, type No } from "../../files/sharing/hand-over";
 import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
@@ -1206,20 +1207,24 @@ export class AppRunner extends DurableObject<Env> {
     }
     return (this.#guestAccount()?.paid ?? 0) > Date.now();
   }
-  /** Until when calls into the draft's app are counted. */
-  #guestRan = 0;
-  /** `run`, a call into the app, in a guest's draft: its time counts from the call to the answer, each moment once however many run (GUEST_COST.cpu). */
+  /** The calls into the draft's app that run, and how many ever began. */
+  #guestCalls = overlap(Date.now);
+  #guestBegun = 0;
+  /**
+   * `run`, a call into the app, in a guest's draft: the time from the call to the answer counts, each moment once however
+   * many run (GUEST_COST.cpu). One that ran alone has what a request's price holds already.
+   */
   async #guestTimed<T>(run: () => Promise<T>): Promise<T> {
     if (!isGuest(this.#meta()?.owner ?? "")) return run();
-    const start = Date.now();
+    const others = this.#guestCalls.begin();
+    const nth = ++this.#guestBegun;
     try {
       return await run();
     } finally {
-      const end = Date.now();
-      const over = end - Math.max(start, this.#guestRan) - GUEST_COST.requestMs;
-      this.#guestRan = Math.max(end, this.#guestRan);
-      if (over > 0) {
-        this.#guestSpend(over * GUEST_COST.cpu);
+      const alone = !others && nth === this.#guestBegun;
+      const ms = this.#guestCalls.end() - (alone ? GUEST_COST.requestMs : 0);
+      if (ms > 0) {
+        this.#guestSpend(ms * GUEST_COST.cpu);
         this.#guestOver();
       }
     }
