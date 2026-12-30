@@ -1454,7 +1454,13 @@ export class Editor {
     // A picture copied from a page is a line of Markdown, whatever comes with it.
     if (!MEDIA_LINE.test(text)) {
       if (data.types.some((type) => type !== "text/plain")) return false;
-      if (!isMarkdownPaste(text)) return false;
+      if (!isMarkdownPaste(text)) {
+        if (!text.endsWith("\n")) return false;
+        // Lexical would start a new paragraph for the line break after a comparison.
+        e.preventDefault();
+        s.insertText(text.slice(0, -1));
+        return true;
+      }
     }
     let pasted: Loose[];
     try {

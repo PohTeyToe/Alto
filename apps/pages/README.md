@@ -50,8 +50,9 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   its bullet or number on import. Every line of a quote starts with `> `.
   When you paste one line of plain text, with or without a final line break,
   Pages reads it as a quote only if the opening `>` is followed by a space
-  or tab. Comparisons like `>= 3` and `>50%` stay plain text. Markdown import
-  and multiline plain-text paste still read `>hello` as a quote.
+  or tab. Comparisons like `>= 3` and `>50%` stay plain text, and a final line
+  break adds no extra paragraph. Markdown import and multiline plain-text
+  paste still read `>hello` as a quote.
   On import or paste, a quote starting with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
   `[!WARNING]` or `[!CAUTION]` becomes a callout, in any letter case. Other
   labels, like `[!DRAFT]`, stay in the quoted text. When you copy or download
