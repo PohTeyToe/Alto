@@ -18,7 +18,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { Offline } from "alto-ui/live";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { BlueprintScreen } from "./blueprint-screen";
@@ -27,7 +27,7 @@ import { Header, liveWorker, onNavigate, Page, plural, Quiet, reportSelection, R
 import { ReviewScreen } from "./review-detail";
 import { ReviewRow, ReviewsScreen } from "./review-list";
 import { load, routeOf, type Listed, type Shown, type Summary } from "./routes";
-import { bindScreen, flushMissed, initKept, refresh, setReread, setShown, withKept } from "./state";
+import { currentShown, flushMissed, initKept, onShown, refresh, setReread, setShown, withKept } from "./state";
 
 /** A change's tag in a list: what kind of decision it asks for (an edit, the common case, has none). */
 function tagOf(p: Summary): string | undefined {
@@ -136,8 +136,7 @@ function ListScreen({ s }: { s: Extract<Shown, { name: "list" }> }) {
 type Live = { head: number };
 
 function App() {
-  const [s, set] = useState<Shown>();
-  bindScreen(s, set);
+  const s = useSyncExternalStore(onShown, currentShown);
   const seq = useRef(0);
   useEffect(() => {
     async function show() {

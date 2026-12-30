@@ -5,16 +5,18 @@ import { ownKept, type Own } from "alto-ui/own-kept";
 import { keepPlace } from "./page";
 import { liveRead, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Shown } from "./routes";
 
+/** The one screen there is: App draws it, and what changes it goes through setShown. */
 let shown: Shown | undefined;
-let setShownImpl: (s: Shown) => void = () => {};
+const drawn = new Set<() => void>();
 export const currentShown = () => shown;
-export const setShown = (next: Shown) => setShownImpl(next);
-export function bindScreen(state: Shown | undefined, set: (s: Shown) => void) {
-  shown = state;
-  setShownImpl = (next) => {
-    shown = next;
-    set(next);
-  };
+export function setShown(next: Shown) {
+  shown = next;
+  for (const draw of drawn) draw();
+}
+/** For App's useSyncExternalStore, with currentShown. */
+export function onShown(draw: () => void) {
+  drawn.add(draw);
+  return () => void drawn.delete(draw);
 }
 
 let rereadImpl: () => void = () => {};
