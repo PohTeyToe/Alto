@@ -15,36 +15,87 @@ export const BATCH_FILES = 256;
 export const BATCH_BYTES = 16 * 1024 * 1024;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
-/** A stalled batch yields to individual range reads. */
-const BATCH_MS = 60_000;
+/** The host assembles a whole answer before sending it. Keep shared requests small. */
+const SHARED_BYTES = 1024 * 1024;
+const STALL_MS = 60_000;
 
-/** A BatchRead from the batch URL of a bundle (`url`, then ?at=), in requests of BATCH_FILES and BATCH_BYTES at most. */
-export function batchRead(url: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): BatchRead {
-  return async (entries) => {
-    const groups: FileEntry[][] = [];
-    let bytes = Infinity;
-    for (const e of entries) {
-      if (e.length > BATCH_BYTES) throw new BundleRangeError(`${e.path} is too big for one request.`, "fetch");
-      if (bytes + e.length > BATCH_BYTES || groups.at(-1)!.length >= BATCH_FILES) {
-        groups.push([]);
-        bytes = 0;
-      }
-      groups.at(-1)!.push(e);
-      bytes += e.length;
+const fits = (count: number, bytes: number) => count <= BATCH_FILES && bytes <= (count === 1 ? BATCH_BYTES : SHARED_BYTES);
+
+function batchLength(entry: FileEntry) {
+  if (entry.length > BATCH_BYTES) throw new BundleRangeError(`${entry.path} is too big for one request.`, "fetch");
+  return entry.length;
+}
+
+/** Collect concurrent misses for one bundle. A failed or slow request affects only its own files. */
+export function batchMisses(read: BatchRead, pendingCacheReads?: () => boolean) {
+  let group: { entries: FileEntry[]; bytes: number; result: Promise<Uint8Array[]> } | undefined;
+  return async (entry: FileEntry) => {
+    if (batchLength(entry) >= SHARED_BYTES) return (await read([entry]))[0]!;
+    if (!group || !fits(group.entries.length + 1, group.bytes + entry.length)) {
+      const entries: FileEntry[] = [];
+      const result = Promise.resolve().then(async () => {
+        // Concurrent Cache Storage lookups can finish in separate tasks. Wait one turn only while another could join.
+        if (group?.entries === entries && pendingCacheReads?.() && fits(entries.length + 1, group.bytes + 1)) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
+        if (group?.entries === entries) group = undefined;
+        return read(entries);
+      });
+      group = { entries, bytes: 0, result };
     }
-    const out = await Promise.all(
-      groups.map(async (group) => {
-        const res = await fetcher(`${url}?at=${group.map((e) => e.offset).join(",")}`, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(BATCH_MS) });
-        if (!res.ok) throw new BundleRangeError(`${url} answered ${res.status}.`, "fetch");
-        const body = new Uint8Array(await res.arrayBuffer());
-        let at = 0;
-        const files = group.map((e) => body.subarray(at, (at += e.length)));
-        if (at !== body.length) throw new BundleRangeError(`${url} answered ${body.length} bytes, not ${at}.`, "fetch");
-        return files;
-      }),
-    );
-    return out.flat();
+    group.bytes += entry.length;
+    const index = group.entries.push(entry) - 1;
+    const bytes = (await group.result)[index]!;
+    // A small memoized file must not keep the whole batch's buffer alive.
+    return bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice();
   };
+}
+
+/** A BatchRead from the batch URL of a bundle (`url`, then ?at=). */
+export function batchRead(url: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): BatchRead {
+  const read: BatchRead = async (entries) => {
+    if (!entries.length) return [];
+    const size = entries.reduce((total, e) => total + batchLength(e), 0);
+    if (!fits(entries.length, size)) return Promise.all(entries.map(batchMisses(read)));
+
+    const controller = new AbortController();
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    const stall = () => {
+      controller.abort();
+      void reader?.cancel().catch(() => {});
+    };
+    let timer = setTimeout(stall, STALL_MS);
+    try {
+      const res = await fetcher(`${url}?at=${entries.map((e) => e.offset).join(",")}`, { credentials: "omit", referrerPolicy: "no-referrer", signal: controller.signal });
+      if (!res.ok || !res.body) {
+        void res.body?.cancel().catch(() => {});
+        throw new BundleRangeError(`${url} answered ${res.status}.`, "fetch");
+      }
+      reader = res.body.getReader();
+      const body = new Uint8Array(size);
+      let used = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value.length) continue;
+        if (used + value.length > size) {
+          void reader.cancel().catch(() => {});
+          throw new BundleRangeError(`${url} answered more than ${size} bytes.`, "fetch");
+        }
+        body.set(value, used);
+        used += value.length;
+        clearTimeout(timer);
+        timer = setTimeout(stall, STALL_MS);
+      }
+      controller.signal.throwIfAborted();
+      if (used !== size) throw new BundleRangeError(`${url} answered ${used} bytes, not ${size}.`, "fetch");
+      let at = 0;
+      return entries.map((e) => body.subarray(at, (at += e.length)));
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return read;
 }
 
 /**

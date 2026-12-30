@@ -14,12 +14,12 @@ import { decodeResponse } from "./sections.ts";
 import { findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
 import { BundleRangeError, KeptSource, type KeptPart, type RangeSource } from "./range-source.ts";
 import type { FileEntry, RangeHead } from "./range-head.ts";
-import { BATCH_BYTES, BATCH_FILES, type BatchRead } from "./range-batch.ts";
+import { batchMisses, type BatchRead } from "./range-batch.ts";
 import { bundlePaths, rangeAnswer } from "./range-response.ts";
 
 export * from "./range-source.ts";
 export * from "./range-head.ts";
-export * from "./range-batch.ts";
+export { batchFiles, batchRead, BATCH_BYTES, BATCH_FILES, type BatchRead } from "./range-batch.ts";
 export * from "./range-response.ts";
 
 /** Where checked bytes are kept between reads (the service worker's Cache Storage). */
@@ -70,7 +70,8 @@ export class RangeBundle {
   #big = new Map<number, Uint8Array>();
   /** Concurrent reads of the same file share one check and source read. */
   #inflight = new Map<string, Promise<Uint8Array>>();
-  #pending?: { entries: FileEntry[]; bytes: number; read: Promise<Uint8Array[]> };
+  #cacheReads = 0;
+  #batchMiss?: ReturnType<typeof batchMisses>;
   /** In-flight Cache Storage checks started by `warmCachedStartup()`, shared with `#checked()`. */
   #cacheWarm = new Map<string, Promise<Uint8Array | undefined>>();
   /** Files that an active background GET stream will deliver, by response offset. */
@@ -100,6 +101,7 @@ export class RangeBundle {
     this.head = head;
     this.cache = cache;
     this.batch = batch;
+    if (batch) this.#batchMiss = batchMisses(batch, () => this.#cacheReads > 0);
   }
 
   #base() {
@@ -116,38 +118,19 @@ export class RangeBundle {
     return undefined;
   }
 
-  async #batchMiss(entry: FileEntry, batch: BatchRead) {
-    let group = this.#pending;
-    if (!group || group.entries.length >= BATCH_FILES || group.bytes + entry.length > BATCH_BYTES) {
-      const entries: FileEntry[] = [];
-      const read = Promise.resolve().then(async () => {
-        // Concurrent Cache Storage lookups can finish in separate tasks. Allow one turn if more misses could join.
-        if (this.cache && this.#pending?.entries === entries && entries.length < this.#inflight.size) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        }
-        if (this.#pending?.entries === entries) this.#pending = undefined;
-        return batch(entries);
-      });
-      group = { entries, bytes: 0, read };
-      this.#pending = group;
-    }
-    group.bytes += entry.length;
-    const index = group.entries.push(entry) - 1;
-    const bytes = (await group.read)[index];
-    // A small memoized file must not keep the whole batch's buffer alive.
-    return bytes && bytes.byteLength !== bytes.buffer.byteLength ? bytes.slice() : bytes;
-  }
-
   #checked(key: string, start: number, end: number, hash: Uint8Array, what: string, waitUntil?: WaitUntil, entry?: FileEntry): Promise<Uint8Array> {
     const existing = this.#inflight.get(key);
     if (existing) return existing;
     let run: Promise<Uint8Array> | undefined;
     run = (async () => {
       const warm = this.#cacheWarm.get(key);
-      const prewarmed = warm ? await warm : undefined;
-      if (prewarmed) return prewarmed;
-      const cached = warm ? undefined : await this.cache?.get(key).catch(() => undefined);
-      if (cached && equal(await sha256(cached), hash)) return cached;
+      this.#cacheReads++;
+      try {
+        const cached = await (warm ?? this.cache?.get(key).catch(() => undefined));
+        if (cached && (warm || equal(await sha256(cached), hash))) return cached;
+      } finally {
+        this.#cacheReads--;
+      }
       // The background stream may have completed this file while cache.get() was in flight.
       const justStreamed = entry ? this.#memo.get(entry.offset) : undefined;
       if (justStreamed) return justStreamed;
@@ -158,7 +141,7 @@ export class RangeBundle {
         if (streamed) return streamed;
       }
       // A whole file comes compressed where the host answers BatchRead; by range where it doesn't, or failed.
-      const batched = entry && this.batch && entry.length <= BATCH_BYTES ? await this.#batchMiss(entry, this.batch).catch(() => undefined) : undefined;
+      const batched = entry && this.#batchMiss ? await this.#batchMiss(entry).catch(() => undefined) : undefined;
       const bytes = batched ?? (await this.source.read(base + start, base + end));
       if (bytes.length < end - start) throw new BundleRangeError(`Its host answered only part of ${what}.`, "fetch");
       if (bytes.length !== end - start || !equal(await sha256(bytes), hash)) {
