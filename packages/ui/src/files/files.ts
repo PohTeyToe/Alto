@@ -8,7 +8,7 @@ export const byName = new Intl.Collator(undefined, { numeric: true, sensitivity:
 
 type Folders = { folders: readonly IndexedFolder[] };
 const byHost = new WeakMap<readonly IndexedFolder[], Map<string, Map<string, IndexedFolder>>>();
-function folderAt(index: Folders, host: string, id: string) {
+function foldersOn(index: Folders, host: string) {
   let hosts = byHost.get(index.folders);
   if (!hosts) {
     hosts = new Map();
@@ -19,7 +19,11 @@ function folderAt(index: Folders, host: string, id: string) {
     }
     byHost.set(index.folders, hosts);
   }
-  return hosts.get(host)?.get(id);
+  return hosts.get(host);
+}
+
+export function folderAt(index: Folders, host: string, id: string) {
+  return foldersOn(index, host)?.get(id);
 }
 
 /** Files by name, or from the newest, where two that tie go by name. (Browse orders folders and apps with them, its own way.) */
@@ -37,21 +41,23 @@ export function pathTo(index: Folders, host: string, folder: string): IndexedFol
     seen.add(at);
     const d = folderAt(index, host, at);
     if (!d) break;
-    out.unshift(d);
+    out.push(d);
     at = d.parent;
   }
-  return out;
+  return out.reverse();
 }
 
 /**
  * Where something on a host may move to: the top (`path` empty) and every folder, by the names from the top down to it,
  * but never `except` or a folder in it. The top first, then by path. Each app words the top and joins the names its way.
  */
-export function moveTargets(index: Folders, host: string, except?: string): { id: string; path: string[] }[] {
+export function moveTargets(index: Folders, host: string, except?: string | ReadonlySet<string>): { id: string; path: string[] }[] {
   const out: { id: string; path: string[] }[] = [{ id: "", path: [] }];
-  for (const d of index.folders.filter((x) => x.host === host)) {
+  const excluded = typeof except === "string" ? new Set([except]) : except;
+  for (const d of index.folders) {
+    if (d.host !== host) continue;
     const path = pathTo(index, host, d.id);
-    if (except && path.some((p) => p.id === except)) continue;
+    if (excluded?.size && path.some((p) => excluded.has(p.id))) continue;
     out.push({ id: d.id, path: path.map((p) => p.name) });
   }
   const byPath = (a: string[], b: string[]): number => {
@@ -94,7 +100,7 @@ export function sharedHow(f: IndexedFile): string {
 export const isDraft = (f: IndexedFile): boolean => (f as { draft?: true }).draft === true;
 
 /** Whether the person may move a file: theirs, with a folder there to go to. A draft can go to the top too: moving it saves it. */
-export const canMove = (index: FileIndex, f: IndexedFile): boolean => ownsFile(index, f) && (isDraft(f) || index.folders.some((d) => d.host === f.host));
+export const canMove = (index: FileIndex, f: IndexedFile): boolean => ownsFile(index, f) && (isDraft(f) || foldersOn(index, f.host) !== undefined);
 
 /**
  * Whether a drop of a dragged file or folder on `folder` of `host` moves it: not where it is already, nor a folder on

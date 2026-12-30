@@ -2,7 +2,7 @@
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
-import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
+import { byName, canMove, folderAt, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
 import { answerWith, type From, type ListedApp, type Told } from "alto-ui/app-info/says";
 
 answerWith((key) => alto.files.openInApp(key));
@@ -393,8 +393,8 @@ export function sharedTargets(index: FileIndex, entries: Entry[]): { host: strin
   if (typeof selection === "string") return undefined;
   const { host } = selection;
   // Never into one of the folders that move, or under it.
-  const under = entries.flatMap((e) => (e.kind === "folder" ? [new Set(moveTargets(index, host, e.folder.id).map((t) => t.value))] : []));
-  return { host, targets: moveTargets(index, host).filter((t) => under.every((ok) => ok.has(t.value))) };
+  const excluded = new Set(entries.flatMap((e) => (e.kind === "folder" ? [e.folder.id] : [])));
+  return { host, targets: moveTargets(index, host, excluded) };
 }
 
 /** What goes when `entries` move to a folder of their host: a folder takes what is in it along, and nothing goes into a folder that moves, or under it. */
@@ -419,8 +419,8 @@ export const countOf = (entries: Entry[]) =>
     .join(", ");
 
 /** Where something on a host may move to (alto-ui/files moveTargets): its top by the host's name, a folder by its path. */
-export const moveTargets = (index: FileIndex, host: string, except?: string): { value: string; label: string; folder?: IndexedFolder }[] =>
-  targetsOn(index, host, except).map((t) => ({ value: t.id, label: t.path.length ? t.path.join(" › ") : hostLabel(index, host), folder: index.folders.find((d) => d.host === host && d.id === t.id) }));
+export const moveTargets = (index: FileIndex, host: string, except?: string | ReadonlySet<string>): { value: string; label: string; folder?: IndexedFolder }[] =>
+  targetsOn(index, host, except).map((t) => ({ value: t.id, label: t.path.length ? t.path.join(" › ") : hostLabel(index, host), folder: folderAt(index, host, t.id) }));
 
 const BY_LINK = "shared by link";
 /** Whether a link opens the file for whoever has it: one shared by link alone, or the person's own with a share link that works now (the shell's `link`, in no SDK type yet). */

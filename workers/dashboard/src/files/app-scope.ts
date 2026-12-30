@@ -179,7 +179,7 @@ export async function ownFolders(): Promise<{ id: string; path: string }[]> {
   // In the order Files and Library have them.
   return moveTargets({ folders: hostFolders }, CLOUD)
     .filter((f) => f.id)
-    .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }));
+    .map((f) => ({ id: f.id, path: f.path.join("/") }));
 }
 
 /**
