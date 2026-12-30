@@ -130,7 +130,8 @@ const checkbox = String.raw`(?:\[[\sxX]\]\s+|[☐☑☒]${selector}?\s*)`;
 const day = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
 const fullDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
-const dottedDate = `(?:${fullDate}|${day}${dottedMonth}${checkbox})`;
+// In "1. 5. 12. 2026", the third dotted number makes "1." a list marker, even with extra spaces.
+const dottedDate = String.raw`(?:${fullDate}|${day}${dottedMonth}(?!\s|\d+\.\s))`;
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const taskMarkers = new RegExp(String.raw`${quote}(?:(?!${dottedDate})${listMarker})+`, "u");
