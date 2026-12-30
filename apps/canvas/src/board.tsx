@@ -361,7 +361,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       >
         <Stage items={shown} parts={ai.drawing.parts} peers={peers} agent={ai.drawing.cursor} mine={mine} view={view} picked={sel} editing={editing} faint={faint} ready={fonts} pictures={pictures} onText={onText} onLong={onLong} onFit={onFit} canEdit={canEdit && tool === "select"} band={band} guides={guides} joining={joining} quiet={busy} />
       </div>
-      {!items.length && !draft && !ai.isMaking && <p className="alone cv-blank">{canEdit ? "Pick a tool below and draw, or drop a picture in." : "Nothing on this board yet."}</p>}
+      {!items.length && !draft && !ai.isMaking && <p className="alone cv-blank">{canEdit ? <span>Pick a tool below and draw<span className="by-mouse">, or drop a picture in</span>.</span> : "Nothing on this board yet."}</p>}
 
       <TopBar
         narrow={narrow}

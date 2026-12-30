@@ -245,7 +245,7 @@ function Shown({ reader, name, onDownload }: { reader: Reader; name: string; onD
 const Empty = ({ canEdit, onPick }: { canEdit: boolean; onPick: () => void }) =>
   canEdit ? (
     <div className="notice-page">
-      <p className="notice-name">Drop a file here</p>
+      <p className="notice-name by-mouse">Drop a file here</p>
       <p className="quiet">A PDF, a video, audio, a picture, a table or code, up to {MAX_BYTES / PART} MB.</p>
       <button type="button" className="solid-btn" onClick={onPick}>
         Choose a file

@@ -55,12 +55,6 @@
 .board-empty > button {
   pointer-events: auto;
 }
-/* On a touch screen, New sticky is the way. */
-@media (pointer: coarse) {
-  .board-empty .by-mouse {
-    display: none;
-  }
-}
 
 /* A sticky: a sheet as wide as a sticky is (board.ts SIZE) and as tall as its words, a square at least. Its handle is
    at its head and its tools float at its foot, both under the pointer or the caret. */
