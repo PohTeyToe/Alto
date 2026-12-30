@@ -42,7 +42,6 @@
   --shadow-composer: 0 1px 2px #00000040, 0 4px 12px #00000040, 0 16px 56px #00000059;
   --shadow-menu: 0 0 0 1px #ffffff0f, 0 2px 4px #00000040, 0 8px 24px #00000066;
   --shadow-palette: 0 0 0 1px #ffffff14, 0 4px 16px #00000059, 0 24px 64px #00000080;
-  --shadow-thumb: 0 0 0 1px #ffffff14, 0 2px 4px #00000040;
 }
 /* Before the script sets the theme: no white flash for someone whose system is dark. */
 @media (prefers-color-scheme: dark) {

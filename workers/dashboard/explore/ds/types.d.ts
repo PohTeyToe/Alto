@@ -1,6 +1,6 @@
 import type * as React from 'react';
 
-/** A Hugeicons name in kebab case, e.g. 'pencil-edit-02' (free stroke rounded set, @hugeicons/core-free-icons 4.4.0). `Icon.names` lists the ones the bundle carries. */
+/** A Hugeicons name in kebab case, e.g. 'arrow-down-01' (free stroke rounded set, @hugeicons/core-free-icons 4.4.0). `Icon.names` lists the ones the bundle carries. */
 export type IconName = string;
 
 export interface IconProps { name: IconName; size?: number; strokeWidth?: number; filled?: boolean; label?: string; className?: string; style?: React.CSSProperties }
