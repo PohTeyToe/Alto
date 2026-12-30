@@ -88,9 +88,13 @@ async function look() {
     for (const text of open(SHUT)) if (await git("merge-base", "--is-ancestor", text.slice(SHUT.length).split(" ")[0], sha).then(() => true, () => false)) over([text]);
   } catch (e) {
     const why = words(e);
-    // Its own word for a shell that opens no app's tab; anything else is a look that didn't come off (it crashed, it was
-    // killed) or that found another's fault (a host away, the app's own release): nothing to take back.
-    if (e.code !== 3) return blind(why, !/didn't answer/.test(why));
+    // The check's answer is its exit code (check-shell-load.mjs). 4: another host or the network kept it from seeing
+    // anything, which is said and not logged, as it is nobody's here. 5: the shell opens an app and this app doesn't,
+    // which is the app's release: said, and the health check is what raises it. 3: no app's tab opens in this shell.
+    // Anything else is a look that didn't come off (it crashed, it was killed).
+    if (e.code === 4) return tell(`\nland: ${short} is on main, and its shell couldn't be looked at: ${why}`);
+    if (e.code === 5) return over(open(BLIND)), tell(`\nland: ${short} is on main. ${why}`);
+    if (e.code !== 3) return blind(why);
     over(open(BLIND));
     tell(`\n${"!".repeat(72)}\nland: ${short} is on main, and no app's tab opens in its shell:\n${why}\nThis takes it back:\n  ${await takeBack()}\n${"!".repeat(72)}`);
     const [author, subject] = (await git("log", "-1", "--format=%an%x00%s", sha)).stdout.trim().split("\0");
