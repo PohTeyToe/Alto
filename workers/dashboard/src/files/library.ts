@@ -12,7 +12,7 @@ import { addHomePin, appOnHome, forgetFavorites, oldFavorites, removeHomePins } 
 import { getApp, listApps } from "../apps/records/store";
 import { getHomeLayout, getHomePins, PIN, pinKey, type HomePin, type SavedHome } from "../shell/home/layout";
 import { sourceLabel, type AppSummary, type InstalledApp } from "../apps/records/model";
-import { copyOf } from "../../app-moves";
+import { copiesOf, copyOf } from "../../app-moves";
 import { accountsOf } from "../account/identity/host-accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "../apps/fork/fork";
@@ -153,7 +153,7 @@ function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<t
   const made = new Set(promoted.values());
   const listing = listedAs(read);
   const off = new Set(home.hidden);
-  const slots = slotKeys(apps);
+  const slots = slotKeys(copiesOf(apps));
   const on = (a: AppSummary, never = neverOnHome(a)) => !never && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
     const listed = listing(a);

@@ -1,7 +1,7 @@
 // The App Store's entries everyone gets, not only its members (who alone may read public/apps/catalog.json): each word
 // for word as the catalog lists it, which checkCatalog holds them to at build, and before a push to main. And the apps Home
 // has an icon for before the person has them (SLOTS), each of which can be removed as any app can.
-import { copiesOf, firstPartyDids } from "../../../app-moves.ts";
+import { firstPartyDids } from "../../../app-moves.ts";
 import { OWN_ASSISTANT } from "../../../../../packages/app-bundle/src/app-roles.ts";
 
 /** Stickies: its folder is public, as every app's this dashboard is the DID host of. */
@@ -92,8 +92,7 @@ export const SLOTS: Record<string, string> = {
 /** The ones of them that Home has no icon for, whoever is signed in and wherever it runs: Browse alone lists them. A place an older layout saved for one is not used. */
 export const TUCKED = new Set(["files"]);
 /** The key of SLOTS each of these apps that is one of them has on Home, by its id here. */
-export const slotKeys = (apps: readonly { id: string; bundleId?: string }[]): Map<string, string> => {
-  const copy = copiesOf(apps);
+export const slotKeys = (copy: (did: string) => { id: string } | undefined): Map<string, string> => {
   return new Map(
     Object.entries(SLOTS).flatMap(([key, did]) => {
       const here = copy(did);
