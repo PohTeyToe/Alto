@@ -1,5 +1,6 @@
 // What an inbox is, for its host and its page alike. Plain, so the page takes it without
 // the host's code.
+import { cut } from "../../../packages/protocol/src/cut";
 
 /**
  * The agent session a thread talks to (alto.agents on the page): its id and how the page names it. `by` and `at`: who
@@ -56,5 +57,5 @@ export function titleFrom(text: string): string {
     if (next.length > 60) break;
     title = next;
   }
-  return title || text.trim().slice(0, 60);
+  return title || cut(text.trim(), 60);
 }

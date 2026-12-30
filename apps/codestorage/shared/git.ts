@@ -5,6 +5,7 @@
 // reads trees and blobs from commits, and a commit is written straight from
 // the changes the person made (path → new bytes, a blob already stored, or
 // null to delete), so stock git clones it.
+import { cut } from "../../../packages/protocol/src/cut";
 import git, { type TreeEntry } from "isomorphic-git";
 import { exportBundle, fillFromBundle, importBundle, reachedFrom } from "./bundle";
 import type { RepoFs } from "./fs";
@@ -261,7 +262,7 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   async setDescription(text: string): Promise<string> {
-    const clean = text.replace(/\s+/g, " ").trim().slice(0, 350);
+    const clean = cut(text.replace(/\s+/g, " ").trim(), 350);
     if (clean) await this.fs.promises.writeFile(`${GITDIR}/description`, `${clean}\n`);
     else await this.fs.promises.unlink(`${GITDIR}/description`).catch(() => {});
     await this.fs.flush();

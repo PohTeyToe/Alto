@@ -1,3 +1,4 @@
+import { cut } from "../../../../packages/protocol/src/cut";
 import { lay } from "alto-ui/lay";
 import { boundsOfPoints, IDENTITY, invert, samplePath, transformPoint, worldMatrix, type Matrix } from "../../shared/model/geometry";
 import { newId } from "../../shared/model/id";
@@ -41,7 +42,7 @@ export function selectTool(editor: Editor, tool: Tool) {
 
 /** A new layer goes by its first words, till they stand: saved while it is written, its name grows with them. */
 const NAME_CHARS = 40;
-const namedBy = ({ made, node: was }: { made: boolean; node: TextNode }, now: TextNode, text: string) => (made && now.name === was.content.slice(0, NAME_CHARS) ? { name: text.slice(0, NAME_CHARS) } : {});
+const namedBy = ({ made, node: was }: { made: boolean; node: TextNode }, now: TextNode, text: string) => (made && now.name === cut(was.content, NAME_CHARS) ? { name: cut(text, NAME_CHARS) } : {});
 const placeOf = (doc: Doc, node: TextNode) => ({ world: worldMatrix(doc, node), ancestors: ancestorsOf(doc, node.id).map((a) => a.id) });
 
 /** Starts editing a text node; a new one (not yet in the document) is created when the edit commits. */
@@ -71,7 +72,7 @@ export function saveTextEdit(editor: Editor, text: string) {
   const both = isNew ? text : lay(textEdit.node.content, text, node.content).text;
   const size = measureText({ ...node, content: both });
   textEdit.goes.text = both;
-  if (isNew) void editor.commit([{ type: "create", node: { ...node, content: text, name: text.slice(0, NAME_CHARS), ...size } }], selection);
+  if (isNew) void editor.commit([{ type: "create", node: { ...node, content: text, name: cut(text, NAME_CHARS), ...size } }], selection);
   else void editor.commit([{ type: "set", id: node.id, props: { content: both, ...namedBy(textEdit, node, text), ...size }, was: node.content }], selection, textEdit.saved && node.id)?.then((answer) => answer?.gone.includes(node.id) && keepGone(editor, textEdit));
   const after = editor.getState().doc;
   const now = after.nodes[node.id] as TextNode | undefined;
@@ -104,7 +105,7 @@ export function commitTextEdit(editor: Editor, content?: string) {
   const both = isNew ? text : lay(textEdit.node.content, text, node.content).text;
   const size = measureText({ ...node, content: both });
   if (isNew) {
-    if (text.trim()) editor.commit([{ type: "create", node: { ...node, content: text, name: text.slice(0, NAME_CHARS), ...size } }], [node.id]);
+    if (text.trim()) editor.commit([{ type: "create", node: { ...node, content: text, name: cut(text, NAME_CHARS), ...size } }], [node.id]);
     editor.setTool("move");
     return;
   }

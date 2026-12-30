@@ -1,3 +1,4 @@
+import { cut } from "../../../packages/protocol/src/cut";
 import { parts, vector, type Shape } from "./vector";
 import { bytes, checkCapacity, checkSize, layerId, layers, limits, make, picture, tokenNames, tokenValue, usage, type Design, type Kind, type Layer, type Op, type Style } from "./model";
 import { fullPage, importedBoard } from "./paper-layout";
@@ -126,7 +127,7 @@ function parseJsx(input: string, resources: Resources = {}): Layer[] {
     let text = attrs.placeholder ?? attrs.alt ?? "";
     const children: Layer[] = [];
     const flush = () => {
-      if (text) children.push(make("text", text.trim().slice(0, 60) || "Space", { text }));
+      if (text) children.push(make("text", cut(text.trim(), 60) || "Space", { text }));
       text = "";
     };
     if (!svg && !match(/\/>/y)) {
@@ -175,8 +176,8 @@ function parseJsx(input: string, resources: Resources = {}): Layer[] {
       if (token) style[key] = "$" + token[1];
       if (/^(?:flexShrink|flexGrow|fontWeight|opacity|zIndex)$/.test(key) && /^-?\d+(?:\.\d+)?$/.test(v)) style[key] = Number(v);
     }
-    const name = attrs.name?.trim() || attrs["layer-name"]?.trim() || text.trim().slice(0, 60) || tag;
-    return make(kind, name.slice(0, 100), {
+    const name = attrs.name?.trim() || attrs["layer-name"]?.trim() || cut(text.trim(), 60) || tag;
+    return make(kind, cut(name, 100), {
       ...attrs.id && { id: attrs.id }, children, text, style,
       ...svg && { vector: svg }, ...attrs.autoHeight === "true" && { autoHeight: true },
       ...fill && { fill }, ...attrs.hidden === "true" && { hidden: true }, ...attrs.locked === "true" && { locked: true },

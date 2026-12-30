@@ -2,6 +2,7 @@
 // comes of each line it writes, as it writes it. The model answers a board a line an item, on a grid of equal places
 // whose size it says first, so where everything goes is settled before anything is drawn, nothing moves afterwards, and
 // an item is whole the moment its line is. Each goes through itemOf(). How they appear is the Drawer's.
+import { cut } from "../../../packages/protocol/src/cut";
 import { alto } from "@alto-os/sdk";
 import { COLORS, itemOf, SHAPES, type Color, type Item, type LineItem, type Shape } from "../shared/board";
 import { middle, touches, type Box, type Pt } from "../shared/geometry";
@@ -152,12 +153,12 @@ class Layout {
     }
     if (word === "title" && !this.#placed.length) {
       this.#settle(4, 3);
-      return this.#item({ kind: "text", x: this.area!.x, y: this.area!.y, w: this.area!.w, h: TITLE.h, text: rest.slice(0, 80), size: TITLE.size, bold: true, align: "center", color: "ink" });
+      return this.#item({ kind: "text", x: this.area!.x, y: this.area!.y, w: this.area!.w, h: TITLE.h, text: cut(rest, 80), size: TITLE.size, bold: true, align: "center", color: "ink" });
     }
     if (word === "heads" && !this.#placed.length) {
       this.#settle(4, 3);
       this.#heads = true;
-      return rest.split("|").slice(0, this.#cols).flatMap((head, i) => (head.trim() ? this.#item({ kind: "text", x: this.area!.x + i * PITCH.x, y: this.area!.y + TITLE.h + 24, w: NOTE.w, h: HEAD.h, text: head.trim().slice(0, 40), size: HEAD.size, bold: true, align: "center", color: "ink" }) : []));
+      return rest.split("|").slice(0, this.#cols).flatMap((head, i) => (head.trim() ? this.#item({ kind: "text", x: this.area!.x + i * PITCH.x, y: this.area!.y + TITLE.h + 24, w: NOTE.w, h: HEAD.h, text: cut(head.trim(), 40), size: HEAD.size, bold: true, align: "center", color: "ink" }) : []));
     }
     if (word === "box") {
       const m = /^(\S+)\s+([\d.]+)\s+([\d.]+)\s+(.+)$/.exec(rest);
@@ -189,7 +190,7 @@ function look(text: string): { shape?: Shape; color?: Color; words: string } {
   const words = text.split(/\s+/);
   const shape = words.length > 1 && SHAPES.includes(words[0] as Shape) ? (words.shift() as Shape) : undefined;
   const color = words.length > 1 && COLORS.includes(words[0] as Color) ? (words.shift() as Color) : undefined;
-  return { shape, color, words: words.join(" ").slice(0, 120) };
+  return { shape, color, words: cut(words.join(" "), 120) };
 }
 
 /** Whether the way from `a` to `b` passes over `box`. */
