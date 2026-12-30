@@ -1,11 +1,13 @@
 // A Markdown heading's id as GitHub gives it, so a contents list written for GitHub works:
 // "Q & A" is q--a, "Node.js" nodejs, "🚀 Launch" -launch.
+import { characterEntities } from "character-entities";
+import { fromTable } from "alto-ui/from-table";
 
 const slug = (text: string) =>
   text
-    .toLowerCase()
     .replace(/<[^<>]+>/g, "")
-    .replace(/&[a-z#0-9]+;/g, "")
+    .replace(/&([a-z][a-z0-9]*);/gi, (as, name: string) => fromTable(characterEntities, name) ?? as)
+    .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\s_-]+/gu, "")
     .replace(/\s/g, "-") || "section";
 
