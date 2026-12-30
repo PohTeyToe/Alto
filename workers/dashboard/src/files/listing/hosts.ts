@@ -3,9 +3,9 @@ import { homeIn, liveWorkerHosts, type LiveWorkerEntry, type LiveWorkerHost, typ
 import { getApp } from "../../apps/records/store";
 import { sameInstall, type AppSummary } from "../../apps/records/model";
 import { backendApp } from "../../runtime/backend/app";
+import { listingCurrent } from "../../runtime/live-workers/cache";
 import { listLiveWorkers, listTrash, type TrashEntry } from "../../runtime/live-workers/listing";
 import { loadAccount } from "../../account/session";
-import { personHere } from "../../account/person-here";
 import { claimFiles, noteListed } from "../livefile/records";
 import { noteHostApps, rememberHomes } from "../livefile/hosts";
 import { withoutTryFiles } from "../trying/try-list";
@@ -162,17 +162,20 @@ export function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudLi
   ]).then(() => {
     over = true;
     const all = now()!;
-    if (homes.size && drops === cloudTreeDrops()) void rememberHomes(CLOUD, homes).catch(() => {});
+    if (drops !== cloudTreeDrops()) return all;
     if (listedTo) {
       const user = listedTo;
+      const current = listingCurrent(user);
+      if (!current()) return all;
+      if (homes.size) void rememberHomes(CLOUD, homes, current).catch(() => {});
       const listed = new Map([...all.files, ...all.actors.flatMap(([, list]) => list)].map((f) => [f.id, f.role !== "owner"]));
-      void claimFiles(user, new Set(listed.keys()))
+      void claimFiles(user, new Set(listed.keys()), current)
         .then(() => {
           // Read in part, from before a change, or as they signed out: a file missing from it says nothing.
-          if (all.unread || drops !== cloudTreeDrops() || personHere() !== user) return;
+          if (all.unread || !current()) return;
           // The person's own Trash: theirs still.
           for (const id of [...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)]) listed.set(id, false);
-          return noteListed(user, listed, new Set(all.actors.flatMap(([app]) => (unasked.has(app) ? [] : [app]))));
+          return noteListed(user, listed, new Set(all.actors.flatMap(([app]) => (unasked.has(app) ? [] : [app]))), current);
         })
         .catch(() => {});
     }
@@ -197,6 +200,7 @@ export function cloudWith(keys: readonly string[], apps: AppSummary[]): Promise<
 
 /** A host that doesn't answer lists nothing, and one that doesn't for one app isn't all read; one that predates GET /files still lists each app's. */
 export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promise<Listed> {
+  const current = listingCurrent(host);
   const stop = new AbortController();
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
@@ -213,7 +217,7 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
     const files = await host.files(stop.signal);
     await asked;
     const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
-    await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))]).catch(() => {});
+    await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))], current).catch(() => {});
     return { files, actors, unread, host: host.id };
   } catch (e) {
     if ((e as { status?: unknown }).status === 404) {

@@ -22,24 +22,23 @@ export interface HostList {
  * app on.
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
-  const said = async (host: string, entries: LiveWorkerEntry[]) => {
-    await rememberHome(app.did, host, homeIn(entries)).catch(() => {});
-    if (host !== CLOUD) await noteHostApps(host, { did: app.did, any: entries.length > 0 }).catch(() => {});
-    return entries;
+  const remember = (host: string) => async (entries: LiveWorkerEntry[], current: () => boolean) => {
+    await rememberHome(app.did, host, homeIn(entries), current).catch(() => {});
+    if (host !== CLOUD) await noteHostApps(host, { did: app.did, any: entries.length > 0 }, current).catch(() => {});
   };
   const cloud = async () => {
     if (!declares(app)) return [];
     const acct = await loadAccount();
     // Whether the person is signed in couldn't be read: what is there isn't known either.
     if (acct.status !== "signed-in") return acct.status === "unavailable" && acct.unreachable ? undefined : [];
-    return cachedHostList(`${acct.user.id}\0${CLOUD}\0${app.did}`, async () => {
+    return cachedHostList(acct.user.id, app.did, async () => {
       const listed = await listOnHosts(app, cloudSide(app), [], AbortSignal.timeout(CLOUD_LIST_MS)).catch(() => undefined);
-      return listed && "entries" in listed && !listed.missing.length ? said(CLOUD, listed.entries) : undefined;
-    });
+      return listed && "entries" in listed && !listed.missing.length ? listed.entries : undefined;
+    }, remember(CLOUD));
   };
   return [
     { host: CLOUD, entries: cloud().then((entries) => entries && withoutTryFiles(entries)) },
-    ...hosts.map((h) => ({ host: h.id, entries: cachedHostList(`${h.id}\0${app.did}`, () => h.list(app).then((entries) => said(h.id, entries), () => undefined)) })),
+    ...hosts.map((h) => ({ host: h.id, entries: cachedHostList(h, app.did, () => h.list(app).catch(() => undefined), remember(h.id)) })),
   ];
 }
 
