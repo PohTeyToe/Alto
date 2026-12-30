@@ -84,6 +84,7 @@ or after the amount keeps groups of three digits together, as in `€1 234,56` o
 Prices ending in a fraction, such as `€1 200⅜` and `1 200⅜ €`, also stay whole.
 With an ordinary space and no currency symbol, `1 200` gives two items.
 
+Phone numbers keep ordinary, nonbreaking and narrow nonbreaking spaces as written.
 In `+34 612 345 678,42`, the last group of three stays with the phone number and `42` is a
 separate item. In `+45 12 34 56 78 12,50`, the phone number ends at `78` and the next item is
 `12,50`. If the grouping is ambiguous, include the currency symbol, as in `12,50 €`.
