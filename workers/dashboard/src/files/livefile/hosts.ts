@@ -27,16 +27,19 @@ export async function rememberHomes(host: string, homes: ReadonlyMap<string, str
 const HOST_APPS = "host-apps";
 export const appsOnHosts = async () => ((await req((await store("readonly", META)).get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
 
-/** Keeps what `host` just listed: every app with files there, or (`did`) whether that one has any, on a host that listed them all before. */
-export async function noteHostApps(host: string, listed: Iterable<string> | { did: string; any: boolean }, current: () => boolean): Promise<void> {
+/** An incomplete listing cannot establish which other apps have no files here. */
+export async function noteHostApps(host: string, known: ReadonlyMap<string, boolean>, complete: boolean, current: () => boolean): Promise<void> {
   const s = await store("readwrite", META);
   const all = ((await req(s.get(HOST_APPS))) as Record<string, string[]> | undefined) ?? {};
-  if (!current()) return;
   const had = all[host];
-  let now: string[] | undefined;
-  if (!("did" in listed)) now = [...new Set(listed)].sort();
-  else if (had && had.includes(listed.did) !== listed.any) now = listed.any ? [...had, listed.did].sort() : had.filter((d) => d !== listed.did);
-  if (now && now.join() !== had?.join()) await committed(s.put({ ...all, [host]: now }, HOST_APPS));
+  if (!current() || (!complete && !had)) return;
+  const apps = new Set(complete ? [] : had);
+  for (const [did, any] of known) {
+    if (any) apps.add(did);
+    else apps.delete(did);
+  }
+  const now = [...apps].sort();
+  if (now.join() !== had?.join()) await committed(s.put({ ...all, [host]: now }, HOST_APPS));
 }
 
 /**

@@ -204,20 +204,23 @@ export async function listHost(host: LiveWorkerHost, apps: AppSummary[]): Promis
   const stop = new AbortController();
   let unread = false;
   const actors: [string, LiveWorkerEntry[]][] = [];
+  const known = new Map<string, boolean>();
+  let complete = true;
   // Each app is asked for, beside GET /files: that one can't say an app has no files there (host-client.ts, the wire).
   const asked = eachApp(apps, async (a) => {
     const list = await host.list({ did: a.bundleId }, stop.signal).catch((e: unknown) => {
-      // A refusal is an answer (its status); no answer isn't.
-      unread ||= typeof (e as { status?: unknown }).status !== "number";
-      return [];
+      complete = false;
+      const status = (e as { status?: number } | null)?.status;
+      unread ||= !status || status >= 500 || status === 408 || status === 429;
     });
-    actors.push([a.id, list]);
+    if (list) known.set(a.bundleId, list.length > 0);
+    actors.push([a.id, list ?? []]);
   });
   try {
     const files = await host.files(stop.signal);
     await asked;
-    const dids = new Map(apps.map((a) => [a.id, a.bundleId]));
-    await noteHostApps(host.id, [...files.map((f) => f.app.did), ...actors.flatMap(([id, list]) => (list.length ? [dids.get(id)!] : []))], current).catch(() => {});
+    for (const file of files) known.set(file.app.did, true);
+    await noteHostApps(host.id, known, complete, current).catch(() => {});
     return { files, actors, unread, host: host.id };
   } catch (e) {
     if ((e as { status?: unknown }).status === 404) {

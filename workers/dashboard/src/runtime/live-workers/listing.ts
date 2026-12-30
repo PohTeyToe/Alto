@@ -24,7 +24,7 @@ export interface HostList {
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
   const remember = (host: string) => async (entries: LiveWorkerEntry[], current: () => boolean) => {
     await rememberHome(app.did, host, homeIn(entries), current).catch(() => {});
-    if (host !== CLOUD) await noteHostApps(host, { did: app.did, any: entries.length > 0 }, current).catch(() => {});
+    if (host !== CLOUD) await noteHostApps(host, new Map([[app.did, entries.length > 0]]), false, current).catch(() => {});
   };
   const cloud = async () => {
     if (!declares(app)) return [];
