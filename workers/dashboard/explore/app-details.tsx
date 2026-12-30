@@ -1,6 +1,7 @@
 // One app's details, in a sheet along the right edge of the explore page (AppSheet): its icon, name and who it is by, a button to add it (or
 // a Coming soon badge, for an app not in the store yet), what it is for, a preview of it where there is one, an
 // Information table, and the tools its files serve agents.
+import { fromTable } from "alto-ui/from-table";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import apps from "virtual:store-apps";
 import { AppIcon } from "./app-icon";
@@ -67,7 +68,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           {app.apis ? (
             <div>
               <dt>{t.mayUse}</dt>
-              <dd>{app.apis.length ? app.apis.map((api) => (Object.hasOwn(names, api) ? names[api as Api] : api)).join(", ") : t.none}</dd>
+              <dd>{app.apis.length ? app.apis.map((api) => fromTable(names, api) ?? api).join(", ") : t.none}</dd>
             </div>
           ) : null}
           <div>
