@@ -1865,6 +1865,11 @@ function call(name: string, args: Node[], run: Run): Value {
       if (payments instanceof SheetError) return payments;
       if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
       if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
+      if (rate === 0) {
+        const sum = new Sum();
+        for (const payment of payments) sum.add(payment);
+        return sum.value;
+      }
       const factor = 1 + rate;
       const x = 1 / factor;
       let [sum, scale] = [0, 1];
