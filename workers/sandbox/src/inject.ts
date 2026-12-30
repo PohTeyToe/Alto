@@ -632,15 +632,15 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   const onRestart = () => (window as unknown as Record<string, unknown>)["alto:on-restart"];
   window.addEventListener("message", (e) => {
     if (wrongParent(e)) return;
-    const d = e.data as { type?: unknown; id?: unknown; keys?: unknown } | null;
+    const d = e.data as { type?: unknown; id?: unknown; keys?: unknown; wait?: unknown } | null;
     const holds = d?.type === "alto:use" && typeof d.keys === "number";
     if (holds) wordsTill = performance.now() + Math.min(d.keys as number, 10_000);
     if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), ...(holds && { keys: true }), loading: undefined, asks: typeof onRestart() === "function" });
     if (d && d.type === "alto:may-restart" && typeof d.id === "string") {
-      const { id } = d;
+      const { id, wait } = d;
       const answer = (said: { saved?: boolean; threw?: true }) => post({ type: "alto:may-restart:reply", id, ...said });
       void Promise.resolve()
-        .then(() => (onRestart() as () => unknown)())
+        .then(() => (onRestart() as (wait: unknown) => unknown)(wait))
         .then((saved) => answer(typeof saved === "boolean" ? { saved } : {}), () => answer({ threw: true }));
     }
   });

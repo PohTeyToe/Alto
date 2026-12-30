@@ -84,11 +84,16 @@ export function ask<T>(
 /** Where Alto's agent on the page finds mayRestart (workers/sandbox/src/inject.ts). */
 export const ON_RESTART = "alto:on-restart";
 export const restartListeners = new Set<() => boolean | void | Promise<boolean | void>>();
-/** When a "not now" goes out though another listener is still saving: after the 3 s that Update gives it, well before the 10 s that Alto waits (workers/dashboard/src/apps/updates/build-moves.ts). */
+/** How long before the asker stops waiting a "not now" goes out, though another listener is still saving. */
+const NOT_NOW_EARLY_MS = 300;
+/** Asked without a wait, by a shell or sandbox from before it was sent: a "not now" goes out after this long. */
 const NOT_NOW_MS = 5000;
-/** Every listener's word on a restart (alto.onRestart): false when one says so, though another throws or isn't done; true when all do, else nothing. */
-export async function mayRestart(): Promise<boolean | undefined> {
-  const late = new Promise((go) => setTimeout(go, NOT_NOW_MS));
+/**
+ * Every listener's word on a restart (alto.onRestart): false when one says so, though another throws or isn't done;
+ * true when all do, else nothing. `wait`: how many ms the asker waits for it (alto:may-restart).
+ */
+export async function mayRestart(wait?: unknown): Promise<boolean | undefined> {
+  const late = new Promise((go) => setTimeout(go, typeof wait === "number" && wait > 0 ? Math.max(0, wait - NOT_NOW_EARLY_MS) : NOT_NOW_MS));
   const asked = [...restartListeners].map(async (fn) => fn());
   // Known as soon as one says false, else once all are done.
   const no = await Promise.any(asked.map(async (word) => (await word) === false || Promise.reject())).catch(() => false);

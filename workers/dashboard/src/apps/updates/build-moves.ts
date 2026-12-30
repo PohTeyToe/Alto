@@ -85,9 +85,12 @@ export async function placesCaret(frame: HTMLIFrameElement, give: () => void, ov
   return false;
 }
 
+/** Asks the app in `frame` (alto.onRestart), telling it the `ms` this waits (`wait`): a "not now" comes within them though the app is still saving. */
+const askRestart = (frame: HTMLIFrameElement, ms: number) => askPage(frame, "alto:may-restart", ms, { wait: ms });
+
 /** The app's own word (alto.onRestart), after it had a moment to save: true, all is saved; false, not now; undefined, it leaves it to Alto. */
 async function askApp(frame: HTMLIFrameElement, ms = APP_ANSWER_MS): Promise<boolean | undefined> {
-  const saved = (await askPage(frame, "alto:may-restart", ms))?.saved;
+  const saved = (await askRestart(frame, ms))?.saved;
   return typeof saved === "boolean" ? saved : undefined;
 }
 
@@ -112,7 +115,7 @@ export const workIn = async (frames: HTMLIFrameElement[]): Promise<Work> =>
         if (hasLeft(f) || !f.src) return "saved";
         let use = await askUse(f);
         if (use?.asks) {
-          const word = await askPage(f, "alto:may-restart", LAST_WORD_MS);
+          const word = await askRestart(f, LAST_WORD_MS);
           if (word?.saved === false) return "unsaved";
           if (!word || word.threw === true) return "unknown";
           // What it sent as it saved.
