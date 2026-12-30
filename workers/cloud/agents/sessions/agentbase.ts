@@ -191,6 +191,8 @@ export interface HostSession {
   waitsUntil?: number;
   /** The key of the browser that a yes on a server lets write to it, beside those on the server's list. */
   writer?: string;
+  /** Its agent also uses, or is about to use, a session on its person's own server. */
+  placed?: true;
   at: number;
 }
 /**
@@ -258,6 +260,8 @@ export interface Hello {
   hides?: true;
   /** It lets an agent go on in a conversation that ended there, at its person's signed word (session.resume). */
   resumes?: true;
+  /** An agent of its may also use one session on a server of its person's own, at its person's signed word (PLACE). */
+  places?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
   /** The agents it starts, by provider; none: Claude Code alone. alto-agent-host lists only what is installed, here and in `providers`. */
@@ -307,6 +311,8 @@ const CHECK_MS = 10 * 60_000;
 const ANSWERED_MS = 10_000;
 /** How many of a session's commands are kept, and how large one may be. */
 const COMMANDS_KEPT = 200;
+/** The signed word that also lets an agent into a session on its person's own server (harness-launcher's `place`). */
+export const PLACE = "place";
 const COMMANDS_MAX = 1_500_000;
 /** A message at its longest, each of its characters escaped (\u0001), with its signature. */
 export const COMMAND_MAX = 200_000;
@@ -694,6 +700,38 @@ export class AgentbaseHost extends DurableObject<Env> {
   #commandAll(ws: WebSocket, id: string) {
     if (this.#sessions()[id]?.state !== "starting") for (const c of this.commands(id)) if (!c.answer || c.answer.state === "waits") this.#command(ws, id, c);
   }
+  /** Has a session's agent leave the server it is on beside Alto's (its person's own): now, or on the host's next connect. It only takes away, so nobody signs it. */
+  leave(owner: string, id: string) {
+    const h = this.#host();
+    if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return;
+    this.#kv.put(`apart:${id}`, true);
+    // It is on none: the session was left apart by a word that never got here.
+    if (!this.#mayBePlaced(id)) return this.#backFrom(id);
+    this.#kv.put(`leave:${id}`, true);
+    const ws = this.#socket();
+    if (ws) this.#send(ws, { t: "session.unplace", id });
+  }
+  #mayBePlaced(id: string): boolean {
+    return !!this.#sessions()[id]?.placed || this.commands(id).some((c) => c.event === PLACE && c.answer?.state !== "received" && c.answer?.state !== "refused");
+  }
+  /** The computer said that a session's agent is on no other server, and no word that puts it there is on its way: the session is apart no more. */
+  #backFrom(id: string) {
+    const owner = this.#host()?.owner;
+    if (!owner || !this.#kv.get(`apart:${id}`)) return;
+    if (this.#mayBePlaced(id)) return;
+    this.ctx.waitUntil(
+      this.ctx.exports.AgentSession.getByName(id)
+        .setApart(owner, false)
+        .then(() => {
+          // Asked for again meanwhile: that one's own word ends it.
+          if (this.#mayBePlaced(id)) return;
+          this.#kv.delete(`apart:${id}`);
+          this.#kv.delete(`leave:${id}`);
+        })
+        .catch((e: unknown) => log("session-apart-failed", { error: errorKind(e) })),
+    );
+  }
+
   /** Takes a command for a session's agent and passes it on: now, once the agent has started, or on the host's next connect. The same one again goes again. */
   command(owner: string, id: string, c: Pick<SessionCommand, "command" | "event" | "data" | "signature">): boolean | "full" {
     const h = this.#host();
@@ -705,6 +743,10 @@ export class AgentbaseHost extends DurableObject<Env> {
     const kept = (had ? all.map((o) => (o === had ? one : o)) : [...all, one]).slice(-COMMANDS_KEPT);
     if (new TextEncoder().encode(JSON.stringify(kept)).length > COMMANDS_MAX) return "full";
     this.#kv.put(`commands:${id}`, kept);
+    if (c.event === PLACE) {
+      this.#kv.put(`apart:${id}`, true);
+      this.#kv.delete(`leave:${id}`);
+    }
     const ws = this.#socket();
     if (ws && this.#sessions()[id]!.state !== "starting") this.#command(ws, id, one);
     return true;
@@ -730,6 +772,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     this.#noteEnded(s);
     delete sessions[id];
     this.#kv.delete(`commands:${id}`);
+    this.#kv.delete(`apart:${id}`);
+    this.#kv.delete(`leave:${id}`);
     const { [id]: _, ...questions } = this.#questions();
     this.#kv.put("questions", questions);
     this.#keepSessions(sessions);
@@ -836,7 +880,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const added = addedOf(m.added);
       const approvers = Array.isArray(m.approvers) ? m.approvers.slice(0, APPROVERS_KEPT).flatMap((a) => (typeof a === "string" ? [a.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.ids === true ? { ids: true as const } : {}), ...(m.hides === true ? { hides: true as const } : {}), ...(m.resumes === true ? { resumes: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.assistant === true ? { assistant: true as const } : {}), ...(m.ids === true ? { ids: true as const } : {}), ...(m.hides === true ? { hides: true as const } : {}), ...(m.resumes === true ? { resumes: true as const } : {}), ...(m.places === true ? { places: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       const before = this.#kv.get<Hello>("hello");
       this.#kv.put("hello", hello);
       // One that lets no chat app read it any more offers it nothing either. One that just started doesn't know yet and says
@@ -858,7 +902,11 @@ export class AgentbaseHost extends DurableObject<Env> {
         else this.#send(ws, p);
       }
       // One that waits is asked about again: it may have become too old meanwhile.
-      for (const id of Object.keys(this.#sessions())) this.#commandAll(ws, id);
+      for (const id of Object.keys(this.#sessions())) {
+        this.#commandAll(ws, id);
+        if (this.#kv.get(`leave:${id}`)) this.#send(ws, { t: "session.unplace", id });
+        this.#backFrom(id);
+      }
       ws.serializeAttachment({ hello: true });
       this.#hideAgain.clear();
       for (const conversation of Object.keys(this.#hidden())) this.#hide(conversation);
@@ -870,6 +918,9 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (m.t === "session.state") {
       const before = this.#sessions()[String(m.id)]?.state;
       if (this.#state(m)) this.#changed();
+      // Told to leave before it was there: once more.
+      if (m.placed === true && this.#kv.get(`leave:${String(m.id)}`)) this.#send(ws, { t: "session.unplace", id: String(m.id) });
+      this.#backFrom(String(m.id));
       if (before === "starting") this.#commandAll(ws, String(m.id));
     }
     if (m.t === "session.command") {
@@ -880,6 +931,8 @@ export class AgentbaseHost extends DurableObject<Env> {
       const { command, event, at: sentAt } = all[at]!;
       all[at] = answer.state === "waits" ? { ...all[at]!, answer } : { command, event, at: sentAt, answer };
       this.#kv.put(`commands:${id}`, all);
+      // Refused, nothing else tells of it: a taken one is told of by the state after it.
+      if (event === PLACE && answer.state === "refused") this.#backFrom(id);
       this.#changed();
     }
     if (m.t === "session.question") {
@@ -1015,7 +1068,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const error = str(m.error, 300);
       const waitsUntil = Date.parse(str(m.waitsUntil, 32) ?? "");
       const writer = str(m.writer, 200);
-      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), ...(writer ? { writer } : {}), at: s.at };
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), ...(writer ? { writer } : {}), ...(m.placed === true ? { placed: true as const } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
     return state !== "ended";
@@ -1034,6 +1087,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (sessions[id]?.state !== "ended") return;
     this.#noteEnded(sessions[id]);
     this.#kv.delete(`commands:${id}`);
+    this.#kv.delete(`apart:${id}`);
+    this.#kv.delete(`leave:${id}`);
     delete sessions[id];
     this.#keepSessions(sessions);
   }
@@ -1057,7 +1112,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (all.length > MAX_SESSIONS) {
       const gone = all.filter((s) => s.state === "ended" || s.state === "error").sort((a, b) => a.at - b.at).slice(0, all.length - MAX_SESSIONS);
       for (const s of gone) {
-        this.#kv.delete(`commands:${s.id}`);
+        for (const k of ["commands", "apart", "leave"]) this.#kv.delete(`${k}:${s.id}`);
         delete sessions[s.id];
       }
     }

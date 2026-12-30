@@ -80,6 +80,11 @@ export class AgentSession extends DurableObject<Env> {
         toOpen: (path, role, owner, origin) => fileToOpen({ path, role }, owner, origin, exports),
         ended: (f, session) => ended(exports, f, session.id),
         turnEnded: (f, session, turn) => turnEnded(exports, f, session, turn),
+        alone: (f, owner) => alone(exports, f, owner),
+        leave: async ({ id, owner }) => {
+          const placed = await exports.AgentTrace.getByName(id).placement(owner);
+          if (placed) await exports.AgentbaseHost.getByName(placed.host).leave(owner, id);
+        },
       },
     };
     this.#core = new SessionCore(place);
@@ -133,6 +138,9 @@ export class AgentSession extends DurableObject<Env> {
   }
   setPair(user: string, pair: SessionPair | null) {
     return this.#core.setPair(user, pair);
+  }
+  setApart(user: string, on: boolean) {
+    return this.#core.setApart(user, on);
   }
   setPinned(user: string, on: boolean) {
     return this.#core.setPinned(user, on);
@@ -379,6 +387,13 @@ async function ended(exports: CloudExports, f: OpenFile, id: string): Promise<vo
 async function turnEnded(exports: CloudExports, f: OpenFile, session: { id: string; owner: string }, turn: Turn): Promise<void> {
   const event = { session: await idFor(f, session.id), turn: turn.turn, at: turn.at, status: turn.status };
   await tellRunner(exports, f, (runner) => runner.turnEnded(session.owner, event));
+}
+
+/** Whether `f` is `owner`'s, and nobody else is in it, asked to it, or can open it (AppRunner.platformAssistantLook). */
+async function alone(exports: CloudExports, f: OpenFile, owner: string): Promise<boolean> {
+  const ref = parseLiveWorkerId(f.lw);
+  if (!ref || ref.host !== "cloud") return false;
+  return (await twice(() => appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).platformAssistantLook(owner)))?.alone === true;
 }
 
 /** The id `f`'s app knows session `id` by. */

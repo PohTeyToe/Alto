@@ -95,6 +95,10 @@ export interface SessionPlace {
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
     /** Tells the file that started the session that its agent ended a turn (Cloud: its app's onTurnEnded). */
     turnEnded?(f: OpenFile, session: { id: string; owner: string }, turn: Turn): Promise<void>;
+    /** Whether a file is its owner's alone: nobody else is in it, asked to it, or can open it. Without it a session is never apart (setApart). */
+    alone?(f: OpenFile, owner: string): Promise<boolean>;
+    /** The agent of a session that is apart has to leave its place on the person's own server: a file here is another's too. */
+    leave?(session: { id: string; owner: string }): Promise<void>;
   };
 }
 
@@ -104,6 +108,9 @@ export interface Turn {
   at: number;
   status: "completed" | "failed" | "interrupted";
 }
+
+/** Why an agent gets nothing of a file others can open, while it is also on its person's own server. */
+const APART = "Other people can open this too, so nothing of it is read while you can also use files on the own server of the person you work for. That ends now: try again in a minute.";
 
 /** The files' events and the relayed calls the lane keeps, as statewire keeps per event, and their size in all. */
 const KEPT = 1000;
@@ -739,6 +746,44 @@ export class SessionCore {
     return true;
   }
 
+  /**
+   * Its agent is, or is about to be, also in a session on a server of its person's own (apart): what is there must never
+   * meet words of others. So this one refuses to be while anything open here isn't its owner's alone, a connection always,
+   * and names those. While it is, each request to a file and each event of one asks that anew (#mine), and nothing else opens.
+   */
+  async setApart(user: string, on: boolean): Promise<{ shared: string[]; was: boolean } | null> {
+    const m = this.#live();
+    if (!m || m.owner !== user) return null;
+    if (!on) {
+      const was = this.#kv.delete("apart");
+      return { shared: [], was };
+    }
+    // First, so what is opened or shared while the files are asked is refused, not missed.
+    const was = !!this.#kv.get("apart");
+    this.#kv.put("apart", true);
+    const files = this.#files();
+    const alone = await Promise.all(files.map((f) => this.#isAlone(f)));
+    const shared = files.filter((_, i) => !alone[i]).map((f) => f.name);
+    if (shared.length && !was) this.#kv.delete("apart");
+    return { shared, was };
+  }
+  async #isAlone(f: OpenFile): Promise<boolean> {
+    if (f.kind) return false;
+    try {
+      return (await this.#place.files?.alone?.(f, this.#meta()!.owner)) === true;
+    } catch {
+      return false;
+    }
+  }
+  /** While this session is apart: throws for what isn't its owner's alone, and has the agent leave the other server. */
+  async #mine(f: OpenFile): Promise<void> {
+    if (!this.#kv.get("apart") || (await this.#isAlone(f)) || !this.#kv.get("apart")) return;
+    const { id, owner } = this.#meta()!;
+    this.#place.log("session-apart-shared", { connection: !!f.kind });
+    await this.#place.files?.leave?.({ id, owner }).catch(() => {});
+    throw new UpstreamError(APART);
+  }
+
   /** The session page's "Agents can open files" (on unless turned off). */
   setAgentsOpen(user: string, on: boolean): boolean {
     const m = this.#live();
@@ -1170,6 +1215,7 @@ export class SessionCore {
   async #upstream(f: OpenFile, message: Rpc, signal?: AbortSignal, by?: { grant: string; client: string; name: string }): Promise<Response> {
     const files = this.#place.files;
     if (!files) throw new UpstreamError("This session opens connections only.");
+    await this.#mine(f);
     if (message.method !== "events/list" && this.#file(f.alias)?.unasked) {
       await this.#askEvents(f, "nothing was sent to it");
       if (message.method === "tools/call") this.#stillAllowed(f, message.params?.name);
@@ -1247,6 +1293,7 @@ export class SessionCore {
   }
 
   async #connRpc(f: OpenFile, method: string, params: Record<string, unknown>): Promise<unknown> {
+    await this.#mine(f);
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kv.get<string>(sessionKey(f));
       const sid = kept ?? (await this.#connInit(f));
@@ -1404,6 +1451,9 @@ export class SessionCore {
             if (cursor && p.truncated === true && stillOpen()) this.#broken(f, event, cursor);
             if (!cursor && typeof p.cursor === "string" && stillOpen()) this.#kv.put(`cursor:${key}`, p.cursor);
           } else if (msg.method === "notifications/events/event" && stillOpen()) {
+            // Thrown, the stream closes with the cursor before this one: it is read again once the session isn't apart.
+            await this.#mine(f);
+            if (!stillOpen()) return;
             this.#fileEvent(f, event, p.data, ownMeta(p), placeOf(p));
             if (typeof p.cursor === "string") this.#kv.put(`cursor:${key}`, p.cursor);
           }

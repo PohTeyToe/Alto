@@ -80,7 +80,7 @@ import { fileToOpen, type FileAsk } from "./open-file";
 import { askBeside } from "./agent-session";
 import { lineRoute } from "./assistant-line";
 import { isConversation, isSignature } from "./hidden";
-import { APPROVER_KEY, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, endedSession, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, endedSession, hostResumeOf, hostStartOf, hostViews, NO_CONVERSATION, PLACE, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["access", "readOnly", "off", "was", "refresh"]);
@@ -330,7 +330,16 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const body = (await jsonBody(request)) as { command?: unknown; event?: unknown; data?: unknown; signature?: unknown } | null;
     const { command, event, data, signature } = body ?? {};
     if (typeof command !== "string" || !COMMAND_ID.test(command) || typeof event !== "string" || event.length > 40 || typeof signature !== "object" || !signature || JSON.stringify(body).length > COMMAND_MAX) return fail("bad-request", "Send { command, event, data, signature }.", 400);
+    let apart: { shared: string[]; was: boolean } | null | undefined;
+    if (event === PLACE) {
+      apart = await stub.setApart(user, true).catch(() => undefined);
+      if (apart === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      if (!apart) return fail("no-session", "No such session, or it ended.", 404);
+      if (apart.shared.length) return fail("shared", `Other people can open ${apart.shared.join(", ")}, or it is a connection. Close it in this session first.`, 409);
+    }
     const sent = await host.command(user, id, { command, event, data, signature });
+    // Not taken, so it puts the agent nowhere.
+    if (sent !== true && apart && !apart.was) await stub.setApart(user, false).catch(() => {});
     if (sent === "full") return fail("too-many", "Too much waits for this host already. Send it again once it is connected.", 409);
     return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
   }
