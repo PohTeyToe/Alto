@@ -60,7 +60,6 @@
     "./file-kinds": "./src/files/file-kinds.ts",
     "./find": "./src/files/find.ts",
     "./from-table": "./src/text/from-table.ts",
-    "./find-again": "./src/text/find-again.ts",
     "./highlight": "./src/markdown/highlight.ts",
     "./here": "./src/files/here.ts",
     "./hidden-marks": "./src/text/hidden-marks.ts",

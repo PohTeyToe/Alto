@@ -49,7 +49,7 @@ import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { seekIn } from "./seek";
 import { AI_BILLING_DOCS } from "../../name";
 import { Icon } from "../../components/icon";
-import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../runtime/capabilities/push";
+import { DEVICE_PUSH_TEXT, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../../runtime/capabilities/push";
 import type { PushDeviceSummary } from "../../../../cloud/push";
 import { ghostButton } from "../../components/button";
 import { SignInAgain } from "../../account/sign-in/sign-in-again";
@@ -122,7 +122,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
       {pane === "ai" && <AiSection />}
       {pane === "roles" && <RolesSection />}
       {pane === "connections" && <ConnectionsPane />}
-      {pane === "notifications" && PUSH_READY && <NotificationsSection onClose={close} />}
+      {pane === "notifications" && <NotificationsSection onClose={close} />}
       {pane === "permissions" && <AppPermissions />}
       {pane === "agents" && <AgentsSection onClose={close} />}
     </Fragment>
