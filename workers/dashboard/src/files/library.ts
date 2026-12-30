@@ -146,42 +146,48 @@ interface ListedDraft {
 /** The longest Browse shows no files for (Simon, Dec 24): what has answered by then shows, and Browse puts the rest after it. */
 const BROWSE_WAIT_MS = 400;
 
-/** How the apps here are listed: whether one's icon is on Home, and its row in Library. `read`: the lists that say where one is from. */
+/** How the apps here are listed: whether one's icon is on Home, its row in Library, and whether a draft was added as one of them. `read`: the lists that say where one is from. */
 function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<typeof otherLists>>["read"], drafts: Awaited<ReturnType<typeof listDevApps>> | undefined) {
-  const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
+  const installed = new Set(apps.map((a) => a.id));
+  const promoted = new Map(drafts?.map((d) => [d, promotedApp(d, installed)]));
+  const made = new Set(promoted.values());
   const listing = listedAs(read);
   const off = new Set(home.hidden);
   const slots = slotKeys(apps);
-  const on = (a: AppSummary) => !neverOnHome(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
+  const on = (a: AppSummary, never = neverOnHome(a)) => !never && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
     const listed = listing(a);
     const from = listed?.from ?? (made.has(a.id) ? "draft" : listed && a.source && FROM[a.source.kind]);
     return { ...(from ? { from } : {}), ...(listed ? { category: listed.category } : {}) };
   };
-  const row = (a: AppSummary): ListedApp => ({
-    key: APP + a.id,
-    did: a.bundleId,
-    name: a.name,
-    by: publisherLabel(a).text,
-    // The ✓ in `by` as Alto says it, not as a name might: Browse draws it.
-    ...(publisherLabel(a).check ? { verified: true as const } : {}),
-    ...(a.icon ? { icon: a.icon } : {}),
-    ...(a.description ? { description: a.description } : {}),
-    ...(a.version ? { version: a.version } : {}),
-    ...(a.bundleUrl ? { servedBy: new URL(a.bundleUrl).host } : {}),
-    source: sourceLabel(a),
-    ...fromOf(a),
-    added: a.addedAt,
-    // A file-based one opens on its start page, any other on its file or itself (whereAppOpens).
-    startPage: !!a.extension,
-    ...(on(a) ? { onHome: true as const } : neverOnHome(a) ? { tucked: true as const } : {}),
-    drop: "remove" as const,
-    ...(forkRefusal(a) ? {} : { forkable: true as const }),
-    ...(worksOutside(a) ? { noExport: true as const } : {}),
-    // An app at its own address has no build to read.
-    ...(a.remote ? {} : { sandbox: true as const }),
-  });
-  return { on, row };
+  const row = (a: AppSummary): ListedApp => {
+    const publisher = publisherLabel(a);
+    const never = neverOnHome(a);
+    return {
+      key: APP + a.id,
+      did: a.bundleId,
+      name: a.name,
+      by: publisher.text,
+      // The ✓ in `by` as Alto says it, not as a name might: Browse draws it.
+      ...(publisher.check ? { verified: true as const } : {}),
+      ...(a.icon ? { icon: a.icon } : {}),
+      ...(a.description ? { description: a.description } : {}),
+      ...(a.version ? { version: a.version } : {}),
+      ...(a.bundleUrl ? { servedBy: new URL(a.bundleUrl).host } : {}),
+      source: sourceLabel(a),
+      ...fromOf(a),
+      added: a.addedAt,
+      // A file-based one opens on its start page, any other on its file or itself (whereAppOpens).
+      startPage: !!a.extension,
+      ...(on(a, never) ? { onHome: true as const } : never ? { tucked: true as const } : {}),
+      drop: "remove" as const,
+      ...(forkRefusal(a) ? {} : { forkable: true as const }),
+      ...(worksOutside(a) ? { noExport: true as const } : {}),
+      // An app at its own address has no build to read.
+      ...(a.remote ? {} : { sandbox: true as const }),
+    };
+  };
+  return { on, row, promoted };
 }
 
 /**
@@ -258,7 +264,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
   const rows = appRows(apps, home, others?.read, drafts);
   const onHome = { onHome: true as const };
-  const elsewhere = others && othersOf(others.read, mine(apps), home);
+  const theirs = mine(apps);
+  const elsewhere = others && othersOf(others.read, theirs, home);
   // A file has its app's icon, also while that isn't here.
   const icons = new Map(elsewhere?.map((a) => [a.did, a.icon]));
   const pictured = await pictureOf();
@@ -302,7 +309,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
             name: d.name,
             ...(d.icon ? { icon: d.icon } : {}),
             edited: d.updatedAt,
-            ...(promotedApp(d, new Set(apps.map((a) => a.id))) ? { added: true as const } : {}),
+            ...(rows.promoted.get(d) ? { added: true as const } : {}),
           })),
         }
       : {}),
@@ -318,7 +325,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     ...(first ? { account: { name: first.label, host: first.host, ...(first.image ? { image: first.image } : {}) } } : account.status === "signed-out" ? { account: null } : {}),
     files: index.files.map((f) => ({ ...f, app: withIcon(f.app), ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
-    apps: mine(apps)
+    apps: theirs
       // Browse lists itself only while it is off Home: this is where it is put back.
       .filter((a) => !(isBrowseApp(a.bundleId) && rows.on(a)) && !removalOf(a.id))
       .map((a) => withIcon(rows.row(a))),
