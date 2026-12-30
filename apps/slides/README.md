@@ -24,6 +24,9 @@ as does a numbered list (`1. First`) or a footnote.
   (the whole deck, only over the revision they read), `add_slide` (by number, 1 first), `set_slide` and `remove_slide` (by
   number and the slide's own `rev` from `read`, so never another slide than the one they read), and `wait_for_events` for `changed`.
 
+A single-slide command refuses an edit that would change other slides. `open-fence` means a code block needs
+a closing fence. For `slide-mismatch`, check the slide breaks or edit the deck as a whole.
+
 Limits: the page merges each change it hears into what the person is typing, and saves the whole deck over the
 revision it merged; the LiveWorker refuses a stale one, and the page merges the newer deck and saves again. So an
 agent's change to another part of the deck stays; where both change the same part at once, the person's typing wins.

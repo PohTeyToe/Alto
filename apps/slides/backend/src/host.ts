@@ -139,8 +139,12 @@ function indexOf(slide: unknown, count: number): number {
  */
 function readsAs(next: string, slides: string[]): string {
   const got = split(next);
-  if (got.length === slides.length && got.every(({ text }, i) => text === slides[i])) return next;
+  const changed = slides.findIndex((text, i) => text !== got[i]?.text);
+  if (changed < 0 && got.length === slides.length) return next;
   if (!got.length) reject("A deck's first slide needs something on it.", "invalid");
+  if (got.length >= slides.length || !leftOpen(slides[changed]!)) {
+    return reject("This edit would change other slide text or slide breaks. Check the Markdown or write the whole deck.", "slide-mismatch");
+  }
   return reject("A code block in the deck isn't closed (``` or ~~~), so it would take in this change. Close it first (set_slide on its slide), then try again.", "open-fence");
 }
 
