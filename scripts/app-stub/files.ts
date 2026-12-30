@@ -6,7 +6,7 @@
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../../packages/sdk/src/index.ts";
 import type { FileUpload } from "../../packages/sdk/src/page/files.ts";
-import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, type SpendLimit } from "../../packages/ai/src/limits.ts";
+import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, parseLimit, type SpendLimit } from "../../packages/ai/src/limits.ts";
 import type { AppConnection, AppPermission, AppTool } from "alto-ui/app-info/says";
 
 
@@ -226,10 +226,11 @@ async function take({ upload, file, host, folder }: FileUpload) {
     const [, op, cap, of] = permission;
     await new Promise((r) => setTimeout(r, 300));
     const had = (permissions[of!] ??= []);
-    const limit = cap === "none" ? null : Number(cap);
-    if (op === "limit" && limit !== null && !(limit >= 0.01 && limit <= MAX_LIMIT)) throw new Error(`Enter an amount from $0.01 to $${MAX_LIMIT.toLocaleString("en-US")}.`);
-    if (op === "limit") permissions[of!] = had.map((p) => (p.spend ? { ...p, spend: { ...p.spend, ...limitChoice(limit) } } : p));
-    else if (op) permissions[of!] = had.map<AppPermission>((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
+    if (op === "limit") {
+      const limit = cap === "none" ? null : parseLimit(Number(cap));
+      if (limit === undefined) throw new Error(`Enter an amount from $0.01 to $${MAX_LIMIT.toLocaleString("en-US")}.`);
+      permissions[of!] = had.map((p) => (p.spend ? { ...p, spend: { ...p.spend, ...limitChoice(limit) } } : p));
+    } else if (op) permissions[of!] = had.map<AppPermission>((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
     return { permissions: permissions[of!] };
   }
   const update = /^updates:([^:]+):(.+)$/.exec(key);
