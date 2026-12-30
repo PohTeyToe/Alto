@@ -1,6 +1,6 @@
 // The Board module (`alto board …`) is the Board CLI's code: assistant-ui/board `packages/cli`, copied here at one
 // commit of the Board's main. This copies its src (but the tests, and the files each CLI has its own of: OWN), three of its
-// docs (DOCS) and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
+// docs (DOCS) and its README (as docs/board-cli.md), each naming its source, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
 // src/edition.ts (in the Board), and anything that differs goes there: each CLI keeps its own (this one's is Alto's,
 // with its top-level commands, OWN, and cmd()), never a copy of the other's in shared code. The Board's CI fails while the copy isn't its main's packages/cli (--check), and
@@ -38,12 +38,16 @@ function placeOf(path) {
   return undefined;
 }
 
-const header = (place, path, commit) =>
+const header = (place, path) =>
   place.endsWith(".md")
-    ? `<!-- A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm -C packages/cli sync:board. -->\n`
-    : `// A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm -C packages/cli sync:board.\n`;
+    ? `<!-- A copy of assistant-ui/board packages/cli/${path}: change it there, then pnpm -C packages/cli sync:board. -->\n`
+    : `// A copy of assistant-ui/board packages/cli/${path}: change it there, then pnpm -C packages/cli sync:board.\n`;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
-const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
+function writeChanged(path, text) {
+  if (existsSync(path) && readFileSync(path, "utf8") === text) return;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
 
 if (process.argv[2] === "--verify") {
   // The copy at a commit (the pre-push hook's; HEAD by default), read through git from the repo's root, as a hook's git
@@ -83,7 +87,7 @@ if (process.argv[2] === "--check") {
   walk(join(from, "docs"));
   want.set("docs/board-cli.md", { path: "README.md", text: readFileSync(join(from, "README.md"), "utf8") });
   const { files } = JSON.parse(readFileSync(MANIFEST, "utf8"));
-  const differ = [...want].filter(([place, { text }]) => !existsSync(join(cli, place)) || withoutHeader(readFileSync(join(cli, place), "utf8")) !== text).map(([, { path }]) => path);
+  const differ = [...want].filter(([place, { path, text }]) => !existsSync(join(cli, place)) || readFileSync(join(cli, place), "utf8") !== header(place, path) + text).map(([, { path }]) => path);
   const gone = Object.keys(files).filter((place) => !want.has(place));
   if (differ.length || gone.length) {
     console.error(
@@ -106,9 +110,13 @@ const paths = git("ls-tree", "-r", "--name-only", commit, "--", "packages/cli/sr
   .map((p) => p.slice("packages/cli/".length));
 
 // A copy may name only the docs copied beside it: another of the Board's is not here, so it needs its full URL.
+const copies = new Map();
 const missing = paths.flatMap((path) => {
-  if (!placeOf(path)) return [];
-  const named = git("show", `${commit}:packages/cli/${path}`).toString().match(/(?<![\w/])docs\/[\w-]+\.md(?!\]\(https:)/g) ?? [];
+  const place = placeOf(path);
+  if (!place) return [];
+  const body = git("show", `${commit}:packages/cli/${path}`).toString();
+  copies.set(place, header(place, path) + body);
+  const named = body.match(/(?<![\w/])docs\/[\w-]+\.md(?!\]\(https:)/g) ?? [];
   return [...new Set(named)].filter((doc) => !DOCS.has(doc)).map((doc) => `${path} names ${doc}`);
 });
 if (missing.length) {
@@ -118,15 +126,11 @@ if (missing.length) {
 
 const before = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")).files : {};
 const files = {};
-for (const path of paths) {
-  const place = placeOf(path);
-  if (!place) continue;
-  const text = header(place, path, commit) + git("show", `${commit}:packages/cli/${path}`).toString();
-  mkdirSync(dirname(join(cli, place)), { recursive: true });
-  writeFileSync(join(cli, place), text);
+for (const [place, text] of copies) {
+  writeChanged(join(cli, place), text);
   files[place] = sha256(text);
 }
 // A file the Board no longer has goes here too (but one this CLI now keeps of its own).
 for (const place of Object.keys(before)) if (!(place in files) && !OWN.has(place)) rmSync(join(cli, place), { force: true });
-writeFileSync(MANIFEST, `${JSON.stringify({ board: "assistant-ui/board packages/cli", commit, files }, null, 2)}\n`);
+writeChanged(MANIFEST, `${JSON.stringify({ board: "assistant-ui/board packages/cli", commit, files }, null, 2)}\n`);
 console.log(`The Board module copied from the Board ${commit.slice(0, 12)}: ${Object.keys(files).length} files.`);

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at 3d8c2cb693ff0de6fa4d9dd64e669d119bb1a0d3: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A board by its file's address (AUI-432). Alto gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional). The

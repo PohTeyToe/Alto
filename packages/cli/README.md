@@ -143,8 +143,7 @@ integration notes) and its README
 (`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
 Board CLI's, so in the Alto edition read it with these changes: the config folder is `~/.config/alto`
 (`ALTO_CONFIG_DIR`), updates come from the Alto site (above, Install; not npm), a session follows the attached boards
-from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
-Board commit it was copied at, and `board.json` has the commit and each file's SHA-256. Where the two CLIs differ (the
+from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each copy names its source path. `board.json` records the Board commit and each file's SHA-256. Where the two CLIs differ (the
 config folder, updates, every session following the boards, the agent inbox's Stop hold, the replay), the code asks
 `src/edition.ts`.
 
