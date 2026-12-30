@@ -15,13 +15,8 @@ import { installAddress } from "./prompt-looks";
  * from (not https) gets a notice saying so instead, with the address shown the same way.
  */
 function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
-  const answer = (install: boolean) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerUrlInstallPrompt(prompt.id, install);
-  };
+  const answer = (install: boolean) => answerUrlInstallPrompt(prompt.id, install);
   const who = prompt.asker === "agent" ? "An agent using Alto" : "A link";
   // A refused address may be long (a data: URL): its start is enough to know it.
   const shown = prompt.href.length > 300 ? `${prompt.href.slice(0, 300)}…` : prompt.href;
@@ -70,13 +65,8 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
  */
 function AddDialog({ prompt }: { prompt: AddPrompt }) {
   const { name, have, twin } = prompt;
-  const answered = useRef(false);
   const armed = useArmed();
-  const answer = (yes: boolean) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerAddPrompt(prompt.id, yes);
-  };
+  const answer = (yes: boolean) => answerAddPrompt(prompt.id, yes);
   const update = have?.kind === "update" ? have : undefined;
   return (
     <Dialog
@@ -141,13 +131,8 @@ function PressDialog({ prompt }: { prompt: PressPrompt }) {
  * asks again the next time the app opens.
  */
 function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
-  const answer = (allow: boolean) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerNetworkPrompt(prompt.id, allow);
-  };
+  const answer = (allow: boolean) => answerNetworkPrompt(prompt.id, allow);
   return (
     <Dialog
       onClose={() => answer(false)}

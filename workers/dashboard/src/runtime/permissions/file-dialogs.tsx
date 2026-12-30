@@ -199,13 +199,8 @@ function OtherFileDialog({ prompt }: { prompt: Extract<HomePrompt, { opens: stri
  *   file's app that the person made on this device (file-fork.ts; never an app that only says it is a fork).
  */
 function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
-  const answered = useRef(false);
   const armed = useArmed();
-  const answer = (allow: boolean) => {
-    if (answered.current) return;
-    answered.current = true;
-    answerOwnerPrompt(prompt.id, allow);
-  };
+  const answer = (allow: boolean) => answerOwnerPrompt(prompt.id, allow);
   const room = prompt.storage;
   return (
     <Dialog
