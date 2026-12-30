@@ -84,6 +84,7 @@ interface AltodOptions {
   log?: (line: string) => void;
 }
 
+export const DEFAULT_MAX_BOXES = 32;
 /** callMs: over the 25 seconds an agent's wait_for_events may take, as a call past it stops the file's box for everyone on it. */
 export const DEFAULT_LIMITS: BoxLimits = { callMs: 30_000, memoryMb: 384 };
 /** The cloud's cap on an RPC's body. */
@@ -156,7 +157,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const onAppLog = options.onLog ?? appLog.line;
   // Apart from what the app prints, which would hide why its schedules failed.
   const scheduleError = (id: string, line: string) => appLog.line(`schedule error in ${id}`, line);
-  const maxBoxes = options.maxBoxes ?? 32;
+  const maxBoxes = options.maxBoxes ?? DEFAULT_MAX_BOXES;
   const { dataDir } = options;
   const noOwner = new Error(
     `altod has no owner in ${dataDir}. Run: ${altodCommand("init", dataDir)}`,
