@@ -12,7 +12,7 @@ import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpe
 import { HOST_ID } from "../../../../cloud/agents/sessions/protocol";
 import { isConversation } from "../../../../cloud/agents/sessions/hidden";
 import { signHide, signResume, signStart, thisDevice, type ThisDevice } from "../../account/identity/device-key";
-import type { Hello, HostSessionView, HostView } from "../../../../cloud/agents/sessions/agentbase";
+import type { HostSessionView, HostView as AgentbaseHostView } from "../../../../cloud/agents/sessions/agentbase";
 import { appOn, resumeAsSent, startAsSent, type EndedWhy, type HostResume, type HostStart } from "../../../../cloud/agents/sessions/protocol";
 import { ShellError } from "../../platform/telemetry/shell-error";
 
@@ -288,8 +288,7 @@ export const disconnectAgent = async (where: Where, id: string, grant: string) =
 /** Lets a CLI's sign-in on a personal host use this session, or takes that back: its agents there are disconnected. */
 export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE", asked: "closing" })).session;
 
-export type { HostSessionView };
-export type AgentbaseHostView = Omit<HostView, "hello"> & { hello?: Omit<Hello, "assistant"> };
+export type { AgentbaseHostView, HostSessionView };
 
 /** One chunk of a session's agent log, as the host sent it: a log's bytes from `offset`, or a tool's whole output. */
 export interface TraceRow {
