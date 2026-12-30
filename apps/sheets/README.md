@@ -72,6 +72,8 @@ Functions include `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `SUMIF`, `COUNTIF`, `
 
 `SUM` and `SUMIF` can add up amounts that cancel even if a subtotal is too large. `=SUM(1e308,1e308,1,-1e308,-1e308)` gives `1`. With the same numbers, `AVERAGE` gives `0.2` and `NPV` at a zero rate gives `1`. `=AVERAGE(1e308,1e308)` gives `1e308` even though the sum is too large to show.
 
+Sheets skips the rounding correction when an addition is exact. In `=SUM(1e308,1e308,1e16,1,-1e16,-1e308,-1e308)`, the correction itself would round away the `1` when adding it to `1e16`. Sheets keeps that remainder, so the result is `1` after the larger amounts cancel.
+
 Text comparisons ignore case, including in `SUMIF` and `COUNTIF`. With `5 µg` (micro sign) in A1 and `5 μg` (Greek mu) in A2, `=A1=A2` gives `TRUE` and `=COUNTIF(A1:A2,A1)` gives `2`. Each cell keeps its original spelling.
 
 `SUMIF` and `COUNTIF` take a criterion of up to 255 characters. It is either a value (`5`, `"done"`, `TRUE`) or text that starts with `=`, `<>`, `<`, `>`, `<=` or `>=` (`">10"`, `"<>done"`). `*` matches any characters, `?` matches one, and `~*` and `~?` match the characters themselves. `""` matches empty cells and `"<>"` matches the rest. `=SUMIF(A2:A9,"Tea*",B2:B9)` adds the B values on rows whose A starts with Tea.

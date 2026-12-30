@@ -1469,7 +1469,10 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
 const SUM_SCALE = 2 ** Math.ceil(Math.log2(MAX_WORK + ARITY.SUM[1]));
 const additionError = (a: number, b: number, sum: number) => Math.abs(a) >= Math.abs(b) ? a - sum + b : b - sum + a;
 
-/** Neumaier summation keeps small amounts that would be rounded away before larger ones cancel. */
+/**
+ * Neumaier summation saves amounts lost to rounding. The correction can itself
+ * lose a small amount, so keep that too in case the larger amounts cancel.
+ */
 class Sum {
   #sum = 0;
   #correction = 0;
@@ -1479,12 +1482,13 @@ class Sum {
     const n = amount / SUM_SCALE;
     const s = this.#sum;
     const next = s + n;
+    this.#sum = next;
     // Keep the correction in the original units, including any part too small to scale.
     const error = additionError(s, n, next) * SUM_SCALE + (amount - n * SUM_SCALE);
+    if (error === 0) return;
     const corrected = this.#correction + error;
     this.#rest += additionError(this.#correction, error, corrected);
     this.#correction = corrected;
-    this.#sum = next;
   }
 
   /** Discount the subtotal and its rounding errors by one period, without raising the rate to a large power. */
