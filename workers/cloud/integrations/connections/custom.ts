@@ -32,7 +32,7 @@ import {
   type ConnectionResult,
   type ConnectionUse,
   type CustomSummary,
-  type RefusalCode,
+  type Refused,
   type StreamedResult,
   type Tokens,
 } from "./connections";
@@ -86,8 +86,6 @@ export interface CustomInput {
   url: string;
   label?: string;
 }
-
-type Refused = { refused: RefusalCode; message: string };
 
 /** A custom connection's own row: "custom-row:<id>". */
 export const CUSTOM_ROW = "custom-row:";
