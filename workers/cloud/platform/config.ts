@@ -13,11 +13,11 @@ export interface Env extends SealingEnv {
    */
   BUNDLES: R2BucketLike;
   /** The shell's timings (shellTimings), per person. */
-  TIMINGS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  TIMINGS_LIMIT?: RateLimitBinding;
   /** Share links asked about and joined by (app-entry.ts), per address. */
-  LINKS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  LINKS_LIMIT?: RateLimitBinding;
   /** Handles looked up and tried to take (directory.ts), per person. */
-  HANDLES_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  HANDLES_LIMIT?: RateLimitBinding;
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */
@@ -57,10 +57,10 @@ export interface Env extends SealingEnv {
   /** This deploy of the cloud, by Cloudflare's id for it: another one after each deploy. */
   VERSION?: { id: string };
   /** Calls of one guest a minute, before any object: at their drafts, and for their list, tokens and drafts (guest.ts). */
-  GUEST_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  GUEST_SHELL_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  GUEST_LIMIT?: RateLimitBinding;
+  GUEST_SHELL_LIMIT?: RateLimitBinding;
   /** New guests' drafts an address asks for a minute, before any object (guest.ts). */
-  GUEST_NEW_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  GUEST_NEW_LIMIT?: RateLimitBinding;
   /** "1": people without an account may make drafts (guest.ts). Anything else: no new ones, and those there are go on. */
   ALTO_GUEST_DRAFTS?: string;
   /** A secret, set only while drafts are tried on the live cloud before they are switched on: a create that brings it is let in (guest.ts). Once they are on it does nothing. */
@@ -80,6 +80,10 @@ export interface Env extends SealingEnv {
   ALTO_DISCORD_CLIENT_ID?: string;
   ALTO_DISCORD_CLIENT_SECRET?: string;
   ALTO_DISCORD_BOT_TOKEN?: string;
+}
+
+export interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 /** The little of R2 the blob store and the bundles sent in parts use. */

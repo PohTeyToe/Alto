@@ -9,6 +9,7 @@
 //
 // Every address that is nothing answers alike, whatever the reason, so nobody learns here which handles exist (a first
 // handle comes from its person's email).
+import type { RateLimitBinding } from "../cloud/platform/config";
 import type { TownEntry } from "../cloud/town";
 import { ipKey } from "../cloud/ip-key";
 import { isTownName, parseTownPath, TOWN, townPage, type TownPath } from "../cloud/town-did";
@@ -16,7 +17,7 @@ import { appPage, nothingPage, personPage, STYLE } from "./pages";
 
 interface Env {
   TOWN: Pick<TownEntry, "page" | "file">;
-  READ_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  READ_LIMIT: RateLimitBinding;
 }
 
 /**
