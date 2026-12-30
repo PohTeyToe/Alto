@@ -54,7 +54,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inHead, linkManifest, manifestPath } from "../../../app-bundle/src/swbn/boot-manifest.ts";
 import { ApiUses, scriptLanguage, type Uncommented } from "../build/apis.ts";
-import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../build/default-manifest.ts";
+import { SERVER_BANNER, SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../build/default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
 
@@ -450,7 +450,7 @@ async function writeApp(
       jsx: "automatic",
       outfile: join(out, SERVER_MAIN),
       tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
-      banner: { js: `globalThis.process??={env:{NODE_ENV:"production"}};` },
+      banner: { js: SERVER_BANNER },
       define: { ...define, "process.env.NODE_ENV": '"production"' },
       plugins: [nextShims, generative(projectDir)],
       logLevel: "warning",

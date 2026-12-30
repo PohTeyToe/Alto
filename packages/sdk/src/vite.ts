@@ -18,15 +18,15 @@
 // bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the Alto APIs the app's
 // code calls in the manifest's alto.apis. Imports carry .ts so Node can run this file
 // with type stripping.
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../app-bundle/src/swbn/manifest.ts";
 import { ApiUses } from "./build/apis.ts";
 import { uncommented } from "./build/apis-gate.ts";
 import { bundleBackend } from "./build/backend-build.ts";
-import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./build/default-manifest.ts";
+import { SERVER_BANNER, SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./build/default-manifest.ts";
 import { pack } from "./pack.ts";
 import { startupInput } from "./build/startup.ts";
 
@@ -199,27 +199,19 @@ export function alto({ out, manifest: writeManifest = true, server }: AltoPlugin
  * app's page runs that file, and a page has no `process`: the first line makes one there, and leaves the cloud's alone.
  */
 async function buildServer(config: ResolvedConfig, server: { main: string; routes: string[] }, outDir: string): Promise<void> {
-  const { build } = await import("vite");
   const entry = resolve(config.root, server.main);
   if (!existsSync(entry)) throw new Error(`alto(): server.main ${server.main} doesn't exist (it is relative to the Vite root, ${config.root}).`);
-  const file = join(outDir, SERVER_MAIN);
-  mkdirSync(dirname(file), { recursive: true });
-  await build({
-    configFile: false,
+  await bundleBackend({
     root: config.root,
+    entry,
+    outDir,
+    fileName: SERVER_MAIN,
+    banner: SERVER_BANNER,
+    external: [],
     mode: config.mode,
-    logLevel: "warn",
-    resolve: { alias: config.resolve.alias },
-    define: { "process.env.NODE_ENV": JSON.stringify("production"), ...config.define },
-    publicDir: false,
-    build: {
-      outDir: dirname(file),
-      emptyOutDir: false,
-      copyPublicDir: false,
-      minify: config.build.minify,
-      lib: { entry, formats: ["es"], fileName: () => "server.js" },
-      rolldownOptions: { output: { codeSplitting: false, banner: `globalThis.process??={env:{NODE_ENV:"production"}};` } },
-    },
+    alias: config.resolve.alias,
+    define: config.define,
+    minify: config.build.minify,
   });
   const manifestFile = linkedManifest(outDir);
   if (!manifestFile) throw new Error("alto(): an app with a server needs a web app manifest, to declare it in.");
