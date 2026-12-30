@@ -7,9 +7,10 @@ type Value = number | [number, number];
 
 /**
  * A number, or two for a range, to drag along a track that has its name and value in it. `format`: how a value reads.
- * `ticks`: a mark at each step. `bare`: only the track, where the words beside it name it. `vertical`: it goes up, its name under it.
+ * `onEnd`: every change ends with one, a drag, a tap or a key: `done`, to save it, or not, when the browser took the touch
+ * away to scroll and the value is what it was; whatever was shown for the drag goes on either. `ticks`: a mark at each step. `bare`: only the track, where the words beside it name it. `vertical`: it goes up, its name under it.
  */
-export function Scrubber<V extends Value>({ label, value, onChange, onDone, min = 0, max = 100, step = 1, format = String, ticks, bare, vertical, disabled }: { label: string; value: V; onChange: (value: V) => void; onDone?: (value: V) => void; min?: number; max?: number; step?: number; format?: (value: number) => string; ticks?: boolean; bare?: boolean; vertical?: boolean; disabled?: boolean }) {
+export function Scrubber<V extends Value>({ label, value, onChange, onEnd, min = 0, max = 100, step = 1, format = String, ticks, bare, vertical, disabled }: { label: string; value: V; onChange: (value: V) => void; onEnd?: (value: V, done: boolean) => void; min?: number; max?: number; step?: number; format?: (value: number) => string; ticks?: boolean; bare?: boolean; vertical?: boolean; disabled?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   /**
    * A finger on the slider, and the value as it came down (`from`). It may go on to scroll the page: the browser then
@@ -60,7 +61,7 @@ export function Scrubber<V extends Value>({ label, value, onChange, onDone, min 
           onChange(to as V);
         }
       }}
-      onValueCommit={(to) => press.current?.held || over.current || onDone?.(to as V)}
+      onValueCommit={(to) => press.current?.held || over.current || onEnd?.(to as V, true)}
       min={min}
       max={max}
       step={step}
@@ -91,13 +92,15 @@ export function Scrubber<V extends Value>({ label, value, onChange, onDone, min 
         answered();
         if (p.to === undefined) return;
         onChange(p.to);
-        onDone?.(p.to);
+        onEnd?.(p.to, true);
       }}
       onPointerCancel={(e) => {
         const p = lift(e.pointerId);
         if (!p) return;
         answered();
-        if (p.changed) onChange(p.from);
+        if (!p.changed) return;
+        onChange(p.from);
+        onEnd?.(p.from, false);
       }}
     >
       <SliderControl className="scrubber-control">
