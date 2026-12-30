@@ -8,9 +8,9 @@
 // Every app builds with React and Tailwind v4, so one that imports alto-ui (its
 // components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, join, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, parseAst, type Plugin } from "vite";
@@ -46,7 +46,7 @@ type Csp = Record<string, string | undefined>;
  */
 const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-uri": "'none'" };
 
-export function staticApp(root: string, port: number, { backend, startup = [], csp = {} }: { backend?: string; startup?: string[]; csp?: Csp } = {}) {
+export function staticApp(root: string, port: number, { startup = [], csp = {} }: { startup?: string[]; csp?: Csp } = {}) {
   const name = basename(root);
   const env = (key: string) => process.env[`ALTO_${name.toUpperCase()}_${key}`];
   const outDir = resolve(root, "dist");
@@ -82,12 +82,11 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
   const dependencies = dependencyList(root, outDir);
 
   /** The app's LiveWorker, which runs in the cloud: backend.js. */
-  const entry = backend ?? (Object.keys(readManifest().alto.actors ?? {}).length ? backendEntry(root) ?? "backend" : undefined);
-  function backendModule(backend: string): Plugin {
+  const entry = Object.keys(readManifest().alto.actors ?? {}).length ? backendEntry(root) : undefined;
+  function backendModule(entry: string): Plugin {
     const fileName = "backend.js";
     return afterBuild(`${name}-${fileName}`, async () => {
-      const path = resolve(root, backend);
-      await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: inBackendPackage, plugins: [dependencies.plugin()] });
+      await bundleBackend({ root, entry, outDir, fileName, shimIn: inBackendPackage, plugins: [dependencies.plugin()] });
       const uses = new ApiUses(root, uncommented);
       await uses.scanBuilt(outDir, fileName, "actor");
       uses.check(check.manifest, check.listed());

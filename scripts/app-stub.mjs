@@ -74,7 +74,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   if (Object.hasOwn(manifest, "appos")) throw new Error(`apps/${app}/manifest.json: rename the manifest key "appos" to "alto".`);
   // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.alto.actors ?? {});
-  const entry = backendEntry(root);
+  const entry = className && backendEntry(root);
 
   // __altoRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
   let noMethod;
