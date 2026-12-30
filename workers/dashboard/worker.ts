@@ -29,7 +29,7 @@ import { miniAt } from "./src/mini/apps";
 import { parseMintPath } from "../cloud/apps/publishing/mint-core";
 import { leaving } from "../cloud/platform/bodies";
 import { withoutCookies } from "../cloud/identity/auth/cookies";
-import { parseGitAddress } from "./src/lib/address";
+import { parseGitAddress } from "../../packages/protocol/src/address";
 import { parseResourcePath } from "../cloud/identity/oauth/oauth";
 import { sessionOfPath } from "../cloud/agents/sessions/protocol";
 import { GUEST_REPORTS } from "../../packages/protocol/src/error-reports";

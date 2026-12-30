@@ -43,7 +43,7 @@ import { reportMessage } from "../../../packages/protocol/src/error-reports";
 import { dbcrReturn } from "./runtime/dbat/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
-import type { PageName } from "./shell/pages";
+import type { PageName } from "../../../packages/protocol/src/shell-pages";
 import { STORE_PATH } from "./shell/tabs/tab-ids";
 import { ownPage } from "./mini/apps";
 import { KEY_PATH } from "./account/key-ask";

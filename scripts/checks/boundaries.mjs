@@ -10,7 +10,7 @@ const cloud = "workers/cloud";
 const dashboard = "workers/dashboard";
 const shellBoundary = [cloud, dashboard, "workers/sandbox", "workers/town", "packages/altod", "packages/sdk", "packages/shell"];
 const outsideShell = (file) => shellBoundary.some((dir) => dir !== dashboard && file.startsWith(dir + "/"));
-const shellKept = /^workers\/dashboard\/(?:app-moves|store|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|lib\/(?:address|handles)|platform\/telemetry\/timings))$/;
+const shellKept = /^workers\/dashboard\/(?:app-moves|store|team-apps|src\/(?:apps\/install\/heritage|files\/livefile\/protocol|platform\/telemetry\/timings))$/;
 const appModule = /^apps\/([^/]+)\/(src|backend|shared)(?:\/|$)/;
 
 function targetOf(file, spec) {

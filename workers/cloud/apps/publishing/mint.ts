@@ -19,7 +19,7 @@ import { platformFields } from "../../../../packages/app-bundle/src/swbn/platfor
 import { bundleMcpListingError } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
-import { cleanHandle, HandleError } from "../../../dashboard/src/lib/handles";
+import { cleanHandle, HandleError } from "../../../../packages/protocol/src/handles";
 
 export interface MintEnv extends SealingEnv {
   /** Alto's shell origins (platform/config.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */

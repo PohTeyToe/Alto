@@ -11,7 +11,7 @@
 // sign-in, and memberNow checks the email again against today's extra members. It is never shown, sent, or reached
 // from a handle. Pure over a Durable Object's SQL (one Directory for the host, directory.ts).
 import type { Sql } from "../../files/drive/tree";
-import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../../../dashboard/src/lib/handles";
+import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../../../../packages/protocol/src/handles";
 import { isKeptBack, namesOf, plainName } from "./public-names";
 import { isConfirmed, isMember } from "../../../dashboard/store";
 import { sha256Sync } from "../../../../packages/app-bundle/src/swbn/sha256";

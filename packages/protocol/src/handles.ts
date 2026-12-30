@@ -1,7 +1,4 @@
-// Handles: what one is, which are reserved, and the one an email suggests. Pure;
-// the cloud's Directory (workers/cloud/identity/accounts/handles.ts) and the shell (a file's address, src/pages/path-open.tsx) share it.
-
-import { PAGE_NAMES } from "../shell/pages.ts";
+import { PAGE_NAMES } from "./shell-pages.ts";
 
 export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])$/;
 

@@ -6,7 +6,7 @@ import type { CloudExports } from "../../platform/rpc";
 import { errorKind, twice } from "../../agents/sessions/agentbase";
 import { appStore, didBatch, keptDid } from "../../identity/did/did-alias";
 import { ROOT, type DriveFile } from "./tree";
-import { addressPath } from "../../../dashboard/src/lib/address";
+import { addressPath } from "../../../../packages/protocol/src/address";
 import { bundleUrl } from "../../../../packages/protocol/src/bundle-url";
 import { log } from "../../platform/log";
 

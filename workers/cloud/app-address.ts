@@ -6,7 +6,7 @@ import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } 
 import { toRunner } from "./runtime/runner/runner-reset";
 import { readRequestCapped } from "./platform/bodies";
 import { fileAt } from "./files/drive/tree";
-import { parseGitAddress } from "../dashboard/src/lib/address";
+import { parseGitAddress } from "../../packages/protocol/src/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./identity/auth/signed-url";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken } from "./identity/auth/token";
 import { NO_STORE, fail } from "./answers";

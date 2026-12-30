@@ -20,8 +20,8 @@
 // cancel opens one that isn't rewound.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { parseLiveWorkerId } from "../../../../packages/protocol/src/live-workers";
-import { typedSegments } from "../../../dashboard/src/lib/address";
-import { cleanHandle } from "../../../dashboard/src/lib/handles";
+import { typedSegments } from "../../../../packages/protocol/src/address";
+import { cleanHandle } from "../../../../packages/protocol/src/handles";
 import { appRunner, storageDid, type StorageDid } from "../did/did-alias";
 import type { Deployed } from "../../apps/deployment/deploy";
 import { fileAt } from "../../files/drive/tree";

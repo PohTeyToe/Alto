@@ -33,7 +33,7 @@ import { ROOT, fileAtAddress, filesOnceAt } from "./files/drive/tree";
 import { filePeople } from "./files/drive/people";
 import { filesAsTheyCome, listFiles } from "./files/drive/list";
 import { homeWrites } from "./files/drive/home-layout";
-import { cleanHandle } from "../dashboard/src/lib/handles";
+import { cleanHandle } from "../../packages/protocol/src/handles";
 import { errorReports, perfReports, shellTimings } from "./platform/reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./identity/auth/token";
 import { DBAT_TOKEN_S, closeBroker, cloudDbatStore, mintDbatToken, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./identity/auth/dbat";
