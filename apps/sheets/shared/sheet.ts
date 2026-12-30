@@ -1493,15 +1493,22 @@ class Sum {
   }
 }
 
-/** What `payments`, one a period, are worth at `rate` a period, the first of them now; and how fast that changes with the rate. */
-function worth(payments: number[], rate: number): [number, number] {
+/** The value of the payments starting now, its slope for IRR, and the scale still to put back for NPV. */
+function worth(payments: number[], rate: number, npvScale?: number): [number, number, number] {
   const x = 1 / (1 + rate);
-  let [sum, slope] = [0, 0];
+  let [sum, slope, scale] = [0, 0, 1];
   for (let i = payments.length - 1; i >= 0; i--) {
-    slope = slope * x + sum;
-    sum = sum * x + payments[i]!;
+    if (npvScale === undefined) slope = slope * x + sum;
+    const payment = payments[i]!;
+    const next = sum * x + payment / scale;
+    // A subtotal can overflow before payments cancel. Scaling the whole series can round a tiny payment to zero.
+    if (npvScale && scale === 1 && !Number.isFinite(next)) {
+      scale = npvScale;
+      sum = (sum / scale) * x + payment / scale;
+    } else sum = next;
+    if (scale > 1 && Number.isFinite(sum * scale)) [sum, scale] = [sum * scale, 1];
   }
-  return [sum, -slope * x * x];
+  return [sum, -slope * x * x, scale];
 }
 
 /** Whether `payments` really are worth nothing at `rate`: what is left of them is only the rounding of their sum (`left`, as a part of it). */
@@ -1870,21 +1877,9 @@ function call(name: string, args: Node[], run: Run): Value {
         for (const payment of payments) sum.add(payment);
         return sum.value;
       }
-      const factor = 1 + rate;
-      const x = 1 / factor;
-      let [sum, scale] = [0, 1];
-      for (let i = payments.length - 1; i >= 0; i--) {
-        const payment = payments[i]!;
-        const next = sum * x + payment / scale;
-        // A subtotal can overflow before payments cancel. Scale only while it doesn't fit, so tiny payments survive.
-        if (scale === 1 && !Number.isFinite(next)) {
-          scale = 2 ** Math.ceil(Math.log2(payments.length));
-          sum = (sum / scale) * x + payment / scale;
-        } else sum = next;
-        if (scale > 1 && Number.isFinite(sum * scale)) [sum, scale] = [sum * scale, 1];
-      }
-      // The first payment is a period from now.
-      return (sum / factor) * scale;
+      // The first payment is a period from now. Leave room for all the payments with one power of two.
+      const [sum, , scale] = worth(payments, rate, 2 ** Math.ceil(Math.log2(payments.length)));
+      return (sum / (1 + rate)) * scale;
     }
     case "IRR": {
       const payments = numbers(args.slice(0, 1), run, true);
