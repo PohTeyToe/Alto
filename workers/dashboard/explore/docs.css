@@ -451,6 +451,8 @@
   font: var(--text-ui);
 }
 .ex-doc .ex-download {
+  position: relative;
+  box-sizing: border-box;
   margin-top: 16px;
   min-height: 38px;
   padding: 8px 14px;
@@ -458,6 +460,12 @@
   background: var(--solid);
   color: var(--on-solid);
   font: var(--text-ui-strong);
+}
+/* Keep the tap target 44px tall. */
+.ex-download::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
 }
 .ex-doc .ex-download:hover {
   background: var(--ink-secondary);
