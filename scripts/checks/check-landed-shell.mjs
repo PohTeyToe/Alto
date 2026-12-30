@@ -88,7 +88,8 @@ async function look() {
     for (const text of open(SHUT)) if (await git("merge-base", "--is-ancestor", text.slice(SHUT.length).split(" ")[0], sha).then(() => true, () => false)) over([text]);
   } catch (e) {
     const why = words(e);
-    // Its own word for a tab that doesn't open; anything else (it crashed, it was killed) is a look that didn't come off.
+    // Its own word for a shell that opens no app's tab; anything else is a look that didn't come off (it crashed, it was
+    // killed) or that found another's fault (a host away, the app's own release): nothing to take back.
     if (e.code !== 3) return blind(why, !/didn't answer/.test(why));
     over(open(BLIND));
     tell(`\n${"!".repeat(72)}\nland: ${short} is on main, and no app's tab opens in its shell:\n${why}\nThis takes it back:\n  ${await takeBack()}\n${"!".repeat(72)}`);
