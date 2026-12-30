@@ -105,6 +105,9 @@ const end = () => {
 };
 /** The open's wait till `now`, or undefined when it wasn't the person's. */
 const waited = (o: NonNullable<typeof open>, now: number) => (away(o.start, now) || now - o.last > GAP_MS || Math.abs(drift() - o.drift) > 1000 ? undefined : now - o.start);
+/** What an app's content counts as: an open's from the press, a load's from the navigation (no press started it), as open-load is apart from open. */
+const contentWhat = (o: { start: number }, listed: boolean, came: boolean): What =>
+  o.start ? (listed ? (came ? "list-complete" : "list-pending") : came ? "open-content" : "content-pending") : listed ? (came ? "load-list" : "load-list-pending") : came ? "load-content" : "load-content-pending";
 /** The wait for a shown app's content ends at `now`: what is still to come counts as pending, for as long as they waited. */
 const pending = (now: number, reason: "left" | "timeout" | "failed") => {
   if (!open?.awaits) return;
@@ -112,7 +115,7 @@ const pending = (now: number, reason: "left" | "timeout" | "failed") => {
   const ms = waited(open, now);
   if (ms !== undefined) {
     for (const part of expected(place, stages)) {
-      if (!stages[part]) rows.add(part === "listed" ? "list-pending" : "content-pending", place, reason, ms);
+      if (!stages[part]) rows.add(contentWhat(open, part === "listed", false), place, reason, ms);
     }
   }
   end();
@@ -199,7 +202,7 @@ export function contentShown(stages: OpenStages, content: FirstContent) {
   if (!open?.awaits || open.awaits.stages !== stages || open.where !== here()) return;
   const ms = waited(open, now);
   if (ms === undefined) return end();
-  rows.add(content === "listed" ? "list-complete" : "open-content", open.awaits.place, content, ms);
+  rows.add(contentWhat(open, content === "listed", true), open.awaits.place, content, ms);
   if (expected(open.awaits.place, stages).every((part) => stages[part])) end();
 }
 
@@ -239,8 +242,8 @@ export function shown(where: string, app?: { did: string; ready: number; stages:
       span("open-prepare", record, prepared);
       span("open-frame", launch, app.ready);
       if (place.startsWith("app:")) {
-        if (app.stages.content) rows.add("open-content", place, app.stages.content, ms);
-        if (app.stages.listed) rows.add("list-complete", place, "listed", ms);
+        if (app.stages.content) rows.add(contentWhat(o, false, true), place, app.stages.content, ms);
+        if (app.stages.listed) rows.add(contentWhat(o, true, true), place, "listed", ms);
         if (expected(place, app.stages).every((part) => app.stages[part])) return;
         o.awaits = { stages: app.stages, place, till: performance.now() + CONTENT_MS };
         beats();
