@@ -33,7 +33,6 @@ import { CloudError } from "../../platform/cloud/request";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./session-client";
 import { findLiveWorkerLiveFile } from "../../files/livefile/records";
 import { liveFileTitle } from "../../files/livefile/names";
-import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "../../runtime/permissions/prompt-queue";
 import { firstPartyDids } from "../../../app-moves";
 import { shownName } from "../../../../../packages/protocol/src/shown-name";
@@ -337,6 +336,7 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       const open = view?.files.find((f) => isFile(f, file));
       // What stays open on the person's other server they are told, and the app isn't. Its answer doesn't wait for them.
       if (view && open) {
+        const { closeFile, tellLeft } = await import("./session-pair");
         const { left, no } = await closeFile(undefined, view.id, open);
         setTimeout(() => tellLeft(left));
         if (no) throw no;
