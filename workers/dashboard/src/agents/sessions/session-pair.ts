@@ -72,7 +72,7 @@ const goTogether = (a: Placed, b: Placed) =>
  * The session that goes with this one, as it is now; null: none (or it ended, or doesn't say the same). Throws when its
  * server doesn't answer, or the pair is another account's (OTHER_ACCOUNT): neither means there is none.
  */
-export async function otherOf(of: Placed): Promise<Placed | null> {
+async function otherOf(of: Placed): Promise<Placed | null> {
   const { pair } = of.session;
   if (!pair) return null;
   const where = whereOf(pair.host);
@@ -195,7 +195,7 @@ export async function openBeside(of: Placed, lw: string, files: ToOpen[], joins?
 }
 
 /** The session that goes with `of`, before a change that has to reach both. An error: it can't be read. */
-export const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: string })> =>
+const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: string })> =>
   of.session.pair && of.session.ended === undefined ? otherOf(of).catch((e: Error) => e) : Promise.resolve(null);
 
 /**

@@ -502,7 +502,7 @@ interface ListedTool {
   does?: "reads" | "destroys";
 }
 /** The tools and events the app's build lists (alto.mcpListing): none for an app that serves none. Read from the build, so it starts no file. `unlisted`: it serves tools, and its build doesn't say which. */
-export async function toolsOf(key: string): Promise<{ tools: ListedTool[]; events: { name: string; description?: string }[]; unlisted?: true; startPage?: boolean }> {
+async function toolsOf(key: string): Promise<{ tools: ListedTool[]; events: { name: string; description?: string }[]; unlisted?: true; startPage?: boolean }> {
   const other = key.startsWith(OTHER) ? await otherSays(key) : undefined;
   const app = key.startsWith(APP) ? await getApp(key.slice(APP.length)) : undefined;
   const listing = other ? other.listing : app && (await builtListing(app));
@@ -521,7 +521,7 @@ export async function toolsOf(key: string): Promise<{ tools: ListedTool[]; event
 }
 
 /** What Browse's Info panel opens for an app's updates, before what is to be done, a colon and the app's key: "read", "check", "install", a mode to install them by, "channel=" and a channel's name, or "feed=" and a custom feed's URL, each URI-encoded. `updates` in alto.files.all() says this shell has it. */
-export const UPDATES = "updates:";
+const UPDATES = "updates:";
 /** How an app gets its updates, as App info shows it. */
 interface ListedUpdates {
   /** Undefined for an app that follows no feed: nothing else is said of it but `address`. */
@@ -543,7 +543,7 @@ interface ListedUpdates {
   channels?: string[];
 }
 /** Does what Browse's Info panel asks, then says how the app's updates stand. */
-export async function updatesOf(asked: string): Promise<{ updates: ListedUpdates }> {
+async function updatesOf(asked: string): Promise<{ updates: ListedUpdates }> {
   const [, op, key] = /^(read|check|install|auto|ask|off|(?:channel|feed)=[^:]+):(.+)$/.exec(asked) ?? [];
   const id = key?.startsWith(APP) ? key.slice(APP.length) : undefined;
   if (!op || !id || !(await getApp(id))) throw new CloudError("no-app", "That app is gone.");
@@ -614,7 +614,7 @@ async function asksOf(key: string): Promise<Pick<InstalledApp, "bundleId" | "api
   return { bundleId: key.slice(OTHER.length), apis, permissions, connections, network };
 }
 /** Takes one back, or sets the AI limit, where that is asked, then says what the app may use: what its manifest names, and what it was ever answered. */
-export async function permissionsOf(asked: string, pressed: boolean): Promise<{ permissions: ListedPermission[] }> {
+async function permissionsOf(asked: string, pressed: boolean): Promise<{ permissions: ListedPermission[] }> {
   const [, op, cap, key = ""] = /^(?:read|brief|(off|ask|limit)=([^:]+)):(.+)$/.exec(asked) ?? [];
   const app = op ? await listedApp(key) : await asksOf(key);
   const did = app.bundleId;
@@ -648,7 +648,7 @@ export async function permissionsOf(asked: string, pressed: boolean): Promise<{ 
 }
 
 /** What Browse's Info panel opens for what an app connects to, before the app's key. */
-export const CONNECTIONS = "connections:";
+const CONNECTIONS = "connections:";
 /** Something outside itself that an app uses, as Browse shows it. */
 interface ListedConnection {
   kind: "app" | "github" | "atproto" | "server" | "site";
@@ -660,7 +660,7 @@ interface ListedConnection {
   icon?: string;
 }
 /** The other apps it uses, as far as this device saw or the person chose, then the accounts, servers and websites its manifest names. */
-export async function connectionsOf(key: string): Promise<{ connections: ListedConnection[] }> {
+async function connectionsOf(key: string): Promise<{ connections: ListedConnection[] }> {
   const app = await asksOf(key);
   const [apps, roles, cloud, pictured] = await Promise.all([listApps(), loadRoles(), loadCloudConnections(), pictureOf()]);
   // Null is nobody's account signed out, and one that can't be read otherwise.
@@ -690,9 +690,9 @@ export async function connectionsOf(key: string): Promise<{ connections: ListedC
 }
 
 /** What Browse's Info panel opens for what an app is built with, before the app's key. */
-export const DEPENDENCIES = "dependencies:";
+const DEPENDENCIES = "dependencies:";
 /** The packages the app's build lists. None said for a build with no list. */
-export async function dependenciesOf(key: string): Promise<{ dependencies?: Dependency[] }> {
+async function dependenciesOf(key: string): Promise<{ dependencies?: Dependency[] }> {
   const app = key.startsWith(OTHER) ? { ...(await otherBuild(key)), remote: undefined } : await listedApp(key);
   const text = app.remote ? undefined : await appFileText(app, `/${DEPENDENCIES_PATH}`);
   const dependencies = text === undefined ? undefined : parseDependencies(text);
@@ -700,8 +700,8 @@ export async function dependenciesOf(key: string): Promise<{ dependencies?: Depe
 }
 
 /** What Browse's Sandbox opens, before the app's key: whether there is a copy to try, and the files of its build. `sandbox` on an app in alto.files.all() says it has one. */
-export const SANDBOX = "sandbox:";
-export const CODE = "code:";
+const SANDBOX = "sandbox:";
+const CODE = "code:";
 /** What says how it is tried: its record here, or for one that isn't here its build's manifest. */
 async function triedOf(key: string): Promise<Tried> {
   if (!key.startsWith(OTHER)) return listedApp(key);
@@ -709,13 +709,13 @@ async function triedOf(key: string): Promise<Tried> {
   return { bundleId: key.slice(OTHER.length), remote: undefined, movesIn: manifest?.movesIn, placement: manifest?.placement, manifest, bundle: new ArrayBuffer(0) };
 }
 /** `cloud`: the copy is a temporary file in the cloud, which is someone's, so there is one once they are signed in (`signIn`). */
-export async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: string }> {
+async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: string }> {
   const app = await triedOf(key);
   if (sandboxed(app)) return { preview: true };
   if (!triedInCloud(app)) return { preview: false };
   return (await loadAccount()).status === "signed-in" ? { preview: true, cloud: true } : { preview: false, signIn: cloudSignIn() };
 }
-export const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await (key.startsWith(OTHER) ? otherBuild(key) : listedApp(key))) });
+const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await (key.startsWith(OTHER) ? otherBuild(key) : listedApp(key))) });
 
 /** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */
 export async function addLocation(address: string): Promise<void> {
