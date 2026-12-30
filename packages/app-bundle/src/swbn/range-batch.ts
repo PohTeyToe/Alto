@@ -15,6 +15,8 @@ export const BATCH_FILES = 256;
 export const BATCH_BYTES = 16 * 1024 * 1024;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
+/** A stalled batch yields to individual range reads. */
+const BATCH_MS = 60_000;
 
 /** A BatchRead from the batch URL of a bundle (`url`, then ?at=), in requests of BATCH_FILES and BATCH_BYTES at most. */
 export function batchRead(url: string, fetcher: typeof fetch = (input, init) => fetch(input, init)): BatchRead {
@@ -32,7 +34,7 @@ export function batchRead(url: string, fetcher: typeof fetch = (input, init) => 
     }
     const out = await Promise.all(
       groups.map(async (group) => {
-        const res = await fetcher(`${url}?at=${group.map((e) => e.offset).join(",")}`, { credentials: "omit", referrerPolicy: "no-referrer" });
+        const res = await fetcher(`${url}?at=${group.map((e) => e.offset).join(",")}`, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(BATCH_MS) });
         if (!res.ok) throw new BundleRangeError(`${url} answered ${res.status}.`, "fetch");
         const body = new Uint8Array(await res.arrayBuffer());
         let at = 0;
