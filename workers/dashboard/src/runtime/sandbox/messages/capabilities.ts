@@ -9,7 +9,7 @@ import { modelAnswers } from "../../../apps/drafts/draft-writes";
 import { PROVIDER_REFUSALS } from "../../../../../cloud/integrations/connections/connections";
 import { UNREACHABLE } from "../../capabilities/ai-budget";
 import { whose } from "../../permissions/grant-outbox";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../../permissions/permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, declaredBy, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, requestPermission, type Capability } from "../../permissions/permissions";
 import { notDeclared, type Api } from "../../../../../../packages/app-bundle/src/swbn/manifest";
 import { PERMISSIONS } from "../../../../../../packages/app-bundle/src/swbn/permissions";
 import { CapabilityError } from "../../capabilities/errors";
@@ -240,11 +240,11 @@ export function frameCapabilities({ appId, liveFile, started, currentApp, seen, 
       return;
     }
     // A provider only for an app whose signed manifest declares it, signed in to Alto.
-    const noProvider = isProvider(msg.cap) && (!a.connections?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
+    const noProvider = isProvider(msg.cap) && (!declaredBy(a, msg.cap) || a.remote || (await loadAccount()).status !== "signed-in");
     // A browser feature (the clipboard, the local network) only for an app whose manifest declares it, in a frame Alto can
     // relaunch for it. The local network is also asked about as the app opens (AppView).
     const row = PERMISSIONS[msg.cap];
-    const noFeature = row.field === "permissions" && (!a.permissions?.includes(row.name) || !canRestart);
+    const noFeature = row.field === "permissions" && (!declaredBy(a, msg.cap) || !canRestart);
     const releaseHold = msg.request ? hold?.() : undefined;
     try {
       const asks = msg.request && msg.cap === "ai" && (await grantsOf(a.bundleId)).ai !== "granted";

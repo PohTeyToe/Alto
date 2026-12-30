@@ -457,7 +457,29 @@ const changed = prompts.changed;
 /** `${did} ${cap}` whose prompt the user dismissed (Escape) in this page: a no, not asked again till they decide. */
 const dismissed = new Set<string>();
 
-type Asker = PublisherOf & { name: string; icon?: string; key: string; connections?: ConnectionsInfo; apis?: Api[] };
+/** What an app's manifest declares, as far as a permission asks: its alto.apis, alto.permissions and alto.connections. */
+export type Declared = { apis?: readonly Api[]; permissions?: readonly FramePermission[]; connections?: ConnectionsInfo };
+type Asker = PublisherOf & Declared & { name: string; icon?: string; key: string };
+
+/**
+ * Whether the app's manifest declares `cap`, by the field its row names (PERMISSIONS): alto.apis (declares),
+ * alto.permissions by the row's manifest name, alto.connections by the provider; "none": nothing has to. The manifest
+ * is the ceiling: what it doesn't declare is never asked about, and a name with no row is refused.
+ */
+export function declaredBy(app: Declared, cap: Capability): boolean {
+  if (!isCapability(cap)) return false;
+  const row = PERMISSIONS[cap];
+  switch (row.field) {
+    case "apis":
+      return declares(app.apis, cap as Capability & Api);
+    case "permissions":
+      return !!app.permissions?.includes(row.name);
+    case "connections":
+      return !!app.connections?.[cap as ProviderCapability];
+    case "none":
+      return true;
+  }
+}
 
 /**
  * Whether the app may use `cap`, asking the user if it never has. One question per app
@@ -469,8 +491,8 @@ type Asker = PublisherOf & { name: string; icon?: string; key: string; connectio
  * (grant-outbox.ts settled), so a call made on it isn't refused for arriving first.
  */
 export function requestPermission(app: Asker, cap: Capability, again = false): Promise<boolean> {
-  // An API the app's manifest doesn't list (alto.apis) is never asked about: the manifest is the ceiling.
-  if (!mayAsk(app.apis, cap)) return Promise.resolve(false);
+  // What the app's manifest doesn't declare is never asked about: the manifest is the ceiling (declaredBy).
+  if (!declaredBy(app, cap)) return Promise.resolve(false);
   const did = app.bundleId;
   const k = `${did} ${cap}`;
   const inflight = pending.get(k);

@@ -47,7 +47,7 @@ import { dropCloudTreeCache } from "../../files/listing/cloud-cache";
 import { liveFileTitle } from "../../files/livefile/names";
 import { STORE_PATH, startId } from "./tab-ids";
 import { askInsteadOnOpen } from "../../runtime/capabilities/ai-instead";
-import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../../runtime/permissions/permissions";
+import { declaredBy, forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../../runtime/permissions/permissions";
 import { fileOnLocalNetwork } from "../../runtime/live-workers/saved-hosts";
 import { tabNavigation } from "./navigation/navigation";
 import { LazyPart } from "../../components/error-boundary";
@@ -195,7 +195,7 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     const read = () => void grantsOf(bundleDid).then((g) => !cancelled && setHeld({ did: bundleDid, grants: g }));
     // The open read this signer's grants already; another signer (an update) is asked about the local network here.
     if (heldDid !== bundleDid)
-      void (app.permissions?.includes("local-network") ? requestPermission(app, "local-network") : Promise.resolve()).then(read);
+      void (declaredBy(app, "local-network") ? requestPermission(app, "local-network") : Promise.resolve()).then(read);
     const off = onPermissionsChanged((changed) => {
       if (changed === undefined || changed === bundleDid) read();
     });
