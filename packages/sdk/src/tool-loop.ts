@@ -21,9 +21,23 @@ export interface LoopCall {
   error?: string;
 }
 
+/** A stream's parts as the tool loop reads them (not every browser iterates a ReadableStream). */
+async function* parts(stream: ReadableStream<LoopPart>): AsyncGenerator<LoopPart> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export interface LoopOptions {
   /** One model call: its options in, its stream's parts out. Stopped, it ends or throws. */
-  call: (options: LoopPart, signal: AbortSignal) => AsyncIterable<LoopPart>;
+  call: (options: LoopPart, signal: AbortSignal) => ReadableStream<LoopPart>;
   /** Each call's options, but the prompt (the tools' are added). */
   options: LoopPart;
   /** The conversation: each step goes on it (the model's text and calls, the tools' results). */
@@ -89,7 +103,7 @@ export async function runToolLoop(o: LoopOptions): Promise<void> {
     let text = "";
     let finish: LoopPart | undefined;
     try {
-      for await (const p of o.call({ ...options, prompt: messages }, signal)) {
+      for await (const p of parts(o.call({ ...options, prompt: messages }, signal))) {
         if (signal.aborted) stop();
         o.onPart?.(p);
         if (p.type === "text-delta") {

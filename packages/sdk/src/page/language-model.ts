@@ -161,20 +161,6 @@ const DEFAULT_OUTPUT_TOKENS = 4096;
 /** A runaway tool loop stops here, in a prompt without a stopWhen (one with it ends its own loop). */
 const MAX_STEPS = 32;
 
-/** A stream's parts as the tool loop reads them (not every browser iterates a ReadableStream). */
-async function* parts(stream: ReadableStream<StreamPart>): AsyncGenerator<StreamPart> {
-  const reader = stream.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      yield value;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 const abortError = (reason?: unknown) =>
   reason instanceof DOMException && reason.name === "AbortError" ? reason : new DOMException("The operation was aborted.", "AbortError");
 const notSupported = (message: string) => new DOMException(message, "NotSupportedError");
@@ -487,7 +473,7 @@ export class LanguageModel extends EventTarget {
     let counted: number | undefined;
     await runToolLoop({
       // An abort ends the stream (aiCall errors it with the signal's reason).
-      call: (call, signal) => parts(aiCall(call, s.model, signal)),
+      call: (call, signal) => aiCall(call, s.model, signal),
       options: {
         maxOutputTokens: options.maxOutputTokens ?? s.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS,
         ...(s.temperature !== undefined && { temperature: s.temperature }),
