@@ -18,6 +18,7 @@ import { canWrite } from "@alto-os/sdk/statewire";
 import { Saves } from "alto-ui/saves-host";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
+import { withoutBom } from "../../shared/bom.ts";
 import { mcpTools, rolesOf } from "../../shared/mcp.ts";
 
 /** The most a document holds, in UTF-8. As a body of its own (PUT /text) it always fits a request to the file, which is at most 1 MB; in JSON, quotes and line breaks take twice the room. */
@@ -78,7 +79,7 @@ export class Doc extends DurableObject<Env> {
   /** The file's name: its first H1, as the page names it. */
   title(): string | undefined {
     // A line's first 500 characters only: the pattern backtracks quadratically on a long run of spaces.
-    for (const line of (this.ctx.storage.kv.get<string>("text") ?? "").split("\n")) {
+    for (const line of withoutBom(this.ctx.storage.kv.get<string>("text") ?? "").split("\n")) {
       const h1 = /^#[ \t]+(.+?)[ \t#]*$/m.exec(line.slice(0, 500));
       if (h1) return h1[1]!.trim() || undefined;
     }

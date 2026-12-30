@@ -5,10 +5,9 @@
 import { Lexer, Marked, type Token, type Tokens } from "marked";
 import { htmlTooMuch, isQuick } from "alto-ui/markdown-limits";
 import { withoutPictures } from "alto-ui/markdown-pictures";
+import { withoutBom } from "../../shared/bom";
 import { headingIds } from "../../shared/heading-id";
 import { cutHeading, headingWords } from "../../shared/heading-words";
-
-const withoutBom = (source: string) => source.replace(/^\uFEFF/, "");
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
