@@ -2,13 +2,13 @@
 // An older app without alto.apis has every API except those marked listedOnly. A declaration is never a grant.
 type Grant = { asks: "frame" | "shell"; kept: "device" | "account" };
 type Permission =
-  | ({ field: "apis"; listedOnly: boolean } & (Grant | { asks: false }))
+  | ({ field: "apis"; listedOnly: boolean; /** The iframe allow feature its frame gets once the person allowed it. */ allow?: string } & (Grant | { asks: false }))
   | ({ field: "permissions"; name: string; allow: string } & Grant)
   | ({ field: "connections" | "none" } & Grant);
 
 export const PERMISSIONS = {
   ai: { field: "apis", listedOnly: false, asks: "frame", kept: "account" },
-  microphone: { field: "apis", listedOnly: false, asks: "frame", kept: "device" },
+  microphone: { field: "apis", listedOnly: false, allow: "microphone", asks: "frame", kept: "device" },
   github: { field: "connections", asks: "frame", kept: "account" },
   atproto: { field: "connections", asks: "frame", kept: "account" },
   notifications: { field: "apis", listedOnly: true, asks: "shell", kept: "account" },

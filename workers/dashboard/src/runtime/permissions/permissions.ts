@@ -547,6 +547,12 @@ export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boole
  */
 const inApis = (cap: Capability): cap is Capability & Api => PERMISSIONS[cap].field === "apis";
 
+/** The APIs whose row names an allow feature for the frame (the microphone), each with it. */
+const API_ALLOWS = (Object.keys(CAPABILITIES) as Capability[]).flatMap((cap): [Capability, string][] => {
+  const row: { field: string; allow?: string } = PERMISSIONS[cap];
+  return row.field === "apis" && row.allow ? [[cap, row.allow]] : [];
+});
+
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted (and
  * listed in alto.apis, for a manifest that has it), and what
@@ -556,7 +562,7 @@ const inApis = (cap: Capability): cap is Capability & Api => PERMISSIONS[cap].fi
  */
 export function frameAllowFor(declared: readonly FramePermission[] | undefined, grants: Grants, apis?: readonly Api[]): string {
   const granted = (cap: Capability) => grants[cap] === "granted";
-  return [...BASE_FRAME_ALLOW, ...(granted("microphone") && mayAsk(apis, "microphone") ? ["microphone"] : []), ...frameAllow(declared, granted)].join("; ");
+  return [...BASE_FRAME_ALLOW, ...API_ALLOWS.flatMap(([cap, allow]) => (granted(cap) && mayAsk(apis, cap) ? [allow] : [])), ...frameAllow(declared, granted)].join("; ");
 }
 
 /**
