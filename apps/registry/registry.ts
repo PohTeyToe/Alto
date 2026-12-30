@@ -82,23 +82,11 @@ function exportsOf(file: string): Map<string, string> {
   for (const exp of parse(file, readFileSync(file, "utf8")).module.staticExports) {
     for (const entry of exp.entries) {
       const name = entry.exportName.name;
-      if (entry.moduleRequest) {
-        const next = fileOf(file, entry.moduleRequest.value);
-        if (!next) {
-          if (file !== INDEX && name && !own.has(name)) own.set(name, file);
-          continue;
-        }
-        const nested = exportsOf(next);
-        if (name) {
-          if (!own.has(name)) {
-            const target = entry.importName.kind === "Name" && entry.importName.name === name ? (nested.get(name) ?? next) : file;
-            if (target !== INDEX) own.set(name, target);
-          }
-        } else if (entry.importName.kind === "AllButDefault") {
-          for (const [k, target] of nested) if (!own.has(k)) own.set(k, target);
-        }
-      } else if (file !== INDEX && name && !own.has(name)) {
-        own.set(name, file);
+      const next = entry.moduleRequest ? fileOf(file, entry.moduleRequest.value) : undefined;
+      if (name) {
+        if (!own.has(name)) own.set(name, next && entry.importName.kind === "Name" && entry.importName.name === name ? (exportsOf(next).get(name) ?? next) : file);
+      } else if (next && entry.importName.kind === "AllButDefault") {
+        for (const [k, target] of exportsOf(next)) if (!own.has(k)) own.set(k, target);
       }
     }
   }
@@ -106,7 +94,7 @@ function exportsOf(file: string): Map<string, string> {
 }
 
 /** Which file has each of the index's names. */
-const HAS = exportsOf(INDEX);
+const HAS = new Map([...exportsOf(INDEX)].filter(([, target]) => target !== INDEX));
 /** What an example brings of its own: a helper, a small game. Pictures aren't text, so they stay where the items are served. */
 const isWidget = (file: string) => file.startsWith(OURS);
 const isOwn = (file: string) => isWidget(file) || file.startsWith(join(REPO, "apps/kit/src/"));
