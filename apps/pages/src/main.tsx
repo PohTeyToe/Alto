@@ -2895,7 +2895,9 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
   const leaving = useRef(new Set<string>());
   /** One at a time: a second press while a copy is being made makes no second copy, and Alto doesn't restart the page meanwhile. */
   const busy = useRef(false);
-  useEffect(() => alto.onRestart(() => !unsent.current && !unsaved.size && !busy.current), []);
+  // A comment being written is only in its field: Alto looks for itself.
+  const commenting = () => [...document.querySelectorAll<HTMLTextAreaElement>(".talk-field textarea")].some((field) => field.value.trim());
+  useEffect(() => alto.onRestart(() => (unsent.current || unsaved.size || busy.current ? false : commenting() ? undefined : true)), []);
 
   const settled = !!state || connection.degraded;
   useEffect(() => void (settled && onSettled()), [settled, onSettled]);
