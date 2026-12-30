@@ -110,23 +110,24 @@ export function isScript(e: FileEntry): boolean {
 }
 
 /**
- * Puts the build's scripts this origin has checked bytes of (FILES_CACHE) in SCRIPTS_CACHE, those that aren't there
- * already with the same bytes. Only from a page this origin's service worker controls: its answer is the entry.
+ * Puts the build's locally available scripts in SCRIPTS_CACHE. Only from a page this origin's service worker
+ * controls: its answer is the entry, and cachedScript checks the bytes again on use.
  */
 export async function primeScripts(head: RangeHead): Promise<void> {
-  if (!navigator.serviceWorker?.controller) return;
+  if (!navigator.serviceWorker?.controller || !(await caches.has(FILES_CACHE))) return;
   const scripts = await caches.open(SCRIPTS_CACHE);
-  const files = cacheStorageBytes();
+  const present = new Set((await scripts.keys()).map((request) => request.url));
+  let files: Set<string> | undefined;
   const urls: string[] = [];
-  const seen = new Set<string>();
   for (const [path, e] of head.list.files) {
-    if (!isScript(e) || seen.has(path)) continue;
-    seen.add(path);
+    if (!isScript(e)) continue;
     const url = new URL(path, location.origin).href;
-    const hit = await scripts.match(url);
-    // A file's hash covers its headers and body: its entry is checked when it is used (cachedScript).
-    if (hit) continue;
-    if (await files.get(fileKey(e))) urls.push(url);
+    if (present.has(url)) continue;
+    files ??= new Set((await (await caches.open(FILES_CACHE)).keys()).map((request) => request.url));
+    if (files.has(cacheUrl(fileKey(e)))) {
+      present.add(url);
+      urls.push(url);
+    }
   }
   if (urls.length) await scripts.addAll(urls);
 }
