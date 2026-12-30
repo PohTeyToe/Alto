@@ -17,8 +17,9 @@
 // tell which: it says what it saw, for a person to read, and check-landed-shell.mjs compares with the shell before.
 //
 //   node scripts/checks/check-shell-load.mjs [<dist>]     exit 0: an app's tab opened and drew something
-//                                                         exit 1: it didn't, or the page threw, with what the look saw
+//                                                         exit 3: it didn't, or the page threw, with what the look saw
 //                                                         exit 2: it couldn't look (nothing built, no browser)
+//                                                         1 is Node's own, for this script crashing: no look either
 //   import { checkShellLoad } from "./check-shell-load.mjs"  → { opened, saw, ms }
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
@@ -111,5 +112,5 @@ if (import.meta.main) {
   if (look instanceof Error) console.error(`shell load check: not made: ${look.message}`);
   else if (!look.opened) console.error(`shell load check: the built shell doesn't open an app's tab:\n${look.saw.map((s) => `  ${s}`).join("\n")}`);
   else console.log(`shell load check: an app's tab opened in ${look.ms} ms`);
-  process.exit(look instanceof Error ? 2 : look.opened ? 0 : 1);
+  process.exit(look instanceof Error ? 2 : look.opened ? 0 : 3);
 }
