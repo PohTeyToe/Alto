@@ -7,9 +7,7 @@ import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } 
 import { SESSION_ID } from "../../agents/sessions/protocol";
 import { randomId } from "../../b64";
 import { firstSecret } from "../../ai-keys";
-import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
-import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "../../apps/deployment/deploy";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
@@ -34,7 +32,7 @@ import { RunnerCallerLinks } from "./runner-caller-links";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
-import { OWNER_FULL, amount, fileKey, ownerFull, type StorageUse } from "../../files/storage/person-storage";
+import { OWNER_FULL, amount, fileKey, type StorageUse } from "../../files/storage/person-storage";
 import { BLOB_LIMITS, Blobs, deleteAllUnder, r2Objects, type BlobInfo } from "../../files/storage/blobs";
 import { mintCall } from "../../apps/publishing/mint";
 import { MintError } from "../../apps/publishing/mint-core";
@@ -49,7 +47,6 @@ import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "../../ide
 import { drop, endable, isLongLived } from "../../platform/streams";
 import { cleanImage, cleanName } from "../../identity/auth/token";
 import { fail, json } from "../../answers";
-import { forkAsk, forkCaller, forkTarget } from "../../apps/store/fork";
 import { shellOnlyCall } from "../../../../packages/protocol/src/shell-calls";
 import { cleanText } from "../../../../packages/protocol/src/shown-name";
 import { FileGone } from "./runner-errors";
@@ -86,6 +83,7 @@ import { urlKey } from "../../identity/keys";
 import { RunnerUpgrades } from "./runner-upgrades";
 import { RunnerEvents } from "./runner-events";
 import { RunnerNoSignIn } from "./runner-no-sign-in";
+import { RunnerFork } from "./runner-fork";
 
 /** How long a file being deleted waits for its sign-ins to end at their providers. */
 const SIGN_OUT_MS = 15_000;
@@ -166,7 +164,7 @@ type NotStarted = { tries: number; until: number };
 const NOT_STARTED_SAID = 10;
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
-type Ran = { bundleHash: string; version: string; build?: number };
+export type Ran = { bundleHash: string; version: string; build?: number };
 
 /** What a call notes for its end (#handle): it counts among the owner's (#ownerCalls). */
 type Hold = { owner?: true };
@@ -227,8 +225,6 @@ export interface Purged {
   stays?: string;
 }
 
-/** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
-const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
@@ -2119,79 +2115,26 @@ export class AppRunner extends DurableObject<Env> {
     return appRunner(this.ctx.exports, file.app, file);
   }
 
-  /**
-   * POST _fork (fork.ts): a copy of this file as a new one its owner owns, under this app or a fork of it. The first
-   * call makes the new file's runner, copies the database in one go and starts on the blobs; while blobs are left it
-   * answers 202 { fork }, and the same call with that `fork` goes on. 201 with the new file once it is whole: only
-   * then is it in the owner's files. This file is only read.
-   */
-  async #forkCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
-    const refused = forkCaller(request.method, isOwner);
-    if (refused) return fail(refused.code, refused.message, refused.status);
-    const body = await jsonBody(request);
-    if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
-    const ask = forkAsk(body);
-    if (!ask) return fail("bad-request", "Send { app?, hash? }, or { app?, fork } to go on with one.", 400);
-    const from: FileName & { app: StorageDid } = { app: meta.app, className: meta.className, name: meta.name };
-    if (ask.app !== undefined && !parseDid(ask.app)) return fail("bad-request", "app is the DID of the app the copy belongs to.", 400);
-    // The DID the copy's data is kept under (did-alias.ts), as for any file.
-    const app = ask.app === undefined ? meta.app : await storageDid(this.ctx.exports, ask.app);
-    let to: FileName & { app: StorageDid };
-    if (ask.fork) {
-      const ref = parseLiveWorkerId(ask.fork);
-      if (!ref || ref.host !== "cloud" || ref.name !== meta.className) return fail("no-fork", "No such fork is under way.", 404);
-      to = { app, className: meta.className, name: ref.key };
-    } else {
-      const hash = app === meta.app ? (this.#running()?.bundleHash ?? call.client.hash) : ask.hash;
-      const record: Deployed | null = hash && BUNDLE_HASH.test(hash) ? await this.#store(app).get(hash) : null;
-      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: hash ?? "" });
-      // By the DID each keeps its files under: a build made since the app moved names its new one (did-alias.ts).
-      const kept = (did: string) => storageDid(this.ctx.exports, did);
-      const asKept = { backend: record.backend, did: await kept(record.did), heritage: await Promise.all((record.heritage ?? []).map(async (h) => ({ ...h, did: await kept(h.did) }))) };
-      const no = forkTarget(meta.app, meta.className, asKept);
-      if (no) return fail(no.code, no.message, no.status);
-      const over = await overFiles(this.ctx.exports, meta.owner);
-      if (over) return over;
-      to = { app, className: meta.className, name: randomId(16) };
-      // The copy's whole size at once, before anything is copied.
-      const use: (StorageUse & { ok: boolean }) | undefined = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(to), await this.#stored(), true).catch(() => undefined);
-      if (use && !use.ok) return fail("quota", ownerFull(use), 507);
-      const target = this.#runner(to);
-      const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
-      // Another app gets the owner's id alone (people.ts), before anything there is about them.
-      const own = named[meta.owner]!;
-      const ids = app === meta.app ? named : { [meta.owner]: own };
-      if (app !== meta.app) await this.#store(app).adoptPerson(meta.owner, own);
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids, this.#kv.get<number>("size"));
-      if (!began) return fail("exists", "This live file exists already.", 409);
-      try {
-        const sink: CopySink = {
-          create: (...args) => target.platformForkCopy(from, "create", args),
-          write: (...args) => target.platformForkCopy(from, "write", args),
-          put: (...args) => target.platformForkCopy(from, "put", args),
-          finish: (...args) => target.platformForkCopy(from, "finish", args),
-        };
-        const copied = await this.#asCopier((mine) => copyDatabase(mine, sink));
-        log("fork-copied", { app: meta.app, to: app, class: meta.className, ...copied });
-      } catch (e) {
-        log("fork-failed", { app: meta.app, to: app, message: e instanceof Error ? e.message : String(e) });
-        await target.platformForkAbandon(from).catch(() => {});
-        return fail("fork-failed", "Couldn't copy this file. Nothing was made. Try again.", 500);
-      }
-    }
-    const target = this.#runner(to);
-    const id = liveWorkerId({ host: "cloud", name: to.className, key: to.name });
-    const blobs: { done: boolean } | null = await target.platformForkBlobs(from, FORK_PARTS);
-    if (!blobs) return fail("no-fork", "No such fork is under way.", 404);
-    if (!blobs.done) return json({ fork: id }, 202);
-    const named = await this.#named(meta);
-    // A fork of the app takes over where the person was: their home file's copy is the fork's home file.
-    const home = app !== meta.app && (await this.#store(meta.app).homeOf(meta.owner).catch(() => null))?.name === meta.name;
-    const made: { title: string } | { error: string; message: string; status: number; hash?: string } | null = await target.platformForkFinish(from, named?.name ?? meta.className, named?.folder, home);
-    if (!made) return fail("no-fork", "No such fork is under way.", 404);
-    if ("error" in made) return fail(made.error, made.message, made.status, { hash: made.hash });
-    log("forked", { app: meta.app, to: app, class: meta.className });
-    return json({ id, name: to.className, app, role: "owner", title: made.title }, 201);
+  readonly #fork = new RunnerFork({
+    storageDid: (did) => storageDid(this.ctx.exports, did),
+    running: () => this.#running(),
+    store: (app) => this.#store(app),
+    overFiles: (owner) => overFiles(this.ctx.exports, owner),
+    workspace: (owner) => this.ctx.exports.Workspace.getByName(owner),
+    stored: () => this.#stored(),
+    target: (file) => this.#runner(file),
+    idsOf: (users) => this.#idsOf(users),
+    ever: () => this.#ever(),
+    oldPeople: () => this.#kv.get<string[]>("old-people"),
+    ran: () => this.#kv.get<Ran>("ran"),
+    blobs: () => this.#blobs(),
+    size: () => this.#kv.get<number>("size"),
+    copy: (sink) => this.#asCopier((mine) => copyDatabase(mine, sink)),
+    named: (meta) => this.#named(meta),
+  });
+
+  #forkCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
+    return this.#fork.call(request, meta, call, isOwner);
   }
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
