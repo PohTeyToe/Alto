@@ -33,15 +33,16 @@ export function compile(pathname: string): (path: string) => Params | undefined 
     const one = /^\[(.+)\]$/.exec(seg);
     if (optional) {
       names.push({ name: optional[1], many: true });
-      source += "(?:/(.*))?";
+      source += "(?:/(.+?))?";
     } else if (many) {
       names.push({ name: many[1], many: true });
-      source += "/(.+)";
+      source += "/(.+?)";
     } else if (one) {
       names.push({ name: one[1], many: false });
       source += "/([^/]+)";
     } else source += "/" + seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
+  // `.+?` is lazy, as in Next: a slash at the path's end goes to this `/?` and makes no empty segment.
   const re = new RegExp(`^${source || "/"}/?$`);
   return (path) => {
     const m = re.exec(path);

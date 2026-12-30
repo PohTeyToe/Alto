@@ -66,6 +66,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   add for a comment alone can go.
 - `alto-sdk pack`, `pack()` and the builds that pack refuse an app whose `alto.actors` or `alto.server` names a `main`
   that isn't in the bundle. It packed, and the deploy refused it.
+- `withAlto`: a request whose path ends in a slash reaches a route handler with the params Next gives. `/api/a/b/` gave
+  `[...slug]` an empty last segment (`["a", "b", ""]`), and a route with `dynamicParams = false` answered 404 for a path
+  it had generated. An `[[...slug]]` with nothing in it, as at `/docs/` or `/`, is left out of the params, as in Next.
+  It was `[""]`.
 
 ## 0.0.12
 

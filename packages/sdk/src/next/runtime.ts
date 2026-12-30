@@ -50,7 +50,9 @@ export function serve(table: { pathname: string; load: () => Promise<RouteModule
         const params = route.match(path);
         if (!params) continue;
         // A closed route (dynamicParams = false) answers only the params it generated; the rest are files or 404.
-        if (route.only && !route.only.has(path) && !route.only.has(decoded(path))) return new Response("Not Found", { status: 404 });
+        // Next lists their paths without the slash a request's path may end in.
+        const listed = path.replace(/([^/])\/$/, "$1");
+        if (route.only && !route.only.has(listed) && !route.only.has(decoded(listed))) return new Response("Not Found", { status: 404 });
         let mod: RouteModule;
         try {
           mod = await (route.mod ??= route.load());
