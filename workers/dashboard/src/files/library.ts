@@ -149,11 +149,12 @@ const BROWSE_WAIT_MS = 400;
 /** How the apps here are listed: whether one's icon is on Home, and its row in Library. `read`: the lists that say where one is from. */
 function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<typeof otherLists>>["read"], drafts: Awaited<ReturnType<typeof listDevApps>> | undefined) {
   const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
+  const listing = listedAs(read);
   const off = new Set(home.hidden);
   const slots = slotKeys(apps);
   const on = (a: AppSummary) => !neverOnHome(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
-    const listed = listedAs(read, a);
+    const listed = listing(a);
     const from = listed?.from ?? (made.has(a.id) ? "draft" : listed && a.source && FROM[a.source.kind]);
     return { ...(from ? { from } : {}), ...(listed ? { category: listed.category } : {}) };
   };
