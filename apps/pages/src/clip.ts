@@ -55,7 +55,7 @@ export function filesOf(text: string): SandboxFile[] {
  * with no path is a page. Undefined where the fence never closes. Throws if a grid box's name is too
  * long or the named files can't all be kept in one sandbox.
  */
-export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
+function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
   const shut = (from: number) => {
     const open = FENCE.exec(lines[from]!)?.[1];
     if (!open) return -1;
@@ -323,7 +323,7 @@ function trimParagraph(text: string) {
   return text.slice(start, end);
 }
 
-/** Copied text as blocks, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
+/** Read pasted, imported or template Markdown as blocks. Report the source line if a block cannot be saved. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
   const add = (made: Loose, line: number) => {
