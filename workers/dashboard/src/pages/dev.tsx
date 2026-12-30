@@ -145,27 +145,19 @@ export function Dev() {
     if (!app) throw new Error("The app is no longer here.");
     return newFile(app);
   };
-  /**
-   * Fork, in Developer: the app's newest build becomes a draft (forkToDraft), opened to edit unless the person went
-   * elsewhere meanwhile. Nothing is added to Home, and the store's app stays as it is.
-   */
-  const forkInto = (name: string, build: () => Promise<Parameters<typeof forkToDraft>>) => {
+  const homeFork = async (app: AppSummary) => {
     const at = window.location.href;
-    setStatus(`Forking ${name}…`);
-    void build()
-      .then((from) => forkToDraft(...from))
-      .then(
-        (draft) => (window.location.href === at ? navigate(`/dev/${draft.id}`) : setStatus(`Forked ${name} into App drafts`)),
-        (e: unknown) => setStatus(`Could not fork ${name}: ${e instanceof Error ? e.message : String(e)}`),
-      );
-  };
-  /** The same for an app here: the build it runs becomes the draft. */
-  const homeFork = (a: AppSummary) =>
-    forkInto(a.name, async () => {
-      const whole = await getApp(a.id);
+    setStatus(`Forking ${app.name}…`);
+    try {
+      const whole = await getApp(app.id);
       if (!whole) throw new Error("The app is no longer here.");
-      return [await appBytes(whole), { did: a.bundleId, name: a.name, version: a.version, build: a.build }];
-    });
+      const draft = await forkToDraft(await appBytes(whole), { did: app.bundleId, name: app.name, version: app.version, build: app.build });
+      if (window.location.href === at) navigate(`/dev/${draft.id}`);
+      else setStatus(`Forked ${app.name} into App drafts`);
+    } catch (e) {
+      setStatus(`Could not fork ${app.name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
   const infoApp = info && homeApps.find((a) => a.id === info);
 
   const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "home"; id: string }) =>
@@ -250,7 +242,7 @@ export function Dev() {
           <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
             <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
             <MenuItem icon="information-circle" onClick={() => setInfo(menuHome.id)}>App info</MenuItem>
-            <AppFileItems app={menuHome} fork="Fork to App drafts" onDownload={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))} onFork={() => homeFork(menuHome)} />
+            <AppFileItems app={menuHome} fork="Fork to App drafts" onDownload={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))} onFork={() => void homeFork(menuHome)} />
           </Menu>
         )}
         {infoApp && (

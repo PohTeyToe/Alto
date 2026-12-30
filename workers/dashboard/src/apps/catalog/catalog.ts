@@ -40,7 +40,6 @@ import { isStartId } from "../../shell/tabs/tab-ids";
 import { looksUp } from "../../platform/telemetry/timing-watch";
 import { storeChecked } from "../updates/check";
 import { cloudWord } from "../../runtime/live-workers/hosts";
-import { appBytes } from "../bundles/bytes";
 import { hostedListing } from "../bundles/contents";
 import { servedFrom } from "../bundles/hosted";
 
@@ -258,17 +257,6 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
   const app = await installBuild(entry ?? { src }, { did: c.id, followsUrl: !c.feed, allowed, opened, until, moved });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
-}
-
-/**
- * A store app's newest build, whole, for a copy of it (Developer's fork into App drafts, forkToDraft): the
- * build its feed lists, checked as appBytes checks one (signed as this app, and the build the feed names), with the
- * release it is. Nothing is added to the person's apps.
- */
-export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; version?: string; build?: number }> {
-  const entry = (await newestBuild(c))?.entry;
-  const bytes = await appBytes({ bundleId: c.id, bundleUrl: entry?.src ?? c.bundle, bundleHash: entry?.hash, bundle: new ArrayBuffer(0) });
-  return { bytes, version: entry?.version, build: entry?.build };
 }
 
 /**
