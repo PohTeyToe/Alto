@@ -1536,9 +1536,8 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
     const pattern = /[*?~]/.test(text) ? wildcards(text) : undefined;
     const equal = (v: Value) => {
       if (typeof v !== "string") return false;
-      const key = caseKey(v);
-      if (!pattern) return key === text;
-      const [matched, steps] = matches(pattern, key);
+      if (!pattern) return caseKey(v) === text;
+      const [matched, steps] = matches(pattern, v);
       spend(run, Math.ceil(steps / 32));
       return matched;
     };
@@ -1567,24 +1566,38 @@ function wildcards(text: string): number[] {
 
 /** Whether `text` matches the characters `pattern` (wildcards()), and the steps it took: a scan that goes back only to the last *. */
 function matches(pattern: number[], text: string): [boolean, number] {
+  const key = caseKey(text);
+  // Lowercasing can expand one character (İ becomes i plus a dot). A wildcard can start only at a source character boundary.
+  let widths: Uint16Array | undefined;
+  if (key.length !== text.length) {
+    widths = new Uint16Array(key.length);
+    let i = 0;
+    for (const ch of text) {
+      const width = caseKey(ch).length;
+      widths[i] = width;
+      i += width;
+    }
+  }
+  const widthAt = (i: number) => widths?.[i] ?? codePointWidth(key.codePointAt(i)!);
   let [t, p, star, back, steps] = [0, 0, -1, 0, 0];
-  while (t < text.length) {
+  while (t < key.length) {
     steps++;
     if (p < pattern.length) {
       const token = pattern[p]!;
-      if (token === STAR) {
+      if (token === STAR && widthAt(t)) {
         [star, back, p] = [p, t, p + 1];
         continue;
       }
-      const code = text.codePointAt(t)!;
-      if (token === code || token === ANY_CHAR) {
-        t += codePointWidth(code);
+      const code = key.codePointAt(t)!;
+      const width = token === ANY_CHAR ? widthAt(t) : token === code ? codePointWidth(code) : 0;
+      if (width) {
+        t += width;
         p++;
         continue;
       }
     }
     if (star < 0) return [false, steps];
-    back += codePointWidth(text.codePointAt(back)!);
+    back += widthAt(back);
     [p, t] = [star + 1, back];
   }
   while (pattern[p] === STAR) p++;
