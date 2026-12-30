@@ -48,6 +48,11 @@ export async function show() {
   }
   if (n !== visit) return;
   opening = false;
+  // Reading a newer version keeps the rule in progress, including the text its author originally saw.
+  if (shown?.name === "blueprint" && shown.rule && route.name === "blueprint" && route.id === shown.page.id && route.focus === undefined) {
+    if (next.name === "problem") return setShown({ ...shown, failed: next.text });
+    if (next.name === "blueprint") next = { ...next, rule: shown.rule };
+  }
   setShown(next);
 }
 /** Shows the address's route from here on: now, and as it changes. */

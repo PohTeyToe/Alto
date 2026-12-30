@@ -127,7 +127,7 @@ export function Constraints({ s }: { s: BlueprintShown }) {
             </li>
           ),
         )}
-        {rule && rule.id === undefined && (
+        {rule && !page.constraints.some((c) => c.id === rule.id) && (
           <li>
             <RuleForm s={s} />
           </li>

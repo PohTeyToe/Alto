@@ -156,7 +156,7 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
       <div className={sheet}>
         <p className={kicker}>{`Version ${s.newer} came in while you read this one`}</p>
         <div>
-          <Button size="lg" variant="outline" className="max-sm:w-full" onClick={() => void show()}>
+          <Button size="lg" variant="outline" className="max-sm:w-full" disabled={busy} onClick={show}>
             Read it
           </Button>
         </div>
