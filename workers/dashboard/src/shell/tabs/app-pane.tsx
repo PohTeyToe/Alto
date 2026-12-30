@@ -16,6 +16,7 @@ import { grantsToOpen, readPaneRecord } from "../../files/opening/pane-record";
 import { signIn } from "../../account/sign-in/sign-in";
 import { isIos } from "../pwa";
 import { CLOUD, parseLiveWorkerId } from "../../../../../packages/protocol/src/live-workers";
+import { STORAGE_BLOCKED } from "../../../../../packages/protocol/src/storage-blocked";
 import {
   closeTab,
   getTabPath,
@@ -708,6 +709,8 @@ export function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           {errorCode === "service-worker-unavailable" && isIos() && window.location.protocol === "https:" ? <OpenInSafari id={id} live={liveFile?.live} /> : <p>{error}</p>}
           {/* Its publisher can't be reached to check it: the person may make the build that is here their own. */}
           {errorCode === "publisher-unavailable" && app && <ForkButton app={app} />}
+          {/* The browser's setting: once they have allowed it, the same press opens the app. */}
+          {errorCode === STORAGE_BLOCKED && <Button onClick={() => setGeneration((g) => g + 1)}>Try again</Button>}
           {isStore && <StoreInstead onPress={instead} />}
         </div>
       ) : access === "needs-account" && app ? (

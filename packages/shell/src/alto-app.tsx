@@ -9,6 +9,7 @@ import {
   type PermissionRequest,
 } from "./embed.ts";
 import { shownName } from "../../protocol/src/shown-name.ts";
+import { STORAGE_BLOCKED, STORAGE_BLOCKED_MESSAGE } from "../../protocol/src/storage-blocked.ts";
 
 export interface AltoAppProps extends Omit<EmbedOptions, "src"> {
   /** The bundle: a signed .wbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */
@@ -131,7 +132,8 @@ export function AltoApp({ src, did, sandbox, salt, className, style, title, ...l
       )}
       {error && (
         <div role="alert" style={overlay}>
-          <p style={{ maxWidth: 420, margin: 0 }}>This app couldn't load.</p>
+          {/* A browser setting the visitor can change: this package's own words for it. */}
+          <p style={{ maxWidth: 420, margin: 0 }}>{error.code === STORAGE_BLOCKED ? STORAGE_BLOCKED_MESSAGE : "This app couldn't load."}</p>
         </div>
       )}
       {prompt && (

@@ -8,6 +8,7 @@ import { openExternal } from "./external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../workers/sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { emptyReason, type EmptyReason } from "../../protocol/src/empty-reason.ts";
+import { STORAGE_BLOCKED, STORAGE_BLOCKED_MESSAGE } from "../../protocol/src/storage-blocked.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../app-bundle/src/swbn/range.ts";
 import { hex } from "../../app-bundle/src/swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../app-bundle/src/swbn/identity.ts";
@@ -309,13 +310,16 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
             }, STALE_RETRY_MS);
             return;
           }
-          options.onBootError(
-            {
-              message: typeof data.message === "string" ? data.message : undefined,
-              code: typeof data.code === "string" ? data.code : undefined,
-            },
-            post,
-          );
+          // The browser's refusal in this page's own words: the frame's are the app's to write.
+          if (data.code === STORAGE_BLOCKED) options.onBootError({ message: STORAGE_BLOCKED_MESSAGE, code: STORAGE_BLOCKED }, post);
+          else
+            options.onBootError(
+              {
+                message: typeof data.message === "string" ? data.message : undefined,
+                code: typeof data.code === "string" ? data.code : undefined,
+              },
+              post,
+            );
           return;
       }
     }

@@ -7,6 +7,9 @@ Versions up to 0.0.10 were published as `@alto-os/host`. Those below 0.0.1 (0.0.
 
 ## Unreleased
 
+- Where the browser gives the app's frame no storage (third-party cookies blocked, in a browser that keeps nothing of
+  its own for such a frame), `onError` gets `"storage-blocked"`, and its message says how to allow it.
+  `<AltoApp>` shows that message. It was `"sandbox"` with the browser's own sentence, or a note about service workers.
 - Experimental: a site can offer the app it embeds its own data and actions, with `services.unstable_tools`. Each is made
   with `unstable_tool`: a zod (or other Standard Schema) `inputSchema` and `outputSchema`, `needsPress` for one that takes
   the person's press in the app, and `execute`, whose `shown` holds the ids this app was shown. `unstable_ToolError` tells

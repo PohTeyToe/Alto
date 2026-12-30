@@ -114,6 +114,8 @@ These are diagnostic details for shell authors. The identifiers below can change
 
 The app’s frame needs a service worker to serve its files. If the browser hides the API or denies registration, the boot page replies with `alto:error` and code `service-worker-unavailable`. Open the embedding page in a regular browser window. Sending the bundle again won’t help.
 
+A browser can also refuse the frame all storage, as some do when third-party cookies are blocked. The code is then `storage-blocked`, and the message says how to allow it.
+
 For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
 
 ### An error before the first paint
