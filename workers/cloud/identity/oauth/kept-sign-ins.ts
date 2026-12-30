@@ -72,10 +72,11 @@ const unb64url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
 // GitHub omits scopes already covered by a wider grant. These relationships hold only for its own answers.
-// https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#normalized-scopes
+// https://docs.github.com/en/enterprise-cloud@latest/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps#available-scopes
 function includeGitHubScopes(got: Set<string>) {
   if (got.has("user")) for (const scope of ["read:user", "user:email", "user:follow"]) got.add(scope);
   if (got.has("repo")) for (const scope of ["public_repo", "repo:status", "repo_deployment", "repo:invite", "security_events", "admin:repo_hook"]) got.add(scope);
+  if (got.has("admin:enterprise")) for (const scope of ["manage_runners:enterprise", "manage_billing:enterprise", "read:enterprise"]) got.add(scope);
   if (got.has("project")) got.add("read:project");
   for (const resource of ["repo_hook", "org", "public_key", "gpg_key"]) {
     if (got.has(`admin:${resource}`)) got.add(`write:${resource}`);

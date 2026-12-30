@@ -100,7 +100,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   In the built server `process.env.NODE_ENV` is now `"production"` even if your Vite config defines it differently.
   In the Alto cloud it was unset, and React ran its development build.
 - `liveWorker.oauth` no longer reports `error: "scope"` when GitHub separates scopes with commas (`repo,gist`) or
-  returns just `user` when you asked for both `user` and `user:email`. Likewise, `repo` covers `public_repo` on GitHub.
+  returns just `user` when you asked for both `user` and `user:email`. On GitHub, `repo` covers `public_repo` and
+  `admin:enterprise` covers `manage_runners:enterprise`, `manage_billing:enterprise`, and `read:enterprise`.
   Alto also accepts Microsoft's `User.Read` for `user.read` and a refresh token for `offline_access`, and Google's URLs
   for `email` and `profile`. A scope the person didn't allow still ends in that error. This holds for every app,
   whatever version it is built with.
