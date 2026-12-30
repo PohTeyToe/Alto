@@ -170,6 +170,7 @@ const spaceChars = String.raw` \u00a0\u202f`;
 const space = `[${spaceChars}]`;
 const hyphenChars = String.raw`\u2010\u2011-`;
 const rangeDash = `[–${hyphenChars}]`;
+const priceSign = `[+−${hyphenChars}]`;
 const dateStart = String.raw`\d{4}[${hyphenChars}]\d{2}[${hyphenChars}]`;
 const isoDate = String.raw`${dateStart}\d{2}`;
 // In “€100 200⅜€”, backing up over the fraction would join the two prices as “€100 200”.
@@ -177,7 +178,7 @@ const groupEnd = `[${fractions}]?(?!${digit})`;
 // A plus right after a number (its last digit, %, ‰ or currency symbol, or a bracket that holds one number and no
 // more: “(2)”, “(5%)”, “(€5)”) adds two numbers (“3%+4%”, “5€+3€”, “(2)+3”): it begins neither a signed number nor a
 // phone number. After “1)” or “(Room 12)” it may.
-const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\([+−-]?\p{Sc}?${space}?\d[\d.,'${spaceChars}]*[%‰\p{Sc}]?\))`;
+const notAdding = String.raw`(?<![\d%‰\p{Sc}]|\(${priceSign}?\p{Sc}?${space}?\d[\d.,'${spaceChars}]*[%‰\p{Sc}]?\))`;
 // Phone numbers: “+44 20 7946 0958”, “(030) 123 4567” and “030 123 4567”.
 const phoneSeparator = `[${spaceChars}()./${hyphenChars}]`;
 const localSeparator = `[${spaceChars}${hyphenChars}]`;
@@ -195,7 +196,7 @@ const startsWithSpace = new RegExp(`^${space}`);
 const endsInPairs = /\b\d{2}\D+\d{2}$/;
 const endsInThrees = /\b\d{3}\D+\d{3}$/;
 const amountAhead = new RegExp(
-  String.raw`^${phoneSeparator}*(?:\d{1,3}(?:${space}\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*${groupEnd}${space}?[%‰\p{Sc}](?!${space}?[+−-]?\d)`,
+  String.raw`^${phoneSeparator}*(?:\d{1,3}(?:${space}\d{3})+|\d{1,3},\d{2}(?!\d)|\d+)(?:\.\d+)*${groupEnd}${space}?[%‰\p{Sc}](?!${space}?${priceSign}?\d)`,
   "u",
 );
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
@@ -211,14 +212,14 @@ const mixed = String.raw`${numberStart}\d+\p{Zs}+(?:${properFractions})(?![\d/\u
 const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+)`;
 const exponent = String.raw`[eE][+−-]?\d+`;
 const endsInExponent = new RegExp(`${exponent}$`);
-const numberSuffix = String.raw`(?:${exponent}|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
+const numberSuffix = String.raw`(?:${exponent}|,${rangeDash}{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d${space}(?!${isoDate})(?:\d{3}${localSeparator})?\d{4}`;
 // The fraction belongs to “1–2 1/2”, but stands alone after a date or phone number like “2026-02-12” or “555-123-4567”.
 const rangeEnd = String.raw`(?:${exponent})?${rangeDash}(?:(?<!\d${rangeDash}\d+${rangeDash})${mixed}|${digit}+)`;
 const numberEnd = String.raw`(?:${rangeEnd}|[.,:/\u2044'’]${digit}+|[\u00a0\u202f](?!${areaCode})\d{3}${groupEnd})*${numberSuffix}`;
 const plain = `${firstDigits}${numberEnd}`;
-const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}${space}?[+−-]?`;
+const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}${space}?${priceSign}?`;
 const currencySuffix = String.raw`${space}?\p{Sc}(?!\d)`;
 // Ordinary spaces group thousands only with a currency symbol. Nonbreaking spaces also group plain numbers.
 const groups = String.raw`\d{1,3}(?:${space}(?!${areaCode})\d{3})+${groupEnd}`;
@@ -231,7 +232,7 @@ const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?!${space}\d))|${firstDigits})${numberEnd}`;
 // A sign doesn't follow a word. A plus is none either after another plus or a bracket (“C++11”), or where it adds (notAdding).
-const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−-]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
+const amountSign = String.raw`(?:(?<![\p{L}\p{N}_])[−${hyphenChars}]|(?<![\p{L}\p{N}_+)])${notAdding}\+)?`;
 const price = String.raw`${amountSign}(?:(?:${range}|${grouped})${priceEnd}|${plain}${currencySuffix})`;
 const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:${space}?[%‰](?!\d))?`;
 const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
@@ -240,10 +241,10 @@ const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
 // Cents distinguish “+1.234.567,89” and “+1 234 567,50” (with U+202F or U+00A0) from phone numbers.
 const withCents = /^\+(?:[\d.]+[.,]|\d{1,3}(?:[\u00a0\u202f]\d{3})+,)\d{1,2}$/;
 const centsAfter = new RegExp(String.raw`^,\d{1,2}(?![.,:${spaceChars}]?\d)`);
-const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
+const offset = String.raw`(?:[Zz]|[+${hyphenChars}](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
 // A comma after hh:mm:ss starts a fractional second only where a zone follows. Else the next value of a list comes after it.
 const timestamp = new RegExp(
-  String.raw`([\p{L}\p{M}\p{N}_])?(${isoDate})[Tt]((?:[\p{L}\p{M}\p{N}_+-]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?!${dateStart})(?=\d+${offset}(?![\p{L}\p{N}])))*)`,
+  String.raw`([\p{L}\p{M}\p{N}_])?(${isoDate})[Tt]((?:[\p{L}\p{M}\p{N}_+${hyphenChars}]|[:.]+(?=\w)|(?<=:\d\d:\d\d),(?!${dateStart})(?=\d+${offset}(?![\p{L}\p{N}])))*)`,
   "gu",
 );
 const isoTime = new RegExp(String.raw`^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?${offset}?$`);
