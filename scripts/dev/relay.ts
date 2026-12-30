@@ -26,9 +26,6 @@ import { createRelayEvents } from "./relay-events.ts";
 import { handleMcp } from "./relay-mcp.ts";
 import { bundleCli } from "../../packages/cli/scripts/cli-bundle.ts";
 
-/** The apps Developer's sidebar lists, for now: these folders of apps/. */
-const REPO_SHOWN = new Set(["braindump", "browse", "clock", "draw", "files", "frame", "kit", "pages", "slides"]);
-
 /** The token in `file`; else the one in `old` (its name before the Alto rename, left as it is), else a new one. */
 function loadToken(file: string, old: string): string {
   for (const f of [file, old]) {
@@ -51,7 +48,7 @@ function isLoopback(address: string | undefined) {
 
 function createRelay(token: string) {
   const { ask, handlePush, listen, answer, getPush } = createRelayEvents();
-  const { repoApps, handleRepoApp, stop } = createRepoApps(REPO_SHOWN);
+  const { repoApps, handleRepoApp, stop } = createRepoApps();
   const expected = Buffer.from(token);
 
   const tokenOk = (given: string | null | undefined) => {
