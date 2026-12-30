@@ -1848,7 +1848,12 @@ function call(name: string, args: Node[], run: Run): Value {
       if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
       if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
       // The first payment is a period from now.
-      return worth(payments, rate)[0] / (1 + rate);
+      const factor = 1 + rate;
+      const sum = worth(payments, rate)[0];
+      if (Number.isFinite(sum) || Math.abs(factor) < 1) return sum / factor;
+      // A subtotal can overflow before it's discounted. Scale by a power of two to leave room for every payment.
+      const scale = 2 ** Math.ceil(Math.log2(payments.length));
+      return (worth(payments.map((n) => n / scale), rate)[0] / factor) * scale;
     }
     case "IRR": {
       const payments = numbers(args.slice(0, 1), run, true);
