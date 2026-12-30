@@ -65,11 +65,14 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
   return rows;
 }
 
-/**
- * Prefix formula-like strings with an apostrophe so spreadsheets keep them as text. CSV import and paste
- * consume that prefix, so double a literal leading apostrophe. Numbers such as -5 bypass this helper.
- */
-export const asText = (text: string) => (/^['=+\-@\t\r]/.test(text) ? `'${text}` : text);
+const FORMULA_LIKE = /^'*[=+\-@\t\r]/;
+
+/** Protect formula-like text on copy and export. Numbers such as -5 bypass this helper. */
+export const asText = (text: string) => (FORMULA_LIKE.test(text) ? `'${text}` : text);
+
+/** A cell consumes one leading apostrophe, so double a literal one on paste and import. */
+export const asInput = (field: string) =>
+  field.startsWith("'") && !FORMULA_LIKE.test(field) ? `'${field}` : field;
 
 /** `rows` as text, separated by `separator`, a line each, CSV's way: "\r\n" between lines. */
 export function formatRows(rows: string[][], separator: "," | "\t"): string {

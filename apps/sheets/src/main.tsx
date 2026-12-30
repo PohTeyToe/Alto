@@ -92,7 +92,7 @@ import {
   type Snapshot,
   type Values,
 } from "../shared/sheet";
-import { asText, formatRows, parseRows } from "./csv";
+import { asInput, asText, formatRows, parseRows } from "./csv";
 import { replaying, type Step } from "./history";
 import { TryPanel, useTrying } from "./try";
 
@@ -906,8 +906,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
         const moved = from && { ...from, input: mine.cut ? from.input : shift(from.input, p.r - (mine.g.r1 + i), p.c - (mine.g.c1 + j)) };
         changes[addr(p.r, p.c)] = asChange(moved);
       } else {
-        const input = rows![i]![j];
-        if (input !== undefined) changes[addr(p.r, p.c)] = { input };
+        const field = rows![i]![j];
+        if (field !== undefined) changes[addr(p.r, p.c)] = { input: asInput(field) };
       }
     }
     const [problem] = checkChanges(cells, changes).problems;
@@ -934,7 +934,8 @@ function Sheet({ worker }: { worker: LiveWorker }) {
     }
     const changes: Changes = {};
     rows.forEach((row, i) => {
-      for (let j = 0; j < row.length; j++) changes[addr(at.r + i, at.c + j)] = { input: row[j]! };
+      for (let j = 0; j < row.length; j++)
+        changes[addr(at.r + i, at.c + j)] = { input: asInput(row[j]!) };
     });
     const [problem] = checkChanges(cells, changes).problems;
     if (problem) return setProblem(problem);
