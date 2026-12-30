@@ -466,7 +466,7 @@ function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSe
     if (link) onSet(link);
   };
   // What is typed finds a page by its name as well: the first few that have it, or the first few of all.
-  const found = pages.filter((p) => nameMatch(p.title || "Untitled", text) !== undefined).slice(0, 5);
+  const found = pages.filter((p) => !p.byName && nameMatch(p.title || "Untitled", text) !== undefined).slice(0, 5);
   return (
     <>
       <form className="field link-field" aria-label="Link" onSubmit={set}>
@@ -488,16 +488,15 @@ function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSe
 }
 
 /** One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked). */
-export type Listed = About & { file: AppFile };
+export type Listed = About & { file: AppFile; byName?: "waiting" | "unavailable" };
 /**
  * The person's list as it was last read, for every list on the page: kept on this device for them alone (alto-ui/own-kept),
  * so it shows at once the next time, while it is read again, and never to whoever uses the browser after them.
  */
 const LISTED = "pages:list";
 const lists = (() => {
-  let now: { pages?: Listed[]; failed?: string } = {};
-  let replies: ReadonlyMap<string, Listed> | undefined;
-  let drawing: ReturnType<typeof listFrame> | undefined;
+  let now: { pages?: Listed[]; order?: Listed[]; failed?: string } = {};
+  let finishFrame: (() => void) | undefined;
   let pending: Promise<Listed[]> | undefined;
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
@@ -511,19 +510,25 @@ const lists = (() => {
     if (pending) return;
     asked = true;
     const answers = new Map<string, Listed>();
-    const frame = listFrame(() => {
-      if (pending !== read) return;
-      replies = new Map(answers);
-      show(now);
-    });
-    drawing = frame;
+    const publish = () => {
+      if (pending !== read || !now.pages || !answers.size) return;
+      const pages = now.pages.map((p) => {
+        const reply = p.file.actor && answers.get(p.file.actor);
+        return reply && (!reply.byName || p.byName) ? reply : p;
+      });
+      answers.clear();
+      show({ ...now, pages });
+    };
+    const frame = listFrame(publish);
+    finishFrame = () => {
+      frame.stop();
+      publish();
+    };
     const read = listPages(
       (files) => {
         if (pending !== read) return;
         const pages = asLast(files, now.pages);
-        for (const p of pages) if (p.file.actor && !unasked.has(p)) answers.set(p.file.actor, p);
-        replies = new Map(answers);
-        show({ pages });
+        show({ pages, order: pages });
         return pages;
       },
       (page) => {
@@ -538,7 +543,7 @@ const lists = (() => {
         if (pending !== read) return;
         pending = undefined;
         frame.stop();
-        drawing = replies = undefined;
+        finishFrame = undefined;
         const pages = asLast(asked, now.pages);
         own.keep(LISTED, pages);
         show({ pages });
@@ -547,13 +552,14 @@ const lists = (() => {
         if (pending !== read) return;
         pending = undefined;
         frame.stop();
-        drawing = undefined;
-        show({ ...now, failed: errorText(e) });
+        finishFrame = undefined;
+        const pages = now.pages?.map((p) => p.byName === "waiting" ? { ...p, byName: "unavailable" as const } : p);
+        show({ pages, failed: errorText(e) });
       },
     );
   };
   const changed = () => {
-    drawing?.stop();
+    finishFrame?.();
     pending = undefined;
     reload();
   };
@@ -561,8 +567,8 @@ const lists = (() => {
     left() {
       pending = undefined;
       lost = asked;
-      drawing?.stop();
-      drawing = replies = undefined;
+      finishFrame?.();
+      finishFrame = undefined;
       show({});
     },
     known(before, had) {
@@ -575,11 +581,11 @@ const lists = (() => {
         const pages = asLast(read, whole(was) ? was : undefined);
         own.keep(LISTED, pages);
         if (now.pages === read) show({ pages });
-        else if (replies && now.pages) show({ pages: asLast(now.pages, pages) });
+        else if (now.order && now.pages) show({ ...now, pages: asLast(now.pages, pages) });
         return;
       }
       const kept = own.kept<unknown>(LISTED);
-      if (whole(kept) && (!now.pages || replies)) show({ pages: now.pages ? asLast(now.pages, kept) : kept });
+      if (whole(kept) && (!now.pages || now.order)) show({ ...now, pages: now.pages ? asLast(now.pages, kept) : kept });
     },
   });
   try {
@@ -588,12 +594,10 @@ const lists = (() => {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  return { now: () => now, replies: () => replies, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
+  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
 })();
 /** A list as it is kept: each page with its file. */
 const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.every((p) => typeof p?.file?.address === "string");
-/** The pages of a read that haven't been asked yet, couldn't be, or didn't answer in time: known only by their files. */
-const unasked = new WeakSet<Listed>();
 /**
  * A read's pages in a list's order, the early names too: pinned first, then the one opened or changed last. One that couldn't be asked is as
  * `last` had it, with its file as it is now: a slow page keeps its icon, its pin and its place. Only one no list has had yet is
@@ -602,8 +606,8 @@ const unasked = new WeakSet<Listed>();
 function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
   const had = new Map(last?.map((l) => [l.file.actor, l]));
   const pages = read.map((p): Listed => {
-    const was = unasked.has(p) ? had.get(p.file.actor) : undefined;
-    return was && !unasked.has(was) ? { ...was, file: p.file } : p;
+    const was = p.byName ? had.get(p.file.actor) : undefined;
+    return was && !was.byName ? { ...was, file: p.file } : p;
   });
   const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
@@ -616,7 +620,7 @@ function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
 async function listPages(ready: (names: Listed[]) => Listed[] | undefined, settled: (page: Listed) => void): Promise<Listed[]> {
   const files = await alto.files.list();
   const names: Listed[] = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
-  for (const named of names) if (named.file.actor) unasked.add(named);
+  for (const named of names) if (named.file.actor) named.byName = "waiting";
   const rows = ready(names);
   if (!rows) return [];
   await Promise.all(
@@ -627,7 +631,9 @@ async function listPages(ready: (names: Listed[]) => Listed[] | undefined, settl
       try {
         // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
         names[i] = { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
-      } catch {}
+      } catch {
+        names[i] = { ...names[i]!, byName: "unavailable" };
+      }
       settled(names[i]!);
     }),
   );
@@ -801,10 +807,13 @@ function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: 
  * its own title, icon and menu as its page answers; pins, the tree and Move under wait for all of them.
  */
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
-  const { pages, failed, reload } = usePages();
-  const replies = useSyncExternalStore(lists.on, lists.replies);
+  const { pages, order, failed, reload } = usePages();
   useEffect(reload, [reload]);
-  const all = useMemo(() => tree(pages ?? []), [pages]);
+  // Keep the rows in place until the last reply, while every picker sees the same titles.
+  const layout = order ?? pages;
+  const all = useMemo(() => tree(layout ?? []), [layout]);
+  const current = useMemo(() => new Map(pages?.map((p) => [p.file.address, p])), [pages]);
+  const parents = useMemo(() => pages && !pages.some((p) => p.byName) ? (order ? tree(pages) : all) : undefined, [pages, order, all]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -822,9 +831,9 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       <Item icon={FileAddIcon} onSelect={() => onMake({ parent: p.file.actor })}>
         Add subpage
       </Item>
-      {!replies ? (
+      {parents ? (
         <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
-          <MoveParents all={all} page={p} move={(parent) => change(p, { parent })} />
+          <MoveParents all={parents} page={p} move={(parent) => change(p, { parent })} />
         </Sub>
       ) : (
         <Item icon={ArrowMoveDownRightIcon} disabled>
@@ -839,15 +848,14 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
     </Menu>
   );
   const row = (listed: Listed, depth: number) => {
-    const reply = listed.file.actor && replies?.get(listed.file.actor);
-    const p = reply && !unasked.has(reply) ? reply : listed;
+    const p = current.get(listed.file.address) ?? listed;
     return (
       <div key={p.file.address} ref={listRow} data-list-address={p.file.address} style={{ paddingLeft: depth * 16 }}>
         <SidebarItem
           icon={p.icon ? undefined : File01Icon}
           media={p.icon ? <PageMark icon={p.icon} /> : undefined}
           selected={p.file.actor === here}
-          end={p.file.actor && (!replies || reply) ? menu(p) : undefined}
+          end={p.file.actor && p.byName !== "waiting" ? menu(p) : undefined}
           onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
         >
           {p.title || "Untitled"}
@@ -2816,6 +2824,7 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
               key={p.file.actor}
               type="button"
               className="link-page"
+              disabled={!!p.byName}
               style={{ paddingLeft: 8 + p.depth * 16 }}
               onClick={() => {
                 setLinking(false);
