@@ -35,23 +35,6 @@
 .registry-find .field {
   box-shadow: var(--shadow-pill);
 }
-/* The two pages, a pill like those beside it. */
-.registry-pages {
-  flex: none;
-}
-.registry-pages > .seg {
-  grid-auto-columns: 100px;
-  width: auto;
-  box-shadow: var(--shadow-pill);
-}
-@media (max-width: 720px) {
-  .registry-pages {
-    position: fixed;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: 50%;
-    translate: -50% 0;
-  }
-}
 .registry-none {
   padding: 48px 16px;
   color: var(--ink-2);

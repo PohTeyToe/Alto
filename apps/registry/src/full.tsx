@@ -11,8 +11,8 @@ import { Looks } from "./bar";
 const START = "#view/";
 const now = () => (location.hash.startsWith(START) ? decodeURIComponent(location.hash.slice(START.length)) : undefined);
 /** The browser tells nobody of a step taken here. */
-export const tell = () => dispatchEvent(new PopStateEvent("popstate"));
-export const listen = (changed: () => void) => {
+const tell = () => dispatchEvent(new PopStateEvent("popstate"));
+const listen = (changed: () => void) => {
   addEventListener("popstate", changed);
   return () => removeEventListener("popstate", changed);
 };
