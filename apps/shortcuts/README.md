@@ -88,6 +88,8 @@ or `person@example.xn--`.
 
 **Numbers & prices** keeps signs in `+3.50`, `−10%`, `+€5` and `$+80`. In `2+3`, it returns `2` and `3`.
 It keeps fractions (`1/2`, `1⁄2`, `⅝`) and mixed numbers (`4⅜`, `1 1/2`, `-4 3⁄4`) as written.
+After a space, only proper fractions with no leading zeros and a denominator of 2, 3, 4, 5, 6, 8 or 16
+join the preceding number. For example, `365 24/7` gives `365` and `24/7`.
 It keeps numbers such as `2.5e-8` and `6.022e23` in scientific notation.
 Dates stay whole with ordinary (`2026-12-29`), typographic (`2026‐12‐29`) or nonbreaking (`2026‑12‑29`) hyphens.
 It also keeps an ISO timestamp such as `2026-12-20T14:35:20Z`

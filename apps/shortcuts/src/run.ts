@@ -206,8 +206,15 @@ const amountAhead = new RegExp(
   "u",
 );
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
-// A second slash keeps the date in “12 01/02/2026” separate from the 12.
-const mixed = String.raw`${numberStart}\d+\p{Zs}+\d+[/\u2044]\d+(?![\d/\u2044])`;
+// Only common proper fractions join a whole number, so “365 24/7” and “10 9/10” each give two items.
+const properFractions = [2, 3, 4, 5, 6, 8, 16]
+  .map((denominator) => {
+    const numerators = Array.from({ length: denominator - 1 }, (_, i) => i + 1);
+    return String.raw`(?:${numerators.join("|")})[/\u2044]${denominator}`;
+  })
+  .join("|");
+// A second slash keeps the date in “12 2/3/2026” separate from the 12.
+const mixed = String.raw`${numberStart}\d+\p{Zs}+(?:${properFractions})(?![\d/\u2044])`;
 const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+)`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
