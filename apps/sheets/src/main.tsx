@@ -118,7 +118,7 @@ const FORMAT_NAMES: [Format | "auto", string, string][] = [
 ];
 
 type Pos = { r: number; c: number };
-type Outcome = { accepted: boolean };
+type Outcome = { accepted: boolean; skipped?: boolean; taken?: boolean };
 type UndoPress = Outcome & { cancel: boolean; cancelled?: boolean };
 /** A key as the grid's key handling reads it: a real one, or one held while rows were on their way. */
 type Key = { key: string; code: string; keyCode: number; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; preventDefault: () => void };
@@ -535,17 +535,23 @@ function Sheet({ worker }: { worker: LiveWorker }) {
   function replay(back: boolean) {
     if (!canEdit || hold({ do: "replay", back }) || !commit()) return;
     const undo: UndoPress | undefined = back ? { cancel: false, accepted: false } : undefined;
-    const outcome = undo ?? { accepted: false };
-    const target = back ? pendingChanges.current.pop() : undefined;
+    const outcome: Outcome = undo ?? { accepted: false };
+    // A queued Redo may turn out to have no step. Only its answer tells whether to skip it.
+    const pending = back ? pendingChanges.current.slice() : undefined;
     const previous = pendingOutcome.current;
     const pair = back ? undefined : pendingUndos.current.pop();
     if (pair && pair === queuedUndo.current) pair.cancel = true;
     queuedUndo.current = undo;
     inTurn(outcome, () => {
       if (queuedUndo.current === undo) queuedUndo.current = undefined;
-      if (target && !target.accepted) return undefined;
+      const target = pending?.findLast((change) => !change.taken && !change.skipped);
+      if (target) {
+        target.taken = true;
+        if (!target.accepted) return undefined;
+      }
       if (pair && !pair.accepted) {
         outcome.accepted = !!pair.cancelled;
+        outcome.skipped = !pair.cancelled;
         return undefined;
       }
       const [from, to] = back ? [undos, redos] : [redos, undos];
@@ -559,6 +565,7 @@ function Sheet({ worker }: { worker: LiveWorker }) {
       if (!step) {
         // Let Redo through after an extra Undo, unless the file refused what it followed.
         outcome.accepted = previous?.accepted ?? true;
+        outcome.skipped = !back;
         return undefined;
       }
       if (refusedSteps.has(step)) return undefined;
