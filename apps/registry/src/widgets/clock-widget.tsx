@@ -27,12 +27,27 @@ function at(now: Date, timeZone: string) {
 
 export default function ClockWidget({ cities = CITIES }: { cities?: Record<string, string> }) {
   // A server doesn't know what time it is for them.
-  const [now, setNow] = useState<Date>();
+  const [minute, setMinute] = useState<number>();
   useEffect(() => {
-    setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 5000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // As each minute starts, and at once when the page is back. It looks every 5 seconds too, as the device may have slept
+    // or its clock been set: the same minute draws nothing. A hidden page waits.
+    const tick = () => {
+      clearTimeout(timer);
+      const now = Date.now();
+      setMinute(Math.floor(now / 60_000));
+      if (!document.hidden) timer = setTimeout(tick, Math.min(5000, 60_000 - (now % 60_000)));
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+    };
   }, []);
+  const now = minute === undefined ? undefined : new Date(minute * 60_000);
   return (
     <ul className="widget is-card clock-widget">
       {Object.entries(cities).slice(0, 4).map(([zone, name], i) => {
