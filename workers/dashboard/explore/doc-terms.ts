@@ -102,6 +102,7 @@ export const docTerms: Record<string, string[]> = {
   "developer-preview#where-to-take-extra-care": ["experimental", "unstable"],
   "build-an-app": ["create an app", "develop an app", "make own app"],
   "make-an-app": ["make an app with ai", "generate app", "chat build", "build with ai", "no code", "without coding"],
+  "publish-an-app#update-the-page-from-another-browser": ["new computer", "lost browser", "new laptop"],
   "publish-an-app#take-the-page-down": ["unpublish", "delist"],
   "embed-an-app": ["embed on website", "host an app", "iframe", "put an app on my site"],
   "embed-an-app#what-happened": ["unsigned bundle", "move bundle", "embed storage", "embedded voice"],

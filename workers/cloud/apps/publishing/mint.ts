@@ -201,6 +201,8 @@ export interface Publishing {
 export interface PublishedApp {
   slug: string;
   did: string;
+  /** What its page calls it: the name of the build people get. */
+  name?: string;
   /** Its page while it is offered; none once it was taken off. */
   page?: string;
   /** Alto took it down. */
@@ -219,7 +221,8 @@ export async function publishing(exports: CloudExports, user: string): Promise<P
 /**
  * Publishes an app from its person's device: signs `bytes` as the published app's next build and puts it in
  * production at once. `app`: the published app it is the next build of, else it is a new one, which the answer names
- * (`published`, its DID). Which app on the device is which published one only the device keeps (publish-dialog.tsx).
+ * (`published`, its DID). Which app on the device is which published one only the device keeps (publish-dialog.tsx): any
+ * app of the person's may be the next build of any of theirs, as they say, from any browser.
  * `once`: a random number of the device's for this first publish, the same each time it is sent again. `name`: the name
  * they picked, the first time.
  */

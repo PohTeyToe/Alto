@@ -294,6 +294,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return this.#appRows().map((row) => ({
       slug: row.slug,
       did: this.#urls(row).did,
+      name: this.#words(row).name,
       ...(row.once ? { once: row.once } : {}),
       ...(this.#isDown(row) ? { down: true as const } : this.#promotions(row.slug).length && !row.unlisted ? { page: townPage(name, row.slug) } : {}),
     }));
