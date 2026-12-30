@@ -58,6 +58,8 @@ right panel holds the actions and result.
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
 
 **Clean up items** turns `▪️ ☑️ Milk` into `Milk`. A `▪️` inside the text stays as written.
+It keeps dotted dates intact even before punctuation. In a numbered list, `2. 29. 12. 2026: dentist`
+becomes `29. 12. 2026: dentist`.
 
 **Remove duplicates** and **Count repeats** treat `é` and `e` followed by a combining acute accent
 as the same letter, even after **Replace text** or **Format each item**. Both keep the first spelling

@@ -150,7 +150,7 @@ const month =
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
 const day = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const dottedMonth = String.raw`\.\s+(?:0?[1-9]|1[0-2])\.\s+`;
-const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})\.?(?=\s|$)`;
+const dottedDate = String.raw`(?:\d{4}${dottedMonth}${day}|${day}${dottedMonth}\d{4})(?![\p{L}\p{N}])`;
 /** Dates like "3. Oktober" and "2026. 10. 3." don't count toward a numbered list. */
 const numbered = new RegExp(String.raw`${quote}(?!${dottedDate})\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "iu");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]${selector}?\s*|\d+\)\s+)?`, "u");
