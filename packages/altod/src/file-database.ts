@@ -301,26 +301,13 @@ export class FileError extends Error {
  */
 export function fileBlobs(getDb: () => DatabaseSync, dir: string, log: (line: string) => void): Blobs {
   const atomic = (fn: () => void) => transaction(getDb(), fn);
-  const files = fileBlobObjects(dir);
   // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
   const blobs = new Blobs({
     exec: (q, ...a) =>
       getDb()
         .prepare(q)
         .all(...a),
-    objects: {
-      ...files,
-      migrate(rows) {
-        // When the index names /0b or /staged, the old folder's /0 is obsolete even if its size matches.
-        const firsts = getDb()
-          .prepare(
-            "SELECT key FROM blob_first JOIN blobs USING (key, at) WHERE name != key || '/0'",
-          )
-          .all();
-        const replaced = new Set(firsts.map((row) => row.key));
-        return files.migrate!(replaced.size ? rows.filter(({ key }) => !replaced.has(key)) : rows);
-      },
-    },
+    objects: fileBlobObjects(dir),
     atomic,
     log: (_, { objects, error }) => log(`Could not delete ${objects} attachment part(s) no longer used (${error}). Will retry on the next write to that attachment or when the file reopens.`),
   });
