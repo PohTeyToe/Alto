@@ -976,14 +976,17 @@ function toBool(v: Value): boolean | SheetError {
   return new SheetError("#VALUE!", `“${v}” is text, where TRUE or FALSE goes.`);
 }
 
-/** Going through uppercase one letter at a time joins µ with μ and ς with σ without expanding ß to SS. */
+/**
+ * The lowercase letters that share their uppercase with another one, each with that other: µ with μ, ς with σ. They are
+ * all there are (Unicode 18), but for ı, which stays apart from i.
+ */
+const FOLDS = [..."µſ\u0345ςϐϑϕϖϰϱϵ\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88ẛ\u1fbe"].map((letter) => [letter, letter.toUpperCase().toLowerCase()] as const);
+const FOLDABLE = new RegExp(`[${FOLDS.map(([letter]) => letter).join("")}]`);
+
+/** `text` as comparisons see it, case aside. ß isn't SS. In native passes over the whole text: MAX_WORK's price for text counts on it. */
 function caseKey(text: string) {
-  if (/^\p{ASCII}*$/u.test(text)) return text.toLowerCase();
-  return text.replace(/\p{Cased}/gu, (letter) => {
-    if (letter === "ı") return letter;
-    const upper = letter.toUpperCase();
-    return (upper.length === letter.length ? upper : letter).toLowerCase();
-  });
+  const lower = text.toLowerCase();
+  return FOLDABLE.test(lower) ? FOLDS.reduce((key, [letter, fold]) => key.replaceAll(letter, fold), lower) : lower;
 }
 
 /** Comparison as spreadsheets do it: numbers before text before TRUE and FALSE; text case aside; nothing as 0 or "". */
