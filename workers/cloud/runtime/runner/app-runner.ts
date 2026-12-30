@@ -4811,6 +4811,7 @@ export class AppRunner extends DurableObject<Env> {
     ownClient: (name) => this.#store(this.#meta()!.app).oauthConfig(this.#meta()!.owner, name),
     fetch: (url, init) => {
       const running = this.#running()!;
+      // init as the engine made it, its redirect: "manual" above all: a Request follows redirects unless told not to.
       return this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }).fetch(new Request(url, init));
     },
   });

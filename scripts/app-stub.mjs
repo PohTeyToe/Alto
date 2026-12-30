@@ -322,7 +322,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
       key: () => signInKey,
       config: async () => env,
       ownClient: async (name) => oauthClients.get(name),
-      fetch: (to, init) => fetch(to, { ...init, redirect: "manual" }),
+      fetch: (to, init) => fetch(to, init),
     });
     // What startStub was given (`more`) goes over the stub's own.
     const its = { ...host, oauthToken: (def) => signIns.token(def), ...platform };

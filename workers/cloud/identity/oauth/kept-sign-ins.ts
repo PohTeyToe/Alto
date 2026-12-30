@@ -21,8 +21,12 @@ export interface SignInHost {
   config(): Promise<Record<string, string>>;
   /** The client the file's owner gave this host under the config name `name`. */
   ownClient(name: string): Promise<KeptClient | undefined>;
-  /** A request to the provider, by the app's network rules, following no redirect. `signal` ends it when it took too long. */
-  fetch(url: string, init: { method: "POST"; headers: Record<string, string>; body: string; signal: AbortSignal }): Promise<Response>;
+  /**
+   * A request to the provider, by the app's network rules. Never on to where a redirect points (`redirect`, which the
+   * host passes to its fetch as it is): a 307 or 308 would send the body, the client's secret and the tokens in it, to
+   * that host. `signal` ends it when it took too long.
+   */
+  fetch(url: string, init: { method: "POST"; redirect: "manual"; headers: Record<string, string>; body: string; signal: AbortSignal }): Promise<Response>;
 }
 
 /** A row as a build before this one kept it in the app's own storage, sealed with the app's sealing key. */
@@ -142,7 +146,12 @@ export function keptSignIns(host: SignInHost) {
       }, PROVIDER_MS);
     });
     const answer = (async () => {
-      const res = await host.fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: body.toString(), signal: ending.signal });
+      const res = await host.fetch(url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: body.toString(), signal: ending.signal });
+      // A redirect is no answer, and a host that followed one all the same is not believed: nothing of it is read.
+      if (res.redirected || res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+        void res.body?.cancel().catch(() => {});
+        return { ok: false, text: "" };
+      }
       const reader = res.body?.getReader();
       const parts: Uint8Array[] = [];
       let size = 0;

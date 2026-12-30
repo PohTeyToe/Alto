@@ -977,8 +977,12 @@ export interface SignInHost {
   config(): Promise<Record<string, string>>;
   /** The client the file's owner gave this host under the config name `name`. */
   ownClient(name: string): Promise<KeptClient | undefined>;
-  /** A request to the provider, by the app's network rules, following no redirect. `signal` ends it after 15 s; 64 KB of its answer are read. */
-  fetch(url: string, init: { method: "POST"; headers: Record<string, string>; body: string; signal: AbortSignal }): Promise<Response>;
+  /**
+   * A request to the provider, by the app's network rules. Pass `init` to fetch as it is: its `redirect: "manual"` keeps
+   * the body (the client's secret, the tokens) from going on to where a 307 or 308 points; an answer that is a redirect
+   * counts as a refusal. `signal` ends it after 15 s; 64 KB of its answer are read.
+   */
+  fetch(url: string, init: { method: "POST"; redirect: "manual"; headers: Record<string, string>; body: string; signal: AbortSignal }): Promise<Response>;
 }
 /** A row as a runtime before kit 75 kept it in the file's own storage, sealed with the app's sealing key. */
 export interface OldSignInRow {
