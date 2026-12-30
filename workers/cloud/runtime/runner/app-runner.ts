@@ -28,7 +28,7 @@ import { appNoticeKey, noticeRecipient, noticeText } from "../../push";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "../../identity/accounts/admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { LOAD_MS, isUnread, loadAsked, loadFailed, loadId, loadPendingOrFailed, loadWorked, startFailed, unread } from "./loads";
-import { RunnerCallerLinks } from "./runner-caller-links";
+import { fetchFile } from "./runner-caller-links";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, isOldObject, isRestart, resetAnswer } from "./runner-reset";
 import { type cappedStream, leaving, readRequestCapped } from "../../platform/bodies";
 import { MAX_AI_REQUEST } from "../../../../packages/protocol/src/ai-call";
@@ -334,14 +334,6 @@ export class AppRunner extends DurableObject<Env> {
    * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-alto-roles.
    */
   #callerTickets = new Map<string, CallerTicket>();
-  readonly #callerLinks = new RunnerCallerLinks({
-    charge: () => this.#budget.charge(),
-    meta: () => this.#meta(),
-    running: () => this.#running(),
-    ticket: (id) => this.#liveTicket(id),
-    id: (meta) => this.#id(meta),
-    runner: (app, target) => appRunner(this.ctx.exports, app, target),
-  });
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
   readonly #pendingIndex = pendingIndex(() => this.#kv);
@@ -4558,7 +4550,14 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   platformFileFetch(ticket: unknown, file: unknown, path: unknown, init: unknown): Promise<Response | { refused: string; message: string }> {
-    return this.#callerLinks.fileFetch(ticket, file, path, init);
+    return fetchFile({
+      charge: () => this.#budget.charge(),
+      meta: () => this.#meta(),
+      running: () => this.#running(),
+      ticket: (id) => this.#liveTicket(id),
+      id: (meta) => this.#id(meta),
+      runner: (app, target) => appRunner(this.ctx.exports, app, target),
+    }, ticket, file, path, init);
   }
 
   /**
