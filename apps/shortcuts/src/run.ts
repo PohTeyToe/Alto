@@ -206,7 +206,9 @@ const amountAhead = new RegExp(
   "u",
 );
 const numberStart = String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])`;
-const firstDigits = String.raw`(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+`;
+// A second slash keeps the date in “12 01/02/2026” separate from the 12.
+const mixed = String.raw`${numberStart}\d+\p{Zs}+\d+[/\u2044]\d+(?![\d/\u2044])`;
+const firstDigits = String.raw`(?:${mixed}|(?:(?<![\p{L}\p{N}.])\.)?${numberStart}${digit}+)`;
 const numberSuffix = String.raw`(?:[eE][+−-]?\d+|,[-–]{1,2}(?![\p{L}\p{N}]))?`;
 // Leave a following area code with “030 123 4567”, while still accepting “€1 000 000”.
 const areaCode = String.raw`0[1-9]\d[ \u00a0\u202f](?!\d{4}-\d{2}-\d{2})(?:\d{3}[ \u00a0\u202f-])?\d{4}`;
