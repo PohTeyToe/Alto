@@ -14,7 +14,7 @@ import { devIcon, type DevApp } from "../developer/dev-store";
 import { say } from "../shell/panels/say";
 import { useKept } from "../platform/storage/use-kept";
 import { closeSide } from "../shell/windows/windows";
-import { DevLogs, DevPreview, useDevApp, useDraftMenu, useLogs } from "./dev-workspace";
+import { DevLogs, DevPreview, useDevApp, useDraftMenu, useLogs } from "../developer/workspace/dev-workspace";
 
 /** The least room in px that a drag leaves either of the two, where there is as much. */
 const LEAST = 320;
