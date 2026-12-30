@@ -256,9 +256,10 @@ export function shiftDecimal(n: number, places: number): number {
 export function parseNumber(text: string): number | undefined {
   const m = /^([+-]?)(\$?)(\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?(%?)$/.exec(text.trim());
   if (!m) return undefined;
-  let n = Number(m[3]!.replaceAll(",", "") + (m[4] ?? ""));
+  // Apply the percent scale before conversion so 1e+310% fits as 1e+308.
+  const exponent = m[5] ? `e${BigInt(m[4]?.slice(1) ?? 0) - 2n}` : (m[4] ?? "");
+  const n = Number(m[3]!.replaceAll(",", "") + exponent);
   if (!Number.isFinite(n)) return undefined;
-  if (m[5]) n = shiftDecimal(n, -2);
   return m[1] === "-" ? -n : n;
 }
 
