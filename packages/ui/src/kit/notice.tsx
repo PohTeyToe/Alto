@@ -12,7 +12,7 @@ export type NoticeAction = { label: string; run: () => void; expanded?: boolean 
 /**
  * Something to know, in the page beside what it is about, for as long as it is true. `problem` is read out at once. What
  * just happened and soon goes is a message (`Toasts`); a question is `Confirm`. `action`: one, or two where each is a way
- * on of its own. A page without the kit draws it with alto-ui/kit/shared.css and alto-ui/kit/notice.css.
+ * on of its own, or one that shows or hides the rest of the notice (`expanded`). A page without the kit draws it with alto-ui/kit/shared.css and alto-ui/kit/notice.css.
  */
 export function Notice({ tone, icon = ICONS[tone ?? "info"], title, action, onClose, children }: { tone?: "info" | "good" | "warning" | "problem"; icon?: AnyIcon; title: string; action?: NoticeAction | NoticeAction[]; onClose?: () => void; children?: ReactNode }) {
   // Closed, it folds away before it goes.
