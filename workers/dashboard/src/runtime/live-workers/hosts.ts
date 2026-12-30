@@ -249,7 +249,7 @@ export async function listOnHosts(app: HostedApp, cloud: CloudSide, others: Live
     else missing.push(CLOUD);
   }
   const entries = [...remote, ...(await theirs).flat()];
-  return { entries: await withLinks(entries, cloud), missing };
+  return { entries, missing };
 }
 
 /** What an app hears when a host doesn't answer: which one is the shell's to know, and only its own pages say it. */
@@ -264,7 +264,7 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
   if (pathname === "/actors" && req.method === "GET") {
     const listed = await listOnHosts(app, cloud, liveWorkerHosts(), req.signal);
     // Which hosts are off is the shell's to know, not an app's.
-    return listed && "entries" in listed ? json({ actors: listed.entries }) : listed;
+    return listed && "entries" in listed ? json({ actors: await withLinks(listed.entries, cloud) }) : listed;
   }
 
   const create = /^\/actors\/([A-Z][A-Za-z0-9_]{0,63})$/.exec(pathname);
