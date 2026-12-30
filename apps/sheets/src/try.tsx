@@ -79,10 +79,12 @@ const tidy = (n: number) => Number(n.toPrecision(12));
 function typed(n: number, like: string): string {
   const percent = like.trim().endsWith("%");
   const dollars = like.includes("$");
-  const shown = tidy(percent ? shiftDecimal(n, 2) : n);
+  const shown = percent ? tidy(shiftDecimal(n, 2)) : n;
   const size = Math.abs(shown);
   const grouped = like.includes(",") || (dollars && Math.abs(parseNumber(like) ?? 0) < 1000);
-  return `${shown < 0 ? "-" : ""}${dollars ? "$" : ""}${grouped ? size.toLocaleString("en-US", { maximumFractionDigits: 12 }) : size}${percent ? "%" : ""}`;
+  // Keep writes this text to the file. A number can need 17 significant digits to read back unchanged.
+  const digits = grouped ? size.toLocaleString("en-US", { maximumSignificantDigits: 17 }) : size;
+  return `${shown < 0 || Object.is(shown, -0) ? "-" : ""}${dollars ? "$" : ""}${digits}${percent ? "%" : ""}`;
 }
 
 const withNumber = (cell: Cell, n: number): Cell => ({ ...cell, input: typed(n, cell.input) });
