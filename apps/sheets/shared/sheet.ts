@@ -1612,7 +1612,14 @@ function call(name: string, args: Node[], run: Run): Value {
       const ns = numbers(args, run);
       if (ns instanceof SheetError) return ns;
       if (name === "SUM") return ns.reduce((s, n) => s + n, 0);
-      if (name === "AVERAGE") return ns.length ? ns.reduce((s, n) => s + n, 0) / ns.length : new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
+      if (name === "AVERAGE") {
+        if (!ns.length) return new SheetError("#DIV/0!", "AVERAGE has no numbers to average.");
+        const sum = ns.reduce((s, n) => s + n, 0);
+        if (Number.isFinite(sum)) return sum / ns.length;
+        // The sum can overflow even when the mean fits. Scale each number to at most one in magnitude.
+        const scale = ns.reduce((largest, n) => Math.max(largest, Math.abs(n)), 0);
+        return (ns.reduce((s, n) => s + n / scale, 0) / ns.length) * scale;
+      }
       if (!ns.length) return 0;
       return ns.reduce((best, n) => (name === "MIN" ? Math.min(best, n) : Math.max(best, n)));
     }
