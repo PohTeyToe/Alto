@@ -57,16 +57,15 @@ function fenceAfter(fence: Fence | undefined, line: string, item = 0): Fence | u
 }
 
 /**
- * Whether `mark`'s code block, open at a break in a list item whose text starts at `item`, is closed after it (from line
- * `at`): its next fence is a bare one, indented as the item's text is. Another list's start left of that text says that
- * the item, and so the block, is over.
+ * Whether the fence open at a break closes in the same list item. A new item or fence to the left of the
+ * outermost item's text ends the search. An indented fence with a language tag is still code.
  */
-function closesIn(item: number, mark: string, lines: readonly string[], at: number): boolean {
+function closesIn(item: number, fence: Fence, lines: readonly string[], at: number): boolean {
   for (let i = at; i < lines.length; i++) {
     const text = columns(lines[i]!);
     const start = text.search(/[^ ]/);
-    if (start < item && ITEM.test(text)) return false;
-    if (text.startsWith(mark, start)) return start >= item && CLOSE.test(text);
+    if (start < item && (ITEM.test(text) || OPEN.test(text))) return false;
+    if (!fenceAfter(fence, text)) return start >= item;
   }
   return false;
 }
@@ -109,7 +108,7 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
     }
     // A break ends a list, and with it the code block somebody left open in its item.
     const item = items[0];
-    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence.mark, all, i + 1))))) {
+    if (blank && BREAK.test(line) && (!fence || (item && !(closes ??= closesIn(item, fence, all, i + 1))))) {
       fence = undefined;
       items.length = 0;
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
