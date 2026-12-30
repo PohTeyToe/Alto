@@ -39,7 +39,7 @@ import { openWebTarget } from "./sharing/open-web-close.ts";
 import { removalOf, removeSaid } from "../apps/records/remove-app";
 import { triedInCloud } from "./trying/try-files";
 import { isBrowseApp, mayListFiles, neverOnHome, slotKeys } from "../apps/catalog/public-apps";
-import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant, type ProviderCapability } from "../runtime/permissions/permissions";
+import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, declaredBy, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "../runtime/permissions/permissions";
 import { loadCloudAi } from "../runtime/capabilities/ai-account";
 import { limitOf, localSpent, setLimit } from "../runtime/capabilities/ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "../../../../packages/ai/src/limits";
@@ -48,7 +48,7 @@ import { loadCloudConnections } from "../account/connections/connections-account
 import { pictureOf } from "../components/icon-set";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../apps/catalog/other-apps";
 import { publisherLabel } from "../apps/catalog/publisher";
-import { declares, type Api } from "../../../../packages/app-bundle/src/swbn/manifest";
+import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { PERMISSIONS as RULES } from "../../../../packages/app-bundle/src/swbn/permissions";
 import { say, sayWhile } from "../shell/panels/say";
 import { fileName } from "../../../../packages/protocol/src/shown-name";
@@ -637,21 +637,9 @@ export async function permissionsOf(asked: string, pressed: boolean): Promise<{ 
   const spend = answers.ai === "granted" && !gateway ? await spendOf(did, asked.startsWith("brief:")) : undefined;
   const { github, atproto } = app.connections ?? {};
   // An app from a URL has no manifest Alto reads: it has what it was answered.
-  // An answer that can't be read says nothing of an app whose manifest doesn't name it.
-  const may = (c: Capability): boolean => {
-    if (app.remote) return false;
-    const row = RULES[c];
-    switch (row.field) {
-      case "apis":
-        return declares(app.apis, c as Api);
-      case "permissions":
-        return !!app.permissions?.includes(row.name);
-      case "connections":
-        return !!app.connections?.[c as ProviderCapability];
-      case "api":
-        return false;
-    }
-  };
+  // An answer that can't be read says nothing of an app whose manifest doesn't name it. What only one API's call asks
+  // for (names) shows once it was answered: an app that lists "files" may never ask.
+  const may = (c: Capability): boolean => !app.remote && RULES[c].field !== "api" && declaredBy(app, c);
   const detailOf = (c: Capability) => (c === "ai" && gateway ? AI_GATEWAY_DETAIL : c === "github" && github?.scopes.includes("write") ? GITHUB_WRITE_DETAIL : c === "atproto" && atproto ? atprotoDetail(atproto.scopes) : CAPABILITIES[c].detail);
   return {
     permissions: [
