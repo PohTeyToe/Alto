@@ -1046,8 +1046,14 @@ export const MAX_WORK = 2_000_000;
 
 class Exhausted extends Error {}
 
-/** One evaluate(): each cell's value so far, where the cells are, the results kept, the texts criteria read (folded()), the branch each IF takes (ifBranch()), and the work done. */
-type Run = { at: (r: number, c: number) => Value; rows: Columns; kept: Map<string, Value>; folded: Map<string, Folded>; branches: Map<Node[], Node>; work: number };
+type Read = (r: number, c: number) => Value;
+
+/**
+ * One evaluate(): each cell's value so far, read by `at`, which counts the text it gives, or by `uncounted`, only for a
+ * function that passes over cells' text or counts it itself (folded()); where the cells are, the results kept, the texts
+ * criteria read (folded()), the branch each IF takes (ifBranch()), and the work done.
+ */
+type Run = { at: Read; uncounted: Read; rows: Columns; kept: Map<string, Value>; folded: Map<string, Folded>; branches: Map<Node[], Node>; work: number };
 
 function spend(run: Run, steps = 1) {
   run.work += steps;
@@ -1114,7 +1120,7 @@ export function evaluate(cells: Cells): Values {
     // A formula not computed yet reads as nothing; evaluate() computes the ones a formula reads before it.
     return input === undefined ? null : (known[i] = literal(input));
   };
-  const run: Run = { at: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), folded: new Map(), branches: new Map(), work: 0 };
+  const run: Run = { at: (r, c) => counted(valueAt(r, c), run), uncounted: valueAt, rows: new Columns(Object.keys(cells)), kept: new Map(), folded: new Map(), branches: new Map(), work: 0 };
 
   const rangeKey = (g: Range) => {
     const key = `:${g.r1},${g.c1},${g.r2},${g.c2}`;
@@ -1297,10 +1303,10 @@ function scalar(n: Node, run: Run): Value {
     case "name":
       return new SheetError("#NAME?", `${n.v} isn't a function or a name a formula knows. Put text in quotes: "${n.v}".`);
     case "ref":
-      return counted(run.at(n.r, n.c), run);
+      return run.at(n.r, n.c);
     case "range":
       if (n.g.r2 >= MAX_ROWS || n.g.c2 >= MAX_COLS || n.g.r1 < 0) return offSheet(Math.max(n.g.r1, n.g.r2), Math.max(n.g.c1, n.g.c2));
-      if (n.g.r1 === n.g.r2 && n.g.c1 === n.g.c2) return counted(run.at(n.g.r1, n.g.c1), run);
+      if (n.g.r1 === n.g.r2 && n.g.c1 === n.g.c2) return run.at(n.g.r1, n.g.c1);
       return new SheetError("#VALUE!", `${rangeText(n.g)} is a range, where one value goes. Add it up with SUM(${rangeText(n.g)}), say.`);
     case "neg": {
       const v = toNumber(scalar(n.x, run));
@@ -1349,9 +1355,10 @@ function binary(op: string, a: Value, b: Value): Value {
 /**
  * Calls `see` with the values of an aggregate's arguments, until it answers an error: a valid reference's (a cell, a range)
  * as they are (`ref`), its empty cells left out, column by column or (`byRow`, as text joins them) row by row; any
- * other argument's, as computed. Answers the error that stopped it.
+ * other argument's, as computed. Answers the error that stopped it. `read` is run.uncounted for a `see` that passes
+ * over cells' text.
  */
-function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetError | void, byRow = false): SheetError | void {
+function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetError | void, { byRow = false, read = run.at } = {}): SheetError | void {
   for (const n of args) {
     let out: SheetError | void = undefined;
     if (n.k === "range") {
@@ -1360,13 +1367,13 @@ function eachArg(args: Node[], run: Run, see: (v: Value, ref: boolean) => SheetE
       else if (!byRow)
         out = run.rows.each(g, (r, c) => {
           spend(run);
-          return see(run.at(r, c), true);
+          return see(read(r, c), true);
         });
       else {
         // Putting the cells in rows is work on all of them, even when the text is full after a few.
         const cells = run.rows.inRows(g);
         spend(run, cells.length);
-        for (const [r, c] of cells) if ((out = see(run.at(r, c), true))) break;
+        for (const [r, c] of cells) if ((out = see(read(r, c), true))) break;
       }
     } else out = see(scalar(n, run), n.k === "ref" && inRange(SHEET, n.r, n.c));
     if (out) return out;
@@ -1389,7 +1396,7 @@ function numbers(args: Node[], run: Run, byRow = false): number[] | SheetError {
     const n = toNumber(v);
     if (n instanceof SheetError) return n;
     out.push(n);
-  }, byRow);
+  }, { byRow, read: run.uncounted });
   return stopped ?? out;
 }
 
@@ -1706,7 +1713,7 @@ function call(name: string, args: Node[], run: Run): Value {
       const stopped = eachArg(args, run, (v, ref) => {
         if (!ref && v instanceof SheetError && v.code === "#REF!") return v;
         if (typeof v === "number" || (!ref && typeof v === "boolean") || (!ref && typeof v === "string" && parseNumber(v) !== undefined)) count++;
-      });
+      }, { read: run.uncounted });
       return stopped ?? count;
     }
     case "SUMIF":
@@ -1729,7 +1736,7 @@ function call(name: string, args: Node[], run: Run): Value {
         run.rows.each(looked, (r, c) => {
           spend(run);
           filled++;
-          if (picks(run.at(r, c))) count++;
+          if (picks(run.uncounted(r, c))) count++;
         });
         const empty = (looked.r2 - looked.r1 + 1) * (looked.c2 - looked.c1 + 1) - filled;
         return empty && picks(null) ? count + empty : count;
@@ -1737,8 +1744,8 @@ function call(name: string, args: Node[], run: Run): Value {
       const sum = new Sum();
       const stopped = run.rows.each(added, (r, c) => {
         spend(run);
-        const v = run.at(r, c);
-        if ((typeof v !== "number" && !(v instanceof SheetError)) || !picks(given ? run.at(r - added.r1 + looked.r1, c - added.c1 + looked.c1) : v)) return;
+        const v = run.uncounted(r, c);
+        if ((typeof v !== "number" && !(v instanceof SheetError)) || !picks(given ? run.uncounted(r - added.r1 + looked.r1, c - added.c1 + looked.c1) : v)) return;
         if (v instanceof SheetError) return v;
         sum.add(v);
       });
@@ -1756,7 +1763,7 @@ function call(name: string, args: Node[], run: Run): Value {
         const b = toBool(v);
         if (b instanceof SheetError) return b;
         [all, any, seen] = [all && b, any || b, true];
-      });
+      }, { read: run.uncounted });
       if (stopped) return stopped;
       if (!seen) return new SheetError("#VALUE!", `${name} has no TRUE or FALSE to go by: its cells are empty, or text.`);
       return name === "AND" ? all : any;
@@ -1813,7 +1820,7 @@ function call(name: string, args: Node[], run: Run): Value {
           if (joined instanceof SheetError) return joined;
           text = joined;
         },
-        true,
+        { byRow: true },
       );
       return stopped ?? text;
     }
