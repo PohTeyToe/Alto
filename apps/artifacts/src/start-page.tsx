@@ -164,14 +164,16 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
   const [listed, setListed] = useState<{ artifacts?: Listed[]; failed?: string }>({});
   /** Keep the worker with the row. Replacing it would make the preview load its HTML again. */
   const last = useRef(new Map<string, Listed>());
-  /** The read on its way: only it is shown. */
-  const reading = useRef<object>(undefined);
+  /** Only the latest directory request can replace the rows. Until it succeeds their previews still belong to the earlier read. */
+  const requested = useRef<object>(undefined);
+  const showing = useRef<object>(undefined);
   const reload = useCallback(async () => {
-    const read = (reading.current = {});
-    const over = () => reading.current !== read;
+    const read = (requested.current = {});
+    const over = () => showing.current !== read;
     try {
       const files = await alto.files.list();
-      if (over()) return;
+      if (requested.current !== read) return;
+      showing.current = read;
       const previous = last.current;
       const rows = files.map((file): Listed => (file.actor ? { ...(previous.get(file.actor) ?? { waiting: true }), file } : { file })).sort(inOrder);
       last.current = new Map(rows.flatMap((a) => (a.file.actor && !a.waiting ? [[a.file.actor, a] as const] : [])));
@@ -208,16 +210,17 @@ function useArtifacts(say: (e: unknown) => void): { artifacts?: Listed[]; failed
       rows.sort(inOrder);
       draw();
     } catch (e) {
-      if (!over()) setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
+      if (requested.current === read) setListed((now) => (now.artifacts ? (say(e), now) : { failed: errorText(e) }));
     } finally {
-      if (!over()) reading.current = undefined;
+      if (requested.current === read) requested.current = undefined;
+      if (!over()) showing.current = undefined;
     }
   }, [say]);
   useEffect(() => {
     void reload();
-    const off = onPageBack(() => !reading.current && void reload());
+    const off = onPageBack(() => !requested.current && !showing.current && void reload());
     return () => {
-      reading.current = undefined;
+      requested.current = showing.current = undefined;
       off();
     };
   }, [reload]);
