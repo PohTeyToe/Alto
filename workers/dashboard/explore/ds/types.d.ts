@@ -24,24 +24,17 @@ export interface KbdProps { tone?: 'default' | 'inverse'; children?: React.React
 export declare function Kbd(props: KbdProps): React.ReactElement;
 
 export interface CommandItem { id?: string; label: React.ReactNode; icon?: IconName; media?: React.ReactNode; hint?: string; shortcut?: string; /** Extra words SearchDialog matches on. */ keywords?: string[]; href?: string }
-export interface CommandPaletteProps { placeholder?: string; label?: string; groups: { label?: string; items: CommandItem[] }[]; activeId?: string; onSelect?: (item: CommandItem) => void; query?: string; defaultQuery?: string; onQueryChange?: (query: string) => void; filters?: string[]; filter?: string; defaultFilter?: string; onFilterChange?: (filter: string) => void; /** Shown when every group is empty. */ empty?: React.ReactNode; /** A glyph before the field. */ icon?: IconName; /** Beside the list: what the active item is. null keeps the side, empty. */ preview?: React.ReactNode; className?: string }
 export interface SearchDialogProps { open: boolean; onClose: () => void; groups: { label?: string; items: CommandItem[] }[]; onSelect?: (item: CommandItem) => void; placeholder?: string; label?: string; /** false: show the groups as given, you filter them. */ filter?: boolean; filters?: string[]; filterTab?: string; onFilterChange?: (filter: string) => void; emptyLabel?: React.ReactNode; /** Splits the dialog in two: the list, and this for the active item. */ preview?: (item: CommandItem) => React.ReactNode; className?: string }
 /** The CommandPalette as a dialog over scrim: filters as you type, ArrowUp/ArrowDown and Enter pick, Escape or a click outside closes, focus returns where it was. */
 export declare function SearchDialog(props: SearchDialogProps): React.ReactElement | null;
-/** Search and commands in one dialog. */
-export declare function CommandPalette(props: CommandPaletteProps): React.ReactElement;
 
 export interface TooltipProps { shortcut?: string; children?: React.ReactNode; className?: string }
 /** The name of an icon-only control. */
 export declare function Tooltip(props: TooltipProps): React.ReactElement;
 
-/** Inline code, syntax highlighted. Pass `plain` to leave it ink. */
-export declare function Code(props: { children?: React.ReactNode; plain?: boolean; className?: string }): React.ReactElement;
 export interface CodeBlockProps { code?: string; children?: React.ReactNode; title?: React.ReactNode; language?: string; copy?: boolean; plain?: boolean; className?: string }
 /** A block of code inside a message or a page, syntax highlighted, with a copy button. */
 export declare function CodeBlock(props: CodeBlockProps): React.ReactElement;
-/** The tokenizer every code surface uses: returns React nodes with `hs-tok-*` spans. */
-export declare function highlight(code: string): React.ReactNode[];
 
 export interface ListRowProps { title: React.ReactNode; description?: React.ReactNode; icon?: IconName; media?: React.ReactNode; action?: 'add' | 'more' | React.ReactNode; onAction?: () => void; className?: string }
 /** A catalogue entry. */
@@ -53,20 +46,6 @@ export interface IconSwapProps { name: IconName; size?: number; filled?: boolean
 /** Two glyphs trading places in one slot. */
 export declare function IconSwap(props: IconSwapProps): React.ReactElement;
 
-export interface CheckboxProps { checked?: boolean; defaultChecked?: boolean; onChange?: (checked: boolean) => void; disabled?: boolean; name?: string; children?: React.ReactNode; className?: string }
-/** A box that fills, then draws its mark. */
-export declare function Checkbox(props: CheckboxProps): React.ReactElement;
-
-export interface GradientProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> { seed: string | number; variant?: 'mesh' | 'linear'; width?: number | string; height?: number | string; radius?: number | string; circle?: boolean; label?: string; children?: React.ReactNode }
-/** A soft gradient generated from a seed: same seed, same gradient. */
-export declare const Gradient: {
-  (props: GradientProps): React.ReactElement;
-  /** The gradient as a CSS background-image value. */
-  css(seed: string | number, variant?: 'mesh' | 'linear'): string;
-  /** The four hex colours the seed produces. */
-  colors(seed: string | number): string[];
-};
-
 export interface NavBarItem { label: React.ReactNode; description?: React.ReactNode; href?: string; current?: boolean; onClick?: (event: React.MouseEvent) => void }
 export interface NavBarLink extends NavBarItem { /** Opens a glass panel (hover, click or ArrowDown); an accordion in the compact sheet. */ items?: NavBarItem[] }
 export interface NavBarProps { brand?: React.ReactNode; brandHref?: string; links?: NavBarLink[]; actions?: React.ReactNode; /** Shown full width at the foot of the compact sheet; defaults to `actions`. */ sheetActions?: React.ReactNode; /** Adds a search icon button before the actions that opens a SearchDialog; ⌘K / Ctrl+K opens it too unless shortcut is false. */ search?: Omit<SearchDialogProps, 'open' | 'onClose'> & { shortcut?: boolean }; label?: string; sticky?: boolean; /** Width of the bar below which it turns compact. Default 768. */ breakpoint?: number;
@@ -77,12 +56,8 @@ export declare function NavBar(props: NavBarProps): React.ReactElement;
 export interface FooterColumn { title: React.ReactNode; links: { label: React.ReactNode; href?: string; onClick?: (event: React.MouseEvent) => void }[] }
 export interface CookieCategory { id: string; label: React.ReactNode; description?: React.ReactNode; /** Always on, shown checked and disabled. */ required?: boolean; defaultChecked?: boolean }
 export interface CookieDialogProps { open: boolean; onClose: () => void; categories?: CookieCategory[]; value?: Record<string, boolean>; onChange?: (value: Record<string, boolean>) => void; title?: React.ReactNode; description?: React.ReactNode; learnMoreHref?: string; doneLabel?: React.ReactNode }
-/** Cookie preferences over scrim: a Checkbox per category, Done saves, Escape or a click outside closes without saving. */
-export declare function CookieDialog(props: CookieDialogProps): React.ReactElement | null;
 export interface LanguageOption { code: string; label: string; region?: string; /** The language's English name, also matched by search. */ english?: string }
 export interface LanguagePickerProps { options: LanguageOption[]; value?: string; onChange?: (code: string) => void; autoDetected?: boolean; label?: string; searchPlaceholder?: string }
-/** The footer's language button and its searchable list. */
-export declare function LanguagePicker(props: LanguagePickerProps): React.ReactElement;
 export interface FooterProps { brand?: React.ReactNode; brandHref?: string; description?: React.ReactNode;
   /** One column per entry; an array of groups stacks them in one column. */ columns?: (FooterColumn | FooterColumn[])[];
   note?: React.ReactNode; children?: React.ReactNode;
@@ -95,13 +70,7 @@ export declare function Footer(props: FooterProps): React.ReactElement;
 declare global {
   interface Window {
     Alto: {
-      Icon: typeof Icon; Button: typeof Button; IconButton: typeof IconButton;
-      SearchField: typeof SearchField; Kbd: typeof Kbd;
-      CommandPalette: typeof CommandPalette; Tooltip: typeof Tooltip; Code: typeof Code; CodeBlock: typeof CodeBlock; highlight: typeof highlight; SearchDialog: typeof SearchDialog; CookieDialog: typeof CookieDialog; LanguagePicker: typeof LanguagePicker;
-      ListRow: typeof ListRow;
-      IconSwap: typeof IconSwap;
-      Checkbox: typeof Checkbox;
-      Gradient: typeof Gradient; NavBar: typeof NavBar; Footer: typeof Footer;
+      NavBar: typeof NavBar; Footer: typeof Footer; Button: typeof Button; Icon: typeof Icon; IconSwap: typeof IconSwap; IconButton: typeof IconButton; ListRow: typeof ListRow; Tooltip: typeof Tooltip; CodeBlock: typeof CodeBlock; SearchDialog: typeof SearchDialog; SearchField: typeof SearchField; Kbd: typeof Kbd;
     };
   }
 }

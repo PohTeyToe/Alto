@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Alto","components":[{"name":"Button"},{"name":"IconButton"},{"name":"NavBar"},{"name":"Footer"},{"name":"SearchField"},{"name":"Kbd"},{"name":"CommandPalette"},{"name":"Tooltip"},{"name":"CodeBlock"},{"name":"ListRow"},{"name":"Gradient"},{"name":"IconSwap"},{"name":"Checkbox"},{"name":"Icon"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Alto","components":[{"name":"Button"},{"name":"IconButton"},{"name":"NavBar"},{"name":"Footer"},{"name":"SearchField"},{"name":"Kbd"},{"name":"CommandPalette"},{"name":"Tooltip"},{"name":"CodeBlock"},{"name":"ListRow"},{"name":"IconSwap"},{"name":"Checkbox"},{"name":"Icon"}]} */
 import { shortcutKey } from "alto-ui/keys";
 import { host } from "./react-global.ts";
 
@@ -180,11 +180,6 @@ import { host } from "./react-global.ts";
       p.shortcut ? h(Kbd, { tone: 'inverse' }, p.shortcut) : null);
   }
 
-  function Code(p) {
-    var text = p.plain ? null : textOf(p.children);
-    return h('code', { className: cx('hs-code', p.className) }, text != null ? tintCode(text) : p.children);
-  }
-
   function ListRow(p) {
     var action = p.action === 'add' ? h(IconButton, { icon: 'add-01', iconSize: 18, label: 'Add ' + p.title, onClick: p.onAction })
       : p.action === 'more' ? h(IconButton, { icon: 'more-horizontal', iconSize: 18, label: 'More for ' + p.title, onClick: p.onAction })
@@ -224,70 +219,6 @@ import { host } from "./react-global.ts";
           h('path', { className: 'hs-check-mark', d: 'M2.6 6.3 5 8.6l4.5-5.1', pathLength: 1 }))),
       p.children != null ? h('span', { className: 'hs-check-label' }, p.children) : null);
   }
-
-  /* ---- Gradient: a seed in, the same soft gradient out, every time ---- */
-
-  function hashSeed(seed) {
-    var str = String(seed == null ? '' : seed), x = 2166136261;
-    for (var i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); }
-    x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; x = Math.imul(x, 3266489909); x ^= x >>> 16;
-    return x >>> 0;
-  }
-  function seededRandom(a) {
-    return function () {
-      a = (a + 0x6D2B79F5) | 0;
-      var t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function oklchHex(L, C, H) {
-    var r = H * Math.PI / 180, a = C * Math.cos(r), b = C * Math.sin(r);
-    var l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
-    var m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
-    var s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
-    var rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
-    return '#' + rgb.map(function (v) {
-      v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
-      v = Math.round(Math.min(1, Math.max(0, v)) * 255);
-      return (v < 16 ? '0' : '') + v.toString(16);
-    }).join('');
-  }
-  /* Four neighbouring hues, light and low in chroma so `ink` always reads on them; three anchor points spread around the centre. */
-  function gradientSpec(seed) {
-    var rnd = seededRandom(hashSeed(seed));
-    var hue = rnd() * 360, step = (40 + rnd() * 50) * (rnd() < 0.5 ? -1 : 1), turn = rnd() * 360;
-    var colors = [0, 1, 2, 0.5].map(function (k) {
-      var H = (((hue + step * k) % 360) + 360) % 360;
-      var lift = Math.max(0, 1 - Math.abs(H - 100) / 55) * 0.07;   // yellows and limes go muddy unless they are lighter
-      return oklchHex(0.82 + rnd() * 0.08 + lift, 0.075 + rnd() * 0.055, H);
-    });
-    var points = [0, 1, 2].map(function (i) {
-      var t = (turn + i * 120 + (rnd() - 0.5) * 50) * Math.PI / 180, d = 28 + rnd() * 30;
-      return [Math.round(50 + Math.cos(t) * d), Math.round(50 + Math.sin(t) * d)];
-    });
-    return { colors: colors, points: points, angle: Math.round(rnd() * 360) };
-  }
-  function gradientCss(seed, variant) {
-    var g = gradientSpec(seed), c = g.colors;
-    if (variant === 'linear') return 'linear-gradient(' + g.angle + 'deg, ' + c[0] + ', ' + c[1] + ' 55%, ' + c[2] + ')';
-    return g.points.map(function (pt, i) {
-      return 'radial-gradient(at ' + pt[0] + '% ' + pt[1] + '%, ' + c[i] + ' 0%, ' + c[i] + '00 62%)';
-    }).join(', ') + ', linear-gradient(' + g.angle + 'deg, ' + c[3] + ', ' + c[1] + ')';
-  }
-  function Gradient(p) {
-    var rest = omit(p, ['seed', 'variant', 'width', 'height', 'radius', 'circle', 'label', 'className', 'style', 'children']);
-    return h('div', Object.assign({}, rest, {
-      className: cx('hs-gradient', p.circle && 'hs-gradient-circle', p.className),
-      role: p.label ? 'img' : undefined, 'aria-label': p.label,
-      'aria-hidden': p.label || p.children != null ? undefined : true,
-      style: Object.assign({ width: p.width, height: p.height, borderRadius: p.radius, backgroundImage: gradientCss(p.seed, p.variant) }, p.style)
-    }), p.children);
-  }
-  Gradient.css = gradientCss;
-  Gradient.colors = function (seed) { return gradientSpec(seed).colors.slice(); };
 
   /* Syntax highlighting: one small tokenizer for every code surface (JS, TS, JSX, CSS, HTML, JSON, shell). */
   var CODE_TOKEN = new RegExp([
@@ -640,15 +571,7 @@ import { host } from "./react-global.ts";
   }
 
   var api = {
-    Icon: Icon, Kbd: Kbd,
-    Button: Button, IconButton: IconButton,
-    SearchField: SearchField,
-    CommandPalette: CommandPalette, Tooltip: Tooltip,
-    Code: Code, CodeBlock: CodeBlock, highlight: tintCode, SearchDialog: SearchDialog, CookieDialog: CookieDialog, LanguagePicker: LanguagePicker,
-    ListRow: ListRow,
-    IconSwap: IconSwap,
-    Checkbox: Checkbox,
-    Gradient: Gradient, NavBar: NavBar, Footer: Footer
+    NavBar: NavBar, Footer: Footer, Button: Button, Icon: Icon, IconSwap: IconSwap, IconButton: IconButton, ListRow: ListRow, Tooltip: Tooltip, CodeBlock: CodeBlock, SearchDialog: SearchDialog, SearchField: SearchField, Kbd: Kbd
   };
   window.Alto = Object.assign(window.Alto || {}, api);
 })(host);
