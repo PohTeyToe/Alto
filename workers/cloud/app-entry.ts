@@ -28,10 +28,8 @@ import { withoutCookies } from "./identity/auth/cookies";
 import { FILE_TOKEN_TYPE, TokenError, peekTokenType, verifyFileToken, verifyAppToken } from "./identity/auth/token";
 import { NO_STORE, fail, json } from "./answers";
 import type { AppPerson } from "./identity/accounts/people";
-import type { AppStore } from "./apps/store/app-store";
 import type { KeysRefusal } from "./apps/store/app-builds";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agents/sessions/protocol";
-import type { Drive } from "./files/drive/owner";
 import { AGENT_REFUSED } from "./names";
 import { GUEST_NO_MS, askAgainAt, guestMay, isGuest, nextDay } from "./files/guests/guest-id";
 import { DAY_OVER } from "../../packages/protocol/src/guest-calls";
@@ -200,7 +198,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     }
     if (target.kind === "actors") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
-      const liveWorkers: ReturnType<AppStore["liveWorkersOf"]> = await appStore(this.ctx.exports, app).liveWorkersOf(claims.sub);
+      const liveWorkers = await appStore(this.ctx.exports, app).liveWorkersOf(claims.sub);
       // So the user's other devices list them without the app (ShellEntry GET /actors).
       if (liveWorkers.length) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);
       // Whose a shared one is, who is in it and whether a link to it works stay the shell's (its GET /actors and /actors/people).
@@ -272,7 +270,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         const drive = this.ctx.exports.Drive.getByName(claims.sub);
         // ?exact: the name as a person typed it in New, which is refused when it is taken. Without it the next free one is made: "Plan (2)".
         if (url.searchParams.has("exact") && !draft) {
-          const { error }: ReturnType<Drive["change"]> = await drive.change({ op: "new", app, id, name: title, folder });
+          const { error } = await drive.change({ op: "new", app, id, name: title, folder });
           if (error) return fail(error.code, error.message, error.status);
         } else await drive.add(app, id, title, folder, draft ? { draft: true } : undefined);
       } catch {
