@@ -20,7 +20,8 @@ function cleanLink(link: string) {
   const query = address.indexOf("?");
   if (query < 0) return link;
   const parts = address.slice(query + 1).split("&");
-  const kept = parts.filter((part) => !tracking.test(new URLSearchParams(part).keys().next().value ?? ""));
+  // URLSearchParams strips one leading "?", so supply it in case the key starts with one.
+  const kept = parts.filter((part) => !tracking.test(new URLSearchParams("?" + part).keys().next().value ?? ""));
   if (kept.length === parts.length) return link;
   return address.slice(0, query) + (kept.some(Boolean) ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
