@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { FirstContent } from "../../packages/protocol/src/perf-reports";
+import { NO_CHECKED_PARENT, parentOrigin } from "../../packages/sdk/src/page/parent-origin";
 
-/** The first paint with the content the person opened, independent of the frame's own first paint. */
+/** Tells Alto of the first paint with the content the person opened, once, however long after the frame's own first paint. */
 export function useFirstContent(content: FirstContent | undefined) {
   const sent = useRef(false);
   useEffect(() => {
@@ -11,8 +12,8 @@ export function useFirstContent(content: FirstContent | undefined) {
       timer = setTimeout(() => {
         sent.current = true;
         performance.mark(`alto:content:${content}`);
-        const origin = (window as unknown as Record<string, unknown>)["alto:parent"];
-        if (window.parent !== window && typeof origin === "string") window.parent.postMessage({ type: "alto:content", content }, origin);
+        const origin = parentOrigin();
+        if (origin && origin !== NO_CHECKED_PARENT) window.parent.postMessage({ type: "alto:content", content }, origin);
       });
     });
     return () => {
