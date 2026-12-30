@@ -1,7 +1,3 @@
-// Rows of text in and out of CSV (import and export) and tab-separated text (copy and paste, as Google Sheets and
-// Excel put a range on the clipboard). A field with the separator, a quote or a line break in it is in quotes, its
-// quotes doubled.
-
 // A leading quote on the clipboard is literal unless the first unescaped quote after it ends the field.
 function isQuotedTsvField(text: string, start: number): boolean {
   let end = text.indexOf('"', start + 1);
@@ -72,16 +68,3 @@ export const asText = (text: string) => (FORMULA_LIKE.test(text) ? `'${text}` : 
 /** A cell consumes one leading apostrophe, so double a literal one on paste and import. */
 export const asInput = (field: string) =>
   field.startsWith("'") && !FORMULA_LIKE.test(field) ? `'${field}` : field;
-
-/** `rows` as text, separated by `separator`, a line each, CSV's way: "\r\n" between lines. */
-export function formatRows(rows: string[][], separator: "," | "\t"): string {
-  const quote = (field: string) =>
-    field.includes(separator) ||
-    /["\r\n]/.test(field) ||
-    (separator === "," && /^\s|\s$/.test(field))
-      ? `"${field.replaceAll('"', '""')}"`
-      : field;
-  return rows
-    .map((row) => (row.length === 1 && row[0] === "" ? '""' : row.map(quote).join(separator)))
-    .join(separator === "," ? "\r\n" : "\n");
-}

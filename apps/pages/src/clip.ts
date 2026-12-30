@@ -2,6 +2,7 @@
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { TABLE } from "alto-ui/file-rules";
 import { withoutBom } from "../../shared/bom";
+import { formatRows } from "../../shared/format-rows";
 import {
   pathProblem,
   SANDBOX as SANDBOX_LIMITS,
@@ -575,14 +576,13 @@ export function toHtml(blocks: Loose[]): string {
 }
 
 /** The words Settings counts and Ask AI reads when whole blocks are selected. */
-export const blockWords = (blocks: Loose[]) => plainBlocks(blocks, (row) => row.join("\t"));
+export const blockWords = (blocks: Loose[]) => plainBlocks(blocks, (rows) => rows.map((row) => row.join("\t")).join("\n"));
 
-const tsvCell = (cell: string) => (/["\t\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
-/** A .txt download quotes a lone empty cell so Sheets keeps it at the end of a table. */
-export const toPlain = (blocks: Loose[]) => plainBlocks(blocks, (row) => row.map(tsvCell).join("\t") || '""');
+/** A .txt download uses the same tab-separated format as the Sheets clipboard. */
+export const toPlain = (blocks: Loose[]) => plainBlocks(blocks, (rows) => formatRows(rows, "\t"));
 
 /** Blocks as plain text, a line each: no marks on the words, a list's rows with a dot, their number or a box, set in as they are. */
-function plainBlocks(blocks: Loose[], tableRow: (row: string[]) => string): string {
+function plainBlocks(blocks: Loose[], writeTable: (rows: string[][]) => string): string {
   /** The number the next numbered row gets, for each depth. */
   const counts: number[] = [];
   return blocks
@@ -593,7 +593,7 @@ function plainBlocks(blocks: Loose[], tableRow: (row: string[]) => string): stri
         counts.length = depth + 1;
       } else counts.length = LISTS.includes(b.kind) ? Math.min(counts.length, depth) : 0;
       const mark = b.kind === "bullet" ? "\u2022 " : b.kind === "number" ? `${counts[depth]}. ` : b.kind === "todo" ? (b.checked ? "[x] " : "[ ] ") : "";
-      if (b.kind === "table") return rowsOf(b.text).map(tableRow).join("\n");
+      if (b.kind === "table") return writeTable(rowsOf(b.text));
       // A sandbox's files are their text, one after another, each under its path where there are several.
       if (b.kind === "sandbox") return filesOf(b.text).map((f, _, all) => (all.length > 1 ? `${f.path}\n${f.text}` : f.text)).join("\n\n");
       if (b.kind === "grid") return gridIn(b.text).flat().map((c) => `${c.name}\n${c.html}`).join("\n\n");

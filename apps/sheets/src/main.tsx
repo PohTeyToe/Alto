@@ -45,6 +45,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire, type Statewire } from "statewire";
+import { formatRows } from "../../shared/format-rows";
 import { openAppFile } from "../../shared/open-file";
 import type { Commands, State } from "../backend/src/host";
 import {
@@ -91,7 +92,7 @@ import {
   type Snapshot,
   type Values,
 } from "../shared/sheet";
-import { asInput, asText, formatRows, parseRows } from "./csv";
+import { asInput, asText, parseRows } from "./csv";
 import { createHistory, type Step } from "./history";
 import { useRowMoves } from "./rows";
 import { TryPanel, useTrying } from "./try";
