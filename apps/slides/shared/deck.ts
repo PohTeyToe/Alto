@@ -4,7 +4,7 @@
 // end in \n: both make them so where a text comes in (lf).
 
 import { markOf } from "alto-ui/as-seen";
-import { tooMuch } from "alto-ui/markdown-limits";
+import { isQuick, tooMuch } from "alto-ui/markdown-limits";
 import { Lexer, type Token, type Tokens } from "marked";
 import { headingWords } from "../../shared/heading-words";
 
@@ -187,9 +187,17 @@ export function titleOf(slide: string): string | undefined {
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  const [heading, ...body] = blocksOf(slide).blocks.filter((block) => block.type !== "space" && block.type !== "def");
+  const { reader, blocks } = blocksOf(slide);
+  const [heading, ...body] = blocks.filter((block) => block.type !== "space" && block.type !== "def");
   if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
-  if (body.some((block) => block.type !== "paragraph")) return false;
-  const lines = body.flatMap((block) => block.raw.trimEnd().split("\n"));
-  return lines.length <= 2 && lines.every((line) => !/^ {0,3}(?:\||!\[)/.test(line));
+  const hasImage = (token: Token): boolean => token.type === "image" || ("tokens" in token && !!token.tokens?.some(hasImage));
+  let lines = 0;
+  for (const block of body) {
+    if (block.type !== "paragraph") return false;
+    for (const line of block.raw.trimEnd().split("\n")) {
+      if (++lines > 2 || /^ {0,3}\|/.test(line)) return false;
+    }
+    if (block.text.includes("![") && (!isQuick(block.text) || reader.inlineTokens(block.text).some(hasImage))) return false;
+  }
+  return true;
 }
