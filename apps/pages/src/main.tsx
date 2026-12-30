@@ -558,9 +558,16 @@ const lists = (() => {
       },
     );
   };
-  const changed = () => {
+  const changed = (actor?: string, edit?: Pick<Edit, "parent" | "pinned"> | null) => {
     finishFrame?.();
     pending = undefined;
+    if (actor && edit !== undefined && now.pages) {
+      const pages = edit === null
+        ? now.pages.filter((p) => p.file.actor !== actor)
+        : now.pages.map((p) => p.file.actor === actor ? { ...p, ...edit } : p);
+      if (!now.order) own.keep(LISTED, pages);
+      show({ pages });
+    }
     reload();
   };
   const own = ownKept({
@@ -822,7 +829,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
     );
   const problem = (e: unknown) => (e instanceof CloudError && e.code === "cancelled" ? undefined : say(errorText(e), true));
   /** A change to a page's own (its pin, the page it is under), then the list as it is after it. */
-  const change = (p: Listed, edit: Edit) => void onChange(p.file.actor!, edit).then(lists.changed, problem);
+  const change = (p: Listed, edit: Pick<Edit, "parent" | "pinned">) => void onChange(p.file.actor!, edit).then(() => lists.changed(p.file.actor, edit), problem);
   const menu = (p: Listed) => (
     <Menu label={p.title || "Untitled"} align="end" width={200} trigger={<IconButton icon={MoreHorizontalIcon} label="More" />}>
       <Item icon={PinIcon} onSelect={() => change(p, { pinned: !p.pinned })}>
@@ -842,7 +849,7 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       )}
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
-      <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(lists.changed, problem)}>
+      <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(() => lists.changed(p.file.actor, null), problem)}>
         Delete
       </Item>
     </Menu>
