@@ -29,8 +29,29 @@ const SOURCE_MAX = 2000;
 const PICTURE = /([(<])data:image\/[\w.+;=-]*,[^\s)>]*/gi;
 
 /** The first `length` characters of a heading's `text`. A link's address that the cut leaves open is ended there: open, it would be read as words. */
-export const cutHeading = (text: string, length: number): string =>
-  text.length > length ? text.slice(0, length).replace(/\]\([^\s)]*(?:\s+["'][^"']*)?$/, "](#)") : text;
+export function cutHeading(text: string, length: number): string {
+  if (text.length <= length) return text;
+  const cut = text.slice(0, length);
+  let start = 0;
+  let depth = 0;
+  for (let i = 0; i < cut.length; i++) {
+    const c = cut[i];
+    if (c === "\\" && /\S/.test(cut[i + 1])) i++;
+    else if (depth === 0) {
+      if (cut.startsWith("](", i)) {
+        start = i;
+        depth = 1;
+        i++;
+      }
+    } else if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (/\s/.test(c)) {
+      if (/^\s+["'][^"']*$/.test(cut.slice(i))) break;
+      depth = 0;
+    }
+  }
+  return depth ? cut.slice(0, start) + "](#)" : cut;
+}
 
 /** The words of a heading's `text`, on one line, read by the `lexer` that found it; "" when it has none. */
 export function headingWords(lexer: Lexer, text: string): string {
