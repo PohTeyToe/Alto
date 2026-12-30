@@ -66,11 +66,10 @@ export function parseRows(text: string, separator: "," | "\t"): string[][] {
 }
 
 /**
- * Text as a CSV field that a spreadsheet opening the file keeps as text: one that starts with =, +, - or @ (or a tab or
- * a return) would be read as a formula there, so it gets a ' in front, which Excel, Google Sheets and Sheets read as
- * "this is text". For a cell's text only: a number such as -5 stays as it is.
+ * Prefix formula-like strings with an apostrophe so spreadsheets keep them as text. CSV import and paste
+ * consume that prefix, so double a literal leading apostrophe. Numbers such as -5 bypass this helper.
  */
-export const asText = (text: string) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
+export const asText = (text: string) => (/^['=+\-@\t\r]/.test(text) ? `'${text}` : text);
 
 /** `rows` as text, separated by `separator`, a line each, CSV's way: "\r\n" between lines. */
 export function formatRows(rows: string[][], separator: "," | "\t"): string {
