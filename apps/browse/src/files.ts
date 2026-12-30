@@ -7,6 +7,8 @@ import { answerWith, type From, type ListedApp, type Told } from "alto-ui/app-in
 
 answerWith((key) => alto.files.openInApp(key));
 
+const listNames = new Intl.ListFormat("en");
+
 /** Where the pane is: Library, which is everything, Trash, or a folder on a host ("" is the host's top). */
 export type Place = { at: "library" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
 export type Host = FileIndex["hosts"][number];
@@ -129,7 +131,7 @@ export function silentApps(index: FileIndex): string | undefined {
   const dids = silentDids(index);
   const names = (appsOf(index) ?? []).filter((a) => dids.includes(a.did)).map((a) => a.name);
   const others = dids.length - names.length;
-  return dids.length ? new Intl.ListFormat("en").format([...names, ...(others > 0 ? [`${others} ${names.length ? "other " : ""}${others > 1 ? "apps" : "app"}`] : [])]) : undefined;
+  return dids.length ? listNames.format([...names, ...(others > 0 ? [`${others} ${names.length ? "other " : ""}${others > 1 ? "apps" : "app"}`] : [])]) : undefined;
 }
 
 /** Whether a host's files were all here when it was last asked, or are now. */
@@ -149,7 +151,7 @@ export function unlisted(index: FileIndex, place: Place, query: string): string 
   const hosts = missingFrom(index, place, query, "unreachable").map((h) => h.label);
   const apps = shows(place, query, "cloud") ? silentApps(index) : undefined;
   if (!hosts.length) return apps && `Couldn't list the files of ${apps}.`;
-  return `Couldn't list the files on ${new Intl.ListFormat("en").format(hosts)}${apps ? `, nor those of ${apps}` : ""}.`;
+  return `Couldn't list the files on ${listNames.format(hosts)}${apps ? `, nor those of ${apps}` : ""}.`;
 }
 
 /** The same two for one app's files, wherever each is: whether some may still come, and what to say of those that couldn't be listed. */
@@ -157,7 +159,7 @@ export const appAwaited = (index: FileIndex, did: string) =>
   index.hosts.some((h) => !isWhole(index, h.id) && (stateOf(index, h.id) === "loading" || (h.id === "cloud" && filesComing(index).includes(did))));
 export function appUnlisted(index: FileIndex, did: string): string | undefined {
   const hosts = hostsThat(index, "unreachable").map((h) => h.label);
-  if (hosts.length) return `Couldn't list the files on ${new Intl.ListFormat("en").format(hosts)}.`;
+  if (hosts.length) return `Couldn't list the files on ${listNames.format(hosts)}.`;
   return silentDids(index).includes(did) ? "Couldn't list its files." : undefined;
 }
 
