@@ -1518,7 +1518,8 @@ function criterion(want: Exclude<Value, SheetError>, run: Run): ((v: Value) => b
   let op = "=";
   let operand: Exclude<Value, SheetError> = want ?? 0;
   if (typeof want === "string") {
-    if (want.length > MAX_CRITERION) return new SheetError("#VALUE!", `A criterion has at most ${MAX_CRITERION} characters; this one has ${want.length}.`);
+    const length = [...want].length;
+    if (length > MAX_CRITERION) return new SheetError("#VALUE!", `A criterion has at most ${MAX_CRITERION} characters; this one has ${length}.`);
     const m = /^(<=|>=|<>|=|<|>)?([\s\S]*)$/.exec(want)!;
     op = m[1] ?? "=";
     const word = m[2]!.trim().toUpperCase();
