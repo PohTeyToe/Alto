@@ -151,7 +151,7 @@ export function apply(doc: Doc, edit: Edit): Set<string> {
  * The blocks in both lists that changed place: all but the most that kept their order (a longest run, found from the
  * end). Of two that swapped, the lower one moved, so it goes after the other wherever someone else has put that.
  */
-export function movedIds(before: Block[], after: Block[]): Set<string> {
+function movedIds(before: Block[], after: Block[]): Set<string> {
   const at = new Map(before.map((b, i) => [b.id, i]));
   const stayed = after.flatMap((b) => at.get(b.id) ?? []).reverse();
   // Patience sorting: ends[k] is the stayed index ending the best falling run of k + 1 places; from[i] is i's previous.

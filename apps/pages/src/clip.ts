@@ -23,7 +23,7 @@ const FENCE = /^\s*(`{3,})/;
 /** A sandbox fence can name a language, one word, before the word sandbox and a file path after it. Any other title is plain code's. */
 const SANDBOX = /^\s*`{3,}\s*(?:[\w+#.-]+\s+)?sandbox(?:\s+(\S+))?\s*$/;
 /** Whether a fence is a sandbox's, another app's page, an example or plain code. */
-export const fenceKind = (line: string): Kind => (SANDBOX.test(line) ? "sandbox" : /^\s*```+\s*app\s*$/.test(line) ? "app" : /^\s*```+\s*[jt]sx\s+example\s*$/.test(line) ? "example" : "code");
+const fenceKind = (line: string): Kind => (SANDBOX.test(line) ? "sandbox" : /^\s*```+\s*app\s*$/.test(line) ? "app" : /^\s*```+\s*[jt]sx\s+example\s*$/.test(line) ? "example" : "code");
 /** The language a fence says for a sandbox's file, by how its path ends. */
 const fenceWord = (path: string) => ({ html: "html", css: "css", js: "js", mjs: "js", jsx: "jsx", ts: "ts", tsx: "tsx", json: "json", svg: "svg", md: "md" })[path.split(".").pop()!.toLowerCase()] ?? "";
 

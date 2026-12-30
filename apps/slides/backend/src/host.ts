@@ -109,7 +109,7 @@ function splice(deck: string, from: number, to: number, text: string) {
  * A replacing save's word on what it replaced (Replacing), checked against `was`, the deck it was saved over: the
  * revisions (up to `was`'s), and `was` with the save's text on just those lines. Undefined when it doesn't fit `was`.
  */
-export function replacedLines(replacing: unknown, was: { text: string; rev: number }): { revs: number[]; won: string } | undefined {
+function replacedLines(replacing: unknown, was: { text: string; rev: number }): { revs: number[]; won: string } | undefined {
   const r = replacing as Partial<Replacing> | null;
   if (typeof r !== "object" || !r || !Array.isArray(r.revs) || !Array.isArray(r.hunks) || !r.hunks.length) return undefined;
   const revs = [...new Set(r.revs)].filter((v): v is number => Number.isSafeInteger(v) && v >= 1 && v <= was.rev).sort((a, b) => a - b);

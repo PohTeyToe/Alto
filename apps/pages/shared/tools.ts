@@ -5,12 +5,12 @@ import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
 import { COLORS, COMMENTS, FONTS, GRID, KINDS, MAX, PROJECT, SPACINGS } from "./doc";
 import { GLYPHS } from "./glyphs";
 
-export const INLINE = "Inline Markdown: **bold**, *italic*, <u>underline</u>, ~~struck~~, ==highlighted==, `code`, [words](https://…), [a page's name](page:<that page's file id>) for a link to another of the person's pages, [@their name](person:<their id>) for somebody the page is shared with, tagged (an id is one read gives, such as a comment's author), [Dec 26, 2026](date:2026-12-26) for a day, which people change in a calendar, <color red>words in a color</color> and <bg yellow>words on one</bg> (gray, brown, orange, yellow, green, blue, purple, pink or red); a backslash before one of \\ * ~ ` [ ] < = writes it plainly.";
+const INLINE = "Inline Markdown: **bold**, *italic*, <u>underline</u>, ~~struck~~, ==highlighted==, `code`, [words](https://…), [a page's name](page:<that page's file id>) for a link to another of the person's pages, [@their name](person:<their id>) for somebody the page is shared with, tagged (an id is one read gives, such as a comment's author), [Dec 26, 2026](date:2026-12-26) for a day, which people change in a calendar, <color red>words in a color</color> and <bg yellow>words on one</bg> (gray, brown, orange, yellow, green, blue, purple, pink or red); a backslash before one of \\ * ~ ` [ ] < = writes it plainly.";
 
 /** What a page is, in a few lines: an MCP server's instructions begin with it, and so does what the assistant is told. What an agent is to do is in each one's own words: anyone who edits a page writes what is on it. */
 export const GUIDE = `A page of writing: a title, an icon and a cover if it has them, and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row. A page with files is a sandbox page: its files are code (React components and CSS) that every example block on it draws from, so a design system is written as a document with its components live in it. A page can also be a skill (skill): a way of doing something, written down for agents. Its title is the skill's name, skill says what it does and when to use it, and its blocks are how.`;
 
-export const BLOCK = {
+const BLOCK = {
   type: "object",
   properties: {
     id: { type: "string", description: "1 to 64 letters, digits, - or _. Make one up for a new block." },

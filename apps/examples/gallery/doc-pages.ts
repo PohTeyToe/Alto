@@ -62,7 +62,7 @@ function resolvePath(file: string, href: string): string {
 }
 
 /** Resolve the same links for the gallery, the website and its Markdown downloads. */
-export function docLink(href: string, slugs: ReadonlyMap<string, string>, file: string): string {
+function docLink(href: string, slugs: ReadonlyMap<string, string>, file: string): string {
   if (/^[a-z]+:/.test(href) || href.startsWith("#/")) return href;
   if (href.startsWith("#")) return `#/${slugs.get(file)}/${href.slice(1)}`;
   if (!href.includes(".md")) return href;
@@ -127,7 +127,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
 }
 
 /** A folder's title: "02-essays" → "Essays", "01-frame-protocol" → "Frame Protocol". */
-export const groupTitle = (folder: string) =>
+const groupTitle = (folder: string) =>
   folder
     .replace(/^\d+-/, "")
     .split("-")

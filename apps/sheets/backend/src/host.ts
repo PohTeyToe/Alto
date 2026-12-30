@@ -248,7 +248,7 @@ function readingOf(cells: Cells): Reading {
  * and the text it shows where that differs; an error's code as its value, and why as `error`. Up to READ_CELLS
  * cells, in whole rows; `next` is the rest of the range.
  */
-export function readCells(cells: Cells, range?: string, kept: { reading?: Reading } = {}) {
+function readCells(cells: Cells, range?: string, kept: { reading?: Reading } = {}) {
   const requested = range === undefined ? undefined : refused(() => rangeOf(range));
   const { all, rows, values } = (kept.reading ??= readingOf(cells));
   const g = requested ?? all;

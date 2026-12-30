@@ -68,7 +68,7 @@ import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, link
 
 /** A place in the page: how far into a block's text. */
 export type Pos = { id: string; at: number };
-export type Sel = { anchor: Pos; focus: Pos };
+type Sel = { anchor: Pos; focus: Pos };
 /** A "/" or an "@" being typed after: where it is, and what was typed since. */
 export type Slash = { sign: "/" | "@"; id: string; from: number; query: string };
 /** Whether what was typed after it can still be a name in its menu: a person's or a page's has spaces in it. */

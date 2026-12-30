@@ -62,7 +62,7 @@ export function parseAddr(text: string): { r: number; c: number } | undefined {
 /** A rectangle of cells, its rows and columns from 0, first to last inclusive. */
 export type Range = { r1: number; c1: number; r2: number; c2: number };
 
-export const SHEET: Range = { r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 };
+const SHEET: Range = { r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 };
 
 export const inRange = (g: Range, r: number, c: number) => r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2;
 
@@ -650,7 +650,7 @@ export function shift(input: string, dr: number, dc: number): string {
  * range takes in rows inserted inside it and loses the deleted ones; a reference to a cell deleted, or a range
  * deleted whole, becomes #REF!, and so does a cell pushed off the sheet (a range's end stops at its last row).
  */
-export function rowsMoved(input: string, at: number, count: number): string {
+function rowsMoved(input: string, at: number, count: number): string {
   if (!isFormula(input) || !count) return input;
   let toks: Token[];
   try {
@@ -1076,7 +1076,7 @@ const ARITY: Record<string, [number, number]> = {
  * can't keep the page or the LiveWorker busy. The same function over the same range (=SUM(A:F) in every row) counts
  * once: its result is kept for the rest of the run. So is each text as criteria compare it (folded()).
  */
-export const MAX_WORK = 2_000_000;
+const MAX_WORK = 2_000_000;
 
 class Exhausted extends Error {}
 

@@ -64,7 +64,7 @@ export const pageOf = (href: string | undefined): string | undefined => (href &&
 
 /** Somebody on the page, tagged in its words: "person:" and their id in this app. */
 const PERSON = /^person:[\w.:-]{1,128}$/;
-export const personOf = (href: string | undefined): string | undefined => (href && PERSON.test(href) ? href.slice(7) : undefined);
+const personOf = (href: string | undefined): string | undefined => (href && PERSON.test(href) ? href.slice(7) : undefined);
 
 /** A day in the words: "date:" and the day, as "date:2026-12-26". Its words say it as the one who wrote it writes days. */
 const DATE = /^date:(\d{4}-\d\d-\d\d)$/;
