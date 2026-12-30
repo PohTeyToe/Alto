@@ -7,7 +7,6 @@
 // the file's Statewire host's (backend/src/host.ts), over cloudTransport: the editor hands back what the person changed
 // as an Edit, and Statewire lays the edits the file hasn't answered yet over the page it has (optimistic), so typing
 // never waits. Nothing is kept here.
-import "./styles.css";
 import {
   Add01Icon,
   AiMagicIcon,
@@ -101,9 +100,8 @@ import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
 import { oneLine } from "alto-ui/one-line";
-import { templateOnCard, useTemplateAsked } from "alto-ui/templates";
+import { useTemplateAsked } from "alto-ui/templates";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { useFirstContent } from "../../shared/first-content";
 import type { SandboxFile } from "../../shared/sandbox/files";
@@ -123,8 +121,8 @@ import { useNamed } from "./named";
 import { Find } from "./find";
 import { FlagMarks } from "./flagged";
 import { SUGGESTED } from "./suggested";
-import { dropCopy, keepCopy, keepsCopy, onLeft, readCopy, type Copy } from "./kept-copy";
-import { usePrefs, type Prefs } from "./prefs";
+import { keepCopy, type Copy } from "./kept-copy";
+import { usePrefs } from "./prefs";
 import { Settings } from "./settings";
 import { lists } from "./page-list";
 import { ancestors, laid, moveParents, type Listed, type Row } from "./page-tree";
@@ -141,6 +139,7 @@ import { AppPage } from "./app";
 import { Files, MediaBlock, PageFiles, TAKES } from "./media";
 import { DocGrid } from "./grid";
 import { templateBlocks, TEMPLATES, type Template } from "./templates";
+import { drawnAs, paper, shapeKey, type Shape } from "./wait";
 
 
 /** Who this page is open as, once the file has said (the page's root keeps it in step): a comment not yet answered is theirs. */
@@ -345,24 +344,6 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
   },
 ];
 
-/**
- * A page's shape as it was the last time it was open on this device, for the skeleton it opens behind: what is over
- * its title, how wide the title is, and each block the window has room for: its kind, how many lines it takes, and how
- * far its last line goes (a hundredth of the column each), with how wide the column was (`col`), since a narrower one
- * takes more lines. It is a cache: with none kept, the skeleton is a plain page.
- */
-type Shape = { look?: PageLook; project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; skill?: number; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
-const PLAIN: Shape = { cover: false, icon: false, adds: true, title: 180, rows: [100, 92, 97, 58].map((last) => ({ kind: "text", lines: 1, last })) };
-const shapeKey = (file: string) => `pages.shape.${file}`;
-function shapeOf(file: string): Shape {
-  try {
-    const kept = JSON.parse(localStorage.getItem(shapeKey(file)) ?? "null") as Shape | null;
-    if (kept && Array.isArray(kept.rows) && kept.rows.every((row) => KINDS.some((k) => k.kind === row.kind))) return kept;
-  } catch {
-    // Nothing kept that can be read.
-  }
-  return PLAIN;
-}
 /** Reads the shape off the page as it is drawn now. `adds`: the buttons that add an icon or a cover have their row. */
 function measured(sheet: HTMLElement, adds: boolean, look: PageLook): Shape {
   // A field's words have no box to measure: the same words in the same letters, beside it for a moment.
@@ -411,11 +392,6 @@ const useAcross = () =>
     (changed) => (addEventListener("resize", changed), () => removeEventListener("resize", changed)),
     () => Math.floor(innerWidth / 16) * 16,
   );
-/** How a page is drawn: as the file has it set, and as this person likes pages. Its color is the document's, so what floats over it stands on it too. */
-function drawnAs(prefs: Prefs, look: PageLook = {}) {
-  return { "data-size": prefs.size, "data-width": prefs.width, "data-font": look.font, "data-spacing": look.spacing, "data-center": look.center };
-}
-const paper = (look: PageLook) => (look.paper ? (document.documentElement.dataset.paper = look.paper) : delete document.documentElement.dataset.paper);
 const OPEN = "pages.open";
 function openKept(): Open {
   try {
@@ -458,7 +434,7 @@ const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 /** A template as an edit to a page with nothing on it: its name, its icon and its writing. */
 const fromTemplate = (t: Template): Edit => ({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...diff([], templateBlocks(t).map((b) => ({ id: newId(), ...b }))) });
-const templateNamed = (name: string) => TEMPLATES.find((t) => t.name === name);
+export const templateNamed = (name: string) => TEMPLATES.find((t) => t.name === name);
 
 /** What a page's cover is picked from, and under it whether the cover flows. */
 function Covers({ value, motion, onPick, onMotion }: { value: string; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
@@ -2704,14 +2680,14 @@ function Sheet({ file, state, canEdit, owned, people, away, members, onMembers, 
 }
 
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
-function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string; onSettled: () => void }) {
+export function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const [files] = useState(() => new PageFiles(worker));
   const { state: served, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   // A file still served by a build from before pages had files, or could be skills, says none.
   const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null, look: served.look ?? {} }, [served]);
   // The copy kept of the page (kept-copy.ts), where one may be: written as the file says what is on it. It shows when the
-  // file can't be reached as the page opens, and goes when the file says no then (start).
+  // file can't be reached as the page opens, and goes when the file says no then (open.tsx).
   useEffect(() => void (keeps && state && keepCopy(keeps, { ...state, peers: [] })), [keeps, state]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
@@ -2880,7 +2856,7 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
 
   return (
     <>
-      {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
+      {/* Until its state comes there is the skeleton (open.tsx); Waiting says why it can't come. */}
       {state ? <Files value={files}><Sheet file={worker.id} state={state} canEdit={canEdit} owned={worker.roles.includes("owner")} people={people} away={away} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onNamed={(now, seen) => commands.named({ ...now, name: oneLine(now.name), title: oneLine(now.title) }, seen)} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={(edit) => make(edit)} onChange={change} onShare={share} editor={editor} /></Files> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -2888,7 +2864,7 @@ function Page({ worker, keeps, onSettled }: { worker: LiveWorker; keeps?: string
 }
 
 /** A template as the page it makes, for a card of it on Alto's start page: only to look at, and no file's. */
-function TemplatePage({ template, onSettled }: { template: Template; onSettled: () => void }) {
+export function TemplatePage({ template, onSettled }: { template: Template; onSettled: () => void }) {
   const [state] = useState((): State => {
     const page = emptyPage();
     apply(page, fromTemplate(template));
@@ -2905,7 +2881,7 @@ function TemplatePage({ template, onSettled }: { template: Template; onSettled: 
  * own above the page says what it is and from when for as long as it shows, and the page is under it, with nothing of it
  * covered: on a narrow window the line says "Offline copy", and its More shows the rest. `onAgain`: asks the file again.
  */
-function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy<State>; onAgain: () => void; onSettled: () => void }) {
+export function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy<State>; onAgain: () => void; onSettled: () => void }) {
   const editor = useRef<Editor>(undefined);
   useEffect(onSettled, [onSettled]);
   const [whole, setWhole] = useState(false);
@@ -2930,175 +2906,3 @@ function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy
     </div>
   );
 }
-
-/** The page's shape while it is on its way: what was over its title, its title and its blocks, each where it will be. */
-function Wait({ shape }: { shape?: Shape }) {
-  const [prefs] = usePrefs();
-  // The column may be another width than when the shape was kept: the words then fill more lines of it, or fewer.
-  const doc = useRef<HTMLDivElement>(null);
-  const [col, setCol] = useState<number>();
-  useLayoutEffect(() => setCol(doc.current?.clientWidth), [shape]);
-  useLayoutEffect(() => void (shape?.look && paper(shape.look)), [shape]);
-  const fit = shape?.col && col ? shape.col / col : 1;
-  const rows = (shape?.rows ?? []).map((row) => {
-    const words = ((row.lines - 1) * 100 + row.last) * fit;
-    const lines = Math.max(1, Math.ceil(words / 100));
-    return row.lines && row.last && fit !== 1 ? { ...row, lines, last: Math.round(words - (lines - 1) * 100) } : row;
-  });
-  return (
-    <div className="page wait" {...drawnAs(prefs, shape?.look)}>
-      {/* Which page it is comes in a moment: until then there is no shape to draw, and a wrong one would jump. */}
-      {shape && (
-        <div className={shape.project ? "sheet is-project" : "sheet"}>
-          {shape.project && <div className="sandbox-head" />}
-          <div className="head">
-            {shape.cover && (
-              <div className="cover">
-                <Skeleton width="100%" height="100%" radius={16} />
-              </div>
-            )}
-            {shape.icon && (
-              <div className="wait-icon">
-                <Skeleton width={48} height={48} radius={12} />
-              </div>
-            )}
-            {shape.adds && <div className="adds" />}
-            {shape.crumbs && (
-              <div className="crumbs">
-                <Skeleton width={120} height={12} />
-              </div>
-            )}
-          </div>
-          <div className="wait-title">
-            <Skeleton width={shape.title} height={26} radius={8} />
-          </div>
-          {!!shape.skill && (
-            <div className="skill" style={{ height: shape.skill }}>
-              <Skeleton width={56} height={20} radius={999} />
-              <Skeleton width="60%" height={12} />
-            </div>
-          )}
-          {/* Its details, as high as they were: the line of who and when, and where there was a second row, tags. */}
-          {!!shape.details && (
-            <div className="details" style={{ height: shape.details }}>
-              <p className="byline">
-                <Skeleton width={18} height={18} radius={999} />
-                <Skeleton width={190} height={12} />
-              </p>
-              {shape.details >= 40 && (
-                <div className="tags">
-                  <Skeleton width={52} height={20} radius={999} />
-                  <Skeleton width={44} height={20} radius={999} />
-                </div>
-              )}
-            </div>
-          )}
-          {/* The blocks' own elements and styles, with a bar for each line of words: each is as high as it will be. */}
-          <div ref={doc} className="doc">
-            {rows.map((row, i) =>
-              row.kind === "divider" ? (
-                <hr key={i} className="blk" />
-              ) : row.kind === "table" || row.kind === "grid" || row.kind === "example" || row.kind === "media" ? (
-                // A table waits as one piece, as high as it was, and so do a grid, an example and a picture.
-                <div key={i} className="blk" data-kind={row.kind} style={{ height: row.high }}>
-                  <Skeleton width="100%" height="100%" radius={10} />
-                </div>
-              ) : row.kind === "sandbox" ? (
-                // A sandbox waits as its card, empty.
-                <div key={i} className="blk" data-kind="sandbox" />
-              ) : row.kind === "app" ? (
-                <div key={i} className="blk" data-kind="app" />
-              ) : (
-                <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent}>
-                  {Array.from({ length: row.lines }, (_, line) => (
-                    <span key={line} className="wait-line">
-                      {(line < row.lines - 1 || row.last > 0) && <Skeleton width={`${line < row.lines - 1 ? 100 : row.last}%`} height="0.7em" />}
-                    </span>
-                  ))}
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The page behind its skeleton, which fades into it once the file is found and its state is here. */
-function App() {
-  const [shown, setShown] = useState<Awaited<ReturnType<typeof start>>>();
-  const [settled, setSettled] = useState(false);
-  const [shape, setShape] = useState<Shape>();
-  /** Each time the file is asked for: as the page starts, and again while a kept copy shows in its place. */
-  const [turn, setTurn] = useState(0);
-  useEffect(() => void start((file) => setShape(shapeOf(file))).then(setShown), [turn]);
-  const again = useCallback(() => setTurn((n) => n + 1), []);
-  const away = !!shown?.copy;
-  useFirstContent(away ? "offline" : shown?.problem ? "failed" : shown?.template && settled ? "read-only" : undefined);
-  useEffect(() => {
-    if (!away) return;
-    const asks = setInterval(again, AGAIN_MS);
-    addEventListener("online", again);
-    const off = onLeft(() => setShown((now) => now && { ...now, copy: undefined }));
-    return () => (clearInterval(asks), removeEventListener("online", again), off());
-  }, [away, again]);
-  const settle = useCallback(() => setSettled(true), []);
-  return (
-    <div className="load">
-      <SkeletonReveal loading={!shown?.problem && !settled} skeleton={<Wait shape={shape} />}>
-        {shown?.worker ? (
-          <Page worker={shown.worker} keeps={shown.keeps} onSettled={settle} />
-        ) : shown?.template ? (
-          <TemplatePage template={shown.template} onSettled={settle} />
-        ) : shown?.copy ? (
-          <KeptPage file={shown.file!} copy={shown.copy} onAgain={again} onSettled={settle} />
-        ) : (
-          shown?.problem && (
-            <div className="alone" role="alert">
-              <p>{shown.problem}</p>
-            </div>
-          )
-        )}
-      </SkeletonReveal>
-    </div>
-  );
-}
-
-/** How often a file that can't be reached is asked again while its kept copy shows. */
-const AGAIN_MS = 10_000;
-/**
- * The file's own no: it isn't shared with the person, or it is gone. Only that ends a kept copy. Anything else that keeps
- * the file from opening is a way of not reaching it now (no network, no token, no answer in time, whatever throws on
- * the way), and it may well be there.
- */
-const GONE = new Set(["not-member", "missing", "not-found", "no-actor"]);
-const fileSaysNo = (e: unknown) => e instanceof CloudError && GONE.has(e.code);
-
-/**
- * The file Alto opened the app on, or one the person picks; with none, in a card of Alto's, the template it asks to see. `onFile`: which it is, as soon as that is known.
- * `keeps`: where a copy of the page may be kept (kept-copy.ts). `copy`, of `file`: the one to show, as the file can't be reached now.
- */
-async function start(onFile: (id: string) => void): Promise<{ worker?: LiveWorker; keeps?: string; template?: Template; problem?: string; file?: string; copy?: Copy<State> }> {
-  const template = await templateOnCard(templateNamed);
-  if (template) return { template };
-  let id: string | undefined;
-  let keeps: string | undefined;
-  try {
-    const file = await alto.liveFile();
-    keeps = keepsCopy(file);
-    id = file?.actor ?? (await alto.files.open({ kind: "Pages" }))?.ids[0];
-  } catch (e) {
-    return { problem: `Open Pages from Alto. (${errorText(e)})` };
-  }
-  if (!id) return { problem: "Open a page from Alto's Home." };
-  onFile(id);
-  try {
-    return { worker: await alto.liveWorkers.open(id), keeps };
-  } catch (e) {
-    if (keeps && fileSaysNo(e)) dropCopy(keeps);
-    return { problem: errorText(e), file: id, copy: keeps && !fileSaysNo(e) ? await readCopy<State>(keeps) : undefined };
-  }
-}
-
-createRoot(document.getElementById("root")!).render(<App />);
